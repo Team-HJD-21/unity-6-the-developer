@@ -1560,7 +1560,7 @@ MonoBehaviour:
   _placementGround: {fileID: 0}
   bombPrefab: {fileID: 6757870014131357828, guid: 38ba50bc42116c549b973019e7f5b15f, type: 3}
   maxBombCount: 5
-  bombRechargeTime: 500
+  bombRechargeTime: 30
   bombCooldown: 1
 --- !u!114 &-6895610628420138530
 MonoBehaviour:

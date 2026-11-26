@@ -51,12 +51,12 @@ public sealed partial class PlayerBomb
         foreach (var bomb in _bombs.Where(b => b == null || !b.IsCheckpointAlive).ToArray())
         { _bombs.Remove(bomb); if (bomb != null) bomb.Retired -= OnBombRetired; }
         if (_bombs.Count > PlayerSkillCheckpointIO.MaximumOwnedActors) throw new InvalidOperationException("The owned bomb snapshot exceeds its limit.");
-        return new Saved(_charges.CaptureState(), _remainingCooldown, _bombs.Select(b => b.CaptureCheckpoint()).ToArray(), IsPlacing);
+        return new Saved(Charges.CaptureState(), _remainingCooldown, _bombs.Select(b => b.CaptureCheckpoint()).ToArray(), IsPlacing);
     }
     private void Apply(Saved state)
     {
         RestorePlacementState(state.Placing);
-        RemoveBombs(); _charges.RestoreState(state.Charges); _remainingCooldown = state.Cooldown;
+        RemoveBombs(); Charges.RestoreState(state.Charges); _remainingCooldown = state.Cooldown;
         foreach (var bomb in state.Bombs)
         {
             var actor = CheckpointActorFactory.Instantiate(bombPrefab, gameObject.scene, bomb.Pose, bomb.Id);
