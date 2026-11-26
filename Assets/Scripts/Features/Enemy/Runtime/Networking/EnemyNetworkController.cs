@@ -35,6 +35,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
     private readonly NetworkVariable<double> _footEnableAt = new(-1d);
     private bool _isWaitingForFootEnable;
     private EnemyExplosionAbility _explosionAbility;
+    private EnemyMovement _agentMovement;
     private FieldSimulationActor _simulationActor;
     private readonly NetworkVariable<double> _deathStartedAt = new(-1d);
     private readonly NetworkVariable<bool> _slowedForPresentation = new(false);
@@ -109,6 +110,8 @@ public partial class EnemyNetworkController : NetworkBehaviour
 
         _explosionAbility = GetComponent<EnemyExplosionAbility>();
         _slowMovement = GetComponent<EnemyMovement>();
+        if (_slowMovement != null && _slowMovement.UsesNavMeshAgent)
+            _agentMovement = _slowMovement;
 
         if (footCollider == null)
         {
@@ -170,7 +173,13 @@ public partial class EnemyNetworkController : NetworkBehaviour
     private void FixedUpdate()
     {
         if (!CanExecuteBehavior)
+        {
+            if (_agentMovement != null && enemyHealth != null && enemyHealth.IsDead)
+                _agentMovement.DisableAgentMovement();
             return;
+        }
+
+        _agentMovement?.EnableAgentMovement();
 
         // 분대 대표만 타깃 재검색 갱신을 요청한다.
         if (enemyController.IsSquadRepresentative)
@@ -210,6 +219,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
     /// </summary>
     public override void OnNetworkDespawn()
     {
+        _agentMovement?.DisableAgentMovement();
         _isWaitingForFootEnable = false;
         _deathStartedAt.OnValueChanged -= OnDeathStartedAtChanged;
         NotifyDespawned();
@@ -367,6 +377,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
             return;
 
         _deathPresentationStarted = true;
+        _agentMovement?.DisableAgentMovement();
         enemyHealth?.Deactivate();
         enemyController?.LeaveSquad();
         GetComponent<EnemyAnimation>()?.StopMovementAnimation();
