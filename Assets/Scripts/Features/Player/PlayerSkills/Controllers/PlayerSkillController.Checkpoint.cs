@@ -9,7 +9,7 @@ using TeamHJD.Game.Presentation.Scene;
 
 public sealed partial class PlayerSkillController : ICheckpointParticipant
 {
-    private const int LoadoutCheckpointVersion = 5;
+    private const int LoadoutCheckpointVersion = 6;
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ?? throw new InvalidOperationException("Bind the Player actor before loadout checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/loadout";
     int ICheckpointParticipant.Version => LoadoutCheckpointVersion;
@@ -26,7 +26,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        if (section.Version != 1 && section.Version != 3 && section.Version != 4 && section.Version != LoadoutCheckpointVersion)
+        if (section.Version != 1 && section.Version != 3 && section.Version != 4 && section.Version != 5 && section.Version != LoadoutCheckpointVersion)
             throw new InvalidDataException("Unsupported skill research version.");
         var target = codec.Read(section, section.Version, reader =>
         {
@@ -39,7 +39,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
             if ((q != PlayerSkillId.None && !IsConfiguredSkill(q)) || (e != PlayerSkillId.None && !IsConfiguredSkill(e)))
                 throw new InvalidDataException("The saved skill is not configured on this Player.");
             var research = section.Version == 1 ? Research?.MigrateLegacyLoadout(q, e) :
-                reader.ReadBoolean() ? PlayerSkillResearch.Snapshot.Read(reader, section.Version == 3, section.Version >= 5) : null;
+                reader.ReadBoolean() ? PlayerSkillResearch.Snapshot.Read(reader, section.Version == 3, section.Version >= 5, section.Version >= 6) : null;
             if ((Research != null) != (research != null)) throw new InvalidDataException("Skill research configuration differs.");
             if (research != null)
             {

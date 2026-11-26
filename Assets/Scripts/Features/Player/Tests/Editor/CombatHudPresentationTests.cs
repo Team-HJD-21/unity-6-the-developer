@@ -218,7 +218,7 @@ public sealed class CombatHudPresentationTests
         alerts.View = _appCanvas.GetComponent<AppScreenCanvasView>().Alerts;
         var owner = _player.GetComponent<PlayerSkillController>();
         // Presentation exercises the four authored skills after normal research unlocks.
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(300), Is.True);
+        PlayerSkillResearchTestHub.GrantTokens(_player.GetComponent<PlayerSkillResearch>(),3);
         var research = _player.GetComponent<PlayerSkillResearch>();
         foreach(var id in new[]{PlayerSkillId.PlayerTurret,PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})
         {

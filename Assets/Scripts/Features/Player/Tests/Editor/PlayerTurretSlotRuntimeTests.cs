@@ -52,7 +52,8 @@ public sealed class PlayerTurretSlotRuntimeTests
         _player.GetComponent<PlayerWeaponVisual>().BindPresentationRandom(new TeamHJD.Game.Application.RandomService(123));
         SceneManager.MoveGameObjectToScene(_player, _scene);
         _controller = _player.GetComponent<PlayerSkillController>(); _skill = _player.GetComponent<PlayerTurretSkill>();
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(100), Is.True);
+        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(900), Is.True);
+        Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.True);
         Assert.That(_controller.Research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(_controller.Research, 1, PlayerSkillId.PlayerTurret), Is.True);
         var data = new SerializedObject(_skill); data.FindProperty("_placementGround").objectReferenceValue = map; data.ApplyModifiedPropertiesWithoutUndo();
@@ -251,6 +252,41 @@ public sealed class PlayerTurretSlotRuntimeTests
             "Particles at impact: " + string.Join(",", Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
                 .Select(p => $"{p.name}/{p.gameObject.scene.name}/playing={p.isPlaying}")) + $"; dt={Time.deltaTime}");
         TestContext.WriteLine($"Field turret HP: {initial} -> {turret.CurrentHealth}; attacks={attacks}; particles=playing");
+    }
+
+    [UnityTest]
+    public IEnumerator UpgradedSpannerPrimaryAttackIncreasesRepairAndShowsHealthWithoutHover()
+    {
+        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(1000), Is.True);
+        Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.True);
+        var armory = _player.GetComponent<PlayerArmory>();
+        Assert.That(armory.State.Upgrade(WeaponType.Spanner), Is.True);
+        Assert.That(armory.State.Upgrade(WeaponType.Spanner), Is.True);
+        var healthHud = _player.GetComponent<PlayerInstallationHealthHud>();
+        healthHud.BindInputBlocker(new TeamHJD.Game.Application.InputLockService());
+        var turret = Deploy(0, Vector2.down); turret.Health.TakeDamage(60);
+        _player.transform.position = turret.transform.position + Vector3.up * 2.5f;
+        Physics2D.SyncTransforms();
+        Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.Spanner), Is.True);
+        yield return PressSpannerPrimaryAttack(turret.transform.position);
+        float until = Time.realtimeSinceStartup + 2;
+        while (Time.realtimeSinceStartup < until && turret.Health.Health == 40) yield return null;
+        ReleasePrimaryAttack();
+        _player.GetComponent<PlayerInputHandler>().enabled = false;
+        Assert.That(turret.Health.Health, Is.EqualTo(47.8f).Within(.001f));
+        healthHud.Refresh(_pointerCamera, new Vector2(-1000, -1000), false);
+        Assert.That(healthHud.View.IsVisible, Is.True);
+        Assert.That(healthHud.View.HealthRatio, Is.EqualTo(.478f).Within(.001f));
+        double hiddenAfter = TeamHJD.Game.Presentation.Scene.FieldSimulationTime.Seconds(healthHud) + 1.6;
+        float timeout = Time.realtimeSinceStartup + 15;
+        while (TeamHJD.Game.Presentation.Scene.FieldSimulationTime.Seconds(healthHud) < hiddenAfter && Time.realtimeSinceStartup < timeout)
+            yield return null;
+        healthHud.Refresh(_pointerCamera, new Vector2(-1000, -1000), false);
+        Assert.That(turret.Health.Health, Is.EqualTo(47.8f).Within(.001f), "Only the injected strike may repair the turret.");
+        var deadline = typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", Private).GetValue(healthHud);
+        Assert.That(healthHud.View.IsVisible, Is.False,
+            $"now={TeamHJD.Game.Presentation.Scene.FieldSimulationTime.Seconds(healthHud)}, " +
+            $"until={deadline}");
     }
 
     private IEnumerator PressSpannerPrimaryAttack(Vector3 target)

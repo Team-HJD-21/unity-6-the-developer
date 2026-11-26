@@ -22,11 +22,14 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     private PlayerBaseStatsState State => _state ??= new PlayerBaseStatsState(_experience.MaximumLevel,
         _settings.CriticalPointLimit, _settings.PointsPerLevelReward);
     public event Action Changed;
+    public event Action LevelRewardsClaimed;
     public bool IsConfigured => _settings != null && _settings.IsValid && _experience != null;
     public bool CanModify => isActiveAndEnabled && IsConfigured && (_controls == null || !_controls.IsBlocked) &&
         (!_matchBound || (_authority && _session != null && _session.IsGameplayRunning));
     public int AvailablePoints => IsConfigured ? State.AvailablePoints : 0;
     public int PointsPerLevelReward => _settings != null ? _settings.PointsPerLevelReward : 0;
+    public int ClaimableRewardPoints => IsConfigured ? State.CountClaimableRewards(_experience.Level) * PointsPerLevelReward : 0;
+    public bool CanClaimAllRewards => CanModify && ClaimableRewardPoints > 0;
     public float AttackMultiplier => IsConfigured ? 1 + State.Invested(PlayerBaseStat.Attack) * _settings.AttackPerPoint : 1;
     public float MovementMultiplier => IsConfigured ? 1 + State.Invested(PlayerBaseStat.Movement) * _settings.MovementPerPoint : 1;
     public float CriticalChance => IsConfigured ? Mathf.Min(_settings.CriticalChanceCap,
@@ -43,7 +46,13 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     public bool CanClaimReward(int level) => CanModify && State.CanClaim(level, _experience.Level);
     public bool CanInvest(PlayerBaseStat stat) => CanModify && State.CanInvest(stat);
     public bool CanRefund(PlayerBaseStat stat) => CanModify && State.Invested(stat) > 0;
-    public bool TryClaimReward(int level) => Publish(CanModify && State.TryClaim(level, _experience.Level));
+    public bool TryClaimReward(int level) => PublishReward(CanModify && State.TryClaim(level, _experience.Level));
+    public bool TryClaimAllRewards() => PublishReward(CanModify && State.TryClaimAll(_experience.Level));
+    private bool PublishReward(bool changed)
+    {
+        if (changed) LevelRewardsClaimed?.Invoke();
+        return Publish(changed);
+    }
     public bool TryInvest(PlayerBaseStat stat) => Publish(CanModify && State.TryInvest(stat));
     public bool TryRefund(PlayerBaseStat stat) => Publish(CanModify && State.TryRefund(stat));
     public bool TryResetInvestments() => Publish(CanModify && State.ResetInvestments());

@@ -41,6 +41,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     private bool _pendingStrike;
     private bool _repairIntent;
     private PlayerBaseStats _baseStats;
+    private PlayerArmory _armory;
     private PlayerWeaponVisual _weaponVisual;
     public float AttackInterval => Mathf.Max(.05f, _attackInterval);
     public int AttackDamage => Mathf.Max(0, _damage);
@@ -82,6 +83,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         _motion = owner != null ? owner.GetComponent<PlayerSpriteMotion>() : null;
         _controls = owner != null ? owner.GetComponent<PlayerControlState>() : null;
         _baseStats = owner != null ? owner.GetComponent<PlayerBaseStats>() : null;
+        _armory = owner != null ? owner.GetComponent<PlayerArmory>() : null;
         _weaponVisual = owner != null ? owner.GetComponent<PlayerWeaponVisual>() : null;
         if (_view == null) _view = GetComponentInChildren<PlayerSpannerView>(true);
         if (_repair == null) _repair = GetComponent<PlayerSpannerRepair>();
@@ -131,7 +133,8 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     {
         _hit.Clear();
         bool feedbackShown = false;
-        int damage = _baseStats != null ? Mathf.RoundToInt(_baseStats.ResolveWeaponDamage(_damage)) : Mathf.Max(0, _damage);
+        float upgraded = _damage * (_armory != null ? _armory.DamageMultiplier(WeaponType.Spanner) : 1f);
+        int damage = _baseStats != null ? Mathf.RoundToInt(_baseStats.ResolveWeaponDamage(upgraded)) : Mathf.RoundToInt(Mathf.Max(0, upgraded));
         GetStrikeGeometry(out var origin, out var range, out var minimumForward);
         // Query again at the strike: moving away or stepping behind a wall must avoid the hit.
         // EnemyHurtbox is a Trigger; sensor and foot colliders are not damage shapes.

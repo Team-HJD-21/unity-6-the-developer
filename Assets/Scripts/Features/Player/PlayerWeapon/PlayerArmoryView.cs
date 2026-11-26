@@ -15,11 +15,11 @@ public sealed class PlayerArmoryView : MonoBehaviour
     private PlayerArmory _owner;
     private PlayerArmoryStation _station;
     private WeaponType _selected = WeaponType.DefaultGun;
-    private static readonly WeaponType[] Guns = { WeaponType.DefaultGun, WeaponType.CryoBlaster, WeaponType.Sniper };
+    private static readonly WeaponType[] Guns = { WeaponType.DefaultGun, WeaponType.CryoBlaster, WeaponType.Sniper, WeaponType.Spanner };
     public bool IsConfigured => _panel != null && _prompt != null && _tokens != null && _loadout != null && _comparison != null &&
-        _close != null && _upgrade != null && _equipFirst != null && _equipSecond != null && _weapons != null && _weapons.Length == 3 &&
-        System.Array.TrueForAll(_weapons, b => b != null) && _weaponLabels != null && _weaponLabels.Length == 3 &&
-        System.Array.TrueForAll(_weaponLabels, t => t != null) && _selectedIcon != null && _weaponIcons != null && _weaponIcons.Length == 3;
+        _close != null && _upgrade != null && _equipFirst != null && _equipSecond != null && _weapons != null && _weapons.Length == 4 &&
+        System.Array.TrueForAll(_weapons, b => b != null) && _weaponLabels != null && _weaponLabels.Length == 4 &&
+        System.Array.TrueForAll(_weaponLabels, t => t != null) && _selectedIcon != null && _weaponIcons != null && _weaponIcons.Length == 4;
     public bool IsOpen => _panel != null && _panel.activeSelf;
     public string ComparisonText => _comparison != null ? _comparison.text : "";
     private void Awake()
@@ -36,7 +36,7 @@ public sealed class PlayerArmoryView : MonoBehaviour
         Hide(); _owner = owner; _station = station; _selected = owner.State.First;
         _owner.Changed += Refresh; _panel.SetActive(true); ShowPrompt(false); Refresh();
     }
-    public void Select(WeaponType weapon) { if (PlayerArmoryState.IsGun(weapon)) { _selected = weapon; Refresh(); } }
+    public void Select(WeaponType weapon) { if (PlayerArmoryState.IsUpgradeable(weapon)) { _selected = weapon; Refresh(); } }
     public void ShowPrompt(bool visible) { if (_prompt != null) _prompt.gameObject.SetActive(visible); }
     public void Hide()
     {
@@ -54,7 +54,7 @@ public sealed class PlayerArmoryView : MonoBehaviour
         _loadout.text = $"고정  스패너     /     총기 1  {Name(state.First)}     /     총기 2  {Name(state.Second)}";
         for (int i = 0; i < Guns.Length; i++)
         {
-            var weapon = Guns[i]; string equipped = state.First == weapon ? "총기 1 장착" : state.Second == weapon ? "총기 2 장착" : "미장착";
+            var weapon = Guns[i]; string equipped = weapon == WeaponType.Spanner ? "고정 장착" : state.First == weapon ? "총기 1 장착" : state.Second == weapon ? "총기 2 장착" : "미장착";
             _weaponLabels[i].text = $"<line-height=34>{Name(weapon)}\n{state.Level(weapon)}레벨 / {equipped}";
             _weapons[i].image.color = weapon == _selected ? new Color(.3f, .3f, .23f) : new Color(.1f, .13f, .12f);
         }
@@ -77,8 +77,17 @@ public sealed class PlayerArmoryView : MonoBehaviour
         if (_selected == WeaponType.Sniper) _comparison.text += row("최대 적중 적 수", _owner.Settings.SniperTargets(level).ToString(), _owner.Settings.SniperTargets(nextLevel).ToString());
         if (_selected == WeaponType.CryoBlaster)
             _comparison.text += row("둔화율", $"{(1 - _owner.Settings.SlowMultiplier(level)) * 100:0}%", $"{(1 - _owner.Settings.SlowMultiplier(nextLevel)) * 100:0}%");
+        if (_selected == WeaponType.Spanner)
+        {
+            float fraction = _owner.GetComponent<PlayerTurretRepair>()?.RepairFractionPerSecond ?? .1f;
+            float interval = _owner.GetComponent<PlayerWeaponSelection>().Spanner.AttackInterval;
+            _comparison.text += row("수리량 (최대 HP)", $"{fraction * interval * _owner.RepairMultiplier(level) * 100:0.0}%",
+                $"{fraction * interval * _owner.RepairMultiplier(nextLevel) * 100:0.0}%");
+        }
+        _equipFirst.interactable = PlayerArmoryState.IsGun(_selected) && state.First != _selected;
+        _equipSecond.interactable = PlayerArmoryState.IsGun(_selected) && state.Second != _selected;
         if (max) _comparison.text += "\n<size=20>최고 무기 레벨에 도달했습니다.</size>";
-        else if (state.Tokens == 0) _comparison.text += "\n<size=20>레벨을 올리면 강화 토큰을 받을 수 있습니다.</size>";
+        else if (state.Tokens == 0) _comparison.text += "\n<size=20>스탯을 받으면 강화 토큰을 받을 수 있습니다.</size>";
     }
     private void OnDisable() { if (_owner != null) _station?.Close(); Hide(); }
 }

@@ -658,6 +658,35 @@ public sealed class PlayerContinuousAimTests
         return spanner;
     }
 
+    [Test]
+    public void UpgradedSpannerDealsIncreasedDamageToTheActualHurtbox()
+    {
+        var spanner = CreateBoundSpanner(); var enemy = new GameObject("Upgraded spanner target");
+        Set(spanner, "_damage", 5);
+        bool before = Physics2D.queriesHitTriggers;
+        try
+        {
+            Physics2D.queriesHitTriggers = true;
+            Set(_selection, "_currentWeapon", WeaponType.Spanner);
+            var state = _player.GetComponent<PlayerArmory>().State;
+            state.GrantClaimedRewards(10, _ => true);
+            Assert.That(state.Upgrade(WeaponType.Spanner), Is.True);
+            Assert.That(state.Upgrade(WeaponType.Spanner), Is.True);
+            Input("AimDirection", Vector2.right); Input("HasAimTarget", false);
+            _motion.RefreshSpaceManBody(); _visual.Refresh();
+            _visual.TryGetSpannerStrikeGeometry(Vector2.right, out var origin, out var range);
+            enemy.transform.position = origin + Vector2.right * (range * .8f);
+            enemy.layer = LayerMask.NameToLayer("EnemyHurtbox");
+            var health = enemy.AddComponent<EnemyHealth>(); health.Initialize();
+            var body = enemy.AddComponent<CircleCollider2D>(); body.isTrigger = true; body.radius = .03f;
+            Physics2D.SyncTransforms(); Set(spanner, "_swingDirection", Vector2.right);
+            int previous = health.CurrentHealth;
+            typeof(PlayerSpannerWeapon).GetMethod("ApplyMeleeDamage", Private).Invoke(spanner, null);
+            Assert.That(health.CurrentHealth, Is.EqualTo(previous - Mathf.RoundToInt(spanner.AttackDamage * 1.3f)));
+        }
+        finally { Physics2D.queriesHitTriggers = before; Object.DestroyImmediate(enemy); Object.DestroyImmediate(spanner.gameObject); }
+    }
+
     private void Input(string property, object value) => typeof(PlayerInputHandler).GetProperty(property).GetSetMethod(true).Invoke(_input, new[]{value});
     private static void Set(object owner, string field, object value) => owner.GetType().GetField(field, Private).SetValue(owner, value);
 }

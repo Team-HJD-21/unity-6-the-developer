@@ -41,7 +41,9 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         var repair = owner.GetComponent<PlayerTurretRepair>();
         // 기존 초당 회복량을 실제 휘두르기 간격만큼 적용합니다. 이동/밀림은 타격을 취소하지 않습니다.
         float fraction = repair != null ? repair.RepairFractionPerSecond : .1f;
-        float rate = repair != null ? target.MaxHealth * fraction : _repairAmount / attackInterval;
+        float multiplier = owner.GetComponent<PlayerArmory>()?.RepairMultiplier() ?? 1f;
+        fraction *= multiplier;
+        float rate = repair != null ? target.MaxHealth * fraction : _repairAmount / attackInterval * multiplier;
         bool repaired;
         if (target.IsDestroyed)
             repaired = PlayerTurretRestoreProgress.TryAdvance(target.Field, fraction, attackInterval);

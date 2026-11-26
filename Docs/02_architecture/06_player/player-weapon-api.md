@@ -169,7 +169,7 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 
 ## 포탑 수리
 
-성공한 수리 뒤 PlayerInstallationHealthHud가 실제 HP를 1.5초 동안 표시한다. 수리 불꽃은 PlayerRepairImpactSorting의 독립 루트 SortingGroup에서 포신·본체·도구보다 앞으로 표시한다.
+2026-11-17: 스패너는 무기고에서 최대 3레벨까지 강화한다. 단계당 기본 피해·수리량이 각각 15%씩 증가하며 공격 간격은 그대로다. 기본 수리량은 타격당 최대 HP의 6% / 6.9% / 7.8%다. 성공한 수리 뒤 `PlayerInstallationHealthHud`가 해당 터렛의 실제 HP를 1.5초 동안 표시한다. 수리 불꽃은 `PlayerRepairImpactSorting`의 독립 루트 SortingGroup에서 표시하며 수명 동안 매 프레임 포신·본체·도구의 최신 정렬보다 앞으로 맞춘다. 일반 탄환 impact의 Entities/order 0은 별도다.
 
 2026-11-16 현재: 살아 있는 필드·플레이어 터렛은 스패너 LMB 기본 타격으로 수리합니다. R 유지 수리·파괴 복구 입력, HUD의 R 안내와 진행 막대는 제거했습니다. `PlayerTurretRepair`는 기존 회복률 설정만 보관합니다.
 

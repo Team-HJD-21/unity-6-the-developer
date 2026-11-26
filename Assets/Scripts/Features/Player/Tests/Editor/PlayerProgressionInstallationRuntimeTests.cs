@@ -82,32 +82,35 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     }
 
     [UnityTest]
-    public IEnumerator RestoredAndMissedLevelsPaySkillAndWeaponBudgetsWithoutRefundingSpentTokens()
+    public IEnumerator RestoredAndMissedLevelsPayClaimedMilestonesWithoutRefundingSpentTokens()
     {
-        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(1));
-        int levelUps = 0; _experience.LevelChanged += (_,_)=>levelUps++;
-        using(var step=ExperienceStep(400))step.Apply();
+        Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
+        int levelUps=0;_experience.LevelChanged+=(_,_)=>levelUps++;
+        using(var step=ExperienceStep(1900))step.Apply();
         yield return null;
-        Assert.That(_experience.Level,Is.EqualTo(5));Assert.That(levelUps,Is.Zero,"Restoring XP is not a new level-up event.");
-        Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_armory.State.Tokens,Is.EqualTo(5));
+        Assert.That(_experience.Level,Is.EqualTo(20));Assert.That(levelUps,Is.Zero);
+        Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
+        Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
+        Assert.That(_research.Tokens,Is.EqualTo(3));Assert.That(_armory.State.Tokens,Is.EqualTo(3));
         Assert.That(_research.TryUnlock(PlayerSkillId.PlayerTurret),Is.True);Assert.That(_research.TryUpgrade(PlayerSkillId.Bomb),Is.True);
         Assert.That(_armory.State.Upgrade(WeaponType.DefaultGun),Is.True);
-        using(var step=ExperienceStep(400))step.Apply();
+        using(var step=ExperienceStep(1900))step.Apply();
         yield return null;
-        Assert.That(_research.Tokens,Is.EqualTo(3));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
+        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(2));
         _research.enabled=false;_armory.enabled=false;
-        Assert.That(_experience.AddExperience(200),Is.True);
+        Assert.That(_experience.AddExperience(1000),Is.True);
+        Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         _research.enabled=true;_armory.enabled=true;
-        Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_armory.State.Tokens,Is.EqualTo(6));
+        Assert.That(_research.Tokens,Is.EqualTo(2));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
         _research.enabled=false;_armory.enabled=false;_research.enabled=true;_armory.enabled=true;
-        Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_armory.State.Tokens,Is.EqualTo(6));
+        Assert.That(_research.Tokens,Is.EqualTo(2));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
     }
     [UnityTest]
     public IEnumerator FailedExperienceRestoreDoesNotPayTheIntermediateLevel()
     {
         using(var step=ExperienceStep(800)){step.Apply();step.Rollback();}
         yield return null;
-        Assert.That(_experience.Level,Is.EqualTo(1));Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(1));
+        Assert.That(_experience.Level,Is.EqualTo(1));Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
     }
     [UnityTest]
     public IEnumerator LegacySkillSaveAddsInitialTokenOnceAndRejectsInvalidOldAccounting()
@@ -118,8 +121,8 @@ public sealed class PlayerProgressionInstallationRuntimeTests
             step.Apply();Assert.That(_research.Tokens,Is.EqualTo(1));step.Rollback();
         }
         yield return null;
-        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
-        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(5));
+        Assert.That(_research.Tokens,Is.Zero);Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
+        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(6));
     }
     [UnityTest]
     public IEnumerator TimedInstallationsStartAtTwentySecondsAndUpgradeToTwentySix()
@@ -129,7 +132,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         foreach(var skill in new MonoBehaviour[]{barrier,beacon})
         {var data=new SerializedObject(skill);data.FindProperty("_duration").floatValue=8;data.ApplyModifiedPropertiesWithoutUndo();}
         Assert.That(barrier.EffectDuration,Is.EqualTo(20));Assert.That(beacon.EffectDuration,Is.EqualTo(20));
-        Assert.That(_experience.AddExperience(800),Is.True);
+        PlayerSkillResearchTestHub.GrantTokens(_research,9);
         foreach(var id in new[]{PlayerSkillId.PlayerTurret,PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})Assert.That(_research.TryUnlock(id),Is.True);
         foreach(var id in new[]{PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})
         {Assert.That(_research.TryUpgrade(id),Is.True);Assert.That(_research.TryUpgrade(id),Is.True);}

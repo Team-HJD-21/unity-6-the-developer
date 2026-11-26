@@ -389,6 +389,127 @@ public sealed class PlayerStatusPanelTests
     }
 
     [UnityTest]
+    public IEnumerator ClaimAllButtonInBothHudsCollectsOffscreenRewardsOnceAndHonorsLocks()
+    {
+        var experience = _player.GetComponent<PlayerExperience>();
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        var controls = _player.GetComponent<PlayerControlState>();
+        foreach (string prefab in new[] { "InitialStagePlayerHUD", "PlayerHubStatusHUD" })
+        {
+            Assert.That(experience.AddExperience(2000), Is.True);
+            Assert.That(stats.TryClaimReward(experience.Level), Is.True);
+            var authored = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/UI/{prefab}.prefab")
+                .GetComponentInChildren<PlayerLevelRewardsView>(true);
+            Assert.That(authored.IsConfigured, Is.True);
+            var view = Object.Instantiate(authored);
+            try
+            {
+                view.Bind(_player.GetComponent<PlayerInfo>());
+                var claim = (Button)typeof(PlayerLevelRewardsView).GetField("_claimAllButton", Private).GetValue(view);
+                var text = (TMP_Text)typeof(PlayerLevelRewardsView).GetField("_claimAllText", Private).GetValue(view);
+                var scroll = (ScrollRect)typeof(PlayerLevelRewardsView).GetField("_scroll", Private).GetValue(view);
+                Assert.That(claim.transform.IsChildOf(scroll.transform), Is.False, "Claim-all must stay visible outside the scrolling rows.");
+                void Refresh() => typeof(PlayerLevelRewardsView).GetMethod("LateUpdate", Private).Invoke(view, null);
+                Refresh();
+                int pending = stats.ClaimableRewardPoints, before = stats.AvailablePoints;
+                Assert.That(pending, Is.EqualTo(19), "Rewards beyond the eight visible rows must be counted.");
+                Assert.That(text.text, Is.EqualTo($"모두 받기 · 스탯 +{pending}\n스킬 토큰 +3 · 무기 토큰 +3"));
+                var armory = _player.GetComponent<PlayerArmory>();
+                var research = _player.GetComponent<PlayerSkillResearch>();
+                int weaponsBefore = armory.State.Tokens, skillsBefore = research.Tokens;
+                var rows = (PlayerLevelRewardRow[])typeof(PlayerLevelRewardsView).GetField("_rows", Private).GetValue(view);
+                rows[0].Refresh(stats, 10, experience.Level);
+                var rewardText = (TMP_Text)typeof(PlayerLevelRewardRow).GetField("_rewardText", Private).GetValue(rows[0]);
+                Assert.That(rewardText.text, Is.EqualTo("스탯 +1 · 스킬 토큰 +1 · 무기 토큰 +1"));
+                foreach (char character in rewardText.text)
+                    if (!char.IsWhiteSpace(character)) Assert.That(rewardText.font.HasCharacter(character), Is.True, character.ToString());
+                controls.SetInputBlocked(true); Refresh();
+                Assert.That(claim.interactable, Is.False);
+                claim.onClick.Invoke();
+                Assert.That(stats.AvailablePoints, Is.EqualTo(before), "A stale UI event cannot bypass the input lock.");
+                controls.SetInputBlocked(false); Refresh();
+                Assert.That(claim.interactable, Is.True);
+                int changes = 0, saves = 0;
+                System.Action changed = () => changes++;
+                System.Action<TeamHJD.Game.Contracts.GrowthSaveUrgency> saved = _ => saves++;
+                stats.Changed += changed; stats.GrowthChanged += saved;
+                try { claim.onClick.Invoke(); claim.onClick.Invoke(); }
+                finally { stats.Changed -= changed; stats.GrowthChanged -= saved; }
+                Assert.That(stats.AvailablePoints, Is.EqualTo(before + pending));
+                Assert.That(armory.State.Tokens, Is.EqualTo(weaponsBefore + 3));
+                Assert.That(research.Tokens, Is.EqualTo(skillsBefore + 3));
+                Assert.That(stats.ClaimableRewardPoints, Is.Zero);
+                Assert.That(changes, Is.EqualTo(1)); Assert.That(saves, Is.EqualTo(1));
+                Assert.That(claim.interactable, Is.False);
+                Assert.That(text.text, Is.EqualTo("받을 보상 없음"));
+                foreach (var row in rows)
+                {
+                    if (!row.gameObject.activeSelf) continue;
+                    var rowClaim = (Button)typeof(PlayerLevelRewardRow).GetField("_claimButton", Private).GetValue(row);
+                    var rowText = (TMP_Text)typeof(PlayerLevelRewardRow).GetField("_buttonText", Private).GetValue(row);
+                    Assert.That(rowClaim.interactable, Is.False, "Visible rows must refresh in the same click.");
+                    Assert.That(rowText.text, Is.EqualTo("수령 완료"));
+                }
+                view.Bind(null); Refresh(); claim.onClick.Invoke();
+                Assert.That(claim.interactable, Is.False);
+                Assert.That(stats.AvailablePoints, Is.EqualTo(before + pending));
+            }
+            finally { controls.SetInputBlocked(false); Object.DestroyImmediate(view.gameObject); }
+        }
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator RewardBindingAndIndividualClaimsRefreshWithoutWaitingForAFrame()
+    {
+        var experience = _player.GetComponent<PlayerExperience>();
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        Assert.That(experience.AddExperience(400), Is.True);
+        Assert.That(experience.Level, Is.EqualTo(5));
+        _replacement = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab"));
+        var otherStats = _replacement.GetComponent<PlayerBaseStats>();
+        var authored = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/InitialStagePlayerHUD.prefab")
+            .GetComponentInChildren<PlayerLevelRewardsView>(true);
+        var view = Object.Instantiate(authored);
+        try
+        {
+            var rows = (PlayerLevelRewardRow[])typeof(PlayerLevelRewardsView).GetField("_rows", Private).GetValue(view);
+            var claim = (Button)typeof(PlayerLevelRewardRow).GetField("_claimButton", Private).GetValue(rows[0]);
+            var rowText = (TMP_Text)typeof(PlayerLevelRewardRow).GetField("_buttonText", Private).GetValue(rows[0]);
+            var all = (Button)typeof(PlayerLevelRewardsView).GetField("_claimAllButton", Private).GetValue(view);
+            var total = (TMP_Text)typeof(PlayerLevelRewardsView).GetField("_claimAllText", Private).GetValue(view);
+            view.Bind(_player.GetComponent<PlayerInfo>());
+            Assert.That(claim.interactable, Is.True);
+            Assert.That(total.text, Is.EqualTo("모두 받기 · 스탯 +4\n무기 토큰 +1"));
+            view.Bind(_replacement.GetComponent<PlayerInfo>());
+            Assert.That(claim.interactable, Is.False, "Rebinding must clear the previous actor's claimable rows immediately.");
+            Assert.That(rowText.text, Is.EqualTo("미달성"));
+            claim.onClick.Invoke();
+            Assert.That(stats.AvailablePoints, Is.Zero);
+            Assert.That(otherStats.AvailablePoints, Is.Zero);
+            view.Bind(_player.GetComponent<PlayerInfo>());
+            claim.onClick.Invoke();
+            Assert.That(rowText.text, Is.EqualTo("수령 완료"));
+            Assert.That(claim.interactable, Is.False);
+            Assert.That(total.text, Is.EqualTo("모두 받기 · 스탯 +3\n무기 토큰 +1"));
+            view.Bind(null);
+            Assert.That(all.interactable, Is.False);
+            Assert.That(total.text, Is.EqualTo("받을 보상 없음"));
+            Assert.That(System.Array.TrueForAll(rows, row => !row.gameObject.activeSelf), Is.True);
+            claim.onClick.Invoke();
+            Assert.That(stats.AvailablePoints, Is.EqualTo(1));
+            view.Bind(_player.GetComponent<PlayerInfo>());
+            all.onClick.Invoke(); all.onClick.Invoke();
+            Assert.That(stats.AvailablePoints, Is.EqualTo(4));
+            Assert.That(_player.GetComponent<PlayerArmory>().State.Tokens, Is.EqualTo(1));
+            Assert.That(_player.GetComponent<PlayerSkillResearch>().Tokens, Is.Zero);
+            Assert.That(otherStats.AvailablePoints, Is.Zero);
+        }
+        finally { Object.DestroyImmediate(view.gameObject); }
+        yield return null;
+    }
+
+    [UnityTest]
     public IEnumerator CriticalDamageUsesTheInjectedSourceAndStopsUsingItWhenUnavailable()
     {
         var experience = _player.GetComponent<PlayerExperience>();

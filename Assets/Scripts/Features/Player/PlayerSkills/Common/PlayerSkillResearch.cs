@@ -8,9 +8,11 @@ using UnityEngine;
 public sealed class PlayerSkillResearch : MonoBehaviour
 {
     private PlayerExperience _experience;
+    private PlayerBaseStats _baseStats;
     private PlayerSkillController _controller;
     private PlayerControlState _controls;
-    private int _rewardedLevel = 1, _tokens = 1, _unlocked = 1 << (int)PlayerSkillId.Bomb;
+    private int _rewardedLevel = 1, _tokens, _unlocked = 1 << (int)PlayerSkillId.Bomb;
+    private PlayerLevelTokenRewards.Ledger _rewardHistory = new();
     private int _legacyUnlocks;
     private bool _levelRewardsPending;
     private readonly PlayerSkillId[] _candidates = { PlayerSkillId.Bomb, PlayerSkillId.None, PlayerSkillId.None, PlayerSkillId.None };
@@ -44,17 +46,19 @@ public sealed class PlayerSkillResearch : MonoBehaviour
             Unity.Netcode.NetworkManager.Singleton.IsServer);
     public bool CanChangeCandidates => CanModify && _controls != null && _controls.IsInSpaceship;
     private void Awake()
-    { _experience = GetComponent<PlayerExperience>(); _controller = GetComponent<PlayerSkillController>(); _controls = GetComponent<PlayerControlState>(); }
+    { _experience = GetComponent<PlayerExperience>(); _baseStats = GetComponent<PlayerBaseStats>(); _controller = GetComponent<PlayerSkillController>(); _controls = GetComponent<PlayerControlState>(); }
     private void OnEnable()
     {
         if (_experience == null) return;
         _experience.LevelChanged += OnLevelChanged; _experience.Changed += QueueLevelRewards;
+        if (_baseStats != null) { _baseStats.LevelRewardsClaimed += ReconcileLevelRewards; _baseStats.Changed += QueueLevelRewards; }
         ReconcileLevelRewards();
     }
     private void OnDisable()
     {
         if (_experience == null) return;
         _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards;
+        if (_baseStats != null) { _baseStats.LevelRewardsClaimed -= ReconcileLevelRewards; _baseStats.Changed -= QueueLevelRewards; }
     }
     private void OnLevelChanged(int before, int after) => ReconcileLevelRewards();
     private void QueueLevelRewards() => _levelRewardsPending = true;
@@ -64,11 +68,13 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     private void ReconcileLevelRewards()
     {
         _levelRewardsPending = false;
-        if (_experience == null || (Unity.Netcode.NetworkManager.Singleton != null &&
+        if (_experience == null || _baseStats == null || (Unity.Netcode.NetworkManager.Singleton != null &&
             Unity.Netcode.NetworkManager.Singleton.IsListening && !Unity.Netcode.NetworkManager.Singleton.IsServer)) return;
         int after = _experience.Level;
-        if (after <= _rewardedLevel) return;
-        _tokens += after - _rewardedLevel; _rewardedLevel = after; Changed?.Invoke();
+        _rewardedLevel = Math.Max(_rewardedLevel, after);
+        int amount = _rewardHistory.Grant(after, _baseStats.IsRewardClaimed, true);
+        if (amount == 0) return;
+        _tokens += amount; Changed?.Invoke();
     }
     public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && _tokens > 0 &&
         IsUnlocked(Prerequisite(id)) && _controller.IsConfiguredSkill(id);
@@ -85,7 +91,8 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         _candidates[slot] = id;
         _controller.OnCandidatesChanged(); Changed?.Invoke(); return true;
     }
-    internal Snapshot Capture() => new(_tokens, _rewardedLevel, _unlocked, (PlayerSkillId[])_candidates.Clone(), _upgrades, legacyUnlocks: _legacyUnlocks);
+    internal Snapshot Capture() => new(_tokens, _rewardedLevel, _unlocked, (PlayerSkillId[])_candidates.Clone(), _upgrades,
+        legacyUnlocks: _legacyUnlocks, history: _rewardHistory);
     // v1에는 연구 비용이 없었습니다. 과거 장착과 그 선행만 무료로 승계하고
     // 실제 XP/레벨이나 이후 레벨 보상 기준을 올리지 않습니다. Prepare 전용이며 원본을 바꾸지 않습니다.
     internal Snapshot MigrateLegacyLoadout(PlayerSkillId q, PlayerSkillId e)
@@ -100,13 +107,16 @@ public sealed class PlayerSkillResearch : MonoBehaviour
             if (Array.IndexOf(candidates, selected) < 0) candidates[slot++] = selected;
         }
         int level = _experience != null ? _experience.Level : GetComponent<PlayerExperience>().Level;
-        return new Snapshot(level, level, unlocked, candidates, new int[7],
-            legacyUnlocks: unlocked & ~(1 << (int)PlayerSkillId.Bomb));
+        var history = new PlayerLevelTokenRewards.Ledger();
+        int tokens = history.Grant(level, claimed => _baseStats != null && _baseStats.IsRewardClaimed(claimed), true);
+        return new Snapshot(tokens, level, unlocked, candidates, new int[7],
+            legacyUnlocks: unlocked & ~(1 << (int)PlayerSkillId.Bomb), history: history);
     }
     internal void Restore(Snapshot state)
     {
         _tokens = state.Tokens; _rewardedLevel = state.RewardedLevel; _unlocked = state.Unlocked;
         _legacyUnlocks = state.LegacyUnlocks;
+        _rewardHistory = state.History.Clone();
         Array.Copy(state.Candidates, _candidates, 4);
         Array.Copy(state.Upgrades, _upgrades, 7);
         QueueLevelRewards();
@@ -117,11 +127,13 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         public readonly int Tokens, RewardedLevel, Unlocked, LegacyUnlocks;
         public readonly PlayerSkillId[] Candidates;
         public readonly int[] Upgrades;
-        public Snapshot(int tokens, int rewarded, int unlocked, PlayerSkillId[] candidates, int[] upgrades, bool legacy = false, int legacyUnlocks = 0)
+        public readonly PlayerLevelTokenRewards.Ledger History;
+        public Snapshot(int tokens, int rewarded, int unlocked, PlayerSkillId[] candidates, int[] upgrades, bool legacy = false,
+            int legacyUnlocks = 0, PlayerLevelTokenRewards.Ledger history = null)
         {
             int knownMask = 0; for (int i=1;i<=(int)PlayerSkillId.DualWield;i++) knownMask |= 1<<i;
             int legacyMask = (1 << (int)PlayerSkillId.PlayerTurret) | (1 << (int)PlayerSkillId.EnergyBarrier) | (1 << (int)PlayerSkillId.LureBeacon);
-            if (tokens < 0 || rewarded < 1 || rewarded > 1000 || tokens > rewarded - (legacy ? 1 : 0) ||
+            if (tokens < 0 || rewarded < 1 || rewarded > 1000 || (history == null && tokens > rewarded - (legacy ? 1 : 0)) ||
                 (legacyUnlocks & ~legacyMask) != 0 || (legacyUnlocks & ~unlocked) != 0 ||
                 (unlocked & ~knownMask) != 0 || (unlocked & (1 << (int)PlayerSkillId.Bomb)) == 0 || candidates == null || candidates.Length != 4 || upgrades == null || upgrades.Length != 7 || upgrades[0] != 0)
                 throw new InvalidDataException("Invalid skill research state.");
@@ -141,7 +153,8 @@ public sealed class PlayerSkillResearch : MonoBehaviour
                     throw new InvalidDataException("Invalid skill upgrade level.");
                 spent += upgrades[i];
             }
-            if ((long)tokens + spent != rewarded - (legacy ? 1 : 0)) throw new InvalidDataException("Invalid skill token accounting.");
+            if ((long)tokens + spent != (history != null ? history.Total : rewarded - (legacy ? 1 : 0)))
+                throw new InvalidDataException("Invalid skill token accounting.");
             int seen = 0;
             foreach (var id in candidates)
             {
@@ -151,13 +164,19 @@ public sealed class PlayerSkillResearch : MonoBehaviour
                 seen |= 1 << (int)id;
             }
             Tokens=tokens+(legacy ? 1 : 0); RewardedLevel=rewarded; Unlocked=unlocked; LegacyUnlocks=legacyUnlocks; Candidates=(PlayerSkillId[])candidates.Clone();
+            History = history?.Clone() ?? PlayerLevelTokenRewards.Ledger.Legacy(rewarded, rewarded);
             Upgrades=(int[])upgrades.Clone();
         }
         public void Write(BinaryWriter writer)
-        { writer.Write(Tokens); writer.Write(RewardedLevel); writer.Write(Unlocked); foreach(var id in Candidates)writer.Write((int)id); foreach(var value in Upgrades)writer.Write(value); writer.Write(LegacyUnlocks); }
-        public static Snapshot Read(BinaryReader reader, bool legacy = false, bool hasLegacyUnlocks = false) => new(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(),
-            new[]{(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32()},
-            new[]{reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32()}, legacy,
-            hasLegacyUnlocks ? reader.ReadInt32() : 0);
+        { writer.Write(Tokens); writer.Write(RewardedLevel); writer.Write(Unlocked); foreach(var id in Candidates)writer.Write((int)id); foreach(var value in Upgrades)writer.Write(value); writer.Write(LegacyUnlocks); History.Write(writer); }
+        public static Snapshot Read(BinaryReader reader, bool legacy = false, bool hasLegacyUnlocks = false, bool hasClaimHistory = false)
+        {
+            int tokens = reader.ReadInt32(), rewarded = reader.ReadInt32(), unlocked = reader.ReadInt32();
+            var candidates = new[]{(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32()};
+            var upgrades = new[]{reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32()};
+            int legacyUnlocks = hasLegacyUnlocks ? reader.ReadInt32() : 0;
+            return new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks,
+                hasClaimHistory ? PlayerLevelTokenRewards.Ledger.Read(reader, rewarded, true) : null);
+        }
     }
 }
