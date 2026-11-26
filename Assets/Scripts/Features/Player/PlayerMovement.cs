@@ -23,6 +23,8 @@ public class PlayerMovement : MonoBehaviour
     private Tilemap _fieldGround;
     private int _groundScene = -1;
     private float _nextGroundSearch;
+    private bool _hasSafeGroundPosition;
+    private Vector2 _safeGroundPosition;
 
     public float BaseMoveSpeed => float.IsNaN(moveSpeed) || float.IsInfinity(moveSpeed) ? 0 : Mathf.Max(0, moveSpeed);
     public float MoveSpeed => BaseMoveSpeed * (_baseStats != null ? _baseStats.MovementMultiplier : 1);
@@ -71,6 +73,7 @@ public class PlayerMovement : MonoBehaviour
     // 일반 이동과 대시가 서로 속도를 덮어쓰지 않도록 한 곳에서만 적용합니다.
     private void FixedUpdate()
     {
+        ConstrainPhysicalPosition();
         if (!CanAcceptInput)
         {
             HoldOrStop();
@@ -83,20 +86,77 @@ public class PlayerMovement : MonoBehaviour
         Vector2 velocity = _dash != null && step > 0 && _dash.TryGetVelocity(step, out var dashVelocity)
             ? dashVelocity : inputHandler.MoveInput * MoveSpeed;
         velocity *= _slowEffects.SpeedMultiplier * (Time.fixedDeltaTime > 0 ? step / Time.fixedDeltaTime : 0f);
-        if (_controls == null || !_controls.IsInSpaceship)
+        Tilemap ground = FindFieldGround();
+        if (ground != null)
         {
-            // 필드 바닥만 조회하며, 허브 이동에는 필드 해안 제한을 적용하지 않습니다.
-            if (_groundScene != gameObject.scene.handle || (_fieldGround == null && Time.unscaledTime >= _nextGroundSearch))
-            {
-                _groundScene = gameObject.scene.handle;
-                _fieldGround = PlayerTurretPlacementRules.FindGround(gameObject.scene);
-                _nextGroundSearch = Time.unscaledTime + .5f;
-            }
-            Bounds feet = _colliders != null && _colliders.isActiveAndEnabled
-                ? _colliders.GroundBounds : new Bounds(transform.position, Vector3.zero);
-            velocity = PlayerGroundMovement.ConstrainVelocity(_fieldGround, feet, velocity, Time.fixedDeltaTime);
+            velocity = PlayerGroundMovement.ConstrainVelocity(ground, GroundBounds, velocity, Time.fixedDeltaTime);
         }
         rb.linearVelocity = velocity;
+    }
+
+    // 충돌 해소/외력은 FixedUpdate에서 정한 속도와 별개로 몸을 밀 수 있습니다.
+    // 다음 물리 스텝 전과 렌더링 전에 검사하며, 입력 잠금 중에도 해안 제한을 유지합니다.
+    private void LateUpdate() => ConstrainPhysicalPosition();
+
+    private Bounds GroundBounds => _colliders != null && _colliders.isActiveAndEnabled
+        ? _colliders.GroundBounds : new Bounds(transform.position, Vector3.zero);
+
+    private Tilemap FindFieldGround()
+    {
+        if (_controls != null && _controls.IsInSpaceship)
+        {
+            _hasSafeGroundPosition = false;
+            return null;
+        }
+        if (_groundScene != gameObject.scene.handle)
+        {
+            _groundScene = gameObject.scene.handle;
+            _fieldGround = null;
+            _hasSafeGroundPosition = false;
+            _nextGroundSearch = 0;
+        }
+        if (_fieldGround == null && Time.unscaledTime >= _nextGroundSearch)
+        {
+            _fieldGround = PlayerTurretPlacementRules.FindGround(gameObject.scene);
+            _hasSafeGroundPosition = false;
+            _nextGroundSearch = Time.unscaledTime + .5f;
+        }
+        return _fieldGround;
+    }
+
+    private void ConstrainPhysicalPosition()
+    {
+        if (rb == null) return;
+        Tilemap ground = FindFieldGround();
+        if (ground == null || !ground.isActiveAndEnabled)
+        {
+            _hasSafeGroundPosition = false;
+            return;
+        }
+        Bounds feet = GroundBounds;
+        if (PlayerTurretPlacementRules.IsOnGround(ground, feet))
+        {
+            // 포털/체크포인트의 유효한 도착점도 그대로 새 기준으로 삼습니다.
+            _safeGroundPosition = rb.position;
+            _hasSafeGroundPosition = true;
+            return;
+        }
+        if (!_hasSafeGroundPosition) return; // 잘못된 초기 배치를 임의의 육지로 강제 이동시키지 않습니다.
+        Vector2 displacement = rb.position - _safeGroundPosition;
+        Bounds startFeet = feet;
+        startFeet.center -= (Vector3)displacement;
+        if (!PlayerTurretPlacementRules.IsOnGround(ground, startFeet))
+        {
+            _hasSafeGroundPosition = false;
+            return;
+        }
+        Vector2 travel = PlayerGroundMovement.ConstrainVelocity(ground, startFeet, displacement, 1f);
+        Vector2 position = _safeGroundPosition + travel;
+        feet.center += (Vector3)(position - rb.position);
+        rb.position = position;
+        transform.position = new Vector3(position.x, position.y, transform.position.z);
+        rb.linearVelocity = PlayerGroundMovement.ConstrainVelocity(ground, feet, rb.linearVelocity, Time.fixedDeltaTime);
+        _safeGroundPosition = position;
     }
 
     private void HoldOrStop()
@@ -124,5 +184,9 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    private void OnDisable() => StopImmediately();
+    private void OnDisable()
+    {
+        _hasSafeGroundPosition = false;
+        StopImmediately();
+    }
 }
