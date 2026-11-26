@@ -11,6 +11,9 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     [SerializeField] private Color hitColor = new(1f, 0.25f, 0.25f, 1f);
     [SerializeField, Min(0f)] private float hitFlashDuration = 0.12f;
 
+    [Header("감속 연출")]
+    [SerializeField] private Color slowColor = new(0.3f, 0.65f, 1f, 1f);
+
     [Header("사망 연출")]
     [SerializeField, Min(0f)] private float deathFadeDuration = 0.55f;
 
@@ -24,6 +27,12 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private float _hitFlashElapsed;
     private float _deathElapsed;
     private bool _isDying;
+    private EnemyMovement _slowMovement;
+    private EnemyNetworkController _slowNetwork;
+    private bool _wasSlowed;
+    private bool IsSlowed => _slowNetwork != null && _slowNetwork.IsSpawned
+        ? _slowNetwork.IsSlowedForPresentation
+        : _slowMovement != null && _slowMovement.isActiveAndEnabled && _slowMovement.SlowSpeedMultiplier < 1f;
 
     /// <summary>서버가 네트워크 제거까지 기다릴 사망 페이드 시간을 반환한다.</summary>
     public float DeathFadeDuration => deathFadeDuration;
@@ -33,6 +42,8 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     /// <summary>재사용 시 복원할 원래 색상과 충돌·물리 상태를 저장한다.</summary>
     private void Awake()
     {
+        _slowMovement = GetComponent<EnemyMovement>();
+        _slowNetwork = GetComponent<EnemyNetworkController>();
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>(true);
         _originalColors = new Color[_spriteRenderers.Length];
         for (int i = 0; i < _spriteRenderers.Length; i++)
@@ -59,7 +70,10 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         }
 
         if (_hitFlashElapsed < 0f)
+        {
+            if (_wasSlowed != IsSlowed) ApplyHitFlash(0f);
             return;
+        }
 
         _hitFlashElapsed += Time.deltaTime;
         float progress = hitFlashDuration <= 0f
@@ -77,6 +91,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     public void ResetPresentation()
     {
         _isDying = false;
+        _wasSlowed = false;
         _hitFlashElapsed = -1f;
         _deathElapsed = 0f;
         RestoreOriginalColors();
@@ -139,15 +154,20 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     /// <summary>원래 투명도를 유지하면서 피격 색의 혼합 비율을 적용한다.</summary>
     private void ApplyHitFlash(float amount)
     {
+        bool slowed = IsSlowed;
+        _wasSlowed = slowed;
         for (int i = 0; i < _spriteRenderers.Length; i++)
         {
             SpriteRenderer spriteRenderer = _spriteRenderers[i];
             if (spriteRenderer == null)
                 continue;
 
-            Color tint = hitColor;
-            tint.a = _originalColors[i].a;
-            spriteRenderer.color = Color.Lerp(_originalColors[i], tint, amount);
+            Color original = _originalColors[i];
+            Color baseline = slowed ? Color.Lerp(original, slowColor, .8f) : original;
+            // 연속 냉기 피해에도 파란 상태가 붉은 점멸에 가려지지 않게 밝게 점멸한다.
+            Color tint = slowed ? Color.Lerp(baseline, Color.white, .3f) : hitColor;
+            baseline.a = tint.a = original.a;
+            spriteRenderer.color = Color.Lerp(baseline, tint, amount);
         }
     }
 

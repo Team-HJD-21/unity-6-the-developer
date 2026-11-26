@@ -116,8 +116,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.32
-      minScalar: 0.24
+      scalar: 0.46222222
+      minScalar: 0.34666666
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -4961,8 +4961,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.32
-      minScalar: 0.24
+      scalar: 0.46222222
+      minScalar: 0.34666666
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -9840,8 +9840,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.32
-      minScalar: 0.24
+      scalar: 0.46222222
+      minScalar: 0.34666666
       maxCurve:
         serializedVersion: 2
         m_Curve:

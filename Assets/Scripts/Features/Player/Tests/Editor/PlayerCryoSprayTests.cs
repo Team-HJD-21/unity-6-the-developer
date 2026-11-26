@@ -42,7 +42,7 @@ public sealed class PlayerCryoSprayTests
         Vector2 direction = rotation * Vector2.right;
         var inside = Enemy(rotation * new Vector2(2, .35f));
         var outside = Enemy(rotation * new Vector2(2, 1.6f));
-        var distant = Enemy(direction * 5.5f);
+        var distant = Enemy(direction * (_spray.Range + 1f));
         var behind = Enemy(-direction);
         // One health owns two hitboxes; both are queried but damage is applied once.
         inside.gameObject.AddComponent<CircleCollider2D>().radius = .1f;
@@ -50,6 +50,86 @@ public sealed class PlayerCryoSprayTests
         Assert.That(inside.CurrentHealth, Is.EqualTo(inside.MaxHealth - 3));
         foreach (var untouched in new[] { outside, distant, behind })
             Assert.That(untouched.CurrentHealth, Is.EqualTo(untouched.MaxHealth));
+    }
+
+    [Test]
+    public void LongerSprayHitsBeyondTheOldRangeAndBothAuthoredHandsUseTheSameRange()
+    {
+        Assert.That(_spray.Range, Is.EqualTo(6.5f));
+        var distant = Enemy(new Vector2(5.7f, .15f));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(distant.CurrentHealth, Is.EqualTo(distant.MaxHealth - 1));
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var sprays = player.GetComponentsInChildren<PlayerCryoSpray>(true);
+        Assert.That(sprays.Length, Is.EqualTo(2));
+        foreach (var spray in sprays) Assert.That(spray.Range, Is.EqualTo(6.5f));
+    }
+
+    [Test]
+    public void RealSlowStateTintsBlueThroughHitFlashAndRestoresAfterRefreshExpiryOrDisable()
+    {
+        var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);
+        target.gameObject.AddComponent<Rigidbody2D>().gravityScale = 0;
+        var movement = target.gameObject.AddComponent<EnemyMovement>();
+        typeof(EnemyMovement).GetMethod("Awake", Private).Invoke(movement, null);
+        var display = target.gameObject.AddComponent<SpriteRenderer>();
+        Color original = new(.8f, .65f, .5f, .45f); display.color = original;
+        var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
+        typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
+        visual.ResetPresentation();
+        void Refresh() => typeof(EnemyHitDeathVisual).GetMethod("Update", Private).Invoke(visual, null);
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
+        Assert.That(display.color.b, Is.GreaterThan(display.color.r));
+        Assert.That(display.color.a, Is.EqualTo(original.a));
+        visual.PlayHitFlash(); Refresh();
+        Assert.That(display.color.b, Is.GreaterThan(display.color.r), "Repeated cryo hits must not replace the blue status with red.");
+        clock.Now = 1;
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        clock.Now = 1.6;
+        typeof(EnemyHitDeathVisual).GetField("_hitFlashElapsed", Private).SetValue(visual, -1f); Refresh();
+        Assert.That(display.color.b, Is.GreaterThan(display.color.r), "A refreshed slow must outlive the first expiry.");
+        clock.Now = 2.51; Refresh();
+        Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f));
+        Assert.That(display.color, Is.EqualTo(original));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
+        typeof(EnemyMovement).GetMethod("OnDisable", Private).Invoke(movement, null); Refresh();
+        Assert.That(display.color, Is.EqualTo(original));
+        visual.ResetPresentation(); Assert.That(display.color, Is.EqualTo(original));
+    }
+
+    [Test]
+    public void ClientSlowPresentationReadsReplicatedFlagWithoutLocallyApplyingAMovementDebuff()
+    {
+        var target = Enemy(Vector2.right * 2);
+        target.gameObject.AddComponent<Rigidbody2D>().gravityScale = 0;
+        var movement = target.gameObject.AddComponent<EnemyMovement>();
+        typeof(EnemyMovement).GetMethod("Awake", Private).Invoke(movement, null);
+        var network = target.gameObject.AddComponent<EnemyNetworkController>();
+        typeof(EnemyNetworkController).GetMethod("Awake", Private).Invoke(network, null);
+        var display = target.gameObject.AddComponent<SpriteRenderer>();
+        Color original = new(.8f, .65f, .5f, .45f); display.color = original;
+        var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
+        typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
+        visual.ResetPresentation();
+        // 전송 자체가 아니라 Client에 도착한 초기/변경 스냅샷의 표시 경로를 검사한다.
+        var spawned = typeof(Unity.Netcode.NetworkBehaviour).GetProperty("IsSpawned");
+        var state = typeof(EnemyNetworkController).GetField("_slowedForPresentation", Private);
+        try
+        {
+            spawned.SetValue(network, true);
+            Assert.That(network.IsServer, Is.False);
+            foreach (bool slowed in new[] { true, false, true })
+            {
+                state.SetValue(network, new Unity.Netcode.NetworkVariable<bool>(slowed));
+                typeof(EnemyHitDeathVisual).GetMethod("Update", Private).Invoke(visual, null);
+                Assert.That(network.IsSlowedForPresentation, Is.EqualTo(slowed));
+                if (slowed) Assert.That(display.color.b, Is.GreaterThan(display.color.r));
+                else Assert.That(display.color, Is.EqualTo(original));
+                Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f), "Client must only display the authoritative state.");
+            }
+        }
+        finally { spawned.SetValue(network, false); }
     }
 
     [Test]
@@ -171,7 +251,7 @@ public sealed class PlayerCryoSprayTests
         {
             var armory = _spray.gameObject.AddComponent<PlayerArmory>();
             typeof(PlayerArmory).GetField("_settings", Private).SetValue(armory, settings);
-            armory.State.GrantLevelRewards(level, 1);
+            armory.State.GrantClaimedRewards(10, _ => true);
             for (int i = 1; i < level; i++) Assert.That(armory.State.Upgrade(WeaponType.CryoBlaster), Is.True);
             var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
             var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);

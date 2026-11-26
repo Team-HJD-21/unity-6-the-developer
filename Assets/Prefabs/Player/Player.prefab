@@ -2278,7 +2278,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCryoSpray
   _vfxPrefab: {fileID: 5041088827715985162, guid: 08d608976a8168549906bd2cfa791c1b, type: 3}
   _randomStream: vfx/player-cryo-spray
-  _range: 4.5
+  _range: 6.5
   _muzzleHalfWidth: 0.12
   _endHalfWidth: 1.4
   _slowDuration: 1.5
@@ -2416,7 +2416,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCryoSpray
   _vfxPrefab: {fileID: 5041088827715985162, guid: 08d608976a8168549906bd2cfa791c1b, type: 3}
   _randomStream: vfx/player-cryo-spray/secondary
-  _range: 4.5
+  _range: 6.5
   _muzzleHalfWidth: 0.12
   _endHalfWidth: 1.4
   _slowDuration: 1.5

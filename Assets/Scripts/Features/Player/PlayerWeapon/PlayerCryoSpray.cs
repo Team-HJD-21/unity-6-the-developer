@@ -13,7 +13,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
 {
     [SerializeField] private GameObject _vfxPrefab;
     [SerializeField] private string _randomStream = "vfx/player-cryo-spray";
-    [SerializeField, Min(.1f)] private float _range = 4.5f;
+    [SerializeField, Min(.1f)] private float _range = 6.5f;
     [SerializeField, Min(0f)] private float _muzzleHalfWidth = .12f;
     [SerializeField, Min(.1f)] private float _endHalfWidth = 1.4f;
     [SerializeField, Min(.01f)] private float _slowDuration = 1.5f;

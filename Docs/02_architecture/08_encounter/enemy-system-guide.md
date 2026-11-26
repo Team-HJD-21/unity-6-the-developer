@@ -202,9 +202,11 @@ bool applied = receiver != null &&
 
 동일 배율의 재적중은 기존 기한을 줄이지 않고 갱신한다. 다른 배율은 각각 만료하며 활성 효과 중 가장 강한 감속만 적용한다. 서로 다른 활성 배율은 최대 64개이고 상한에 도달하면 새로운 배율만 거절한다. `BaseMoveSpeed`는 설정 원속도, `MoveSpeed`는 감속을 반영한 목표 속도, `SlowSpeedMultiplier`는 현재 배율이다. 실제 Rigidbody2D 이동과 밀림 속도 상한에 적용되며, 컴포넌트를 비활성화하면 효과를 해제한다. 새 프리팹 컴포넌트 추가는 필요 없다.
 
-감속 기한은 `FieldSimulationTime`을 사용한다. 적 체크포인트 `world/enemies` v4는 배율과 남은 시간을 저장하며 v1~v3는 감속 없는 상태로 읽는다. 서버의 실제 이동은 기존 위치 동기화를 통해 Client에 전달하고, 별도 냉기 시각 효과는 추가하지 않는다.
+감속 기한은 `FieldSimulationTime`을 사용한다. 적 체크포인트 `world/enemies` v4는 배율과 남은 시간을 저장하며 v1~v3는 감속 없는 상태로 읽는다. 서버의 실제 이동은 기존 위치 동기화를 통해 Client에 전달한다.
 
-현재 `PlayerCryoSpray`의 피해 루프에는 이 API를 연결하지 않았다. Player 담당자가 기존 확정 피격 경로에서 호출해야 실제 냉각 무기에 적용된다.
+2026-11-16 현재 `PlayerCryoSpray`는 확정 피해 이후 Player 출처로 이 API를 호출하고 마지막 적중부터 1.5초 동안 감속을 유지한다. `EnemyHitDeathVisual`은 현재 감속 배율이 1 미만이면 원래 alpha를 보존한 파란색을 혼합하고, 감속 중 피격은 밝은 파란색으로 점멸한다. 만료·효과 해제 시 원래 색으로 돌아가며 사망 페이드는 기존 경로를 유지한다. 색상은 해당 컴포넌트의 `slowColor`에서 조절한다.
+
+`EnemyNetworkController`의 `_slowedForPresentation`은 서버 쓰기·모두 읽기의 `NetworkVariable<bool>`이다. 서버 Update는 실제 활성 감속과 생존 상태를 읽어 변경될 때만 갱신한다. `IsSlowedForPresentation`은 서버/로컬에서는 실제 상태를, 스폰된 Client에서는 동기화된 상태를 반환한다. Client는 새 감속 판정을 실행하지 않고 색상만 표시한다. 스폰 시 서버가 상태를 초기화하고 현재 값은 늦은 참가자에게도 전달한다. 감속 체크포인트 형식은 바꾸지 않으며 복원 후 첫 서버 Update에서 표시 상태를 다시 계산한다. 실제 Host/Client 간 전송·지연·늦은 참가 인수는 별도 검증이다.
 
 ## 실행 권한과 시간
 
