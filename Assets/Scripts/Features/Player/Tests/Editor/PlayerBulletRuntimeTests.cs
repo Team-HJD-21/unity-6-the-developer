@@ -288,6 +288,8 @@ public sealed class PlayerBulletRuntimeTests
                 var bullet = Object.Instantiate(prefab, _muzzle.position, Quaternion.identity).GetComponent<PlayerBullet>();
                 _bullets.Add(bullet);
                 Assert.That(bullet.Initialize(Color.cyan, 1f, Vector2.down, variant.cryogenic), Is.True);
+                bullet.GetComponent<SpriteRenderer>().sortingLayerName = "Default";
+                bullet.GetComponent<SpriteRenderer>().sortingOrder = 37;
                 for (int step = 0; step < 8 && bullet != null; step++) yield return new WaitForFixedUpdate();
                 yield return null;
 
@@ -296,6 +298,10 @@ public sealed class PlayerBulletRuntimeTests
                 Assert.That(effects.Length, Is.EqualTo(1), $"{variant}: one impact for the first blocking body.");
                 Assert.That(effects[0].name, Is.EqualTo(expectedImpact.name + "(Clone)"),
                     "World and monster hits must use the same authored impact prefab.");
+                var impactRenderer = effects[0].GetComponent<SpriteRenderer>();
+                Assert.That(impactRenderer.sortingLayerName, Is.EqualTo("Entities"));
+                Assert.That(impactRenderer.sortingOrder, Is.Zero,
+                    "Impact sorting must remain independent of the bullet's layer and order.");
                 Assert.That(Vector2.Distance(effects[0].transform.position, _muzzle.position), Is.LessThan(.6f),
                     "The projectile must stop at the near surface rather than the next physics position.");
                 Object.DestroyImmediate(obstacle);

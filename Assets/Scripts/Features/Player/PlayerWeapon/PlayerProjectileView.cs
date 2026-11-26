@@ -25,6 +25,7 @@ public sealed class PlayerProjectileView : MonoBehaviour
         var point = position.HasValue ? new Vector3(position.Value.x, position.Value.y, transform.position.z) : transform.position;
         var effect = Instantiate(_impactPrefab, point, Quaternion.identity);
         SceneManager.MoveGameObjectToScene(effect.gameObject, gameObject.scene);
-        effect.SetTint(_tint, _renderer);
+        // Impact prefabs own their Entities / 0 sorting, independently of the flying bullet.
+        effect.SetTint(_tint, null);
     }
 }
