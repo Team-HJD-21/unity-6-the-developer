@@ -10,6 +10,7 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
     [SerializeField] private RectTransform _panel;
     [SerializeField] private Image _fill;
     [SerializeField] private TMP_Text _health;
+    [SerializeField] private Image _repairLeftCap, _repairRightCap;
     private Image _background, _track;
     private Color _hoverFillColor, _hoverTrackColor;
     private Vector2 _hoverTrackSize;
@@ -59,6 +60,8 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
             _styleCached = true;
         }
         _fill.color = repairing ? Color.white : _hoverFillColor;
+        if (_repairLeftCap != null) _repairLeftCap.gameObject.SetActive(repairing);
+        if (_repairRightCap != null) _repairRightCap.gameObject.SetActive(repairing);
         _health.gameObject.SetActive(!repairing && _hoverNumbersVisible);
         if (_background != null) _background.enabled = !repairing && _hoverBackgroundEnabled;
         if (_track != null)

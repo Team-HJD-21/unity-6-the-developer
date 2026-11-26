@@ -12,6 +12,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 public sealed class PlayerProgressionInstallationRuntimeTests
@@ -170,6 +171,10 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
         var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
         var track = fill.transform.parent.GetComponent<UnityEngine.UI.Image>();
+        var leftCap = (Image)new SerializedObject(view).FindProperty("_repairLeftCap").objectReferenceValue;
+        var rightCap = (Image)new SerializedObject(view).FindProperty("_repairRightCap").objectReferenceValue;
+        Assert.That(leftCap != null && rightCap != null, Is.True);
+        Assert.That(leftCap.gameObject.activeSelf || rightCap.gameObject.activeSelf, Is.False);
         Color hoverColor = fill.color;
         Vector2 hoverSize = track.rectTransform.sizeDelta;
         _hud.ShowRepairTarget(turret.transform);
@@ -177,6 +182,10 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         Assert.That(view.IsVisible, Is.True);
         Assert.That(view.HealthRatio, Is.EqualTo(.5f));
         Assert.That(fill.color, Is.EqualTo(Color.white));
+        Assert.That(leftCap.gameObject.activeSelf && rightCap.gameObject.activeSelf, Is.True);
+        Assert.That(leftCap.rectTransform.anchorMin.x, Is.EqualTo(0));
+        Assert.That(rightCap.rectTransform.anchorMin.x, Is.EqualTo(1));
+        Assert.That(leftCap.raycastTarget || rightCap.raycastTarget, Is.False);
         Assert.That(numbers.gameObject.activeSelf, Is.False);
         Assert.That(panel.GetComponent<UnityEngine.UI.Image>().enabled, Is.False);
         Vector3 screen = RectTransformUtility.WorldToScreenPoint(null,
@@ -195,6 +204,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         _hud.Refresh(_camera, point, false);
         Assert.That(view.IsVisible, Is.True);
         Assert.That(fill.color, Is.EqualTo(hoverColor));
+        Assert.That(leftCap.gameObject.activeSelf || rightCap.gameObject.activeSelf, Is.False);
         Assert.That(track.rectTransform.sizeDelta, Is.EqualTo(hoverSize));
         Assert.That(numbers.gameObject.activeSelf, Is.True);
         Assert.That(panel.GetComponent<UnityEngine.UI.Image>().enabled, Is.True);
@@ -227,4 +237,5 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         _hud.Refresh(_camera,start,false);Assert.That(_hud.View.IsVisible,Is.False);
         Object.Destroy(barrier);yield return null;yield return SceneManager.UnloadSceneAsync(other);
     }
+
 }

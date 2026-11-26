@@ -379,7 +379,9 @@ public sealed class PlayerContinuousAimTests
             _visual.Refresh();
             var sparks = RepairSparks();
             Assert.That(sparks.Length, Is.EqualTo(1));
-            Assert.That(sparks[0].useAutoRandomSeed, Is.False);
+            Assert.That(_visual.TryGetMuzzlePosition(out var head), Is.True);
+            Assert.That(Vector3.Distance(sparks[0].transform.position, head), Is.LessThan(.001f),
+                "Overlapping body colliders must not put the repair burst back at the handle.");
             Assert.That(sparks[0].randomSeed, Is.EqualTo(123u));
             Assert.That(_presentationRandom.Draws, Is.EqualTo(1));
             var sparkSorting = sparks[0].GetComponent<ParticleSystemRenderer>();
@@ -411,10 +413,12 @@ public sealed class PlayerContinuousAimTests
         Assert.That(effect, Is.Not.Null);
         Assert.That(effect.useAutoRandomSeed, Is.False);
         Assert.That(effect.main.loop || effect.main.playOnAwake, Is.False);
-        Assert.That(effect.main.startLifetime.constantMax, Is.LessThanOrEqualTo(.2f));
+        Assert.That(effect.main.startLifetime.constantMin, Is.GreaterThanOrEqualTo(.18f));
+        Assert.That(effect.main.startLifetime.constantMax, Is.LessThanOrEqualTo(.35f));
+        Assert.That(effect.main.startSize.constantMin, Is.GreaterThanOrEqualTo(.09f));
         Assert.That(effect.main.stopAction, Is.EqualTo(ParticleSystemStopAction.Destroy));
         Assert.That(effect.emission.burstCount, Is.EqualTo(1));
-        Assert.That(effect.emission.GetBurst(0).count.constant, Is.EqualTo(12));
+        Assert.That(effect.emission.GetBurst(0).count.constant, Is.InRange(16, 24));
         Assert.That(effect.GetComponent<ParticleSystemRenderer>().renderMode, Is.EqualTo(ParticleSystemRenderMode.Stretch));
     }
 

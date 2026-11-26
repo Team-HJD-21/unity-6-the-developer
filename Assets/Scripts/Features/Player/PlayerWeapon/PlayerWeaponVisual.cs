@@ -180,6 +180,10 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
             _repairImpactRandom == null || !_repairImpactRandom.IsAvailable ||
             (_aimControls != null && !_aimControls.CanAct) ||
             !TeamHJD.Game.Presentation.Scene.FieldSimulationTime.CanAdvance(this)) return;
+        // 몸통/포신 Collider가 겹치면 접촉점이 손잡이 쪽으로 잡힐 수 있습니다.
+        // 수리 판정은 접촉점을 사용하되 불꽃은 현재 타격 자세의 스패너 머리에 맞춥니다.
+        if (_continuousAim && _selection != null && _selection.CurrentWeapon == WeaponType.Spanner && TryGetMuzzlePosition(out var head))
+            point = head;
         // 타격 Update 뒤 포신 정렬이 바뀌어도 다음 LateUpdate의 도구보다 앞에 둡니다.
         RefreshRepairSorting();
         point.z = transform.position.z;
