@@ -42,7 +42,6 @@ public partial class PlayerAttack : MonoBehaviour
     [SerializeField, Min(.01f)] private float _sniperInterval = .85f;
     private PlayerSkillController _skills;
     private PlayerSpriteMotion _motion;
-    private PlayerTurretRepair _repair;
     private PlayerWeaponAmmo _ammo;
     private PlayerBaseStats _baseStats;
     private PlayerArmory _armory;
@@ -58,8 +57,7 @@ public partial class PlayerAttack : MonoBehaviour
     public event System.Action AttackPerformed;
     private bool CanAttack => isActiveAndEnabled && _selection != null && _selection.transform == transform &&
         _selection.IsWeaponAvailable(_selection.CurrentWeapon) &&
-        _selection.CanSelectWeapon && (_skills == null || !_skills.IsPlacingSkill) &&
-        (_repair == null || !_repair.IsRepairing);
+        _selection.CanSelectWeapon && (_skills == null || !_skills.IsPlacingSkill);
     private GameObject CurrentBulletPrefab => _selection != null ? _selection.CurrentBulletPrefab : null;
 
     private void Awake()
@@ -71,7 +69,6 @@ public partial class PlayerAttack : MonoBehaviour
         if (_cryoSpray == null) _cryoSpray = GetComponent<PlayerCryoSpray>();
         _skills = GetComponent<PlayerSkillController>();
         _motion = GetComponent<PlayerSpriteMotion>();
-        _repair = GetComponent<PlayerTurretRepair>();
         _ammo = GetComponent<PlayerWeaponAmmo>();
         _baseStats = GetComponent<PlayerBaseStats>();
         _armory = GetComponent<PlayerArmory>();

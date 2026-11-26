@@ -16,7 +16,6 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     private PlayerControlState _controls;
     private PlayerWeaponSelection _selection;
     private PlayerSkillController _skills;
-    private PlayerTurretRepair _repair;
     private PlayerSkillCastPresentation _skillCast;
     private PlayerMotion _motion;
     private PlayerAimFacing _facing;
@@ -62,7 +61,6 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
         _controls = GetComponent<PlayerControlState>();
         _selection = GetComponent<PlayerWeaponSelection>();
         _skills = GetComponent<PlayerSkillController>();
-        _repair = GetComponent<PlayerTurretRepair>();
         _skillCast = GetComponent<PlayerSkillCastPresentation>();
         _spaceManColliders = GetComponent<PlayerDirectionalColliders>();
         if (_spaceManShadow != null)
@@ -236,13 +234,9 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     private void UpdateAnimatorState()
     {
         bool supportsEightDirections = HasSpanner ? SupportsEightWayTools : SupportsEightWayRanged;
-        Vector2 lookDirection = _input.AimDirection;
-        bool repairFacing = _heldRepair && _repair != null && _repair.TryGetFacingDirection(out lookDirection);
-        PlayerAimFacing facing = repairFacing
-            ? (supportsEightDirections ? PlayerAimUtility.GetEightWayFacing(lookDirection) : PlayerAimUtility.GetFacing(lookDirection))
-            : _rig != null ? _rig.Facing : PlayerAimUtility.GetFacing(_input.AimDirection);
+        PlayerAimFacing facing = _rig != null ? _rig.Facing : PlayerAimUtility.GetFacing(_input.AimDirection);
         if (PlayerAimUtility.IsDiagonal(facing) && !supportsEightDirections)
-            facing = PlayerAimUtility.GetFacing(repairFacing ? lookDirection : _input.AimDirection);
+            facing = PlayerAimUtility.GetFacing(_input.AimDirection);
         bool hoveringAction = IsAction && HasMovementInput;
         PlayerLateralLean lateralLean = GetMovementLean(facing);
         if (!_restart && facing == _facing && hoveringAction == _hoveringAction && lateralLean == _lateralLean) return;

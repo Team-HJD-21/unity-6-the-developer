@@ -156,6 +156,53 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         yield break;
     }
     [UnityTest]
+    public IEnumerator RepairUsesCenteredWhiteBarAndReturnsToTheHoverCard()
+    {
+        var turret = Spawn("PlayerTurret", Vector3.left * 3);
+        var health = turret.GetComponent<PlayerTurretHealth>(); health.TakeDamage(50);
+        var point = (Vector2)turret.GetComponentInChildren<SpriteRenderer>().bounds.center;
+        _hud.Refresh(_camera, point, false);
+        var view = _hud.View;
+        var fill = (UnityEngine.UI.Image)typeof(PlayerInstallationHealthView).GetField("_fill", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+        var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+        var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+        var track = fill.transform.parent.GetComponent<UnityEngine.UI.Image>();
+        Color hoverColor = fill.color;
+        Vector2 hoverSize = track.rectTransform.sizeDelta;
+        _hud.ShowRepairTarget(turret.transform);
+        _hud.Refresh(_camera, new Vector2(-1000, -1000), false);
+        Assert.That(view.IsVisible, Is.True);
+        Assert.That(view.HealthRatio, Is.EqualTo(.5f));
+        Assert.That(fill.color, Is.EqualTo(Color.white));
+        Assert.That(numbers.gameObject.activeSelf, Is.False);
+        Assert.That(panel.GetComponent<UnityEngine.UI.Image>().enabled, Is.False);
+        Vector3 screen = RectTransformUtility.WorldToScreenPoint(null,
+            track.rectTransform.TransformPoint(track.rectTransform.rect.center));
+        Assert.That(Vector2.Distance(screen, _camera.WorldToScreenPoint(turret.transform.position)), Is.LessThan(1));
+        Vector2 fixedCenter = panel.anchoredPosition;
+        var head = turret.transform.Find("Head");
+        if (head != null) head.localRotation = Quaternion.Euler(0, 0, 135);
+        _hud.Refresh(_camera, new Vector2(-1000, -1000), false);
+        Assert.That(panel.anchoredPosition, Is.EqualTo(fixedCenter), "Rotating the barrel must not shift the repair bar.");
+        health.Repair(25, 1);
+        _hud.Refresh(_camera, new Vector2(-1000, -1000), false);
+        Assert.That(view.HealthRatio, Is.EqualTo(.75f));
+        typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_hud, 0d);
+        point = turret.GetComponentInChildren<SpriteRenderer>().bounds.center;
+        _hud.Refresh(_camera, point, false);
+        Assert.That(view.IsVisible, Is.True);
+        Assert.That(fill.color, Is.EqualTo(hoverColor));
+        Assert.That(track.rectTransform.sizeDelta, Is.EqualTo(hoverSize));
+        Assert.That(numbers.gameObject.activeSelf, Is.True);
+        Assert.That(panel.GetComponent<UnityEngine.UI.Image>().enabled, Is.True);
+        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        _hud.ShowRepairTarget(turret.transform);
+        using (_locks.Acquire("Test repair menu"))
+        { _hud.Refresh(_camera, point, false); Assert.That(view.IsVisible, Is.False); }
+        yield break;
+    }
+
+    [UnityTest]
     public IEnumerator TurretHoverRefreshesAfterRepairAndLocalHudCleansUpOnDisable()
     {
         var turret=Spawn("PlayerTurret",Vector3.left*3);var health=turret.GetComponent<PlayerTurretHealth>();health.TakeDamage(50);

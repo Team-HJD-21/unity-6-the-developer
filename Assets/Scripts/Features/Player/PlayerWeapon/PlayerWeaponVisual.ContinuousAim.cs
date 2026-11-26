@@ -33,7 +33,6 @@ public sealed partial class PlayerWeaponVisual
     private PlayerInputHandler _aimInput;
     private PlayerControlState _aimControls;
     private PlayerSkillController _aimSkills;
-    private PlayerTurretRepair _aimRepair;
     [SerializeField] private SpriteRenderer _secondaryWeapon;
     [SerializeField] private PlayerCryoSpray _secondaryCryoSpray;
     [SerializeField, Min(0f)] private float _dualWieldSpacing = .45f;
@@ -74,7 +73,6 @@ public sealed partial class PlayerWeaponVisual
         _aimInput = GetComponent<PlayerInputHandler>();
         _aimControls = GetComponent<PlayerControlState>();
         _aimSkills = GetComponent<PlayerSkillController>();
-        _aimRepair = GetComponent<PlayerTurretRepair>();
         _dualWield = GetComponent<PlayerDualWieldSkill>();
     }
 
@@ -88,9 +86,7 @@ public sealed partial class PlayerWeaponVisual
         bool canFace = (_aimControls == null || _aimControls.CanMove) &&
             (_aimSkills == null || !_aimSkills.IsSelectionOpen);
         if (!canFace) return true;
-        if (_aimRepair != null && _aimRepair.TryGetFacingDirection(out var repairing))
-            direction = repairing;
-        else if (_selection.CurrentWeapon == WeaponType.Spanner && _selection.Spanner != null &&
+        if (_selection.CurrentWeapon == WeaponType.Spanner && _selection.Spanner != null &&
             _selection.Spanner.TryGetSwingDirection(out var swing))
             direction = swing;
         else if (_aimInput.HasAimTarget)
@@ -208,7 +204,6 @@ public sealed partial class PlayerWeaponVisual
         RefreshSecondaryWeapon(direction, art, rotation, grip, mount, flipped);
         if (_foregroundHands != null) { _foregroundHands.enabled = false; _foregroundHands.sprite = null; }
         RefreshRepairSorting();
-        RefreshRepairImpact();
     }
 
     // 시전 연출의 마지막 단계에서만 덮어씁니다. 사격 시작은 연출을 먼저 취소합니다.

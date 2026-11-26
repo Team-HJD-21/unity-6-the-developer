@@ -35,8 +35,6 @@ public sealed partial class PlayerSpriteMotion
     {
         if (!_ownsDisplay || !UsesSpaceManBody || _renderer == null) return;
         Vector2 direction = _input != null ? _input.AimDirection : Vector2.down;
-        if (_heldRepair && _repair != null && _repair.TryGetFacingDirection(out var repairing))
-            direction = repairing;
         bool canFace = (_controls == null || _controls.CanMove) &&
             (_skills == null || !_skills.IsSelectionOpen);
         // Vertical aim keeps the last horizontal facing, independent of Animator flips.

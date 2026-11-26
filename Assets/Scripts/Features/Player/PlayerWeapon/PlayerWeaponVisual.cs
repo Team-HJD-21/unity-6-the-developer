@@ -28,7 +28,7 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
     private Transform _repairSortingTarget;
     private SortingGroup _repairTargetGroup;
     private SortingGroup[] _repairTargetParts;
-    private uint _lastRepairImpactSequence;
+    private SpriteRenderer[] _repairTargetRenderers;
     private IRandomSource _repairImpactRandom;
     private IDisposable _repairRandomLease;
 
@@ -144,7 +144,6 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         _weapon.enabled = true;
         RefreshForegroundHands(frame.ForegroundHands);
         RefreshRepairSorting();
-        RefreshRepairImpact();
     }
 
     private void RefreshForegroundHands(Sprite sprite)
@@ -166,7 +165,6 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
 
     private void Hide()
     {
-        _lastRepairImpactSequence = _motion != null ? _motion.HeldRepairImpactSequence : 0;
         if (_repairSortingGroup != null) _repairSortingGroup.enabled = false;
         if (_weapon != null) _weapon.enabled = false;
         if (_secondaryWeapon != null) _secondaryWeapon.enabled = false;
@@ -175,20 +173,15 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
 
     private void OnDisable() => Hide();
 
-    private void RefreshRepairImpact()
+    // 스패너 타격 불꽃은 포탑과 도구보다 앞에 표시합니다.
+    internal void PlayRepairStrikeImpact(Vector3 point, Transform target)
     {
-        uint sequence = _motion.HeldRepairImpactSequence;
-        bool struck = sequence != _lastRepairImpactSequence;
-        _lastRepairImpactSequence = sequence;
-        if (!struck || _repairImpactPrefab == null || _aimRepair == null || !_aimRepair.isActiveAndEnabled ||
-            !_aimRepair.IsRepairing || _aimRepair.TargetTransform == null || !_motion.IsHoldingRepair ||
+        if (!isActiveAndEnabled || _repairImpactPrefab == null || _body == null || _sortingGroup == null ||
             _repairImpactRandom == null || !_repairImpactRandom.IsAvailable ||
             (_aimControls != null && !_aimControls.CanAct) ||
             !TeamHJD.Game.Presentation.Scene.FieldSimulationTime.CanAdvance(this)) return;
-
-        Vector3 point = _continuousAim
-            ? _weapon.transform.TransformPoint(SpritePoint(_aimSpanner.sprite, _aimSpanner.muzzle, _weapon.flipY))
-            : _weapon.bounds.ClosestPoint(_aimRepair.TargetTransform.position);
+        // 타격 Update 뒤 포신 정렬이 바뀌어도 다음 LateUpdate의 도구보다 앞에 둡니다.
+        RefreshRepairSorting();
         point.z = transform.position.z;
         uint seed = (uint)_repairImpactRandom.NextInt(1, int.MaxValue);
         var effect = Instantiate(_repairImpactPrefab, point, Quaternion.identity);
@@ -199,9 +192,20 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         if (renderer != null)
         {
             bool separate = _repairSortingGroup != null && _repairSortingGroup.enabled;
-            renderer.sortingLayerID = separate ? _repairSortingGroup.sortingLayerID : _body.sortingLayerID;
-            renderer.sortingOrder = Mathf.Min(short.MaxValue,
-                (separate ? _repairSortingGroup.sortingOrder : _sortingGroup.sortingOrder) + 1);
+            int layer = separate ? _repairSortingGroup.sortingLayerID : _body.sortingLayerID;
+            int order = separate ? _repairSortingGroup.sortingOrder : _sortingGroup.sortingOrder;
+            if (target != null)
+            {
+                for (var parent = target; parent != null; parent = parent.parent)
+                    IncludeRepairSorting(parent.GetComponent<SortingGroup>(), ref layer, ref order);
+                foreach (var part in target.GetComponentsInChildren<SortingGroup>(true))
+                    if (part.sortAtRoot) IncludeRepairSorting(part, ref layer, ref order);
+                foreach (var part in target.GetComponentsInChildren<SpriteRenderer>(true))
+                    IncludeRepairSorting(part, ref layer, ref order);
+            }
+            renderer.sortingLayerID = layer;
+            renderer.sortingOrder = Mathf.Min(short.MaxValue, order + 1);
+            effect.gameObject.AddComponent<PlayerRepairImpactSorting>().Bind(target, _weapon.transform, layer, renderer.sortingOrder);
         }
         effect.Play();
     }
@@ -209,19 +213,20 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
     private void RefreshRepairSorting()
     {
         if (_repairSortingGroup == null) return;
-        bool repairing = _aimRepair != null && _aimRepair.isActiveAndEnabled && _aimRepair.IsRepairing &&
-            _aimRepair.TargetTransform != null && _motion.IsHoldingRepair;
-        _repairSortingGroup.enabled = repairing;
-        if (!repairing) return;
+        Transform target = _selection != null && _selection.CurrentWeapon == WeaponType.Spanner
+            ? _selection.Spanner?.SortingTarget : null;
+        _repairSortingGroup.enabled = target != null;
+        if (target == null) { _repairSortingTarget = null; return; }
 
         // Only the tool leaves the actor group while repairing. The body keeps
         // its normal world depth, even when the turret is in front of it.
         int layer = _sortingGroup.sortingLayerID;
         int order = _sortingGroup.sortingOrder;
-        if (_repairSortingTarget != _aimRepair.TargetTransform)
+        if (_repairSortingTarget != target)
         {
-            _repairSortingTarget = _aimRepair.TargetTransform;
+            _repairSortingTarget = target;
             _repairTargetParts = _repairSortingTarget.GetComponentsInChildren<SortingGroup>(true);
+            _repairTargetRenderers = _repairSortingTarget.GetComponentsInChildren<SpriteRenderer>(true);
             _repairTargetGroup = _repairSortingTarget.GetComponentInParent<SortingGroup>();
             while (_repairTargetGroup != null && !_repairTargetGroup.sortAtRoot)
             {
@@ -236,6 +241,8 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         // turret body. Keep the tool above those parts as their depth changes.
         foreach (var part in _repairTargetParts)
             if (part != null && part.sortAtRoot) IncludeRepairSorting(part, ref layer, ref order);
+        foreach (var part in _repairTargetRenderers)
+            IncludeRepairSorting(part, ref layer, ref order);
         _repairSortingGroup.sortAtRoot = true;
         _repairSortingGroup.sortingLayerID = layer;
         _repairSortingGroup.sortingOrder = Mathf.Min(order + 1, short.MaxValue);
@@ -250,6 +257,18 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         {
             layer = group.sortingLayerID;
             order = group.sortingOrder;
+        }
+    }
+
+    private static void IncludeRepairSorting(SpriteRenderer renderer, ref int layer, ref int order)
+    {
+        if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) return;
+        int rendererLayer = SortingLayer.GetLayerValueFromID(renderer.sortingLayerID);
+        int currentLayer = SortingLayer.GetLayerValueFromID(layer);
+        if (rendererLayer > currentLayer || (rendererLayer == currentLayer && renderer.sortingOrder > order))
+        {
+            layer = renderer.sortingLayerID;
+            order = renderer.sortingOrder;
         }
     }
 }

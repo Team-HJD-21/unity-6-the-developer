@@ -1,5 +1,15 @@
 # 플레이어 터렛 슬롯·피격·수리
 
+2026-11-26 수리 체력바: 기본 스패너 명중으로 실제 수리가 진행되면 `PlayerSpannerWeapon.ShowImpact` → `PlayerInstallationHealthHud.ShowRepairTarget` → `PlayerInstallationHealthView.ShowRepair`로 포탑 중앙에 얇은 흰색 가로 체력바를 표시한다. 바는 UI 기준 144×8이며 숫자·카드 배경은 숨기고 실제 HP 비율을 갱신한다. 마지막 수리부터 필드 시간 1.5초 동안 유지하며 연속 수리는 표시 시간을 연장한다. 필드 포탑은 고정 `Base` Sprite, 플레이어 포탑은 루트 Sprite 중심을 사용해 회전 포신 때문에 표시 위치가 바뀌지 않게 한다. 수리 표시가 끝난 뒤 커서가 설치물을 가리키면 기존 체력 수치·청록색 바·배경·크기로 돌아온다. 메뉴 입력 잠금·우주선·플레이어 사망/비활성화에서는 표시를 숨긴다. 수리 수치·공격 간격·거리·권한은 기존 타격 수리 API가 결정한다.
+
+검증(2026-11-26): Unity 6000.3.23f1 배치 컴파일과 `PlayerTurretRepairTests` 28개·`PlayerTurretSlotRuntimeTests` 12개·`PlayerProgressionInstallationRuntimeTests` 8개, 총 48/48 통과. 실제 기본공격 입력을 통한 필드/플레이어 포탑 회복과 불꽃·체력바, 고정 본체 중심·흰색/숫자 숨김·체력 비율 갱신·표시 만료·호버 스타일 복원·입력 잠금을 확인했다. 접근 검사는 포신 4방향마다 포탑 주위 8방향을 순회하며, 기존 미세 이동·벽 차단·사거리 이탈·Match/Epoch·권한 검사를 포함한다. 타격 수리 판정 코드는 기존 API를 유지했다. 실제 Stage에서 바의 크기·겹침·시인성을 사람이 보는 검사와 Host/Client 통신·빌드는 미검증이다.
+
+사용자가 나중에 Unity에서 확인할 항목(스패너 타격 수리):
+
+1. 체력이 줄어든 필드 포탑과 플레이어 포탑을 스패너 기본공격으로 때려 HP가 오르고, 포탑 중앙에 흰색 가로 바와 기존 수리 불꽃이 뜨는지 확인한다.
+2. 포탑 주변 여러 방향에서 포신이 회전하거나 플레이어가 조금 밀려도 실제 타격이 닿으면 수리되는지 확인한다. 범위를 완전히 벗어나거나 벽 뒤에서는 수리되지 않아야 한다.
+3. 마지막 타격 뒤 약 1.5초가 지나면 흰색 바가 사라지는지, 설치물에 커서를 올렸을 때는 기존 숫자 체력 표시가 정상인지 확인한다. 수리 중 메뉴를 열었을 때 표시가 숨는지도 확인한다.
+
 2026-11-14 작업 기준. 플레이어 보조 터렛은 전력을 사용하지 않으며 필드 터렛의 전력·승급 Registry에는 등록하지 않는다.
 
 ## 주요 실행 경로
@@ -7,14 +17,14 @@
 - `PlayerSkillController.TryUse(PlayerTurret)` → `PlayerTurretSkill.IsSelecting` → `PlayerTurretSlotPanel`의 1·2·3번 카드 → `TrySelectSlot(index)` → 기존 주변 8칸 프리뷰 → `TryConfirmPlacement`.
 - 슬롯 창이 열린 동안 기존 반원 스킬 선택창의 하단 마우스 호버 자동 열림은 보류한다. 슬롯 선택을 설치 클릭으로 재사용하지 않는다.
 - `PlayerTurretHealth : IDamageableTarget` → 프리팹의 기존 Enemy `DamageableTargetAdapter` / `TargetableComponent` → Enemy 분대 타깃 조회와 근접·투사체 피해. Enemy 내부 구현은 수정하지 않는다.
-- `PlayerTurretRepair` → 같은 Scene·Match 시계·권한·거리·장애물 검사 → `PlayerTurretHealth.Repair(초당 HP, 경과 시간)` → 기존 R 안내·스패너 모션·금속 효과. 필드 터렛의 Repair/Restore 경로도 유지한다.
+- `PlayerSpannerWeapon` 기본 타격 → `PlayerSpannerRepair.TryRepairStrike` → 같은 Scene·MatchId·Epoch·권한·본체/포신 Collider 사거리·장애물 검사 → `PlayerTurretHealth.Repair(초당 HP, 공격 간격)` → 기존 수리 불꽃. 파괴된 필드 터렛도 타격으로 복구 진행률을 누적하고 완료 때 Restore한다. R 수리·복구 입력과 HUD 안내는 제거했다.
 
 ## 고정 슬롯
 
 `PlayerTurretInventory`가 번호별 `Available`, `Deployed`, `Rebuilding` 상태와 체력 비율을 소유한다. 설치 actor의 `PlayerTurret.SlotIndex`가 해당 슬롯을 연결한다. 현재 프리팹은 세 슬롯, 최대 체력 100, 설치 간격 3초, 파괴 복구 30초다.
 
 - 살아 있는 터렛 회수: 같은 번호가 즉시 사용 가능 상태가 되고 남은 체력을 보관한다. 설치 간격은 우회하지 못한다. 회수 상태에서 자동 회복하지 않으며 재설치 시 그 체력으로 시작한다.
-- 설치 중 수리·피격: 실제 체력이 슬롯에 반영된다. R 수리는 기존 설정인 초당 최대 HP의 10%를 사용한다.
+- 설치 중 수리·피격: 실제 체력이 슬롯에 반영된다. 스패너 기본 타격 수리는 기존 초당 최대 HP의 10%를 공격 간격만큼 환산한다. 기본 0.6초 공격이면 타격당 최대 HP의 6%이며 최대 체력을 넘지 않는다. 이동하거나 포신에 밀려나도 실제 타격 순간 Collider가 닿으면 회복한다.
 - 파괴: actor의 타깃·충돌을 해제하고 해당 슬롯만 복구 시간을 진행한다. 복구 후 최대 체력으로 재설치할 수 있다. 파괴 actor를 R로 복구하는 별도 경로는 제공하지 않는다.
 - 스킬 사용으로 상태 창을 여는 데는 수량·시간을 소모하지 않는다. 설치 중·복구 중 슬롯과 설치 간격 중에는 카드 선택을 거부한다. 같은 스킬 키·우클릭·Esc, 다른 스킬 사용·장착 변경·조작 차단은 선택/프리뷰를 취소한다.
 - 세 슬롯의 체력은 같은 판의 상태다. 새 Player 스킬 인스턴스는 최대 체력으로 시작하며 영구 성장이나 계정 저장에는 기록하지 않는다.
@@ -39,4 +49,6 @@
 
 ## 검증 진입점
 
-`PlayerTurretInventoryTests`, `PlayerTurretSlotRuntimeTests`, 기존 `PlayerTurretRepairTests`, `PlayerTurretPlacementTests`, `PlayerSkillRuntimeTests`를 사용한다. 새 통합 검사는 실제 Player·HUD·터렛·Enemy 투사체 프리팹과 Enemy 근접 능력으로 상태 선택·체력 승계·피격·R 수리·체크포인트를 검사한다. 자동 검사와 실제 Initial_Stage 수동 플레이·Host/Client 검증은 구분한다.
+`PlayerTurretInventoryTests`, `PlayerTurretSlotRuntimeTests`, 기존 `PlayerTurretRepairTests`, `PlayerTurretPlacementTests`, `PlayerSkillRuntimeTests`를 사용한다. 통합 검사는 실제 Player·HUD·터렛·Enemy 투사체 프리팹과 Enemy 근접 능력으로 상태 선택·체력 승계·피격·스패너 타격 수리·불꽃·타격 전 거리 이탈·체크포인트를 검사한다. 회전 포신·센서 제외·수리량·필드 터렛 타격 복구는 `PlayerTurretRepairTests`에서 확인한다. 자동 검사와 실제 Initial_Stage 수동 플레이·Host/Client 검증은 구분한다.
+
+2026-11-16 R 수리 제거 후 검증: 실행 중인 Unity에서 컴파일 오류 0건, 타격 수리·파괴 복구로 갱신한 `PlayerTurretRepairTests` 24/24, 실제 Player·터렛을 Play Mode에서 생성하는 `PlayerTurretSlotRuntimeTests` 10/10, 정렬·불꽃을 포함한 `PlayerContinuousAimTests` 55/55가 통과했다. 실제 Stage_1 수동 조작·Host/Client 통신·빌드는 확인하지 않았다. 이전 확장 검사에서 UI 클릭 소비 실패 1개와 `-nographics` HUD 렌더 실패가 있었으며 이번 수리 변경의 통과 범위와 구분한다.

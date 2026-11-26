@@ -1823,7 +1823,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1b79bbd170914aa3a7be61b640e1bf99, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerTurretRepair
-  _repairRange: 3
   _maximumHealthFractionPerSecond: 0.1
 --- !u!114 &9401100
 MonoBehaviour:

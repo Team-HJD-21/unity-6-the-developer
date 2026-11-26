@@ -77,7 +77,7 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 | --- | --- |
 | `PlayerWeaponSelection` | 현재 무기·장비 참조와 숫자키·휠·Tab 선택을 소유합니다. `CurrentWeapon` 조회, `TrySelectWeaponSlot(int)` 또는 `TrySelectWeapon(WeaponType)`으로 선택, `SelectAdjacentWeapon(int)`으로 앞뒤 순환하며 실제 전환에만 `WeaponChanged`를 알립니다. 스패너 인스턴스와 총기 표시를 장착 상태에 맞춥니다. |
 | `PlayerAttack` | 선택된 무기의 공통 공격 간격·피해·탄환 생성을 관리합니다. `TryFire()`는 `PlayerWeaponSelection`의 현재 장비로 공격을 시도합니다. 스패너는 탄환과 총구 없이 공격합니다. |
-| `PlayerWeaponAmmo` / `PlayerWeaponAmmoState` | 총기별 탄창과 수동 재장전 상태를 보관합니다. 수리 R 입력을 우선하고, 실제 발사 성공 한 번에 한 발을 소비합니다. |
+| `PlayerWeaponAmmo` / `PlayerWeaponAmmoState` | 총기별 탄창과 수동 재장전 상태를 보관합니다. 포털 상호작용에 사용한 R은 재장전에 재사용하지 않으며, 실제 발사 성공 한 번에 한 발을 소비합니다. |
 | `PlayerWeaponAmmoView` | 기존 Hotbar 왼쪽에 미리 배치한 잔탄·Reload 문구와 회전 화살표를 로컬 Player에 연결합니다. |
 | `PlayerWeaponSlotMapping` | 단축키와 HUD의 1~4 슬롯 매핑. 기존 `WeaponType` 직렬화 값은 유지합니다. |
 | `PlayerWeaponHud` / `PlayerWeaponSlotView` | 기존 씬 HUD 소유자에게 배치된 무기 버튼을 연결하고 선택·장비 유무를 표시합니다. UI 오브젝트를 생성하지 않습니다. |
@@ -85,10 +85,10 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 | `PlayerSpannerWeapon` | `Bind(Transform, PlayerInputHandler)`로 소유자와 조준 입력 연결. `TryAttack(Vector2)`은 유효한 방향과 쿨타임을 검사한 뒤 근접 판정과 휘두르기를 시작합니다. 반환 true는 공격 시도 성공이며 적중을 보장하지 않습니다. |
 | `PlayerSpannerView` | 프리팹의 SpriteRenderer 표시와 플레이어 기준 앞뒤 정렬만 제어합니다. 외형은 Sprite 에셋으로 편집하며 메쉬를 생성하지 않습니다. |
 | `PlayerSpannerSlash` | 제작된 초승달 Sprite/Animator 프리팹을 타격 순간의 플레이어 월드 위치·조준 방향·공격 반경에 맞춰 표시합니다. Collider와 피해 판정은 없습니다. |
-| `PlayerTurretRepair` | 가까운 일반 필드 터렛 하나를 선택해 R 유지 동안 최대 체력의 10%/초를 회복합니다. HP 0은 별도 진행률을 초당 10%씩 채워 완료 때 Restore합니다. 이동·거리 이탈·조작 차단 시 취소하며 R을 놓고 다시 눌러야 재개합니다. |
+| `PlayerTurretRepair` | 스패너 타격당 회복·복구량 환산에 사용하는 초당 최대 HP 비율 설정만 보관합니다. 입력 처리·대상 선택·Update는 없습니다. |
 | `PlayerTurretRestoreProgress` | 실제 터렛마다 복구 진행률을 공유합니다. 중단해도 유지하고, 100%에서만 기존 Restore API를 호출합니다. 복구·새 파괴·등록 해제·Match 시계/epoch 변경 시 이전 진행률을 지웁니다. |
-| `PlayerSpannerRepair` | 이전 타격 수리 경로입니다. `PlayerTurretRepair`가 있는 현재 Player 프리팹에서는 LMB 수리를 사용하지 않습니다. 이전 구성과 저장 자료 호환을 위해 API는 유지합니다. |
-| `PlayerSpannerTargeting` | 공격·수리의 월드 거리, 전방 각도, 같은 씬, 장애물 가림 검사를 공유합니다. 대상 자신의 콜라이더는 가림에서 제외합니다. 선택 인자 `interactionOrigin`으로 R 수리는 발 위치를 전달하며 기본 근접 공격은 기존 원점을 사용합니다. |
+| `PlayerSpannerRepair` | 스패너 기본 타격 순간 본체·포신의 실제 비 Trigger Collider로 필드·플레이어 터렛 하나를 수리합니다. 최대 HP × 회복률 × 공격 간격을 Repair API로 전달합니다. 파괴된 필드 터렛은 타격당 복구 비율을 누적합니다. 기존 직접 TryRepair API도 유지합니다. |
+| `PlayerSpannerTargeting` | 공격·수리의 월드 거리, 전방 각도, 같은 씬, 장애물 가림 검사를 공유합니다. 대상 자신의 콜라이더는 가림에서 제외합니다. 선택 인자 `interactionOrigin`에는 실제 근접 공격 원점을 전달합니다. |
 
 무기 선택 API는 `CanSelectWeapon`을 공통으로 검사합니다. 비활성·일시정지·조작 차단·스킬 선택 중 또는 장비가 없으면 false입니다. 같은 무기를 다시 선택하면 true지만 `WeaponChanged`는 발생하지 않습니다. 실제 전환에만 `WeaponChanged(WeaponType)`를 통지하며 기존 공격 대기시간은 유지합니다. `SelectNextWeapon()`은 다음 슬롯 선택을 위한 호환 메서드입니다. 전환 표시를 구독한 UI는 비활성화할 때 구독을 해제합니다.
 
@@ -149,7 +149,7 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 물리 힘은 가하지 않습니다. 타격 시점에 한 번 조회하며 휘두르는 동안 연속 판정하지 않습니다.
 기존 원거리 탄환의 속도와 충돌 처리는 현재 main 동작을 유지합니다.
 
-2026-11-15 현재: 일반 스패너 공격의 검기와 적중 파티클을 제거했다. 공격은 무기 자체의 회전으로 표시하며 타격 순간의 짧은 멈춤과 R 수리 불꽃은 유지한다. 아래 검기 설명은 과거 구현 기록이며 현재 공격에서 생성하지 않는다.
+2026-11-16 현재: 일반 스패너 공격의 검기와 적중 파티클을 제거했다. 공격은 무기 자체의 회전으로 표시하며 타격 순간의 짧은 멈춤과 터렛 타격 수리 불꽃은 유지한다. 아래 검기 설명은 과거 구현 기록이며 현재 공격에서 생성하지 않는다.
 
 연속 조준 공격은 처음 20% 동안 뒤로 85도 젖히고, 행동 중간(50%)에 예약된 조준선을 지나며, 68%까지 반대편 51도로 휘두른 뒤 복귀한다. 공격 중 표시상 손잡이를 정규화 X 0.22로 옮겨 헤드가 큰 호를 그리게 하고, 복귀 시 원래 그립으로 되돌린다. 좌측 조준은 회전을 반전한다. R 수리에는 기존 접촉 모션을 사용한다. 피해량·공격 간격·타격 시점·사거리·EnemyHitBox 판정과 R 수리 범위는 유지한다.
 
@@ -169,37 +169,25 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 
 ## 포탑 수리
 
-2026-11-09: 현재 Player 프리팹의 수리·파괴 복구는 `PlayerTurretRepair`가 담당합니다. 발 위치 기준 XY 반경 3 안의 가장 가까운 손상 또는 파괴 터렛 아래에 R 안내와 진행 막대를 표시합니다. 원점은 `PlayerDirectionalColliders.GroundPosition`이며 거리·가림 검사·작업 방향에 공통으로 사용합니다. 방향별 콜라이더가 없는 구성만 루트 위치를 사용합니다. 기존 캐릭터 중심 원점은 몸 콜라이더의 아래쪽 오프셋 때문에 포탑 위에서 접근하면 범위를 벗어날 수 있어 수정했습니다. 살아 있는 터렛은 R 유지 동안 최대 체력의 10%/초를 연속 회복합니다. 최대 체력 100은 초당 10, 200은 초당 20입니다. 무기 선택과 마우스 방향은 수리 조건이 아닙니다.
-HP 0인 터렛은 실제 HP·파괴 상태를 유지하면서 별도 복구 진행률을 초당 10%씩 채웁니다. 약 10게임초 후 100%에 도달한 시점에 기존 `Restore()`를 한 번 호출해 최대 체력·OFF 상태로 복구합니다. 완료 전에는 가동할 수 없고, 완료 후에는 기존 켜기 요청이 필요합니다. 복구 막대는 주황색, 살아 있는 터렛의 체력 막대는 초록색입니다. 안내와 막대는 HUD 프리팹에 배치합니다.
-수리·복구 중에는 선택된 무기를 유지한 채 기존 스패너 일반 공격 자세와 외형을 반복 표시하고 실제 공격을 막습니다. 모션만 반복하며 적 타격·검기 판정은 호출하지 않습니다. 현재 Player 프리팹의 LMB 스패너 공격은 체력을 회복하지 않습니다.
-작업 중 `TryGetFacingDirection(out direction)`은 발 위치에서 현재 작업 터렛을 향한 표시 방향을 제공합니다. `PlayerWeaponRig`와 `PlayerSpriteMotion`이 이를 같은 8방향 기준으로 사용합니다. 시작·종료 프레임에는 Rig와 Animator를 즉시 평가하며, 종료 후에는 마우스 방향으로 돌아갑니다. `PlayerInputHandler.AimDirection` 원본은 변경하지 않습니다.
-키 해제는 즉시 중단합니다. 이동 입력·실제 XY 위치 변화·Rigidbody2D 이동, 거리 이탈, 메뉴·사망·필드 정지·설치 미리보기, 대상 비활성화·파괴 등으로 취소되면 R을 놓고 다시 눌러야 합니다. 멈추거나 범위로 돌아와도 누른 키로 자동 재개하지 않습니다. 수리 대상을 키 유지 중 고정하며, 완전히 수리한 뒤 다른 터렛으로 자동 전환하지 않습니다.
-벽 뒤, 다른 씬, 잠금·자동 활성화 진행 중인 터렛은 제외합니다. 활성 상태 또는 냉각 중인 살아 있는 터렛은 수리할 수 있습니다. 일반 수리 도중 파괴되면 해당 입력을 취소하며 R을 다시 눌러야 복구를 시작합니다.
-일반 FieldTurretBase 계열이 대상이며 임시포탑·CU는 이번 수리 대상에 포함하지 않습니다. 별도 재화 소비는 없습니다. 복구 완료의 전력 정산은 기존 Restore API에 맡깁니다.
+성공한 수리 뒤 PlayerInstallationHealthHud가 실제 HP를 1.5초 동안 표시한다. 수리 불꽃은 PlayerRepairImpactSorting의 독립 루트 SortingGroup에서 포신·본체·도구보다 앞으로 표시한다.
 
-`FieldTurretBase.Repair(MaxHealth × 0.1f, deltaTime)`의 시간 기반 API를 사용합니다. 소수 회복량은 터렛 API가 누적하고 최대 체력에서 제한합니다. `deltaTime`은 공통 `FieldSimulationTime`에서 받으며 정지 중에는 회복하지 않습니다. 같은 씬·같은 Match 시계·상태 권한이 있는 터렛만 대상으로 삼습니다.
-상태 변경 후 기존 HealthChanged/SnapshotChanged를 통지하므로 터렛 선택 UI는 기존 구독 경로로 갱신됩니다.
-RuntimeState의 체력을 외부에서 직접 바꾸지 않습니다. 살아 있는 터렛 수리는 Repair, 파괴 복구 완료는 Restore로 구분합니다. 기존 터렛 API와 권한을 사용하며 별도 Client 요청/RPC는 구현하지 않았습니다.
+2026-11-16 현재: 살아 있는 필드·플레이어 터렛은 스패너 LMB 기본 타격으로 수리합니다. R 유지 수리·파괴 복구 입력, HUD의 R 안내와 진행 막대는 제거했습니다. `PlayerTurretRepair`는 기존 회복률 설정만 보관합니다.
 
-파괴 복구 진행률은 `PlayerTurretRestoreProgress`가 터렛 객체별로 공유하므로, 이동·키 해제·다른 대상으로 전환 후 돌아와도 같은 진행률에서 이어갑니다. 복구 완료·새 파괴·등록 해제·Match 시계 또는 epoch 변경 시 지웁니다. 이는 현재 세션의 메모리 상태이며 체크포인트 저장/복원과 네트워크 복제는 추가하지 않았습니다. 동시 작업자는 동일 진행률에 각 작업 시간을 더합니다.
+진입점은 `PlayerSpannerWeapon.Update`의 예약된 타격 → `PlayerSpannerRepair.TryRepairStrike`입니다. 실제 스패너 원점·사거리·전방 각도·몸 안쪽 경계와 장애물을 검사하고, 터렛 중심 대신 활성 본체·회전 포신의 비 Trigger Collider 표면을 사용합니다. 감지용 Trigger는 제외합니다. 가장 가까운 손상 터렛 하나에 최대 HP × `PlayerTurretRepair.RepairFractionPerSecond` × 공격 간격을 회복합니다. 기본 회복률 0.1·공격 간격 0.6초이면 한 번에 최대 HP의 6%입니다. 이동·밀림 자체로 취소하지 않으며 타격 순간 사거리 이탈·벽·조작 차단·필드 정지는 회복을 막습니다. 같은 타격의 적 피해·공격 간격은 유지합니다.
 
-편집 위치: `Player.prefab`의 `PlayerTurretRepair._repairRange`, `_maximumHealthFractionPerSecond`. 안내는 `PlayerSkillHUD.prefab`에 미리 배치된 `Field Turret R Repair Prompt`를 `PlayerTurretRepairPromptView`가 터렛 몸체 SpriteRenderer의 bounds 중앙에 투영합니다. 배경·테두리는 숨기며 `GravityBold8 SDF` 픽셀 폰트로 `R` 하나만 표시하고, 수리·복구 진행 상태는 아래 게이지로 나타냅니다. 위치 미세 조정은 `_screenOffset`(기본 0)으로 합니다. 키보드 안내이므로 UI Raycast로 LMB를 소비하지 않습니다. R은 가까운 수리·복구 대상이 있으면 수리에 먼저 사용합니다. `ConsumesRepairInput`은 해당 R 누름을 놓을 때까지 유지하므로 수리 완료·이동 취소 후 같은 입력으로 재장전하지 않습니다.
+파괴된 필드 터렛에도 같은 타격으로 복구 진행률을 누적합니다. 본체 Collider가 꺼진 폐허는 표시 중인 Sprite bounds로 접촉을 검사합니다. 기본 설정은 타격당 6%이므로 17회에 완료되며, 완료 전 HP 0·파괴 상태를 유지하고 마지막에 기존 `Restore()`로 최대 체력·OFF 상태가 됩니다. 다시 켜기는 기존 터렛 API를 사용합니다. 진행률은 `PlayerTurretRestoreProgress`가 터렛별로 공유하고 잠시 중단해도 유지합니다. 복구·새 파괴·등록 해제·Match 시계/실행 세대 변경 시 지우며 체크포인트 저장·원격 복제는 추가하지 않았습니다. 파괴된 플레이어 터렛은 기존 슬롯 쿨다운으로 복구합니다.
 
-수리·복구 중에는 `PlayerWeaponVisual.RefreshRepairSorting`이 무기 자식의 전용 `SortingGroup`을 켜고 `sortAtRoot`로 플레이어 그룹에서 독립 정렬합니다. 플레이어·대상 터렛의 유효 SortingGroup과 터렛 자식 중 `sortAtRoot`로 따로 정렬되는 포신·부품의 현재 레이어·순서를 비교해 가장 앞인 값보다 한 단계 위에 스패너를 표시합니다. 부품 참조는 수리 대상 변경 시 수집하고 활성 여부와 정렬 값은 표시 갱신 때 읽습니다. 따라서 터렛 몸체와 분리된 포신 사이에 스패너가 끼지 않으며, 타격 불꽃도 스패너보다 위에 표시합니다. 몸체 정렬은 유지하고, 수리 종료·취소 또는 무기 표시 해제 시 전용 그룹을 꺼 기존 정렬로 돌아갑니다. 분리된 포신의 정렬 변경·불꽃·종료 복원을 검사하는 상하좌우 4개를 포함해 `PlayerContinuousAimTests` EditMode 35개가 통과했습니다. 실제 Player·터렛 프리팹의 4방향 수리 타격을 분리된 Unity Preview Scene에서 렌더링했으며, 실제 PlayMode R 입력은 별도 확인이 필요합니다.
+성공한 타격마다 `PlayerWeaponVisual.PlayRepairStrikeImpact`가 실제 접촉 위치에서 기존 `SpannerRepairImpact` 불꽃을 한 번 재생합니다. 빗나가거나 최대 체력인 대상에는 생성하지 않습니다. `PresentationRandom`의 `vfx/player-repair-impact` source를 바인딩한 구성에서만 시드를 한 번 받아 재생하며, 미연결 시 효과를 생략합니다. 프리팹의 짧은 입자·종료 시 자동 삭제 설정은 유지합니다.
 
-2026-11-13 수리 타격 불꽃: `PlayerSpriteMotion.HeldRepairImpactSequence`는 R 유지 동작이 매 주기 50% 타격 지점을 지날 때 증가합니다. `PlayerWeaponVisual.RefreshRepairImpact`가 새 타격을 한 번 소비하고 현재 표시된 스패너 끝에 `SpannerRepairImpact.prefab`을 재생합니다. 수리 동작은 들어 올린 상태에서 포탑 방향으로 내려친 뒤 다시 들어 올리며, 일반 공격의 궤적은 별도로 유지합니다. 수리·복구가 유효하고 필드 시간이 진행될 때만 재생하며, 해제·취소 뒤 도착한 타격 번호는 효과 없이 소비합니다.
+`PlayerWeaponVisual.RefreshRepairSorting`은 타격 범위에 터렛이 있으면 준비·타격·복귀 동안 도구 전용 `SortingGroup`을 `sortAtRoot`로 분리합니다. 최대 체력인 터렛을 때려도 같은 정렬을 적용합니다. 플레이어와 터렛의 유효 그룹, 독립 정렬 포신·부품과 SpriteRenderer의 레이어·순서를 비교해 도구를 한 단계 앞에 두고 불꽃은 다시 한 단계 앞에 둡니다. 몸체 정렬은 유지하며 취소·종료·무기 숨김 때 도구의 독립 그룹을 끕니다.
 
-수리 전용 프리팹은 흰색·노란색의 짧은 늘인 입자 12개를 한 번 방출합니다. 입자 수명은 0.08~0.18초이며 종료 시 `ParticleSystemStopAction.Destroy`로 정리합니다. 효과는 타격 순간의 월드 위치에 남고, 수리 스패너·대상 터렛 위에 보이도록 정렬합니다. 편집 위치는 `PlayerWeaponVisual._repairImpactPrefab`과 해당 프리팹의 Main/Emission/Renderer 모듈입니다. 기존 HP 회복·복구는 R 수리 흐름을 따릅니다. 실제 프리팹을 사용한 분리된 Unity 장면에서 4방향과 파티클 시뮬레이션을 확인했습니다. 실제 PlayMode R 입력과 Host/Client 통신 검증은 미실행입니다.
+타격 수리는 `FieldTurretBase.Repair` 또는 `PlayerTurretHealth.Repair`의 누적·상한·이벤트를 그대로 사용합니다. 같은 Scene·MatchId·Epoch·상태 권한과 진행 중인 필드 시간을 요구하며 잠금·자동 활성화 중에는 회복하지 않습니다. R은 포털 상호작용과 총기 재장전에만 사용합니다. 새 Client 요청/RPC·저장 스키마는 추가하지 않았습니다.
 
-수리 불꽃의 프리팹 전체 배율은 3입니다. Local scaling으로 입자 크기와 퍼지는 범위를 기존의 약 3배로 확대했으며, 분리된 Unity 장면의 4방향 파티클 렌더링으로 확인했습니다.
+검증: 실행 중인 Unity에서 컴파일 오류 0건. `PlayerTurretRepairTests` 24/24, `PlayerContinuousAimTests` 55/55 통과. 이동·밀림·회전 포신·센서 제외·벽·다른 Match/실행 세대·권한·최대 체력 제한·파괴 복구와 비활성 본체의 폐허를 검사했습니다. 실제 터렛 프리팹을 사용한 상하좌우 검사에서는 최대 체력 터렛의 준비 동작부터 포신 정렬 변경·불꽃·취소 복원까지 확인했습니다. 실제 Scene 수동 조작과 Host/Client 통신은 별도입니다.
 
-연출 난수는 [Core Random 규칙](../01_core/core-random-api.md)에 따라 App의 `PresentationRandom`을 사용합니다. Host/Client의 InitialStage 및 시작 우주선 조립부가 `LocalPlayerActorSpawner`의 선택 인자 `presentationRandom`으로 전달하고, 생성자가 `IPlayerPresentationRandomBinding.BindPresentationRandom`을 호출합니다. `PlayerWeaponVisual`은 `RandomBinding.Bind`로 `vfx/player-repair-impact` 흐름을 한 번 연결해 actor 수명의 lease를 소유하며 `OnDestroy`/명시적 해제에서 정리합니다. Match 게임 난수 수집용 `IRandomConsumer`에는 등록하지 않습니다.
+추가 검사: `PlayerTurretSlotRuntimeTests` 10/10 통과. 재장전 검사 `PlayerWeaponAmmoTests`는 13/17 통과했으며 4개는 빈 시험 Player의 `PlayerWeaponSelection.Awake` → `RefreshLoadout`에서 무기·무기고 참조가 없어 실패했습니다. 해당 초기화 구현과 테스트는 수정하지 않았습니다. 포털 R 우선순위 검사는 R 입력 단계 이전의 중앙 통로 물리 이동 단언에서 실패해 입력 우선순위의 실행 확인까지 도달하지 못했습니다. 이 실패들은 수리·정렬 검사 통과와 구분하며 이번 변경에서 수정하지 않았습니다.
 
-`SpannerRepairImpact.prefab`의 자동 시드는 꺼져 있습니다. 유효한 타격마다 주입된 source의 `NextInt(1, int.MaxValue)` 한 번으로 ParticleSystem 시드를 정한 뒤 재생합니다. source 미연결·해제·사용 불가 상태에서는 해당 불꽃을 생략하고 자동 난수나 임의 고정 시드로 대체하지 않습니다. App 연출 난수는 게임 체크포인트 대상이 아닙니다. EditMode `PlayerContinuousAimTests` 35개에서 준비·타격·반복·해제, 끝점·정렬·프리팹 설정과 실제 생성자의 주입·타격당 시드 소비·바인딩 해제·미연결 시 생략을 확인했습니다.
-
-2026-11-12: `PlayerTurretRepairPromptView`는 HUD Owner가 바뀔 때만 `PlayerTurretRepair`를 다시 조회합니다. 카메라 참조는 캐싱하며 `CameraManager.OutputChanged`로 로컬 출력 교체를 반영합니다. 최초 연결이나 캐시 무효화 시 현재 출력 카메라를 사용하고, Manager 없는 구성은 `Camera.main`으로 연결합니다. 비활성화 시 구독과 캐시를 해제합니다. 터렛의 화면 위치 계산은 카메라 이동에 맞춰 계속 수행합니다.
-
-실행 순서: 입력 수집 Update(-200), 스킬 Update(100), 무기 선택 Update(200) 다음 수리 Update(250)가 조건과 이동 취소를 확정합니다. 재장전 Update(275)는 수리가 소비한 R을 제외하고 탄창 상태를 확정합니다. 모든 Update 이후의 공격 LateUpdate(300)는 확정된 수리·재장전·잔탄 상태로 공격을 차단합니다. 화면 위치는 카메라의 최종 위치를 반영하도록 Canvas 렌더 직전에도 갱신합니다.
+기본 공격 경로 추가 검증: 실제 Player·PlayerTurret·FieldCanonTurret LV1 프리팹으로 `PlayerTurretSlotRuntimeTests.Spanner` 2/2 통과. Input System 마우스 상태를 주입해 `PlayerInputHandler.Update` → `PlayerAttack.LateUpdate`를 실행하고 예약된 타격은 정상 게임 프레임으로 진행했습니다. 두 종류 모두 기본 공격 1회로 HP 40 → 46, 수리 불꽃 재생을 확인했고 플레이어 터렛은 회수·재설치 후 46을 유지했습니다. 수리 API나 스패너 공격 메서드를 테스트에서 직접 호출하지 않습니다. 배치 실행에는 포커스된 Game 뷰가 없어 입력 상태 주입과 두 생명주기 호출을 명시하며, 짧은 불꽃 검사는 에셋 로드 지연에 소멸하지 않도록 최대 프레임 간격을 제한하고 검사 후 설정을 복원합니다. 실제 Scene의 수동 클릭·화면 검수·Host/Client 통신 결과는 아닙니다.
 
 ## 2026-11-12 자유 조준 표시
 
@@ -211,7 +199,7 @@ RuntimeState의 체력을 외부에서 직접 바꾸지 않습니다. 살아 있
 
 스패너는 `∞`, 기본총·냉각총은 `15/15`, 스나이퍼는 `5/5`로 시작합니다. 분모는 예비 탄약 수가 아닌 탄창 최대치입니다. 예비 탄약은 무제한이며, 마지막 발을 쏘면 자동 재장전을 시작합니다. 빈 총으로 전환하거나 수리·설치가 끝났을 때도 현재 총이 비었으면 자동 재장전합니다. 산탄도 실제 발사 한 번에 한 발만 소비하고 탄환 생성 실패는 소비하지 않습니다.
 
-수리·복구할 터렛이 가까이 없으면 R을 눌러 재장전합니다. 만탄창·스패너에서는 시작하지 않습니다. 우선 모든 총기의 재장전 시간은 1.5초이며 `Player.prefab`의 `PlayerWeaponAmmo`에서 용량과 시간을 총기별로 조절합니다. 재장전 중에는 탄수 표시를 숨기고 그 공간에 `Reload` 문구와 회전하는 두 화살표를 표시합니다. 실제 발사는 막지만 LMB 유지 입력은 보존해 재장전 완료 후 사격을 이어갑니다. 이동·대시는 허용하며 무기 변경·설치 진입·메뉴/사망 입력 잠금·수리 시작·컴포넌트 비활성화는 재장전을 취소합니다. 취소 시 잔탄을 보존하고 다음 재장전은 처음부터 시작합니다. 무기를 바꿔도 각 총의 잔탄은 유지합니다.
+R을 눌러 재장전합니다. 포털이 소비한 R은 재장전에 사용하지 않으며 터렛은 R을 가로채지 않습니다. 만탄창·스패너에서는 시작하지 않습니다. 현재 모든 총기의 재장전 시간은 0.75초이며 `Player.prefab`의 `PlayerWeaponAmmo`에서 용량과 시간을 총기별로 조절합니다. 재장전 중에는 탄수 표시를 숨기고 그 공간에 `Reload` 문구와 회전하는 두 화살표를 표시합니다. 실제 발사는 막지만 LMB 유지 입력은 보존해 재장전 완료 후 사격을 이어갑니다. 이동·대시는 허용하며 무기 변경·설치 진입·메뉴/사망 입력 잠금·컴포넌트 비활성화는 재장전을 취소합니다. 취소 시 잔탄을 보존하고 다음 재장전은 처음부터 시작합니다. 무기를 바꿔도 각 총의 잔탄은 유지합니다.
 
 `PlayerWeaponAmmo`는 `FieldSimulationTime.Seconds`의 경과를 사용합니다. Core 필드 정지 중에는 남은 재장전 시간이 흐르지 않습니다. Host 바인딩이 있으면 `PlayerMatchPresence.CanReport`를 따릅니다. 신규 공격/재장전 RPC나 원격 Player 복제는 추가하지 않았습니다.
 
@@ -266,6 +254,8 @@ Unity Test Runner에서 실행할 테스트이며 작성만으로 통과를 의�
 에셋과 표시 API는 [Player Motion API](player-motion-api.md)를 참고한다. 현재 몸체 224장·56클립, 이펙트 16장·4클립이다. 런타임·Editor 빌드와 부유 공격·기울임 에셋의 정적 검사는 통과했다. 이동 전환·타격 시점의 실제 Unity Test Runner 및 플레이 확인은 남아 있다.
 
 ## 플레이어/필드 시계 분리 후 수리 (2026-11-15)
+
+이 절은 R 유지 수리가 있던 시점의 검사 기록입니다. 2026-11-16 이후 현재 입력·복구·표시 경로는 위 [포탑 수리](#포탑-수리)를 따릅니다.
 
 현재 Scene 조립은 플레이어 `PlayerMatchPresence`에 `MatchTimeService.Clock`, 필드 터렛에 `FieldSimulationClock`을 연결한다. 객체 참조가 다르다는 이유로 같은 판의 수리를 거부하지 않도록 `PlayerSpannerTargeting.SharesMatchExecution`이 현재 판 ID와 실행 Epoch를 확인한다. 양쪽 모두 시계가 없는 독립 시험은 기존처럼 허용한다. 한쪽만 바인딩됐거나 판/세대가 다르면 거부한다.
 

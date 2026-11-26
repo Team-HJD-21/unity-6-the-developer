@@ -683,7 +683,6 @@ public sealed class PlayerSkillTreeRuntimeTests
             Assert.That(Vector2.Distance(_player.GetComponent<PlayerDirectionalColliders>().GroundPosition,portal.GetEndpoint(1).transform.position),Is.LessThan(.01));
             typeof(PlayerWeaponAmmo).GetMethod("Update",Private).Invoke(_player.GetComponent<PlayerWeaponAmmo>(),null);
             Assert.That(_player.GetComponent<PlayerWeaponAmmo>().IsReloading,Is.False);
-            Assert.That(_player.GetComponent<PlayerTurretRepair>().CanRepair,Is.False);
             _clock.Now+=1;
             Press(UnityEngine.InputSystem.Key.R,UnityEngine.InputSystem.Key.LeftShift);
             Assert.That(portal.IsLinked,Is.True,"Shift+R must remain travel, never recovery.");
