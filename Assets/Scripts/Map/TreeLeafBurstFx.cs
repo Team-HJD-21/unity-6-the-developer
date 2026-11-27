@@ -35,13 +35,22 @@ public sealed class TreeLeafBurstFx : MonoBehaviour
 
     public static bool Emit(Behaviour owner, SpriteRenderer tree, Matrix4x4 pose)
     {
-        if (owner == null || !owner.isActiveAndEnabled || tree == null || tree.sprite == null || !FieldSimulationTime.CanAdvance(owner))
+        if (tree == null)
+            return false;
+        var group = tree.GetComponent<SortingGroup>();
+        return Emit(owner, tree.sprite, pose, group != null ? group.sortingLayerID : tree.sortingLayerID,
+            group != null ? group.sortingOrder : tree.sortingOrder, tree.color);
+    }
+
+    public static bool Emit(Behaviour owner, Sprite tree, Matrix4x4 pose, int layer, int order, Color color)
+    {
+        if (owner == null || !owner.isActiveAndEnabled || tree == null || !FieldSimulationTime.CanAdvance(owner))
             return false;
         var effect = owner.GetComponent<TreeLeafBurstFx>();
         if (effect == null)
             effect = owner.gameObject.AddComponent<TreeLeafBurstFx>();
         effect._source = owner;
-        return effect.Play(tree, pose);
+        return effect.Play(tree, pose, layer, order, color);
     }
 
     private bool Initialize()
@@ -77,7 +86,7 @@ public sealed class TreeLeafBurstFx : MonoBehaviour
         return true;
     }
 
-    private bool Play(SpriteRenderer tree, Matrix4x4 pose)
+    private bool Play(Sprite tree, Matrix4x4 pose, int layer, int order, Color color)
     {
         Vector3 anchor = pose.GetColumn(3);
         if (!Initialize() || !TryReserveTree(anchor))
@@ -90,8 +99,13 @@ public sealed class TreeLeafBurstFx : MonoBehaviour
         bool fourLeaves = _random.Next(2) == 0;
         burst.Speed = Mathf.Lerp(.9f, 1.1f, (float)_random.NextDouble());
         burst.Position = anchor + Vector3.down * .002f;
-        ApplyTreeAppearance(burst, tree);
-        PlaceAtTree(burst, tree.sprite, pose);
+        burst.Group.sortingLayerID = layer;
+        burst.Group.sortingOrder = order;
+        burst.Display.sortingLayerID = layer;
+        burst.Display.sortingOrder = 1;
+        burst.Display.color = color;
+        burst.Display.flipX = _random.Next(2) == 0;
+        PlaceAtTree(burst, tree, pose);
         burst.Root.name = fourLeaves ? "Tree leaves (4)" : "Tree leaves (5)";
         burst.Display.enabled = true;
         burst.Animator.enabled = true;
@@ -111,17 +125,6 @@ public sealed class TreeLeafBurstFx : MonoBehaviour
             _lastEmission.Clear();
         _lastEmission[anchor] = now;
         return true;
-    }
-
-    private void ApplyTreeAppearance(Burst burst, SpriteRenderer tree)
-    {
-        var treeGroup = tree.GetComponent<SortingGroup>();
-        burst.Group.sortingLayerID = treeGroup != null ? treeGroup.sortingLayerID : tree.sortingLayerID;
-        burst.Group.sortingOrder = treeGroup != null ? treeGroup.sortingOrder : tree.sortingOrder;
-        burst.Display.sortingLayerID = tree.sortingLayerID;
-        burst.Display.sortingOrder = 1;
-        burst.Display.color = tree.color;
-        burst.Display.flipX = _random.Next(2) == 0;
     }
 
     private void PlaceAtTree(Burst burst, Sprite tree, Matrix4x4 pose)
