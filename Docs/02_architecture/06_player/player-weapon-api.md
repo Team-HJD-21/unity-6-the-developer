@@ -20,6 +20,8 @@
 
 ### 2026-11-14 냉각 분사와 스나이퍼 관통
 
+2026-11-27 분사 색감 조정. `CryoSprayVfx`의 둥근 입자는 중심의 밝은 얼음색에서 반투명한 바깥 안개까지 옅은 청색 계열로 이어집니다.
+
 진입점은 `PlayerAttack.LateUpdate` → `TryFire` → `PlayerCryoSpray.ApplyDamage`입니다. 같은 컴포넌트의 `Show`가 총구와 연속 조준 방향에 `CryoSprayVfx.prefab`을 연결합니다. Enemy·터렛의 API와 사운드는 변경하지 않습니다.
 
 - 임시 조정값은 피해 8/틱, 틱 간격 0.1초, 총구부터 사거리 6.5, 시작 반폭 0.12·끝 반폭 1.4입니다. 월드 단위이며 `PlayerAttack`과 `PlayerCryoSpray` Inspector에서 조절합니다. 여러 실제 `EnemyHurtbox`가 있어도 하나의 `EnemyHealth`에는 틱당 한 번만 피해를 전달합니다. 한 틱의 공격력·치명타 결과는 범위 내 대상들이 공유합니다. 2026-11-16 기본·양손 보조 분사의 사거리를 4.5에서 늘렸고 `CryoSprayVfx` 세 파티클 수명도 같은 비율로 늘려 표시와 판정을 맞췄습니다.
