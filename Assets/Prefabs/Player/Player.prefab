@@ -2280,7 +2280,7 @@ MonoBehaviour:
   _randomStream: vfx/player-cryo-spray
   _range: 6.5
   _muzzleHalfWidth: 0.12
-  _endHalfWidth: 1.4
+  _endHalfWidth: 1.6
   _slowDuration: 1.5
   _obstacleLayers:
     serializedVersion: 2
@@ -2418,7 +2418,7 @@ MonoBehaviour:
   _randomStream: vfx/player-cryo-spray/secondary
   _range: 6.5
   _muzzleHalfWidth: 0.12
-  _endHalfWidth: 1.4
+  _endHalfWidth: 1.6
   _slowDuration: 1.5
   _obstacleLayers:
     serializedVersion: 2

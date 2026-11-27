@@ -41,6 +41,8 @@ public sealed class PlayerCryoSprayTests
         Quaternion rotation = Quaternion.Euler(0, 0, angle);
         Vector2 direction = rotation * Vector2.right;
         var inside = Enemy(rotation * new Vector2(2, .35f));
+        var outerEdge = Enemy(rotation * new Vector2(6.25f, -1.5f), .04f);
+        var beyondEdge = Enemy(rotation * new Vector2(6.25f, -1.73f), .04f);
         var outside = Enemy(rotation * new Vector2(2, 1.6f));
         var distant = Enemy(direction * (_spray.Range + 1f));
         var behind = Enemy(-direction);
@@ -48,12 +50,13 @@ public sealed class PlayerCryoSprayTests
         inside.gameObject.AddComponent<CircleCollider2D>().radius = .1f;
         Assert.That(_spray.ApplyDamage(Vector2.zero, direction, 3), Is.True);
         Assert.That(inside.CurrentHealth, Is.EqualTo(inside.MaxHealth - 3));
-        foreach (var untouched in new[] { outside, distant, behind })
+        Assert.That(outerEdge.CurrentHealth, Is.EqualTo(outerEdge.MaxHealth - 3));
+        foreach (var untouched in new[] { outside, distant, behind, beyondEdge })
             Assert.That(untouched.CurrentHealth, Is.EqualTo(untouched.MaxHealth));
     }
 
     [Test]
-    public void LongerSprayHitsBeyondTheOldRangeAndBothAuthoredHandsUseTheSameRange()
+    public void LongerSprayHitsBeyondTheOldRangeAndBothAuthoredHandsUseTheSameArea()
     {
         Assert.That(_spray.Range, Is.EqualTo(6.5f));
         var distant = Enemy(new Vector2(5.7f, .15f));
@@ -62,7 +65,12 @@ public sealed class PlayerCryoSprayTests
         var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
         var sprays = player.GetComponentsInChildren<PlayerCryoSpray>(true);
         Assert.That(sprays.Length, Is.EqualTo(2));
-        foreach (var spray in sprays) Assert.That(spray.Range, Is.EqualTo(6.5f));
+        foreach (var spray in sprays)
+        {
+            Assert.That(spray.Range, Is.EqualTo(6.5f));
+            Assert.That(spray.Contains(new Vector2(6.25f, 1.5f), Vector2.zero, Vector2.right), Is.True);
+            Assert.That(spray.Contains(new Vector2(6.25f, 1.73f), Vector2.zero, Vector2.right), Is.False);
+        }
     }
 
     [Test]
