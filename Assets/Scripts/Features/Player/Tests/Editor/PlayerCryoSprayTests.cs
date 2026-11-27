@@ -82,16 +82,24 @@ public sealed class PlayerCryoSprayTests
         var movement = target.gameObject.AddComponent<EnemyMovement>();
         typeof(EnemyMovement).GetMethod("Awake", Private).Invoke(movement, null);
         var display = target.gameObject.AddComponent<SpriteRenderer>();
+        var shadow = AttachEnemyShadow(target);
+        Color originalShadow = shadow.color;
         Color original = new(.8f, .65f, .5f, .45f); display.color = original;
         var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
         typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
         visual.ResetPresentation();
         void Refresh() => typeof(EnemyHitDeathVisual).GetMethod("Update", Private).Invoke(visual, null);
+        visual.PlayHitFlash();
+        Assert.That(display.color.r, Is.GreaterThan(original.r));
+        Assert.That(display.color.b, Is.LessThan(original.b));
+        Assert.That(shadow.color, Is.EqualTo(originalShadow));
         Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
         Assert.That(display.color.b, Is.GreaterThan(display.color.r));
         Assert.That(display.color.a, Is.EqualTo(original.a));
+        Assert.That(shadow.color, Is.EqualTo(originalShadow));
         visual.PlayHitFlash(); Refresh();
         Assert.That(display.color.b, Is.GreaterThan(display.color.r), "Repeated cryo hits must not replace the blue status with red.");
+        Assert.That(shadow.color, Is.EqualTo(originalShadow));
         clock.Now = 1;
         Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
         clock.Now = 1.6;
@@ -103,7 +111,11 @@ public sealed class PlayerCryoSprayTests
         Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
         typeof(EnemyMovement).GetMethod("OnDisable", Private).Invoke(movement, null); Refresh();
         Assert.That(display.color, Is.EqualTo(original));
+        Assert.That(shadow.color, Is.EqualTo(originalShadow));
+        visual.BeginDeathFade(10d, 10.25d);
+        Assert.That(shadow.color.a, Is.LessThan(originalShadow.a));
         visual.ResetPresentation(); Assert.That(display.color, Is.EqualTo(original));
+        Assert.That(shadow.color, Is.EqualTo(originalShadow));
     }
 
     [Test]
@@ -116,6 +128,8 @@ public sealed class PlayerCryoSprayTests
         var network = target.gameObject.AddComponent<EnemyNetworkController>();
         typeof(EnemyNetworkController).GetMethod("Awake", Private).Invoke(network, null);
         var display = target.gameObject.AddComponent<SpriteRenderer>();
+        var shadow = AttachEnemyShadow(target);
+        Color originalShadow = shadow.color;
         Color original = new(.8f, .65f, .5f, .45f); display.color = original;
         var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
         typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
@@ -134,6 +148,7 @@ public sealed class PlayerCryoSprayTests
                 Assert.That(network.IsSlowedForPresentation, Is.EqualTo(slowed));
                 if (slowed) Assert.That(display.color.b, Is.GreaterThan(display.color.r));
                 else Assert.That(display.color, Is.EqualTo(original));
+                Assert.That(shadow.color, Is.EqualTo(originalShadow));
                 Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f), "Client must only display the authoritative state.");
             }
         }
@@ -336,6 +351,15 @@ public sealed class PlayerCryoSprayTests
         var item = new GameObject(name); SceneManager.MoveGameObjectToScene(item, _scene);
         item.transform.position = position; return item;
     }
+
+    private SpriteRenderer AttachEnemyShadow(EnemyHealth target)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Shadow.prefab");
+        var shadow = (GameObject)PrefabUtility.InstantiatePrefab(prefab, _scene);
+        shadow.transform.SetParent(target.transform, false);
+        return shadow.GetComponent<SpriteRenderer>();
+    }
+
     private EnemyHealth Enemy(Vector2 position, float radius = .1f, string layer = "EnemyHurtbox")
     {
         var item = Create("Spray enemy", position); item.tag = "Enemy"; item.layer = LayerMask.NameToLayer(layer);
