@@ -31,7 +31,7 @@ public sealed class PlayerLevelRewardsView : MonoBehaviour
     internal void Refresh()
     {
         if (!IsConfigured) return;
-        RefreshClaimAll();
+        _claimAllButton.interactable = _stats != null && _stats.CanClaimAllRewards;
         int count = _experience != null ? _experience.MaximumLevel - 1 : 0;
         _scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
             Mathf.Max(_scroll.viewport.rect.height, count * _rowHeight));
@@ -45,23 +45,6 @@ public sealed class PlayerLevelRewardsView : MonoBehaviour
             ((RectTransform)_rows[i].transform).anchoredPosition = new Vector2(0, -(index + .5f) * _rowHeight);
             _rows[i].Refresh(_stats, index + 2, _experience.Level);
         }
-    }
-    private void RefreshClaimAll()
-    {
-        int points = _stats != null ? _stats.ClaimableRewardPoints : 0;
-        _claimAllText.text = points > 0 ? $"모두 받기 · 스탯 +{points}" : "받을 보상 없음";
-        if (points > 0 && _experience != null && _stats != null)
-        {
-            int skill = 0, weapon = 0;
-            for (int level = 2; level <= _experience.Level; level++)
-                if (!_stats.IsRewardClaimed(level))
-                { if (PlayerLevelTokenRewards.HasSkill(level)) skill++; if (PlayerLevelTokenRewards.HasWeapon(level)) weapon++; }
-            string tokens = skill > 0 ? $"스킬 토큰 +{skill}" : "";
-            if (weapon > 0) tokens += (tokens.Length > 0 ? " · " : "") + $"무기 토큰 +{weapon}";
-            if (tokens.Length > 0) _claimAllText.text += "\n" + tokens;
-        }
-        _claimAllText.enableAutoSizing = true; _claimAllText.fontSizeMin = 11; _claimAllText.fontSizeMax = 16;
-        _claimAllButton.interactable = _stats != null && _stats.CanClaimAllRewards;
     }
     private void ClaimAll()
     {

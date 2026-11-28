@@ -413,7 +413,7 @@ public sealed class PlayerStatusPanelTests
                 Refresh();
                 int pending = stats.ClaimableRewardPoints, before = stats.AvailablePoints;
                 Assert.That(pending, Is.EqualTo(19), "Rewards beyond the eight visible rows must be counted.");
-                Assert.That(text.text, Is.EqualTo($"모두 받기 · 스탯 +{pending}\n스킬 토큰 +3 · 무기 토큰 +3"));
+                Assert.That(text.text, Is.EqualTo("모두 받기"));
                 var armory = _player.GetComponent<PlayerArmory>();
                 var research = _player.GetComponent<PlayerSkillResearch>();
                 int weaponsBefore = armory.State.Tokens, skillsBefore = research.Tokens;
@@ -425,6 +425,7 @@ public sealed class PlayerStatusPanelTests
                     if (!char.IsWhiteSpace(character)) Assert.That(rewardText.font.HasCharacter(character), Is.True, character.ToString());
                 controls.SetInputBlocked(true); Refresh();
                 Assert.That(claim.interactable, Is.False);
+                Assert.That(text.text, Is.EqualTo("모두 받기"));
                 claim.onClick.Invoke();
                 Assert.That(stats.AvailablePoints, Is.EqualTo(before), "A stale UI event cannot bypass the input lock.");
                 controls.SetInputBlocked(false); Refresh();
@@ -441,7 +442,7 @@ public sealed class PlayerStatusPanelTests
                 Assert.That(stats.ClaimableRewardPoints, Is.Zero);
                 Assert.That(changes, Is.EqualTo(1)); Assert.That(saves, Is.EqualTo(1));
                 Assert.That(claim.interactable, Is.False);
-                Assert.That(text.text, Is.EqualTo("받을 보상 없음"));
+                Assert.That(text.text, Is.EqualTo("모두 받기"));
                 foreach (var row in rows)
                 {
                     if (!row.gameObject.activeSelf) continue;
@@ -477,10 +478,10 @@ public sealed class PlayerStatusPanelTests
             var claim = (Button)typeof(PlayerLevelRewardRow).GetField("_claimButton", Private).GetValue(rows[0]);
             var rowText = (TMP_Text)typeof(PlayerLevelRewardRow).GetField("_buttonText", Private).GetValue(rows[0]);
             var all = (Button)typeof(PlayerLevelRewardsView).GetField("_claimAllButton", Private).GetValue(view);
-            var total = (TMP_Text)typeof(PlayerLevelRewardsView).GetField("_claimAllText", Private).GetValue(view);
+            var label = (TMP_Text)typeof(PlayerLevelRewardsView).GetField("_claimAllText", Private).GetValue(view);
             view.Bind(_player.GetComponent<PlayerInfo>());
             Assert.That(claim.interactable, Is.True);
-            Assert.That(total.text, Is.EqualTo("모두 받기 · 스탯 +4\n무기 토큰 +1"));
+            Assert.That(label.text, Is.EqualTo("모두 받기"));
             view.Bind(_replacement.GetComponent<PlayerInfo>());
             Assert.That(claim.interactable, Is.False, "Rebinding must clear the previous actor's claimable rows immediately.");
             Assert.That(rowText.text, Is.EqualTo("미달성"));
@@ -491,10 +492,10 @@ public sealed class PlayerStatusPanelTests
             claim.onClick.Invoke();
             Assert.That(rowText.text, Is.EqualTo("수령 완료"));
             Assert.That(claim.interactable, Is.False);
-            Assert.That(total.text, Is.EqualTo("모두 받기 · 스탯 +3\n무기 토큰 +1"));
+            Assert.That(label.text, Is.EqualTo("모두 받기"));
             view.Bind(null);
             Assert.That(all.interactable, Is.False);
-            Assert.That(total.text, Is.EqualTo("받을 보상 없음"));
+            Assert.That(label.text, Is.EqualTo("모두 받기"));
             Assert.That(System.Array.TrueForAll(rows, row => !row.gameObject.activeSelf), Is.True);
             claim.onClick.Invoke();
             Assert.That(stats.AvailablePoints, Is.EqualTo(1));
