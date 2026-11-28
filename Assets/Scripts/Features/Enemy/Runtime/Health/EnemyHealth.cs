@@ -31,6 +31,9 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
     /// <summary>권한·공격 규칙을 통과해 실제 줄어든 HP입니다. 사망/Despawn보다 먼저 전달합니다.</summary>
     public event Action<EnemyHealth, int, AttackSourceType> DamageApplied;
 
+    /// <summary>생존 중 실제 피해를 받고 피격 점멸을 표시할 때 발생한다.</summary>
+    public event Action<EnemyHealth> HitFlashRequested;
+
     /// <summary>현재 남은 체력을 반환한다.</summary>
     public int CurrentHealth => currentHealth;
 
@@ -81,6 +84,10 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
 
     /// <summary>허용된 공격의 양수 피해를 적용하고, 사망 시 한 번 알린다.</summary>
     public bool TryTakeDamage(int damage, AttackSourceType source)
+        => TryTakeDamage(damage, source, showHitFlash: true);
+
+    /// <summary>실제 피해와 공격 출처를 전달하며, 요청에 따라 피격 점멸을 생략한다.</summary>
+    public bool TryTakeDamage(int damage, AttackSourceType source, bool showHitFlash)
     {
         var network = GetComponent<EnemyNetworkController>();
         if (network != null && network.IsSpawned && !network.IsServer) return false;
@@ -103,6 +110,10 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
                 try { observer(this, actual, source); }
                 catch (Exception error) { Debug.LogException(error, this); }
         if (died) Die();
+        else if (showHitFlash && !_isDead && HitFlashRequested != null)
+            foreach (Action<EnemyHealth> observer in HitFlashRequested.GetInvocationList())
+                try { observer(this); }
+                catch (Exception error) { Debug.LogException(error, this); }
 
         return true;
     }

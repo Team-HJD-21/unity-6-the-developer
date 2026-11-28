@@ -59,7 +59,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             _originalRigidbodySimulation = _rigidbody2D.simulated;
     }
 
-    /// <summary>사망 페이드를 우선 갱신하고 생존 중에는 피격 색을 원래 색으로 되돌린다.</summary>
+    /// <summary>사망 페이드를 우선 갱신하고 생존 중에는 피격 점멸을 진행한다.</summary>
     private void Update()
     {
         if (_isDying)
@@ -69,18 +69,26 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             return;
         }
 
+        AdvanceHitFlash(Time.deltaTime);
+    }
+
+    private void AdvanceHitFlash(float seconds)
+    {
+        bool slowed = IsSlowed;
         if (_hitFlashElapsed < 0f)
         {
-            if (_wasSlowed != IsSlowed) ApplyHitFlash(0f);
+            if (_wasSlowed != slowed) ApplyHitFlash(0f, slowed);
             return;
         }
 
-        _hitFlashElapsed += Time.deltaTime;
+        // 연속 분사 사이에도 감속 색을 읽을 수 있도록 점멸을 빠르게 끝낸다.
+        _hitFlashElapsed += slowed ? seconds * 2f : seconds;
         float progress = hitFlashDuration <= 0f
             ? 1f
             : Mathf.Clamp01(_hitFlashElapsed / hitFlashDuration);
 
-        ApplyHitFlash(1f - progress);
+        float redAmount = 1f - (slowed ? progress * progress : progress);
+        ApplyHitFlash(redAmount, slowed);
         if (progress >= 1f)
             _hitFlashElapsed = -1f;
     }
@@ -106,21 +114,21 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             _rigidbody2D.simulated = _originalRigidbodySimulation;
     }
 
-    /// <summary>피격 색을 즉시 적용한 뒤 짧게 원래 색으로 되돌린다.</summary>
+    /// <summary>피격 색을 즉시 적용한 뒤 현재 상태의 색으로 돌아오게 한다.</summary>
     public void PlayHitFlash()
     {
         if (_isDying)
             return;
 
-        _hitFlashElapsed = 0f;
         if (hitFlashDuration <= 0f)
         {
-            RestoreOriginalColors();
+            ApplyHitFlash(0f, IsSlowed);
             _hitFlashElapsed = -1f;
             return;
         }
 
-        ApplyHitFlash(1f);
+        _hitFlashElapsed = 0f;
+        ApplyHitFlash(1f, IsSlowed);
     }
 
     /// <summary>네트워크 사망 시각을 기준으로 페이드를 시작하고 물리 충돌을 끈다.</summary>
@@ -151,10 +159,9 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
     // 내부 처리
 
-    /// <summary>원래 투명도를 유지하면서 피격 색의 혼합 비율을 적용한다.</summary>
-    private void ApplyHitFlash(float amount)
+    /// <summary>원래 투명도를 유지하면서 피격·감속 색을 혼합한다.</summary>
+    private void ApplyHitFlash(float amount, bool slowed)
     {
-        bool slowed = IsSlowed;
         _wasSlowed = slowed;
         for (int i = 0; i < _spriteRenderers.Length; i++)
         {
@@ -164,8 +171,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
             Color original = _originalColors[i];
             Color baseline = slowed ? Color.Lerp(original, slowColor, .8f) : original;
-            // 연속 냉기 피해에도 파란 상태가 붉은 점멸에 가려지지 않게 밝게 점멸한다.
-            Color tint = slowed ? Color.Lerp(baseline, Color.white, .3f) : hitColor;
+            Color tint = hitColor;
             baseline.a = tint.a = original.a;
             spriteRenderer.color = Color.Lerp(baseline, tint, amount);
         }

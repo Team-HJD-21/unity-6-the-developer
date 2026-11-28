@@ -74,7 +74,7 @@ public sealed class PlayerCryoSprayTests
     }
 
     [Test]
-    public void RealSlowStateTintsBlueThroughHitFlashAndRestoresAfterRefreshExpiryOrDisable()
+    public void CryoKeepsTheBodyBlueButOtherDamageStillFlashesRed()
     {
         var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
         var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);
@@ -86,16 +86,37 @@ public sealed class PlayerCryoSprayTests
         var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
         typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
         visual.ResetPresentation();
-        void Refresh() => typeof(EnemyHitDeathVisual).GetMethod("Update", Private).Invoke(visual, null);
+        var advance = typeof(EnemyHitDeathVisual).GetMethod("AdvanceHitFlash", Private);
+        void Refresh(float seconds = 0f) => advance.Invoke(visual, new object[] { seconds });
+        int flashes = 0;
+        target.HitFlashRequested += _ => { flashes++; visual.PlayHitFlash(); };
+        Assert.That(target.TryTakeDamage(1, AttackSourceType.Player), Is.True);
+        Assert.That(display.color.r, Is.GreaterThan(original.r));
+        Assert.That(display.color.b, Is.LessThan(original.b));
+        Refresh(.07f);
+        Assert.That(display.color, Is.Not.EqualTo(original));
+        Refresh(.06f);
+        Assert.That(display.color, Is.EqualTo(original));
+        int hpBeforeSpray = target.CurrentHealth;
         Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
+        Assert.That(target.CurrentHealth, Is.EqualTo(hpBeforeSpray - 1));
+        Assert.That(flashes, Is.EqualTo(1));
         Assert.That(display.color.b, Is.GreaterThan(display.color.r));
         Assert.That(display.color.a, Is.EqualTo(original.a));
-        visual.PlayHitFlash(); Refresh();
-        Assert.That(display.color.b, Is.GreaterThan(display.color.r), "Repeated cryo hits must not replace the blue status with red.");
+        Color slowedColor = display.color;
+        Assert.That(target.TryTakeDamage(1, AttackSourceType.Player), Is.True);
+        Assert.That(flashes, Is.EqualTo(2));
+        Assert.That(display.color.r, Is.GreaterThan(display.color.b));
+        Assert.That(display.color.a, Is.EqualTo(original.a));
+        Refresh(1f / 30f);
+        Assert.That(display.color.r, Is.GreaterThan(display.color.b));
+        Refresh(1f / 30f);
+        Assert.That(display.color, Is.EqualTo(slowedColor));
         clock.Now = 1;
         Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
         clock.Now = 1.6;
-        typeof(EnemyHitDeathVisual).GetField("_hitFlashElapsed", Private).SetValue(visual, -1f); Refresh();
+        Refresh();
+        Assert.That(flashes, Is.EqualTo(2));
         Assert.That(display.color.b, Is.GreaterThan(display.color.r), "A refreshed slow must outlive the first expiry.");
         clock.Now = 2.51; Refresh();
         Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f));
@@ -132,7 +153,15 @@ public sealed class PlayerCryoSprayTests
                 state.SetValue(network, new Unity.Netcode.NetworkVariable<bool>(slowed));
                 typeof(EnemyHitDeathVisual).GetMethod("Update", Private).Invoke(visual, null);
                 Assert.That(network.IsSlowedForPresentation, Is.EqualTo(slowed));
-                if (slowed) Assert.That(display.color.b, Is.GreaterThan(display.color.r));
+                if (slowed)
+                {
+                    Color slowedColor = display.color;
+                    Assert.That(slowedColor.b, Is.GreaterThan(slowedColor.r));
+                    visual.PlayHitFlash();
+                    Assert.That(display.color.r, Is.GreaterThan(display.color.b));
+                    typeof(EnemyHitDeathVisual).GetMethod("AdvanceHitFlash", Private).Invoke(visual, new object[] { .07f });
+                    Assert.That(display.color, Is.EqualTo(slowedColor));
+                }
                 else Assert.That(display.color, Is.EqualTo(original));
                 Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f), "Client must only display the authoritative state.");
             }
@@ -336,6 +365,7 @@ public sealed class PlayerCryoSprayTests
         var item = new GameObject(name); SceneManager.MoveGameObjectToScene(item, _scene);
         item.transform.position = position; return item;
     }
+
     private EnemyHealth Enemy(Vector2 position, float radius = .1f, string layer = "EnemyHurtbox")
     {
         var item = Create("Spray enemy", position); item.tag = "Enemy"; item.layer = LayerMask.NameToLayer(layer);

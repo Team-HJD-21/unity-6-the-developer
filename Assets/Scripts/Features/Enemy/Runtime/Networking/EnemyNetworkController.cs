@@ -162,7 +162,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
 
         enemyHealth.Initialize();
         enemyHealth.Died += OnHealthDied;
-        enemyHealth.DamageApplied += OnHealthDamageApplied;
+        enemyHealth.HitFlashRequested += OnHitFlashRequested;
         SubscribeExplosionAbility();
     }
 
@@ -229,7 +229,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
         if (enemyHealth != null)
         {
             enemyHealth.Died -= OnHealthDied;
-            enemyHealth.DamageApplied -= OnHealthDamageApplied;
+            enemyHealth.HitFlashRequested -= OnHitFlashRequested;
             enemyHealth.Deactivate();
         }
 
@@ -340,11 +340,8 @@ public partial class EnemyNetworkController : NetworkBehaviour
         }
     }
 
-    /// <summary>서버에서 실제 피해가 적용된 생존 개체의 피격 연출을 전달한다.</summary>
-    private void OnHealthDamageApplied(
-        EnemyHealth health,
-        int damage,
-        TeamHJD.Game.Enemy.Contracts.AttackSourceType source)
+    /// <summary>서버가 확정한 생존 개체의 피격 점멸을 전달한다.</summary>
+    private void OnHitFlashRequested(EnemyHealth health)
     {
         if (health != enemyHealth || !IsServer || health.IsDead)
             return;

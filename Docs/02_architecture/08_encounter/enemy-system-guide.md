@@ -206,7 +206,9 @@ bool applied = receiver != null &&
 
 감속 기한은 `FieldSimulationTime`을 사용한다. 적 체크포인트 `world/enemies` v4는 배율과 남은 시간을 저장하며 v1~v3는 감속 없는 상태로 읽는다. 서버의 실제 이동은 기존 위치 동기화를 통해 Client에 전달한다.
 
-2026-11-16 현재 `PlayerCryoSpray`는 확정 피해 이후 Player 출처로 이 API를 호출하고 마지막 적중부터 1.5초 동안 감속을 유지한다. `EnemyHitDeathVisual`은 현재 감속 배율이 1 미만이면 원래 alpha를 보존한 파란색을 혼합하고, 감속 중 피격은 밝은 파란색으로 점멸한다. 만료·효과 해제 시 원래 색으로 돌아가며 사망 페이드는 기존 경로를 유지한다. 색상은 해당 컴포넌트의 `slowColor`에서 조절한다.
+`PlayerCryoSpray`는 확정 피해 이후 Player 출처로 이 API를 호출하고 마지막 적중부터 1.5초 동안 감속을 유지한다. `EnemyHitDeathVisual`은 현재 감속 배율이 1 미만이면 원래 alpha를 보존한 파란색을 혼합한다. 감속 중 일반 피격은 붉게 점멸했다가 평소의 두 배 속도로 파란색에 돌아온다. 감속이 만료되거나 해제되면 원래 색으로 돌아간다. 감속 색상은 `slowColor`에서 조절한다.
+
+냉각 피해는 `EnemyHealth.TryTakeDamage(..., showHitFlash: false)`로 붉은 점멸만 생략한다. 확정 피해량과 Player 출처는 `DamageApplied`에 전달된다. `EnemyNetworkController`가 피격 연출 RPC를 보내는 조건은 생존 적의 `HitFlashRequested` 알림이다.
 
 `EnemyNetworkController`의 `_slowedForPresentation`은 서버 쓰기·모두 읽기의 `NetworkVariable<bool>`이다. 서버 Update는 실제 활성 감속과 생존 상태를 읽어 변경될 때만 갱신한다. `IsSlowedForPresentation`은 서버/로컬에서는 실제 상태를, 스폰된 Client에서는 동기화된 상태를 반환한다. Client는 새 감속 판정을 실행하지 않고 색상만 표시한다. 스폰 시 서버가 상태를 초기화하고 현재 값은 늦은 참가자에게도 전달한다. 감속 체크포인트 형식은 바꾸지 않으며 복원 후 첫 서버 Update에서 표시 상태를 다시 계산한다. 실제 Host/Client 간 전송·지연·늦은 참가 인수는 별도 검증이다.
 
