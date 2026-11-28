@@ -19,7 +19,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
     // 실행 중 참조와 상태
     private SpriteRenderer[] _spriteRenderers;
-    private SpriteRenderer _shadowRenderer;
     private Color[] _originalColors;
     private Collider2D[] _colliders;
     private bool[] _originalColliderStates;
@@ -46,7 +45,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         _slowMovement = GetComponent<EnemyMovement>();
         _slowNetwork = GetComponent<EnemyNetworkController>();
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>(true);
-        _shadowRenderer = transform.Find("Shadow")?.GetComponent<SpriteRenderer>();
         _originalColors = new Color[_spriteRenderers.Length];
         for (int i = 0; i < _spriteRenderers.Length; i++)
             _originalColors[i] = _spriteRenderers[i].color;
@@ -153,7 +151,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
     // 내부 처리
 
-    /// <summary>그림자를 제외하고 원래 투명도를 유지하면서 피격·감속 색을 혼합한다.</summary>
+    /// <summary>원래 투명도를 유지하면서 피격 색의 혼합 비율을 적용한다.</summary>
     private void ApplyHitFlash(float amount)
     {
         bool slowed = IsSlowed;
@@ -161,7 +159,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         for (int i = 0; i < _spriteRenderers.Length; i++)
         {
             SpriteRenderer spriteRenderer = _spriteRenderers[i];
-            if (spriteRenderer == null || spriteRenderer == _shadowRenderer)
+            if (spriteRenderer == null)
                 continue;
 
             Color original = _originalColors[i];
