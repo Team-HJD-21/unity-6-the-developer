@@ -70,7 +70,7 @@ public static class PlayerSkillDescriptions
         return (skill switch
         {
             PlayerSkillId.Bomb => "플레이어 주변 원 안의 커서 위치에 시한폭탄 설치\n왼쪽 클릭 확정 · 우클릭 / Esc / 같은 키로 취소\n캐릭터·장애물과 겹치면 설치 불가\n잠시 후 주변 적에게 범위 피해\n보유 수량: " + owner.BombCount,
-            PlayerSkillId.PlayerTurret => $"스킬 사용 후 1·2·3번 포탑 상태에서 선택\n플레이어 주변 8칸 중 마우스 방향에 설치\n왼쪽 클릭 확정 · 우클릭 / Esc / 같은 키로 취소\n설치 간격 3초 · 근처에서 F키로 회수\n체력 {owner.UpgradeHealthValue(skill):0.#} · R키 유지 수리 · 전력 사용 없음\n회수·재설치 시 해당 슬롯의 체력 비율 유지\n파괴된 슬롯은 30초 후 최대 체력으로 복구",
+            PlayerSkillId.PlayerTurret => $"스킬 사용 후 1·2·3번 포탑 상태에서 선택\n플레이어 주변 8칸 중 마우스 방향에 설치\n왼쪽 클릭 확정 · 우클릭 / Esc / 같은 키로 취소\n설치 간격 3초 · 근처에서 F키로 회수\n체력 {owner.UpgradeHealthValue(skill):0.#} · 스패너 기본공격 수리 · 전력 사용 없음\n회수·재설치 시 해당 슬롯의 체력 비율 유지\n파괴된 슬롯은 30초 후 최대 체력으로 복구",
             PlayerSkillId.EnergyBarrier => $"플레이어 주변 반경 12 안에 첫 본체 설치\n두 번째는 첫 본체 중심 반경 {owner.UpgradeStatValue(skill):0.#} 안에서 클릭\n두 번째 설치 실패 시 첫 위치 유지 · 재시도 가능\n캐릭터·장애물 겹침 불가 · 아군 탄환 통과\n체력 {owner.UpgradeHealthValue(skill):0.#} · 유지 {owner.UpgradeDurationValue(skill):0.#}초\n완성에만 1개 소모 · 18초마다 1개 충전\n우클릭 / Esc / 같은 키로 전체 취소",
             PlayerSkillId.LureBeacon => $"플레이어 주변 원 안의 커서 위치에 비콘 설치\n왼쪽 클릭 확정 · 우클릭 / Esc / 같은 키로 취소\n유인 반경 {owner.UpgradeStatValue(skill):0.#} · 유지 {owner.UpgradeDurationValue(skill):0.#}초\n체력 {owner.UpgradeHealthValue(skill):0.#} · 재사용 14초",
             PlayerSkillId.DualWield => $"{owner.UpgradeDurationValue(skill):0.#}초 동안 같은 총을 양손에 장착\n기본총 · 냉각총 · 스나이퍼에 적용\n두 총 모두 마우스 커서를 조준\n탄약 소비와 공격 간격 유지 · 재사용 20초\n스패너는 적용하지 않음",
