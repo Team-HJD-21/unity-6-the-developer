@@ -26,6 +26,7 @@ namespace TeamHJD.Game.Bootstrap
         private bool _isDisposed;
         private GameObject _pendingRoomReturnHub;
         private string _pendingRoomReturnSceneName;
+        private string _pendingRoomReturnDoorName;
         public bool IsInitialized => !_isDisposed && Services != null;
         private AppScreenPresenter _screenPresenter;
         private SpaceshipTravelService _spaceshipTravel;
@@ -225,15 +226,18 @@ namespace TeamHJD.Game.Bootstrap
         internal Task FadeSpaceshipTravelAsync(Func<Task> move)
             => FadeSceneTravelAsync(move, destroyCancellationToken);
 
-        public void PrepareRoomHubReturn(GameObject hubRoot, string destinationSceneName)
+        public void PrepareRoomHubReturn(GameObject hubRoot, string destinationSceneName, string destinationDoorName)
         {
             ThrowIfUnavailable();
             if (hubRoot == null) throw new ArgumentNullException(nameof(hubRoot));
             if (hubRoot.transform.parent != null) throw new ArgumentException("The Hub root must be a Scene root.", nameof(hubRoot));
             if (_pendingRoomReturnHub != null)
                 throw new InvalidOperationException("A room Hub return is already pending.");
+            if (string.IsNullOrWhiteSpace(destinationSceneName)) throw new ArgumentException("A destination Scene name is required.", nameof(destinationSceneName));
+            if (string.IsNullOrWhiteSpace(destinationDoorName)) throw new ArgumentException("A destination door name is required.", nameof(destinationDoorName));
             _pendingRoomReturnHub = hubRoot;
             _pendingRoomReturnSceneName = destinationSceneName;
+            _pendingRoomReturnDoorName = destinationDoorName;
         }
 
         public void CancelRoomHubReturn(GameObject hubRoot)
@@ -241,6 +245,7 @@ namespace TeamHJD.Game.Bootstrap
             if (_pendingRoomReturnHub != hubRoot) return;
             _pendingRoomReturnHub = null;
             _pendingRoomReturnSceneName = null;
+            _pendingRoomReturnDoorName = null;
         }
 
         public async Task FadeRoomScreenAsync(Func<Task> move, float totalDuration, CancellationToken cancellation = default)
@@ -654,17 +659,25 @@ namespace TeamHJD.Game.Bootstrap
                             "The requested room Hub could not be matched to the loaded spaceship Scene.");
                         return;
                     }
+                    if (!scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                            .Any(child => child.name == _pendingRoomReturnDoorName))
+                    {
+                        _compositionFailures[scene.path] = new InvalidOperationException(
+                            "The requested return door is missing from the spaceship Scene: " + _pendingRoomReturnDoorName);
+                        return;
+                    }
                     relocatedHub = requestedHub;
                     if (relocatedHub.gameObject.scene != scene)
                         SceneManager.MoveGameObjectToScene(relocatedHub.gameObject, scene);
                     _pendingRoomReturnHub = null;
                     _pendingRoomReturnSceneName = null;
+                    _pendingRoomReturnDoorName = null;
                 }
                 else if (relocatedHub == null)
                 {
                     var hub = new GameObject("Core Starting Hub");
                     SceneManager.MoveGameObjectToScene(hub, scene);
-                    relocatedHub = hub.AddComponent<SceneComposition.SpaceshipHubCompositionRoot>();
+                    hub.AddComponent<SceneComposition.SpaceshipHubCompositionRoot>();
                 }
             }
 

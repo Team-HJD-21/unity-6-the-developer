@@ -28,40 +28,52 @@ public class SpaceshipReturnDoor : MonoBehaviour
 
         isReturning = true;
         Scene room = gameObject.scene;
+        Scene spaceshipBeforeReturn = SceneManager.GetSceneByName(spaceshipSceneName);
+        bool spaceshipWasLoaded = spaceshipBeforeReturn.isLoaded;
+        Vector2 playerStartPosition = playerBody.position;
+        string doorName = roomOnRight ? "RightDoor" : "LeftDoor";
         try
         {
-            app.PrepareRoomHubReturn(hub.gameObject, spaceshipSceneName);
+            app.PrepareRoomHubReturn(hub.gameObject, spaceshipSceneName, doorName);
             // 암전 중 우주선을 먼저 로드하고, 복귀 위치를 정한 뒤 현재 방을 언로드합니다.
             await app.FadeRoomScreenAsync(async () =>
             {
-                await SpaceshipRoomDoor.LoadRoomAsync(spaceshipSceneName);
-                Scene spaceship = SceneManager.GetSceneByName(spaceshipSceneName);
-                if (!spaceship.isLoaded)
-                    throw new InvalidOperationException("우주선 Scene 로드가 완료되지 않았습니다: " + spaceshipSceneName);
-                if (hub.gameObject.scene != spaceship)
-                    throw new InvalidOperationException("복귀 요청의 Hub가 우주선 Scene으로 이동되지 않았습니다.");
-
-                // 출발한 방과 같은 쪽의 우주선 문을 찾습니다.
-                string doorName = roomOnRight ? "RightDoor" : "LeftDoor";
-                Transform destinationDoor = null;
-                foreach (GameObject root in spaceship.GetRootGameObjects())
+                bool roomUnloaded = false;
+                try
                 {
-                    foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
-                    {
-                        if (child.name != doorName) continue;
-                        destinationDoor = child;
-                        break;
-                    }
-                    if (destinationDoor != null) break;
-                }
-                if (destinationDoor == null)
-                    throw new InvalidOperationException("우주선 목적지 문을 찾을 수 없습니다: " + doorName);
+                    await SpaceshipRoomDoor.LoadRoomAsync(spaceshipSceneName);
+                    Scene spaceship = SceneManager.GetSceneByName(spaceshipSceneName);
+                    if (!spaceship.isLoaded)
+                        throw new InvalidOperationException("우주선 Scene 로드가 완료되지 않았습니다: " + spaceshipSceneName);
+                    if (hub.gameObject.scene != spaceship)
+                        throw new InvalidOperationException("복귀 요청의 Hub가 우주선 Scene으로 이동되지 않았습니다.");
 
-                // 문의 우주선 안쪽으로 0.3 이동시키고 문 높이에 맞춥니다.
-                float arrivalX = destinationDoor.position.x + (roomOnRight ? -0.3f : 0.3f);
-                playerBody.position = new Vector2(arrivalX, destinationDoor.position.y);
-                Physics2D.SyncTransforms();
-                await SpaceshipRoomDoor.UnLoadRoomAsync(room.name);
+                    Transform destinationDoor = FindDoor(spaceship, doorName);
+                    if (destinationDoor == null)
+                        throw new InvalidOperationException("우주선 목적지 문을 찾을 수 없습니다: " + doorName);
+
+                    // 문의 안쪽에 배치한 뒤 방을 해제합니다.
+                    float arrivalX = destinationDoor.position.x + (roomOnRight ? -0.3f : 0.3f);
+                    playerBody.position = new Vector2(arrivalX, destinationDoor.position.y);
+                    Physics2D.SyncTransforms();
+                    await SpaceshipRoomDoor.UnLoadRoomAsync(room.name);
+                    roomUnloaded = true;
+                }
+                catch
+                {
+                    app.CancelRoomHubReturn(hub.gameObject);
+                    if (room.isLoaded)
+                    {
+                        if (hub.gameObject.scene != room)
+                            SceneManager.MoveGameObjectToScene(hub.gameObject, room);
+                        playerBody.position = playerStartPosition;
+                        Physics2D.SyncTransforms();
+                    }
+                    Scene loadedSpaceship = SceneManager.GetSceneByName(spaceshipSceneName);
+                    if (!spaceshipWasLoaded && loadedSpaceship.isLoaded && !roomUnloaded)
+                        await SpaceshipRoomDoor.UnLoadRoomAsync(spaceshipSceneName);
+                    throw;
+                }
             }, blackoutSeconds);
         }
         catch (Exception error)
@@ -81,4 +93,16 @@ public class SpaceshipReturnDoor : MonoBehaviour
     private static bool IsPlayerBody(Collider2D other) => !other.isTrigger &&
         other.gameObject.layer == LayerMask.NameToLayer("PlayerFeetBox") &&
         other.GetComponentInParent<PlayerActorIdentity>() != null;
+
+    private static Transform FindDoor(Scene scene, string doorName)
+    {
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == doorName) return child;
+            }
+        }
+        return null;
+    }
 }

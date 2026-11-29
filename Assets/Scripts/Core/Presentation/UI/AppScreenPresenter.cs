@@ -73,11 +73,7 @@ namespace TeamHJD.Game.Presentation
         }
 
         public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation)
-        {
-            _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, suppressed: true);
-            _canvas.Alerts.Hide();
-            return _sceneFade.RunAsync(move, cancellation);
-        }
+            => FadeSceneAsync(move, cancellation, SceneFadePresenter.PhaseSeconds);
 
         public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, double phaseSeconds)
         {
