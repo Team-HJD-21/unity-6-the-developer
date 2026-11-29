@@ -5,10 +5,12 @@ using UnityEngine;
 /// <summary>시한폭탄 설치와 보유 수량 충전을 담당합니다.</summary>
 public sealed partial class PlayerBomb : PlayerPlacementSkillBase
 {
+    private const float DefaultRechargeSeconds = 30f;
+
     [Header("폭탄 기본 설정")]
     [SerializeField] private GameObject bombPrefab;
     [SerializeField] private int maxBombCount = 5;
-    [SerializeField] private float bombRechargeTime = 30f;
+    [SerializeField] private float bombRechargeTime = DefaultRechargeSeconds;
     [SerializeField] private float bombCooldown = 1f;
     private PlayerSkillCharges _charges;
     // Awake를 다시 거치지 않는 런타임 스크립트 재로딩에도 충전 로직이 멈추지 않게 합니다.

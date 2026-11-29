@@ -9,6 +9,8 @@ using TeamHJD.Game.Presentation.Scene;
 
 public sealed partial class PlayerBomb
 {
+    private const float LegacyRechargeSeconds = 5f;
+
     private readonly HashSet<PlayerBombExplosion> _bombs = new();
     private void TrackBomb(UnityEngine.GameObject actor)
     {
@@ -34,12 +36,20 @@ public sealed partial class PlayerBomb
     }
     protected override ICheckpointRestoreStep PrepareCheckpointState(BinaryReader reader, ICheckpointPayloadCodec codec)
     {
-        var charges = PlayerSkillCheckpointIO.ReadCharges(reader); float cooldown = PlayerSkillCheckpointIO.ReadDuration(reader);
+        var charges = PlayerSkillCheckpointIO.ReadCharges(reader);
+        var currentCharges = Charges.CaptureState();
+        // 저장 형식은 같으므로 기존 5초 설정만 식별하고, 진행 비율을 30초 주기에 옮깁니다.
+        if (charges.RechargeSeconds == LegacyRechargeSeconds && currentCharges.RechargeSeconds == DefaultRechargeSeconds)
+        {
+            float remaining = charges.Remaining / LegacyRechargeSeconds * DefaultRechargeSeconds;
+            charges = new PlayerSkillCharges.State(charges.Maximum, DefaultRechargeSeconds, charges.Current, remaining);
+        }
+        float cooldown = PlayerSkillCheckpointIO.ReadDuration(reader);
         bool placing = reader.ReadBoolean();
         var bombs = new PlayerBombExplosion.State[codec.ReadCount(reader, PlayerSkillCheckpointIO.MaximumOwnedActors)];
         var ids = new HashSet<TeamHJD.Game.Domain.EntityId>();
         for (int i = 0; i < bombs.Length; i++) { bombs[i] = PlayerBombExplosion.State.Read(reader, codec); if (!ids.Add(bombs[i].Id)) throw new InvalidDataException("Duplicate bomb identity."); }
-        if (charges.Maximum != MaxBombCount || charges.RechargeSeconds != Math.Max(.1f, bombRechargeTime) ||
+        if (charges.Maximum != currentCharges.Maximum || charges.RechargeSeconds != currentCharges.RechargeSeconds ||
             (placing && !HasPlacementPreview) || (bombs.Length > 0 && (bombPrefab == null || bombPrefab.GetComponent<PlayerBombExplosion>() == null)))
             throw new InvalidDataException("The saved bomb definition differs from this Player.");
         foreach (var bomb in bombs) CheckpointActorFactory.ValidatePrefab(bombPrefab, bomb.Id);

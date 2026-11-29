@@ -125,6 +125,64 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         Assert.That(_research.Tokens,Is.Zero);Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
         var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(7));
     }
+
+    [UnityTest]
+    public IEnumerator BombCheckpointRestoresFiveSecondRechargeAtThirtySeconds()
+    {
+        var legacyActor = new GameObject("Legacy bomb checkpoint writer");
+        SceneManager.MoveGameObjectToScene(legacyActor, _scene);
+        legacyActor.SetActive(false);
+        legacyActor.AddComponent<PlayerActorIdentity>().Bind(new PlayerId("installation-player"), 0);
+        var legacyBomb = legacyActor.AddComponent<PlayerBomb>();
+        using (var settings = new SerializedObject(legacyBomb))
+        {
+            settings.FindProperty("bombRechargeTime").floatValue = 5f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        var chargeProperty = typeof(PlayerBomb).GetProperty("Charges", Private);
+        var legacyCharges = (PlayerSkillCharges)chargeProperty.GetValue(legacyBomb);
+        Assert.That(legacyCharges.CaptureState().RechargeSeconds, Is.EqualTo(5f));
+        var legacyWriter = (ICheckpointParticipant)legacyBomb;
+        var full = legacyWriter.Capture(_context, _codec);
+        Assert.That(legacyCharges.TryConsume() && legacyCharges.TryConsume(), Is.True);
+        legacyCharges.Tick(3f);
+        typeof(PlayerBomb).GetField("_remainingCooldown", Private).SetValue(legacyBomb, .4f);
+        var legacy = legacyWriter.Capture(_context, _codec);
+        Assert.That(legacy.Version, Is.EqualTo(1));
+
+        var bomb = _player.GetComponent<PlayerBomb>();
+        var charges = (PlayerSkillCharges)chargeProperty.GetValue(bomb);
+        var writer = (ICheckpointParticipant)bomb;
+        Assert.That(charges.CaptureState().RechargeSeconds, Is.EqualTo(30f));
+        Assert.That(charges.TryConsume(), Is.True);
+        charges.Tick(9f);
+        var before = writer.Capture(_context, _codec);
+        CheckpointSection migrated;
+        using (var step = writer.PrepareRestore(RestoreContext(legacy), legacy, _codec))
+        {
+            Assert.That(writer.Capture(_context, _codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+            step.Apply();
+            Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount - 2));
+            Assert.That(charges.Remaining, Is.EqualTo(12f).Within(.001f));
+            Assert.That(bomb.RemainingCooldown, Is.EqualTo(.4f));
+            migrated = writer.Capture(_context, _codec);
+            charges.Tick(charges.Remaining);
+            Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount - 1));
+            Assert.That(charges.Remaining, Is.EqualTo(30f).Within(.001f));
+            step.Rollback();
+            Assert.That(writer.Capture(_context, _codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+        }
+
+        using (var step = writer.PrepareRestore(RestoreContext(full), full, _codec)) step.Apply();
+        Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount));
+        Assert.That(charges.Remaining, Is.Zero);
+        using (var step = writer.PrepareRestore(RestoreContext(migrated), migrated, _codec)) step.Apply();
+        Assert.That(charges.Remaining, Is.EqualTo(12f).Within(.001f));
+        yield break;
+    }
+
     [UnityTest]
     public IEnumerator TimedInstallationsStartAtTwentySecondsAndUpgradeToTwentySix()
     {
