@@ -94,7 +94,7 @@ public class PlayerInputHandler : MonoBehaviour
         IsAttackPressed = false;
         if (GameInput.PrimaryPointerWasPressedThisFrame && GameInput.IsPointerOverUi())
             GameInput.TryConsumePrimaryPointerPress();
-        if (_skills != null && _skills.IsPlacingSkill)
+        if (_skills != null && (_skills.IsPlacingSkill || _skills.IsPrecisionAiming))
             GameInput.ReservePrimaryPointerForPlacement();
 
         // 4. E 슬롯 입력 (단발)

@@ -123,7 +123,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         }
         yield return null;
         Assert.That(_research.Tokens,Is.Zero);Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
-        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(6));
+        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(7));
     }
     [UnityTest]
     public IEnumerator TimedInstallationsStartAtTwentySecondsAndUpgradeToTwentySix()

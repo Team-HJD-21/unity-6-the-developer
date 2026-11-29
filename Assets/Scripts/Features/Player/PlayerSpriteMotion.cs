@@ -44,10 +44,10 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     public bool IsPlayingDashAnimation => _ownsDisplay &&
         (_motion == PlayerMotion.Dash || _motion == PlayerMotion.ToolDash);
     private bool IsAction => IsPlayingToolAction || _motion == PlayerMotion.Fire;
-    private bool HasSpanner => _heldRepair || (_selection != null && _selection.CurrentWeapon == WeaponType.Spanner);
+    private bool HasSpanner => _heldRepair || (_selection != null && _selection.DisplayedWeapon == WeaponType.Spanner);
     // 우주선은 전투(CanAct)가 막혀도 이동(CanMove)은 허용합니다. 이동 자세도 같은 기준을 따릅니다.
     private bool HasMovementInput => _input.MoveInput.sqrMagnitude > .001f &&
-        (_controls == null || _controls.CanMove);
+        (_controls == null || _controls.CanMove) && (_skills == null || !_skills.IsPrecisionAiming);
     private AnimationClip CurrentClip => _motions.GetClip(_motion, _hoveringAction, _lateralLean).Animation(_facing);
     private string LeanSuffix => _lateralLean == PlayerLateralLean.Neutral ? "" : $"Lean{_lateralLean}";
     private int CurrentStateHash => Animator.StringToHash(

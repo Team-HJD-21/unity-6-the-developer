@@ -65,7 +65,7 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         get
         {
             if (_motion != null && _motion.IsHoldingRepair) return _spanner;
-            switch (_selection.CurrentWeapon)
+            switch (_selection.DisplayedWeapon)
             {
                 case WeaponType.CryoBlaster: return _cryoBlaster;
                 case WeaponType.Spanner: return _spanner;

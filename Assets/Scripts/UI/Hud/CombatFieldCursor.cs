@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Presentation;
+using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -60,7 +61,12 @@ public sealed class CombatFieldCursor : MonoBehaviour
         IsAiming = field && !_nearUi;
         if (IsAiming) { Cursor.visible = false; _ownsCursor = true; }
         else RestoreCursor();
-        _view.Present(position, IsAiming);
+        int rounds = field ? Hud.Owner.PrecisionRounds : 0;
+        var camera = CameraManager.Current != null ? CameraManager.Current.OutputCamera : Camera.main;
+        float pixelsPerUnit = camera != null && camera.orthographic ? camera.pixelHeight / (2f * camera.orthographicSize) : 0f;
+        float hitDiameter = pixelsPerUnit > 0f ? PlayerPrecisionShotSkill.TargetRadius * 2f * pixelsPerUnit : 64f;
+        _view.Present(position, IsAiming, rounds, hitDiameter, CombatPrecisionScope.WorldDiameter * pixelsPerUnit,
+            allowFinishingPulse: field);
     }
     private bool NearUi(Vector2 position)
     {
@@ -106,10 +112,15 @@ public sealed class CombatFieldCursor : MonoBehaviour
         }
         return false;
     }
-    private void OnShot(WeaponType _) => _view.Shot();
+    private void OnShot(WeaponType _) => _view.Shot(Hud.Owner != null ? Hud.Owner.PrecisionRounds : 0);
     private void RestoreCursor()
     { if (_ownsCursor) { Cursor.visible = true; _ownsCursor = false; } }
-    private void OnApplicationFocus(bool focused) { if (!focused) RestoreCursor(); }
+    private void OnApplicationFocus(bool focused)
+    {
+        if (focused) return;
+        RestoreCursor();
+        if (_view != null) _view.Present(Vector2.zero, false);
+    }
     private void OnDisable()
     {
         RestoreCursor(); IsAiming = false;

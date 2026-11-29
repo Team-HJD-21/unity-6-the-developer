@@ -9,7 +9,7 @@ using TeamHJD.Game.Presentation.Scene;
 
 public sealed partial class PlayerSkillController : ICheckpointParticipant
 {
-    private const int LoadoutCheckpointVersion = 6;
+    private const int LoadoutCheckpointVersion = 7;
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ?? throw new InvalidOperationException("Bind the Player actor before loadout checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/loadout";
     int ICheckpointParticipant.Version => LoadoutCheckpointVersion;
@@ -19,14 +19,15 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
     {
         RequireCheckpointPlayer(context); PlayerSkillId q = Loadout.Q, e = Loadout.E;
         var research = Research != null ? Research.Capture() : null;
+        float precisionCooldown = _precision?.RemainingCooldown ?? 0;
         return codec.Write(((ICheckpointParticipant)this).Key, LoadoutCheckpointVersion, CheckpointSectionKind.World, writer =>
         { codec.WriteText(writer, CheckpointIdentity.PlayerId.Value); writer.Write((int)q); writer.Write((int)e);
-            writer.Write(research != null); research?.Write(writer); });
+            writer.Write(research != null); research?.Write(writer); writer.Write(precisionCooldown); });
     }
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        if (section.Version != 1 && section.Version != 3 && section.Version != 4 && section.Version != 5 && section.Version != LoadoutCheckpointVersion)
+        if (section.Version != 1 && (section.Version < 3 || section.Version > LoadoutCheckpointVersion))
             throw new InvalidDataException("Unsupported skill research version.");
         var target = codec.Read(section, section.Version, reader =>
         {
@@ -39,7 +40,13 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
             if ((q != PlayerSkillId.None && !IsConfiguredSkill(q)) || (e != PlayerSkillId.None && !IsConfiguredSkill(e)))
                 throw new InvalidDataException("The saved skill is not configured on this Player.");
             var research = section.Version == 1 ? Research?.MigrateLegacyLoadout(q, e) :
-                reader.ReadBoolean() ? PlayerSkillResearch.Snapshot.Read(reader, section.Version == 3, section.Version >= 5, section.Version >= 6) : null;
+                reader.ReadBoolean() ? PlayerSkillResearch.Snapshot.Read(reader, section.Version == 3, section.Version >= 5,
+                    section.Version >= 6, section.Version >= 7) : null;
+            float precisionCooldown = section.Version >= 7 ? reader.ReadSingle() : 0;
+            if (!float.IsFinite(precisionCooldown) || precisionCooldown < 0 || precisionCooldown > PlayerPrecisionShotSkill.RechargeSeconds ||
+                (_precision == null && precisionCooldown != 0) ||
+                (section.Version < 7 && (q == PlayerSkillId.PrecisionShot || e == PlayerSkillId.PrecisionShot)))
+                throw new InvalidDataException("Invalid precision shot state.");
             if ((Research != null) != (research != null)) throw new InvalidDataException("Skill research configuration differs.");
             if (research != null)
             {
@@ -49,12 +56,22 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
                     (e != PlayerSkillId.None && Array.IndexOf(research.Candidates, e) < 0))
                     throw new InvalidDataException("The saved Q/E skill is not a candidate.");
             }
-            return (q, e, research);
+            return (q, e, research, precisionCooldown);
         });
         PlayerSkillId beforeQ = Loadout.Q, beforeE = Loadout.E;
         var beforeResearch = Research != null ? Research.Capture() : null;
-        return new CheckpointRestoreStep(() => { if (target.research != null) Research.Restore(target.research); Loadout.Restore(target.q, target.e); },
-            () => { if (beforeResearch != null) Research.Restore(beforeResearch); Loadout.Restore(beforeQ, beforeE); });
+        Action rollbackPrecision = _precision?.PrepareRollback();
+        return new CheckpointRestoreStep(() =>
+        {
+            if (target.research != null) Research.Restore(target.research);
+            Loadout.Restore(target.q, target.e);
+            _precision?.RestoreCooldown(target.precisionCooldown);
+        }, () =>
+        {
+            if (beforeResearch != null) Research.Restore(beforeResearch);
+            Loadout.Restore(beforeQ, beforeE);
+            rollbackPrecision?.Invoke();
+        });
     }
     private void RequireCheckpointPlayer(CheckpointCaptureContext context)
     {

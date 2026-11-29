@@ -1232,6 +1232,7 @@ GameObject:
   - component: {fileID: 4425750444266434605}
   - component: {fileID: 2515778047484216247}
   - component: {fileID: 2993498878516520277}
+  - component: {fileID: 770072500000000007}
   - component: {fileID: 4986057690990142055}
   - component: {fileID: 6628952247424480024}
   - component: {fileID: 9221143342960476222}
@@ -2402,6 +2403,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDualWieldSkill
   _duration: 8
   _cooldown: 20
+--- !u!114 &770072500000000007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5369298898549314971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67a0d47fca5d41e38f7d89c66913f703, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerPrecisionShotSkill
+  _icon: {fileID: 21300000, guid: cad69510610e91f4181676f95a4e660f, type: 2}
+  _muzzleFlashSprite: {fileID: 21300000, guid: a6f8e7b4488a5ab6bf9e91b09dce4f10, type: 3}
 --- !u!114 &4986057690990142055
 MonoBehaviour:
   m_ObjectHideFlags: 0

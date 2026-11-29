@@ -80,7 +80,7 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
         (_controls != null && _controls.IsBlocked) ||
         (_skills != null && (_skills.IsPlacingSkill || _skills.PortalConsumesR));
 
-    private bool CanOperate => isActiveAndEnabled && !IsInterrupted && _selection.CanSelectWeapon &&
+    private bool CanOperate => isActiveAndEnabled && !IsInterrupted && _selection.CanOperateWeapon &&
         FieldSimulationTime.CanAdvance(this) &&
         (Presence == null || Presence.CanReport);
 

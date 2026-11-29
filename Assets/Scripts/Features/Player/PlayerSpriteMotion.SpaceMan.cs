@@ -39,7 +39,9 @@ public sealed partial class PlayerSpriteMotion
             (_skills == null || !_skills.IsSelectionOpen);
         // Vertical aim keeps the last horizontal facing, independent of Animator flips.
         if (canFace && Mathf.Abs(direction.x) > .01f) _spaceManFacingRight = direction.x > 0f;
-        _renderer.sprite = _spaceManSide[Mathf.FloorToInt(_spaceManPhase) % _spaceManSide.Length];
+        // 저격 자세는 옆모습 루프에서 몸이 가장 낮은 프레임을 유지합니다.
+        int frame = _skills != null && _skills.IsPrecisionAiming ? 3 : Mathf.FloorToInt(_spaceManPhase) % _spaceManSide.Length;
+        _renderer.sprite = _spaceManSide[frame];
         // The source sheet side row faces left. Only the body mirrors; the gun
         // has its own continuous rotation and vertical flip.
         _renderer.flipX = _spaceManFacingRight;

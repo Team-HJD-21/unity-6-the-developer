@@ -16,7 +16,8 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     private int _legacyUnlocks;
     private bool _levelRewardsPending;
     private readonly PlayerSkillId[] _candidates = { PlayerSkillId.Bomb, PlayerSkillId.None, PlayerSkillId.None, PlayerSkillId.None };
-    private readonly int[] _upgrades = new int[7];
+    private const int SkillCount = (int)PlayerSkillId.PrecisionShot + 1;
+    private readonly int[] _upgrades = new int[SkillCount];
     public const int MaximumLevel = 3;
     public static float MultiplierAtLevel(int level) => 1f + .15f * Mathf.Clamp(level - 1, 0, MaximumLevel - 1);
     public int Level(PlayerSkillId id) => IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0;
@@ -29,10 +30,11 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
     public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (_unlocked & (1 << (int)id)) != 0;
     public bool Contains(PlayerSkillId id) => id != PlayerSkillId.None && Array.IndexOf(_candidates, id) >= 0;
-    public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.DualWield;
+    public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.PrecisionShot;
     public static PlayerSkillId Prerequisite(PlayerSkillId id) => id switch
     {
         PlayerSkillId.DualWield or PlayerSkillId.PlayerTurret => PlayerSkillId.Bomb,
+        PlayerSkillId.PrecisionShot => PlayerSkillId.DualWield,
         PlayerSkillId.EnergyBarrier => PlayerSkillId.PlayerTurret,
         PlayerSkillId.LureBeacon => PlayerSkillId.EnergyBarrier,
         PlayerSkillId.Portal => PlayerSkillId.LureBeacon,
@@ -109,7 +111,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         int level = _experience != null ? _experience.Level : GetComponent<PlayerExperience>().Level;
         var history = new PlayerLevelTokenRewards.Ledger();
         int tokens = history.Grant(level, claimed => _baseStats != null && _baseStats.IsRewardClaimed(claimed), true);
-        return new Snapshot(tokens, level, unlocked, candidates, new int[7],
+        return new Snapshot(tokens, level, unlocked, candidates, new int[SkillCount],
             legacyUnlocks: unlocked & ~(1 << (int)PlayerSkillId.Bomb), history: history);
     }
     internal void Restore(Snapshot state)
@@ -118,7 +120,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         _legacyUnlocks = state.LegacyUnlocks;
         _rewardHistory = state.History.Clone();
         Array.Copy(state.Candidates, _candidates, 4);
-        Array.Copy(state.Upgrades, _upgrades, 7);
+        Array.Copy(state.Upgrades, _upgrades, SkillCount);
         QueueLevelRewards();
         Changed?.Invoke();
     }
@@ -131,14 +133,14 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         public Snapshot(int tokens, int rewarded, int unlocked, PlayerSkillId[] candidates, int[] upgrades, bool legacy = false,
             int legacyUnlocks = 0, PlayerLevelTokenRewards.Ledger history = null)
         {
-            int knownMask = 0; for (int i=1;i<=(int)PlayerSkillId.DualWield;i++) knownMask |= 1<<i;
+            int knownMask = (1 << SkillCount) - 2;
             int legacyMask = (1 << (int)PlayerSkillId.PlayerTurret) | (1 << (int)PlayerSkillId.EnergyBarrier) | (1 << (int)PlayerSkillId.LureBeacon);
             if (tokens < 0 || rewarded < 1 || rewarded > 1000 || (history == null && tokens > rewarded - (legacy ? 1 : 0)) ||
                 (legacyUnlocks & ~legacyMask) != 0 || (legacyUnlocks & ~unlocked) != 0 ||
-                (unlocked & ~knownMask) != 0 || (unlocked & (1 << (int)PlayerSkillId.Bomb)) == 0 || candidates == null || candidates.Length != 4 || upgrades == null || upgrades.Length != 7 || upgrades[0] != 0)
+                (unlocked & ~knownMask) != 0 || (unlocked & (1 << (int)PlayerSkillId.Bomb)) == 0 || candidates == null || candidates.Length != 4 || upgrades == null || upgrades.Length != SkillCount || upgrades[0] != 0)
                 throw new InvalidDataException("Invalid skill research state.");
             int spent = 0;
-            for (int i=2;i<=(int)PlayerSkillId.DualWield;i++)
+            for (int i=2;i<SkillCount;i++)
                 if ((unlocked & (1<<i)) != 0)
                 {
                     var prerequisite = Prerequisite((PlayerSkillId)i);
@@ -147,7 +149,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
                     else if (prerequisite != PlayerSkillId.Bomb && (legacyUnlocks & (1 << (int)prerequisite)) == 0)
                         throw new InvalidDataException("Missing legacy skill prerequisite.");
                 }
-            for(int i=1;i<7;i++)
+            for(int i=1;i<SkillCount;i++)
             {
                 if (upgrades[i] < 0 || upgrades[i] >= MaximumLevel || upgrades[i] > 0 && (unlocked & (1<<i)) == 0)
                     throw new InvalidDataException("Invalid skill upgrade level.");
@@ -169,11 +171,15 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         }
         public void Write(BinaryWriter writer)
         { writer.Write(Tokens); writer.Write(RewardedLevel); writer.Write(Unlocked); foreach(var id in Candidates)writer.Write((int)id); foreach(var value in Upgrades)writer.Write(value); writer.Write(LegacyUnlocks); History.Write(writer); }
-        public static Snapshot Read(BinaryReader reader, bool legacy = false, bool hasLegacyUnlocks = false, bool hasClaimHistory = false)
+        public static Snapshot Read(BinaryReader reader, bool legacy = false, bool hasLegacyUnlocks = false, bool hasClaimHistory = false, bool hasPrecisionShot = false)
         {
             int tokens = reader.ReadInt32(), rewarded = reader.ReadInt32(), unlocked = reader.ReadInt32();
             var candidates = new[]{(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32()};
-            var upgrades = new[]{reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32()};
+            var upgrades = new int[SkillCount];
+            int storedSkillCount = hasPrecisionShot ? SkillCount : (int)PlayerSkillId.DualWield + 1;
+            if (!hasPrecisionShot && ((unlocked & (1 << (int)PlayerSkillId.PrecisionShot)) != 0 ||
+                Array.IndexOf(candidates, PlayerSkillId.PrecisionShot) >= 0)) throw new InvalidDataException("Unknown legacy skill.");
+            for (int i = 0; i < storedSkillCount; i++) upgrades[i] = reader.ReadInt32();
             int legacyUnlocks = hasLegacyUnlocks ? reader.ReadInt32() : 0;
             return new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks,
                 hasClaimHistory ? PlayerLevelTokenRewards.Ledger.Read(reader, rewarded, true) : null);
