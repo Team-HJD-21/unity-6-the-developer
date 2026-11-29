@@ -12,8 +12,8 @@ flowchart LR
     AppRoot --> AppScreenPresenter
     ScreenManager --> InputLockService
     ScreenManager --> IScreenPresenter
-    AppScreenPresenter --> Intent[재시작 / Hub 복귀 의도]
-    Intent --> End[Match 명시 종료]
+    AppScreenPresenter --> Intent[재시작 / Hub 복귀 / 타이틀 의도]
+    Intent --> End[AppRoot / GameFlowController]
     End --> SceneFlowController
 ```
 
@@ -36,7 +36,7 @@ AppServices가 화면/입력 수명을 소유하고 AppRoot가 실제 Presenter 
 
 Host Session의 MatchCompleted와 NetworkMatchCoordinator.Completed를 같은 화면 경계에 연결한다. Client는 결과 표시를 위해 로컬 MatchSession을 만들지 않는다. 다른 Match/이미 확정된 다른 결과는 적용하지 않는다. actor/Session 폐기 후에도 불변 결과를 읽을 수 있으며 Backend 재화 지급 승인이나 자동 저장은 포함하지 않는다.
 
-Restart / Return to spaceship 버튼 → `AppRoot.ReplaceGameplaySceneAsync` → Scene 유효성·권한·전송 대기 검사 → 현재 Match 명시 종료 → SceneFlowController 실제 교체 순서다. Client/다중 참가자 이동은 아직 공동 준비 계약이 없으므로 이유와 함께 버튼을 비활성화한다. 실패는 화면에 표시하고 파괴된 actor에서 결과를 재구성하지 않는다.
+화면 버튼은 재시작·우주선 귀환·타이틀 복귀 의도를 AppRoot에 전달한다. 초기화된 GameFlow는 활성 Mission을 다시 시작하고, Startup에서 설정한 허브·타이틀 경로를 사용한다. Scene 유효성·권한·전송 대기 확인 후 Match를 종료하고 실제 Scene을 교체한다. Startup을 거치지 않은 직접 실행은 AppRoot의 기본 경로를 사용한다. 이동 제한은 버튼에 반영하고 실패는 화면에 표시한다.
 
 ## 입력과 표시
 
@@ -49,7 +49,7 @@ Restart / Return to spaceship 버튼 → `AppRoot.ReplaceGameplaySceneAsync` →
 
 ## 화면 형식
 
-실제 View는 `Assets/Prefabs/UI/Common`의 Canvas·Panel·Button 프리팹이다. `Core/AppScreenStyle`이 참조를 제공하고 `AppPanelView`, `AppSettingsView`, `AppLoadingView`의 직렬화 필드로 연결한다. 1920×1080 기준 Expand, 얇은 무광 프레임과 Gravity/NEXON을 사용한다. 실행 중 코드가 시각 계층을 다시 조립하지 않는다. 개인 메뉴는 계속하기/설정/기존 우주선 복귀를 표시하며 공유 월드 시간은 계속 흐른다. 우주선에서도 동일한 메뉴를 사용한다.
+실제 View는 `Assets/Prefabs/UI/Common`의 Canvas·Panel·Button 프리팹이다. `Core/AppScreenStyle`이 참조를 제공하고 `AppPanelView`, `AppSettingsView`, `AppLoadingView`의 직렬화 필드로 연결한다. 1920×1080 기준 Expand, 얇은 무광 프레임과 Gravity/NEXON을 사용한다. 실행 중 코드가 시각 계층을 다시 조립하지 않는다. 필드와 우주선은 같은 개인 메뉴를 사용하며 공유 월드 시간은 계속 흐른다. 필드에서 우주선으로 이동할 때는 출입구를 사용한다. 공용 메뉴 프리팹의 우주선 귀환 버튼은 [복귀 오류 화면](../02_match/match-recovery-api.md#실제-게임-메뉴에서-재시도-이전-ui-검수)에서만 표시한다.
 
 AppRoot가 소유하는 `UiDisplaySettings`를 `IUiDisplaySettingsConsumer`에 주입한다. `SettingsScreenPresenter`는 슬라이더 미리보기·적용 저장·취소 복원을 담당한다. 설정 화면을 닫을 때 자신의 input lease만 해제한다. App 수명이 끝난 객체를 읽어야 하는 표현 계층은 `AppRoot.IsInitialized`로 서비스 유효성을 먼저 확인한다.
 
