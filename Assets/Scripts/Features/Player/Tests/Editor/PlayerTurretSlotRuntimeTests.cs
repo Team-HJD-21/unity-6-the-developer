@@ -218,16 +218,8 @@ public sealed class PlayerTurretSlotRuntimeTests
         var healthHud = _player.GetComponent<PlayerInstallationHealthHud>();
         using var healthLocks = new TeamHJD.Game.Application.InputLockService();
         healthHud.BindInputBlocker(healthLocks);
-        var inactive = Create("Inactive field turret factory"); inactive.SetActive(false);
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Prefabs/FieldTurrets/FieldTurrets/FieldCanonTurret/stage1/FieldCanonTurret LV1.prefab");
-        var root = Object.Instantiate(prefab, inactive.transform);
-        var turret = root.GetComponent<FieldTurretBase>();
-        int initial = Mathf.RoundToInt(turret.Definition.MaxHealth * .4f);
-        turret.PrepareInitialization(new FieldTurretInitializationData(turret.Definition, initial),
-            FieldTurretController.GetOrCreateForScene(_scene));
-        root.transform.position = Origin + Vector3.down * 4;
-        root.transform.SetParent(null, true);
+        var turret = CreateFieldTurret(.4f);
+        int initial = turret.CurrentHealth;
         Assert.That(turret.IsInitialized && turret.CanRepair, Is.True);
         _player.transform.position = turret.transform.position + Vector3.up * 2.5f;
         Physics2D.SyncTransforms();
@@ -245,13 +237,84 @@ public sealed class PlayerTurretSlotRuntimeTests
         healthHud.Refresh(_pointerCamera, new Vector2(-1000, -1000), false);
         Assert.That(healthHud.View.IsVisible, Is.True, "A real field-turret strike must show the repair bar without hovering.");
         Assert.That(healthHud.View.HealthRatio, Is.EqualTo((float)turret.CurrentHealth / turret.MaxHealth).Within(.001f));
-        var fill = (Image)typeof(PlayerInstallationHealthView).GetField("_fill", Private).GetValue(healthHud.View);
-        Assert.That(fill.color, Is.EqualTo(Color.white));
+        Assert.That(healthHud.View.HealthText, Is.EqualTo($"{turret.CurrentHealth} / {turret.MaxHealth}"));
         Assert.That(Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
             .Any(p => p.gameObject.scene == _scene && p.name.StartsWith("SpannerRepairImpact") && p.isPlaying), Is.True,
             "Particles at impact: " + string.Join(",", Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
                 .Select(p => $"{p.name}/{p.gameObject.scene.name}/playing={p.isPlaying}")) + $"; dt={Time.deltaTime}");
         TestContext.WriteLine($"Field turret HP: {initial} -> {turret.CurrentHealth}; attacks={attacks}; particles=playing");
+    }
+
+    [UnityTest]
+    public IEnumerator DestroyedFieldTurretShowsRestorationPercentageUntilTheRepairHudExpires()
+    {
+        using var healthLocks = new TeamHJD.Game.Application.InputLockService();
+        var healthHud = _player.GetComponent<PlayerInstallationHealthHud>();
+        healthHud.BindInputBlocker(healthLocks);
+        var turret = CreateFieldTurret(0f);
+        Assert.That(turret.IsDestroyed, Is.True);
+        _player.GetComponent<PlayerInputHandler>().enabled = false;
+        _player.transform.position = turret.transform.position + Vector3.up * 2.5f;
+        Physics2D.SyncTransforms();
+        var camera = Create("Restoration HUD camera").AddComponent<Camera>();
+        camera.transform.position = _player.transform.position + Vector3.back * 10;
+        camera.orthographic = true;
+        var selection = _player.GetComponent<PlayerWeaponSelection>();
+        Assert.That(selection.TrySelectWeapon(WeaponType.Spanner), Is.True);
+        var spanner = selection.Spanner;
+        Vector2 offTarget = new(-1000, -1000);
+
+        Assert.That(spanner.TryAttack(Vector2.down), Is.True);
+        float timeout = Time.realtimeSinceStartup + 4;
+        while (PlayerTurretRestoreProgress.GetProgress(turret) == 0f && Time.realtimeSinceStartup < timeout)
+            yield return null;
+        Assert.That(turret.CurrentHealth, Is.Zero);
+        healthHud.Refresh(camera, offTarget, false);
+        var view = healthHud.View;
+        Assert.That(view.IsVisible, Is.True);
+        Assert.That(view.HealthRatio, Is.EqualTo(.06f).Within(.001f));
+        Assert.That(view.HealthText, Is.EqualTo("복구 6%"));
+        var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", Private).GetValue(view);
+        Assert.That(numbers.isActiveAndEnabled && numbers.font.HasCharacters(numbers.text), Is.True);
+        var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", Private).GetValue(view);
+        Assert.That(panel.GetComponent<Image>().isActiveAndEnabled, Is.True);
+        Assert.That(panel.localScale.x, Is.EqualTo(1.35f).Within(.001f));
+
+        Assert.That(PlayerTurretRestoreProgress.TryAdvance(turret, .1f, 9f), Is.True);
+        healthHud.Refresh(camera, offTarget, false);
+        Assert.That(view.HealthText, Is.EqualTo("복구 96%"));
+        timeout = Time.realtimeSinceStartup + 4;
+        bool started = false;
+        while (!(started = spanner.TryAttack(Vector2.down)) && Time.realtimeSinceStartup < timeout)
+            yield return null;
+        Assert.That(started, Is.True);
+        while (turret.IsDestroyed && Time.realtimeSinceStartup < timeout)
+            yield return null;
+        Assert.That(turret.IsDestroyed, Is.False);
+        healthHud.Refresh(camera, offTarget, false);
+        Assert.That(view.IsVisible, Is.True);
+        Assert.That(view.HealthRatio, Is.EqualTo(1f));
+        Assert.That(view.HealthText, Is.EqualTo("복구 100%"));
+
+        typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", Private).SetValue(healthHud, 0d);
+        healthHud.Refresh(camera, offTarget, false);
+        Assert.That(view.IsVisible, Is.False);
+    }
+
+    private FieldTurretBase CreateFieldTurret(float healthRatio)
+    {
+        var inactive = Create("Inactive field turret factory");
+        inactive.SetActive(false);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/FieldTurrets/FieldTurrets/FieldCanonTurret/stage1/FieldCanonTurret LV1.prefab");
+        var root = Object.Instantiate(prefab, inactive.transform);
+        var turret = root.GetComponent<FieldTurretBase>();
+        int initial = Mathf.RoundToInt(turret.Definition.MaxHealth * healthRatio);
+        turret.PrepareInitialization(new FieldTurretInitializationData(turret.Definition, initial),
+            FieldTurretController.GetOrCreateForScene(_scene));
+        root.transform.position = Origin + Vector3.down * 4;
+        root.transform.SetParent(null, true);
+        return turret;
     }
 
     [UnityTest]

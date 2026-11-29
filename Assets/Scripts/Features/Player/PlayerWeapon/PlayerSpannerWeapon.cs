@@ -122,7 +122,11 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         {
             GetStrikeGeometry(out var origin, out var range, out var minimumForward);
             if (_repair != null && _repair.TryRepairStrike(_owner, _swingDirection, origin, range,
-                AttackArc, minimumForward, AttackInterval, out var point, out var target)) ShowImpact(point, true, target);
+                AttackArc, minimumForward, AttackInterval, out var point, out var target, out bool completedRestoration))
+            {
+                _owner.GetComponent<PlayerInstallationHealthHud>()?.ShowRepairTarget(target, completedRestoration);
+                ShowImpact(point, true, target);
+            }
             // 과거 저장의 수리 전용 예약은 새 공격 피해로 변환하지 않습니다.
             if (!_repairIntent) ApplyMeleeDamage();
         }
@@ -167,7 +171,6 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     private void ShowImpact(Vector3 position, bool repairing, Transform target = null)
     {
         if (_motion != null) _motion.PauseAtImpact(_impactPauseSeconds);
-        if (repairing) _owner.GetComponent<PlayerInstallationHealthHud>()?.ShowRepairTarget(target);
         if (repairing && _weaponVisual != null)
         {
             _weaponVisual.PlayRepairStrikeImpact(position, target);

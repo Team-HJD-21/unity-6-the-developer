@@ -1,4 +1,5 @@
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -15,6 +16,7 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     private Transform _repairTarget;
     private SpriteRenderer _repairBase;
     private double _repairVisibleUntil;
+    private bool _completedRestoration;
     public PlayerInstallationHealthView View => _view;
     private void Awake() { _controls = GetComponent<PlayerControlState>(); _health = GetComponent<PlayerInfo>(); }
     public void BindInputBlocker(IInputBlocker input) { _input = input; EnsureView(); }
@@ -67,7 +69,7 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
         if (selected == null) _view.Hide();
         else _view.Show(camera, anchor, selected.Health, selected.MaxHealth);
     }
-    public void ShowRepairTarget(Transform target)
+    public void ShowRepairTarget(Transform target, bool completedRestoration = false)
     {
         if (target == null || target.gameObject.scene != gameObject.scene) return;
         EnsureView();
@@ -77,20 +79,28 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
             _repairBase = target.Find("Base")?.GetComponent<SpriteRenderer>();
             if (_repairBase == null) _repairBase = target.GetComponent<SpriteRenderer>();
         }
+        _completedRestoration = completedRestoration;
         _repairVisibleUntil = FieldSimulationTime.Seconds(this) + 1.5;
     }
     private bool TryShowRepair(Camera camera)
     {
         if (_repairTarget == null || !_repairTarget.gameObject.activeInHierarchy ||
             _repairTarget.gameObject.scene != gameObject.scene || FieldSimulationTime.Seconds(this) >= _repairVisibleUntil) return false;
-        var field = _repairTarget.GetComponent<TeamHJD.Game.FieldTurrets.FieldTurretBase>();
+        // 회전하는 포신과 별개로 고정 본체의 중앙에 수리 카드를 표시합니다.
+        Vector3 anchor = _repairBase != null && _repairBase.sprite != null
+            ? _repairBase.bounds.center : _repairTarget.position;
+        var field = _repairTarget.GetComponent<FieldTurretBase>();
+        if (field != null && (field.IsDestroyed || _completedRestoration))
+        {
+            float progress = field.IsDestroyed ? PlayerTurretRestoreProgress.GetProgress(field) : 1f;
+            if (progress <= 0f) return false;
+            _view.ShowRestoration(camera, anchor, progress, completed: !field.IsDestroyed);
+            return true;
+        }
         var player = _repairTarget.GetComponent<PlayerTurretHealth>();
         float health = field != null ? field.CurrentHealth : player != null ? player.Health : 0;
         float maximum = field != null ? field.MaxHealth : player != null ? player.MaxHealth : 0;
         if (health <= 0 || maximum <= 0) return false;
-        // 회전 포신 전체 bounds를 쓰면 체력바도 흔들리므로 고정 본체 중심을 사용합니다.
-        Vector3 anchor = _repairBase != null && _repairBase.sprite != null
-            ? _repairBase.bounds.center : _repairTarget.position;
         _view.ShowRepair(camera, anchor, health, maximum);
         return true;
     }

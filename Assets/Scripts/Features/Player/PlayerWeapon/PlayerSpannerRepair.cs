@@ -31,10 +31,12 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
     }
 
     internal bool TryRepairStrike(Transform owner, Vector2 direction, Vector2 origin, float range,
-        float arc, float minimumForward, float attackInterval, out Vector3 position, out Transform repairedTarget)
+        float arc, float minimumForward, float attackInterval, out Vector3 position, out Transform repairedTarget,
+        out bool completedRestoration)
     {
         position = default;
         repairedTarget = null;
+        completedRestoration = false;
         if (!float.IsFinite(attackInterval) || attackInterval <= 0) return false;
         var target = FindTarget(owner, direction, origin, range, arc, minimumForward, true, out position, allowDestroyed: true);
         if (!target.Exists) return false;
@@ -46,7 +48,10 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         float rate = repair != null ? target.MaxHealth * fraction : _repairAmount / attackInterval * multiplier;
         bool repaired;
         if (target.IsDestroyed)
+        {
             repaired = PlayerTurretRestoreProgress.TryAdvance(target.Field, fraction, attackInterval);
+            completedRestoration = repaired && !target.IsDestroyed;
+        }
         else
         {
             var result = target.Repair(rate, attackInterval);

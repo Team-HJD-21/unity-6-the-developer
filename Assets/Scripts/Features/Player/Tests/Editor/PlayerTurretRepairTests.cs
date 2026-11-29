@@ -295,7 +295,7 @@ public sealed class PlayerTurretRepairTests
         Physics2D.SyncTransforms();
         var spanner = _repair.GetComponent<PlayerSpannerRepair>() ?? _repair.gameObject.AddComponent<PlayerSpannerRepair>();
         object[] args = { _repair.transform, direction ?? Vector2.right, (Vector2)_repair.transform.position,
-            2f, 100f, 0f, interval, Vector3.zero, null };
+            2f, 100f, 0f, interval, Vector3.zero, null, false };
         return (bool)typeof(PlayerSpannerRepair).GetMethod("TryRepairStrike", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(spanner, args);
     }
     private static void Invoke(object target, string method, params object[] args) => target.GetType()
