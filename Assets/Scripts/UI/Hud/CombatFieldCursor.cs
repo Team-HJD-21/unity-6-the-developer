@@ -64,8 +64,7 @@ public sealed class CombatFieldCursor : MonoBehaviour
         int rounds = field ? Hud.Owner.PrecisionRounds : 0;
         var camera = CameraManager.Current != null ? CameraManager.Current.OutputCamera : Camera.main;
         float pixelsPerUnit = camera != null && camera.orthographic ? camera.pixelHeight / (2f * camera.orthographicSize) : 0f;
-        float hitDiameter = pixelsPerUnit > 0f ? PlayerPrecisionShotSkill.TargetRadius * 2f * pixelsPerUnit : 64f;
-        _view.Present(position, IsAiming, rounds, hitDiameter, CombatPrecisionScope.WorldDiameter * pixelsPerUnit,
+        _view.Present(position, IsAiming, rounds, CombatPrecisionScope.WorldDiameter * pixelsPerUnit,
             allowFinishingPulse: field);
     }
     private bool NearUi(Vector2 position)

@@ -13,8 +13,9 @@ public sealed class CombatPrecisionScope : Graphic
     private static readonly int GradientWidth = Shader.PropertyToID("_GradientWidth");
     private static readonly int OpeningFront = Shader.PropertyToID("_OpeningFront");
     private static readonly int OpeningProgress = Shader.PropertyToID("_OpeningProgress");
+    private static readonly int ShotPulse = Shader.PropertyToID("_ShotPulse");
     private Vector2 _center;
-    private float _screenDiameter, _recoil, _opening;
+    private float _screenDiameter, _recoil, _opening, _shotPulse;
     private Material _scopeMaterial;
 
     public CombatPrecisionScope() => useLegacyMeshGeneration = false;
@@ -28,14 +29,16 @@ public sealed class CombatPrecisionScope : Graphic
         material = _scopeMaterial;
     }
 
-    internal void Present(Vector2 center, float screenDiameter, float recoil, float opening)
+    internal void Present(Vector2 center, float screenDiameter, float recoil, float opening, float shotPulse)
     {
         if (_center == center && Mathf.Approximately(_screenDiameter, screenDiameter) &&
-            Mathf.Approximately(_recoil, recoil) && Mathf.Approximately(_opening, opening)) return;
+            Mathf.Approximately(_recoil, recoil) && Mathf.Approximately(_opening, opening) &&
+            Mathf.Approximately(_shotPulse, shotPulse)) return;
         _center = center;
         _screenDiameter = screenDiameter;
         _recoil = recoil;
         _opening = opening;
+        _shotPulse = shotPulse;
         SetVerticesDirty();
     }
 
@@ -56,6 +59,7 @@ public sealed class CombatPrecisionScope : Graphic
         _scopeMaterial.SetFloat(GradientWidth, gradientWidth);
         _scopeMaterial.SetFloat(OpeningFront, Mathf.SmoothStep(startingFront, -gradientWidth * .4f, _opening));
         _scopeMaterial.SetFloat(OpeningProgress, _opening);
+        _scopeMaterial.SetFloat(ShotPulse, _shotPulse);
 
         AddCorner(vertices, rect.min);
         AddCorner(vertices, new Vector2(rect.xMin, rect.yMax));

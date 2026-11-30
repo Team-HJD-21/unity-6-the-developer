@@ -7,6 +7,7 @@ Shader "The Developer/UI/CombatPrecisionScope"
         _GradientWidth ("Gradient Width", Float) = 240
         _OpeningFront ("Opening Front", Float) = 0
         _OpeningProgress ("Opening Progress", Float) = 1
+        _ShotPulse ("Shot Pulse", Float) = 0
     }
     SubShader
     {
@@ -42,6 +43,13 @@ Shader "The Developer/UI/CombatPrecisionScope"
             float _GradientWidth;
             float _OpeningFront;
             float _OpeningProgress;
+            float _ShotPulse;
+
+            float Band(float value, float start, float end, float aa)
+            {
+                return smoothstep(start - aa, start + aa, value) *
+                    (1.0 - smoothstep(end - aa, end + aa, value));
+            }
 
             Varyings Vert(Attributes input)
             {
@@ -67,28 +75,41 @@ Shader "The Developer/UI/CombatPrecisionScope"
                 float opening = smoothstep(_OpeningFront, _OpeningFront + _GradientWidth * .4, edge);
                 float shadeAlpha = shade * opening * input.opacity;
 
-                float aa = max(.35, fwidth(edge) * .5);
+                float rimAA = max(.35, fwidth(edge) * .5);
                 float feather = clamp(_ScopeRadius * .05, 2.0, 7.0);
                 float stroke = clamp(_ScopeRadius * .014, 1.0, 2.0);
                 float rimDistance = abs(edge - (feather * .55 + stroke * .5));
-                float rim = 1.0 - smoothstep(stroke * .5 - aa, stroke * .5 + aa, rimDistance);
+                float rim = 1.0 - smoothstep(stroke * .5 - rimAA, stroke * .5 + rimAA, rimDistance);
 
+                float aa = max(.45, fwidth(edge) * .55);
+                float unit = clamp(_ScopeRadius / 95.0, .75, 1.4);
                 float2 axes = abs(input.offset);
                 float along = max(axes.x, axes.y);
                 float across = min(axes.x, axes.y);
-                float markEnd = _ScopeRadius + feather + stroke;
-                float markLength = clamp(_ScopeRadius * .12, 5.0, 13.0);
-                float markStart = markEnd - markLength;
-                float markWidth = stroke * lerp(.45, 1.0, saturate((along - markStart) / markLength));
-                float marks = (1.0 - smoothstep(markWidth - aa, markWidth + aa, across)) *
-                    smoothstep(markStart - aa, markStart + aa, along) *
-                    (1.0 - smoothstep(markEnd - aa, markEnd + aa, along));
+                float radius = _ScopeRadius;
+
+                float notch = Band(along, radius - 7.0 * unit, radius + 13.0 * unit, aa) *
+                    (1.0 - smoothstep(1.15 * unit - aa, 1.15 * unit + aa, across));
+                float indicator = Band(along, radius + 11.0 * unit, radius + 16.0 * unit, aa) *
+                    Band(across, 3.4 * unit, 6.6 * unit, aa);
+                float gauge = (1.0 - smoothstep(3.2 * unit - aa, 3.2 * unit + aa, across)) *
+                    (Band(along, radius * .70, radius * .70 + unit, aa) +
+                     Band(along, radius * .80, radius * .80 + unit, aa));
+
+                float crosshair = Band(along, 4.0 * unit, (13.0 + 3.0 * _ShotPulse) * unit, aa) *
+                    (1.0 - smoothstep(.68 * unit - aa, .68 * unit + aa, across));
+                float centerPoint = 1.0 - smoothstep(.75 * unit, 1.65 * unit + aa, axes.x + axes.y);
 
                 float visibility = saturate(input.opacity / .84) * smoothstep(.64, 1.0, _OpeningProgress);
-                float markAlpha = marks * .82 * visibility;
+                float4 art = float4(.045, .067, .069, 0.0);
+                art = lerp(art, float4(.37, .60, .56, 1.0), gauge * .65);
+                float3 signal = lerp(float3(.70, .89, .74), float3(1.0, .73, .25), _ShotPulse);
+                art = lerp(art, float4(signal, 1.0), max(notch, max(crosshair, centerPoint)));
+                art = lerp(art, float4(1.0, .76, .30, 1.0), indicator);
+                float markAlpha = art.a * visibility;
                 float rimAlpha = rim * .48 * visibility * (1.0 - markAlpha);
                 float artAlpha = markAlpha + rimAlpha;
-                float3 rgb = float3(.65, .86, .86) * markAlpha + float3(.49, .74, .75) * rimAlpha;
+                float3 rgb = art.rgb * markAlpha + float3(.49, .74, .75) * rimAlpha;
                 return float4(rgb, artAlpha + shadeAlpha * (1.0 - artAlpha));
             }
             ENDCG
