@@ -557,9 +557,9 @@ Stage1~3의 Canon·Missile Lv.1~3과 Stage1 Laser Green, 총 19개 프리팹은 
 
 | 조건 | LED 스프라이트 | Light2D |
 | --- | --- | --- |
-| 미해금 구역 | 빨강 | 빨강 |
+| 미해금 구역 | 회색 | 꺼짐 |
 | 해금 구역, 전원 켜짐 | 초록 | 초록 |
-| 해금 구역, 전원 꺼짐 또는 파괴 | 검정 | 꺼짐 |
+| 해금 구역, 전원 꺼짐 또는 파괴 | 빨강 | 꺼짐 |
 
 [FieldTurretLedIndicator.cs](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretLedIndicator.cs)는 프레임 후반에 IsLocked와 IsActivated를 읽어 스프라이트와 조명을 갱신한다. 전원이 켜진 채 과열 냉각 중에는 초록을 유지한다. 파괴 시 조명을 끈다. 세 색의 스프라이트는 [Fire_Totem 에셋 폴더](../../../Assets/ThirdParty/Tileset%20Topdown%20-%20Monster%20Architect%20Overworld/0_Overworld/Fire_Totem/)에 있다. Sprite-0004_0.controller, Turret_LED_Indicator.anim, Turret_LED_Stand1~3은 제작 에셋이다.
 
