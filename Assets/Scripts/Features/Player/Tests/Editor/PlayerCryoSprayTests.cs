@@ -74,7 +74,7 @@ public sealed class PlayerCryoSprayTests
     }
 
     [Test]
-    public void CryoKeepsTheBodyBlueButOtherDamageStillFlashesRed()
+    public void CryoSlowAllowsStandardHitFlashAndReturnsToOriginalColor()
     {
         var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
         var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);
@@ -86,87 +86,26 @@ public sealed class PlayerCryoSprayTests
         var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
         typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
         visual.ResetPresentation();
-        var advance = typeof(EnemyHitDeathVisual).GetMethod("AdvanceHitFlash", Private);
-        void Refresh(float seconds = 0f) => advance.Invoke(visual, new object[] { seconds });
-        int flashes = 0;
-        target.HitFlashRequested += _ => { flashes++; visual.PlayHitFlash(); };
-        Assert.That(target.TryTakeDamage(1, AttackSourceType.Player), Is.True);
+        var elapsed = typeof(EnemyHitDeathVisual).GetField("_hitFlashElapsed", Private);
+        var update = typeof(EnemyHitDeathVisual).GetMethod("Update", Private);
+        target.DamageApplied += (_, _, _) => visual.PlayHitFlash();
+
+        int hpBeforeSpray = target.CurrentHealth;
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(hpBeforeSpray - 1));
+        Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.8f).Within(.001f));
         Assert.That(display.color.r, Is.GreaterThan(original.r));
         Assert.That(display.color.b, Is.LessThan(original.b));
-        Refresh(.07f);
-        Assert.That(display.color, Is.Not.EqualTo(original));
-        Refresh(.06f);
+        Assert.That(display.color.a, Is.EqualTo(original.a));
+        elapsed.SetValue(visual, .12f);
+        update.Invoke(visual, null);
         Assert.That(display.color, Is.EqualTo(original));
-        int hpBeforeSpray = target.CurrentHealth;
-        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
-        Assert.That(target.CurrentHealth, Is.EqualTo(hpBeforeSpray - 1));
-        Assert.That(flashes, Is.EqualTo(1));
-        Assert.That(display.color.b, Is.GreaterThan(display.color.r));
-        Assert.That(display.color.a, Is.EqualTo(original.a));
-        Color slowedColor = display.color;
-        Assert.That(target.TryTakeDamage(1, AttackSourceType.Player), Is.True);
-        Assert.That(flashes, Is.EqualTo(2));
-        Assert.That(display.color.r, Is.GreaterThan(display.color.b));
-        Assert.That(display.color.a, Is.EqualTo(original.a));
-        Refresh(1f / 30f);
-        Assert.That(display.color.r, Is.GreaterThan(display.color.b));
-        Refresh(1f / 30f);
-        Assert.That(display.color, Is.EqualTo(slowedColor));
-        clock.Now = 1;
-        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
-        clock.Now = 1.6;
-        Refresh();
-        Assert.That(flashes, Is.EqualTo(2));
-        Assert.That(display.color.b, Is.GreaterThan(display.color.r), "A refreshed slow must outlive the first expiry.");
-        clock.Now = 2.51; Refresh();
+        Assert.That(movement.SlowSpeedMultiplier, Is.LessThan(1f));
+
+        clock.Now = 1.51;
+        update.Invoke(visual, null);
         Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f));
         Assert.That(display.color, Is.EqualTo(original));
-        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True); Refresh();
-        typeof(EnemyMovement).GetMethod("OnDisable", Private).Invoke(movement, null); Refresh();
-        Assert.That(display.color, Is.EqualTo(original));
-        visual.ResetPresentation(); Assert.That(display.color, Is.EqualTo(original));
-    }
-
-    [Test]
-    public void ClientSlowPresentationReadsReplicatedFlagWithoutLocallyApplyingAMovementDebuff()
-    {
-        var target = Enemy(Vector2.right * 2);
-        target.gameObject.AddComponent<Rigidbody2D>().gravityScale = 0;
-        var movement = target.gameObject.AddComponent<EnemyMovement>();
-        typeof(EnemyMovement).GetMethod("Awake", Private).Invoke(movement, null);
-        var network = target.gameObject.AddComponent<EnemyNetworkController>();
-        typeof(EnemyNetworkController).GetMethod("Awake", Private).Invoke(network, null);
-        var display = target.gameObject.AddComponent<SpriteRenderer>();
-        Color original = new(.8f, .65f, .5f, .45f); display.color = original;
-        var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
-        typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
-        visual.ResetPresentation();
-        // 전송 자체가 아니라 Client에 도착한 초기/변경 스냅샷의 표시 경로를 검사한다.
-        var spawned = typeof(Unity.Netcode.NetworkBehaviour).GetProperty("IsSpawned");
-        var state = typeof(EnemyNetworkController).GetField("_slowedForPresentation", Private);
-        try
-        {
-            spawned.SetValue(network, true);
-            Assert.That(network.IsServer, Is.False);
-            foreach (bool slowed in new[] { true, false, true })
-            {
-                state.SetValue(network, new Unity.Netcode.NetworkVariable<bool>(slowed));
-                typeof(EnemyHitDeathVisual).GetMethod("Update", Private).Invoke(visual, null);
-                Assert.That(network.IsSlowedForPresentation, Is.EqualTo(slowed));
-                if (slowed)
-                {
-                    Color slowedColor = display.color;
-                    Assert.That(slowedColor.b, Is.GreaterThan(slowedColor.r));
-                    visual.PlayHitFlash();
-                    Assert.That(display.color.r, Is.GreaterThan(display.color.b));
-                    typeof(EnemyHitDeathVisual).GetMethod("AdvanceHitFlash", Private).Invoke(visual, new object[] { .07f });
-                    Assert.That(display.color, Is.EqualTo(slowedColor));
-                }
-                else Assert.That(display.color, Is.EqualTo(original));
-                Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f), "Client must only display the authoritative state.");
-            }
-        }
-        finally { spawned.SetValue(network, false); }
     }
 
     [Test]

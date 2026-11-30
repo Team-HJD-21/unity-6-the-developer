@@ -83,7 +83,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
         float slow = SlowMultiplier;
         foreach (var health in _damaged)
         {
-            if (health == null || !health.TryTakeDamage(damage, AttackSourceType.Player, showHitFlash: false)) continue;
+            if (health == null || !health.TryTakeDamage(damage, AttackSourceType.Player)) continue;
             if (health != null && health.CanBeAttackedBy(AttackSourceType.Player) && health.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver))
                 receiver.TryApplySlow(slow, _slowDuration, AttackSourceType.Player);
         }

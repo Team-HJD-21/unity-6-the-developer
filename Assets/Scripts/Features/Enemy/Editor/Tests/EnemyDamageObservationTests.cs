@@ -25,17 +25,15 @@ public sealed class EnemyDamageObservationTests
     {
         var damage = new List<int>();
         var sources = new List<AttackSourceType>();
-        int deaths = 0, flashes = 0;
+        int deaths = 0;
         _health.DamageApplied += (_, amount, source) => { damage.Add(amount); sources.Add(source); };
         _health.Died += _ => deaths++;
-        _health.HitFlashRequested += _ => flashes++;
         _health.TryTakeDamage(5, AttackSourceType.Turret);
         _health.TryTakeDamage(int.MaxValue, AttackSourceType.Player);
         _health.TryTakeDamage(int.MaxValue, AttackSourceType.Player);
         Assert.That(damage, Is.EqualTo(new[] { 5, 15 }));
         Assert.That(sources, Is.EqualTo(new[] { AttackSourceType.Turret, AttackSourceType.Player }));
         Assert.That(deaths, Is.EqualTo(1));
-        Assert.That(flashes, Is.EqualTo(1));
     }
 
     [Test]

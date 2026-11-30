@@ -11,9 +11,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     [SerializeField] private Color hitColor = new(1f, 0.25f, 0.25f, 1f);
     [SerializeField, Min(0f)] private float hitFlashDuration = 0.12f;
 
-    [Header("감속 연출")]
-    [SerializeField] private Color slowColor = new(0.3f, 0.65f, 1f, 1f);
-
     [Header("사망 연출")]
     [SerializeField, Min(0f)] private float deathFadeDuration = 0.55f;
 
@@ -27,12 +24,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private float _hitFlashElapsed;
     private float _deathElapsed;
     private bool _isDying;
-    private EnemyMovement _slowMovement;
-    private EnemyNetworkController _slowNetwork;
-    private bool _wasSlowed;
-    private bool IsSlowed => _slowNetwork != null && _slowNetwork.IsSpawned
-        ? _slowNetwork.IsSlowedForPresentation
-        : _slowMovement != null && _slowMovement.isActiveAndEnabled && _slowMovement.SlowSpeedMultiplier < 1f;
 
     /// <summary>서버가 네트워크 제거까지 기다릴 사망 페이드 시간을 반환한다.</summary>
     public float DeathFadeDuration => deathFadeDuration;
@@ -42,8 +33,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     /// <summary>재사용 시 복원할 원래 색상과 충돌·물리 상태를 저장한다.</summary>
     private void Awake()
     {
-        _slowMovement = GetComponent<EnemyMovement>();
-        _slowNetwork = GetComponent<EnemyNetworkController>();
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>(true);
         _originalColors = new Color[_spriteRenderers.Length];
         for (int i = 0; i < _spriteRenderers.Length; i++)
@@ -59,7 +48,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             _originalRigidbodySimulation = _rigidbody2D.simulated;
     }
 
-    /// <summary>사망 페이드를 우선 갱신하고 생존 중에는 피격 점멸을 진행한다.</summary>
+    /// <summary>사망 페이드를 우선 갱신하고 생존 중에는 피격 색을 원래 색으로 되돌린다.</summary>
     private void Update()
     {
         if (_isDying)
@@ -69,26 +58,15 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             return;
         }
 
-        AdvanceHitFlash(Time.deltaTime);
-    }
-
-    private void AdvanceHitFlash(float seconds)
-    {
-        bool slowed = IsSlowed;
         if (_hitFlashElapsed < 0f)
-        {
-            if (_wasSlowed != slowed) ApplyHitFlash(0f, slowed);
             return;
-        }
 
-        // 연속 분사 사이에도 감속 색을 읽을 수 있도록 점멸을 빠르게 끝낸다.
-        _hitFlashElapsed += slowed ? seconds * 2f : seconds;
+        _hitFlashElapsed += Time.deltaTime;
         float progress = hitFlashDuration <= 0f
             ? 1f
             : Mathf.Clamp01(_hitFlashElapsed / hitFlashDuration);
 
-        float redAmount = 1f - (slowed ? progress * progress : progress);
-        ApplyHitFlash(redAmount, slowed);
+        ApplyHitFlash(1f - progress);
         if (progress >= 1f)
             _hitFlashElapsed = -1f;
     }
@@ -99,7 +77,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     public void ResetPresentation()
     {
         _isDying = false;
-        _wasSlowed = false;
         _hitFlashElapsed = -1f;
         _deathElapsed = 0f;
         RestoreOriginalColors();
@@ -114,21 +91,21 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             _rigidbody2D.simulated = _originalRigidbodySimulation;
     }
 
-    /// <summary>피격 색을 즉시 적용한 뒤 현재 상태의 색으로 돌아오게 한다.</summary>
+    /// <summary>피격 색을 즉시 적용한 뒤 짧게 원래 색으로 되돌린다.</summary>
     public void PlayHitFlash()
     {
         if (_isDying)
             return;
 
+        _hitFlashElapsed = 0f;
         if (hitFlashDuration <= 0f)
         {
-            ApplyHitFlash(0f, IsSlowed);
+            RestoreOriginalColors();
             _hitFlashElapsed = -1f;
             return;
         }
 
-        _hitFlashElapsed = 0f;
-        ApplyHitFlash(1f, IsSlowed);
+        ApplyHitFlash(1f);
     }
 
     /// <summary>네트워크 사망 시각을 기준으로 페이드를 시작하고 물리 충돌을 끈다.</summary>
@@ -159,21 +136,18 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
     // 내부 처리
 
-    /// <summary>원래 투명도를 유지하면서 피격·감속 색을 혼합한다.</summary>
-    private void ApplyHitFlash(float amount, bool slowed)
+    /// <summary>원래 투명도를 유지하면서 피격 색의 혼합 비율을 적용한다.</summary>
+    private void ApplyHitFlash(float amount)
     {
-        _wasSlowed = slowed;
         for (int i = 0; i < _spriteRenderers.Length; i++)
         {
             SpriteRenderer spriteRenderer = _spriteRenderers[i];
             if (spriteRenderer == null)
                 continue;
 
-            Color original = _originalColors[i];
-            Color baseline = slowed ? Color.Lerp(original, slowColor, .8f) : original;
             Color tint = hitColor;
-            baseline.a = tint.a = original.a;
-            spriteRenderer.color = Color.Lerp(baseline, tint, amount);
+            tint.a = _originalColors[i].a;
+            spriteRenderer.color = Color.Lerp(_originalColors[i], tint, amount);
         }
     }
 

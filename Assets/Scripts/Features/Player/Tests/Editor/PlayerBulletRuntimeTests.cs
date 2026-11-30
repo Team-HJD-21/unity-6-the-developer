@@ -150,13 +150,10 @@ public sealed class PlayerBulletRuntimeTests
     {
         Assert.That(_selection.TrySelectWeapon(WeaponType.CryoBlaster), Is.True);
         var enemy = CreateEnemy(1);
-        int flashes = 0;
-        enemy.HitFlashRequested += _ => flashes++;
         Assert.That(_attack.TryFire(), Is.True);
         CaptureBullets();
         Assert.That(_bullets, Is.Empty);
         Assert.That(enemy.CurrentHealth, Is.EqualTo(enemy.MaxHealth - 8));
-        Assert.That(flashes, Is.Zero);
         Assert.That(_attack.TryGetCurrentWeaponStats(out var stats), Is.True);
         Assert.That(stats.IsSpray, Is.True);
         Assert.That(stats.ProjectileCount, Is.Zero);
@@ -558,11 +555,8 @@ public sealed class PlayerBulletRuntimeTests
         Assert.That((double)typeof(PlayerBullet).GetField("_expiresAt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(bullet),
             Is.EqualTo(Time.timeAsDouble + 1.3).Within(.001));
         var enemy = CreateEnemy(1);
-        int flashes = 0;
-        enemy.HitFlashRequested += _ => flashes++;
         CallPrivate(bullet, "ProcessHit", enemy.GetComponentInChildren<Collider2D>());
         Assert.That(enemy.CurrentHealth, Is.EqualTo(enemy.MaxHealth - 1));
-        Assert.That(flashes, Is.Zero);
         yield break;
     }
 

@@ -38,16 +38,8 @@ public partial class EnemyNetworkController : NetworkBehaviour
     private EnemyMovement _agentMovement;
     private FieldSimulationActor _simulationActor;
     private readonly NetworkVariable<double> _deathStartedAt = new(-1d);
-    private readonly NetworkVariable<bool> _slowedForPresentation = new(false);
-    private EnemyMovement _slowMovement;
     private bool _deathPresentationStarted;
     private bool _deathDespawnRequested;
-
-    /// <summary>서버가 확정한 감속 표시 상태. 늦게 참가한 Client도 현재 값을 받는다.</summary>
-    public bool IsSlowedForPresentation => IsSpawned && !IsServer
-        ? _slowedForPresentation.Value : HasActiveSlow;
-    private bool HasActiveSlow => _slowMovement != null && _slowMovement.isActiveAndEnabled &&
-        (enemyHealth == null || !enemyHealth.IsDead) && _slowMovement.SlowSpeedMultiplier < 1f;
 
     /// <summary>서버가 체력에 의한 사망을 확정하면 생성 주체에게 한 번 알린다.</summary>
     public event Action<ulong> DeathConfirmed;
@@ -109,9 +101,8 @@ public partial class EnemyNetworkController : NetworkBehaviour
             hitDeathVisual = GetComponent<EnemyHitDeathVisual>();
 
         _explosionAbility = GetComponent<EnemyExplosionAbility>();
-        _slowMovement = GetComponent<EnemyMovement>();
-        if (_slowMovement != null && _slowMovement.UsesNavMeshAgent)
-            _agentMovement = _slowMovement;
+        if (TryGetComponent(out EnemyMovement movement) && movement.UsesNavMeshAgent)
+            _agentMovement = movement;
 
         if (footCollider == null)
         {
@@ -147,7 +138,6 @@ public partial class EnemyNetworkController : NetworkBehaviour
         if (IsServer)
         {
             _deathStartedAt.Value = -1d;
-            _slowedForPresentation.Value = false;
             _footEnableAt.Value = NetworkManager.ServerTime.Time + SpawnFootDelay;
         }
 
@@ -162,7 +152,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
 
         enemyHealth.Initialize();
         enemyHealth.Died += OnHealthDied;
-        enemyHealth.HitFlashRequested += OnHitFlashRequested;
+        enemyHealth.DamageApplied += OnHealthDamageApplied;
         SubscribeExplosionAbility();
     }
 
@@ -194,11 +184,6 @@ public partial class EnemyNetworkController : NetworkBehaviour
     private void Update()
     {
         UpdateSpawnFootDelay();
-        if (IsSpawned && IsServer)
-        {
-            bool slowed = HasActiveSlow;
-            if (_slowedForPresentation.Value != slowed) _slowedForPresentation.Value = slowed;
-        }
 
         if (!IsSpawned || !IsServer || _deathStartedAt.Value < 0d || _deathDespawnRequested)
             return;
@@ -229,7 +214,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
         if (enemyHealth != null)
         {
             enemyHealth.Died -= OnHealthDied;
-            enemyHealth.HitFlashRequested -= OnHitFlashRequested;
+            enemyHealth.DamageApplied -= OnHealthDamageApplied;
             enemyHealth.Deactivate();
         }
 
@@ -340,8 +325,11 @@ public partial class EnemyNetworkController : NetworkBehaviour
         }
     }
 
-    /// <summary>서버가 확정한 생존 개체의 피격 점멸을 전달한다.</summary>
-    private void OnHitFlashRequested(EnemyHealth health)
+    /// <summary>서버에서 실제 피해가 적용된 생존 개체의 피격 연출을 전달한다.</summary>
+    private void OnHealthDamageApplied(
+        EnemyHealth health,
+        int damage,
+        TeamHJD.Game.Enemy.Contracts.AttackSourceType source)
     {
         if (health != enemyHealth || !IsServer || health.IsDead)
             return;
