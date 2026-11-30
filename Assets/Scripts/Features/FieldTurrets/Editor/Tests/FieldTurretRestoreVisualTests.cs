@@ -268,7 +268,7 @@ public sealed class FieldTurretRestoreVisualTests
             actor.SendMessage("LateUpdate");
             var glow = gun.transform.Find("Turret Overheat").GetComponent<SpriteRenderer>();
             Assert.That(gun.transform.Find("Turret Status Smoke"), Is.Null);
-            Assert.That(glow.sprite.name, Is.EqualTo(actor is FieldCanonTurretLv1 ? "canonHeat_Lv1" : $"missileHeat_Lv1_{(int)(gun.sprite.rect.x / 128f)}"));
+            Assert.That(glow.sprite, Is.SameAs(gun.sprite));
             Assert.That(glow.sharedMaterial.shader.name, Is.EqualTo("FieldTurrets/HeatEmission"));
             Assert.That(glow.sharedMaterial.GetTexture("_EmissionTex"), Is.SameAs(glow.sprite.texture));
             Assert.That(gun.color, Is.EqualTo(Color.white));
