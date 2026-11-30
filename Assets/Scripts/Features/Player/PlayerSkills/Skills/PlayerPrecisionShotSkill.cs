@@ -5,6 +5,10 @@ using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.Rendering;
 
+/// <summary>
+/// 정밀 저격 스킬입니다. 발동 중 전용 스나이퍼를 들고 조준하며 좌클릭으로 최대 세 발을 발사합니다.
+/// </summary>
+/// <remarks>조준이 끝나면 직전에 장착한 무기로 돌아갑니다.</remarks>
 [DisallowMultipleComponent, DefaultExecutionOrder(250)]
 public sealed class PlayerPrecisionShotSkill : PlayerSkillBase
 {
@@ -122,6 +126,7 @@ public sealed class PlayerPrecisionShotSkill : PlayerSkillBase
 
     private void LateUpdate() => UpdateShotEffects();
 
+    /// <summary><see cref="PlayerAttack"/>에서 전달한 조준점으로 한 발을 쏩니다.</summary>
     internal bool TryShoot(Vector2 target)
     {
         if (!IsAiming || !HasAuthority() || !FieldSimulationTime.CanAdvance(this) ||
@@ -136,6 +141,7 @@ public sealed class PlayerPrecisionShotSkill : PlayerSkillBase
 
         var physics = gameObject.scene.GetPhysicsScene2D();
         _shotTargets.Clear();
+        // 조준점이 장애물에 가려지면 적 범위를 검사하기 전에 장애물에 명중한 것으로 처리합니다.
         if (TryFindObstacle(physics, origin, target, out var impact))
         {
             SpendShot(origin, impact, direction);

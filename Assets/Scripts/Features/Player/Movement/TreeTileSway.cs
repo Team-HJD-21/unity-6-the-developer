@@ -2,7 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 
-/// <summary>Supplies the original TilemapRenderer with a visual rotation for each active tree.</summary>
+/// <summary>
+/// 플레이어 근처의 나무가 밑동을 중심으로 흔들리도록 원본 타일맵 렌더러에 셀 정보와 회전각을 전달합니다.
+/// </summary>
+/// <remarks>
+/// 셰이더가 원본 나무 타일을 그릴 때 정점만 회전시킵니다. 셀 위치와 충돌 판정은 원본 타일맵을 따릅니다.
+/// </remarks>
 internal sealed class TreeTileSway
 {
     private const int Capacity = 32;
@@ -55,8 +60,7 @@ internal sealed class TreeTileSway
 
     private bool Register(int slot, Sprite sprite, Matrix4x4 pose)
     {
-        // UVs identify a point on the sprite. Its expected world position identifies the specific cell,
-        // including when two trees use the same sprite and their canopies overlap.
+        // 같은 스프라이트를 쓰는 나무는 UV가 같으므로 월드 위치도 비교해 흔들릴 셀을 구분합니다.
         Vector2[] uv = sprite.uv;
         Vector2[] vertices = sprite.vertices;
         ushort[] triangles = sprite.triangles;

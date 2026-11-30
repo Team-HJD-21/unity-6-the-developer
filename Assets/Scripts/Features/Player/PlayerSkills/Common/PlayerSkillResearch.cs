@@ -93,10 +93,15 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         _candidates[slot] = id;
         _controller.OnCandidatesChanged(); Changed?.Invoke(); return true;
     }
+    /// <summary>세션 전달과 체크포인트 저장·롤백에 쓸 연구 상태의 사본을 만듭니다.</summary>
     internal Snapshot Capture() => new(_tokens, _rewardedLevel, _unlocked, (PlayerSkillId[])_candidates.Clone(), _upgrades,
         legacyUnlocks: _legacyUnlocks, history: _rewardHistory);
-    // v1에는 연구 비용이 없었습니다. 과거 장착과 그 선행만 무료로 승계하고
-    // 실제 XP/레벨이나 이후 레벨 보상 기준을 올리지 않습니다. Prepare 전용이며 원본을 바꾸지 않습니다.
+
+    /// <summary>Q/E만 저장한 v1 체크포인트에서 연구 상태를 구성합니다.</summary>
+    /// <remarks>
+    /// 장착 스킬과 선행 스킬은 무료 해금으로 기록하고, 기본 폭탄과 장착 스킬로 후보를 채웁니다.
+    /// 현재 레벨과 보상 수령 기록을 기준으로 토큰을 산출합니다. 준비한 상태는 체크포인트 적용 단계에서 반영합니다.
+    /// </remarks>
     internal Snapshot MigrateLegacyLoadout(PlayerSkillId q, PlayerSkillId e)
     {
         int unlocked = 1 << (int)PlayerSkillId.Bomb;
