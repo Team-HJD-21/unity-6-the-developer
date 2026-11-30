@@ -35,14 +35,14 @@ public sealed class PlayerBaseStatsState
     {
         int count = 0;
         for (int level = 2; level <= Math.Min(achievedLevel, MaximumLevel); level++)
-            if (!_claimed.Contains(level)) count++;
+            if (CanClaim(level, achievedLevel)) count++;
         return count;
     }
     public bool TryClaimAll(int achievedLevel)
     {
         bool changed = false;
         for (int level = 2; level <= Math.Min(achievedLevel, MaximumLevel); level++)
-            changed |= _claimed.Add(level);
+            changed |= TryClaim(level, achievedLevel);
         return changed;
     }
     public bool CanInvest(PlayerBaseStat stat) => IsStat(stat) && AvailablePoints > 0 &&

@@ -30,7 +30,7 @@
 
 - `AvailablePoints`, `Invested(stat)`, `AttackMultiplier`, `MovementMultiplier`, `CriticalChance`, `Changed`로 상태를 조회한다.
 - `CanClaimReward/TryClaimReward(level)`, `CanInvest/TryInvest(stat)`, `CanRefund/TryRefund(stat)`, `TryResetInvestments()`가 모든 UI/디버그 요청의 진입점이다.
-- `ClaimableRewardPoints`는 현재 달성한 미수령 보상의 총 포인트다. `CanClaimAllRewards`와 `TryClaimAllRewards()`는 기존 변경 권한으로 일괄 수령한다. `PlayerBaseStatsState.TryClaimAll`이 기존 수령 레벨 목록을 한 번에 갱신한 뒤 `Changed`와 즉시 성장 저장 알림을 각각 한 번만 발행한다. 재클릭·수령할 보상 없음·입력 차단·권한 없음은 추가 지급이나 저장 알림을 만들지 않는다. 저장 schema 1과 기존 투자량·수령 기록은 유지한다.
+- `ClaimableRewardPoints`는 `CanClaim`을 통과하는 레벨 보상의 총 포인트다. `CanClaimAllRewards`와 `TryClaimAllRewards()`는 개별 수령과 같은 변경 권한을 사용한다. `PlayerBaseStatsState.TryClaimAll`은 각 레벨을 개별 수령과 같은 `TryClaim`으로 처리한다. 한 레벨이라도 수령하면 일괄 처리 후 `LevelRewardsClaimed`, `Changed`, 즉시 성장 저장 알림을 각각 한 번만 발행한다. 재클릭·수령할 보상 없음·입력 차단·권한 없음은 추가 지급이나 저장 알림을 만들지 않는다. 저장 schema 1과 기존 투자량·수령 기록은 유지한다.
 - 기존 입력 잠금과 생존 상태를 존중하며 현재는 독립 로컬 또는 실행 중 Host Player만 변경할 수 있다. Client는 독립 지급/투자/치명타 추첨을 하지 않는다.
 - 원격 Client 투자·수령 요청과 Host 결과 복제, 늦은 참가/actor 재생성 시 성장 snapshot, 계정/프로필 영속 저장은 **Core와 후속 연결이 필요**하다. 현재 이를 전체 멀티플레이 성장 완료로 취급하지 않는다.
 
