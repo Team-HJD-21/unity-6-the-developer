@@ -506,9 +506,8 @@ namespace TeamHJD.Game.Bootstrap
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             _compositionFailures.Remove(scene.path);
-            if (mode == LoadSceneMode.Single && Services != null)
-                Services.Screens.ResetContext();
-            ComposeScene(scene);
+            if (!ComposeScene(scene, resetScreenContext: mode == LoadSceneMode.Single))
+                return;
             if (NetworkSession?.State == NetworkConnectionState.ConnectedClient && GameFlow != null &&
                 (scene.path == GameFlow.Routes.MainMenuScene || scene.path == GameFlow.Routes.SpaceshipScene))
                 GameFlow.AdoptSynchronizedScene(scene.path, false);
@@ -625,86 +624,89 @@ namespace TeamHJD.Game.Bootstrap
             _compositionFailures.Remove(scene.path);
         }
 
-        private void ComposeScene(Scene scene)
+        private bool ComposeScene(Scene scene, bool resetScreenContext = false)
         {
             if (Services == null || !scene.IsValid() || !scene.isLoaded)
-                return;
-            if (_composedSceneHandles.Contains(scene.handle))
-                return;
+                return false;
 
-            // 직접 Scene 실행의 메뉴 귀환도 기존 Hub 조립을 사용합니다. 진행 Match의 Additive 방문은 제외합니다.
-            string hubScene = GameFlow?.Routes.SpaceshipScene ?? AppScreenPresenter.HubScene;
-            SceneComposition.SpaceshipHubCompositionRoot relocatedHub = null;
-            if (scene.path == hubScene && _currentMatch == null && NetworkMatches?.Descriptor == null)
-            {
-                relocatedHub = scene.GetRootGameObjects()
-                    .Select(root => root.GetComponentInChildren<SceneComposition.SpaceshipHubCompositionRoot>(true))
-                    .FirstOrDefault(hub => hub != null);
-                bool requestedRoomReturn = _pendingRoomReturnHub != null &&
-                    scene.name == _pendingRoomReturnSceneName;
-
-                if (requestedRoomReturn)
-                {
-                    SceneComposition.SpaceshipHubCompositionRoot requestedHub =
-                        _pendingRoomReturnHub.GetComponent<SceneComposition.SpaceshipHubCompositionRoot>();
-                    if (requestedHub == null || requestedHub.transform.parent != null ||
-                        (relocatedHub != null && relocatedHub != requestedHub))
-                    {
-                        _compositionFailures[scene.path] = new InvalidOperationException(
-                            "The requested room Hub could not be matched to the loaded spaceship Scene.");
-                        return;
-                    }
-                    relocatedHub = requestedHub;
-                    if (relocatedHub.gameObject.scene != scene)
-                        SceneManager.MoveGameObjectToScene(relocatedHub.gameObject, scene);
-                    _pendingRoomReturnHub = null;
-                    _pendingRoomReturnSceneName = null;
-                }
-                else if (relocatedHub == null)
-                {
-                    var hub = new GameObject("Core Starting Hub");
-                    SceneManager.MoveGameObjectToScene(hub, scene);
-                    relocatedHub = hub.AddComponent<SceneComposition.SpaceshipHubCompositionRoot>();
-                }
-            }
-
-            var compositionRoots = new List<ISceneCompositionRoot>();
-            foreach (GameObject rootObject in scene.GetRootGameObjects())
-            {
-                foreach (MonoBehaviour behaviour in rootObject.GetComponentsInChildren<MonoBehaviour>(true))
-                {
-                    if (behaviour is TeamHJD.Game.Presentation.Scene.ISpaceshipTravelConsumer travelConsumer)
-                        travelConsumer.BindSpaceshipTravel(_spaceshipTravel);
-                    if (behaviour is TeamHJD.Game.Presentation.Scene.IUiDisplaySettingsConsumer displayConsumer)
-                        displayConsumer.BindUiDisplaySettings(DisplaySettings);
-                    if (behaviour is ISceneCompositionRoot compositionRoot && behaviour.isActiveAndEnabled &&
-                        !ReferenceEquals(behaviour, relocatedHub))
-                        compositionRoots.Add(compositionRoot);
-                }
-            }
-
-            if (relocatedHub != null && relocatedHub.gameObject.scene == scene)
-                _composedSceneHandles.Add(scene.handle);
-            if (compositionRoots.Count == 0)
-                return;
-            if (compositionRoots.Count > 1)
-            {
-                _compositionFailures[scene.path] = new InvalidOperationException("A Mission Scene contains multiple active composition roots.");
-                Debug.LogError(
-                    $"Scene '{scene.name}' has {compositionRoots.Count} active scene composition roots. " +
-                    "Keep one composition root per scene to avoid duplicate Match ownership.");
-                return;
-            }
-
+            UnityEngine.Object context = this;
             try
             {
+                if (resetScreenContext)
+                    Services.Screens.ResetContext();
+                if (_composedSceneHandles.Contains(scene.handle))
+                    return true;
+
+                // 직접 Scene 실행의 메뉴 귀환도 기존 Hub 조립을 사용합니다. 진행 Match의 Additive 방문은 제외합니다.
+                string hubScene = GameFlow?.Routes.SpaceshipScene ?? DefaultHubScene;
+                SceneComposition.SpaceshipHubCompositionRoot relocatedHub = null;
+                if (scene.path == hubScene && _currentMatch == null && NetworkMatches?.Descriptor == null)
+                {
+                    relocatedHub = scene.GetRootGameObjects()
+                        .Select(root => root.GetComponentInChildren<SceneComposition.SpaceshipHubCompositionRoot>(true))
+                        .FirstOrDefault(hub => hub != null);
+                    bool requestedRoomReturn = _pendingRoomReturnHub != null &&
+                        scene.name == _pendingRoomReturnSceneName;
+
+                    if (requestedRoomReturn)
+                    {
+                        SceneComposition.SpaceshipHubCompositionRoot requestedHub =
+                            _pendingRoomReturnHub.GetComponent<SceneComposition.SpaceshipHubCompositionRoot>();
+                        if (requestedHub == null || requestedHub.transform.parent != null ||
+                            (relocatedHub != null && relocatedHub != requestedHub))
+                        {
+                            throw new InvalidOperationException(
+                                "The requested room Hub could not be matched to the loaded spaceship Scene.");
+                        }
+                        relocatedHub = requestedHub;
+                        if (relocatedHub.gameObject.scene != scene)
+                            SceneManager.MoveGameObjectToScene(relocatedHub.gameObject, scene);
+                        _pendingRoomReturnHub = null;
+                        _pendingRoomReturnSceneName = null;
+                    }
+                    else if (relocatedHub == null)
+                    {
+                        var hub = new GameObject("Core Starting Hub");
+                        SceneManager.MoveGameObjectToScene(hub, scene);
+                        relocatedHub = hub.AddComponent<SceneComposition.SpaceshipHubCompositionRoot>();
+                    }
+                }
+
+                var compositionRoots = new List<ISceneCompositionRoot>();
+                foreach (GameObject rootObject in scene.GetRootGameObjects())
+                {
+                    foreach (MonoBehaviour behaviour in rootObject.GetComponentsInChildren<MonoBehaviour>(true))
+                    {
+                        context = behaviour;
+                        if (behaviour is TeamHJD.Game.Presentation.Scene.ISpaceshipTravelConsumer travelConsumer)
+                            travelConsumer.BindSpaceshipTravel(_spaceshipTravel);
+                        if (behaviour is TeamHJD.Game.Presentation.Scene.IUiDisplaySettingsConsumer displayConsumer)
+                            displayConsumer.BindUiDisplaySettings(DisplaySettings);
+                        if (behaviour is ISceneCompositionRoot compositionRoot && behaviour.isActiveAndEnabled &&
+                            !ReferenceEquals(behaviour, relocatedHub))
+                            compositionRoots.Add(compositionRoot);
+                    }
+                }
+                context = this;
+
+                if (relocatedHub != null && relocatedHub.gameObject.scene == scene)
+                    _composedSceneHandles.Add(scene.handle);
+                if (compositionRoots.Count == 0)
+                    return true;
+                if (compositionRoots.Count > 1)
+                    throw new InvalidOperationException(
+                        $"Scene '{scene.name}' has {compositionRoots.Count} active composition roots. Keep one composition root per scene.");
+
+                context = compositionRoots[0] as MonoBehaviour;
                 compositionRoots[0].Compose(this);
                 _composedSceneHandles.Add(scene.handle);
+                return true;
             }
             catch (Exception exception)
             {
-                _compositionFailures[scene.path] = exception;
-                Debug.LogException(exception, compositionRoots[0] as MonoBehaviour);
+                RecordCompositionFailure(scene.path, exception);
+                Debug.LogException(exception, context);
+                return false;
             }
         }
 
