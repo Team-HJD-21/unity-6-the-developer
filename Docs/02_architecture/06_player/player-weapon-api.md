@@ -175,7 +175,7 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 
 ## 포탑 수리
 
-2026-11-17: 스패너는 무기고에서 최대 3레벨까지 강화한다. 단계당 기본 피해·수리량이 각각 15%씩 증가하며 공격 간격은 그대로다. 기본 수리량은 타격당 최대 HP의 6% / 6.9% / 7.8%다. 성공한 수리 뒤 `PlayerInstallationHealthHud`가 해당 터렛의 실제 HP를 1.5초 동안 표시한다. 수리 불꽃은 `PlayerRepairImpactSorting`의 독립 루트 SortingGroup에서 표시하며 수명 동안 매 프레임 포신·본체·도구의 최신 정렬보다 앞으로 맞춘다. 일반 탄환 impact의 Entities/order 0은 별도다.
+2026-11-17: 스패너는 무기고에서 최대 3레벨까지 강화한다. 단계당 기본 피해·수리량이 각각 15%씩 증가하며 공격 간격은 그대로다. 기본 수리량은 타격당 최대 HP의 6% / 6.9% / 7.8%다. 성공한 수리 뒤 `PlayerInstallationHealthHud`가 해당 터렛의 실제 HP를 1.5초 동안 표시한다. 수리 불꽃은 `SpannerRepairImpact`와 예비 `SpannerImpact` 프리팹의 Particle System Renderer에서 Sorting Layer `Entities`, Order in Layer `3`으로 설정한다. 런타임에는 이 설정을 읽는 프리팹 인스턴스를 그대로 재생한다. 일반 탄환 impact의 Entities/order 0은 별도다.
 
 2026-11-16 현재: 살아 있는 필드·플레이어 터렛은 스패너 LMB 기본 타격으로 수리합니다. R 유지 수리·파괴 복구 입력, HUD의 R 안내와 진행 막대는 제거했습니다. `PlayerTurretRepair`는 기존 회복률 설정만 보관합니다.
 
@@ -185,7 +185,7 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 
 성공한 타격마다 `PlayerWeaponVisual.PlayRepairStrikeImpact`가 실제 접촉 위치에서 기존 `SpannerRepairImpact` 불꽃을 한 번 재생합니다. 빗나가거나 최대 체력인 대상에는 생성하지 않습니다. `PresentationRandom`의 `vfx/player-repair-impact` source를 바인딩한 구성에서만 시드를 한 번 받아 재생하며, 미연결 시 효과를 생략합니다. 프리팹의 짧은 입자·종료 시 자동 삭제 설정은 유지합니다.
 
-`PlayerWeaponVisual.RefreshRepairSorting`은 타격 범위에 터렛이 있으면 준비·타격·복귀 동안 도구 전용 `SortingGroup`을 `sortAtRoot`로 분리합니다. 최대 체력인 터렛을 때려도 같은 정렬을 적용합니다. 플레이어와 터렛의 유효 그룹, 독립 정렬 포신·부품과 SpriteRenderer의 레이어·순서를 비교해 도구를 한 단계 앞에 두고 불꽃은 다시 한 단계 앞에 둡니다. 몸체 정렬은 유지하며 취소·종료·무기 숨김 때 도구의 독립 그룹을 끕니다.
+`PlayerWeaponVisual.RefreshRepairSorting`은 포탑이 스패너 타격 범위와 조준 방향에 있으면 `Player.prefab`의 `PlayerWeaponVisual` 자식에 설정한 `SortingGroup`을 활성화합니다. 대기 중에는 현재 조준 방향을, 휘두르는 중에는 예약된 타격 방향을 사용합니다. 그룹의 `Sort At Root`는 켜고 Sorting Layer를 `Entities`, Order in Layer를 `2`로 지정합니다. 포탑 본체와 포신 앞에 스패너를 그리며, 수리 불꽃은 `Entities`의 `3`에 표시합니다. 포탑이 조준 범위를 벗어나거나 무기를 바꾸거나 숨기면 독립 그룹을 끕니다.
 
 타격 수리는 `FieldTurretBase.Repair` 또는 `PlayerTurretHealth.Repair`의 누적·상한·이벤트를 그대로 사용합니다. 같은 Scene·MatchId·Epoch·상태 권한과 진행 중인 필드 시간을 요구하며 잠금·자동 활성화 중에는 회복하지 않습니다. R은 포털 상호작용과 총기 재장전에만 사용합니다. 새 Client 요청/RPC·저장 스키마는 추가하지 않았습니다.
 

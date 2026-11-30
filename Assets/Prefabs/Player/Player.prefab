@@ -2121,9 +2121,9 @@ SortingGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9205509673}
   m_Enabled: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingLayerID: -880326001
+  m_SortingLayer: 1
+  m_SortingOrder: 2
   m_SortAtRoot: 1
   m_Sort3DAs2D: 0
 --- !u!4 &9205936649 stripped

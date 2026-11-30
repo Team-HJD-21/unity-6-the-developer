@@ -46,16 +46,16 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     public float AttackInterval => Mathf.Max(.05f, _attackInterval);
     public int AttackDamage => Mathf.Max(0, _damage);
     public float AttackArc => Mathf.Clamp(_arc, 1f, 180f);
-    public float AttackRange { get { GetStrikeGeometry(out _, out var range, out _); return range; } }
+    public float AttackRange { get { GetStrikeGeometry(_swingDirection, out _, out var range, out _); return range; } }
 
-    internal Transform SortingTarget
+    internal bool HasSortingTarget(Vector2 aimDirection)
     {
-        get
-        {
-            if (!TryGetSwingDirection(out var direction) || _repair == null || _owner == null) return null;
-            GetStrikeGeometry(out var origin, out var range, out var minimumForward);
-            return _repair.FindSortingTarget(_owner, direction, origin, range, AttackArc, minimumForward);
-        }
+        if (!isActiveAndEnabled || _repair == null || _owner == null) return false;
+        if (!TryGetSwingDirection(out var direction))
+            direction = PlayerAimUtility.IsValidDirection(aimDirection) ? aimDirection :
+                _input != null ? _input.AimDirection : Vector2.down;
+        GetStrikeGeometry(direction, out var origin, out var range, out var minimumForward);
+        return _repair.FindSortingTarget(_owner, direction, origin, range, AttackArc, minimumForward) != null;
     }
 
     public bool TryGetSwingDirection(out Vector2 direction)
@@ -66,9 +66,9 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
                 (_motion != null && _motion.IsPlayingToolAction && !_motion.IsHoldingRepair));
     }
 
-    private void GetStrikeGeometry(out Vector2 origin, out float range, out float minimumForward)
+    private void GetStrikeGeometry(Vector2 direction, out Vector2 origin, out float range, out float minimumForward)
     {
-        Vector2 direction = PlayerAimUtility.IsValidDirection(_swingDirection) ? _swingDirection : Vector2.right;
+        if (!PlayerAimUtility.IsValidDirection(direction)) direction = Vector2.right;
         if (_weaponVisual != null && _weaponVisual.TryGetSpannerStrikeGeometry(direction, out origin, out range, out minimumForward)) return;
         origin = _owner != null ? (Vector2)_owner.position : (Vector2)transform.position;
         range = Mathf.Max(.1f, _range);
@@ -120,12 +120,12 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         _applyingStrike = true;
         try
         {
-            GetStrikeGeometry(out var origin, out var range, out var minimumForward);
+            GetStrikeGeometry(_swingDirection, out var origin, out var range, out var minimumForward);
             if (_repair != null && _repair.TryRepairStrike(_owner, _swingDirection, origin, range,
                 AttackArc, minimumForward, AttackInterval, out var point, out var target, out bool completedRestoration))
             {
                 _owner.GetComponent<PlayerInstallationHealthHud>()?.ShowRepairTarget(target, completedRestoration);
-                ShowImpact(point, true, target);
+                ShowImpact(point, true);
             }
             // 과거 저장의 수리 전용 예약은 새 공격 피해로 변환하지 않습니다.
             if (!_repairIntent) ApplyMeleeDamage();
@@ -139,7 +139,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         bool feedbackShown = false;
         float upgraded = _damage * (_armory != null ? _armory.DamageMultiplier(WeaponType.Spanner) : 1f);
         int damage = _baseStats != null ? Mathf.RoundToInt(_baseStats.ResolveWeaponDamage(upgraded)) : Mathf.RoundToInt(Mathf.Max(0, upgraded));
-        GetStrikeGeometry(out var origin, out var range, out var minimumForward);
+        GetStrikeGeometry(_swingDirection, out var origin, out var range, out var minimumForward);
         // Query again at the strike: moving away or stepping behind a wall must avoid the hit.
         // EnemyHurtbox is a Trigger; sensor and foot colliders are not damage shapes.
         var filter = new ContactFilter2D { useTriggers = true };
@@ -168,12 +168,12 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         }
     }
 
-    private void ShowImpact(Vector3 position, bool repairing, Transform target = null)
+    private void ShowImpact(Vector3 position, bool repairing)
     {
         if (_motion != null) _motion.PauseAtImpact(_impactPauseSeconds);
         if (repairing && _weaponVisual != null)
         {
-            _weaponVisual.PlayRepairStrikeImpact(position, target);
+            _weaponVisual.PlayRepairStrikeImpact(position);
             return;
         }
         if (!repairing || _impactPrefab == null) return;
@@ -182,16 +182,6 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         SceneManager.MoveGameObjectToScene(effect.gameObject, _owner.gameObject.scene);
         var main = effect.main;
         main.startColor = repairing ? new Color(.35f, 1f, .65f) : new Color(1f, .85f, .35f);
-        var ownerRenderer = _owner.GetComponent<SpriteRenderer>();
-        var effectRenderer = effect.GetComponent<ParticleSystemRenderer>();
-        if (ownerRenderer != null && effectRenderer != null)
-        {
-            effectRenderer.sortingLayerID = ownerRenderer.sortingLayerID;
-            effectRenderer.sortingOrder = ownerRenderer.sortingOrder + 3;
-        }
-        if (effectRenderer != null)
-            effect.gameObject.AddComponent<PlayerRepairImpactSorting>().Bind(target, _owner,
-                effectRenderer.sortingLayerID, effectRenderer.sortingOrder);
         effect.Play();
         Destroy(effect.gameObject, main.duration + main.startLifetime.constantMax + .1f);
     }

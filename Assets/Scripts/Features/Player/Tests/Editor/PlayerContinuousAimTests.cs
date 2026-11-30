@@ -350,32 +350,37 @@ public sealed class PlayerContinuousAimTests
             turretObject.transform.position = new Vector3(50000, 50000);
             Assert.That(TeamHJD.Game.FieldTurrets.FieldTurretInstanceRegistry.Register(turret), Is.True);
             var turretSorting = turretObject.GetComponent<UnityEngine.Rendering.SortingGroup>();
-            turretSorting.sortingLayerName = "Entities"; turretSorting.sortingOrder = 50;
+            turretSorting.sortingLayerName = "Entities"; turretSorting.sortingOrder = 0;
             var barrelSorting = turretObject.transform.Find("RotationPoint/Gun1")
                 .GetComponent<UnityEngine.Rendering.SortingGroup>();
-            barrelSorting.sortingLayerName = "Entities"; barrelSorting.sortingOrder = 53;
+            barrelSorting.sortingLayerName = "Entities"; barrelSorting.sortingOrder = 0;
             var body = _player.GetComponent<SpriteRenderer>(); body.sortingOrder = -15;
             _player.transform.position = turret.transform.position + new Vector3(x, y);
             Set(_selection, "_currentWeapon", WeaponType.Spanner);
             Vector2 direction = -new Vector2(x, y).normalized;
             Input("AimDirection", direction); Input("HasAimTarget", false);
             _motion.RefreshSpaceManBody(); Physics2D.SyncTransforms();
+            var toolSorting = _visual.Renderer.GetComponent<UnityEngine.Rendering.SortingGroup>();
+            int authoredToolLayer = toolSorting.sortingLayerID;
+            int authoredToolOrder = toolSorting.sortingOrder;
+            _visual.Refresh();
+            Assert.That(toolSorting.enabled, Is.True, "Idle aim towards the turret must also be drawn in front.");
             Assert.That(spanner.TryAttack(direction), Is.True);
             _visual.Refresh();
-            var toolSorting = _visual.Renderer.GetComponent<UnityEngine.Rendering.SortingGroup>();
             Assert.That(toolSorting.enabled && toolSorting.sortAtRoot, Is.True,
                 "Windup already has to sort over a full turret, without waiting for healing.");
             Assert.That(toolSorting.sortingLayerName, Is.EqualTo("Entities"));
+            Assert.That(toolSorting.sortingLayerID, Is.EqualTo(authoredToolLayer));
+            Assert.That(toolSorting.sortingOrder, Is.EqualTo(authoredToolOrder));
             Assert.That(toolSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
             Assert.That(_player.GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder, Is.EqualTo(-15));
-            barrelSorting.sortingOrder += 10;
+            barrelSorting.sortingOrder = 1;
             _visual.Refresh();
+            Assert.That(toolSorting.sortingOrder, Is.EqualTo(authoredToolOrder));
             Assert.That(toolSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
-            // A depth change between visual refresh and impact must not put
-            // the next weapon refresh at the same order as its sparks.
-            barrelSorting.sortingOrder += 10;
+            barrelSorting.sortingOrder = 0;
             typeof(PlayerWeaponVisual).GetMethod("PlayRepairStrikeImpact", Private)
-                .Invoke(_visual, new object[] { turret.transform.position, turret.transform });
+                .Invoke(_visual, new object[] { turret.transform.position });
             _visual.Refresh();
             var sparks = RepairSparks();
             Assert.That(sparks.Length, Is.EqualTo(1));
@@ -385,18 +390,22 @@ public sealed class PlayerContinuousAimTests
             Assert.That(sparks[0].randomSeed, Is.EqualTo(123u));
             Assert.That(_presentationRandom.Draws, Is.EqualTo(1));
             var sparkSorting = sparks[0].GetComponent<ParticleSystemRenderer>();
-            Assert.That(sparkSorting.sortingLayerName, Is.EqualTo(toolSorting.sortingLayerName));
+            var prefab = (ParticleSystem)new SerializedObject(_visual).FindProperty("_repairImpactPrefab").objectReferenceValue;
+            var prefabSorting = prefab.GetComponent<ParticleSystemRenderer>();
+            Assert.That(sparkSorting.sortingLayerName, Is.EqualTo("Entities"));
+            Assert.That(sparkSorting.sortingLayerID, Is.EqualTo(prefabSorting.sortingLayerID));
             Assert.That(sparkSorting.sortingOrder, Is.GreaterThan(toolSorting.sortingOrder));
             Assert.That(sparkSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
-            barrelSorting.sortingOrder += 100;
-            var sparkGroup = sparks[0].GetComponent<UnityEngine.Rendering.SortingGroup>();
-            Assert.That(sparkGroup.sortAtRoot, Is.True);
-            typeof(PlayerRepairImpactSorting).GetMethod("LateUpdate", Private)
-                .Invoke(sparks[0].GetComponent<PlayerRepairImpactSorting>(), null);
-            Assert.That(sparkGroup.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder), "Follow changing barrel depth for the entire burst.");
-            Assert.That(sparkSorting.sortingOrder, Is.EqualTo(sparkGroup.sortingOrder));
+            barrelSorting.sortingOrder = 1;
+            _visual.Refresh();
+            Assert.That(sparkSorting.sortingOrder, Is.EqualTo(prefabSorting.sortingOrder));
+            Assert.That(sparkSorting.sortingOrder, Is.GreaterThan(toolSorting.sortingOrder));
             spanner.CancelPendingAttack(); _visual.Refresh();
-            Assert.That(toolSorting.enabled, Is.False, "Cancellation must restore normal actor sorting.");
+            Assert.That(toolSorting.enabled, Is.True, "Idle aim at the turret must retain the foreground sorting after cancel.");
+            Input("AimDirection", -direction);
+            _motion.RefreshSpaceManBody();
+            _visual.Refresh();
+            Assert.That(toolSorting.enabled, Is.False, "Aiming away from the turret restores normal actor sorting.");
         }
         finally
         {

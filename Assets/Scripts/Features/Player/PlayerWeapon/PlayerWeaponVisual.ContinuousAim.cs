@@ -205,7 +205,7 @@ public sealed partial class PlayerWeaponVisual
         _weapon.enabled = true;
         RefreshSecondaryWeapon(direction, art, rotation, grip, mount, flipped);
         if (_foregroundHands != null) { _foregroundHands.enabled = false; _foregroundHands.sprite = null; }
-        RefreshRepairSorting();
+        RefreshRepairSorting(worldDirection);
     }
 
     // 시전 연출의 마지막 단계에서만 덮어씁니다. 사격 시작은 연출을 먼저 취소합니다.
