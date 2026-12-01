@@ -119,6 +119,8 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 
 `PlayerBullet.FixedUpdate`는 프리팹 Collider의 레이어 설정으로 이번 물리 틱의 이동 경로를 Cast하고 거리순으로 처리한다. 일반탄·냉기는 첫 유효 본체에서, 관통탄은 첫 유효 장애물에서 정지한다. 이 경로와 기존 `OnTriggerEnter2D`는 같은 적중 함수를 사용해 얇은 장애물 통과와 중복 이펙트를 방지한다. 적 피해는 `EnemyHealth.TryTakeDamage(..., AttackSourceType.Player)`의 서버 권한을 따르며 새로운 공격 RPC는 추가하지 않는다.
 
+`PlayerAttack.FireProjectile`은 발사 시 플레이어에서 총구까지의 경로를 검사한다. 총구가 벽 안이나 너머에 있으면 플레이어 쪽에서 만난 첫 표면에 기존 명중 효과를 재생하고 탄환을 정리한다. 이때도 한 번의 발사로 처리해 탄약을 소모한다.
+
 플레이어 설치물의 본체는 Player/Enemy만 접촉시키도록 `Exclude Layers`에 Bullet을 포함해 접촉을 차단하고 있다. 이 설정은 유지하며 탄환의 명시적 `ContactFilter2D` Cast로 본체를 조회한다. 접촉용 제외 설정과 조회 필터의 역할은 [Unity Rigidbody2D.Cast](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Rigidbody2D.Cast.html)와 [Collider2D.excludeLayers](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Collider2D-excludeLayers.html)를 따른다.
 
 `PlayerBulletRuntimeTests`에는 기본·냉각·스나이퍼와 5개 본체 레이어의 얇은 장애물, 중복 Collider의 이펙트 1회, 지면·플레이어·탄환·감지 Trigger 통과, 적 Trigger 적중 회귀 검증을 추가했다. 실제 PlayerTurret/비콘/방벽/폭탄 프리팹의 명시적 Bullet 접촉 제외 설정과 체력 유지, Default/Untagged 지면과 별도 장애물 Tilemap의 구분도 검사한다. 테스트 작성과 컴파일은 실제 PlayMode 실행 통과를 의미하지 않으며 에디터에서 실행 확인이 필요하다.

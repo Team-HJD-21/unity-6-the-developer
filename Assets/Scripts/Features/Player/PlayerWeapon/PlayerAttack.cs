@@ -244,7 +244,11 @@ public partial class PlayerAttack : MonoBehaviour
         bullet.SourceWeapon = _selection.CurrentWeapon;
         if (_selection.CurrentWeapon == WeaponType.Sniper && _armory != null && _armory.IsConfigured)
             bullet.ConfigurePenetration(_armory.Settings.SniperTargets(_armory.Level(WeaponType.Sniper)));
-        if (bullet.Initialize(color, damage, direction, cryogenic)) { TrackProjectile(bullet); return true; }
+        if (bullet.Initialize(color, damage, direction, cryogenic))
+        {
+            if (!bullet.StopAtObstructedMuzzle(transform)) TrackProjectile(bullet);
+            return true;
+        }
         Destroy(bullet.gameObject);
         return false;
     }

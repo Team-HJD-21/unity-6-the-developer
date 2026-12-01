@@ -311,6 +311,43 @@ public sealed class PlayerBulletRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator FiringWithMuzzleInsideOrBeyondAWall_HitsNearFaceAndConsumesOneRound()
+    {
+        var clock = new WeaponTestClock { ElapsedSeconds = Time.timeAsDouble + 10 };
+        TeamHJD.Game.Presentation.Scene.FieldSimulationActor.Attach(_shooter, clock);
+        var ammo = _shooter.AddComponent<PlayerWeaponAmmo>();
+        typeof(PlayerAttack).GetField("_ammo", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_attack, ammo);
+
+        foreach (bool muzzleInside in new[] { false, true })
+        {
+            var farWall = CreateWorldObstacle("Default", "Untagged", false);
+            var nearWall = CreateWorldObstacle("Default", "Untagged", false);
+            nearWall.transform.position = _shooter.transform.position +
+                new Vector3(.2f, muzzleInside ? -.6f : -.26f, 0f);
+            var collider = nearWall.GetComponent<BoxCollider2D>();
+            collider.size = new Vector2(1f, muzzleInside ? .5f : .02f);
+            Physics2D.SyncTransforms();
+            Assert.That(collider.OverlapPoint(_muzzle.position), Is.EqualTo(muzzleInside));
+
+            int before = ammo.CurrentRounds;
+            Assert.That(_attack.TryFire(), Is.True);
+            Assert.That(ammo.CurrentRounds, Is.EqualTo(before - 1));
+            var impacts = FindImpactEffects();
+            Assert.That(impacts.Length, Is.EqualTo(1));
+            Assert.That(impacts[0].transform.position.y, Is.EqualTo(collider.bounds.max.y).Within(.01f));
+
+            yield return null;
+            CaptureBullets();
+            Assert.That(_bullets, Is.Empty);
+            Assert.That(FindImpactEffects().Length, Is.EqualTo(1));
+            ClearImpactEffects();
+            Object.DestroyImmediate(nearWall);
+            Object.DestroyImmediate(farWall);
+            clock.ElapsedSeconds += 1;
+        }
+    }
+
+    [UnityTest]
     public IEnumerator GroundPlayerProjectilesAndDetectionTriggers_DoNotConsumeBullet()
     {
         CreateWorldObstacle("Default", "Ground", false);
