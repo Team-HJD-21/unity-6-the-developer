@@ -198,17 +198,16 @@ public sealed class PlayerCryoSprayTests
     }
 
     [Test]
-    public void AssassinDamageRuleAllowsSlowOnlyAfterPlayerDetection()
+    public void CryoSprayDamagesAndSlowsUndetectedAssassin()
     {
         var target = Enemy(Vector2.right * 2);
-        var rule = target.gameObject.AddComponent<EnemyAssassinDamageRule>();
-        typeof(EnemyAssassinDamageRule).GetMethod("Awake", Private).Invoke(rule, null); target.Initialize();
+        var detection = target.gameObject.AddComponent<EnemyDetection>();
+        target.gameObject.AddComponent<EnemyAssassinDamageRule>();
+        target.Initialize();
         var movement = target.gameObject.AddComponent<EnemyMovement>();
         typeof(EnemyMovement).GetMethod("Awake", Private).Invoke(movement, null);
-        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
-        Assert.That(target.CurrentHealth, Is.EqualTo(20)); Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1));
-        target.GetComponent<EnemyDetection>().RegisterDetector(999);
-        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
+        Assert.That(detection.IsDetected, Is.False);
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
         Assert.That(target.CurrentHealth, Is.EqualTo(19)); Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.8f));
     }
 
