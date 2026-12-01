@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 [RequireComponent(typeof(BoxCollider2D))]
 public class SpaceshipReturnDoor : MonoBehaviour
 {
-    [SerializeField] private string spaceshipSceneName = "SpaceShipGrayBox";
+    [SerializeField] private string spaceshipSceneName = "Spaceship";
     [SerializeField] private bool roomOnRight;
     [SerializeField, Range(0.01f, 0.5f)] private float blackoutSeconds = 0.25f;
 

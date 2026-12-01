@@ -1,10 +1,10 @@
 # 우주선 내부 방 이동
 
-이 문서는 `SpaceShipGrayBox`, `LeftRoom`, `RightRoom` 사이의 현재 씬 이동 흐름을 설명합니다. 여기서 말하는 내부 이동은 우주선에서 방으로 들어가거나, 방에서 우주선으로 돌아오는 이동입니다. 미션 출격·귀환 흐름은 [우주선 이동 API](spaceship-travel-api.md)를 참고합니다.
+이 문서는 `Spaceship`, `LeftRoom`, `RightRoom` 사이의 현재 씬 이동 흐름을 설명합니다. 여기서 말하는 내부 이동은 우주선에서 방으로 들어가거나, 방에서 우주선으로 돌아오는 이동입니다. 미션 출격·귀환 흐름은 [우주선 이동 API](spaceship-travel-api.md)를 참고합니다.
 
 ## 씬 구성
 
-- `SpaceShipGrayBox`는 `LeftRoom`, `RightRoom`을 이름으로 지정합니다.
+- `Spaceship`는 `LeftRoom`, `RightRoom`을 이름으로 지정합니다.
 - 각 방 씬은 Build Settings에 등록되어야 Additive로 로드할 수 있습니다.
 - 우주선의 좌우 문에는 `SpaceshipRoomDoor`가 붙습니다. `roomOnRight`가 해당 문의 목적 방을 고릅니다.
 - 각 방의 `ToSpaceshipDoor`에는 `SpaceshipReturnDoor`가 붙습니다.

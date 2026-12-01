@@ -7032,7 +7032,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0eb4f320a5b84607b934bda042fdd3ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpaceshipReturnDoor
-  spaceshipSceneName: SpaceShipGrayBox
+  spaceshipSceneName: Spaceship
   roomOnRight: 0
   blackoutSeconds: 0.25
 --- !u!1660057539 &9223372036854775807

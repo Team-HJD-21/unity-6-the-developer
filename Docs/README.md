@@ -12,7 +12,7 @@
 
 **Core 구현 현황:** [사용 가능한 API와 남은 연결](02_architecture/01_core/core-implementation-status.md). CameraManager는 기반 구현/검증 완료다. 11/13 로컬 작업에는 Unity 기본 오디오를 사용하는 [GameAudioManager·믹서·설정과 연결 방법](02_architecture/01_core/game-audio-api.md)이 추가됐다. main 반영 여부, 실제 Scene 연결과 실행 검증 범위를 구분한다.
 
-**우주선 내부 방 이동:** [SpaceShipGrayBox·LeftRoom·RightRoom의 Additive 로드/언로드와 Player 이동](02_architecture/03_scene-flow/spaceship-room-flow.md). 미션 출격·귀환은 별도의 [우주선 이동 API](02_architecture/03_scene-flow/spaceship-travel-api.md)를 참고한다.
+**우주선 내부 방 이동:** [Spaceship·LeftRoom·RightRoom의 Additive 로드/언로드와 Player 이동](02_architecture/03_scene-flow/spaceship-room-flow.md). 미션 출격·귀환은 별도의 [우주선 이동 API](02_architecture/03_scene-flow/spaceship-travel-api.md)를 참고한다.
 
 **11/13 오디오 작업 인계:** [구현·검증 결과와 추후 PR의 Docs 반영 사항](01_planning/02_implementation-records/2026/11/2026-11-13-game-audio-handoff.md). 핵심 구현 완료·최종 검증 대기이며, 실제 전투 Scene·원격 Client·음원 콘텐츠 후속을 구분한다.
 
