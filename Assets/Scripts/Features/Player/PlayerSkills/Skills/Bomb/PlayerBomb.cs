@@ -1,4 +1,5 @@
 // 폭탄 배치 의도와 설치된 폭탄의 남은 진행을 관리합니다.
+using System;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -19,6 +20,7 @@ public sealed partial class PlayerBomb : PlayerPlacementSkillBase
     private float _remainingCooldown;
     private PlayerBombPlacementResult _placementFeedback;
     private float _feedbackUntil;
+    internal event Action<PlayerBombExplosion> Placed;
     public override PlayerSkillId Id => PlayerSkillId.Bomb;
     public override bool HasPrefab => bombPrefab != null && HasPlacementPreview;
     public override int AvailableCount => Charges.Current;
@@ -63,6 +65,7 @@ public sealed partial class PlayerBomb : PlayerPlacementSkillBase
         bomb.GetComponent<PlayerPlacementPresentation>()?.Play();
         _remainingCooldown = CooldownDuration;
         _feedbackUntil = 0;
+        Placed?.Invoke(explosion);
         return true;
     }
     protected override void OnPlacementCancelled() { _feedbackUntil = 0; _placementFeedback = PlayerBombPlacementResult.Allowed; }
