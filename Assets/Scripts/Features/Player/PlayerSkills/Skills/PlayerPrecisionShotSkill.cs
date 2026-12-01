@@ -26,10 +26,9 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
     private PlayerMatchPresence _presence;
     private double _aimUntil, _readyAt, _nextShot;
     private int _rounds, _aimScene;
-    private ContactFilter2D _enemies, _solids;
+    private ContactFilter2D _enemies;
     private readonly List<Collider2D> _hurtboxes = new(8);
     private readonly Dictionary<EnemyHealth, (Collider2D Hurtbox, Vector2 Point)> _shotTargets = new();
-    private readonly List<RaycastHit2D> _obstacles = new(8);
     private IDisposable _viewLease;
     private CameraManager _viewCamera;
 
@@ -57,7 +56,6 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
         _movement = GetComponent<PlayerMovement>();
         _enemies = new ContactFilter2D { useTriggers = true };
         _enemies.SetLayerMask(LayerMask.GetMask("EnemyHurtbox"));
-        _solids = new ContactFilter2D { useTriggers = false };
     }
 
     protected override bool TryActivate()
@@ -119,14 +117,7 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
 
         var physics = gameObject.scene.GetPhysicsScene2D();
         _shotTargets.Clear();
-        // 조준점이 장애물에 가려지면 적 범위를 검사하기 전에 장애물에 명중한 것으로 처리합니다.
-        if (TryFindObstacle(physics, origin, target, out var impact))
-        {
-            SpendShot(origin, impact, direction, terrainImpact: true);
-            return true;
-        }
-
-        // 적마다 조준점에 가장 가까우면서 총구에서 사선이 열린 피격점을 고릅니다.
+        // 커서 주변의 피격 영역을 조회해 벽 너머에 있는 적도 한 발당 한 번씩 맞힙니다.
         physics.OverlapCircle(target, TargetRadius, _enemies, _hurtboxes);
         var playerTime = _presence?.TimeSource ?? GetComponent<FieldSimulationActor>()?.TimeSource;
         foreach (var hurtbox in _hurtboxes)
@@ -138,28 +129,12 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
             Vector2 contact = hurtbox.ClosestPoint(target);
             if (_shotTargets.TryGetValue(enemy, out var previous) &&
                 (previous.Point - target).sqrMagnitude <= (contact - target).sqrMagnitude) continue;
-            if (Vector2.Distance(origin, contact) <= range && !TryFindObstacle(physics, origin, contact, out _))
+            if (Vector2.Distance(origin, contact) <= range)
                 _shotTargets[enemy] = (hurtbox, contact);
         }
 
         SpendShot(origin, target, direction, terrainImpact: _hurtboxes.Count == 0 && HasGroundAt(target));
         return true;
-    }
-
-    private bool TryFindObstacle(PhysicsScene2D physics, Vector2 origin, Vector2 point, out Vector2 impact)
-    {
-        impact = point;
-        Vector2 delta = point - origin;
-        float distance = delta.magnitude;
-        if (distance <= .001f) return false;
-        physics.Raycast(origin, delta / distance, distance, _solids, _obstacles);
-        foreach (var hit in _obstacles)
-        {
-            if (!PlayerBullet.IsWorldObstacle(hit.collider, gameObject)) continue;
-            impact = hit.point;
-            return true;
-        }
-        return false;
     }
 
     private void SpendShot(Vector2 origin, Vector2 point, Vector2 direction, bool terrainImpact)

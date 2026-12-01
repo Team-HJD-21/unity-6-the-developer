@@ -438,7 +438,7 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
-    public IEnumerator PrecisionShotRespectsWallsCancelsOnDashAndRestoresCooldown()
+    public IEnumerator PrecisionShotHitsThroughWallsCancelsOnDashAndRestoresCooldown()
     {
         var skill = EquipPrecision(upgrade: false);
         var selection = _player.GetComponent<PlayerWeaponSelection>();
@@ -447,18 +447,25 @@ public sealed class PlayerSkillTreeRuntimeTests
         var wall = new GameObject("Precision line of sight test");
         SceneManager.MoveGameObjectToScene(wall, _scene);
         wall.transform.position = _player.transform.position + Vector3.right * 5;
-        wall.AddComponent<BoxCollider2D>().size = new Vector2(1, 6);
+        var wallCollider = wall.AddComponent<BoxCollider2D>();
+        wallCollider.size = new Vector2(1, 6);
         Aim(Vector2.right * 8);
         Physics2D.SyncTransforms();
         yield return null;
         Assert.That(_controller.TryUseSlot(0), Is.True);
         Assert.That(selection.Spanner.gameObject.activeSelf, Is.False);
+        var attack = _player.GetComponent<PlayerAttack>();
+        object[] aim = { Vector2.zero, 0f };
+        Assert.That(typeof(PlayerAttack).GetMethod("TryGetPrecisionAim", Private).Invoke(attack, aim), Is.True);
+        Assert.That(Physics2D.LinecastAll((Vector2)aim[0], target.transform.position)
+            .Any(hit => hit.collider == wallCollider), Is.True, "The wall must cross the shot path.");
+        Assert.That(attack.TryGetWeaponStats(WeaponType.Sniper, 0, out var stats), Is.True);
         Assert.That(FirePrecision(skill, target.transform.position), Is.True);
-        Assert.That(target.CurrentHealth, Is.EqualTo(500));
+        Assert.That(target.CurrentHealth, Is.EqualTo(500 - Mathf.RoundToInt(stats.Damage)));
         Assert.That(skill.RoundsRemaining, Is.EqualTo(2));
         var spark = skill.transform.Find("Precision hit spark").GetComponent<SpriteRenderer>();
         Assert.That(spark.enabled, Is.True);
-        Assert.That(spark.transform.position.x, Is.EqualTo(wall.transform.position.x - .5f).Within(.01f));
+        Assert.That((Vector2)spark.transform.position, Is.EqualTo((Vector2)target.transform.position));
 
         var (writer, context, codec) = LoadoutCheckpoint();
         var saved = writer.Capture(context, codec);
