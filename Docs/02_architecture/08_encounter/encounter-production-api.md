@@ -39,7 +39,7 @@ Core의 단계 소유자는 `MatchTimeService.SetFieldHeld(bool)`로 기존 Fiel
 
 ## 환경과 저장
 
-자동 편성도 `EncounterEnvironmentProfile`을 읽는다. 기존 `budgetScale`은 이름과 달리 **마릿수 상한의 배율**이며 비용 예산을 추가로 곱하지 않는다. `presetOverride`가 있으면 그 편성 안에서 비용·수량·수용량을 검사한다. 일치 규칙/프로필이 없으면 중립이다. 이 연결만으로 실제 날씨별 가중치나 새로운 편성 데이터를 만들지는 않는다.
+자동 편성도 `EncounterEnvironmentProfile`을 읽는다. 기존 `budgetScale`은 이름과 달리 **마릿수 상한의 배율**이며 비용 예산을 추가로 곱하지 않는다. `presetOverride`가 있으면 그 편성 안에서 비용·수량·수용량을 검사한다. `AssassinSquad`는 야간 기습이 지정 요청하는 편성이므로 선택된 환경 규칙의 `presetOverride`에 넣으면 규칙 ID와 함께 설정 오류를 반환한다. 일치 규칙/프로필이 없으면 중립이다. 이 연결만으로 실제 날씨별 가중치나 새로운 편성 데이터를 만들지는 않는다.
 
 - `world/encounter` v3: 실제 생성 분산 이력·현재 예산 증가 단계·대기 요청의 자동/고정 편성 구분에 추가 출현 쿨다운·준비 편성/비용/영역·원인·예고를 저장한다. v1/v2 읽기를 유지하며 v1 예산은 미초기화로 이관한다.
 - `world/encounter-production` v1: 다음 요청까지 남은 Field 게임 초와 요청 회차. 복원 후 새 실행 세대에 하나의 예약을 등록한다.

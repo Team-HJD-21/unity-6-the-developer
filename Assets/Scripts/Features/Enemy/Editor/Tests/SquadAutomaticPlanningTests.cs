@@ -63,6 +63,33 @@ public sealed class SquadAutomaticPlanningTests
     }
 
     [Test]
+    public void AutomaticPlan_ReportsEnvironmentOverrideOfNightAssassinPreset()
+    {
+        var planner = Planner(Preset("two", 2), Preset("AssassinSquad", 2, EnemySquadRole.Ambush));
+        var profile = Create<EncounterEnvironmentProfile>();
+        var serialized = new SerializedObject(profile);
+        var rules = serialized.FindProperty("rules");
+        rules.arraySize = 1;
+        var rule = rules.GetArrayElementAtIndex(0);
+        rule.FindPropertyRelative("ruleId").stringValue = "night-test";
+        rule.FindPropertyRelative("timeOfDayId").stringValue = "night";
+        rule.FindPropertyRelative("presetOverride").stringValue = " AssassinSquad ";
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        var snapshot = Snapshot();
+        var environment = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30, default, new DefinitionId("night"));
+        var points = new[] { Point("a", 0, 0) };
+        var positions = points.ToDictionary(point => point.Id, point => point.Position);
+        var random = new FixedRandom();
+        var error = Assert.Throws<InvalidOperationException>(() => planner.TryPlan(
+            new AreaSpawnPlanRequest(20, 20), points, snapshot, positions, new Dictionary<string, TargetAttackType>(),
+            0, Array.Empty<BattlefieldPoint>(), new SquadSelectionSettings(), random, out _,
+            environment: environment, environmentProfile: profile));
+        Assert.That(error.Message, Does.Contain("night-test").And.Contain("presetOverride").And.Contain("AssassinSquad"));
+        Assert.That(random.Calls, Is.Zero);
+    }
+
+    [Test]
     public void AutomaticPlan_SharesRequestBudgetAndRegionalBudgetAcrossPoints()
     {
         var planner = Planner(Preset("three", 3));

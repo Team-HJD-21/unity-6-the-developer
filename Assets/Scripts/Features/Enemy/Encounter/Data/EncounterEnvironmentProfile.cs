@@ -61,7 +61,12 @@ public sealed class EncounterEnvironmentProfile : ScriptableObject
             int score = (weather ? 1 : 0) + (time ? 1 : 0);
             if (score > specificity) { selected = rule; specificity = score; }
         }
-        if (selected != null) ruleId = selected.ruleId;
+        if (selected != null)
+        {
+            if (string.Equals(selected.presetOverride?.Trim(), SpawnCompositionPlanner.AssassinPresetId, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Encounter environment rule '{selected.ruleId}' cannot set presetOverride to '{SpawnCompositionPlanner.AssassinPresetId}'. This preset is reserved for nighttime ambush requests.");
+            ruleId = selected.ruleId;
+        }
         return selected;
     }
 }
