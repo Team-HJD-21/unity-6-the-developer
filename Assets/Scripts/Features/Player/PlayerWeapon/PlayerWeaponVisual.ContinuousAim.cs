@@ -91,6 +91,8 @@ public sealed partial class PlayerWeaponVisual
         if (_selection.DisplayedWeapon == WeaponType.Spanner && _selection.Spanner != null &&
             _selection.Spanner.TryGetSwingDirection(out var swing))
             direction = swing;
+        else if (_aimSkills != null && _aimSkills.IsPrecisionAiming && _aimInput.TryGetPrecisionTarget(out var target))
+            direction = target - (Vector2)transform.TransformPoint(AimMount);
         else if (_aimInput.HasAimTarget)
         {
             direction = _aimInput.MouseWorldPosition - (Vector2)transform.TransformPoint(AimMount);

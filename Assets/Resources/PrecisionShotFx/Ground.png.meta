@@ -1,0 +1,307 @@
+fileFormatVersion: 2
+guid: 32ef49cfb356d277bb181eda90b10c6f
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+    sRGBTexture: 1
+  isReadable: 0
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  spritePixelsToUnits: 35
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  textureType: 8
+  textureShape: 1
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    textureFormat: -1
+    textureCompression: 0
+    overridden: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Ground_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c3518519f31d404df79ade747fc6d6df
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_01
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7b9f79632baaac361db2ae6c28a2755d
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_02
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: af3e47bb98650a09fd4dbde22c348da8
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_03
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 92ac1ef31ead5e7e0e3112fa898721a4
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_04
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e92a3b73324d98f13aab0b43fd5ff7fc
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_05
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15e917e02c9f7a1254cf93f727d69ef9
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_06
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6cb028a2b810640e79938a2ffbfa9121
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_07
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ec3a302fb98d4434820f44a2261b098e
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_08
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bc4acdaaf0553896f744d0b4bfb678ae
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_09
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 77ddcedb55778c3caa9658f91f111da2
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_10
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e37b77464243e82c4900ef5a6fa22178
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ground_11
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 182f904a568cb9401025b907a889bd13
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    nameFileIdTable:
+      Ground_00: 21300000
+      Ground_01: 21300002
+      Ground_02: 21300004
+      Ground_03: 21300006
+      Ground_04: 21300008
+      Ground_05: 21300010
+      Ground_06: 21300012
+      Ground_07: 21300014
+      Ground_08: 21300016
+      Ground_09: 21300018
+      Ground_10: 21300020
+      Ground_11: 21300022

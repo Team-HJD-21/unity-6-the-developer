@@ -83,9 +83,6 @@ public partial class PlayerAttack : MonoBehaviour
     {
         bool aiming = _precision != null && _precision.IsAiming;
         bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
-        if (aiming && GameInput.PrimaryPointerWasPressedThisFrame && _input != null && _input.isActiveAndEnabled && !GameInput.IsPointerOverUi() &&
-            _input.HasAimTarget && GameInput.TryConsumePrimaryPointerPress())
-            _precision.TryShoot(_input.MouseWorldPosition);
         if (held) TryFire();
         if (_cryoSpray == null) return;
         if (held && CanAttack && FieldSimulationTime.CanAdvance(this) && _selection.CurrentWeapon == WeaponType.CryoBlaster &&
@@ -99,6 +96,15 @@ public partial class PlayerAttack : MonoBehaviour
                 _visual.TryGetSecondaryMuzzle(out var second, out var secondDirection)) SecondarySpray.Show(second, secondDirection);
             else SecondarySpray.Stop(true);
         }
+    }
+
+    internal void UpdatePrecisionAim()
+    {
+        if (!isActiveAndEnabled || _input == null || !_input.isActiveAndEnabled) return;
+        if (GameInput.PrimaryPointerWasPressedThisFrame && !GameInput.IsPointerOverUi() &&
+            _input.TryGetPrecisionTarget(out var target) && GameInput.TryConsumePrimaryPointerPress() &&
+            _precision.TryShoot(target)) return;
+        _visual?.Refresh();
     }
 
     private void OnDisable()

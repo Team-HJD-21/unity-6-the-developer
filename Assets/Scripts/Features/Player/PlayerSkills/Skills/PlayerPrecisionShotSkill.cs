@@ -8,7 +8,8 @@ using UnityEngine;
 /// 정밀 저격 스킬입니다. 발동 중 전용 스나이퍼를 들고 조준하며 좌클릭으로 최대 세 발을 발사합니다.
 /// </summary>
 /// <remarks>조준이 끝나면 직전에 장착한 무기로 돌아갑니다.</remarks>
-[DisallowMultipleComponent, DefaultExecutionOrder(250)]
+// CameraManager가 이번 프레임의 카메라 위치를 확정한 뒤 커서를 투영합니다.
+[DisallowMultipleComponent, DefaultExecutionOrder(1020)]
 public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
 {
     public const int ShotLimit = 3;
@@ -28,7 +29,7 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
     private int _rounds, _aimScene;
     private ContactFilter2D _enemies;
     private readonly List<Collider2D> _hurtboxes = new(8);
-    private readonly Dictionary<EnemyHealth, (Collider2D Hurtbox, Vector2 Point)> _shotTargets = new();
+    private readonly HashSet<EnemyHealth> _shotTargets = new();
     private IDisposable _viewLease;
     private CameraManager _viewCamera;
 
@@ -100,7 +101,11 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
         UpdateView();
     }
 
-    private void LateUpdate() => UpdateShotEffects();
+    private void LateUpdate()
+    {
+        if (IsAiming) _attack.UpdatePrecisionAim();
+        UpdateShotEffects();
+    }
 
     /// <summary><see cref="PlayerAttack"/>에서 전달한 조준점으로 한 발을 쏩니다.</summary>
     internal bool TryShoot(Vector2 target)
@@ -123,17 +128,15 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
         foreach (var hurtbox in _hurtboxes)
         {
             var enemy = hurtbox.GetComponentInParent<EnemyHealth>();
-            if (enemy == null || enemy.gameObject.scene != gameObject.scene || enemy.IsDead ||
+            if (enemy == null || _shotTargets.Contains(enemy) || enemy.gameObject.scene != gameObject.scene || enemy.IsDead ||
                 !enemy.CanBeAttackedBy(AttackSourceType.Player) || !FieldSimulationTime.CanAdvance(enemy) ||
                 !PlayerSpannerTargeting.SharesMatchExecution(playerTime, enemy.GetComponentInParent<FieldSimulationActor>()?.TimeSource)) continue;
             Vector2 contact = hurtbox.ClosestPoint(target);
-            if (_shotTargets.TryGetValue(enemy, out var previous) &&
-                (previous.Point - target).sqrMagnitude <= (contact - target).sqrMagnitude) continue;
             if (Vector2.Distance(origin, contact) <= range)
-                _shotTargets[enemy] = (hurtbox, contact);
+                _shotTargets.Add(enemy);
         }
 
-        SpendShot(origin, target, direction, terrainImpact: _hurtboxes.Count == 0 && HasGroundAt(target));
+        SpendShot(origin, target, direction, terrainImpact: HasGroundAt(target));
         return true;
     }
 
@@ -146,15 +149,12 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
         float multiplier = finalRound ? 1f + FinisherBonus : 1f;
         int damage = _attack.ResolvePrecisionDamage(multiplier);
         BeginShotEffects(origin, direction, finalRound);
-        foreach (var target in _shotTargets)
-        {
-            if (target.Key == null || !target.Key.TryTakeDamage(damage, AttackSourceType.Player)) continue;
-            Transform anchor = target.Value.Hurtbox != null ? target.Value.Hurtbox.transform : null;
-            ShowImpactBurst(target.Value.Point, direction, anchor, finalRound);
-        }
+        bool hitEnemy = false;
+        foreach (var enemy in _shotTargets)
+            if (enemy != null && enemy.TryTakeDamage(damage, AttackSourceType.Player)) hitEnemy = true;
         _shotTargets.Clear();
-        if (terrainImpact)
-            ShowImpactBurst(point, direction, null, finalRound, terrain: true);
+        if (hitEnemy || terrainImpact)
+            ShowImpactBurst(point, direction, finalRound);
 
         ShotRecoil?.Invoke(direction);
         _attack.PlayPrecisionShot();

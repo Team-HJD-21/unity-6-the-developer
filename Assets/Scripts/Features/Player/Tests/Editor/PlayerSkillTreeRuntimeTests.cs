@@ -295,7 +295,16 @@ public sealed class PlayerSkillTreeRuntimeTests
         WeaponType? shotWeapon = null;
         attack.ShotFired += weapon => shotWeapon = weapon;
         var position = (Vector2)target.transform.position + Vector2.up * .3f;
+        var weaponVisual = _player.GetComponent<PlayerWeaponVisual>();
         object[] aim = { Vector2.zero, 0f };
+        foreach (var offset in new[] { new Vector2(-8f, 5f), new Vector2(5f, -8f), new Vector2(1f, 9f) })
+        {
+            Aim(offset);
+            Assert.That(typeof(PlayerAttack).GetMethod("TryGetPrecisionAim", Private).Invoke(attack, aim), Is.True);
+            var cursor = (Vector2)_player.transform.position + offset;
+            Assert.That(Vector2.Angle(weaponVisual.Renderer.transform.right, cursor - (Vector2)aim[0]), Is.LessThan(.1f));
+        }
+        Aim(position - (Vector2)_player.transform.position);
         Assert.That(typeof(PlayerAttack).GetMethod("TryGetPrecisionAim", Private).Invoke(attack, aim), Is.True);
         var muzzle = (Vector2)aim[0];
         Assert.That(FirePrecision(skill, position), Is.True);
@@ -305,7 +314,9 @@ public sealed class PlayerSkillTreeRuntimeTests
         var flash = skill.transform.Find("Precision muzzle flash").GetComponent<SpriteRenderer>();
         var spark = skill.transform.Find("Precision hit spark").GetComponent<SpriteRenderer>();
         Assert.That(flash.enabled && spark.enabled, Is.True);
-        Assert.That(skill.transform.Find("Precision muzzle core").GetComponent<SpriteRenderer>().enabled, Is.True);
+        Assert.That(flash.sprite.name, Is.EqualTo("Muzzle_00"));
+        Assert.That(spark.sprite.name, Is.EqualTo("Ground_00"));
+        var firstImpactFrame = spark.sprite;
         Assert.That((Vector2)flash.transform.position, Is.EqualTo(muzzle));
         Assert.That((Vector2)spark.transform.position, Is.EqualTo(position));
         Assert.That(skill.transform.Find("Precision scorch mark"), Is.Null);
@@ -319,7 +330,8 @@ public sealed class PlayerSkillTreeRuntimeTests
         updateShotEffects.Invoke(skill, null);
         Assert.That(flash.enabled, Is.False);
         Assert.That(spark.enabled, Is.True);
-        Assert.That((Vector2)spark.transform.position, Is.EqualTo(position + Vector2.up * .25f));
+        Assert.That(spark.sprite, Is.Not.SameAs(firstImpactFrame));
+        Assert.That((Vector2)spark.transform.position, Is.EqualTo(position));
         target.transform.position -= Vector3.up * .25f;
         _player.transform.position = playerPosition;
         Physics2D.SyncTransforms();
@@ -345,12 +357,14 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(selection.CanSelectWeapon, Is.True);
         Assert.That(skill.IsAiming || follow.Manager.HasOverride, Is.False);
         Assert.That(skill.RemainingCooldown, Is.EqualTo(24.2f).Within(.001f));
-        Assert.That(skill.GetComponentsInChildren<SpriteRenderer>().Count(s => s.name == "Precision hit shard" && s.enabled), Is.EqualTo(12));
+        var finisher = skill.GetComponentsInChildren<SpriteRenderer>().Single(s => s.name == "Precision hit spark" && s.enabled);
+        Assert.That(finisher.sprite.name, Is.EqualTo("Finisher_00"));
+        Assert.That((Vector2)finisher.transform.position, Is.EqualTo(position));
         Assert.That(skill.transform.Find("Precision final shockwave"), Is.Null);
         Assert.That(skill.transform.Find("Precision scorch mark"), Is.Null);
         _clock.Now += .5;
         updateShotEffects.Invoke(skill, null);
-        Assert.That(skill.GetComponentsInChildren<SpriteRenderer>().Any(s => s.name == "Precision hit shard" && s.enabled), Is.False);
+        Assert.That(finisher.enabled || flash.enabled, Is.False);
     }
 
     [UnityTest]
@@ -378,6 +392,8 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(second.CurrentHealth, Is.EqualTo(500 - normal));
         Assert.That(edge.CurrentHealth, Is.EqualTo(500 - normal), "A hurtbox just outside the old aim radius must now count.");
         Assert.That(outside.CurrentHealth, Is.EqualTo(500));
+        var firstBurst = skill.GetComponentsInChildren<SpriteRenderer>().Single(s => s.name == "Precision hit spark" && s.enabled);
+        Assert.That((Vector2)firstBurst.transform.position, Is.EqualTo(center));
         Assert.That(skill.RoundsRemaining, Is.EqualTo(2));
         _clock.Now += .4;
         Assert.That(FirePrecision(skill, center + Vector2.down * 1.1f), Is.True);
@@ -404,7 +420,8 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(lastOnly.CurrentHealth, Is.EqualTo(500 - finisher));
         Assert.That(edge.CurrentHealth, Is.EqualTo(500 - normal - finisher));
         Assert.That(outside.CurrentHealth, Is.EqualTo(500));
-        Assert.That(skill.GetComponentsInChildren<SpriteRenderer>().Count(s => s.name == "Precision hit spark" && s.enabled), Is.EqualTo(4));
+        var finalBurst = skill.GetComponentsInChildren<SpriteRenderer>().Single(s => s.name == "Precision hit spark" && s.enabled);
+        Assert.That((Vector2)finalBurst.transform.position, Is.EqualTo(center));
     }
 
     [UnityTest]
@@ -431,6 +448,7 @@ public sealed class PlayerSkillTreeRuntimeTests
             Assert.That(FirePrecision(skill, groundPoint), Is.True);
             var spark = skill.transform.Find("Precision hit spark").GetComponent<SpriteRenderer>();
             Assert.That(spark.enabled, Is.True);
+            Assert.That(spark.sprite.name, Is.EqualTo("Ground_00"));
             Assert.That((Vector2)spark.transform.position, Is.EqualTo(groundPoint));
             Assert.That(skill.transform.Find("Precision scorch mark"), Is.Null);
         }
@@ -465,6 +483,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(skill.RoundsRemaining, Is.EqualTo(2));
         var spark = skill.transform.Find("Precision hit spark").GetComponent<SpriteRenderer>();
         Assert.That(spark.enabled, Is.True);
+        Assert.That(spark.sprite.name, Is.EqualTo("Ground_00"));
         Assert.That((Vector2)spark.transform.position, Is.EqualTo((Vector2)target.transform.position));
 
         var (writer, context, codec) = LoadoutCheckpoint();
