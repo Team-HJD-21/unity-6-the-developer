@@ -47,6 +47,7 @@ namespace TeamHJD.Game.Presentation.Scene
         public bool IsBlending => _blending;
         public event Action<Transform> ViewChanged;
         internal bool ControlsTransform => HasOverride || _blending;
+        internal float DefaultOrthographicSize => _defaultSize;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -111,6 +112,14 @@ namespace TeamHJD.Game.Presentation.Scene
         private static bool ValidViewport(Rect r) => float.IsFinite(r.x) && float.IsFinite(r.y) && float.IsFinite(r.width) &&
             float.IsFinite(r.height) && r.width > 0 && r.height > 0 && r.xMin >= 0 && r.yMin >= 0 && r.xMax <= 1 && r.yMax <= 1;
 
+        /// <summary>렌더링 중 반동으로 이동한 플레이어 시야도 같은 맵 경계 안에 둡니다.</summary>
+        public Vector3 ConstrainPlayerViewPosition(Vector3 position)
+        {
+            if (_follow == null || _follow.Target == null || ActiveTarget != _follow.Target) return position;
+            float size = _camera.orthographicSize;
+            return _follow.ConstrainView(position, transform.rotation, ref size);
+        }
+
         /// <summary>포털 이동 직후 기존 Follow가 호출합니다. 현재 선택된 시점으로 즉시 맞추고 이동 비행을 없앱니다.</summary>
         internal void SnapToCurrentView()
         {
@@ -173,14 +182,17 @@ namespace TeamHJD.Game.Presentation.Scene
             Quaternion rotation = temporary ? target.rotation : _defaultRotation;
             float size = temporary ? _views[_views.Count - 1].Size : _defaultSize;
             Rect viewport = temporary ? _views[_views.Count - 1].Viewport ?? _defaultViewport : _defaultViewport;
-            transform.SetPositionAndRotation(Vector3.Lerp(_fromPosition, destination, amount),
-                Quaternion.Slerp(_fromRotation, rotation, amount));
-            _camera.orthographicSize = Mathf.Lerp(_fromSize, size, amount);
+            Vector3 position = Vector3.Lerp(_fromPosition, destination, amount);
+            rotation = Quaternion.Slerp(_fromRotation, rotation, amount);
+            size = Mathf.Lerp(_fromSize, size, amount);
             _camera.rect = new Rect(Vector2.Lerp(_fromViewport.position,viewport.position,amount),Vector2.Lerp(_fromViewport.size,viewport.size,amount));
             // Camera.rect 만 바꿔도 aspect는 기본 screen 비율에 남으므로 임시 영역의 실제 픽셀 비율을 지정합니다.
             if (temporary && _views[_views.Count-1].Viewport.HasValue)
             { var pixels=_camera.pixelRect; _camera.aspect = pixels.width / Mathf.Max(.001f,pixels.height); _ownsViewportAspect = true; }
             else if (_ownsViewportAspect) { _camera.ResetAspect(); _ownsViewportAspect = false; }
+            if (target == _follow?.Target) position = _follow.ConstrainView(position, rotation, ref size);
+            transform.SetPositionAndRotation(position, rotation);
+            _camera.orthographicSize = size;
         }
 
         private void Register()

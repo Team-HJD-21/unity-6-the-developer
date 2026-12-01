@@ -107,6 +107,49 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(output.transform.rotation, Is.EqualTo(Quaternion.identity));
         }
 
+        [Test]
+        public void BoundedPlayerViewFitsWideOutputAndRestoresAuthoredZoom()
+        {
+            var camera = _follow.Manager.OutputCamera;
+            _follow.SetWorldBounds(new Rect(-46, -30, 92, 60));
+            _player.position = new Vector3(60, -45, 0);
+            camera.aspect = 16f / 9f;
+            _follow.SnapToTarget();
+            Assert.That(camera.transform.position, Is.EqualTo(new Vector3(14, -12, -10)));
+            Assert.That(camera.orthographicSize, Is.EqualTo(18));
+
+            camera.aspect = 4;
+            _follow.SnapToTarget();
+            Assert.That(camera.transform.position, Is.EqualTo(new Vector3(0, -18.5f, -10)));
+            Assert.That(camera.orthographicSize, Is.EqualTo(11.5f));
+
+            camera.aspect = 16f / 9f;
+            _follow.SnapToTarget();
+            Assert.That(camera.orthographicSize, Is.EqualTo(18));
+        }
+
+        [Test]
+        public void BoundedPlayerViewConstrainsZoomAndRenderOffsetsWhileOtherTargetsKeepTheirFraming()
+        {
+            var manager = _follow.Manager;
+            var camera = manager.OutputCamera;
+            camera.aspect = 2;
+            _follow.SetWorldBounds(new Rect(-46, -30, 92, 60));
+            _player.position = new Vector3(60, 45, 0);
+            _follow.SnapToTarget();
+            using (manager.PushView(_player, 0, 21))
+            {
+                var edge = new Vector3(4, 9, -10);
+                Assert.That(camera.transform.position, Is.EqualTo(edge));
+                Assert.That(manager.ConstrainPlayerViewPosition(edge + new Vector3(2, 2, 0)), Is.EqualTo(edge));
+            }
+
+            var marker = Target("Cutscene framing", new Vector3(48, 5, 0));
+            using (manager.PushView(marker, 0, 24))
+                Assert.That(camera.transform.position, Is.EqualTo(new Vector3(48, 5, -10)));
+            Assert.That(camera.transform.position, Is.EqualTo(new Vector3(10, 12, -10)));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void NestedAndOutOfOrderLeasesRestoreOnlyLiveSelections(bool newestFirst)

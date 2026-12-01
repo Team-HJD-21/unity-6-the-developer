@@ -126,7 +126,10 @@ public sealed class PlayerHitFeedback : MonoBehaviour
         if (offset.sqrMagnitude <= 0f) return;
         _renderingCamera = camera;
         _originalCameraPosition = camera.transform.position;
-        camera.transform.position += offset;
+        Vector3 position = _originalCameraPosition + offset;
+        var manager = CameraManager.Current;
+        camera.transform.position = manager != null && manager.OutputCamera == camera
+            ? manager.ConstrainPlayerViewPosition(position) : position;
     }
 
     private void EndCamera(Camera camera)
