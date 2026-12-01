@@ -21,12 +21,12 @@
 
 ## 방에서 우주선으로
 
-`SpaceshipReturnDoor.OnTriggerEnter2D`는 같은 Player Collider 조건을 확인한 뒤 복귀를 시작합니다.
+`SpaceshipReturnDoor.OnTriggerEnter2D`는 같은 Player Collider 조건을 확인합니다. Player의 `Rigidbody2D`는 방 Scene에 있는 `SpaceshipHubCompositionRoot`의 하위에 있어야 하며, Hub 오브젝트는 Scene 루트여야 합니다. 이 조건이나 `AppRoot`를 찾지 못하면 복귀를 시작하지 않습니다.
 
-1. 우주선 씬을 Additive로 로드합니다.
-2. 현재 방이 왼쪽인지 오른쪽인지에 따라 `LeftDoor` 또는 `RightDoor`를 찾습니다.
-3. Player를 우주선 문의 안쪽 높이에 맞춰 배치합니다. 왼쪽 방에서 돌아오면 `(LeftDoor.x + 0.3, LeftDoor.y)`, 오른쪽 방에서 돌아오면 `(RightDoor.x - 0.3, RightDoor.y)`를 사용합니다.
-4. 현재 방 씬을 언로드합니다.
+1. `AppRoot.PrepareRoomHubReturn`에 현재 Hub, 우주선 씬 이름, 목적지 문 이름(`LeftDoor` 또는 `RightDoor`)을 등록합니다.
+2. 우주선 씬을 Additive로 로드합니다. 씬 조립 중 `AppRoot.ComposeScene`이 목적지 문을 확인한 뒤 등록된 Hub를 우주선 씬으로 옮깁니다. 이미 조립된 Hub의 Player와 카메라는 다시 생성하지 않습니다.
+3. 복귀 문은 Hub가 우주선 씬으로 이동했는지 확인하고 목적지 문을 찾습니다. Player를 문 안쪽에 배치합니다. 왼쪽 방에서 돌아오면 `(LeftDoor.x + 0.3, LeftDoor.y)`, 오른쪽 방에서 돌아오면 `(RightDoor.x - 0.3, RightDoor.y)`를 사용합니다.
+4. 현재 방 씬을 언로드합니다. 문을 찾지 못해 Hub 인계 전에 실패하면 복귀 예약을 취소하고 이번 복귀에서 로드한 우주선 씬을 정리합니다.
 
 복귀 문에도 `blackoutSeconds`가 있으며, 복귀 씬 로드·방 언로드를 암전 동안 수행합니다. 복귀 중에는 `SpaceshipReturnDoor.IsReturning`으로 우주선 문이 새 방 이동을 시작하지 않도록 막습니다.
 
