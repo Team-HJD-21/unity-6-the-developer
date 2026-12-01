@@ -12,6 +12,9 @@ using TeamHJD.Game.Contracts;
 /// </summary>
 public sealed class SpawnCompositionPlanner
 {
+    /// <summary>야간 기습이 지정 요청하는 암살자 편성 ID입니다. 일반 자동 편성에서는 제외합니다.</summary>
+    internal const string AssassinPresetId = "AssassinSquad";
+
     private readonly EnemySquadPresetCatalog _catalog;
     private readonly EnemyCatalog _enemyCatalog;
     private readonly SpawnPointSpatialPolicy _spatialPolicy = new SpawnPointSpatialPolicy();
@@ -107,6 +110,7 @@ public sealed class SpawnCompositionPlanner
         var orders = new HashSet<string>(StringComparer.Ordinal);
         foreach (EnemySquadPreset preset in GetSpawnablePresets(request.SpawnBudget, request.MaxCount))
         {
+            if (preset.SquadOrder == AssassinPresetId) continue;
             if (!string.IsNullOrWhiteSpace(requiredPreset) && preset.SquadOrder != requiredPreset) continue;
             if (string.IsNullOrWhiteSpace(preset.SquadOrder) || preset.SelectionWeight <= 0 ||
                 !Enum.IsDefined(typeof(EnemySquadRole), preset.Role) || settings.GetRoleWeight(preset.Role) <= 0 ||

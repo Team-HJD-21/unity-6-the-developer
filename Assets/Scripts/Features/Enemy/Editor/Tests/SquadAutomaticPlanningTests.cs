@@ -221,6 +221,17 @@ public sealed class SquadAutomaticPlanningTests
     }
 
     [Test]
+    public void AutomaticPlan_ExcludesAssassinPresetBeforeDrawing()
+    {
+        var planner = Planner(Preset("AssassinSquad", 2, EnemySquadRole.Ambush));
+        var random = new FixedRandom();
+        Assert.That(PlanAtPoints(planner, new AreaSpawnPlanRequest(20, 20), new[] { Point("a", 0, 0) },
+            Snapshot(), new SquadSelectionSettings(), random, out var plans), Is.False);
+        Assert.That(plans, Is.Empty);
+        Assert.That(random.Calls, Is.Zero);
+    }
+
+    [Test]
     public void BudgetAllocations_RejectDoubleFundingTheSamePoint()
     {
         Assert.Throws<ArgumentException>(() => new AreaSpawnPlanRequest(20, 20, new[]

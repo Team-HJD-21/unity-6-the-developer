@@ -83,11 +83,11 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 | Backline | ArtilleryBackline | GreenGolem ×1, PlantLeafer ×1, CannonSlime ×1 | 3 | 9 | 1 |
 | Summon | SummonEscort | GreenGolem ×1, GoblinWarrior ×1, SpawnerMushroom ×1, Slime ×3 | 6 | 13 | 2 |
 | Sustain | SustainLine | Troll ×1, PartyMushroom ×1, GoblinMage ×1, Slime ×2 | 5 | 11 | 2 |
-| Ambush | AssassinSquad | BlackWolf ×2 | 2 | 6 | 1 |
+| 밤 기습 (`Ambush`) | AssassinSquad | BlackWolf ×2 | 2 | 6 | 지정 요청 |
 
-표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain·Ambush는 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
+표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain은 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. AssassinSquad는 밤 경계 이탈의 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
 
-Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성 대상으로 정한 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
+Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성과 밤 기습에 쓰이는 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
 
 ## 새 몬스터 추가 순서
 

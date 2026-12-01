@@ -127,11 +127,17 @@ radius 1이면 타깃 셀과 상하좌우/대각선 최대 9개 셀을 조사하
 | Backline / BacklineGuard, ArtilleryBackline | 병력 적음 + Area |
 | Summon / SummonEscort | 병력 적음 + SingleTarget |
 | Sustain / SustainLine | 병력 많음 |
-| Ambush / AssassinSquad | 주변 Player 있음 |
+| Ambush | 주변 Player 있음. `AssassinSquad`는 밤 기습을 통해 생성 |
 
 비용·수량 제한으로 후보 프리셋을 추린 뒤 출현 셀 수용량을 적용해 Role을 추첨하고, 선택된 Role의 후보 프리셋을 추첨한다. 두 단계 모두 Core `enemy/squad-selection` 난수를 사용한다. `Composition.Weight`는 수량, `SelectionWeight`는 Role 내부 프리셋의 확률 비중이다. Role 순서와 프리셋 Order 정렬은 카탈로그 순서에 영향을 받지 않는다.
 
-[현재 비용 표](stage1-enemy-content-guide.md#프리셋과-비용)에서 Normal·AntennaPatrol은 4, AssassinSquad는 6, HeavyAssault·ArtilleryBackline은 9, 나머지는 10~13이다. 작은 전체 예산을 여러 타깃 셀에 나누면 저비용 편성만 지역 후보에 남을 수 있다. 특정 적만 반복 등장할 때는 가중치를 바꾸기 전에 실제 지역 예산·후보 목록을 확인한다.
+[현재 비용 표](stage1-enemy-content-guide.md#프리셋과-비용)에서 Normal·AntennaPatrol은 4, HeavyAssault·ArtilleryBackline은 9, 나머지는 10~13이다. 작은 전체 예산을 여러 타깃 셀에 나누면 저비용 편성만 지역 후보에 남을 수 있다. 특정 적만 반복 등장할 때는 가중치를 바꾸기 전에 실제 지역 예산·후보 목록을 확인한다.
+
+## 밤 늑대 기습
+
+`AssassinSquad`(BlackWolf 2마리)는 Host의 밤 기습에서 요청한다. 살아 있는 필드 플레이어가 다른 미점유 셀로 이동하면 5게임초 유예를 시작한다. 밤 시작 시 이미 바깥에 있어도 다음 미점유 셀로 이동하면 유예가 시작된다. 점유 지역 복귀·사망·낮 전환·Grid 교체 시 취소한다. 조건이 유지되면 32유닛 안에서 스폰 영역과 플레이어 사이에 최소 8유닛을 확보할 수 있는 가장 가까운 기존 지점에 한 세트를 요청한다. 근처에 쓸 수 있는 지정 지점이 없으면, 플레이어와 터렛이 없는 미점유 셀에서 NavMesh 위의 작은 월드 스폰 영역을 찾는다. 두 경로 모두 기존 점유·NavMesh·예산 검사를 거친다.
+
+Match에 살아 있는 BlackWolf가 있으면 새 기습을 예약하지 않는다. 마지막 BlackWolf가 사라진 뒤 재발동 대기 시간(기본 60게임초) 중에 다른 미점유 셀로 이동한 경우에도 예약을 기록하고, 재발동 대기 시간이 끝난 시점부터 5게임초 유예를 적용한다. 기습 유예가 시작되면 Host가 `WolfComing` 경고음을 연결된 플레이어에게 한 번 전달한다. 경고음은 각 플레이어의 효과음 설정을 따르는 2D 큐다. 체크포인트는 남은 재발동 대기 시간을 저장하고, 복원 시 경계 이탈 감지를 새로 시작한다. 발동 범위는 Host에 위치가 등록된 플레이어다.
 
 ## 배치와 제한의 의미
 

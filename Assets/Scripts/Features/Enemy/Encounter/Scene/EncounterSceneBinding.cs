@@ -75,7 +75,15 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         return RandomBinding.Bind(random, "enemy/squad-selection", ref _squadRandom);
     }
 
-    private void OnDisable() => CancelScheduledEncounters();
+    /// <summary>Unity 프레임 갱신에서 야간 기습의 Host 판정을 호출합니다.</summary>
+    private void Update() => UpdateNightAssassinSpawn();
+
+    /// <summary>바인딩이 비활성화되면 경계 이탈 기록과 대기 중인 스폰 요청을 정리합니다.</summary>
+    private void OnDisable()
+    {
+        ResetAssassinSpawnTracking();
+        CancelScheduledEncounters();
+    }
 
     /// <summary>호출자가 소유한 Match의 최신 전장 조회 경로를 연결합니다. 연결만으로 스폰하지 않습니다.</summary>
     public void BindMatch(MatchId matchId, Func<BattlefieldSpatialSnapshot> snapshotProvider)
@@ -160,6 +168,7 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             UnbindEnvironment(matchId);
             UnbindSpawnContext(matchId);
             _boundMatchId = default;
+            RestoreNightAssassinSpawnState(0);
         }
     }
 
