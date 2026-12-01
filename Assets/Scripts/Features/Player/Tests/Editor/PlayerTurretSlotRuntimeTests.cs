@@ -278,7 +278,7 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(numbers.isActiveAndEnabled && numbers.font.HasCharacters(numbers.text), Is.True);
         var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", Private).GetValue(view);
         Assert.That(panel.GetComponent<Image>().isActiveAndEnabled, Is.True);
-        Assert.That(panel.localScale.x, Is.EqualTo(1.35f).Within(.001f));
+        Assert.That(panel.localScale, Is.EqualTo(Vector3.one));
 
         Assert.That(PlayerTurretRestoreProgress.TryAdvance(turret, .1f, 9f), Is.True);
         healthHud.Refresh(camera, offTarget, false);

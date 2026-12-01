@@ -218,7 +218,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         yield break;
     }
     [UnityTest]
-    public IEnumerator RepairCentersAndEnlargesTheSharedCardUntilItExpires()
+    public IEnumerator RepairDisplaysTheSharedCardAtHoverSizeAboveTheTurretUntilItExpires()
     {
         var turret = Spawn("PlayerTurret", Vector3.left * 3);
         var health = turret.GetComponent<PlayerTurretHealth>(); health.TakeDamage(50);
@@ -246,11 +246,15 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         Assert.That(track.color, Is.EqualTo(hoverTrackColor));
         Assert.That(track.rectTransform.sizeDelta, Is.EqualTo(hoverSize));
         Assert.That(numbers.isActiveAndEnabled && background.isActiveAndEnabled, Is.True);
-        Assert.That(panel.localScale, Is.EqualTo(hoverScale * 1.35f));
+        Assert.That(panel.localScale, Is.EqualTo(hoverScale));
         Canvas.ForceUpdateCanvases();
-        Vector2 panelCenter = RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(panel.rect.center));
-        Vector2 turretCenter = _camera.WorldToScreenPoint(turret.GetComponent<SpriteRenderer>().bounds.center);
-        Assert.That(Vector2.Distance(panelCenter, turretCenter), Is.LessThan(1f));
+        Vector2 panelBottom = RectTransformUtility.WorldToScreenPoint(null,
+            panel.TransformPoint(new Vector3(panel.rect.center.x, panel.rect.yMin)));
+        Bounds turretBounds = turret.GetComponent<SpriteRenderer>().bounds;
+        Vector2 turretTop = _camera.WorldToScreenPoint(new Vector3(
+            turretBounds.center.x, turretBounds.max.y, turretBounds.center.z));
+        Assert.That(panelBottom.x, Is.EqualTo(turretTop.x).Within(1f));
+        Assert.That(panelBottom.y, Is.GreaterThan(turretTop.y));
         Vector2 repairPosition = panel.anchoredPosition;
         var head = turret.transform.Find("Head");
         if (head != null) head.localRotation = Quaternion.Euler(0, 0, 135);

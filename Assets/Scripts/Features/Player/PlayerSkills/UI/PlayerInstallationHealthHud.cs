@@ -86,9 +86,13 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     {
         if (_repairTarget == null || !_repairTarget.gameObject.activeInHierarchy ||
             _repairTarget.gameObject.scene != gameObject.scene || FieldSimulationTime.Seconds(this) >= _repairVisibleUntil) return false;
-        // 회전하는 포신과 별개로 고정 본체의 중앙에 수리 카드를 표시합니다.
-        Vector3 anchor = _repairBase != null && _repairBase.sprite != null
-            ? _repairBase.bounds.center : _repairTarget.position;
+        // 포신이 돌아도 카드가 움직이지 않도록 고정 본체의 윗변을 기준으로 삼습니다.
+        Vector3 anchor = _repairTarget.position;
+        if (_repairBase != null && _repairBase.sprite != null)
+        {
+            Bounds bounds = _repairBase.bounds;
+            anchor = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+        }
         var field = _repairTarget.GetComponent<FieldTurretBase>();
         if (field != null && (field.IsDestroyed || _completedRestoration))
         {

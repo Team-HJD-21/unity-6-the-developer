@@ -6,21 +6,16 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class PlayerInstallationHealthView : MonoBehaviour
 {
-    private const float RepairScale = 1.35f;
+    private const float RepairVerticalGap = 12f;
     [SerializeField] private Canvas _canvas;
     [SerializeField] private RectTransform _panel;
     [SerializeField] private Image _fill;
     [SerializeField] private TMP_Text _health;
-    private Vector3 _hoverScale;
     public bool IsConfigured => _canvas != null && _panel != null && _fill != null && _health != null;
     public bool IsVisible => IsConfigured && _panel.gameObject.activeSelf;
     public string HealthText => _health != null ? _health.text : "";
     public float HealthRatio => _fill != null ? _fill.fillAmount : 0;
-    private void Awake()
-    {
-        if (_panel != null) _hoverScale = _panel.localScale;
-        Hide();
-    }
+    private void Awake() => Hide();
     public void Hide() { if (_panel != null) _panel.gameObject.SetActive(false); }
 
     public void Show(Camera camera, Vector3 anchor, float health, float maximum)
@@ -41,9 +36,11 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
         Vector3 screen = camera.WorldToScreenPoint(anchor);
         if (screen.z <= 0 || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
             (RectTransform)_canvas.transform, screen, null, out var point)) { Hide(); return; }
-        _panel.localScale = _hoverScale * (repairing ? RepairScale : 1f);
         if (repairing)
-            point -= Vector2.Scale(_panel.rect.center, _panel.localScale);
+        {
+            point.x -= _panel.rect.center.x * _panel.localScale.x;
+            point.y += RepairVerticalGap - _panel.rect.yMin * _panel.localScale.y;
+        }
         _panel.anchoredPosition = point;
         _fill.fillAmount = Mathf.Clamp01(health / maximum);
         _health.text = label ?? $"{Mathf.CeilToInt(health - .0001f)} / {Mathf.CeilToInt(maximum)}";
