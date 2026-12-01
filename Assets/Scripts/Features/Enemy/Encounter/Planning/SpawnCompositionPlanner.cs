@@ -26,6 +26,7 @@ public sealed class SpawnCompositionPlanner
 
     public MatchEnvironmentSnapshot LastEnvironment { get; private set; }
     public string LastEnvironmentPolicy { get; private set; } = "neutral";
+    internal string LastRejectionReason { get; private set; }
 
     /// <summary>
     /// 분대 프리셋과 몬스터 비용을 조회할 카탈로그가 준비되었는지 반환한다.
@@ -86,16 +87,16 @@ public sealed class SpawnCompositionPlanner
         MatchEnvironmentSnapshot environment = null, EncounterEnvironmentProfile environmentProfile = null)
     {
         instructions = Array.Empty<SpawnInstruction>();
-        LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
-        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
-        LastEnvironment = environment;
-        LastEnvironmentPolicy = "neutral";
+        ResetPlanningDiagnostics(environment);
         string requiredPreset = null;
         if (environment != null && (snapshot == null || environment.MatchId != snapshot.MatchId)) return false;
         if (environmentProfile != null)
         {
-            request = environmentProfile.Select(request, environment, out requiredPreset, out string policy);
+            bool accepted = environmentProfile.TrySelect(request, environment, out request, out requiredPreset,
+                out string policy, out string rejectionReason);
             LastEnvironmentPolicy = policy;
+            LastRejectionReason = rejectionReason;
+            if (!accepted) return false;
         }
         if (!HasCatalog || request.SpawnBudget <= 0 || request.MaxCount <= 0 ||
             snapshot?.Grid == null || spawnPoints == null || targetPositions == null || targetAttackTypes == null ||
@@ -226,15 +227,11 @@ public sealed class SpawnCompositionPlanner
     public bool TryPlan(FixedPresetSpawnRequest request, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
         MatchEnvironmentSnapshot environment, EncounterEnvironmentProfile profile, out IReadOnlyList<SpawnInstruction> instructions)
     {
-        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
-        LastEnvironment = environment; LastEnvironmentPolicy = "neutral";
+        instructions = Array.Empty<SpawnInstruction>();
+        ResetPlanningDiagnostics(environment);
         if (environment != null && (battlefield == null || environment.MatchId != battlefield.MatchId))
-        { LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>(); instructions = Array.Empty<SpawnInstruction>(); return false; }
-        if (profile != null)
-        {
-            request = profile.Select(request, environment, out string policy);
-            LastEnvironmentPolicy = policy;
-        }
+            return false;
+        if (!TryApplyFixedEnvironment(ref request, environment, profile)) return false;
         return TryBuildInstructions(request, points, battlefield, out instructions);
     }
 
@@ -244,11 +241,9 @@ public sealed class SpawnCompositionPlanner
         out IReadOnlyList<SpawnInstruction> instructions)
     {
         instructions = Array.Empty<SpawnInstruction>();
-        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
-        LastEnvironment = environment; LastEnvironmentPolicy = "neutral";
-        LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
+        ResetPlanningDiagnostics(environment);
         if (battlefield == null || placement == null || (environment != null && environment.MatchId != battlefield.MatchId)) return false;
-        if (profile != null) { request = profile.Select(request, environment, out var rule); LastEnvironmentPolicy = rule; }
+        if (!TryApplyFixedEnvironment(ref request, environment, profile)) return false;
         if (!TryReadPreset(request, out var preset, out int sets)) return false;
         var candidates = new List<SpatialSpawnCandidate>();
         var areas = new Dictionary<string, SpawnArea>(StringComparer.Ordinal);
@@ -291,6 +286,25 @@ public sealed class SpawnCompositionPlanner
                 preset.TargetRule));
         }
         instructions = plans.AsReadOnly(); return plans.Count > 0;
+    }
+
+    private void ResetPlanningDiagnostics(MatchEnvironmentSnapshot environment)
+    {
+        LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
+        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
+        LastEnvironment = environment;
+        LastEnvironmentPolicy = "neutral";
+        LastRejectionReason = null;
+    }
+
+    private bool TryApplyFixedEnvironment(ref FixedPresetSpawnRequest request, MatchEnvironmentSnapshot environment,
+        EncounterEnvironmentProfile profile)
+    {
+        if (profile == null) return true;
+        bool accepted = profile.TrySelect(request, environment, out request, out string policy, out string rejectionReason);
+        LastEnvironmentPolicy = policy;
+        LastRejectionReason = rejectionReason;
+        return accepted;
     }
 
     /// <summary>

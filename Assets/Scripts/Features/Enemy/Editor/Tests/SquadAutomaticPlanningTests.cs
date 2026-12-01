@@ -62,8 +62,10 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("night-test"));
     }
 
-    [Test]
-    public void AutomaticPlan_ReportsEnvironmentOverrideOfNightAssassinPreset()
+    [TestCase("automatic")]
+    [TestCase("fixed")]
+    [TestCase("fixed-origin")]
+    public void SpawnPlan_RejectsEnvironmentOverrideOfNightAssassinPreset(string requestKind)
     {
         var planner = Planner(Preset("two", 2), Preset("AssassinSquad", 2, EnemySquadRole.Ambush));
         var profile = Create<EncounterEnvironmentProfile>();
@@ -78,14 +80,28 @@ public sealed class SquadAutomaticPlanningTests
 
         var snapshot = Snapshot();
         var environment = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30, default, new DefinitionId("night"));
+        var random = new FixedRandom();
         var points = new[] { Point("a", 0, 0) };
         var positions = points.ToDictionary(point => point.Id, point => point.Position);
-        var random = new FixedRandom();
-        var error = Assert.Throws<InvalidOperationException>(() => planner.TryPlan(
-            new AreaSpawnPlanRequest(20, 20), points, snapshot, positions, new Dictionary<string, TargetAttackType>(),
-            0, Array.Empty<BattlefieldPoint>(), new SquadSelectionSettings(), random, out _,
-            environment: environment, environmentProfile: profile));
-        Assert.That(error.Message, Does.Contain("night-test").And.Contain("presetOverride").And.Contain("AssassinSquad"));
+        var fixedRequest = new FixedPresetSpawnRequest("two", 20, 20);
+        var registry = new SpawnPointRegistry();
+        var area = new SpawnArea(new BattlefieldPoint(1, 1), 1, 1, 0);
+        var placement = new EncounterSpawnPlacement(EncounterSpawnOrigin.AtWorld(area), area);
+        IReadOnlyList<SpawnInstruction> plans;
+        bool planned = requestKind switch
+        {
+            "automatic" => planner.TryPlan(new AreaSpawnPlanRequest(20, 20), points, snapshot, positions,
+                new Dictionary<string, TargetAttackType>(), 0, Array.Empty<BattlefieldPoint>(),
+                new SquadSelectionSettings(), random, out plans, environment: environment, environmentProfile: profile),
+            "fixed" => planner.TryPlan(fixedRequest, registry, snapshot, environment, profile, out plans),
+            _ => planner.TryPlanOrigin(fixedRequest, registry, snapshot, environment, profile, placement, out plans)
+        };
+        Assert.That(planned, Is.False);
+        Assert.That(plans, Is.Empty);
+        Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("night-test"));
+        var reason = typeof(SpawnCompositionPlanner).GetProperty("LastRejectionReason",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(planner);
+        Assert.That(reason, Does.Contain("night-test").And.Contain("presetOverride").And.Contain("AssassinSquad"));
         Assert.That(random.Calls, Is.Zero);
     }
 

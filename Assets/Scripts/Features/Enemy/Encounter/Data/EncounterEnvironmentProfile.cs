@@ -23,31 +23,44 @@ public sealed class EncounterEnvironmentProfile : ScriptableObject
     /// 가장 구체적으로 일치하는 환경 규칙으로 편성과 마릿수를 조정하고 비용 예산은 유지한다.
     /// </summary>
     [SerializeField] private Rule[] rules = Array.Empty<Rule>();
-    public FixedPresetSpawnRequest Select(FixedPresetSpawnRequest original, MatchEnvironmentSnapshot environment, out string ruleId)
+    internal bool TrySelect(FixedPresetSpawnRequest original, MatchEnvironmentSnapshot environment,
+        out FixedPresetSpawnRequest request, out string ruleId, out string rejectionReason)
     {
-        Rule selected = SelectRule(environment, out ruleId);
-        if (selected == null) return original;
-        string preset = string.IsNullOrWhiteSpace(selected.presetOverride) ? original.SquadOrder : selected.presetOverride;
-        return new FixedPresetSpawnRequest(preset, ScaleCount(original.MaxCount, selected.budgetScale), original.SpawnBudget);
+        request = original;
+        if (!TrySelectRule(environment, out var selected, out ruleId, out rejectionReason)) return false;
+        if (selected != null)
+        {
+            string preset = string.IsNullOrWhiteSpace(selected.presetOverride) ? original.SquadOrder : selected.presetOverride;
+            request = new FixedPresetSpawnRequest(preset, ScaleCount(original.MaxCount, selected.budgetScale), original.SpawnBudget);
+        }
+        return true;
     }
 
     /// <summary>자동 편성에도 동일 환경 규칙을 적용합니다. 마릿수 상한만 조절하고 비용 예산은 중복 증액하지 않습니다.</summary>
-    public AreaSpawnPlanRequest Select(AreaSpawnPlanRequest original, MatchEnvironmentSnapshot environment,
-        out string presetOverride, out string ruleId)
+    internal bool TrySelect(AreaSpawnPlanRequest original, MatchEnvironmentSnapshot environment,
+        out AreaSpawnPlanRequest request, out string presetOverride, out string ruleId, out string rejectionReason)
     {
-        Rule selected = SelectRule(environment, out ruleId);
-        presetOverride = selected?.presetOverride?.Trim();
-        return selected == null ? original : new AreaSpawnPlanRequest(original.SpawnBudget,
-            ScaleCount(original.MaxCount, selected.budgetScale), original.BudgetAllocations);
+        request = original;
+        presetOverride = null;
+        if (!TrySelectRule(environment, out var selected, out ruleId, out rejectionReason)) return false;
+        if (selected != null)
+        {
+            presetOverride = selected.presetOverride?.Trim();
+            request = new AreaSpawnPlanRequest(original.SpawnBudget,
+                ScaleCount(original.MaxCount, selected.budgetScale), original.BudgetAllocations);
+        }
+        return true;
     }
 
     private static int ScaleCount(int maximum, float scale) => Math.Min(maximum, (int)Math.Floor(maximum * (double)scale));
 
-    private Rule SelectRule(MatchEnvironmentSnapshot environment, out string ruleId)
+    private bool TrySelectRule(MatchEnvironmentSnapshot environment, out Rule selected, out string ruleId, out string rejectionReason)
     {
+        selected = null;
         ruleId = "neutral";
-        if (environment == null) return null;
-        Rule selected = null; int specificity = -1;
+        rejectionReason = null;
+        if (environment == null) return true;
+        int specificity = -1;
         if (rules.Length > 64) throw new InvalidOperationException("Too many Encounter environment rules.");
         foreach (Rule rule in rules)
         {
@@ -61,12 +74,12 @@ public sealed class EncounterEnvironmentProfile : ScriptableObject
             int score = (weather ? 1 : 0) + (time ? 1 : 0);
             if (score > specificity) { selected = rule; specificity = score; }
         }
-        if (selected != null)
-        {
-            if (string.Equals(selected.presetOverride?.Trim(), SpawnCompositionPlanner.AssassinPresetId, StringComparison.Ordinal))
-                throw new InvalidOperationException($"Encounter environment rule '{selected.ruleId}' cannot set presetOverride to '{SpawnCompositionPlanner.AssassinPresetId}'. This preset is reserved for nighttime ambush requests.");
-            ruleId = selected.ruleId;
-        }
-        return selected;
+        if (selected == null) return true;
+        ruleId = selected.ruleId;
+        if (!string.Equals(selected.presetOverride?.Trim(), SpawnCompositionPlanner.AssassinPresetId, StringComparison.Ordinal))
+            return true;
+
+        rejectionReason = $"Encounter environment rule '{ruleId}' cannot set presetOverride to '{SpawnCompositionPlanner.AssassinPresetId}'. This preset is reserved for nighttime ambush requests.";
+        return false;
     }
 }

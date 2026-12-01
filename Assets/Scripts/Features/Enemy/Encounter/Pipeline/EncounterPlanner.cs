@@ -87,7 +87,8 @@ namespace TeamHJD.Game.Enemies.Encounter
                 .GroupBy(candidate => candidate.Id, StringComparer.Ordinal).Select(group => group.First()).ToArray();
             plan = new EncounterPlan(snapshot, instructions, observations, policy,
                 _composition.LastEnvironmentPolicy, timer.Elapsed.TotalMilliseconds, deferred, situation.Targets);
-            reason = planned ? null : "No spawn plan satisfies eligible regions, spatial limits, composition and budget.";
+            reason = planned ? null : _composition.LastRejectionReason ??
+                "No spawn plan satisfies eligible regions, spatial limits, composition and budget.";
             return planned;
         }
 
