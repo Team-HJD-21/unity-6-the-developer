@@ -50,6 +50,8 @@ public class SpaceshipRoomDoor : MonoBehaviour
         await FadeRoomScreenAsync(async () =>
         {
             bool hubTransferred = false;
+            GameObject hubRoot = null;
+            Vector2 departurePosition = playerBody.position;
             try
             {
                 await LoadRoomAsync(room);
@@ -61,7 +63,6 @@ public class SpaceshipRoomDoor : MonoBehaviour
                 if (returnDoor == null)
                     throw new InvalidOperationException("방의 ToSpaceshipDoor를 찾을 수 없습니다: " + room);
 
-                GameObject hubRoot = null;
                 foreach (GameObject root in spaceship.GetRootGameObjects())
                 {
                     if (!root.TryGetComponent<SpaceshipHubCompositionRoot>(out _)) continue;
@@ -87,6 +88,20 @@ public class SpaceshipRoomDoor : MonoBehaviour
             }
             catch
             {
+                if (spaceship.isLoaded)
+                {
+                    try
+                    {
+                        if (hubTransferred)
+                        {
+                            SceneManager.MoveGameObjectToScene(hubRoot, spaceship);
+                            hubTransferred = false;
+                        }
+                        playerBody.position = departurePosition;
+                        Physics2D.SyncTransforms();
+                    }
+                    catch (Exception cleanupError) { Debug.LogException(cleanupError, this); }
+                }
                 if (!roomWasLoaded && !hubTransferred && SceneManager.GetSceneByName(room).isLoaded)
                 {
                     try { await UnLoadRoomAsync(room); }

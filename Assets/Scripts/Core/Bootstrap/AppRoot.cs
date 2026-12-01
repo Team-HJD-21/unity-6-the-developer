@@ -29,6 +29,7 @@ namespace TeamHJD.Game.Bootstrap
         private bool _isDisposed;
         private GameObject _pendingRoomReturnHub;
         private string _pendingRoomReturnSceneName;
+        private string _pendingRoomReturnDoorName;
         public bool IsInitialized => !_isDisposed && Services != null;
         private AppScreenPresenter _screenPresenter;
         private SpaceshipTravelService _spaceshipTravel;
@@ -227,7 +228,7 @@ namespace TeamHJD.Game.Bootstrap
         internal Task FadeSpaceshipTravelAsync(Func<Task> move)
             => FadeSceneTravelAsync(move, destroyCancellationToken);
 
-        public void PrepareRoomHubReturn(GameObject hubRoot, string destinationSceneName)
+        public void PrepareRoomHubReturn(GameObject hubRoot, string destinationSceneName, string destinationDoorName)
         {
             ThrowIfUnavailable();
             if (hubRoot == null) throw new ArgumentNullException(nameof(hubRoot));
@@ -236,6 +237,7 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("A room Hub return is already pending.");
             _pendingRoomReturnHub = hubRoot;
             _pendingRoomReturnSceneName = destinationSceneName;
+            _pendingRoomReturnDoorName = destinationDoorName;
         }
 
         public void CancelRoomHubReturn(GameObject hubRoot)
@@ -243,6 +245,7 @@ namespace TeamHJD.Game.Bootstrap
             if (_pendingRoomReturnHub != hubRoot) return;
             _pendingRoomReturnHub = null;
             _pendingRoomReturnSceneName = null;
+            _pendingRoomReturnDoorName = null;
         }
 
         public async Task FadeRoomScreenAsync(Func<Task> move, float totalDuration, CancellationToken cancellation = default)
@@ -641,6 +644,7 @@ namespace TeamHJD.Game.Bootstrap
                 // 직접 Scene 실행의 메뉴 귀환도 기존 Hub 조립을 사용합니다. 진행 Match의 Additive 방문은 제외합니다.
                 string hubScene = GameFlow?.Routes.SpaceshipScene ?? DefaultHubScene;
                 SceneComposition.SpaceshipHubCompositionRoot relocatedHub = null;
+                SceneComposition.SpaceshipHubCompositionRoot returnedHub = null;
                 if (scene.path == hubScene && _currentMatch == null && NetworkMatches?.Descriptor == null)
                 {
                     relocatedHub = scene.GetRootGameObjects()
@@ -659,11 +663,19 @@ namespace TeamHJD.Game.Bootstrap
                             throw new InvalidOperationException(
                                 "The requested room Hub could not be matched to the loaded spaceship Scene.");
                         }
+                        bool destinationDoorExists = scene.GetRootGameObjects()
+                            .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                            .Any(child => child.name == _pendingRoomReturnDoorName);
+                        if (!destinationDoorExists)
+                            throw new InvalidOperationException(
+                                "우주선 목적지 문을 찾을 수 없습니다: " + _pendingRoomReturnDoorName);
                         relocatedHub = requestedHub;
+                        returnedHub = requestedHub;
                         if (relocatedHub.gameObject.scene != scene)
                             SceneManager.MoveGameObjectToScene(relocatedHub.gameObject, scene);
                         _pendingRoomReturnHub = null;
                         _pendingRoomReturnSceneName = null;
+                        _pendingRoomReturnDoorName = null;
                     }
                     else if (relocatedHub == null)
                     {
@@ -684,13 +696,13 @@ namespace TeamHJD.Game.Bootstrap
                         if (behaviour is TeamHJD.Game.Presentation.Scene.IUiDisplaySettingsConsumer displayConsumer)
                             displayConsumer.BindUiDisplaySettings(DisplaySettings);
                         if (behaviour is ISceneCompositionRoot compositionRoot && behaviour.isActiveAndEnabled &&
-                            !ReferenceEquals(behaviour, relocatedHub))
+                            !ReferenceEquals(behaviour, returnedHub))
                             compositionRoots.Add(compositionRoot);
                     }
                 }
                 context = this;
 
-                if (relocatedHub != null && relocatedHub.gameObject.scene == scene)
+                if (returnedHub != null && returnedHub.gameObject.scene == scene)
                     _composedSceneHandles.Add(scene.handle);
                 if (compositionRoots.Count == 0)
                     return true;
