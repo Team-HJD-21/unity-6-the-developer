@@ -106,6 +106,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (_player != player || _match != Source.BoundMatchId)
         {
             StopTerritoryFeedback();
+            ResetFieldTurretWarnings();
             CloseImmediate(); if (_attack != null) _attack.AttackPerformed -= OnAttack;
             _player = player; _match = Source.BoundMatchId; _control = player != null ? player.GetComponent<PlayerControlState>() : null;
             _attack = player != null ? player.GetComponent<PlayerAttack>() : null; if (_attack != null) _attack.AttackPerformed += OnAttack;
@@ -331,6 +332,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private void OnDisable()
     {
         StopTerritoryFeedback();
+        ResetFieldTurretWarnings();
         CloseImmediate(); if (View != null) View.gameObject.SetActive(false);
     }
     private void OnEnable() { if (View != null) View.gameObject.SetActive(true); }

@@ -33,6 +33,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         if (!Overview && !Field && Owner != null) Owner.RenderVisuals();
         if (Field)
         {
+            Owner?.RenderFieldTurretWarnings();
             RefreshHoverRangeSprite();
             UpdateHoverRanges();
             SetVerticesDirty();

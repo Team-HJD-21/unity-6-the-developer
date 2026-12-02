@@ -46,6 +46,7 @@ public sealed partial class TacticalCommandController
         _captureProgress.Clear();
         if (_player == null || Source.Turrets == null)
         {
+            ResetFieldTurretWarnings();
             _enemies.Clear();
             _groups.Clear();
             return false;
@@ -56,6 +57,7 @@ public sealed partial class TacticalCommandController
         var frame = Source.Commands?.Presentation.Snapshot;
         if (useMatchFrame && (frame == null || frame.MatchId != Source.BoundMatchId))
         {
+            ResetFieldTurretWarnings();
             _enemies.Clear();
             _groups.Clear();
             _selected = default;
@@ -89,6 +91,7 @@ public sealed partial class TacticalCommandController
         if (regions != null && (!useMatchFrame || (regions.MatchId == _match &&
             regions.GridId == controller.RegionGridId && regions.Revision >= controller.RegionRevision)))
             Regions = regions;
+        SampleFieldTurretWarnings(now);
         _playerVitality.Sample(_player.CurrentHealth, _player.MaxHealth, now);
         if (useMatchFrame && controller.IsControlUnitAvailable)
             _cuVitality.Sample(controller.ControlUnitHealth, controller.ControlUnitMaxHealth, now);
