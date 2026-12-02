@@ -14,6 +14,10 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     private PlayerBarrierSkill _barrier;
     private PlayerBeaconSkill _beacon;
     private PlayerPortalSkill _portal;
+    private PlayerPrecisionShotSkill _precision;
+    public bool IsPrecisionAiming => _precision != null && _precision.IsAiming;
+    public int PrecisionRounds => IsPrecisionAiming ? _precision.RoundsRemaining : 0;
+    internal Sprite PrecisionIcon => _precision != null ? _precision.Icon : null;
     public bool PortalConsumesR { get; private set; }
     private Func<bool> _canPrepare;
     private Func<bool> _canUse;
@@ -27,6 +31,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     {
         PlayerSkillId.Bomb or PlayerSkillId.PlayerTurret => "피해량",
         PlayerSkillId.DualWield => "양손 피해 배율",
+        PlayerSkillId.PrecisionShot => "마지막 발 추가 피해",
         PlayerSkillId.EnergyBarrier => "최대 연결 거리",
         PlayerSkillId.LureBeacon => "유인 범위",
         PlayerSkillId.Portal => "설치 범위",
@@ -40,6 +45,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         PlayerSkillId.LureBeacon => _beacon != null ? _beacon.EffectRadius : 0,
         PlayerSkillId.Portal => _portal != null ? _portal.PlacementRadius : 0,
         PlayerSkillId.DualWield => 100f * (Research?.Multiplier(id) ?? 1),
+        PlayerSkillId.PrecisionShot => _precision != null ? 100f * _precision.FinisherBonus : 0,
         _ => 0
     };
     public float UpgradeHealthValue(PlayerSkillId id) => id switch
@@ -79,7 +85,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public bool IsSelectionOpen => _hud != null && _hud.IsOpen;
     public bool CanPrepare => isActiveAndEnabled && (_control == null || _control.CanPrepare) && (_control != null && _control.HasMatchBinding || _canPrepare == null || _canPrepare());
     public bool CanUse => isActiveAndEnabled && !IsSelectionOpen && (_control == null || _control.CanAct) && (_control != null && _control.HasMatchBinding || _canUse == null || _canUse());
-    public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
+    public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && !IsPrecisionAiming && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
     public bool IsPlacingTurret => _turret != null && _turret.IsPlacing;
     public bool IsSelectingTurret => _turret != null && _turret.IsSelecting;
     public bool IsPlacingSkill => (_turret != null && _turret.IsPending) || ActivePlacement != null;
@@ -105,6 +111,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         _barrier = GetComponent<PlayerBarrierSkill>();
         _beacon = GetComponent<PlayerBeaconSkill>();
         _portal = GetComponent<PlayerPortalSkill>();
+        _precision = GetComponent<PlayerPrecisionShotSkill>();
     }
 
     /// <summary>씬에 미리 배치한 HUD를 연결합니다. 로컬 플레이어 선택은 씬 바인더가 담당합니다.</summary>
@@ -214,7 +221,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     }
     public bool TryUse(PlayerSkillId id)
     {
-        if (!CanUse || !Loadout.Contains(id) || !IsAvailable(id) || !IsCandidate(id)) return false;
+        if (!CanUse || IsPrecisionAiming || !Loadout.Contains(id) || !IsAvailable(id) || !IsCandidate(id)) return false;
         var skill = FindSkill(id);
         if (skill == null || !skill.IsReady) return false;
         CancelPlacements(id);
@@ -258,6 +265,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     {
         ReleaseSessionSubscriptions();
         CancelPlacements();
+        _precision?.Cancel();
         if (_hud != null) _hud.Unbind();
     }
 }

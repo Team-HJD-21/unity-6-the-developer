@@ -12,7 +12,7 @@ public sealed class PlayerHoverFieldFeedback : MonoBehaviour
     [SerializeField] private SpriteRenderer _body;
     [SerializeField] private Sprite _dustSprite;
     [SerializeField] private Sprite[] _groundSprites, _grassSprites, _vegetationSprites;
-    [SerializeField] private SpriteRenderer[] _dustDisplays, _vegetationDisplays;
+    [SerializeField] private SpriteRenderer[] _dustDisplays;
     [SerializeField, Min(.1f)] private float _spacing = .22f;
     [SerializeField, Min(.1f)] private float _swayRadius = 1.9f;
     private PlayerControlState _controls;
@@ -28,7 +28,9 @@ public sealed class PlayerHoverFieldFeedback : MonoBehaviour
     private HashSet<Sprite> _groundSet, _grassSet, _vegetationSet;
     private Puff[] _puffs;
     private Sway[] _sways;
-    private static readonly Dictionary<(Tilemap, Vector3Int), PlayerHoverFieldFeedback> Owners = new();
+    private const int SwayCapacity = 8;
+    private const float SwayDuration = .65f;
+    private static readonly HashSet<(Tilemap, Vector3Int)> ActiveTrees = new();
 
     private sealed class Puff
     {
@@ -40,15 +42,15 @@ public sealed class PlayerHoverFieldFeedback : MonoBehaviour
     {
         public Tilemap Map;
         public Vector3Int Cell;
-        public Color Color;
-        public TileFlags Flags;
-        public Matrix4x4 Matrix;
-        public Vector3 Pivot;
+        public TileBase Tile;
+        public Sprite Sprite;
+        public TreeTileSway Visual;
+        public int Slot;
         public float Age, Angle;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetOwners() => Owners.Clear();
+    private static void ResetActiveTrees() => ActiveTrees.Clear();
 
     private void Awake()
     {
@@ -59,7 +61,7 @@ public sealed class PlayerHoverFieldFeedback : MonoBehaviour
         _vegetationSet = new HashSet<Sprite>(_vegetationSprites ?? System.Array.Empty<Sprite>());
         _puffs = new Puff[_dustDisplays?.Length ?? 0];
         for (int i = 0; i < _puffs.Length; i++) _puffs[i] = new Puff();
-        _sways = new Sway[_vegetationDisplays?.Length ?? 0];
+        _sways = new Sway[SwayCapacity];
         for (int i = 0; i < _sways.Length; i++) _sways[i] = new Sway();
         Clear();
     }
@@ -165,22 +167,18 @@ public sealed class PlayerHoverFieldFeedback : MonoBehaviour
             puff.Age += seconds; puff.Position += puff.Velocity * seconds;
             if (puff.Age >= puff.Life) display.enabled = false; else DrawPuff(i);
         }
-        for (int i = 0; i < _sways.Length; i++)
+        foreach (var sway in _sways)
         {
-            var sway = _sways[i];
-            if (sway.Map == null) { Release(i); continue; }
+            if (sway.Visual == null) continue;
             sway.Age += seconds;
-            if (sway.Age >= .65f || _vegetationDisplays[i] == null || sway.Map.GetSprite(sway.Cell) != _vegetationDisplays[i].sprite) { Release(i); continue; }
-            float t = sway.Age / .65f;
-            float angle = sway.Angle * Mathf.Sin(t * Mathf.PI * 2) * (1 - t);
-            Matrix4x4 pose = sway.Map.transform.localToWorldMatrix * sway.Matrix *
-                Matrix4x4.Translate(sway.Pivot) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, angle)) * Matrix4x4.Translate(-sway.Pivot);
-            var display = _vegetationDisplays[i];
-            display.transform.SetPositionAndRotation(pose.GetColumn(3), pose.rotation);
-            var parent = display.transform.parent;
-            Vector3 inherited = parent != null ? parent.lossyScale : Vector3.one;
-            Vector3 scale = pose.lossyScale;
-            display.transform.localScale = new Vector3(scale.x / inherited.x, scale.y / inherited.y, scale.z / inherited.z);
+            if (sway.Age >= SwayDuration || sway.Map == null || !sway.Map.isActiveAndEnabled ||
+                sway.Map.GetTile(sway.Cell) != sway.Tile || sway.Map.GetSprite(sway.Cell) != sway.Sprite)
+            {
+                Release(sway);
+                continue;
+            }
+            float t = sway.Age / SwayDuration;
+            sway.Visual.SetAngle(sway.Slot, sway.Angle * Mathf.Sin(t * Mathf.PI * 2) * (1 - t));
         }
     }
 
@@ -196,49 +194,43 @@ public sealed class PlayerHoverFieldFeedback : MonoBehaviour
             for (int y = min.y; y <= max.y; y++) for (int x = min.x; x <= max.x; x++)
             {
                 var cell = new Vector3Int(x, y, z); var sprite = map.GetSprite(cell);
-                if (sprite == null || !_vegetationSet.Contains(sprite) || Owners.ContainsKey((map, cell))) continue;
+                if (sprite == null || !_vegetationSet.Contains(sprite) || ActiveTrees.Contains((map, cell))) continue;
                 Vector3 center = map.GetCellCenterWorld(cell);
                 if (((Vector2)(center - feet)).sqrMagnitude > _swayRadius * _swayRadius) continue;
-                int slot = System.Array.FindIndex(_sways, sway => sway.Map == null);
-                if (slot < 0) return;
-                var display = _vegetationDisplays[slot]; if (display == null) continue;
-                var sway = _sways[slot]; sway.Map = map; sway.Cell = cell; sway.Color = map.GetColor(cell); sway.Flags = map.GetTileFlags(cell); sway.Age = 0;
-                sway.Matrix = Matrix4x4.Translate(map.CellToLocalInterpolated((Vector3)cell + map.tileAnchor)) * map.orientationMatrix * map.GetTransformMatrix(cell);
-                sway.Pivot = new Vector3(0, sprite.bounds.min.y);
-                sway.Angle = (Mathf.Abs(travel.x) > .01f ? -Mathf.Sign(travel.x) : (center.x >= feet.x ? -1 : 1)) * 4;
-                display.sprite = sprite; display.color = sway.Color * map.color; display.sharedMaterial = renderer.sharedMaterial;
-                SetSorting(display, renderer.sortingLayerID, renderer.sortingOrder); display.spriteSortPoint = SpriteSortPoint.Pivot;
-                Owners[(map, cell)] = this;
-                map.SetTileFlags(cell, sway.Flags & ~TileFlags.LockColor);
-                var hidden = sway.Color; hidden.a = 0; map.SetColor(cell, hidden);
-                display.enabled = true;
-                TreeLeafBurstFx.Emit(this, display, map.transform.localToWorldMatrix * sway.Matrix);
+                var sway = System.Array.Find(_sways, item => item.Visual == null);
+                if (sway == null) return;
+                Matrix4x4 pose = map.transform.localToWorldMatrix * Matrix4x4.Translate(map.GetCellCenterLocal(cell)) *
+                    map.orientationMatrix * map.GetTransformMatrix(cell);
+                if (!TreeTileSway.TryStart(renderer, sprite, pose, out var visual, out int slot)) continue;
+                sway.Map = map;
+                sway.Cell = cell;
+                sway.Tile = map.GetTile(cell);
+                sway.Sprite = sprite;
+                sway.Visual = visual;
+                sway.Slot = slot;
+                sway.Age = 0f;
+                sway.Angle = (Mathf.Abs(travel.x) > .01f ? -Mathf.Sign(travel.x) : (center.x >= feet.x ? -1 : 1)) * 4f;
+                ActiveTrees.Add((map, cell));
+                TreeLeafBurstFx.Emit(this, sprite, pose, renderer.sortingLayerID, renderer.sortingOrder, map.GetColor(cell) * map.color);
             }
         }
-        AdvanceEffects(0);
     }
 
-    private void Release(int index)
+    private static void Release(Sway sway)
     {
-        var sway = _sways[index];
-        if (!ReferenceEquals(sway.Map, null) && Owners.TryGetValue((sway.Map, sway.Cell), out var owner) && owner == this)
-        {
-            if (sway.Map != null && _vegetationDisplays[index] != null && sway.Map.GetSprite(sway.Cell) == _vegetationDisplays[index].sprite)
-            {
-                var hidden = sway.Color; hidden.a = 0;
-                if (sway.Map.GetColor(sway.Cell) == hidden) sway.Map.SetColor(sway.Cell, sway.Color);
-                if (sway.Map.GetTileFlags(sway.Cell) == (sway.Flags & ~TileFlags.LockColor)) sway.Map.SetTileFlags(sway.Cell, sway.Flags);
-            }
-            Owners.Remove((sway.Map, sway.Cell));
-        }
+        if (sway.Visual == null) return;
+        sway.Visual.Stop(sway.Slot);
+        ActiveTrees.Remove((sway.Map, sway.Cell));
+        sway.Visual = null;
         sway.Map = null;
-        if (_vegetationDisplays[index] != null) _vegetationDisplays[index].enabled = false;
+        sway.Tile = null;
+        sway.Sprite = null;
     }
 
     private void Clear()
     {
         GetComponent<TreeLeafBurstFx>()?.Clear();
-        if (_sways != null) for (int i = 0; i < _sways.Length; i++) Release(i);
+        if (_sways != null) foreach (var sway in _sways) Release(sway);
         if (_dustDisplays != null) foreach (var display in _dustDisplays) if (display != null) display.enabled = false;
         _hasPrevious = false; _distance = 0; _scanRemaining = 0;
     }

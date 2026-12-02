@@ -137,7 +137,6 @@ public sealed class PlayerWeaponRig : MonoBehaviour
     private PlayerSkillController _skills;
     private PlayerControlState _controls;
     private PlayerSpriteMotion _motion;
-    private PlayerTurretRepair _repair;
     private Transform _activeGun;
     private Transform _activeMuzzle;
     private PlayerMuzzleFlash _activeFlash;
@@ -175,7 +174,6 @@ public sealed class PlayerWeaponRig : MonoBehaviour
         _skills = _playerRoot.GetComponent<PlayerSkillController>();
         _controls = _playerRoot.GetComponent<PlayerControlState>();
         _motion = _playerRoot.GetComponent<PlayerSpriteMotion>();
-        _repair = _playerRoot.GetComponent<PlayerTurretRepair>();
         if (transform.parent != _playerRoot) transform.SetParent(_playerRoot, false);
         transform.localPosition = _mountLocalPosition;
         transform.localRotation = Quaternion.identity;
@@ -188,7 +186,6 @@ public sealed class PlayerWeaponRig : MonoBehaviour
     public void RefreshPose(Vector2 direction)
     {
         if (!_initialized) return;
-        if (_repair != null && _repair.TryGetFacingDirection(out Vector2 repairDirection)) direction = repairDirection;
         transform.localPosition = _mountLocalPosition;
         bool bodyOwnsGunVisual = _bodyIncludesGunSprite || HasSeparatedWeaponVisual;
         bool eightWay = _motion != null && (_showGuns

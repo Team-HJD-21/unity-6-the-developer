@@ -12,6 +12,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 public sealed class PlayerProgressionInstallationRuntimeTests
@@ -82,32 +83,35 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     }
 
     [UnityTest]
-    public IEnumerator RestoredAndMissedLevelsPaySkillAndWeaponBudgetsWithoutRefundingSpentTokens()
+    public IEnumerator RestoredAndMissedLevelsPayClaimedMilestonesWithoutRefundingSpentTokens()
     {
-        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(1));
-        int levelUps = 0; _experience.LevelChanged += (_,_)=>levelUps++;
-        using(var step=ExperienceStep(400))step.Apply();
+        Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
+        int levelUps=0;_experience.LevelChanged+=(_,_)=>levelUps++;
+        using(var step=ExperienceStep(1900))step.Apply();
         yield return null;
-        Assert.That(_experience.Level,Is.EqualTo(5));Assert.That(levelUps,Is.Zero,"Restoring XP is not a new level-up event.");
-        Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_armory.State.Tokens,Is.EqualTo(5));
+        Assert.That(_experience.Level,Is.EqualTo(20));Assert.That(levelUps,Is.Zero);
+        Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
+        Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
+        Assert.That(_research.Tokens,Is.EqualTo(3));Assert.That(_armory.State.Tokens,Is.EqualTo(3));
         Assert.That(_research.TryUnlock(PlayerSkillId.PlayerTurret),Is.True);Assert.That(_research.TryUpgrade(PlayerSkillId.Bomb),Is.True);
         Assert.That(_armory.State.Upgrade(WeaponType.DefaultGun),Is.True);
-        using(var step=ExperienceStep(400))step.Apply();
+        using(var step=ExperienceStep(1900))step.Apply();
         yield return null;
-        Assert.That(_research.Tokens,Is.EqualTo(3));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
+        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(2));
         _research.enabled=false;_armory.enabled=false;
-        Assert.That(_experience.AddExperience(200),Is.True);
+        Assert.That(_experience.AddExperience(1000),Is.True);
+        Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         _research.enabled=true;_armory.enabled=true;
-        Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_armory.State.Tokens,Is.EqualTo(6));
+        Assert.That(_research.Tokens,Is.EqualTo(2));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
         _research.enabled=false;_armory.enabled=false;_research.enabled=true;_armory.enabled=true;
-        Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_armory.State.Tokens,Is.EqualTo(6));
+        Assert.That(_research.Tokens,Is.EqualTo(2));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
     }
     [UnityTest]
     public IEnumerator FailedExperienceRestoreDoesNotPayTheIntermediateLevel()
     {
         using(var step=ExperienceStep(800)){step.Apply();step.Rollback();}
         yield return null;
-        Assert.That(_experience.Level,Is.EqualTo(1));Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(1));
+        Assert.That(_experience.Level,Is.EqualTo(1));Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
     }
     [UnityTest]
     public IEnumerator LegacySkillSaveAddsInitialTokenOnceAndRejectsInvalidOldAccounting()
@@ -118,9 +122,67 @@ public sealed class PlayerProgressionInstallationRuntimeTests
             step.Apply();Assert.That(_research.Tokens,Is.EqualTo(1));step.Rollback();
         }
         yield return null;
-        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
-        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(5));
+        Assert.That(_research.Tokens,Is.Zero);Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
+        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(7));
     }
+
+    [UnityTest]
+    public IEnumerator BombCheckpointRestoresFiveSecondRechargeAtThirtySeconds()
+    {
+        var legacyActor = new GameObject("Legacy bomb checkpoint writer");
+        SceneManager.MoveGameObjectToScene(legacyActor, _scene);
+        legacyActor.SetActive(false);
+        legacyActor.AddComponent<PlayerActorIdentity>().Bind(new PlayerId("installation-player"), 0);
+        var legacyBomb = legacyActor.AddComponent<PlayerBomb>();
+        using (var settings = new SerializedObject(legacyBomb))
+        {
+            settings.FindProperty("bombRechargeTime").floatValue = 5f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        var chargeProperty = typeof(PlayerBomb).GetProperty("Charges", Private);
+        var legacyCharges = (PlayerSkillCharges)chargeProperty.GetValue(legacyBomb);
+        Assert.That(legacyCharges.CaptureState().RechargeSeconds, Is.EqualTo(5f));
+        var legacyWriter = (ICheckpointParticipant)legacyBomb;
+        var full = legacyWriter.Capture(_context, _codec);
+        Assert.That(legacyCharges.TryConsume() && legacyCharges.TryConsume(), Is.True);
+        legacyCharges.Tick(3f);
+        typeof(PlayerBomb).GetField("_remainingCooldown", Private).SetValue(legacyBomb, .4f);
+        var legacy = legacyWriter.Capture(_context, _codec);
+        Assert.That(legacy.Version, Is.EqualTo(1));
+
+        var bomb = _player.GetComponent<PlayerBomb>();
+        var charges = (PlayerSkillCharges)chargeProperty.GetValue(bomb);
+        var writer = (ICheckpointParticipant)bomb;
+        Assert.That(charges.CaptureState().RechargeSeconds, Is.EqualTo(30f));
+        Assert.That(charges.TryConsume(), Is.True);
+        charges.Tick(9f);
+        var before = writer.Capture(_context, _codec);
+        CheckpointSection migrated;
+        using (var step = writer.PrepareRestore(RestoreContext(legacy), legacy, _codec))
+        {
+            Assert.That(writer.Capture(_context, _codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+            step.Apply();
+            Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount - 2));
+            Assert.That(charges.Remaining, Is.EqualTo(12f).Within(.001f));
+            Assert.That(bomb.RemainingCooldown, Is.EqualTo(.4f));
+            migrated = writer.Capture(_context, _codec);
+            charges.Tick(charges.Remaining);
+            Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount - 1));
+            Assert.That(charges.Remaining, Is.EqualTo(30f).Within(.001f));
+            step.Rollback();
+            Assert.That(writer.Capture(_context, _codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+        }
+
+        using (var step = writer.PrepareRestore(RestoreContext(full), full, _codec)) step.Apply();
+        Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount));
+        Assert.That(charges.Remaining, Is.Zero);
+        using (var step = writer.PrepareRestore(RestoreContext(migrated), migrated, _codec)) step.Apply();
+        Assert.That(charges.Remaining, Is.EqualTo(12f).Within(.001f));
+        yield break;
+    }
+
     [UnityTest]
     public IEnumerator TimedInstallationsStartAtTwentySecondsAndUpgradeToTwentySix()
     {
@@ -129,7 +191,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         foreach(var skill in new MonoBehaviour[]{barrier,beacon})
         {var data=new SerializedObject(skill);data.FindProperty("_duration").floatValue=8;data.ApplyModifiedPropertiesWithoutUndo();}
         Assert.That(barrier.EffectDuration,Is.EqualTo(20));Assert.That(beacon.EffectDuration,Is.EqualTo(20));
-        Assert.That(_experience.AddExperience(800),Is.True);
+        PlayerSkillResearchTestHub.GrantTokens(_research,9);
         foreach(var id in new[]{PlayerSkillId.PlayerTurret,PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})Assert.That(_research.TryUnlock(id),Is.True);
         foreach(var id in new[]{PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})
         {Assert.That(_research.TryUpgrade(id),Is.True);Assert.That(_research.TryUpgrade(id),Is.True);}
@@ -156,6 +218,67 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         yield break;
     }
     [UnityTest]
+    public IEnumerator RepairDisplaysTheSharedCardAtHoverSizeAboveTheTurretUntilItExpires()
+    {
+        var turret = Spawn("PlayerTurret", Vector3.left * 3);
+        var health = turret.GetComponent<PlayerTurretHealth>(); health.TakeDamage(50);
+        var point = (Vector2)turret.GetComponent<SpriteRenderer>().bounds.center;
+        _hud.Refresh(_camera, point, false);
+        var view = _hud.View;
+        var fill = (Image)typeof(PlayerInstallationHealthView).GetField("_fill", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+        var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+        var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+        var track = fill.transform.parent.GetComponent<Image>();
+        var background = panel.GetComponent<Image>();
+        Assert.That(view.IsVisible, Is.True);
+        Color hoverColor = fill.color;
+        Color hoverTrackColor = track.color;
+        Vector2 hoverSize = track.rectTransform.sizeDelta;
+        Vector2 hoverPosition = panel.anchoredPosition;
+        Vector3 hoverScale = panel.localScale;
+        Vector2 offTarget = new(-1000, -1000);
+        _hud.ShowRepairTarget(turret.transform);
+        _hud.Refresh(_camera, offTarget, false);
+        Assert.That(view.IsVisible, Is.True);
+        Assert.That(view.HealthRatio, Is.EqualTo(.5f));
+        Assert.That(view.HealthText, Is.EqualTo("50 / 100"));
+        Assert.That(fill.color, Is.EqualTo(hoverColor));
+        Assert.That(track.color, Is.EqualTo(hoverTrackColor));
+        Assert.That(track.rectTransform.sizeDelta, Is.EqualTo(hoverSize));
+        Assert.That(numbers.isActiveAndEnabled && background.isActiveAndEnabled, Is.True);
+        Assert.That(panel.localScale, Is.EqualTo(hoverScale));
+        Canvas.ForceUpdateCanvases();
+        Vector2 panelBottom = RectTransformUtility.WorldToScreenPoint(null,
+            panel.TransformPoint(new Vector3(panel.rect.center.x, panel.rect.yMin)));
+        Bounds turretBounds = turret.GetComponent<SpriteRenderer>().bounds;
+        Vector2 turretTop = _camera.WorldToScreenPoint(new Vector3(
+            turretBounds.center.x, turretBounds.max.y, turretBounds.center.z));
+        Assert.That(panelBottom.x, Is.EqualTo(turretTop.x).Within(1f));
+        Assert.That(panelBottom.y, Is.GreaterThan(turretTop.y));
+        Vector2 repairPosition = panel.anchoredPosition;
+        var head = turret.transform.Find("Head");
+        if (head != null) head.localRotation = Quaternion.Euler(0, 0, 135);
+        _hud.Refresh(_camera, offTarget, false);
+        Assert.That(panel.anchoredPosition, Is.EqualTo(repairPosition), "Rotating the barrel must not shift the repair card.");
+        health.Repair(25, 1);
+        _hud.Refresh(_camera, offTarget, false);
+        Assert.That(view.HealthRatio, Is.EqualTo(.75f));
+        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_hud, 0d);
+        _hud.Refresh(_camera, offTarget, false);
+        Assert.That(view.IsVisible, Is.False);
+        _hud.Refresh(_camera, point, false);
+        Assert.That(view.IsVisible, Is.True);
+        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        Assert.That(panel.localScale, Is.EqualTo(hoverScale));
+        Assert.That(panel.anchoredPosition, Is.EqualTo(hoverPosition));
+        _hud.ShowRepairTarget(turret.transform);
+        using (_locks.Acquire("Test repair menu"))
+        { _hud.Refresh(_camera, point, false); Assert.That(view.IsVisible, Is.False); }
+        yield break;
+    }
+
+    [UnityTest]
     public IEnumerator TurretHoverRefreshesAfterRepairAndLocalHudCleansUpOnDisable()
     {
         var turret=Spawn("PlayerTurret",Vector3.left*3);var health=turret.GetComponent<PlayerTurretHealth>();health.TakeDamage(50);
@@ -177,4 +300,5 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         _hud.Refresh(_camera,start,false);Assert.That(_hud.View.IsVisible,Is.False);
         Object.Destroy(barrier);yield return null;yield return SceneManager.UnloadSceneAsync(other);
     }
+
 }

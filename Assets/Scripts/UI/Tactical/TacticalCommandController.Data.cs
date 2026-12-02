@@ -180,7 +180,9 @@ public sealed partial class TacticalCommandController
     {
         if (row == null || IsTransitioning || !Source.CanOperateTurrets) return false;
         bool captured = Regions != null && Regions.TryIsCapturedAt(row.Position, out bool c) && c;
-        return TacticalPresentationRules.CanReach(true,IsOpen,captured,Vector2.Distance(PlayerPosition,Point(row)),Source.InteractionDistance);
+        // 점령 없이 직접 실행하는 씬에서는 지도에서도 포탑까지의 실제 거리를 사용합니다.
+        bool requiresCapturedRegion = IsOpen && (Source.RequiresCommands || Regions != null);
+        return TacticalPresentationRules.CanReach(true,requiresCapturedRegion,captured,Vector2.Distance(PlayerPosition,Point(row)),Source.InteractionDistance);
     }
     public bool TryControlPosition(out Vector2 point)
     {

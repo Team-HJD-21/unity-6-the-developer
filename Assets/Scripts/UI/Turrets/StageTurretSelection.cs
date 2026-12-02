@@ -48,6 +48,9 @@ internal sealed class StageTurretSelection
             return;
 
         FieldTurretBase clickedTurret = FindClickedTurret();
+        // 스패너를 든 경우 터렛 클릭은 선택 UI 대신 기본 타격 수리로 전달합니다.
+        if (clickedTurret != null && _getPlayer()?.GetComponent<PlayerWeaponSelection>()?.CurrentWeapon == WeaponType.Spanner)
+            return;
         // 이미 선택한 포탑이나 먼 포탑도 선택 클릭이므로 공격으로 넘기지 않습니다.
         if (clickedTurret != null && !GameInput.TryConsumePrimaryPointerPress()) return;
         if (_selected == clickedTurret) return;

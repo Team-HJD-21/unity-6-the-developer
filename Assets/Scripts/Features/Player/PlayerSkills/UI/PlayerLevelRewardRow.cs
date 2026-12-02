@@ -22,7 +22,10 @@ public sealed class PlayerLevelRewardRow : MonoBehaviour
     {
         _stats = stats; _level = level;
         _levelText.text = $"Lv. {level:00}";
-        _rewardText.text = $"스탯 포인트 +{(stats != null ? stats.PointsPerLevelReward : 1)}";
+        _rewardText.text = PlayerLevelTokenRewards.Describe(level, stats != null ? stats.PointsPerLevelReward : 1);
+        _rewardText.enableAutoSizing = true;
+        _rewardText.fontSizeMin = 10;
+        _rewardText.fontSizeMax = 18;
         bool claimed = stats != null && stats.IsRewardClaimed(level);
         _buttonText.text = claimed ? "수령 완료" : achievedLevel < level ? "미달성" : "보상받기";
         _claimButton.interactable = stats != null && stats.CanClaimReward(level);
@@ -30,6 +33,10 @@ public sealed class PlayerLevelRewardRow : MonoBehaviour
     private void Claim()
     {
         GameInput.TryConsumePrimaryPointerPress();
-        if (_stats != null) _stats.TryClaimReward(_level);
+        if (_stats != null)
+        {
+            _stats.TryClaimReward(_level);
+            GetComponentInParent<PlayerLevelRewardsView>()?.Refresh();
+        }
     }
 }

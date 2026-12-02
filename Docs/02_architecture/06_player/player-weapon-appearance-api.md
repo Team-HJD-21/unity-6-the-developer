@@ -2,7 +2,7 @@
 
 ## 2026-11-12 Space Man 몸체와 자유 조준
 
-2026-11-15 스패너 공격은 손잡이를 중심으로 준비·타격·마무리·복귀 동작을 표시하며, 검기와 공격 적중 파티클을 생성하지 않는다. R 유지 수리는 기존 접촉 회전과 수리 불꽃을 유지한다. 자세한 모션과 유지되는 판정은 [무기 API](player-weapon-api.md)에 기록한다.
+2026-11-16 스패너 공격은 손잡이를 중심으로 준비·타격·마무리·복귀 동작을 표시한다. R 유지 수리·복구와 안내는 제거하고 기본 타격이 터렛 수리·복구에 성공했을 때만 기존 수리 불꽃을 표시한다. 타격 범위에 터렛이 있으면 준비부터 복귀까지 스패너 전용 SortingGroup을 본체·독립 포신보다 앞에 두고, 불꽃은 스패너보다 한 단계 앞에 둔다. 플레이어 몸체의 정렬은 유지한다. 자세한 모션과 판정은 [무기 API](player-weapon-api.md#포탑-수리)에 기록한다.
 
 현재 `Player.prefab`은 `PlayerSpriteMotion._useSpaceManBody`와 `PlayerWeaponVisual._continuousAim`을 켠다. 아래의 Canonical 8방향 연결 설명은 두 옵션을 모두 끈 기존 표시 방식에 해당한다.
 
@@ -16,7 +16,7 @@
 - 그림자는 기존 `PlayerGroundShadow`를 사용하며 좌우 공통 발밑 (로컬 X 0, Y 0.10625)에 둔다. `PlayerSpriteMotion.SpaceMan`이 Animator 평가 후 이전 자세의 그림자 위치·스케일 키를 덮어쓴다. 그림자 자식의 기존 오프셋은 보존하며, 타원은 1.4×0.5 배율로 몸체 뒤에 표시한다.
 - `Player.prefab`의 충돌·피격 구성은 Left/Right 두 방향만 둔다. 두 발밑 캡슐은 중심 (로컬 X 0, Y 0.10625)과 크기 1.25×0.5가 같아 방향 전환으로 이동 충돌 범위가 옆으로 뛰지 않는다. 피격 Trigger와 기존 비 Trigger 본체는 옆모습 5프레임의 연결된 몸체 외곽을 합친 고정 Polygon을 사용하며, 피벗 이동량만큼 좌우 Offset을 보정한다. 떨어진 추진 불꽃과 별도 무기는 이 외곽에서 제외한다. `PlayerDirectionalColliders`가 발밑·피격·비 Trigger 본체를 함께 전환하며 Layer·Trigger·Rigidbody 설정과 암살자 감지 범위는 보존한다. 상하·대각선 Collider 자식은 현재 프리팹에서 제거한다. 다른 프리팹의 기존 8방향 구성은 계속 지원한다. `GroundPosition`을 사용하는 설치물 정렬도 같은 발밑 중심을 받는다.
 - 자유 조준에서 사용하지 않는 일곱 방향 Gun·Muzzle·Flash 자식은 현재 Player 프리팹에서 제거한다. 기존 Right Gun의 총구·섬광 하나를 자유 조준용으로 유지한다. 모션 시간·스패너 행동에 사용하는 Animator와 MotionSet, 스크립트에서 참조하는 표시 컴포넌트는 유지한다.
-- 스패너 공격과 R 유지 수리에는 기존 행동 진행률에 맞춘 무기 회전을 적용한다. 우주선에서도 `CanMove`가 허용되면 몸체는 마우스의 좌우를 따른다. `PlayerControlState.IsInSpaceship`이 시작 허브 바인딩 또는 `PlayerMatchPresence.Location == Spaceship`을 확인하며, 우주선에서는 별도 무기·전경 손을 숨기고 외형의 총구 좌표를 제공하지 않는다. 필드 복귀 시 선택된 무기를 다시 표시한다. 필드의 입력 잠금이나 스킬 선택 중에는 몸체의 마지막 좌우 방향을 유지하고 무기는 아래쪽 중립 자세를 사용한다.
+- 스패너 공격에는 기존 행동 진행률에 맞춘 무기 회전을 적용한다. 우주선에서도 `CanMove`가 허용되면 몸체는 마우스의 좌우를 따른다. `PlayerControlState.IsInSpaceship`이 시작 허브 바인딩 또는 `PlayerMatchPresence.Location == Spaceship`을 확인하며, 우주선에서는 별도 무기·전경 손을 숨기고 외형의 총구 좌표를 제공하지 않는다. 필드 복귀 시 선택된 무기를 다시 표시한다. 필드의 입력 잠금이나 스킬 선택 중에는 몸체의 마지막 좌우 방향을 유지하고 무기는 아래쪽 중립 자세를 사용한다.
 
 검증(2026-11-13): 최종 프리팹으로 `PlayerContinuousAimTests` EditMode 35개와 `DirectionalColliders_SelectOnePairAndPreserveManualPositions` 1개가 통과했다. Unity Preview Camera로 좌우 각 5프레임의 몸체·발밑 충돌·피격 외곽을 렌더링해 정렬을 확인했다. 정적 검사에서 중복 fileID, 누락된 내부 참조, 삭제한 자식을 가리키는 외부 참조는 없었다. 별도로 실행한 `PlayerEnemyDetectorTests` 12개는 현행 설정에 없는 이전 레이어명 `Player`·`EmenyBullet`을 사용해 실패했다. 감지 컴포넌트·범위·충돌 설정은 이번 정리에서 보존했으며 해당 테스트의 레이어명 갱신은 포함하지 않았다. 실제 PlayMode의 이동·사격·수리·벽 충돌 조작감 검수는 미실행이다.
 

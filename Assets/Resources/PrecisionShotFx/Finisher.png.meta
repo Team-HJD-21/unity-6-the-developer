@@ -1,0 +1,307 @@
+fileFormatVersion: 2
+guid: a277feb8aa530e84115c838d4db7569b
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+    sRGBTexture: 1
+  isReadable: 0
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  spritePixelsToUnits: 35
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  textureType: 8
+  textureShape: 1
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    textureFormat: -1
+    textureCompression: 0
+    overridden: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Finisher_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 586411b7bcb51f8b0a8966a4d93a1d6f
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_01
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f0646f6acfd2169599c62bd31e945c94
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_02
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8ab52cfd8c79ec7b8f3b9db6695cc6ea
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_03
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 166
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f47ffb7fb266eeebba2ddb6509d074aa
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_04
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c18e8f069e4666dd5151ddf30f345045
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_05
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2b27873bc8856182ba36158c9e99e4c0
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_06
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b5264e49ee9426e79d82016579973919
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_07
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 83
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2fc85ca06bce007c4475c43c0a4a47a8
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_08
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9f7d6f134dfc48f89b987eb58b727506
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_09
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1cfafa187f015b22718797e4495ba34f
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_10
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 26dad01f2604bc61dba2edad64539bbc
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Finisher_11
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 0
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0.6851851851851852, y: 0.49397590361445787}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 523b027fdcbcaba5561eb2411a2d7247
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    nameFileIdTable:
+      Finisher_00: 21300000
+      Finisher_01: 21300002
+      Finisher_02: 21300004
+      Finisher_03: 21300006
+      Finisher_04: 21300008
+      Finisher_05: 21300010
+      Finisher_06: 21300012
+      Finisher_07: 21300014
+      Finisher_08: 21300016
+      Finisher_09: 21300018
+      Finisher_10: 21300020
+      Finisher_11: 21300022
