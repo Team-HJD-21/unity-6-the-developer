@@ -22,12 +22,13 @@ public sealed class CombatSkillPicker : MonoBehaviour
     public TMP_Text QNeedleLabel, ENeedleLabel;
     public CombatSkillWedge[] Wedges;
     public bool IsOpen => _open || _reveal.Value > .001f;
+    public bool AcceptsSelectionInput => _open;
     public bool IsDragging => _drag;
     public int Destination { get; private set; } = -1;
     public float Reveal => _reveal.Value;
     public PlayerSkillHud Hud { get; private set; }
     private readonly CombatHudTransition _reveal = new(), _tooltip = new();
-    private bool _open, _drag, _success, _rearm;
+    private bool _open, _openedDirectly, _drag, _success, _rearm;
     private float _leaveAt, _successAt;
     private PlayerSkillId _dragSkill;
     private CombatSkillWedge _hover;
@@ -51,7 +52,7 @@ public sealed class CombatSkillPicker : MonoBehaviour
     }
     public void Close()
     {
-        _open = _drag = _success = false; _hover = null; _rearm = true;
+        _open = _openedDirectly = _drag = _success = false; _hover = null; _rearm = true;
         Destination = -1; _reveal.Set(0, Style.SlideSeconds); _tooltip.Set(0, Style.HoverSeconds);
         DropBand.SetActive(false); DiskGroup.alpha = 0; DiskGroup.blocksRaycasts = false;
         DropHint.enabled = false; HoverUnderline.enabled = false;
@@ -68,7 +69,9 @@ public sealed class CombatSkillPicker : MonoBehaviour
         _drag = true; _success = false; _dragSkill = skill; _hover = null;
         foreach (var wedge in Wedges) wedge.ResetMotion();
         DiskArt.Show(skill); DiskBase.color = Color.white; DiskGroup.alpha = 1;
-        _tooltip.Snap(1); DropBand.SetActive(true);
+        _tooltip.Snap(0);
+        TooltipGroup.alpha = 0;
+        DropBand.SetActive(true);
         GameInput.ReservePrimaryPointerForPlacement();
         Drag(screen); return true;
     }
@@ -89,6 +92,8 @@ public sealed class CombatSkillPicker : MonoBehaviour
         DropHint.enabled = false; HoverUnderline.enabled = false;
         if (committed)
         {
+            _open = _openedDirectly = false;
+            GameInput.ConsumeSkillSlotPresses();
             _success = true; _successAt = Time.unscaledTime;
             DestinationBadge.SetActive(false); CancelBadge.SetActive(false);
         }
@@ -119,8 +124,16 @@ public sealed class CombatSkillPicker : MonoBehaviour
         if (Hud.Owner.IsSelectingTurret) _rearm = true;
         if (!near) _rearm = false;
         if (!_open && !IsOpen && !_rearm && near && Hud.Owner.CanPrepare && !Hud.Owner.IsSelectingTurret) Hud.Open();
-        if (IsOpen && UIEscapeInput.TryConsume()) { Close(); return; }
-        if (IsOpen && !Hud.Owner.CanPrepare) Close();
+        if (_openedDirectly) GameInput.ReservePrimaryPointerForPlacement();
+        if (_open && (UIEscapeInput.TryConsume() ||
+            (_openedDirectly && !_drag && GameInput.SecondaryPointerWasPressedThisFrame)))
+        {
+            GameInput.ConsumeSkillSlotPresses();
+            Close();
+            return;
+        }
+        if (_open && !Hud.Owner.CanPrepare) Close();
+        HandleDirectSelection();
         if (_drag)
         {
             GameInput.ReservePrimaryPointerForPlacement();
@@ -129,7 +142,6 @@ public sealed class CombatSkillPicker : MonoBehaviour
         }
         if (_success)
         {
-            GameInput.ReservePrimaryPointerForPlacement();
             float t = Mathf.Clamp01((Time.unscaledTime - _successAt) / Style.EquipSeconds);
             DiskBase.color = Color.Lerp(Color.white, new Color(1.6f, 1.6f, 1.45f), Mathf.Sin(t * Mathf.PI));
             DiskGroup.alpha = 1 - CombatHudMotion.Sigmoid(t);
@@ -138,35 +150,64 @@ public sealed class CombatSkillPicker : MonoBehaviour
         if (_open && !_drag && !_success)
         {
             if (overPicker || _hover != null) _leaveAt = Time.unscaledTime;
-            else if (Time.unscaledTime - _leaveAt >= Style.PickerLeaveSeconds) Close();
+            else if (!_openedDirectly && Time.unscaledTime - _leaveAt >= Style.PickerLeaveSeconds) Close();
         }
         float v = _reveal.Tick(Time.unscaledDeltaTime);
         PickerRect.anchoredPosition = new Vector2(0, -360 * scale * (1 - v));
         PickerGroup.alpha = v; PickerGroup.blocksRaycasts = _open && !_success;
-        CompactGroup.alpha = 1 - v; CompactGroup.blocksRaycasts = !IsOpen;
+        CompactGroup.alpha = 1 - v; CompactGroup.blocksRaycasts = !_open && v <= .001f;
         CompactRect.anchoredPosition = new Vector2(0, -160 * v);
         UpdateTooltip(); UpdateNeedles();
         foreach (var wedge in Wedges)
             wedge.Refresh(wedge == _hover || (_drag && wedge.Skill == _dragSkill), wedge == _hover && !_drag && !_success);
     }
+
+    private void HandleDirectSelection()
+    {
+        if (_drag || _success) return;
+        if (GameInput.WasPressedThisFrame(GameKey.V))
+        {
+            if (_openedDirectly)
+            {
+                GameInput.ConsumeSkillSlotPresses();
+                Close();
+            }
+            else if (Hud.Owner.CanPrepare && !Hud.Owner.IsSelectingTurret && !Hud.Owner.IsPlacingSkill && !Hud.Owner.IsPrecisionAiming)
+            {
+                Hud.Open();
+                _openedDirectly = _open;
+                if (_openedDirectly)
+                {
+                    GameInput.ConsumeSkillSlotPresses();
+                    GameInput.ReservePrimaryPointerForPlacement();
+                }
+            }
+            return;
+        }
+        if (!_openedDirectly || !_open || !Hud.Owner.CanPrepare) return;
+        bool pressedQ = GameInput.WasPressedThisFrame(GameKey.Q);
+        bool pressedE = GameInput.WasPressedThisFrame(GameKey.E);
+        if (!pressedQ && !pressedE) return;
+        // Picker(-250)가 PlayerInputHandler(-200)보다 먼저 장착 입력을 소비합니다.
+        GameInput.ConsumeSkillSlotPresses();
+        if (_hover != null && Hud.Owner.TryEquip(pressedQ ? 0 : 1, _hover.Skill)) Close();
+    }
+
     private void UpdateTooltip()
     {
-        PlayerSkillId skill = _drag ? _dragSkill : _hover != null ? _hover.Skill : PlayerSkillId.None;
-        bool visible = _open && !_success && skill != PlayerSkillId.None;
+        PlayerSkillId skill = _hover != null ? _hover.Skill : PlayerSkillId.None;
+        bool visible = _open && !_drag && !_success && skill != PlayerSkillId.None;
         _tooltip.Set(visible ? 1 : 0, Style.HoverSeconds);
         TooltipGroup.alpha = _tooltip.Tick(Time.unscaledDeltaTime);
         TooltipGroup.blocksRaycasts = false;
         if (!visible) return;
-        TooltipTitle.text = PlayerSkillDescriptions.Name(skill);
+        string name = PlayerSkillDescriptions.Name(skill);
+        TooltipTitle.text = _openedDirectly && !_drag ? name + " · Q/E 장착" : name;
         TooltipBody.text = skill == PlayerSkillId.PlayerTurret ? "주변 8방향에 설치\n자동 공격 · 가까이서 F 회수" : PlayerSkillDescriptions.Summary(skill);
         float scale = PickerRect.localScale.x;
-        Vector2 size = TooltipRect.rect.size * TooltipRect.localScale.x, pos;
-        if (_drag) pos = DiskRect.anchoredPosition + new Vector2(0, -205 * scale);
-        else
-        {
-            Vector2 point = CombatHudGeometry.Radial(262 * scale, CandidateAngle(skill));
-            pos = new Vector2(point.x - 30 * scale, -CanvasRect.rect.height * .5f + 440 * scale);
-        }
+        Vector2 size = TooltipRect.rect.size * TooltipRect.localScale.x;
+        Vector2 point = CombatHudGeometry.Radial(262 * scale, CandidateAngle(skill));
+        Vector2 pos = new(point.x - 30 * scale, -CanvasRect.rect.height * .5f + 440 * scale);
         Vector2 half = CanvasRect.rect.size * .5f;
         pos.x = Mathf.Clamp(pos.x, -half.x + size.x * .5f + 10, half.x - size.x * .5f - 10);
         pos.y = Mathf.Clamp(pos.y, -half.y + size.y * .5f + 10, half.y - size.y * .5f - 10);
@@ -213,7 +254,7 @@ public sealed class CombatSkillPicker : MonoBehaviour
     }
     private void ResetView()
     {
-        _open = _drag = _success = _rearm = false; _hover = null; Destination = -1;
+        _open = _openedDirectly = _drag = _success = _rearm = false; _hover = null; Destination = -1;
         _reveal.Snap(0); _tooltip.Snap(0);
         if (PickerGroup != null) { PickerGroup.alpha = 0; PickerGroup.blocksRaycasts = false; }
         if (CompactGroup != null) { CompactGroup.alpha = 1; CompactGroup.blocksRaycasts = true; }
@@ -249,7 +290,7 @@ public sealed class CombatSkillPicker : MonoBehaviour
             if (wedge.Name != null) wedge.Name.text = next == PlayerSkillId.None ? "비어 있음" : PlayerSkillDescriptions.Name(next);
         }
     }
-    private void OnApplicationFocus(bool focus) { if (!focus && (_drag || _success)) Close(); }
-    private void OnApplicationPause(bool paused) { if (paused && (_drag || _success)) Close(); }
+    private void OnApplicationFocus(bool focus) { if (!focus && (_openedDirectly || _drag || _success)) Close(); }
+    private void OnApplicationPause(bool paused) { if (paused && (_openedDirectly || _drag || _success)) Close(); }
     private void OnDisable() => ResetView();
 }

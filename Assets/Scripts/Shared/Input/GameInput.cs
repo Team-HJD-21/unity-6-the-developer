@@ -39,7 +39,8 @@ public enum GameKey
     G,
     U,
     Return,
-    Home
+    Home,
+    V
 }
 
 public static class GameInput
@@ -47,12 +48,14 @@ public static class GameInput
     private static readonly List<RaycastResult> UiHits = new();
     private static int _consumedPrimaryFrame = -1;
     private static int _placementFrame = -1;
+    private static int _consumedSkillSlotsFrame = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetPointerState()
+    private static void ResetInputState()
     {
         _consumedPrimaryFrame = -1;
         _placementFrame = -1;
+        _consumedSkillSlotsFrame = -1;
         UiHits.Clear();
     }
 
@@ -136,9 +139,15 @@ public static class GameInput
     public static bool WasPressedThisFrame(GameKey key)
     {
         if (key == GameKey.Escape) return TeamHJD.Game.Presentation.UIEscapeInput.WasPressedThisFrame;
+        if ((key == GameKey.Q || key == GameKey.E) && SkillSlotPressesWereConsumed) return false;
         var control = GetControl(key);
         return control?.wasPressedThisFrame ?? false;
     }
+
+    public static bool SkillSlotPressesWereConsumed => _consumedSkillSlotsFrame == Time.frameCount;
+
+    /// <summary>스킬 장착에 사용한 Q/E를 같은 프레임의 시전 입력에서 제외합니다.</summary>
+    public static void ConsumeSkillSlotPresses() => _consumedSkillSlotsFrame = Time.frameCount;
 
     private static UnityEngine.InputSystem.Controls.KeyControl GetControl(GameKey key)
     {
@@ -160,6 +169,7 @@ public static class GameInput
             GameKey.M => keyboard.mKey,
             GameKey.G => keyboard.gKey,
             GameKey.U => keyboard.uKey,
+            GameKey.V => keyboard.vKey,
             GameKey.Return => keyboard.enterKey,
             GameKey.Home => keyboard.homeKey,
             GameKey.Tab => keyboard.tabKey,

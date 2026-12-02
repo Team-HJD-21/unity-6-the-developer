@@ -82,7 +82,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     internal void NotifyCastPerformed(PlayerSkillId id, Vector3 target) => CastPerformed?.Invoke(id, target);
     internal void NotifyPlacementRejected(string reason)
     { PlacementRejected?.Invoke(string.IsNullOrEmpty(reason) ? "이 위치에 설치할 수 없습니다." : reason); }
-    public bool IsSelectionOpen => _hud != null && _hud.IsOpen;
+    public bool IsSelectionOpen => _hud != null && _hud.AcceptsSelectionInput;
     public bool CanPrepare => isActiveAndEnabled && (_control == null || _control.CanPrepare) && (_control != null && _control.HasMatchBinding || _canPrepare == null || _canPrepare());
     public bool CanUse => isActiveAndEnabled && !IsSelectionOpen && (_control == null || _control.CanAct) && (_control != null && _control.HasMatchBinding || _canUse == null || _canUse());
     public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && !IsPrecisionAiming && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
@@ -256,7 +256,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
             if (!accepted) NotifyPlacementRejected(_portal.InteractionFailure);
         }
         else if (_input.WasRecoverPressed && CanRecover) TryRecoverNearest();
-        if (!CanUse) return;
+        if (!CanUse || GameInput.SkillSlotPressesWereConsumed) return;
         if (_input.WasSkillQPressed) TryUseSlot(0);
         if (_input.WasBombPressed) TryUseSlot(1);
     }
