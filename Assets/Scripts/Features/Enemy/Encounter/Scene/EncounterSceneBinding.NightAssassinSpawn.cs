@@ -128,22 +128,12 @@ public sealed partial class EncounterSceneBinding
             }
             else if (nowSeconds >= _assassinSpawnCooldownEndsAtSeconds)
             {
-                if (!_assassinSpawnWarningSent)
-                {
-                    _assassinSpawnWarningSent = true;
-                    executor.BroadcastAssassinSpawnWarning();
-                }
-
-                if (nowSeconds >= _assassinSpawnAtSeconds)
-                {
-                    ClearPendingAssassinSpawn();
-                    RequestAssassinSpawn(executor, regionSnapshot, triggeringPlayerLocation.Position);
-                }
+                UpdatePendingAssassinSpawn(executor, regionSnapshot, triggeringPlayerLocation.Position, nowSeconds);
             }
         }
         else if (!hasLivingAssassins)
         {
-            ScheduleAssassinSpawnOnBoundaryExit(nowSeconds);
+            ScheduleAssassinSpawnOnBoundaryExit();
         }
 
         // 이번 기록은 다음 확인의 비교 기준으로 쓰고, 이전 딕셔너리는 비워서 재사용합니다.
@@ -175,9 +165,8 @@ public sealed partial class EncounterSceneBinding
         }
     }
 
-    /// <summary>밤에 새 미점유 셀로 이동한 플레이어 중 한 명을 골라 스폰 요청 시각을 기록합니다.</summary>
-    /// <param name="nowSeconds">현재 필드 경과 초입니다. 쿨타임이 남아 있으면 종료 시각부터 유예 시간을 더합니다.</param>
-    private void ScheduleAssassinSpawnOnBoundaryExit(double nowSeconds)
+    /// <summary>밤에 새 미점유 셀로 이동한 플레이어 중 기습 예약 대상 한 명을 고릅니다.</summary>
+    private void ScheduleAssassinSpawnOnBoundaryExit()
     {
         foreach (var (playerId, currentLocation) in _currentPlayerLocations)
         {
@@ -196,21 +185,86 @@ public sealed partial class EncounterSceneBinding
 
             _triggeringPlayerId = playerId;
             _triggeringPlayerPresence = currentLocation.Presence;
-            _assassinSpawnAtSeconds = Math.Max(nowSeconds, _assassinSpawnCooldownEndsAtSeconds) + assassinSpawnDelaySeconds;
         }
     }
 
-    /// <summary>거리와 현재 점유 조건을 만족하는 가장 가까운 지점을 골라 암살자 편성 한 세트를 요청합니다.</summary>
-    /// <param name="executor">현재 씬의 스폰 지점 목록과 적 생존 상태를 제공하는 생성기입니다.</param>
-    /// <param name="regionSnapshot">스폰 지점의 점유 제한을 갱신하는 현재 매치의 격자입니다.</param>
-    /// <param name="triggeringPlayerPosition">후보 지점의 최대 거리와 가까운 순서를 판단하는 이탈자의 현재 좌표입니다.</param>
-    private void RequestAssassinSpawn(EnemySpawnExecutor executor, RegionGridSnapshot regionSnapshot, BattlefieldPoint triggeringPlayerPosition)
+    /// <summary>경고 전과 생성 직전에 위치를 검사하고, 생성에 실패하면 대체 위치 한 곳을 시도합니다.</summary>
+    /// <param name="executor">현재 매치의 스폰 지점 목록과 적 생존 정보를 제공합니다.</param>
+    /// <param name="regionSnapshot">현재 매치의 점유 격자입니다.</param>
+    /// <param name="playerPosition">기습을 일으킨 플레이어의 현재 위치입니다.</param>
+    /// <param name="nowSeconds">필드 시계의 경과 초입니다.</param>
+    private void UpdatePendingAssassinSpawn(EnemySpawnExecutor executor, RegionGridSnapshot regionSnapshot,
+        BattlefieldPoint playerPosition, double nowSeconds)
     {
-        string assassinPresetId = SpawnCompositionPlanner.AssassinPresetId;
-        if (_pipeline?.Executor != executor || _squadCatalog == null ||
-            !_squadCatalog.TryGetPreset(assassinPresetId, out var assassinPreset) || assassinPreset.TotalWeight <= 0)
-            return;
+        if (_assassinSpawnWarningSent && nowSeconds < _assassinSpawnAtSeconds) return;
 
+        string assassinPresetId = SpawnCompositionPlanner.AssassinPresetId;
+        if (_pipeline?.Executor != executor || _squadCatalog == null || _spawnSources == null || executor.Catalog == null ||
+            !_squadCatalog.TryGetPreset(assassinPresetId, out var assassinPreset) || assassinPreset.TotalWeight <= 0 ||
+            !executor.Catalog.TryGetDefinition(AssassinEnemyId, out var definition) || definition.Prefab == null)
+        {
+            ClearPendingAssassinSpawn();
+            return;
+        }
+
+        int presetCost = assassinPreset.CalculateCost(executor.Catalog);
+        if (presetCost <= 0 || presetCost > _pipeline.PreviewNextBudget(regionSnapshot))
+        {
+            ClearPendingAssassinSpawn();
+            return;
+        }
+
+        var battlefield = _snapshotProvider?.Invoke();
+        if (battlefield == null || battlefield.MatchId != regionSnapshot.MatchId)
+        {
+            ClearPendingAssassinSpawn();
+            return;
+        }
+
+        var movement = definition.Prefab.GetComponent<EnemyMovement>();
+        var filter = movement != null ? movement.GetNavigationFilter(executor.gameObject.scene)
+            : new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas };
+        var origin = FindAssassinSpawnOrigin(executor, regionSnapshot, battlefield, playerPosition, filter);
+        if (origin == null)
+        {
+            ClearPendingAssassinSpawn();
+            return;
+        }
+
+        if (!_assassinSpawnWarningSent)
+        {
+            _assassinSpawnWarningSent = true;
+            _assassinSpawnAtSeconds = nowSeconds + assassinSpawnDelaySeconds;
+            executor.BroadcastAssassinSpawnWarning();
+        }
+        if (nowSeconds < _assassinSpawnAtSeconds) return;
+
+        ClearPendingAssassinSpawn();
+        Guid cause = Guid.NewGuid();
+        var result = RequestOrigin(assassinPresetId, assassinPreset.TotalWeight, EncounterRequestSource.SituationEvent, origin, cause);
+        // 실행 결과가 불명확하거나 이미 일부가 생성됐으면 편성을 중복 생성하지 않습니다.
+        if (!result.HasSpawned &&
+            (result.Status == EncounterRequestStatus.OriginUnavailable || result.Status == EncounterRequestStatus.SpawnFailed))
+        {
+            var alternateOrigin = FindAssassinSpawnOrigin(executor, regionSnapshot, battlefield, playerPosition, filter, origin);
+            if (alternateOrigin != null)
+                RequestOrigin(assassinPresetId, assassinPreset.TotalWeight, EncounterRequestSource.SituationEvent, alternateOrigin, cause);
+        }
+        _assassinsWereAlive = executor.HasLivingEnemy(_boundMatchId, AssassinEnemyId);
+    }
+
+    /// <summary>거리, 현재 점유, NavMesh를 확인해 가장 가까운 지정 지점을 고르고, 없으면 월드 영역을 찾습니다.</summary>
+    /// <param name="executor">지정 스폰 지점 목록을 제공합니다.</param>
+    /// <param name="regionSnapshot">현재 매치의 점유 격자입니다.</param>
+    /// <param name="battlefield">전장 격자의 플레이어와 터렛 점유를 확인할 스냅샷입니다.</param>
+    /// <param name="playerPosition">스폰 거리의 기준인 플레이어 위치입니다.</param>
+    /// <param name="filter">늑대와 같은 NavMesh 에이전트 및 영역 설정입니다.</param>
+    /// <param name="excludedOrigin">실제 생성이 실패한 위치입니다. 첫 탐색에서는 비어 있습니다.</param>
+    /// <returns>사용 가능한 위치입니다. 후보가 없으면 <see langword="null"/>입니다.</returns>
+    private EncounterSpawnOrigin FindAssassinSpawnOrigin(EnemySpawnExecutor executor, RegionGridSnapshot regionSnapshot,
+        BattlefieldSpatialSnapshot battlefield, BattlefieldPoint playerPosition, NavMeshQueryFilter filter,
+        EncounterSpawnOrigin excludedOrigin = null)
+    {
         var spawnPointRegistry = executor.SpawnPointList;
         // 유예 중 새로 점유된 지점은 후보에서 빠지도록 현재 점유 상태를 반영합니다.
         spawnPointRegistry.ApplyRegionSnapshot(regionSnapshot, _pipeline.CapturedSpawnMargin);
@@ -220,54 +274,53 @@ public sealed partial class EncounterSceneBinding
 
         foreach (var spawnPoint in spawnPointRegistry.GetAvailableSpawnPoints())
         {
+            string pointId = spawnPoint.SpawnPointId;
             var spawnCenter = new BattlefieldPoint(spawnPoint.Position.x, spawnPoint.Position.y);
-            double distanceSquared = DistanceSquared(spawnCenter, triggeringPlayerPosition);
+            if (string.IsNullOrWhiteSpace(pointId) || pointId.Length > 128 || excludedOrigin?.PointId.Value == pointId ||
+                !battlefield.Grid.TryGetCellAt(spawnCenter, out var cell) || cell.PlayerCount > 0 || cell.TurretCount > 0)
+                continue;
+            double distanceSquared = DistanceSquared(spawnCenter, playerPosition);
             if (distanceSquared > maximumDistanceSquared || distanceSquared > nearestDistanceSquared ||
                 (nearestSpawnPoint != null && distanceSquared == nearestDistanceSquared &&
-                    string.CompareOrdinal(spawnPoint.SpawnPointId, nearestSpawnPoint.SpawnPointId) >= 0))
+                    string.CompareOrdinal(pointId, nearestSpawnPoint.SpawnPointId) >= 0))
                 continue;
 
-            if (!HasAssassinSpawnClearance(spawnCenter, spawnPoint.SpawnRadius)) continue;
+            if (!HasAssassinSpawnClearance(spawnCenter, spawnPoint.SpawnRadius) ||
+                !EnemySpawnPlacementPolicy.HasPointPlacement(spawnPoint, battlefield, filter))
+                continue;
             nearestSpawnPoint = spawnPoint;
             nearestDistanceSquared = distanceSquared;
         }
 
-        var origin = nearestSpawnPoint != null
+        return nearestSpawnPoint != null
             ? EncounterSpawnOrigin.AtPoint(new DefinitionId(nearestSpawnPoint.SpawnPointId))
-            : FindAssassinWorldSpawnOrigin(executor, regionSnapshot, triggeringPlayerPosition, maximumDistanceSquared);
-        if (origin == null) return;
-
-        // 실제 배치와 생성은 기존 Encounter 요청 경로의 예산·점유·NavMesh 검사를 따릅니다.
-        RequestOrigin(assassinPresetId, assassinPreset.TotalWeight, EncounterRequestSource.SituationEvent, origin, Guid.NewGuid());
-        _assassinsWereAlive = executor.HasLivingEnemy(_boundMatchId, AssassinEnemyId);
+            : FindAssassinWorldSpawnOrigin(regionSnapshot, battlefield, playerPosition, maximumDistanceSquared, filter,
+                excludedOrigin?.Area);
     }
 
-    /// <summary>제작된 지점이 없으면 가까운 미점유 셀의 NavMesh에서 스폰 영역을 찾습니다.</summary>
-    /// <param name="executor">암살자 프리팹과 해당 씬의 NavMesh 필터를 확인하는 생성기입니다.</param>
+    /// <summary>가까운 미점유 셀의 NavMesh에서 이미 시도한 위치를 제외하고 스폰 영역을 찾습니다.</summary>
     /// <param name="regionSnapshot">후보가 확보 지역에 닿는지 판단할 최신 점유 격자입니다.</param>
+    /// <param name="battlefield">후보 영역에서 플레이어와 터렛 점유를 확인할 전장 스냅샷입니다.</param>
     /// <param name="playerPosition">스폰 영역을 찾는 기준인 이탈자의 전장 좌표입니다.</param>
     /// <param name="maxDistanceSquared">스폰 영역 중심까지 허용하는 최대 거리의 제곱입니다.</param>
+    /// <param name="filter">늑대와 같은 NavMesh 에이전트 및 영역 설정입니다.</param>
+    /// <param name="excludedArea">이미 시도한 월드 스폰 영역입니다. 첫 탐색에서는 비어 있습니다.</param>
     /// <returns>유효한 월드 스폰 영역이 있으면 이를 나타내는 origin, 없으면 <see langword="null"/>입니다.</returns>
-    private EncounterSpawnOrigin FindAssassinWorldSpawnOrigin(EnemySpawnExecutor executor, RegionGridSnapshot regionSnapshot,
-        BattlefieldPoint playerPosition, double maxDistanceSquared)
+    private EncounterSpawnOrigin FindAssassinWorldSpawnOrigin(RegionGridSnapshot regionSnapshot, BattlefieldSpatialSnapshot battlefield,
+        BattlefieldPoint playerPosition, double maxDistanceSquared, NavMeshQueryFilter filter, SpawnArea excludedArea)
     {
-        var battlefield = _snapshotProvider?.Invoke();
-        if (battlefield == null || battlefield.MatchId != regionSnapshot.MatchId ||
-            !executor.Catalog.TryGetDefinition(AssassinEnemyId, out var definition) || definition.Prefab == null)
-            return null;
-
-        var movement = definition.Prefab.GetComponent<EnemyMovement>();
-        var filter = movement != null ? movement.GetNavigationFilter(executor.gameObject.scene)
-            : new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas };
         var geometry = regionSnapshot.Definition.Geometry;
         var regionPolicy = new RegionSpawnPolicy(regionSnapshot, _pipeline.CapturedSpawnMargin);
         const double halfAreaSize = 0.4;
         const double areaRadius = 0.57; // 정사각형 반대각선과 기존 배치 허용 오차를 포함합니다.
         double nearestDistanceSquared = maxDistanceSquared;
         SpawnArea nearestArea = null;
+        int excludedCellIndex = -1;
+        if (excludedArea != null && regionSnapshot.Definition.TryGetCellIndex(excludedArea.Center, out int previousCellIndex))
+            excludedCellIndex = previousCellIndex;
         for (int cellIndex = 0; cellIndex < geometry.TotalCellCount; cellIndex++)
         {
-            if (!regionSnapshot.Definition.CapturableCells[cellIndex] || regionSnapshot.CapturedCells[cellIndex])
+            if (cellIndex == excludedCellIndex || !regionSnapshot.Definition.CapturableCells[cellIndex] || regionSnapshot.CapturedCells[cellIndex])
                 continue;
 
             int cellX = cellIndex % geometry.CellsX;

@@ -41,6 +41,9 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         internal int CapturedBudget => _planner.CapturedBudget;
 
+        /// <summary>경고 전 검사용으로 다음 Encounter 예산을 조회합니다.</summary>
+        internal int PreviewNextBudget(RegionGridSnapshot region) => _planner.PreviewNextBudget(region);
+
         public EncounterPipeline(MatchId matchId, EnemySpawnExecutor executor, EnemySquadPresetCatalog squads,
             EncounterBudgetSettings settings, Func<RegionGridSnapshot> currentRegion = null)
             : this(matchId, executor, squads, settings, currentRegion, null) { }
