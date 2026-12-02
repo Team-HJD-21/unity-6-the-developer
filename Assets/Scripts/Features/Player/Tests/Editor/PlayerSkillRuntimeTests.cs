@@ -92,6 +92,65 @@ public sealed class PlayerSkillRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator Bomb_MissingChargeStateRecoversDuringFrameUpdates()
+    {
+        var bomb = _player.GetComponent<PlayerBomb>();
+        typeof(PlayerBomb).GetField("_charges", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(bomb, null); // 런타임 재로딩으로 비직렬화 데이터가 사라진 상태를 재현합니다.
+        yield return null;
+        yield return null;
+        Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount));
+        Assert.That(_controller.TrySelect(PlayerSkillId.Bomb), Is.True);
+        Assert.That(_controller.TryUse(PlayerSkillId.Bomb), Is.True);
+        Assert.That(bomb.TryConfirmPlacement(_player.transform.position + Vector3.right * 4), Is.True, bomb.PlacementFailure);
+        Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount - 1));
+    }
+
+    [UnityTest]
+    public IEnumerator Bomb_ReenablingPreservesSpentChargeAndRecharge()
+    {
+        var bomb = _player.GetComponent<PlayerBomb>();
+        Assert.That(_controller.TrySelect(PlayerSkillId.Bomb), Is.True);
+        Assert.That(_controller.TryUse(PlayerSkillId.Bomb), Is.True);
+        Assert.That(bomb.TryConfirmPlacement(_player.transform.position + Vector3.right * 4), Is.True, bomb.PlacementFailure);
+        var charges = (PlayerSkillCharges)typeof(PlayerBomb)
+            .GetField("_charges", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(bomb);
+        charges.Tick(5);
+        float remaining = charges.Remaining;
+        bomb.enabled = false;
+        bomb.enabled = true;
+        Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount - 1));
+        Assert.That(charges.Remaining, Is.EqualTo(remaining));
+        yield return null;
+        yield return null;
+        Assert.That(charges.Remaining, Is.LessThan(remaining).And.GreaterThan(0));
+        charges.Tick(charges.Remaining);
+        Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount));
+    }
+
+    [UnityTest]
+    public IEnumerator Bomb_StateReadBeforeAwakeDoesNotResetChargesOnActivation()
+    {
+        var actor = new GameObject("Inactive bomb skill");
+        actor.SetActive(false);
+        try
+        {
+            var bomb = actor.AddComponent<PlayerBomb>();
+            Assert.That(bomb.CurrentBombCount, Is.EqualTo(bomb.MaxBombCount));
+            var capture = typeof(PlayerBomb).GetMethod("CaptureBombs", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(capture.Invoke(bomb, null), Is.Not.Null, "Capturing before Awake must initialize charge state too.");
+            var charges = (PlayerSkillCharges)typeof(PlayerBomb)
+                .GetField("_charges", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(bomb);
+            charges.RestoreState(new PlayerSkillCharges.State(bomb.MaxBombCount, 30, 2, 12));
+            actor.SetActive(true);
+            Assert.That(bomb.CurrentBombCount, Is.EqualTo(2));
+            Assert.That(charges.Remaining, Is.EqualTo(12));
+        }
+        finally { Object.DestroyImmediate(actor); }
+        yield break;
+    }
+
+    [UnityTest]
     public IEnumerator Hud_RebindingReusesViewsAndPreservesSelection()
     {
         _controller.TrySelect(PlayerSkillId.Bomb);

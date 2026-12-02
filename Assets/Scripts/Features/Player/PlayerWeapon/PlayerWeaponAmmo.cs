@@ -19,7 +19,6 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
     private PlayerInputHandler _input;
     private PlayerControlState _controls;
     private PlayerSkillController _skills;
-    private PlayerTurretRepair _repair;
     private PlayerMatchPresence _presence;
     private double _lastReloadTime;
     private double GameSeconds => FieldSimulationTime.Seconds(this);
@@ -60,7 +59,6 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
         _input = GetComponent<PlayerInputHandler>();
         _controls = GetComponent<PlayerControlState>();
         _skills = GetComponent<PlayerSkillController>();
-        _repair = GetComponent<PlayerTurretRepair>();
         _ = State;
     }
 
@@ -80,10 +78,9 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
     private bool IsInterrupted => _selection == null || !_selection.isActiveAndEnabled ||
         _input == null || !_input.isActiveAndEnabled ||
         (_controls != null && _controls.IsBlocked) ||
-        (_skills != null && (_skills.IsPlacingSkill || _skills.PortalConsumesR)) ||
-        (_repair != null && (_repair.IsRepairing || _repair.ConsumesRepairInput));
+        (_skills != null && (_skills.IsPlacingSkill || _skills.PortalConsumesR));
 
-    private bool CanOperate => isActiveAndEnabled && !IsInterrupted && _selection.CanSelectWeapon &&
+    private bool CanOperate => isActiveAndEnabled && !IsInterrupted && _selection.CanOperateWeapon &&
         FieldSimulationTime.CanAdvance(this) &&
         (Presence == null || Presence.CanReport);
 

@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 /// <summary>고정 슬롯 선택·설치·회수 체력과 파괴 후 복구를 담당합니다.</summary>
-public sealed partial class PlayerTurretSkill : PlayerSkillBase
+public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
 {
     private const float PreviewCheckInterval = .05f;
 

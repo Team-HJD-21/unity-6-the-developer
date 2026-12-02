@@ -31,6 +31,20 @@ public sealed class PlayerBaseStatsState
         if (!CanClaim(level, achievedLevel)) return false;
         return _claimed.Add(level);
     }
+    public int CountClaimableRewards(int achievedLevel)
+    {
+        int count = 0;
+        for (int level = 2; level <= Math.Min(achievedLevel, MaximumLevel); level++)
+            if (CanClaim(level, achievedLevel)) count++;
+        return count;
+    }
+    public bool TryClaimAll(int achievedLevel)
+    {
+        bool changed = false;
+        for (int level = 2; level <= Math.Min(achievedLevel, MaximumLevel); level++)
+            changed |= TryClaim(level, achievedLevel);
+        return changed;
+    }
     public bool CanInvest(PlayerBaseStat stat) => IsStat(stat) && AvailablePoints > 0 &&
         (stat != PlayerBaseStat.CriticalChance || Invested(stat) < CriticalPointLimit);
     public bool TryInvest(PlayerBaseStat stat)

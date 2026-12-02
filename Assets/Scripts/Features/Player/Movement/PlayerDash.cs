@@ -16,6 +16,7 @@ public sealed partial class PlayerDash : MonoBehaviour
     private PlayerMovement _movement;
     private PlayerInputHandler _input;
     private PlayerControlState _controls;
+    private PlayerPrecisionShotSkill _precision;
     private Vector2 _lastDirection = Vector2.down;
     private Vector2 _direction;
     private float _speed;
@@ -33,6 +34,7 @@ public sealed partial class PlayerDash : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _input = GetComponent<PlayerInputHandler>();
         _controls = GetComponent<PlayerControlState>();
+        _precision = GetComponent<PlayerPrecisionShotSkill>();
     }
 
     // PlayerInputHandler(-200)가 수집한 입력을 사용합니다. 설치 미리보기 중에도 대시할 수 있습니다.
@@ -61,6 +63,7 @@ public sealed partial class PlayerDash : MonoBehaviour
         if (float.IsNaN(_speedMultiplier) || float.IsInfinity(_speedMultiplier) || _speedMultiplier < 1) return false;
         _speed = _movement.MoveSpeed * _speedMultiplier;
         if (float.IsNaN(_speed) || float.IsInfinity(_speed) || !_state.TryStart(_duration, _cooldown)) return false;
+        _precision?.Cancel();
         _direction = PlayerAimUtility.IsValidDirection(_input.MoveInput) ? _input.MoveInput.normalized : _lastDirection;
         return true;
     }

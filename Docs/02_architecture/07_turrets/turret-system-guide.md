@@ -319,7 +319,7 @@ Level 스크립트에서 `Damage = 10`처럼 밸런스 수치를 다시 하드�
 
 아래 흐름도는 **현재 Canon/Missile 구현의 실제 호출 경로**다. 상자는 클래스의 메서드 또는 변경되는 상태를 뜻한다. 실패 조건과 생략된 연출은 본문에서 따로 설명한다. Stage 1 Laser도 공통 활성화·전력·냉각 경로를 사용한다.
 
-캐논과 Stage1 미사일은 사격 중 열이 쌓이면 붉게 달아오르는 부품의 외곽부터 아지랑이가 약하게 시작되고, 열이 더 오르면 `Weather/HeatWave`와 같은 파형으로 주변 포신과 배경의 화면 굴절이 커진다. 아지랑이는 원본 스프라이트와 배경 색을 샘플링해 투명하게 합성한다. 미사일 포신이 발사 프레임을 바꿔도 같은 부품을 따라간다. 발열 부품 스프라이트가 없는 터렛은 확대된 포신 윤곽에서 배경을 굴절시킨다. 아지랑이는 포신, LED, 연기, 불꽃, 과열 발광 위에 그리며 포신과 같은 나무 마스크를 사용한다. 냉각이 진행될수록 약해지고 종료 시 사라진다. 공용 머티리얼의 `Hot Part Refraction Strength`로 부품 주변 굴절의 강도를 조절한다.
+사격 중 열이 쌓이면 달아오른 포신과 발사대의 외곽부터 아지랑이가 약하게 시작되고, 열이 더 오르면 `Weather/HeatWave`와 같은 파형으로 주변 포신과 배경의 화면 굴절이 커진다. 아지랑이는 현재 포신 스프라이트, 발열광과 배경 색을 샘플링해 투명하게 합성한다. 미사일이 발사 프레임을 바꾸면 아지랑이도 현재 발사대 실루엣을 따라간다. 아지랑이는 포신, LED, 연기, 불꽃, 과열 발광 위에 그리며 포신과 같은 나무 마스크를 사용한다. 냉각이 진행될수록 약해지고 종료 시 사라진다. 공용 머티리얼의 `Hot Part Refraction Strength`로 부품 주변 굴절의 강도를 조절한다.
 
 Laser는 사거리 안의 적을 향해 회전하고, 포신이 조준 허용각에 들어오면 얇은 빔을 포구에서 사거리 끝까지 펼친다. 발사 순간 빔이 굵어지고 포구 위치와 방향이 고정된다. 빔 스프라이트는 길이 방향으로 늘어나며, 전용 재질이 포구에서 끝까지 알파를 낮춘다. 시각적 페이드는 사거리와 피해 판정에 영향을 주지 않는다. 발사가 끝나거나 터렛을 끄면 빔이 얇아지면서 동시에 포구 쪽으로 짧아진다. 조준하던 적을 놓쳤을 때도 빔이 포구로 돌아온 뒤에 다시 회전한다. 빔이 완전히 접히면 `Beam Restart Delay`가 지난 뒤에 다시 펼칠 수 있다. 피해는 발사 중에만 적용하며, 포구부터 사거리 경계까지 회전된 박스로 적을 조회한다. 같은 적의 여러 Collider는 틱마다 한 번만 집계한다. Stage 1의 초기 설정은 폭 0.8 유닛, 발사 3초, 피해 간격 0.25초, 빔 길이 전환 0.2초, 폭 축소 0.1초, 재전개 대기 0.3초다. 폭·시간·간격은 프리팹의 Laser Settings, 틱당 피해량과 조준 시간에 사용하는 발사율은 Definition에서 조절한다.
 
@@ -547,25 +547,25 @@ Canon/Missile의 과열 냉각과 비활성화 후 냉각은 `FieldTurretBase.Be
 
 ### 공통 상태 효과
 
-사격 중 열이 쌓이면 캐논 포신의 통풍구 또는 상부 금속 구조, 아래쪽 덮개, 양옆 금속이 점점 붉어진다. Stage1 미사일 Lv.1~3은 일제 발사마다 열이 높아져 발사관 상하 금속 띠와 통풍구가 단계적으로 달아오른다. 부품의 붉은빛은 과열에 가까워질수록 강해지고 남은 열이 줄어들면 서서히 사라진다. 발사 스프라이트가 바뀔 때는 해당 프레임의 발열 텍스처와 피벗을 맞춘다. 레이저와 Stage2·3 미사일은 포신 뒤쪽 중앙의 주황빛으로 표시한다. 과열 표시에는 조명 밝기와 별도로 그리는 재질을 사용한다. 아지랑이는 축적된 열을 따라 강해지고 냉각하면서 약해진다. 체력이 75%, 50%, 25%에 도달할 때마다 포신에서 짙은 회색 연기가 한 줄씩 늘어난다. 파괴되면 총 네 줄의 검은 연기와 두 곳의 작은 불꽃이 보인다. 수리로 체력이 기준보다 올라가면 연기 개수도 줄어든다. 복구 즉시 불꽃이 꺼지고, 복구 직전에 그린 프레임을 이어 잔연기가 약 1초 동안 한 줄씩 사라진다.
+사격 중 열이 쌓이면 현재 포신 또는 발사대 스프라이트의 바깥 테두리부터 붉어지고, 과열에 가까워질수록 안쪽으로 붉은빛이 번진다. 냉각되면 안쪽부터 붉은빛이 사그라든다. 발사 스프라이트가 바뀌면 발열광도 현재 프레임의 윤곽을 따라간다. 과열 표시에는 조명 밝기와 별도로 그리는 재질을 사용한다. 아지랑이는 축적된 열을 따라 강해지고 냉각하면서 약해진다. 체력이 75%, 50%, 25%에 도달할 때마다 포신에서 짙은 회색 연기가 한 줄씩 늘어난다. 파괴되면 총 네 줄의 검은 연기와 두 곳의 작은 불꽃이 보인다. 수리로 체력이 기준보다 올라가면 연기 개수도 줄어든다. 복구 즉시 불꽃이 꺼지고, 복구 직전에 그린 프레임을 이어 잔연기가 약 1초 동안 한 줄씩 사라진다.
 
-[FieldTurretStatusFx.cs](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretStatusFx.cs)가 [PNG 스프라이트 시트](../../../Assets/Resources/FieldTurretStatusFx.png)와 [프레임 JSON](../../../Assets/Resources/FieldTurretStatusFxFrames.json)을 공용으로 로드한다. 연기와 불꽃은 포신 몸체 안의 서로 다른 위치에서 난다. 피해를 입은 동안 이미 나온 연기의 위치를 유지한다. 연기, 불꽃, 주황빛은 포신과 함께 회전하고 앞쪽 나무에 가려진다. 복구 잔연기는 파괴 상태의 위치를 이어받는다.
+[FieldTurretStatusFx.cs](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretStatusFx.cs)가 [PNG 스프라이트 시트](../../../Assets/Resources/FieldTurretStatusFx.png)와 [프레임 JSON](../../../Assets/Resources/FieldTurretStatusFxFrames.json)을 공용으로 로드한다. 연기와 불꽃은 포신 몸체 안의 서로 다른 위치에서 난다. 피해를 입은 동안 이미 나온 연기의 위치를 유지한다. 연기, 불꽃, 발열광은 포신과 함께 회전하고 앞쪽 나무에 가려진다. 복구 잔연기는 파괴 상태의 위치를 이어받는다.
 
-### Stage1 Lv.1~3 전원 LED
+### 터렛 전원 LED와 조명
 
-Stage1 Canon·Missile Lv.1~3의 포신 아래에는 Turret_LED_Indicator가 있다. [FieldTurretLedIndicator.cs](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretLedIndicator.cs)는 초기 표시와 프레임 후반에 상위 터렛의 상태를 읽고, 색이 바뀔 때 LED SpriteRenderer의 스프라이트를 교체한다.
+Stage1~3의 Canon·Missile Lv.1~3과 Stage1 Laser Green, 총 19개 프리팹은 포신 또는 Launcher 아래에 Turret_LED_Indicator를 둔다. 자식 LED_Light의 로컬 위치는 (0, 0, 0)이다. LED 위치는 Turret_LED_Indicator의 Transform에서 조정한다.
 
-| 조건 | LED |
-| --- | --- |
-| 미해금 구역 | 검정 |
-| 해금 구역, 전원 꺼짐 | 빨강 |
-| 해금 구역, 전원 켜짐 | 초록 |
+| 조건 | LED 스프라이트 | Light2D |
+| --- | --- | --- |
+| 미해금 구역 | 회색 | 꺼짐 |
+| 해금 구역, 전원 켜짐 | 초록 | 초록 |
+| 해금 구역, 전원 꺼짐 또는 파괴 | 빨강 | 꺼짐 |
 
-미해금 판정은 IsLocked를 먼저 읽는다. 해금된 터렛은 IsActivated로 전원 상태를 표시하므로, 전원이 켜진 채 냉각 중이면 LED는 초록이다. 여섯 프리팹의 Disable Inactive Gun Tint 설정은 포신의 비활성 회색을 제거한다. 월드·성장 복원도 해당 프리팹 설정을 사용한다.
+[FieldTurretLedIndicator.cs](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretLedIndicator.cs)는 프레임 후반에 IsLocked와 IsActivated를 읽어 스프라이트와 조명을 갱신한다. 전원이 켜진 채 과열 냉각 중에는 초록을 유지한다. 파괴 시 조명을 끈다. 세 색의 스프라이트는 [Fire_Totem 에셋 폴더](../../../Assets/ThirdParty/Tileset%20Topdown%20-%20Monster%20Architect%20Overworld/0_Overworld/Fire_Totem/)에 있다. Sprite-0004_0.controller, Turret_LED_Indicator.anim, Turret_LED_Stand1~3은 제작 에셋이다.
 
-Prefab에서 LED 위치를 조절하려면 포신 자식 Turret_LED_Indicator의 Transform을 편집한다. 세 색은 [Fire_Totem 에셋 폴더](../../../Assets/ThirdParty/Tileset%20Topdown%20-%20Monster%20Architect%20Overworld/0_Overworld/Fire_Totem/)에 있다. Sprite-0004_0.controller, Turret_LED_Indicator.anim, Turret_LED_Stand1~3은 제작 에셋이며 여섯 프리팹의 상태 연동에는 연결하지 않는다.
+[FieldTurretTreeMask.cs](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretTreeMask.cs)는 앞에 있는 나무의 SpriteMask를 포신과 LED에 적용한다. 켜진 LED의 범위에 같은 나무가 있으면 그 잎 실루엣에 맞춘 Self Shadow를 추가한다. LED가 Entities 레이어의 노출된 포신을 비추면서, 나뭇잎에 LED 빛이 새는 현상을 줄인다. [FieldTurretLed.shader](../../../Assets/Resources/FieldTurretLed.shader)는 마스크 사용 중에도 LED 스프라이트의 텍스처를 전용 속성으로 읽는다.
 
-LED는 나무 가림에 사용하는 SpriteMask를 그대로 받는다. [FieldTurretLed.shader](../../../Assets/Resources/FieldTurretLed.shader)는 현재 LED의 텍스처를 전용 속성으로 읽는다. 마스크가 켜질 때 캐논이나 미사일 포신의 스프라이트 시트가 LED 위치에 그려지는 현상을 막기 위한 처리다.
+Stage1 Canon·Missile Lv.1~3의 Disable Inactive Gun Tint 설정은 포신의 비활성 회색을 제거한다. 월드·성장 복원도 해당 프리팹 설정을 사용한다.
 
 ## 5. Prefab과 Definition 설정 방법
 
@@ -595,7 +595,7 @@ LED는 나무 가림에 사용하는 SpriteMask를 그대로 받는다. [FieldTu
 
 Unity 에디터에서는 터렛을 선택하지 않아도 탐지 중심에 최대·최소 사거리 Gizmo가 표시된다. Scene 또는 Game 뷰의 Gizmos 토글로 숨기거나, 드롭다운에서 터렛 스크립트 항목만 끌 수 있다. 테스트 씬의 사거리 Sprite는 테스트 패널의 표시 설정을 따른다.
 
-본편 필드의 호버는 터렛의 베이스·포신·발사대 콜라이더와 화면 기준 8px 여유를 우선 사용하고, 기존 중심 범위를 보조로 사용한다. 정보창이 열릴 때 해당 터렛의 최대 사거리 원이 중심에서 약 0.8초에 걸쳐 펼쳐진다. 정보창이 닫히면 원이 같은 시간 동안 중심으로 줄어든다. 예전 사거리 스프라이트인 `TurretRangeCircleSmooth`를 검정 반투명으로 표시하고, 원의 최종 반경은 터렛 표시 스냅샷의 `Range`를 사용한다.
+본편 필드의 호버는 터렛의 베이스·포신·발사대 콜라이더와 화면 기준 8px 여유를 우선 사용하고, 기존 중심 범위를 보조로 사용한다. 커서가 터렛에 닿으면 최대 사거리 원이 바로 표시되기 시작해 약 0.8초에 걸쳐 펼쳐진다. 잠깐 스쳐도 원이 끝까지 펼쳐지고, 커서가 벗어난 뒤 최대 크기로 2초 유지된 다음 약 0.8초에 걸쳐 중심으로 줄어든다. 예전 사거리 스프라이트인 `TurretRangeCircleSmooth`를 검정 반투명으로 표시하고, 원의 최종 반경은 터렛 표시 스냅샷의 `Range`를 사용한다.
 
 ## 6. 업그레이드와 밸런스 규칙
 

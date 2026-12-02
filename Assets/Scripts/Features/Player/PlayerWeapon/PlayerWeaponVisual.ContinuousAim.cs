@@ -33,7 +33,6 @@ public sealed partial class PlayerWeaponVisual
     private PlayerInputHandler _aimInput;
     private PlayerControlState _aimControls;
     private PlayerSkillController _aimSkills;
-    private PlayerTurretRepair _aimRepair;
     [SerializeField] private SpriteRenderer _secondaryWeapon;
     [SerializeField] private PlayerCryoSpray _secondaryCryoSpray;
     [SerializeField, Min(0f)] private float _dualWieldSpacing = .45f;
@@ -42,6 +41,7 @@ public sealed partial class PlayerWeaponVisual
     public PlayerCryoSpray SecondaryCryoSpray => _secondaryCryoSpray;
     public bool IsDualWieldVisible => IsDualWieldConfigured && _dualWield != null && _dualWield.IsActive &&
         _selection.CurrentWeapon != WeaponType.Spanner && !_motion.IsHoldingRepair &&
+        (_aimSkills == null || !_aimSkills.IsPrecisionAiming) &&
         (_aimControls == null || !_aimControls.IsInSpaceship) && _weapon.enabled;
 
     public bool UsesContinuousAim => _continuousAim;
@@ -52,6 +52,7 @@ public sealed partial class PlayerWeaponVisual
         get
         {
             Vector2 mount = _aimMount;
+            if (_aimSkills != null && _aimSkills.IsPrecisionAiming) mount.y -= .07f;
             if (_motion != null && _motion.UsesSpaceManBody && _body != null && _body.flipX)
                 mount.x = -mount.x;
             return mount;
@@ -61,7 +62,7 @@ public sealed partial class PlayerWeaponVisual
         _aimCryoBlaster != null && _aimCryoBlaster.IsConfigured &&
         _aimSniper != null && _aimSniper.IsConfigured && _aimSpanner != null && _aimSpanner.IsConfigured;
     private AimWeapon CurrentAimWeapon => _motion != null && _motion.IsHoldingRepair ? _aimSpanner :
-        _selection.CurrentWeapon switch
+        _selection.DisplayedWeapon switch
         {
             WeaponType.CryoBlaster => _aimCryoBlaster,
             WeaponType.Sniper => _aimSniper,
@@ -74,7 +75,6 @@ public sealed partial class PlayerWeaponVisual
         _aimInput = GetComponent<PlayerInputHandler>();
         _aimControls = GetComponent<PlayerControlState>();
         _aimSkills = GetComponent<PlayerSkillController>();
-        _aimRepair = GetComponent<PlayerTurretRepair>();
         _dualWield = GetComponent<PlayerDualWieldSkill>();
     }
 
@@ -88,11 +88,11 @@ public sealed partial class PlayerWeaponVisual
         bool canFace = (_aimControls == null || _aimControls.CanMove) &&
             (_aimSkills == null || !_aimSkills.IsSelectionOpen);
         if (!canFace) return true;
-        if (_aimRepair != null && _aimRepair.TryGetFacingDirection(out var repairing))
-            direction = repairing;
-        else if (_selection.CurrentWeapon == WeaponType.Spanner && _selection.Spanner != null &&
+        if (_selection.DisplayedWeapon == WeaponType.Spanner && _selection.Spanner != null &&
             _selection.Spanner.TryGetSwingDirection(out var swing))
             direction = swing;
+        else if (_aimSkills != null && _aimSkills.IsPrecisionAiming && _aimInput.TryGetPrecisionTarget(out var target))
+            direction = target - (Vector2)transform.TransformPoint(AimMount);
         else if (_aimInput.HasAimTarget)
         {
             direction = _aimInput.MouseWorldPosition - (Vector2)transform.TransformPoint(AimMount);
@@ -167,7 +167,7 @@ public sealed partial class PlayerWeaponVisual
         // stock, sights and magazine upright. Body flip never rotates the gun.
         bool flipped = direction.x < 0f;
         Vector2 gripPoint = art.grip;
-        if ((_selection.CurrentWeapon == WeaponType.Spanner || _motion.IsHoldingRepair) && _motion.IsPlayingToolAction)
+        if ((_selection.DisplayedWeapon == WeaponType.Spanner || _motion.IsHoldingRepair) && _motion.IsPlayingToolAction)
         {
             float phase = _motion.ToolActionProgress;
             float halfArc = (_selection.Spanner != null ? _selection.Spanner.AttackArc : 100f) * .5f;
@@ -207,8 +207,7 @@ public sealed partial class PlayerWeaponVisual
         _weapon.enabled = true;
         RefreshSecondaryWeapon(direction, art, rotation, grip, mount, flipped);
         if (_foregroundHands != null) { _foregroundHands.enabled = false; _foregroundHands.sprite = null; }
-        RefreshRepairSorting();
-        RefreshRepairImpact();
+        RefreshRepairSorting(worldDirection);
     }
 
     // 시전 연출의 마지막 단계에서만 덮어씁니다. 사격 시작은 연출을 먼저 취소합니다.

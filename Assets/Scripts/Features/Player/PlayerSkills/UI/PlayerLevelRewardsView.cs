@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,23 +8,30 @@ public sealed class PlayerLevelRewardsView : MonoBehaviour
 {
     [SerializeField] private ScrollRect _scroll;
     [SerializeField] private PlayerLevelRewardRow[] _rows;
+    [SerializeField] private Button _claimAllButton;
+    [SerializeField] private TMP_Text _claimAllText;
     [SerializeField, Min(20)] private float _rowHeight = 40;
     private PlayerInfo _owner;
     private PlayerExperience _experience;
     private PlayerBaseStats _stats;
     public bool IsConfigured => _scroll != null && _scroll.content != null && _scroll.viewport != null &&
-        _rows != null && _rows.Length >= 8 && System.Array.TrueForAll(_rows, row => row != null && row.IsConfigured);
+        _claimAllButton != null && _claimAllText != null && _rows != null && _rows.Length >= 8 &&
+        System.Array.TrueForAll(_rows, row => row != null && row.IsConfigured);
+    private void OnEnable()
+    { if (_claimAllButton != null) _claimAllButton.onClick.AddListener(ClaimAll); }
     public void Bind(PlayerInfo owner)
     {
         if (ReferenceEquals(_owner, owner)) return;
         _owner = owner;
         _experience = owner != null ? owner.GetComponent<PlayerExperience>() : null;
         _stats = owner != null ? owner.GetComponent<PlayerBaseStats>() : null;
-        if (IsConfigured) _scroll.verticalNormalizedPosition = 1;
+        if (IsConfigured) { _scroll.verticalNormalizedPosition = 1; Refresh(); }
     }
-    private void LateUpdate()
+    private void LateUpdate() => Refresh();
+    internal void Refresh()
     {
         if (!IsConfigured) return;
+        _claimAllButton.interactable = _stats != null && _stats.CanClaimAllRewards;
         int count = _experience != null ? _experience.MaximumLevel - 1 : 0;
         _scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
             Mathf.Max(_scroll.viewport.rect.height, count * _rowHeight));
@@ -38,5 +46,15 @@ public sealed class PlayerLevelRewardsView : MonoBehaviour
             _rows[i].Refresh(_stats, index + 2, _experience.Level);
         }
     }
-    private void OnDisable() => Bind(null);
+    private void ClaimAll()
+    {
+        GameInput.TryConsumePrimaryPointerPress();
+        if (_stats != null) _stats.TryClaimAllRewards();
+        Refresh();
+    }
+    private void OnDisable()
+    {
+        if (_claimAllButton != null) _claimAllButton.onClick.RemoveListener(ClaimAll);
+        Bind(null);
+    }
 }
