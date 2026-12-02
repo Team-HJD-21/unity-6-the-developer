@@ -30,6 +30,7 @@ namespace TeamHJD.Game.Bootstrap
         private GameObject _pendingRoomReturnHub;
         private string _pendingRoomReturnSceneName;
         private string _pendingRoomReturnDoorName;
+        private Transform _pendingRoomReturnDoor;
         public bool IsInitialized => !_isDisposed && Services != null;
         private AppScreenPresenter _screenPresenter;
         private SpaceshipTravelService _spaceshipTravel;
@@ -238,6 +239,16 @@ namespace TeamHJD.Game.Bootstrap
             _pendingRoomReturnHub = hubRoot;
             _pendingRoomReturnSceneName = destinationSceneName;
             _pendingRoomReturnDoorName = destinationDoorName;
+            _pendingRoomReturnDoor = null;
+        }
+
+        public Transform TakeRoomReturnDoor(GameObject hubRoot)
+        {
+            if (_pendingRoomReturnHub != hubRoot || _pendingRoomReturnDoor == null)
+                throw new InvalidOperationException("The requested room return door is not ready.");
+            Transform door = _pendingRoomReturnDoor;
+            CancelRoomHubReturn(hubRoot);
+            return door;
         }
 
         public void CancelRoomHubReturn(GameObject hubRoot)
@@ -246,6 +257,7 @@ namespace TeamHJD.Game.Bootstrap
             _pendingRoomReturnHub = null;
             _pendingRoomReturnSceneName = null;
             _pendingRoomReturnDoorName = null;
+            _pendingRoomReturnDoor = null;
         }
 
         public async Task FadeRoomScreenAsync(Func<Task> move, float totalDuration, CancellationToken cancellation = default)
@@ -663,19 +675,17 @@ namespace TeamHJD.Game.Bootstrap
                             throw new InvalidOperationException(
                                 "The requested room Hub could not be matched to the loaded spaceship Scene.");
                         }
-                        bool destinationDoorExists = scene.GetRootGameObjects()
+                        Transform destinationDoor = scene.GetRootGameObjects()
                             .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
-                            .Any(child => child.name == _pendingRoomReturnDoorName);
-                        if (!destinationDoorExists)
+                            .FirstOrDefault(child => child.name == _pendingRoomReturnDoorName);
+                        if (destinationDoor == null)
                             throw new InvalidOperationException(
                                 "우주선 목적지 문을 찾을 수 없습니다: " + _pendingRoomReturnDoorName);
                         relocatedHub = requestedHub;
                         returnedHub = requestedHub;
                         if (relocatedHub.gameObject.scene != scene)
                             SceneManager.MoveGameObjectToScene(relocatedHub.gameObject, scene);
-                        _pendingRoomReturnHub = null;
-                        _pendingRoomReturnSceneName = null;
-                        _pendingRoomReturnDoorName = null;
+                        _pendingRoomReturnDoor = destinationDoor;
                     }
                     else if (relocatedHub == null)
                     {

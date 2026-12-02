@@ -43,20 +43,7 @@ public class SpaceshipReturnDoor : MonoBehaviour
                 if (hub.gameObject.scene != spaceship)
                     throw new InvalidOperationException("복귀 요청의 Hub가 우주선 Scene으로 이동되지 않았습니다.");
 
-                // 출발한 방과 같은 쪽의 우주선 문을 찾습니다.
-                Transform destinationDoor = null;
-                foreach (GameObject root in spaceship.GetRootGameObjects())
-                {
-                    foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
-                    {
-                        if (child.name != doorName) continue;
-                        destinationDoor = child;
-                        break;
-                    }
-                    if (destinationDoor != null) break;
-                }
-                if (destinationDoor == null)
-                    throw new InvalidOperationException("우주선 목적지 문을 찾을 수 없습니다: " + doorName);
+                Transform destinationDoor = app.TakeRoomReturnDoor(hub.gameObject);
 
                 // 문의 우주선 안쪽으로 0.3 이동시키고 문 높이에 맞춥니다.
                 float arrivalX = destinationDoor.position.x + (roomOnRight ? -0.3f : 0.3f);
