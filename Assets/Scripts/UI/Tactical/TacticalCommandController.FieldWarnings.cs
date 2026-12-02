@@ -130,6 +130,7 @@ public sealed partial class TacticalCommandController
             min.x + Mathf.Min(96f * scale, size.x * .18f), min.y + Mathf.Min(300f * scale, size.y * .42f),
             max.x - Mathf.Min(112f * scale, size.x * .2f), max.y - Mathf.Min(100f * scale, size.y * .2f));
         Vector2 playerPoint = CanvasPoint(camera.WorldToScreenPoint(PlayerPosition));
+        float hudScale = _app != null && _app.IsInitialized ? _app.DisplaySettings.HudScale : 1f;
         float now = Time.unscaledTime;
         _fieldWarningClusters.Clear();
         foreach (var warning in _fieldTurretWarnings.Values)
@@ -140,7 +141,13 @@ public sealed partial class TacticalCommandController
             Vector2 direction = CanvasPoint(target) - playerPoint;
             float t = Mathf.Min(bounds.width * .5f / Mathf.Max(.01f, Mathf.Abs(direction.x)),
                 bounds.height * .5f / Mathf.Max(.01f, Mathf.Abs(direction.y)));
-            AddFieldWarningCluster(bounds.center + direction * t, direction.normalized, warning, 72f * scale);
+            Vector2 point = bounds.center + direction * t;
+            // 우상단의 원형 지도와 CU 게이지를 가리지 않으면서 화살표는 원래 방위를 유지합니다.
+            float cornerWidth = Mathf.Min(375f * hudScale, size.x * .25f);
+            float cornerDepth = Mathf.Min(395f * hudScale, size.y * .4f);
+            if (point.x > max.x - cornerWidth && point.y > max.y - cornerDepth)
+                point.y = max.y - cornerDepth;
+            AddFieldWarningCluster(point, direction.normalized, warning, 72f * scale);
         }
         if (_fieldWarningClusters.Count == 0)
         {

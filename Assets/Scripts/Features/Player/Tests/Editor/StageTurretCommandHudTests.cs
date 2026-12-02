@@ -325,6 +325,24 @@ public sealed class StageTurretCommandHudTests
             follow.SnapToTarget();
             yield return null;
 
+            // Grid 세대를 교체하는 로드가 아니라, 실제 Match에서 기존 Grid의 확보만 해제합니다.
+            var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+            var session = (MatchSession)typeof(InitialStageCompositionRoot)
+                .GetField("_matchSession", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .GetValue(stage);
+            var current = regions.Source.Snapshot;
+            Assert.That(session.UpdateRegionCapture(current, initial.CapturedCells
+                .Select((value, index) => (value, index)).Where(cell => cell.value).Select(cell => cell.index),
+                RegionCaptureUpdateMode.Replace), Is.EqualTo(RegionUpdateStatus.Applied));
+            deadline = Time.realtimeSinceStartup + 2f;
+            while ((!layer.gameObject.activeInHierarchy || badge.Shape != TacticalSymbolGraphic.Symbol.RegionExit) &&
+                Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(layer.gameObject.activeInHierarchy && badge.Shape == TacticalSymbolGraphic.Symbol.RegionExit, Is.True);
+            yield return new WaitForSecondsRealtime(style.HitHoldSeconds + .35f);
+            Assert.That(layer.gameObject.activeInHierarchy, Is.False, "A territory loss must expire without repeating.");
+            CaptureCellForMap(regions, outside);
+            yield return new WaitForSecondsRealtime(.55f);
+
             Assert.That(outside.ApplyDamage(outside.CurrentHealth), Is.True);
             deadline = Time.realtimeSinceStartup + 2f;
             while ((!layer.gameObject.activeInHierarchy || badge.Shape != TacticalSymbolGraphic.Symbol.Destroyed) &&
