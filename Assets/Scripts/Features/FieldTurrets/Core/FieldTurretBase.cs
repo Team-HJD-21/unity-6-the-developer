@@ -54,6 +54,7 @@ namespace TeamHJD.Game.FieldTurrets
         private float _gunHeatStrength;
         private SpriteRenderer _gunHeatWave;
         private Material _gunHeatWaveMaterial;
+        private bool _heatWaveIsLocalized;
         private Sprite _heatWaveGunSprite;
         private static readonly int HeatWaveTex = Shader.PropertyToID("_HeatWaveTex");
         private static readonly int HeatWaveAlphaTex = Shader.PropertyToID("_HeatWaveAlphaTex");
@@ -559,7 +560,12 @@ namespace TeamHJD.Game.FieldTurrets
                 _gunHeatWaveMaterial.SetTexture(HeatWaveAlphaTex, splitAlpha);
                 _gunHeatWaveMaterial.SetFloat(HeatWaveUseSplitAlpha, splitAlpha != null ? 1f : 0f);
                 _gunHeatWaveMaterial.SetVector(HeatWaveUvRect, new Vector4(min.x, min.y, max.x, max.y));
+            }
+
+            if (spriteChanged || _heatWaveIsLocalized != localized)
+            {
                 _gunHeatWaveMaterial.SetFloat(HeatWaveLocalized, localized ? 1f : 0f);
+                _heatWaveIsLocalized = localized;
             }
 
             Vector3 footprintScale = localized ? footprint.transform.localScale : Vector3.one;
