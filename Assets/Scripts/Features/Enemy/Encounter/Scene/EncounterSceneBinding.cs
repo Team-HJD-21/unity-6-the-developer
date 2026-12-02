@@ -352,6 +352,9 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
     public EncounterRequestResult Execute(EncounterRequest request, BattlefieldSpatialSnapshot snapshot,
         MatchEnvironmentSnapshot environment, EncounterSpawnPlacement placement, long executionSequence)
     {
+        if (request.EventPresetSetCount > 0 && (_authorityIssuer.IsEmpty || request.Context.IssuerId != _authorityIssuer))
+            return new EncounterRequestResult(request.Context.RequestId, executionSequence, snapshot.Revision,
+                EncounterRequestStatus.Unauthorized, environmentRevision: environment?.Revision ?? 0);
         if (!FieldCanAdvance) return new EncounterRequestResult(request.Context.RequestId, executionSequence,
             snapshot.Revision, EncounterRequestStatus.NotReady, reason: "FieldPaused");
         var cancellation = request.Origin.Kind == SpawnOriginKind.DynamicSource
@@ -359,9 +362,11 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         var context = new EncounterExecutionContext(_boundMatchId, checked(++_requestSequence), snapshot.Revision,
             request.Source, request.PresetId.Value, environment, request.Context.RequestId, request.CauseEventId,
             placement, _spawnSeed, cancellation, request.Origin, _captureTrend?.Invoke() ?? default);
+        string spawnLimit = request.EventPresetSetCount > 0
+            ? $"eventSets={request.EventPresetSetCount}"
+            : $"maxCount={request.MaximumEnemyCount}, baseBudget={spawnBudget}";
         Emit(GameDiagnosticKind.RequestStarted, context,
-            message: $"request={request.Context.RequestId:N}, preset={request.PresetId}, " +
-                     $"maxCount={request.MaximumEnemyCount}, baseBudget={spawnBudget}");
+            message: $"request={request.Context.RequestId:N}, preset={request.PresetId}, {spawnLimit}");
         EnsurePipeline();
         if (!TryReadRegion(out RegionGridSnapshot region, out string reason) || _pipeline == null)
         {
@@ -375,6 +380,9 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         bool prepared = _pendingSpawns.TryGetValue(request.Context.RequestId, out var pending) && pending.Prepared != null;
         bool succeeded = prepared
             ? _pipeline.ExecutePrepared(snapshot, region, pending.Prepared, context, out result, out summary)
+            : request.EventPresetSetCount > 0
+            ? _pipeline.SpawnEventPreset(snapshot, region, request.PresetId.Value, request.EventPresetSetCount,
+                context, out result, out summary)
             : request.UsesAutomaticComposition
             ? _pipeline.SpawnRequest(snapshot, region, request.MaximumEnemyCount, selectionSettings,
                 _squadRandom, context, out result, out summary, environmentProfile)

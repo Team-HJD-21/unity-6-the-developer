@@ -80,6 +80,7 @@ public sealed partial class EncounterSceneBinding : IEncounterEnvironmentConsume
         if (request == null) throw new ArgumentNullException(nameof(request));
         if (double.IsNaN(delayGameSeconds) || double.IsInfinity(delayGameSeconds) || delayGameSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(delayGameSeconds));
+        if (request.EventPresetSetCount > 0) return false; // 이벤트가 예고 시점을 관리하고 즉시 생성만 요청합니다.
         if (!isActiveAndEnabled || _spawnClock == null || _requests == null || !IsServer ||
             request.Context.MatchId != _boundMatchId || request.Context.IssuerId != _authorityIssuer || _spawnGameplay.IsCancellationRequested) return false;
         if (_pendingSpawns.TryGetValue(request.Context.RequestId, out var previous))

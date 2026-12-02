@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using RuntimeTargetSelector = TeamHJD.Game.Enemies.Targeting.EnemyTargetSelector;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemies.Encounter;
 using UnityEditor;
 using UnityEngine;
 using EntityId = TeamHJD.Game.Domain.EntityId;
@@ -58,10 +60,10 @@ public sealed class SquadAutomaticPlanningTests
     [TestCase("automatic")]
     [TestCase("fixed")]
     [TestCase("fixed-origin")]
-    public void SpawnPlan_RejectsEnvironmentOverrideOfNightAssassinPreset(string requestKind)
+    public void SpawnPlan_RejectsEnvironmentOverrideOfPresetExcludedFromProduction(string requestKind)
     {
-        var planner = Planner(Preset("two", 2), Preset("AssassinSquad", 2, EnemySquadRole.Ambush));
-        var profile = NightProfile(" AssassinSquad ");
+        var planner = Planner(Preset("two", 2), Preset("EventPreset", 2, excludeFromProduction: true));
+        var profile = NightProfile(" EventPreset ");
 
         var snapshot = Snapshot();
         var environment = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30, default, new DefinitionId("night"));
@@ -86,7 +88,7 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("night-test"));
         var reason = typeof(SpawnCompositionPlanner).GetProperty("LastRejectionReason",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(planner);
-        Assert.That(reason, Does.Contain("night-test").And.Contain("presetOverride").And.Contain("AssassinSquad"));
+        Assert.That(reason, Does.Contain("night-test").And.Contain("presetOverride").And.Contain("EventPreset"));
         Assert.That(random.Calls, Is.Zero);
     }
 
@@ -94,9 +96,10 @@ public sealed class SquadAutomaticPlanningTests
     [TestCase(false, 0f)]
     [TestCase(true, 1f)]
     [TestCase(true, 0f)]
-    public void FixedOriginPlan_KeepsNightAssassinPresetAndCountRegardlessOfEnvironment(bool useAuthoredPoint, float budgetScale)
+    public void FixedOriginPlan_OnlyEventRequestKeepsPresetAndSkipsSharedBudget(bool useAuthoredPoint, float budgetScale)
     {
-        var planner = Planner(Preset("AssassinSquad", 2, EnemySquadRole.Ambush), Preset("Normal", 1), Preset("Other", 1));
+        var catalog = Create<EnemySquadPresetCatalog>();
+        SetReferences(catalog, "squadPresets", Preset("EventPreset", 2, excludeFromProduction: true), Preset("Normal", 1));
         var profile = NightProfile("Normal", budgetScale);
         var snapshot = Snapshot();
         var night = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30, default, new DefinitionId("night"));
@@ -117,24 +120,56 @@ public sealed class SquadAutomaticPlanningTests
             placement = new EncounterSpawnPlacement(EncounterSpawnOrigin.AtWorld(area), area);
         }
 
-        var request = new FixedPresetSpawnRequest("AssassinSquad", 2, 2);
-        Assert.That(planner.TryPlanOrigin(request, registry, snapshot, night, profile, placement, out var plans), Is.True);
-        Assert.That(plans.Single().SquadOrder, Is.EqualTo("AssassinSquad"));
-        Assert.That(plans.Sum(Count), Is.EqualTo(2));
-        Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("neutral"));
+        var region = RegionGridSnapshot.FromCapturedCells(snapshot.MatchId, Guid.NewGuid(), 1,
+            RegionPolicyMode.Static, new RegionGridDefinition(snapshot.Grid.Configuration), Array.Empty<int>());
+        var planner = new EncounterPlanner(snapshot.MatchId, catalog, _enemies,
+            new EncounterBudgetSettings { baseBudget = 1, maximumBudget = 1 });
+        var assembly = typeof(EncounterPlanner).Assembly;
+        var collection = Activator.CreateInstance(assembly.GetType("TeamHJD.Game.Enemies.Encounter.EncounterCollection", true),
+            snapshot, region, registry, Array.Empty<TargetableComponent>(), 0, null);
+        var situation = Activator.CreateInstance(assembly.GetType("TeamHJD.Game.Enemies.Encounter.EncounterSituation", true), collection);
+        const BindingFlags internalInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var tryPlan = typeof(EncounterPlanner).GetMethod("TryPlan", internalInstance);
+        var budget = typeof(EncounterPlanner).GetProperty("CapturedBudget", internalInstance);
 
-        var insufficientBudget = new FixedPresetSpawnRequest("AssassinSquad", 2, 1);
-        Assert.That(planner.TryPlanOrigin(insufficientBudget, registry, snapshot, night, profile, placement, out plans), Is.False);
-        Assert.That(plans, Is.Empty);
+        var cause = Guid.NewGuid();
+        var requestContext = new MatchRequestContext(snapshot.MatchId, Guid.NewGuid(), new PlayerId("host"));
+        var presetId = new DefinitionId("EventPreset");
+        var eventRequest = EncounterRequest.ForEvent(requestContext, presetId, 1, placement.Origin, cause);
+        IReadOnlyList<SpawnInstruction> Plan(EncounterRequest request, bool expected, string expectedPolicy)
+        {
+            var context = new EncounterExecutionContext(snapshot.MatchId, 1, snapshot.Revision, request.Source, presetId.Value,
+                night, causeEventId: cause, placement: placement);
+            object[] args = { situation, presetId.Value, request.MaximumEnemyCount, new SquadSelectionSettings(), null,
+                context, profile, null, null, false, request.EventPresetSetCount };
+            Assert.That(tryPlan.Invoke(planner, args), Is.EqualTo(expected), args[8] as string);
+            Assert.That(args[7].GetType().GetProperty("EnvironmentPolicy").GetValue(args[7]), Is.EqualTo(expectedPolicy));
+            return (IReadOnlyList<SpawnInstruction>)args[7].GetType().GetProperty("Instructions").GetValue(args[7]);
+        }
 
-        var ordinaryRequest = new FixedPresetSpawnRequest("Other", 2, 2);
-        Assert.That(planner.TryPlanOrigin(ordinaryRequest, registry, snapshot, night, profile, placement, out plans),
-            Is.EqualTo(budgetScale > 0f));
-        Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("night-test"));
-        if (budgetScale > 0f)
-            Assert.That(plans.Single().SquadOrder, Is.EqualTo("Normal"));
-        else
-            Assert.That(plans, Is.Empty);
+        var eventPlans = Plan(eventRequest, true, "neutral");
+        Assert.That(eventPlans.Single().SquadOrder, Is.EqualTo("EventPreset"));
+        Assert.That(eventPlans.Sum(Count), Is.EqualTo(2));
+        Assert.That(budget.GetValue(planner), Is.EqualTo(0));
+        var twoSets = EncounterRequest.ForEvent(requestContext, presetId, 2, placement.Origin, cause);
+        Assert.That(twoSets.GetPayloadKey(), Is.Not.EqualTo(eventRequest.GetPayloadKey()));
+        Assert.That(Plan(twoSets, true, "neutral").Sum(Count), Is.EqualTo(4));
+        Assert.That(budget.GetValue(planner), Is.EqualTo(0));
+
+        foreach (var source in new[] { EncounterRequestSource.DebugWindow, EncounterRequestSource.SituationEvent })
+        {
+            var regular = new EncounterRequest(requestContext, presetId, 2, source, placement.Origin, cause);
+            Assert.That(regular.GetPayloadKey(), Is.Not.EqualTo(eventRequest.GetPayloadKey()));
+            var regularPlans = Plan(regular, budgetScale > 0f, "night-test");
+            if (budgetScale > 0f)
+            {
+                Assert.That(regularPlans.Single().SquadOrder, Is.EqualTo("Normal"));
+                Assert.That(regularPlans.Sum(Count), Is.EqualTo(1));
+            }
+            else
+                Assert.That(regularPlans, Is.Empty);
+        }
+        Assert.That(budget.GetValue(planner), Is.EqualTo(1));
     }
 
     [Test]
@@ -296,9 +331,9 @@ public sealed class SquadAutomaticPlanningTests
     }
 
     [Test]
-    public void AutomaticPlan_ExcludesAssassinPresetBeforeDrawing()
+    public void AutomaticPlan_ExcludesEventPresetBeforeDrawing()
     {
-        var planner = Planner(Preset("AssassinSquad", 2, EnemySquadRole.Ambush));
+        var planner = Planner(Preset("EventPreset", 2, excludeFromProduction: true));
         var random = new FixedRandom();
         Assert.That(PlanAtPoints(planner, new AreaSpawnPlanRequest(20, 20), new[] { Point("a", 0, 0) },
             Snapshot(), new SquadSelectionSettings(), random, out var plans), Is.False);
@@ -588,13 +623,15 @@ public sealed class SquadAutomaticPlanningTests
         return planner.TryPlan(request, points, snapshot, positions, attacks, totalEnemyCount, Array.Empty<BattlefieldPoint>(), settings, random, out plans);
     }
 
-    private EnemySquadPreset Preset(string id, int count, EnemySquadRole role = EnemySquadRole.Patrol, int weight = 1)
+    private EnemySquadPreset Preset(string id, int count, EnemySquadRole role = EnemySquadRole.Patrol, int weight = 1,
+        bool excludeFromProduction = false)
     {
         var preset = Create<EnemySquadPreset>();
         var data = new SerializedObject(preset);
         data.FindProperty("_squadOrder").stringValue = id;
         data.FindProperty("role").intValue = (int)role;
         data.FindProperty("selectionWeight").intValue = weight;
+        data.FindProperty("excludeFromProduction").boolValue = excludeFromProduction;
         var entries = data.FindProperty("_composition");
         entries.arraySize = 1;
         entries.GetArrayElementAtIndex(0).FindPropertyRelative("_enemyId").stringValue = "unit";

@@ -19,8 +19,6 @@ namespace TeamHJD.Game.Enemies.Encounter
         private readonly EnemyCatalog _enemies;
         private bool _budgetInitialized;
         private int _currentBudget;
-        // 같은 야간 스폰 예약의 대체 위치에는 첫 요청에서 적용한 예산을 사용합니다.
-        private Guid _lastAssassinSpawnCause;
         public bool HasCatalog => _composition.HasCatalog;
         internal int CapturedBudget => _budgetInitialized ? _currentBudget : 0;
         internal void RestoreBudget(int budget)
@@ -45,31 +43,26 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <summary>Pipeline 전용 계획 Step입니다. 예산 결정 뒤 기존 분배·선택 정책이 명령을 구성합니다.</summary>
         internal bool TryPlan(EncounterSituation situation, string fixedPreset, int maximumCount,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
-            EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false)
+            EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false,
+            int eventPresetSetCount = 0)
         {
             var collection = situation.Collection;
             var snapshot = collection.Battlefield;
             bool automatic = fixedPreset == null;
             string policy = automatic ? SpawnPointSpatialPolicy.AutomaticDescription : SpawnPointSpatialPolicy.Description;
             plan = null;
-            Guid assassinSpawnCause = fixedPreset == SpawnCompositionPlanner.AssassinPresetId &&
-                context.Source == EncounterRequestSource.SituationEvent && context.Placement != null ? context.CauseEventId : Guid.Empty;
-            int budget;
-            if (assassinSpawnCause != Guid.Empty && assassinSpawnCause == _lastAssassinSpawnCause)
-            {
-                budget = CapturedBudget;
-                reason = null;
-            }
-            else
-            {
-                if (!TryDetermineBudget(snapshot, collection.Region, context, settings?.logSelectionDecisions == true,
-                        out budget, out reason)) return false;
-                _lastAssassinSpawnCause = assassinSpawnCause;
-            }
+            int budget = 0;
+            if (eventPresetSetCount == 0 && !TryDetermineBudget(snapshot, collection.Region, context,
+                    settings?.logSelectionDecisions == true, out budget, out reason)) return false;
             var timer = Stopwatch.StartNew();
             IReadOnlyList<SpawnInstruction> instructions;
             bool planned;
-            if (automatic)
+            if (eventPresetSetCount > 0)
+            {
+                planned = _composition.TryPlanEventPreset(fixedPreset, eventPresetSetCount, collection.Points,
+                    snapshot, context.Environment, context.Placement, out instructions);
+            }
+            else if (automatic)
             {
                 var request = new AreaSpawnPlanRequest(budget, maximumCount);
                 planned = _composition.TryPlan(request, situation.Candidates, snapshot,
@@ -137,15 +130,17 @@ namespace TeamHJD.Game.Enemies.Encounter
                 reason = "동일한 Match의 전장·지역 정보와 요청이 필요합니다.";
                 return false;
             }
-            if (!TryGetTargetBudget(region, out int targetBudget))
+            if (_budgetSettings.baseBudget < 1 ||
+                _budgetSettings.maximumBudget < _budgetSettings.baseBudget ||
+                (region.Mode == RegionPolicyMode.Static && _budgetSettings.staticIncreasePerRequest < 1))
             {
                 reason = "Encounter 예산 설정을 확인하세요.";
                 return false;
             }
 
-            budget = GetNextBudget(targetBudget, region.Mode);
-            _budgetInitialized = true;
-            _currentBudget = budget;
+            int targetBudget = SpawnBudgetPolicy.CalculateTotalBudget(
+                region, _budgetSettings.baseBudget, _budgetSettings.maximumBudget);
+            budget = UpdateSpawnBudget(targetBudget, region.Mode);
             if (logDecisions)
             {
                 double ratio = (double)region.CapturedCellCount / region.Definition.Geometry.TotalCellCount;
@@ -157,28 +152,20 @@ namespace TeamHJD.Game.Enemies.Encounter
             return true;
         }
 
-        /// <summary>경고 전 검사에서 예산 진행 상태를 바꾸지 않고 다음 요청의 예산을 조회합니다.</summary>
-        internal int PreviewNextBudget(RegionGridSnapshot region)
-            => region != null && region.MatchId == _matchId && TryGetTargetBudget(region, out int targetBudget)
-                ? GetNextBudget(targetBudget, region.Mode) : 0;
-
-        private bool TryGetTargetBudget(RegionGridSnapshot region, out int targetBudget)
+        private int UpdateSpawnBudget(int targetBudget, RegionPolicyMode mode)
         {
-            targetBudget = 0;
-            if (_budgetSettings.baseBudget < 1 ||
-                _budgetSettings.maximumBudget < _budgetSettings.baseBudget ||
-                (region.Mode == RegionPolicyMode.Static && _budgetSettings.staticIncreasePerRequest < 1))
-                return false;
+            if (!_budgetInitialized || mode == RegionPolicyMode.Dynamic)
+            {
+                _budgetInitialized = true;
+                _currentBudget = targetBudget;
+                return _currentBudget;
+            }
 
-            targetBudget = SpawnBudgetPolicy.CalculateTotalBudget(
-                region, _budgetSettings.baseBudget, _budgetSettings.maximumBudget);
-            return true;
+            _currentBudget = (int)Math.Min(
+                (long)_currentBudget + _budgetSettings.staticIncreasePerRequest,
+                targetBudget);
+            return _currentBudget;
         }
-
-        private int GetNextBudget(int targetBudget, RegionPolicyMode mode)
-            => !_budgetInitialized || mode == RegionPolicyMode.Dynamic
-                ? targetBudget
-                : (int)Math.Min((long)_currentBudget + _budgetSettings.staticIncreasePerRequest, targetBudget);
 
         private static void LogSquadSelection(BattlefieldSpatialSnapshot snapshot, string pointId,
             string targetName, BattlefieldPoint targetPosition, SpawnAreaContext area,

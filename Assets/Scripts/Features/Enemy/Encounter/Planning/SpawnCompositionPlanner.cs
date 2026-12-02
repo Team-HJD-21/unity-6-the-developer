@@ -12,9 +12,6 @@ using TeamHJD.Game.Contracts;
 /// </summary>
 public sealed class SpawnCompositionPlanner
 {
-    /// <summary>야간 기습이 지정 요청하는 암살자 편성 ID입니다. 일반 자동 편성에서는 제외합니다.</summary>
-    internal const string AssassinPresetId = "AssassinSquad";
-
     private readonly EnemySquadPresetCatalog _catalog;
     private readonly EnemyCatalog _enemyCatalog;
     private readonly SpawnPointSpatialPolicy _spatialPolicy = new SpawnPointSpatialPolicy();
@@ -92,11 +89,9 @@ public sealed class SpawnCompositionPlanner
         if (environment != null && (snapshot == null || environment.MatchId != snapshot.MatchId)) return false;
         if (environmentProfile != null)
         {
-            bool accepted = environmentProfile.TrySelect(request, environment, out request, out requiredPreset,
-                out string policy, out string rejectionReason);
+            request = environmentProfile.Select(request, environment, out requiredPreset, out string policy);
             LastEnvironmentPolicy = policy;
-            LastRejectionReason = rejectionReason;
-            if (!accepted) return false;
+            if (!ValidateEnvironmentOverride(requiredPreset)) return false;
         }
         if (!HasCatalog || request.SpawnBudget <= 0 || request.MaxCount <= 0 ||
             snapshot?.Grid == null || spawnPoints == null || targetPositions == null || targetAttackTypes == null ||
@@ -111,7 +106,7 @@ public sealed class SpawnCompositionPlanner
         var orders = new HashSet<string>(StringComparer.Ordinal);
         foreach (EnemySquadPreset preset in GetSpawnablePresets(request.SpawnBudget, request.MaxCount))
         {
-            if (preset.SquadOrder == AssassinPresetId) continue;
+            if (preset.ExcludeFromProduction) continue;
             if (!string.IsNullOrWhiteSpace(requiredPreset) && preset.SquadOrder != requiredPreset) continue;
             if (string.IsNullOrWhiteSpace(preset.SquadOrder) || preset.SelectionWeight <= 0 ||
                 !Enum.IsDefined(typeof(EnemySquadRole), preset.Role) || settings.GetRoleWeight(preset.Role) <= 0 ||
@@ -245,6 +240,37 @@ public sealed class SpawnCompositionPlanner
         if (battlefield == null || placement == null || (environment != null && environment.MatchId != battlefield.MatchId)) return false;
         if (!TryApplyFixedEnvironment(ref request, environment, profile)) return false;
         if (!TryReadPreset(request, out var preset, out int sets)) return false;
+        return TryPlacePreset(preset, sets, preset.TotalWeight, points, battlefield, placement, out instructions);
+    }
+
+    /// <summary>Host가 확정한 편성의 세트 수를 공통 위치 배치 정책으로 계획합니다.</summary>
+    internal bool TryPlanEventPreset(string squadOrder, int sets, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
+        MatchEnvironmentSnapshot environment, EncounterSpawnPlacement placement, out IReadOnlyList<SpawnInstruction> instructions)
+    {
+        instructions = Array.Empty<SpawnInstruction>();
+        ResetPlanningDiagnostics(environment);
+        if (battlefield == null || placement == null || (environment != null && environment.MatchId != battlefield.MatchId) ||
+            placement.Origin.Kind == SpawnOriginKind.Automatic || placement.Origin.Delivery != SpawnDeliveryMode.Immediate ||
+            sets <= 0 || !TryGetPreset(squadOrder, out var preset) || preset.Composition == null ||
+            _enemyCatalog == null) return false;
+
+        long countPerSet = 0;
+        foreach (var entry in preset.Composition)
+        {
+            if (entry == null || entry.Weight <= 0 || string.IsNullOrWhiteSpace(entry.EnemyId) ||
+                !_enemyCatalog.TryGetDefinition(entry.EnemyId, out _)) return false;
+            countPerSet += entry.Weight;
+            if (countPerSet * sets > int.MaxValue) return false;
+        }
+        return countPerSet > 0 &&
+            TryPlacePreset(preset, sets, (int)countPerSet, points, battlefield, placement, out instructions);
+    }
+
+    /// <summary>고정 편성의 완전한 세트를 현재 전장과 요청한 위치에 배치합니다.</summary>
+    private bool TryPlacePreset(EnemySquadPreset preset, int sets, int countPerSet, SpawnPointRegistry points,
+        BattlefieldSpatialSnapshot battlefield, EncounterSpawnPlacement placement, out IReadOnlyList<SpawnInstruction> instructions)
+    {
+        instructions = Array.Empty<SpawnInstruction>();
         var candidates = new List<SpatialSpawnCandidate>();
         var areas = new Dictionary<string, SpawnArea>(StringComparer.Ordinal);
         bool authored = placement.Origin.Kind == SpawnOriginKind.AuthoredPoint;
@@ -273,7 +299,7 @@ public sealed class SpawnCompositionPlanner
                 areas.Add(key, clipped); candidates.Add(new SpatialSpawnCandidate(key, clipped.Center));
             }
         }
-        var allocations = _spatialPolicy.Allocate(battlefield, candidates, sets, preset.TotalWeight, out var decisions);
+        var allocations = _spatialPolicy.Allocate(battlefield, candidates, sets, countPerSet, out var decisions);
         LastCandidates = decisions;
         var plans = new List<SpawnInstruction>();
         foreach (var allocation in allocations)
@@ -281,7 +307,7 @@ public sealed class SpawnCompositionPlanner
             if (allocation.Sets == 0) continue;
             var entries = new List<EnemySpawnEntry>();
             foreach (var entry in preset.Composition) entries.Add(new EnemySpawnEntry(entry.EnemyId, entry.Weight * allocation.Sets));
-            plans.Add(new SpawnInstruction(request.SquadOrder, authored ? allocation.SpawnPointId : "",
+            plans.Add(new SpawnInstruction(preset.SquadOrder, authored ? allocation.SpawnPointId : "",
                 entries, authored ? placement : new EncounterSpawnPlacement(placement.Origin, areas[allocation.SpawnPointId]),
                 preset.TargetRule));
         }
@@ -300,12 +326,18 @@ public sealed class SpawnCompositionPlanner
     private bool TryApplyFixedEnvironment(ref FixedPresetSpawnRequest request, MatchEnvironmentSnapshot environment,
         EncounterEnvironmentProfile profile)
     {
-        // 야간 기습은 지정된 늑대 편성과 요청 마릿수를 유지합니다.
-        if (profile == null || request.SquadOrder == AssassinPresetId) return true;
-        bool accepted = profile.TrySelect(request, environment, out request, out string policy, out string rejectionReason);
+        if (profile == null) return true;
+        request = profile.Select(request, environment, out string presetOverride, out string policy);
         LastEnvironmentPolicy = policy;
-        LastRejectionReason = rejectionReason;
-        return accepted;
+        return ValidateEnvironmentOverride(presetOverride);
+    }
+
+    private bool ValidateEnvironmentOverride(string presetOverride)
+    {
+        if (string.IsNullOrEmpty(presetOverride) || !TryGetPreset(presetOverride, out var preset) || !preset.ExcludeFromProduction)
+            return true;
+        LastRejectionReason = $"Encounter environment rule '{LastEnvironmentPolicy}' cannot set presetOverride to '{presetOverride}': this preset is excluded from production.";
+        return false;
     }
 
     /// <summary>

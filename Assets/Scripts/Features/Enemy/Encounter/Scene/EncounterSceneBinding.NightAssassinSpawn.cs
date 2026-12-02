@@ -12,6 +12,8 @@ public sealed partial class EncounterSceneBinding
 {
     /// <summary>살아 있는 BlackWolf를 조회할 때 사용하는 EnemyDefinition ID입니다.</summary>
     private const string AssassinEnemyId = "BlackWolf";
+    /// <summary>야간 기습이 요청하는 프리셋의 카탈로그 ID입니다.</summary>
+    private const string AssassinPresetId = "AssassinSquad";
     /// <summary>Host가 플레이어 위치와 늑대 생존 여부를 확인하는 간격입니다. 단위는 필드 게임초입니다.</summary>
     private const double PlayerLocationPollIntervalSeconds = 0.2;
 
@@ -198,17 +200,10 @@ public sealed partial class EncounterSceneBinding
     {
         if (_assassinSpawnWarningSent && nowSeconds < _assassinSpawnAtSeconds) return;
 
-        string assassinPresetId = SpawnCompositionPlanner.AssassinPresetId;
-        if (_pipeline?.Executor != executor || _squadCatalog == null || _spawnSources == null || executor.Catalog == null ||
-            !_squadCatalog.TryGetPreset(assassinPresetId, out var assassinPreset) || assassinPreset.TotalWeight <= 0 ||
+        if (_pipeline?.Executor != executor || _squadCatalog == null || _spawnSources == null || _requests == null ||
+            _authorityIssuer.IsEmpty || executor.Catalog == null ||
+            !_squadCatalog.TryGetPreset(AssassinPresetId, out var assassinPreset) || assassinPreset.TotalWeight <= 0 ||
             !executor.Catalog.TryGetDefinition(AssassinEnemyId, out var definition) || definition.Prefab == null)
-        {
-            ClearPendingAssassinSpawn();
-            return;
-        }
-
-        int presetCost = assassinPreset.CalculateCost(executor.Catalog);
-        if (presetCost <= 0 || presetCost > _pipeline.PreviewNextBudget(regionSnapshot))
         {
             ClearPendingAssassinSpawn();
             return;
@@ -241,17 +236,22 @@ public sealed partial class EncounterSceneBinding
 
         ClearPendingAssassinSpawn();
         Guid cause = Guid.NewGuid();
-        var result = RequestOrigin(assassinPresetId, assassinPreset.TotalWeight, EncounterRequestSource.SituationEvent, origin, cause);
+        var result = SubmitAssassinSpawn(origin, cause);
         // 실행 결과가 불명확하거나 이미 일부가 생성됐으면 편성을 중복 생성하지 않습니다.
         if (!result.HasSpawned &&
             (result.Status == EncounterRequestStatus.OriginUnavailable || result.Status == EncounterRequestStatus.SpawnFailed))
         {
             var alternateOrigin = FindAssassinSpawnOrigin(executor, regionSnapshot, battlefield, playerPosition, filter, origin);
             if (alternateOrigin != null)
-                RequestOrigin(assassinPresetId, assassinPreset.TotalWeight, EncounterRequestSource.SituationEvent, alternateOrigin, cause);
+                SubmitAssassinSpawn(alternateOrigin, cause);
         }
         _assassinsWereAlive = executor.HasLivingEnemy(_boundMatchId, AssassinEnemyId);
     }
+
+    /// <summary>현재 야간 예약으로 늑대 한 세트를 지정 위치에 요청합니다.</summary>
+    private EncounterRequestResult SubmitAssassinSpawn(EncounterSpawnOrigin origin, Guid cause)
+        => Submit(EncounterRequest.ForEvent(new MatchRequestContext(_boundMatchId, Guid.NewGuid(), _authorityIssuer),
+            new DefinitionId(AssassinPresetId), 1, origin, cause), _authorityIssuer);
 
     /// <summary>거리, 현재 점유, NavMesh를 확인해 가장 가까운 지정 지점을 고르고, 없으면 월드 영역을 찾습니다.</summary>
     /// <param name="executor">지정 스폰 지점 목록을 제공합니다.</param>

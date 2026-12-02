@@ -39,7 +39,7 @@ Host의 `MatchSession.InitializeSpawnSources`가 Match gameplay 취소 수명에
 
 현재 런처는 RegionSceneBinding의 최신 지역 Snapshot을 추가로 읽어 `EncounterPipeline.RequestSpawn()`에 전달한다. Runtime이 점유율 기반 전체 비용 예산을 산출하고, 명시 origin이면 `SpawnCompositionPlanner.TryPlanOrigin()`을 사용한다. 내부 고정 요청 타입은 `FixedPresetSpawnRequest`이며 지정된 Order·요청 마릿수·비용 예산을 보존한다. 옛 `SpawnRequest` 또는 Runtime의 기본 생성자를 새 호출부에 사용하지 않는다.
 
-환경 Profile은 일반 고정 편성에 preset override와 요청 수량 배율을 적용한다. `AssassinSquad`를 지정한 요청은 환경 Profile을 건너뛰어 원래 편성과 요청 마릿수 상한을 보존한다. World/명시 지점도 세트 비용과 요청 마릿수 상한을 모두 만족해야 한다. 환경 조정용 `budgetScale` 필드는 `MaxCount`를 조절한다.
+환경 Profile은 일반 고정 편성에 preset override와 요청 수량 배율을 적용한다. Host 이벤트는 `EncounterRequest.ForEvent`로 프리셋, 세트 수, 명시 위치, 원인 ID를 전달한다. 요청 서비스의 권한·중복 검사와 공통 위치 배치 및 실행을 사용하고, 편성·수량은 환경 규칙과 일반 예산에서 독립적이다. 이벤트가 예고 시간을 관리하고 생성 시점에 즉시 요청한다. 일반 World/명시 지점 요청은 세트 비용과 요청 마릿수 상한을 만족해야 한다. 환경 조정용 `budgetScale` 필드는 `MaxCount`를 조절한다.
 
 `Core 서비스 → IOriginAwareEncounterExecutor → 런처 → Runtime.RequestSpawn → Planner.TryPlanOrigin → Executor.Execute`로 연결된다. 환경·원인 GUID·origin/source·seed·취소를 ExecutionContext에 유지한다. Core 응답의 ExecutionSequence와 런처 내부 진단 번호는 각각의 의미를 보존하며 Request GUID로 관련 사건을 연결한다. 소환사의 `EnemySummonGenerator`는 이 origin API와 별도 경로다.
 

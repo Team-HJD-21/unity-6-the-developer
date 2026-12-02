@@ -41,9 +41,6 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         internal int CapturedBudget => _planner.CapturedBudget;
 
-        /// <summary>경고 전 검사용으로 다음 Encounter 예산을 조회합니다.</summary>
-        internal int PreviewNextBudget(RegionGridSnapshot region) => _planner.PreviewNextBudget(region);
-
         public EncounterPipeline(MatchId matchId, EnemySpawnExecutor executor, EnemySquadPresetCatalog squads,
             EncounterBudgetSettings settings, Func<RegionGridSnapshot> currentRegion = null)
             : this(matchId, executor, squads, settings, currentRegion, null) { }
@@ -90,6 +87,11 @@ namespace TeamHJD.Game.Enemies.Encounter
                 new SquadSelectionSettings { logSelectionDecisions = logBudgetDecisions }, null,
                 context, environmentProfile, out result, out summary);
 
+        /// <summary>Host 이벤트가 확정한 편성을 공통 수집·계획·실행 경로에 전달합니다.</summary>
+        internal bool SpawnEventPreset(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region, string preset, int sets,
+            EncounterExecutionContext context, out string result, out EncounterExecutionSummary summary)
+            => Run(battlefield, region, preset, 0, new SquadSelectionSettings(), null, context, null, out result, out summary, sets);
+
         /// <summary>예고한 편성의 비용과 실행 조건을 재확인하고 실제 생성 이력을 기록한다.</summary>
         internal bool ExecutePrepared(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region,
             EncounterDeferredSpawn deferred, EncounterExecutionContext context, out string result, out EncounterExecutionSummary summary)
@@ -117,13 +119,14 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <summary>요청 권한과 자료를 검증한 뒤 수집·가공·계획·실행을 순서대로 연결한다.</summary>
         private bool Run(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region, string preset, int maximum,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
-            EncounterEnvironmentProfile environmentProfile, out string result, out EncounterExecutionSummary summary)
+            EncounterEnvironmentProfile environmentProfile, out string result, out EncounterExecutionSummary summary,
+            int eventPresetSetCount = 0)
         {
             summary = new EncounterExecutionSummary(0, 0, "Rejected");
             result = "현재 Host Match의 전장·지역·요청이 필요합니다.";
             if (battlefield == null || battlefield.MatchId != _matchId || region == null || region.MatchId != _matchId ||
                 context == null || context.MatchId != _matchId || !CanExecute) return false;
-            if (maximum <= 0 || settings == null || !settings.IsValid ||
+            if ((maximum <= 0 && eventPresetSetCount <= 0) || settings == null || !settings.IsValid ||
                 (preset == null && (random == null || !random.IsAvailable)) ||
                 (preset != null && string.IsNullOrWhiteSpace(preset)))
             { result = "편성·생성 상한·Core 난수 설정을 확인하세요."; return false; }
@@ -155,7 +158,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             EncounterPlan plan;
             bool planned;
             planned = _planner.TryPlan(situation, preset, maximum, settings, random, context,
-                environmentProfile, out plan, out result, canDefer);
+                environmentProfile, out plan, out result, canDefer, eventPresetSetCount);
             if (!planned)
             {
                 summary = new EncounterExecutionSummary(0, 0, "PlanRejected", plan == null ? null :
