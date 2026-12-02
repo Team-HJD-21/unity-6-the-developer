@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &4589364342280938064
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7352568549979406588, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: UVModule.sprites.Array.data[0].sprite
+      value: 
+      objectReference: {fileID: -479760846, guid: a2e3f9548ff5c104299073027c1d508c, type: 3}
+    - target: {fileID: 8636360421550588419, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_Name
+      value: PartyMushroomHitSporeFX
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8994384460767083609, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 668e8d125c1ce9b4891c1bcb71812b4c, type: 3}

@@ -82,7 +82,13 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
     /// <summary>허용된 공격의 양수 피해를 적용하고, 사망 시 한 번 알린다.</summary>
     public bool TryTakeDamage(int damage, AttackSourceType source) => TryTakeDamage(damage, source, Vector2.zero);
 
-    internal bool TryTakeDamage(int damage, AttackSourceType source, Vector2 impactDirection)
+    internal bool TryTakeCryoDamage(int damage) =>
+        TryTakeDamage(damage, AttackSourceType.Player, Vector2.zero, isCryoDamage: true);
+
+    internal bool TryTakeDamage(int damage, AttackSourceType source, Vector2 impactDirection) =>
+        TryTakeDamage(damage, source, impactDirection, isCryoDamage: false);
+
+    private bool TryTakeDamage(int damage, AttackSourceType source, Vector2 impactDirection, bool isCryoDamage)
     {
         var network = GetComponent<EnemyNetworkController>();
         if (network != null && network.IsSpawned && !network.IsServer) return false;
@@ -103,6 +109,11 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
         if (!died && source == AttackSourceType.Player && impactDirection != Vector2.zero &&
             TryGetComponent(out EnemyMovement movement))
             movement.TryStartKnockback(impactDirection);
+        if (network != null)
+        {
+            try { network.ShowDamageFeedback(actual, died, isCryoDamage); }
+            catch (Exception error) { Debug.LogException(error, this); }
+        }
         if (DamageApplied != null)
             foreach (Action<EnemyHealth, int, AttackSourceType> observer in DamageApplied.GetInvocationList())
                 try { observer(this, actual, source); }
