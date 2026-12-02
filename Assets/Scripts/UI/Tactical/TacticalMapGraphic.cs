@@ -16,7 +16,8 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     public bool Overview, Field;
     private TacticalCommandController Owner => View != null ? View.Owner : null;
     private const float HoverRangeSeconds = 0.8f;
-    private readonly List<(TurretPresentationSnapshot Turret, float Progress)> _hoverRanges = new();
+    private const double HoverRangeHoldSeconds = 2.0;
+    private readonly List<(TurretPresentationSnapshot Turret, float Progress, double? ShrinkAt)> _hoverRanges = new();
     private Sprite _hoverRangeSprite;
     private Vector4 _hoverRangeUv;
     private Vector2 _solidUv;
@@ -61,36 +62,40 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     {
         var owner = Owner;
         if (_hoverRangeSprite == null || owner == null || !owner.isActiveAndEnabled || owner.IsOpen ||
-            owner.IsTransitioning || HudPresentationVisibility.IsSuppressed)
+            owner.IsTransitioning || HudPresentationVisibility.IsSuppressed ||
+            !View.ToggleMap.gameObject.activeInHierarchy)
         {
             _hoverRanges.Clear();
             return;
         }
 
-        var hovered = View.Tooltip.gameObject.activeInHierarchy ? owner.Hovered : null;
+        var hovered = owner.Hovered;
+        double now = Time.unscaledTimeAsDouble;
         float step = Time.unscaledDeltaTime / HoverRangeSeconds;
         bool hasHoveredRange = false;
         for (int i = _hoverRanges.Count - 1; i >= 0; i--)
         {
             var range = _hoverRanges[i];
             bool isHovered = hovered != null && range.Turret.EntityId == hovered.EntityId;
-            float progress = Mathf.MoveTowards(range.Progress, isHovered ? 1f : 0f, step);
             if (isHovered)
             {
-                _hoverRanges[i] = (hovered, progress);
+                range.Turret = hovered;
+                range.ShrinkAt = null;
                 hasHoveredRange = true;
             }
-            else if (progress > 0f)
-            {
-                _hoverRanges[i] = (range.Turret, progress);
-            }
+
+            bool show = !range.ShrinkAt.HasValue || now < range.ShrinkAt.Value;
+            range.Progress = Mathf.MoveTowards(range.Progress, show ? 1f : 0f, step);
+            if (!isHovered && !range.ShrinkAt.HasValue)
+                range.ShrinkAt = now + (1f - range.Progress) * HoverRangeSeconds + HoverRangeHoldSeconds;
+
+            if (show || range.Progress > 0f)
+                _hoverRanges[i] = range;
             else
-            {
                 _hoverRanges.RemoveAt(i);
-            }
         }
         if (hovered != null && !hasHoveredRange)
-            _hoverRanges.Add((hovered, Mathf.Min(1f, step)));
+            _hoverRanges.Add((hovered, Mathf.Min(1f, step), null));
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)
