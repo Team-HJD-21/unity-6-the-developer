@@ -1,6 +1,6 @@
 # 우주선 출격과 결과 귀환
 
-현행 기준은 `PROJECT_PLAN.md`의 Spaceship Hub 규칙이다. 우주선은 출격 전 준비와 결과 뒤 귀환을 연결하며, 전투 중 필드에서 내부로 자유롭게 왕복하지 않는다. 과거 임시 Additive 방문과 모두 입장 시 필드 정지를 실제 출입 경로로 사용하지 않는다.
+현행 기준은 `PROJECT_PLAN.md`의 Spaceship Hub 규칙이다. 우주선은 출격 전 준비와 결과 뒤 귀환을 연결하며, 전투 중 필드에서 내부로 자유롭게 왕복하지 않는다. 과거 임시 Additive 방문과 모두 입장 시 필드 정지를 실제 출입 경로로 사용하지 않는다. 좌우 방을 오가는 내부 문은 [우주선 내부 방 이동](spaceship-room-flow.md)을 참고한다.
 
 ```mermaid
 flowchart TD
@@ -31,7 +31,7 @@ flowchart TD
 
 ## 우주선 내부 벽 표시
 
-[SpaceShipGrayBox](../../../Assets/Scenes/Spaceship/SpaceShipGrayBox.unity)의 `UnderWall`은 [UnderWallFadeOnPlayerOverlap](../../../Assets/Scripts/Features/Spaceship/UnderWallFadeOnPlayerOverlap.cs)으로 상위 Tilemap의 알파를 조절한다. 부모에 `PlayerActorIdentity`가 있는 콜라이더가 Trigger에 들어오면 1초 동안 알파를 0.6으로 낮춘다. 마지막 플레이어 콜라이더가 나가면 1초 동안 1로 돌아오고, 컴포넌트가 비활성화되면 즉시 1로 복원한다. 문 출입과 Match 이동은 위 `ISpaceshipTravel` 경로를 사용한다.
+[Spaceship](../../../Assets/Scenes/Spaceship/Spaceship.unity)의 `UnderWall`은 [UnderWallFadeOnPlayerOverlap](../../../Assets/Scripts/Features/Spaceship/UnderWallFadeOnPlayerOverlap.cs)으로 상위 Tilemap의 알파를 조절한다. 부모에 `PlayerActorIdentity`가 있는 콜라이더가 Trigger에 들어오면 1초 동안 알파를 0.6으로 낮춘다. 마지막 플레이어 콜라이더가 나가면 1초 동안 1로 돌아오고, 컴포넌트가 비활성화되면 즉시 1로 복원한다. 출격과 필드 출입 제한은 위 `ISpaceshipTravel` 경로를 사용한다. 좌우 방 출입은 `SpaceshipRoomDoor`와 `SpaceshipReturnDoor`가 처리한다.
 
 ## 검증 범위
 
