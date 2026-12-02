@@ -12,6 +12,10 @@ namespace TeamHJD.Game.Presentation
         private readonly UiDisplaySettings _display;
         private readonly Action _close, _released;
         private readonly float _before;
+        private readonly bool _minimapBefore, _overviewBefore;
+        private readonly bool _compactBefore;
+        private readonly TerritoryDisplay _territoryBefore;
+        private readonly FieldSettingsTabs _fieldTabs;
         private readonly GameAudioSettings _audio;
         private readonly AudioVolumeState _audioBefore;
         private GameObject _previousSelection;
@@ -21,6 +25,10 @@ namespace TeamHJD.Game.Presentation
             _display = display ?? throw new ArgumentNullException(nameof(display));
             _close = close ?? throw new ArgumentNullException(nameof(close)); _released = released ?? throw new ArgumentNullException(nameof(released));
             _before = display.HudScale;
+            _minimapBefore = display.ShowFieldMinimap;
+            _overviewBefore = display.ShowTacticalOverview;
+            _compactBefore = display.CompactMinimap;
+            _territoryBefore = display.FieldTerritory;
             _audio = audio ?? new GameAudioSettings(); _audioBefore = _audio.Values;
             _previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _view = UnityEngine.Object.Instantiate(prefab, parent, false); _view.name = "Screen:Settings";
@@ -33,6 +41,7 @@ namespace TeamHJD.Game.Presentation
                 _view.MusicVolume.onValueChanged.AddListener(PreviewAudio);
                 _view.EffectsVolume.onValueChanged.AddListener(PreviewAudio);
             }
+            _fieldTabs = new FieldSettingsTabs(_view, _display);
             _view.Defaults.onClick.AddListener(Defaults); _view.Back.onClick.AddListener(Cancel); _view.Apply.onClick.AddListener(Apply);
         }
         private void Preview(float percent) { _display.SetHudScale(percent / 100); _view.ShowScale(_display.HudScale); }
@@ -42,7 +51,14 @@ namespace TeamHJD.Game.Presentation
             _view.ShowAudio(_audio.Values);
         }
         private void Defaults()
-        { Preview(UiDisplaySettings.DefaultScale * 100); _audio.Set(1, 1, 1); _view.ShowAudio(_audio.Values); }
+        {
+            Preview(UiDisplaySettings.DefaultScale * 100);
+            _audio.Set(1, 1, 1); _view.ShowAudio(_audio.Values);
+            _display.SetMapViews(true, false);
+            _display.CompactMinimap = false;
+            _display.FieldTerritory = TerritoryDisplay.Always;
+            _fieldTabs.RefreshLabels();
+        }
         private void Cancel() => _close();
         private void Apply() { _accepted = true; _display.Save(); _audio.Save(); _close(); }
         public void SetFocused(bool focused)
@@ -52,7 +68,7 @@ namespace TeamHJD.Game.Presentation
             if (focused)
             {
                 AppScreenPresenter.EnsureEventSystem();
-                EventSystem.current.SetSelectedGameObject(_view.HudScale.gameObject);
+                EventSystem.current.SetSelectedGameObject(_fieldTabs.FocusTarget);
             }
         }
         public void Dispose()
@@ -66,7 +82,13 @@ namespace TeamHJD.Game.Presentation
                 _view.MusicVolume.onValueChanged.RemoveListener(PreviewAudio);
                 _view.EffectsVolume.onValueChanged.RemoveListener(PreviewAudio);
             }
-            if (!_accepted) { _display.SetHudScale(_before); _audio.Restore(_audioBefore); }
+            if (!_accepted)
+            {
+                _display.SetHudScale(_before); _audio.Restore(_audioBefore);
+                _display.SetMapViews(_minimapBefore, _overviewBefore);
+                _display.CompactMinimap = _compactBefore;
+                _display.FieldTerritory = _territoryBefore;
+            }
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null &&
                 EventSystem.current.currentSelectedGameObject.transform.IsChildOf(_view.transform))
                 EventSystem.current.SetSelectedGameObject(_previousSelection != null && _previousSelection.activeInHierarchy ? _previousSelection : null);

@@ -59,6 +59,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         bool expanding = Presentation.Animating(now);
         bool visible = _owner != null && _owner.isActiveAndEnabled && _owner.Source != null &&
             _owner.Source.HasFieldActor && !_owner.IsMapPresented && !HudPresentationVisibility.IsSuppressed && snapshot != null && (snapshot.CapturedCellCount > 0 || expanding);
+        visible &= _owner != null && _owner.ShowFieldTerritory(expanding);
         // 숨김/지도 중에도 timeline과 Texture를 갱신하여 복귀 때 과거 점유를 재생하지 않습니다.
         if (snapshot == null) { if (_renderer != null) _renderer.enabled = false; RefreshExpansionTexture(); return; }
         if (_surface == null && !CreateSurface()) return;

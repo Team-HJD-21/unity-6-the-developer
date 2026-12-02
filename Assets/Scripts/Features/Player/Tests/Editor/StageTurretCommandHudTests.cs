@@ -281,7 +281,8 @@ public sealed class StageTurretCommandHudTests
         yield return null;tactical.RenderVisuals();
         Assert.That(tactical.View.DockHealth.Fraction,Is.LessThan(1));
         Assert.That(tactical.View.DockHealth.Trail,Is.GreaterThan(tactical.View.DockHealth.Fraction));
-        Assert.That(tactical.View.Incidents.Any(b=>b.gameObject.activeSelf),Is.True);
+        Assert.That(tactical.View.Incidents.Any(b=>b.gameObject.activeSelf),Is.False,
+            "The selected facility shows damage without a persistent incident list.");
         bool moved=false;deadline=Time.realtimeSinceStartup+.2f;
         while(Time.realtimeSinceStartup<deadline){yield return null;if(tactical.HitOffset(id).sqrMagnitude>.01f)moved=true;}
         Assert.That(moved,Is.True);Assert.That(Vector2.Distance(center,tactical.CameraPosition),Is.LessThan(.01f));
@@ -302,6 +303,7 @@ public sealed class StageTurretCommandHudTests
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
         yield return new EnterPlayMode();yield return EnterFieldThroughTheSpaceshipExit();
         var tactical=Object.FindAnyObjectByType<InitialStagePlayerHUD>().Tactical;
+        Object.FindAnyObjectByType<AppRoot>().DisplaySettings.SetMapViews(true, true);
         tactical.Source.LocalPlayer.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
         Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
         var definition = tactical.Regions.Definition;
@@ -505,6 +507,7 @@ public sealed class StageTurretCommandHudTests
         yield return new EnterPlayMode(); yield return null;
         yield return EnterFieldThroughTheSpaceshipExit();
         var hud=Object.FindAnyObjectByType<InitialStagePlayerHUD>(); var t=hud.Tactical;
+        Object.FindAnyObjectByType<AppRoot>().DisplaySettings.SetMapViews(true, true);
         hud.LocalPlayer.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
         Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
         var control=hud.LocalPlayer.GetComponent<PlayerControlState>();
@@ -600,6 +603,8 @@ public sealed class StageTurretCommandHudTests
             Assert.That(original.Keys.All(r=>r.forceRenderingOff),Is.True);
             Assert.That(physics!=null && physics.enabled,Is.EqualTo(collider));
             t.View.MapSettings.onClick.Invoke();
+            t.Zoom(1);
+            yield return new WaitForSecondsRealtime(t.Style.CameraZoomSeconds+.1f);
             var start=(Vector2)t.OutputCamera.pixelRect.center;var delta=new Vector2(100,-50);var before=t.CameraPosition;
             var e=new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
             {button=UnityEngine.EventSystems.PointerEventData.InputButton.Right,position=start,pressPosition=start};
@@ -763,14 +768,15 @@ public sealed class StageTurretCommandHudTests
             var menu = app.Screens.ShowMenu();
             Assert.That(menu, Is.Not.Null);
             yield return new WaitForSecondsRealtime(.35f);
-            Assert.That(debug.Panel.alpha, Is.EqualTo(1).Within(.001f));
+            Assert.That(debug.Panel.alpha, Is.Zero, "The old Pause Debug panel stays hidden.");
             double time = clock.RemainingSeconds;
             yield return new WaitForSecondsRealtime(.15f);
             Assert.That(clock.RemainingSeconds, Is.LessThan(time), "The personal menu must not pause shared world time.");
 
             long sequence = network.TurretPresentation.Snapshot.ConfirmedCommandSequence;
+            var auto = OpenDebugAuto();
             otherLease = app.LocalInput.Acquire("HUD v6 unrelated test lease");
-            debug.Auto.onClick.Invoke();
+            auto.onClick.Invoke();
             yield return new WaitForSecondsRealtime(.15f);
             Assert.That(app.Screens.Top, Is.Null);
             Assert.That(app.LocalInput.IsBlocked, Is.True, "Closing this menu must preserve another owner's lease.");
@@ -782,7 +788,7 @@ public sealed class StageTurretCommandHudTests
             Assert.That(app.Screens.ShowMenu(), Is.Not.Null);
             yield return new WaitForSecondsRealtime(.35f);
             feedback = null;
-            debug.Auto.onClick.Invoke();
+            OpenDebugAuto().onClick.Invoke();
             yield return new WaitForSecondsRealtime(.2f);
             Assert.That(app.Screens.Top, Is.Null);
             Assert.That(app.LocalInput.IsBlocked, Is.False);
@@ -813,6 +819,123 @@ public sealed class StageTurretCommandHudTests
             otherLease?.Dispose();
             if (mouse.added) UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
         }
+
+        Button OpenDebugAuto()
+        {
+            app.Screens.ShowSettings();
+            var settings = Object.FindAnyObjectByType<AppSettingsView>();
+            settings.GetComponentsInChildren<Button>().Single(b => b.name == "Debug").onClick.Invoke();
+            return settings.GetComponentsInChildren<Button>().Single(b => b.name == "터렛 자동 활성화");
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator SharedFieldSightSurvivesMapPanAndDebugNeverExplores()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var tactical = Object.FindAnyObjectByType<InitialStagePlayerHUD>().Tactical;
+        var actor = tactical.Source.LocalPlayer;
+        actor.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        app.DisplaySettings.SetMapViews(true, false);
+        yield return new WaitForSecondsRealtime(.35f);
+
+        Assert.That(tactical.UsesSharedFieldSight, Is.True);
+        Assert.That(tactical.FieldVisibilityAt(tactical.PlayerPosition), Is.EqualTo(FieldVisibilityState.Current));
+        var material = Resources.Load<Material>("Core/FieldMapMaterial");
+        Assert.That(material, Is.Not.Null);
+        Assert.That(ShaderUtil.ShaderHasError(material.shader), Is.False);
+        var minimap = tactical.View.transform.Find("Local minimap");
+        Assert.That(minimap != null && minimap.gameObject.activeInHierarchy, Is.True);
+        var mapGraphic = minimap.GetComponent<LocalMinimapGraphic>();
+        var mapCenter = RectTransformUtility.WorldToScreenPoint(null, minimap.position);
+        Assert.That(mapGraphic.raycastTarget && mapGraphic.Raycast(mapCenter, null), Is.True);
+        var outsideCircle = RectTransformUtility.WorldToScreenPoint(null,
+            minimap.TransformPoint(mapGraphic.rectTransform.rect.max * .9f));
+        Assert.That(mapGraphic.Raycast(outsideCircle, null), Is.False);
+        Vector2 originalXY = tactical.PlayerPosition;
+        Vector2 other = tactical.Turrets.Select(TacticalCommandController.Point)
+            .Where(p => tactical.FieldVisibilityAt(p) == FieldVisibilityState.Unseen)
+            .OrderByDescending(p => (p - originalXY).sqrMagnitude)
+            .First();
+        Assert.That(tactical.FieldVisibilityAt(other), Is.EqualTo(FieldVisibilityState.Unseen));
+
+        Assert.That(tactical.Open(), Is.True);
+        yield return FinishTransition(tactical);
+        Assert.That(tactical.View.Overview.gameObject.activeSelf, Is.False);
+        Assert.That(minimap.gameObject.activeSelf, Is.False);
+        Assert.That(tactical.CurrentCameraRect.width, Is.EqualTo(tactical.WorldBounds.width).Within(.1f));
+        Assert.That(tactical.CurrentCameraRect.height, Is.EqualTo(tactical.WorldBounds.height).Within(.1f));
+        tactical.Zoom(1);
+        yield return new WaitForSecondsRealtime(.25f);
+        Vector2 pointer = tactical.OutputCamera.pixelRect.center;
+        Vector2 beforePan = tactical.CameraPosition;
+        tactical.BeginPointerDrag(pointer, false);
+        tactical.PointerDrag(pointer, pointer + new Vector2(120, 0), new Vector2(120, 0), false, false);
+        yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(tactical.FieldVisibilityAt(other), Is.EqualTo(FieldVisibilityState.Unseen));
+        Assert.That(Vector2.Distance(tactical.CameraPosition, beforePan), Is.GreaterThan(1f));
+        tactical.Close();
+        yield return FinishTransition(tactical);
+
+        app.Screens.ShowMenu();
+        app.Screens.ShowSettings();
+        yield return new WaitForSecondsRealtime(.3f);
+        var settings = Object.FindAnyObjectByType<AppSettingsView>();
+        Assert.That(settings, Is.Not.Null);
+        var miniOption = settings.GetComponentsInChildren<Button>()
+            .Single(b => b.GetComponentInChildren<TMP_Text>()?.text.StartsWith("Field 미니맵") == true);
+        miniOption.onClick.Invoke();
+        Assert.That(app.DisplaySettings.ShowFieldMinimap, Is.False);
+        Assert.That(app.DisplaySettings.ShowTacticalOverview, Is.False);
+        settings.GetComponentsInChildren<Button>().Single(b => b.name == "Debug").onClick.Invoke();
+        var reveal = settings.GetComponentsInChildren<Button>()
+            .Single(b => b.GetComponentInChildren<TMP_Text>()?.text.StartsWith("전체 정보 공개") == true);
+        Assert.That(reveal.interactable, Is.True);
+        reveal.onClick.Invoke();
+        Assert.That(app.DisplaySettings.RevealFieldForDebug, Is.True);
+        Assert.That(tactical.FieldVisibilityAt(other), Is.EqualTo(FieldVisibilityState.Unseen));
+        reveal.onClick.Invoke();
+        Assert.That(app.DisplaySettings.RevealFieldForDebug, Is.False);
+        var cycle = Object.FindAnyObjectByType<MatchDayNightCycle>();
+        var phase = cycle.Phase;
+        var advance = settings.GetComponentsInChildren<Button>().Single(b => b.name == "낮·밤 전환");
+        Assert.That(advance.interactable, Is.True, "Stage_1 provides the current Host time source.");
+        advance.onClick.Invoke();
+        Assert.That(cycle.Phase, Is.Not.EqualTo(phase));
+        phase = cycle.Phase;
+        var weather = cycle.GetComponent<Map.WeatherManager>();
+        int weatherUpdates = 0;
+        void OnWeather() => weatherUpdates++;
+        weather.Changed += OnWeather;
+        var reset = settings.GetComponentsInChildren<Button>().Single(b => b.name == "날씨와 시간 초기화");
+        reset.onClick.Invoke();
+        weather.Changed -= OnWeather;
+        Assert.That(cycle.Phase, Is.EqualTo(phase));
+        Assert.That(cycle.RemainingSeconds, Is.GreaterThan(299));
+        Assert.That(weatherUpdates, Is.EqualTo(1));
+        settings.Back.onClick.Invoke();
+        app.Screens.Back();
+        Assert.That(app.DisplaySettings.ShowFieldMinimap, Is.True, "Cancel must restore the preview option.");
+
+        Vector3 original = actor.transform.position;
+        var body = actor.GetComponent<Rigidbody2D>();
+        body.position = other;
+        actor.transform.position = (Vector3)other + Vector3.forward * original.z;
+        Physics2D.SyncTransforms();
+        tactical.OutputCamera.GetComponent<TeamHJD.Game.Presentation.Scene.MatchCameraFollow>().SnapToTarget();
+        yield return new WaitForSecondsRealtime(.45f);
+        Assert.That(tactical.FieldVisibilityAt(other), Is.EqualTo(FieldVisibilityState.Current),
+            $"실제 위치 {tactical.PlayerPosition}, Field {tactical.Source.HasFieldActor}, actor HP {actor.curHp}, target {other}");
+        body.position = original;
+        actor.transform.position = original;
+        Physics2D.SyncTransforms();
+        yield return new WaitForSecondsRealtime(.35f);
+        Assert.That(tactical.FieldVisibilityAt(other), Is.EqualTo(FieldVisibilityState.Remembered));
+        yield return new ExitPlayMode();
     }
 
     private static IEnumerator FinishTransition(TacticalCommandController t)

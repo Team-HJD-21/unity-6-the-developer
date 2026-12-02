@@ -1,15 +1,19 @@
-// 개인 메뉴가 열릴 때만 우측 디버그를 표시합니다. Auto는 해당 메뉴만 닫은 뒤 기존 HUD 명령 Port로 요청합니다.
-// 다른 생존/전환 잠금과 Host 검증을 제거하지 않으며, 전장의 pause 정책을 바꾸지 않습니다.
-using TeamHJD.Game.Bootstrap;
+using System.Collections;
+using Map;
 using TeamHJD.Game.Application;
+using TeamHJD.Game.Bootstrap;
+using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public sealed class CombatHudDebugPanel : MonoBehaviour
+/// <summary>기존 HUD의 Field Debug 명령을 공용 설정창에 제공합니다.</summary>
+public sealed class CombatHudDebugPanel : MonoBehaviour, IFieldSettingsDebugActions
 {
+    // 기존 HUD 제작 참조는 유지하며, 설정창이 유일한 런타임 조작 진입점입니다.
     public CombatHudStyle Style;
     public InitialStagePlayerHUD Stage;
     public CanvasGroup Panel, Toast;
@@ -18,100 +22,94 @@ public sealed class CombatHudDebugPanel : MonoBehaviour
     public TMP_Text ToastLabel;
     private AppRoot _app;
     private WeatherDebugHud _weather;
-    private readonly CombatHudTransition _panel = new();
+    private MatchDayNightCycle _dayNight;
+    private WeatherManager _fieldWeather;
     private float _nextSearch;
     private Coroutine _autoRequest;
-    private AppPanelView _menuView;
-    private readonly Vector3[] _menuCorners = new Vector3[4];
+
+    public bool IsAvailable => isActiveAndEnabled && Stage != null && Stage.HasFieldActor && _app != null && _app.IsInitialized;
+    public bool CanChangeWeather => IsAvailable && (_weather != null
+        ? _weather.CanChangePhase
+        : _dayNight != null && _dayNight.CanRestartCurrentPhase);
 
     private void OnEnable()
     {
-        Reset.onClick.AddListener(ResetWeather); Advance.onClick.AddListener(AdvanceWeather); Auto.onClick.AddListener(Activate);
-        Stage.AutoActivationFeedback += ShowToast;
-        // 기존 제작 참조는 보존하되 별도 토스트는 더 이상 출력하지 않습니다.
-        if (ToastLabel != null) ToastLabel.text = "";
+        if (Panel != null) { Panel.alpha = 0; Panel.blocksRaycasts = Panel.interactable = false; }
         if (Toast != null) { Toast.alpha = 0; Toast.blocksRaycasts = Toast.interactable = false; }
+        if (Stage != null) Stage.AutoActivationFeedback += ShowFeedback;
     }
-    private void LateUpdate()
+
+    private void Update()
     {
-        if (Time.unscaledTime >= _nextSearch && (_app == null || _weather == null))
+        if ((_app == null || (_dayNight == null && _weather == null)) && Time.unscaledTime >= _nextSearch)
         {
             _nextSearch = Time.unscaledTime + .5f;
             if (_app == null) _app = FindFirstObjectByType<AppRoot>();
             if (_weather == null)
                 foreach (var source in FindObjectsByType<WeatherDebugHud>(FindObjectsSortMode.None))
                     if (source.gameObject.scene == gameObject.scene) { _weather = source; break; }
+            if (_weather == null && _dayNight == null)
+                foreach (var source in FindObjectsByType<MatchDayNightCycle>(FindObjectsSortMode.None))
+                {
+                    if (source.gameObject.scene != gameObject.scene) continue;
+                    _dayNight = source;
+                    _fieldWeather = source.GetComponent<WeatherManager>();
+                    break;
+                }
         }
         if (_weather != null) _weather.SuppressLegacyControls();
-        bool appReady = _app != null && _app.IsInitialized;
-        bool menu = !HudPresentationVisibility.IsSuppressed && Stage.HasFieldActor && appReady && _app.Screens.Top?.Kind == ScreenKind.Menu;
-        bool covered = HudPresentationVisibility.IsSuppressed || !appReady || (_app.Screens.Top != null && _app.Screens.Top.Kind != ScreenKind.Menu);
-        if (!Stage.HasFieldActor || covered) _panel.Snap(0);
-        _panel.Set(menu ? 1 : 0, Style.SlideSeconds);
-        float amount = _panel.Tick(Time.unscaledDeltaTime);
-        Panel.alpha = amount; Panel.blocksRaycasts = Panel.interactable = menu;
-        float outside = ((RectTransform)PanelRect.parent).rect.width * .5f + PanelRect.rect.width * .5f;
-        float dock = menu || amount > .001f ? MenuSidePosition() : 492;
-        PanelRect.anchoredPosition = new Vector2(Mathf.Lerp(outside, dock, amount), 0);
-        Reset.interactable = Advance.interactable = _weather != null && _weather.CanChangePhase;
-        Auto.interactable = menu && Stage.isActiveAndEnabled;
-        if (Toast != null) Toast.alpha = 0;
     }
-    private float MenuSidePosition()
+
+    public void ResetWeather()
     {
-        if (_menuView == null)
-            foreach (var view in FindObjectsByType<AppPanelView>(FindObjectsSortMode.None))
-                if (view is not AppSettingsView && view.Panel != null) { _menuView = view; break; }
-        if (_menuView == null) return 492;
-        var parent = (RectTransform)PanelRect.parent;
-        _menuView.Panel.GetWorldCorners(_menuCorners);
-        float right = float.NegativeInfinity;
-        foreach (var corner in _menuCorners) right = Mathf.Max(right, parent.InverseTransformPoint(corner).x);
-        var canvas = GetComponentInParent<Canvas>();
-        float gap = 12 / Mathf.Max(.001f, canvas != null ? canvas.rootCanvas.scaleFactor : 1);
-        float half = PanelRect.rect.width * PanelRect.localScale.x * .5f;
-        return Mathf.Min(right + gap + half, parent.rect.xMax - gap - half);
+        if (!CanChangeWeather) return;
+        if (_weather != null) _weather.ResetTimerAndWeather();
+        // Stage_1은 옛 버튼을 배치하지 않습니다. 동일한 Host 시간 권한과 기존 Weather 명령을 사용합니다.
+        else if (_fieldWeather == null || !_dayNight.TryRestartCurrentPhase()) return;
+        else _fieldWeather.ChangeWeather();
+        GameAlerts.Show("구간 시간과 날씨를 초기화했습니다.", AlertTone.Success);
     }
-    private void ResetWeather()
+
+    public void AdvanceWeather()
     {
-        if (_weather == null || !_weather.CanChangePhase) return;
-        _weather.ResetTimerAndWeather(); GameAlerts.Show("구간 시간과 날씨를 초기화했습니다.", AlertTone.Success);
+        if (!CanChangeWeather) return;
+        if (_weather != null) _weather.AdvanceDayNight();
+        else if (!_dayNight.TryAdvancePhase()) return;
+        GameAlerts.Show("낮밤 전환을 요청했습니다.", AlertTone.Info);
     }
-    private void AdvanceWeather()
+
+    public void RequestAutoActivation()
     {
-        if (_weather == null || !_weather.CanChangePhase) return;
-        _weather.AdvanceDayNight(); GameAlerts.Show("낮밤 전환을 요청했습니다.", AlertTone.Info);
+        if (!IsAvailable || _autoRequest != null) return;
+        var match = Stage.BoundMatchId;
+        var actor = Stage.LocalPlayer;
+        var screens = _app.Screens;
+        var settings = screens.Top;
+        if (settings?.Kind != ScreenKind.Settings || !screens.Close(settings.Id)) return;
+        var menu = screens.Top;
+        if (menu?.Kind == ScreenKind.Menu && !screens.Close(menu.Id)) return;
+        _autoRequest = StartCoroutine(RequestAfterSettingsClose(match, actor));
     }
-    private void Activate()
+
+    private IEnumerator RequestAfterSettingsClose(MatchId match, PlayerInfo actor)
     {
-        var menu = _app != null && _app.IsInitialized ? _app.Screens.Top : null;
-        if (menu == null || menu.Kind != ScreenKind.Menu || !_app.Screens.Close(menu.Id)) return;
-        if (_autoRequest != null) StopCoroutine(_autoRequest);
-        _autoRequest = StartCoroutine(RequestAfterMenuClose());
-    }
-    private System.Collections.IEnumerator RequestAfterMenuClose()
-    {
-        // 입력 lease 해제의 로컬 actor 투영도 한 프레임 진행한 뒤 기존 검사를 그대로 통과시킵니다.
+        // 설정과 개인 메뉴의 기존 lease가 반환된 뒤 현재 actor와 Match에서만 요청합니다.
         yield return null;
         _autoRequest = null;
-        if (Stage != null && Stage.HasFieldActor && _app != null && _app.IsInitialized && _app.Screens.Top == null) Stage.TryRequestAutoActivation();
+        if (IsAvailable && Stage.BoundMatchId == match && Stage.LocalPlayer == actor && _app.Screens.Top == null)
+            Stage.TryRequestAutoActivation();
     }
-    private void ShowToast(string text)
+
+    private static void ShowFeedback(string text)
     {
-        // CU View가 이미 송출하는 최종 응답/실패와 대기 안내를 여기서 다시 복제하지 않습니다.
         if (text == "자동 활성화가 시작되었습니다." || text == "자동 활성화 요청이 거절되었습니다." ||
             text == "요청을 보낼 수 없거나 이미 처리 중입니다." || text == "자동 활성화를 요청했습니다.") return;
         GameAlerts.Show(text, key: "cu/auto/preflight");
     }
+
     private void OnDisable()
     {
         if (_autoRequest != null) { StopCoroutine(_autoRequest); _autoRequest = null; }
-        if (Reset != null) Reset.onClick.RemoveListener(ResetWeather);
-        if (Advance != null) Advance.onClick.RemoveListener(AdvanceWeather);
-        if (Auto != null) Auto.onClick.RemoveListener(Activate);
-        if (Stage != null) Stage.AutoActivationFeedback -= ShowToast;
-        _panel.Snap(0);
-        if (Panel != null) { Panel.alpha = 0; Panel.blocksRaycasts = false; }
-        if (Toast != null) Toast.alpha = 0;
+        if (Stage != null) Stage.AutoActivationFeedback -= ShowFeedback;
     }
 }

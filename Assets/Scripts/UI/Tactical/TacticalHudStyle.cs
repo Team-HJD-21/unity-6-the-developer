@@ -18,6 +18,9 @@ public sealed class TacticalHudStyle : ScriptableObject
     public Texture2D OverviewTerrain;
     public string TerrainScene;
     public Rect TerrainBounds;
+    [Header("Local minimap")]
+    [Min(1)] public float LocalMapRadius = 42;
+    [Min(100)] public float LocalMapSize = 208;
     [Min(1)] public float GlyphEnterZoom = 2.5f;
     [Min(1)] public float GlyphLeaveZoom = 2.2f;
     [Min(12)] public float GlyphSize = 32;

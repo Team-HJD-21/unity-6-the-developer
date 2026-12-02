@@ -36,6 +36,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             RefreshHoverRangeSprite();
             UpdateHoverRanges();
             SetVerticesDirty();
+            Owner?.RenderSharedFieldSight();
         }
     }
 
@@ -127,13 +128,15 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             Color unlockColor = owner.Style.Territory;
             unlockColor.a *= .65f;
             foreach (var edge in _unlockBoundary)
-                Line(Project(edge.Start), Project(edge.End), Overview ? .65f : .8f, unlockColor);
+                if (owner.CanPresentFieldPoint(edge.Start) && owner.CanPresentFieldPoint(edge.End))
+                    Line(Project(edge.Start), Project(edge.End), Overview ? .65f : .8f, unlockColor);
             // Field와 전체도 모두 동일한 확정 셀 외곽 좌표를 그대로 투영합니다.
             foreach (var edge in _boundary)
                 Line(Project(edge.Start), Project(edge.End), Overview ? .8f : 1.1f, owner.Style.Territory);
         }
         foreach (var row in owner.Turrets)
         {
+            if (!owner.CanPresentFieldPoint(TacticalCommandController.Point(row))) continue;
             Vector2 p = Project(TacticalCommandController.Point(row)); if (!rectTransform.rect.Overlaps(new Rect(p - Vector2.one * 25, Vector2.one * 50))) continue;
             p+=owner.HitOffset(row.EntityId)*(Overview?.38f:PixelScale);
             var status=owner.StateOf(row);
@@ -158,7 +161,8 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         }
         if (Overview)
         {
-            foreach (var p in owner.Enemies) Quad(Project(p) - Vector2.one * 1.5f, Project(p) + Vector2.one * 1.5f, owner.Style.Enemy);
+            foreach (var p in owner.Enemies)
+                if (owner.CanPresentFieldPoint(p)) Quad(Project(p) - Vector2.one * 1.5f, Project(p) + Vector2.one * 1.5f, owner.Style.Enemy);
             var player = Project(owner.PlayerPosition); Circle(player, 5, 1.5f, owner.Style.Common.Text, 12);
             if (owner.TryControlPosition(out var cu)) Brackets(Project(cu), 5, owner.Style.Common.Power);
             Rect camera = owner.CurrentCameraRect;
@@ -170,7 +174,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         {
             if(owner.ShowEnemyGlyphs)
                 foreach(var enemy in owner.Enemies)
-                {var p=Project(enemy);if(rectTransform.rect.Contains(p))Disc(p,3*PixelScale,owner.Style.Enemy);}
+                {var p=Project(enemy);if(owner.CanPresentFieldPoint(enemy) && rectTransform.rect.Contains(p))Disc(p,3*PixelScale,owner.Style.Enemy);}
             if(owner.HasGoal) Brackets(Project(owner.GoalPosition),12*PixelScale,owner.Style.Common.Accent);
             var player=owner.PlayerVitality;var playerPoint=Project(owner.PlayerPosition)+player.Offset(Time.unscaledTime)*PixelScale;
             if(player.Maximum>0)Health(playerPoint+Vector2.down*20*PixelScale,36*PixelScale,4*PixelScale,player.Fraction,player.Trail(Time.unscaledTime));
@@ -197,6 +201,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     {
         foreach(var capture in Owner.CaptureMarkers)
         {
+            if (!Owner.CanPresentFieldPoint(capture.Position)) continue;
             Vector2 p=Project(capture.Position);float radius=Overview?7:18*PixelScale,w=Overview?2:3*PixelScale;
             Circle(p,radius,w+2*PixelScale,new Color(.025f,.04f,.035f,.94f),32);
             Arc(p,radius,w,Owner.Style.Common.Power,-90,-90+360*capture.Progress,40);
@@ -212,6 +217,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     {
         foreach(var row in Owner.Turrets)
         {
+            if (!Owner.CanPresentFieldPoint(TacticalCommandController.Point(row))) continue;
             bool selected=Owner.IsSelected(row.EntityId);
             if(!(selected || Owner.ShowAllRanges && row.IsActivated && !row.IsDestroyed))continue;
             var p=Project(TacticalCommandController.Point(row));
@@ -228,6 +234,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         foreach (var range in _hoverRanges)
         {
             Vector2 position = TacticalCommandController.Point(range.Turret);
+            if (!Owner.CanPresentFieldPoint(position)) continue;
             Vector2 center = Project(position);
             Vector2 edge = Project(position + Vector2.right * (float)range.Turret.Range);
             float radius = Vector2.Distance(center, edge) * Mathf.SmoothStep(0f, 1f, range.Progress);

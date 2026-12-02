@@ -4,6 +4,15 @@ using UnityEngine.UI;
 
 namespace TeamHJD.Game.Presentation
 {
+    public interface IFieldSettingsDebugActions
+    {
+        bool IsAvailable { get; }
+        bool CanChangeWeather { get; }
+        void ResetWeather();
+        void AdvanceWeather();
+        void RequestAutoActivation();
+    }
+
     public sealed class AppSettingsView : AppPanelView
     {
         public Slider HudScale;

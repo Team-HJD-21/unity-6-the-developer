@@ -39,7 +39,7 @@ public sealed partial class TacticalCommandController
     };
     private void InitializeMapSettings()
     {
-        ShowAllRanges = PlayerPrefs.GetInt(RangesKey,1) != 0;
+        ShowAllRanges = PlayerPrefs.GetInt(RangesKey,0) != 0;
         ShowScenery = PlayerPrefs.GetInt(SceneryKey,1) != 0;
         View.MapSettings.onClick.AddListener(() => {
             View.SettingsDrawer.gameObject.SetActive(!View.SettingsDrawer.gameObject.activeSelf);
@@ -61,7 +61,7 @@ public sealed partial class TacticalCommandController
     {
         View.RangeLabel.text="사거리";
         View.RangeState.Set(ShowAllRanges?TacticalSymbolGraphic.Symbol.RangeAll:TacticalSymbolGraphic.Symbol.RangeSelected,ShowAllRanges?Style.Common.Accent:Style.Common.Text);
-        View.SceneryLabel.text="지형지물";
+        View.SceneryLabel.text=UsesSharedFieldSight?"지형 상세":"지형지물";
         View.SceneryState.Set(ShowScenery?TacticalSymbolGraphic.Symbol.TerrainVisible:TacticalSymbolGraphic.Symbol.TerrainHidden,ShowScenery?Style.Common.Accent:Style.Common.Text);
         View.RangeLabel.color=ShowAllRanges?Style.Common.Accent:Style.Common.Text;
         View.SceneryLabel.color=ShowScenery?Style.Common.Accent:Style.Common.Text;
