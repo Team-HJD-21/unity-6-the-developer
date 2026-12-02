@@ -108,9 +108,6 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         // 튜토리얼 장착 상태는 출격·우주선 세션에 전달하지 않습니다. 조작 잠금은 공용 입력을 따릅니다.
         foreach (var behaviour in _player.GetComponents<MonoBehaviour>())
             if (behaviour is ILocalInputConsumer consumer && behaviour != _skills) consumer.BindInputBlocker(input);
-        // 전술지도에 연결된 씬 마커와 같은 맵 외곽을 플레이어 시야에도 사용합니다.
-        if (_stageHud.Tactical.TryGetAuthoredCameraBounds(out Rect cameraBounds))
-            _cameraFollow.SetWorldBounds(cameraBounds);
         _cameraFollow.Bind(_player.transform);
 
         _random = new RandomService(1);
