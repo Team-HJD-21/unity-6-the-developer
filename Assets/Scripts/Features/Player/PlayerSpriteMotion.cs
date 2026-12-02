@@ -16,7 +16,6 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     private PlayerControlState _controls;
     private PlayerWeaponSelection _selection;
     private PlayerSkillController _skills;
-    private PlayerTurretRepair _repair;
     private PlayerSkillCastPresentation _skillCast;
     private PlayerMotion _motion;
     private PlayerAimFacing _facing;
@@ -45,10 +44,10 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     public bool IsPlayingDashAnimation => _ownsDisplay &&
         (_motion == PlayerMotion.Dash || _motion == PlayerMotion.ToolDash);
     private bool IsAction => IsPlayingToolAction || _motion == PlayerMotion.Fire;
-    private bool HasSpanner => _heldRepair || (_selection != null && _selection.CurrentWeapon == WeaponType.Spanner);
+    private bool HasSpanner => _heldRepair || (_selection != null && _selection.DisplayedWeapon == WeaponType.Spanner);
     // 우주선은 전투(CanAct)가 막혀도 이동(CanMove)은 허용합니다. 이동 자세도 같은 기준을 따릅니다.
     private bool HasMovementInput => _input.MoveInput.sqrMagnitude > .001f &&
-        (_controls == null || _controls.CanMove);
+        (_controls == null || _controls.CanMove) && (_skills == null || !_skills.IsPrecisionAiming);
     private AnimationClip CurrentClip => _motions.GetClip(_motion, _hoveringAction, _lateralLean).Animation(_facing);
     private string LeanSuffix => _lateralLean == PlayerLateralLean.Neutral ? "" : $"Lean{_lateralLean}";
     private int CurrentStateHash => Animator.StringToHash(
@@ -62,7 +61,6 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
         _controls = GetComponent<PlayerControlState>();
         _selection = GetComponent<PlayerWeaponSelection>();
         _skills = GetComponent<PlayerSkillController>();
-        _repair = GetComponent<PlayerTurretRepair>();
         _skillCast = GetComponent<PlayerSkillCastPresentation>();
         _spaceManColliders = GetComponent<PlayerDirectionalColliders>();
         if (_spaceManShadow != null)
@@ -236,13 +234,9 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     private void UpdateAnimatorState()
     {
         bool supportsEightDirections = HasSpanner ? SupportsEightWayTools : SupportsEightWayRanged;
-        Vector2 lookDirection = _input.AimDirection;
-        bool repairFacing = _heldRepair && _repair != null && _repair.TryGetFacingDirection(out lookDirection);
-        PlayerAimFacing facing = repairFacing
-            ? (supportsEightDirections ? PlayerAimUtility.GetEightWayFacing(lookDirection) : PlayerAimUtility.GetFacing(lookDirection))
-            : _rig != null ? _rig.Facing : PlayerAimUtility.GetFacing(_input.AimDirection);
+        PlayerAimFacing facing = _rig != null ? _rig.Facing : PlayerAimUtility.GetFacing(_input.AimDirection);
         if (PlayerAimUtility.IsDiagonal(facing) && !supportsEightDirections)
-            facing = PlayerAimUtility.GetFacing(repairFacing ? lookDirection : _input.AimDirection);
+            facing = PlayerAimUtility.GetFacing(_input.AimDirection);
         bool hoveringAction = IsAction && HasMovementInput;
         PlayerLateralLean lateralLean = GetMovementLean(facing);
         if (!_restart && facing == _facing && hoveringAction == _hoveringAction && lateralLean == _lateralLean) return;

@@ -48,7 +48,8 @@ public sealed partial class TacticalCommandController
         SetHealth(View.DockHealth,row);
         Sprite sprite = SpriteFor(row); View.TurretIcon.sprite = sprite; View.TurretIcon.enabled = sprite != null;
         bool territoryLocked=TerritoryLocked(row);
-        View.ToggleLabel.text = Regions==null?"확인 중":TacticalPresentationRules.ToggleCaption(row,AvailablePower,pending,territoryLocked);
+        View.ToggleLabel.text = Source.RequiresCommands && Regions == null ? "확인 중" :
+            TacticalPresentationRules.ToggleCaption(row,AvailablePower,pending,territoryLocked);
         View.ToggleLabel.color = pending || territoryLocked || row.IsLocked ? Style.Inactive : row.IsActivated ? Style.Common.Health : StageTurretInteractionRules.CanToggle(row) && AvailablePower>=row.Power?Style.Active:StateColor(StateOf(row));
         var toggleIcon=View.ToggleTurret.GetComponent<UiButtonFeedback>().Icon as TacticalSymbolGraphic;
         if(toggleIcon!=null)toggleIcon.Set(territoryLocked || row.IsLocked?TacticalSymbolGraphic.Symbol.Locked:TacticalSymbolGraphic.Symbol.Active,View.ToggleLabel.color);

@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// <summary>같은 커서를 향하는 두 번째 총을 제한 시간 동안 활성화합니다.</summary>
 [DisallowMultipleComponent]
-public sealed class PlayerDualWieldSkill : PlayerSkillBase
+public sealed class PlayerDualWieldSkill : PlayerSavedSkillBase
 {
     [SerializeField, Min(.1f)] private float _duration = 8f;
     [SerializeField, Min(.1f)] private float _cooldown = 20f;

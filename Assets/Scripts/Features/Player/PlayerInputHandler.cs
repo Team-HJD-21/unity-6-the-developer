@@ -31,7 +31,6 @@ public class PlayerInputHandler : MonoBehaviour
 
     public bool WasRecoverPressed { get; private set; }
     public bool WasDashPressed { get; private set; }
-    public bool IsRepairPressed { get; private set; }
     public bool WasReloadPressed { get; private set; }
 
     // [무기 교체 (Tab)]
@@ -68,34 +67,47 @@ public class PlayerInputHandler : MonoBehaviour
         HasAimTarget = false;
     }
 
+    private bool TryProjectPointer(out Vector2 target)
+    {
+        target = default;
+        // 우주선 전환 후에도 살아 있는 이전 카메라로 커서 좌표를 투영하지 않습니다.
+        if (_mainCamera == null || !_mainCamera.isActiveAndEnabled || !_mainCamera.CompareTag("MainCamera"))
+            _mainCamera = FindAimCamera();
+        if (_mainCamera == null || !_mainCamera.isActiveAndEnabled) return false;
+        var aimPlane = new Plane(Vector3.forward, transform.position);
+        Ray pointerRay = _mainCamera.ScreenPointToRay(GameInput.PointerPosition);
+        if (!aimPlane.Raycast(pointerRay, out float distance)) return false;
+        target = pointerRay.GetPoint(distance);
+        return true;
+    }
+
+    // 정밀 조준 중에는 카메라가 이동한 프레임에도 총구와 발사가 같은 커서 투영을 사용합니다.
+    internal bool TryGetPrecisionTarget(out Vector2 target)
+    {
+        if (isActiveAndEnabled) return TryProjectPointer(out target);
+        target = MouseWorldPosition;
+        return HasAimTarget;
+    }
+
     private void Update()
     {
         // 1. 이동 방향 (WASD 및 화살표)
         MoveInput = GameInput.Move;
 
         // 2. 마우스 조준 방향 및 월드 좌표
-        HasAimTarget = false;
-        // 우주선 전환 후에도 살아 있는 이전 카메라로 커서 좌표를 투영하지 않습니다.
-        if (_mainCamera == null || !_mainCamera.isActiveAndEnabled || !_mainCamera.CompareTag("MainCamera"))
-            _mainCamera = FindAimCamera();
-        if (_mainCamera != null && _mainCamera.isActiveAndEnabled)
+        HasAimTarget = TryProjectPointer(out var target);
+        if (HasAimTarget)
         {
-            var aimPlane = new Plane(Vector3.forward, transform.position);
-            Ray pointerRay = _mainCamera.ScreenPointToRay(GameInput.PointerPosition);
-            if (aimPlane.Raycast(pointerRay, out float distance))
-            {
-                HasAimTarget = true;
-                MouseWorldPosition = pointerRay.GetPoint(distance);
-                Vector2 direction = MouseWorldPosition - (Vector2)transform.position;
-                if (PlayerAimUtility.IsValidDirection(direction)) AimDirection = direction.normalized;
-            }
+            MouseWorldPosition = target;
+            Vector2 direction = target - (Vector2)transform.position;
+            if (PlayerAimUtility.IsValidDirection(direction)) AimDirection = direction.normalized;
         }
 
         // UI가 클릭으로 닫히거나 설치가 취소되기 전의 입력 문맥을 보존합니다.
         IsAttackPressed = false;
         if (GameInput.PrimaryPointerWasPressedThisFrame && GameInput.IsPointerOverUi())
             GameInput.TryConsumePrimaryPointerPress();
-        if (_skills != null && _skills.IsPlacingSkill)
+        if (_skills != null && (_skills.IsPlacingSkill || _skills.IsPrecisionAiming))
             GameInput.ReservePrimaryPointerForPlacement();
 
         // 4. E 슬롯 입력 (단발)
@@ -105,7 +117,6 @@ public class PlayerInputHandler : MonoBehaviour
         WasSkillQPressed = GameInput.WasPressedThisFrame(GameKey.Q);
         WasRecoverPressed = GameInput.WasPressedThisFrame(GameKey.F);
         WasDashPressed = GameInput.WasPressedThisFrame(GameKey.Space);
-        IsRepairPressed = GameInput.IsPressed(GameKey.R);
         WasReloadPressed = GameInput.WasPressedThisFrame(GameKey.R);
 
         // 6. 무기 교체 입력 (Tab 키 감지)
@@ -148,7 +159,6 @@ public class PlayerInputHandler : MonoBehaviour
         _mainCamera = null;
         HasAimTarget = false;
         CancelAttackGesture();
-        IsRepairPressed = false;
         WasReloadPressed = false;
     }
 }

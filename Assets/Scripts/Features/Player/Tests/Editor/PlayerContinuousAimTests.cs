@@ -339,92 +339,79 @@ public sealed class PlayerContinuousAimTests
     }
 
     [TestCase(0f, 2f)] [TestCase(0f, -2f)] [TestCase(2f, 0f)] [TestCase(-2f, 0f)]
-    public void RepairSpannerSortsAboveTurretFromEverySideAndRestoresActorSorting(float x, float y)
+    public void SpannerSwingAndImpactSortAboveFullTurretAndDetachedBarrelFromEverySide(float x, float y)
     {
         var turretObject = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
             "Assets/Prefabs/FieldTurrets/FieldTurrets/FieldCanonTurret/stage1/FieldCanonTurret LV1.prefab"));
+        var turret = turretObject.GetComponent<TeamHJD.Game.FieldTurrets.FieldTurretBase>();
+        var spanner = CreateBoundSpanner();
         try
         {
             turretObject.transform.position = new Vector3(50000, 50000);
-            var turret = turretObject.GetComponent<TeamHJD.Game.FieldTurrets.FieldTurretBase>();
+            Assert.That(TeamHJD.Game.FieldTurrets.FieldTurretInstanceRegistry.Register(turret), Is.True);
             var turretSorting = turretObject.GetComponent<UnityEngine.Rendering.SortingGroup>();
-            turretSorting.sortingOrder = 50;
+            turretSorting.sortingLayerName = "Entities"; turretSorting.sortingOrder = 0;
             var barrelSorting = turretObject.transform.Find("RotationPoint/Gun1")
                 .GetComponent<UnityEngine.Rendering.SortingGroup>();
-            Assert.That(barrelSorting.sortAtRoot, Is.True, "The detached barrel sorts outside the turret body group.");
-            barrelSorting.sortingOrder = turretSorting.sortingOrder + 3;
-            var body = _player.GetComponent<SpriteRenderer>();
-            body.sortingOrder = -15;
+            barrelSorting.sortingLayerName = "Entities"; barrelSorting.sortingOrder = 0;
+            var body = _player.GetComponent<SpriteRenderer>(); body.sortingOrder = -15;
             _player.transform.position = turret.transform.position + new Vector3(x, y);
-            var repair = _player.GetComponent<PlayerTurretRepair>();
-            var targetState = System.Activator.CreateInstance(typeof(PlayerTurretRepair).GetField("_heldTarget", Private).FieldType,
-                new object[] { turret });
-            Set(repair, "_target", targetState);
-            typeof(PlayerTurretRepair).GetProperty("IsRepairing").GetSetMethod(true).Invoke(repair, new object[]{true});
-            Set(repair, "_heldTarget", targetState);
-            _motion.SetHeldRepair(true);
-            _visual.Refresh();
+            Set(_selection, "_currentWeapon", WeaponType.Spanner);
+            Vector2 direction = -new Vector2(x, y).normalized;
+            Input("AimDirection", direction); Input("HasAimTarget", false);
+            _motion.RefreshSpaceManBody(); Physics2D.SyncTransforms();
             var toolSorting = _visual.Renderer.GetComponent<UnityEngine.Rendering.SortingGroup>();
-            Assert.That(_visual.Renderer.sprite.name, Is.EqualTo("Spanner"));
-            Assert.That(toolSorting.enabled && toolSorting.sortAtRoot, Is.True);
-            Assert.That(toolSorting.sortingLayerID, Is.EqualTo(turretSorting.sortingLayerID));
-            Assert.That(toolSorting.sortingOrder, Is.GreaterThan(turretSorting.sortingOrder));
-            Assert.That(toolSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder),
-                "Repair must draw over the detached barrel as well as the turret body.");
-            Assert.That(_player.GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder, Is.EqualTo(-15),
-                "Only the spanner should move above the turret; the body must retain its depth.");
-            barrelSorting.sortingOrder += 10;
+            int authoredToolLayer = toolSorting.sortingLayerID;
+            int authoredToolOrder = toolSorting.sortingOrder;
             _visual.Refresh();
-            Assert.That(toolSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder),
-                "A moving barrel's current sorting order must be respected during the same repair.");
-            var clip = (AnimationClip)typeof(PlayerSpriteMotion).GetProperty("CurrentClip", Private).GetValue(_motion);
-            void Advance(float fraction) => typeof(PlayerSpriteMotion).GetMethod("AdvanceHeldRepairTime", Private)
-                .Invoke(_motion, new object[]{clip.length * fraction});
-            Advance(.49f); _visual.Refresh();
-            Assert.That(RepairSparks(), Is.Empty, "Windup must not emit a contact spark.");
-            Advance(.02f); _visual.Refresh();
-            Assert.That(repair.TryGetFacingDirection(out var contactDirection), Is.True);
-            Assert.That(Vector2.Dot(_visual.Renderer.transform.right, contactDirection), Is.GreaterThan(.998f),
-                "At contact the repair spanner should point into the turret, rather than past it.");
+            Assert.That(toolSorting.enabled, Is.True, "Idle aim towards the turret must also be drawn in front.");
+            Assert.That(spanner.TryAttack(direction), Is.True);
+            _visual.Refresh();
+            Assert.That(toolSorting.enabled && toolSorting.sortAtRoot, Is.True,
+                "Windup already has to sort over a full turret, without waiting for healing.");
+            Assert.That(toolSorting.sortingLayerName, Is.EqualTo("Entities"));
+            Assert.That(toolSorting.sortingLayerID, Is.EqualTo(authoredToolLayer));
+            Assert.That(toolSorting.sortingOrder, Is.EqualTo(authoredToolOrder));
+            Assert.That(toolSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
+            Assert.That(_player.GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder, Is.EqualTo(-15));
+            barrelSorting.sortingOrder = 1;
+            _visual.Refresh();
+            Assert.That(toolSorting.sortingOrder, Is.EqualTo(authoredToolOrder));
+            Assert.That(toolSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
+            barrelSorting.sortingOrder = 0;
+            typeof(PlayerWeaponVisual).GetMethod("PlayRepairStrikeImpact", Private)
+                .Invoke(_visual, new object[] { turret.transform.position });
+            _visual.Refresh();
             var sparks = RepairSparks();
             Assert.That(sparks.Length, Is.EqualTo(1));
-            Assert.That(sparks[0].useAutoRandomSeed, Is.False);
+            Assert.That(_visual.TryGetMuzzlePosition(out var head), Is.True);
+            Assert.That(Vector3.Distance(sparks[0].transform.position, head), Is.LessThan(.001f),
+                "Overlapping body colliders must not put the repair burst back at the handle.");
             Assert.That(sparks[0].randomSeed, Is.EqualTo(123u));
             Assert.That(_presentationRandom.Draws, Is.EqualTo(1));
-            var settings = new SerializedObject(_visual).FindProperty("_aimSpanner");
-            var sprite = _visual.Renderer.sprite;
-            Vector2 localHead = (settings.FindPropertyRelative("muzzle").vector2Value * sprite.rect.size - sprite.pivot) / sprite.pixelsPerUnit;
-            if (_visual.Renderer.flipY) localHead.y = -localHead.y;
-            Assert.That(Vector3.Distance(sparks[0].transform.position, _visual.Renderer.transform.TransformPoint(localHead)), Is.LessThan(.01f));
-            Assert.That(sparks[0].GetComponent<ParticleSystemRenderer>().sortingOrder, Is.GreaterThan(turretSorting.sortingOrder));
-            Assert.That(sparks[0].GetComponent<ParticleSystemRenderer>().sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
-            _visual.Refresh(); Advance(.1f); _visual.Refresh();
-            Assert.That(RepairSparks().Length, Is.EqualTo(1), "Repeated renders after one impact must not emit duplicates.");
-            _motion.SetHeldRepair(false); _motion.SetHeldRepair(true);
-            Advance(.51f); _visual.Refresh();
-            Assert.That(RepairSparks().Length, Is.EqualTo(2), "The next repair stroke must emit again.");
-            Assert.That(_presentationRandom.Draws, Is.EqualTo(2));
-            var boundSource = (TeamHJD.Game.Contracts.IRandomSource)typeof(PlayerWeaponVisual)
-                .GetField("_repairImpactRandom", Private).GetValue(_visual);
-            _visual.UnbindPresentationRandom();
-            Assert.That(boundSource.IsAvailable, Is.False);
-            _motion.SetHeldRepair(false); _motion.SetHeldRepair(true);
-            Advance(.51f); _visual.Refresh();
-            Assert.That(RepairSparks().Length, Is.EqualTo(2), "Missing presentation random must not use an automatic or fixed-seed fallback.");
-            Assert.That(_presentationRandom.Draws, Is.EqualTo(2));
-            typeof(PlayerTurretRepair).GetProperty("IsRepairing").GetSetMethod(true).Invoke(repair, new object[]{false});
-            _motion.SetHeldRepair(false);
-            // A delayed impact notification after release must be consumed silently.
-            typeof(PlayerSpriteMotion).GetProperty("HeldRepairImpactSequence").GetSetMethod(true)
-                .Invoke(_motion, new object[]{_motion.HeldRepairImpactSequence + 1});
+            var sparkSorting = sparks[0].GetComponent<ParticleSystemRenderer>();
+            var prefab = (ParticleSystem)new SerializedObject(_visual).FindProperty("_repairImpactPrefab").objectReferenceValue;
+            var prefabSorting = prefab.GetComponent<ParticleSystemRenderer>();
+            Assert.That(sparkSorting.sortingLayerName, Is.EqualTo("Entities"));
+            Assert.That(sparkSorting.sortingLayerID, Is.EqualTo(prefabSorting.sortingLayerID));
+            Assert.That(sparkSorting.sortingOrder, Is.GreaterThan(toolSorting.sortingOrder));
+            Assert.That(sparkSorting.sortingOrder, Is.GreaterThan(barrelSorting.sortingOrder));
+            barrelSorting.sortingOrder = 1;
             _visual.Refresh();
-            Assert.That(toolSorting.enabled, Is.False, "Finishing or cancelling repair must restore normal actor sorting.");
-            Assert.That(RepairSparks().Length, Is.EqualTo(2));
+            Assert.That(sparkSorting.sortingOrder, Is.EqualTo(prefabSorting.sortingOrder));
+            Assert.That(sparkSorting.sortingOrder, Is.GreaterThan(toolSorting.sortingOrder));
+            spanner.CancelPendingAttack(); _visual.Refresh();
+            Assert.That(toolSorting.enabled, Is.True, "Idle aim at the turret must retain the foreground sorting after cancel.");
+            Input("AimDirection", -direction);
+            _motion.RefreshSpaceManBody();
+            _visual.Refresh();
+            Assert.That(toolSorting.enabled, Is.False, "Aiming away from the turret restores normal actor sorting.");
         }
         finally
         {
-            foreach(var effect in RepairSparks()) Object.DestroyImmediate(effect.gameObject);
-            Object.DestroyImmediate(turretObject);
+            TeamHJD.Game.FieldTurrets.FieldTurretInstanceRegistry.Unregister(turret);
+            foreach (var effect in RepairSparks()) Object.DestroyImmediate(effect.gameObject);
+            Object.DestroyImmediate(spanner.gameObject); Object.DestroyImmediate(turretObject);
         }
     }
 
@@ -435,10 +422,12 @@ public sealed class PlayerContinuousAimTests
         Assert.That(effect, Is.Not.Null);
         Assert.That(effect.useAutoRandomSeed, Is.False);
         Assert.That(effect.main.loop || effect.main.playOnAwake, Is.False);
-        Assert.That(effect.main.startLifetime.constantMax, Is.LessThanOrEqualTo(.2f));
+        Assert.That(effect.main.startLifetime.constantMin, Is.GreaterThanOrEqualTo(.18f));
+        Assert.That(effect.main.startLifetime.constantMax, Is.LessThanOrEqualTo(.35f));
+        Assert.That(effect.main.startSize.constantMin, Is.GreaterThanOrEqualTo(.09f));
         Assert.That(effect.main.stopAction, Is.EqualTo(ParticleSystemStopAction.Destroy));
         Assert.That(effect.emission.burstCount, Is.EqualTo(1));
-        Assert.That(effect.emission.GetBurst(0).count.constant, Is.EqualTo(12));
+        Assert.That(effect.emission.GetBurst(0).count.constant, Is.InRange(16, 24));
         Assert.That(effect.GetComponent<ParticleSystemRenderer>().renderMode, Is.EqualTo(ParticleSystemRenderMode.Stretch));
     }
 
@@ -680,6 +669,35 @@ public sealed class PlayerContinuousAimTests
             "Assets/Prefabs/Player/PlayerSpanner.prefab"), _player.transform).GetComponent<PlayerSpannerWeapon>();
         spanner.Bind(_player.transform, _input); Set(_selection, "_spanner", spanner);
         return spanner;
+    }
+
+    [Test]
+    public void UpgradedSpannerDealsIncreasedDamageToTheActualHurtbox()
+    {
+        var spanner = CreateBoundSpanner(); var enemy = new GameObject("Upgraded spanner target");
+        Set(spanner, "_damage", 5);
+        bool before = Physics2D.queriesHitTriggers;
+        try
+        {
+            Physics2D.queriesHitTriggers = true;
+            Set(_selection, "_currentWeapon", WeaponType.Spanner);
+            var state = _player.GetComponent<PlayerArmory>().State;
+            state.GrantClaimedRewards(10, _ => true);
+            Assert.That(state.Upgrade(WeaponType.Spanner), Is.True);
+            Assert.That(state.Upgrade(WeaponType.Spanner), Is.True);
+            Input("AimDirection", Vector2.right); Input("HasAimTarget", false);
+            _motion.RefreshSpaceManBody(); _visual.Refresh();
+            _visual.TryGetSpannerStrikeGeometry(Vector2.right, out var origin, out var range);
+            enemy.transform.position = origin + Vector2.right * (range * .8f);
+            enemy.layer = LayerMask.NameToLayer("EnemyHurtbox");
+            var health = enemy.AddComponent<EnemyHealth>(); health.Initialize();
+            var body = enemy.AddComponent<CircleCollider2D>(); body.isTrigger = true; body.radius = .03f;
+            Physics2D.SyncTransforms(); Set(spanner, "_swingDirection", Vector2.right);
+            int previous = health.CurrentHealth;
+            typeof(PlayerSpannerWeapon).GetMethod("ApplyMeleeDamage", Private).Invoke(spanner, null);
+            Assert.That(health.CurrentHealth, Is.EqualTo(previous - Mathf.RoundToInt(spanner.AttackDamage * 1.3f)));
+        }
+        finally { Physics2D.queriesHitTriggers = before; Object.DestroyImmediate(enemy); Object.DestroyImmediate(spanner.gameObject); }
     }
 
     private void Input(string property, object value) => typeof(PlayerInputHandler).GetProperty(property).GetSetMethod(true).Invoke(_input, new[]{value});

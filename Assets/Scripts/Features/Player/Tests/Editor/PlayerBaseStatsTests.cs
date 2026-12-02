@@ -4,6 +4,41 @@ using NUnit.Framework;
 public sealed class PlayerBaseStatsTests
 {
     [Test]
+    public void ClaimAllFillsOnlyUnclaimedAchievedLevelsAndPreservesInvestmentsAfterRestore()
+    {
+        var state = new PlayerBaseStatsState(100, 50, 2);
+        state.TryClaim(2, 5); state.TryClaim(4, 5);
+        state.TryInvest(PlayerBaseStat.Attack);
+        Assert.That(state.CountClaimableRewards(5), Is.EqualTo(2));
+        Assert.That(state.TryClaimAll(5), Is.True);
+        Assert.That(state.AvailablePoints, Is.EqualTo(7));
+        Assert.That(state.Capture().ClaimedLevels, Is.EqualTo(new[] { 2, 3, 4, 5 }));
+        Assert.That(state.TryClaimAll(5), Is.False);
+        var restored = new PlayerBaseStatsState(100, 50, 2);
+        restored.Restore(state.Capture());
+        Assert.That(restored.TryClaimAll(5), Is.False);
+        Assert.That(restored.AvailablePoints, Is.EqualTo(7));
+        Assert.That(restored.TryClaimAll(7), Is.True);
+        Assert.That(restored.AvailablePoints, Is.EqualTo(11));
+        Assert.That(restored.Invested(PlayerBaseStat.Attack), Is.EqualTo(1));
+    }
+
+    [TestCase(-1, 0)]
+    [TestCase(1, 0)]
+    [TestCase(2, 1)]
+    [TestCase(5, 4)]
+    [TestCase(int.MaxValue, 4)]
+    public void ClaimAllHonorsTheFirstAndMaximumRewardLevels(int achieved, int rewards)
+    {
+        var state = new PlayerBaseStatsState(5, 3);
+        Assert.That(state.CountClaimableRewards(achieved), Is.EqualTo(rewards));
+        Assert.That(state.TryClaimAll(achieved), Is.EqualTo(rewards > 0));
+        Assert.That(state.AvailablePoints, Is.EqualTo(rewards));
+        Assert.That(state.CountClaimableRewards(achieved), Is.Zero);
+        Assert.That(state.TryClaimAll(achieved), Is.False);
+    }
+
+    [Test]
     public void ReachingALevelDoesNotGrantPointsUntilItsRewardIsClaimed()
     {
         var state = new PlayerBaseStatsState(100, 50);

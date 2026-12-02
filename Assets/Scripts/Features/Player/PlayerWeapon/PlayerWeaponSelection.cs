@@ -21,10 +21,13 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     private PlayerControlState _control;
     private PlayerSkillController _skills;
     private PlayerArmory _armory;
+    private bool _precisionStance;
 
     public WeaponType CurrentWeapon => _currentWeapon;
+    internal WeaponType DisplayedWeapon => _precisionStance ? WeaponType.Sniper : _currentWeapon;
     public event Action<WeaponType> WeaponChanged;
-    public bool CanSelectWeapon => isActiveAndEnabled && Time.timeScale > 0 &&
+    public bool CanSelectWeapon => !_precisionStance && CanOperateWeapon;
+    internal bool CanOperateWeapon => isActiveAndEnabled && Time.timeScale > 0 &&
         (_control == null || _control.CanAct) && (_skills == null || _skills.CanUse);
     public GameObject CurrentBulletPrefab => _currentWeapon == WeaponType.Sniper ? _sniperBulletPrefab : _bulletPrefab;
     public PlayerSpannerWeapon Spanner => _spanner;
@@ -113,9 +116,16 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
         WeaponChanged?.Invoke(weapon);
     }
 
+    internal void SetPrecisionStance(bool active)
+    {
+        if (_precisionStance == active) return;
+        _precisionStance = active;
+        RefreshEquippedObjects();
+    }
+
     private void RefreshEquippedObjects()
     {
-        bool melee = _currentWeapon == WeaponType.Spanner && _spanner != null;
+        bool melee = DisplayedWeapon == WeaponType.Spanner && _spanner != null;
         if (_weaponRig != null) _weaponRig.SetRangedWeaponVisible(!melee);
         if (_spanner != null) _spanner.gameObject.SetActive(melee);
     }

@@ -1,4 +1,5 @@
 // 설치된 폭탄의 실제 지연·피해·제거를 같은 필드 시간으로 처리합니다.
+using System;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -29,6 +30,7 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     private bool _applyingExplosion;
     private PlayerTimeBombVisual _presentation;
     private PlayerSkillResearch _research;
+    internal event Action<PlayerBombExplosion, EnemyHealth> EnemyDefeated;
     public float Damage => _damage * (_research?.Multiplier(PlayerSkillId.Bomb) ?? 1f);
 
     public void BindOwner(Transform owner) { _depth?.Bind(owner); _research = owner != null ? owner.GetComponent<PlayerSkillResearch>() : null; }
@@ -83,7 +85,12 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
         if (_hasExplosionParameter) _animator.SetBool(ExplosionHash, true);
         if (_presentation != null) _presentation.PlayExplosion(_radius, _effectSeconds);
         _applyingExplosion = true;
-        try { _areaDamage.Apply(transform.position, _radius, Damage); }
+        try
+        {
+            var defeated = EnemyDefeated;
+            _areaDamage.Apply(transform.position, _radius, Damage,
+                defeated == null ? null : enemy => defeated(this, enemy));
+        }
         finally { _applyingExplosion = false; }
         return true;
     }
