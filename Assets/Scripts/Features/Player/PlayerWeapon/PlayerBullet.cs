@@ -196,7 +196,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             if (health == null) return false;
             string identity = CheckpointActorFactory.EnsureIdentity(health.gameObject).Value;
             if (!_piercedTargets.Add(identity)) return false;
-            bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player);
+            bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player, _flightDirection);
             if (damaged && _view != null) _view.ShowImpact(contactPosition ?? (Vector2)transform.position);
             if (_maximumEnemyTargets > 0 && _piercedTargets.Count >= _maximumEnemyTargets)
             {
@@ -220,7 +220,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             if (hitbox != null) hitbox.enabled = false;
         if (isEnemy)
         {
-            if (health != null) health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player);
+            if (health != null) health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player, _flightDirection);
         }
         if (_view != null) _view.ShowImpact();
         Destroy(gameObject);

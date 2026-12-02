@@ -80,7 +80,9 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
     }
 
     /// <summary>허용된 공격의 양수 피해를 적용하고, 사망 시 한 번 알린다.</summary>
-    public bool TryTakeDamage(int damage, AttackSourceType source)
+    public bool TryTakeDamage(int damage, AttackSourceType source) => TryTakeDamage(damage, source, Vector2.zero);
+
+    internal bool TryTakeDamage(int damage, AttackSourceType source, Vector2 impactDirection)
     {
         var network = GetComponent<EnemyNetworkController>();
         if (network != null && network.IsSpawned && !network.IsServer) return false;
@@ -98,6 +100,9 @@ public partial class EnemyHealth : MonoBehaviour, IAttackableEnemy
         bool died = currentHealth == 0;
         // 피해 관측자가 재진입해도 HP0 대상은 다시 공격/회복되지 않습니다.
         if (died) _isDead = true;
+        if (!died && source == AttackSourceType.Player && impactDirection != Vector2.zero &&
+            TryGetComponent(out EnemyMovement movement))
+            movement.TryStartKnockback(impactDirection);
         if (DamageApplied != null)
             foreach (Action<EnemyHealth, int, AttackSourceType> observer in DamageApplied.GetInvocationList())
                 try { observer(this, actual, source); }

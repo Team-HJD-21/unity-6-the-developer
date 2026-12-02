@@ -178,6 +178,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
         }
 
         enemyController.ExecuteBehavior();
+        _agentMovement?.TickKnockback();
     }
 
     /// <summary>스폰 충돌 유예를 갱신하고 서버에서 사망 페이드 종료 후 제거한다.</summary>

@@ -176,6 +176,10 @@ PrefabInstance:
       propertyPath: arrivalDistance
       value: 0.6
       objectReference: {fileID: 0}
+    - target: {fileID: 4521124683538281619, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
+      propertyPath: knockbackDistance
+      value: 0.65
+      objectReference: {fileID: 0}
     - target: {fileID: 6477879295073409890, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
       propertyPath: enemyController
       value: 
