@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace TeamHJD.Game.FieldTurrets
 {
@@ -7,15 +8,19 @@ namespace TeamHJD.Game.FieldTurrets
     public sealed class FieldTurretLedIndicator : MonoBehaviour
     {
         private static readonly int LedTextureId = Shader.PropertyToID("_LedTexture");
+        private static readonly Color ActiveLightColor = new Color32(59, 131, 10, 255);
 
         [SerializeField] private Sprite _lockedSprite;
         [SerializeField] private Sprite _onSprite;
         [SerializeField] private Sprite _offSprite;
+        [SerializeField] private Light2D _light;
 
         private FieldTurretBase _turret;
         private SpriteRenderer _renderer;
         private Material _ledMaterial;
         private Sprite _boundSprite;
+
+        internal Light2D Light => _light;
 
         private void Awake()
         {
@@ -32,6 +37,12 @@ namespace TeamHJD.Game.FieldTurrets
         private void OnEnable() => RefreshSprite();
         private void LateUpdate() => RefreshSprite();
 
+        private void OnDisable()
+        {
+            if (_light != null)
+                _light.enabled = false;
+        }
+
         private void OnDestroy()
         {
             if (_ledMaterial != null)
@@ -41,11 +52,18 @@ namespace TeamHJD.Game.FieldTurrets
         private void RefreshSprite()
         {
             if (_turret == null) return;
-            Sprite sprite = _offSprite;
-            if (_turret.IsLocked)
-                sprite = _lockedSprite;
-            else if (_turret.IsActivated)
-                sprite = _onSprite;
+            bool locked = _turret.IsLocked;
+            bool activated = !locked && _turret.IsActivated && !_turret.IsDestroyed;
+            Sprite sprite = locked ? _lockedSprite : activated ? _onSprite : _offSprite;
+
+            if (_light != null)
+            {
+                bool emit = activated && sprite != null;
+                if (emit && _light.color != ActiveLightColor)
+                    _light.color = ActiveLightColor;
+                if (_light.enabled != emit)
+                    _light.enabled = emit;
+            }
 
             if (_renderer.sprite != sprite)
                 _renderer.sprite = sprite;
