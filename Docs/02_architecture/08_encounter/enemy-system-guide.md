@@ -145,6 +145,8 @@ Enemy 체크포인트 `world/enemies`는 v3부터 분대별 실제 규칙을 저
 
 서버의 행동 루프에서 `EnemyMovement`가 XY NavMesh에 목표를 투영하고 `NavMeshAgent`에 경로 계산과 이동, 지역 회피를 맡긴다. 일반 이동 중 Rigidbody2D는 Kinematic이고, 클라이언트는 `NetworkTransform`으로 위치를 받는다. `moveSpeed`에 감속 배율을 적용해 Agent의 속도를 정하고, `moveAcceleration`은 Agent 가속도에 사용한다. 공격 사거리는 콜라이더 간 거리로 판정한다. 사거리 진입·능력 실행·타깃 부재 시 `Brake()`로 Agent를 멈춘다.
 
+Troll, BattleTroll, Treant, GreenGolem, MushroomTreant와 InfectiousMushroom은 프리팹 스케일과 발 폭에 맞춘 개별 `NavMeshAgent.radius`를 사용한다. 이 반경은 무리에서 서로 피하는 간격을 정하며, NavMesh 타입의 베이크 반경은 지형과 시설 주변의 보행 가능 영역을 정한다.
+
 생성 위치와 Agent 이동은 씬에 베이크 데이터가 있는 타입을 같이 사용한다. 대형 데이터가 없는 씬에서는 기본 타입으로 생성하고 추적한다. 보스 돌진은 시작할 때 Agent를 끄고 Dynamic Rigidbody2D에 이동을 맡긴다. 돌진과 후딜이 끝나면 현재 위치에서 Agent 추적을 재개한다.
 
 ### NavMesh 목표 투영과 체크포인트

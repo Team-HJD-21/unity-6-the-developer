@@ -281,6 +281,10 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8381466863970153817, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
+      propertyPath: m_Radius
+      value: 0.12
+      objectReference: {fileID: 0}
+    - target: {fileID: 8381466863970153817, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
       propertyPath: m_ObstacleAvoidanceType
       value: 3
       objectReference: {fileID: 0}
