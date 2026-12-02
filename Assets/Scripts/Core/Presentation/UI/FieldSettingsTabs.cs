@@ -56,7 +56,7 @@ namespace TeamHJD.Game.Presentation
             _reset = MakeButton("날씨와 시간 초기화", _debugContent, new Vector2(42, -220), 360, () => FindActions()?.ResetWeather());
             _advance = MakeButton("낮·밤 전환", _debugContent, new Vector2(42, -289), 360, () => FindActions()?.AdvanceWeather());
             _auto = MakeButton("터렛 자동 활성화", _debugContent, new Vector2(42, -358), 360, () => FindActions()?.RequestAutoActivation());
-            Show(false);
+            Show(false, focus: false);
         }
 
         private void ToggleReveal()
@@ -77,7 +77,7 @@ namespace TeamHJD.Game.Presentation
             RefreshLabels();
         }
 
-        private void Show(bool debug)
+        private void Show(bool debug, bool focus = true)
         {
             _debugSelected = debug;
             _debugContent.gameObject.SetActive(debug);
@@ -92,7 +92,7 @@ namespace TeamHJD.Game.Presentation
                 _auto.interactable = actions != null;
             }
             RefreshLabels();
-            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(debug
+            if (focus && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(debug
                 ? (_reveal.isActiveAndEnabled && _reveal.interactable ? _reveal.gameObject : _generalTab.gameObject)
                 : _view.HudScale.gameObject);
         }

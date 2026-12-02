@@ -217,6 +217,8 @@ public sealed class StageTurretCommandHudTests
         hud.LocalPlayer.transform.position = new Vector3(farPosition.x, farPosition.y, hud.LocalPlayer.transform.position.z);
         yield return new WaitForSecondsRealtime(.25f);
         Assert.That(Vector2.Distance(hud.LocalPlayer.transform.position, target), Is.GreaterThan(hud.InteractionDistance));
+        Assert.That(t.FieldVisibilityAt(target), Is.EqualTo(FieldVisibilityState.Current), "The captured outpost remains in team sight.");
+        Assert.That(t.Select(id), Is.True);
         Assert.That(t.CanOperate(t.Selected),Is.True);Assert.That(t.View.ToggleLabel.text,Is.EqualTo("켜기"));
         Click(t.View.ToggleTurret);yield return new WaitForSecondsRealtime(.2f);
         Assert.That(turret.IsActivated,Is.True);Assert.That(t.View.ToggleLabel.text,Is.EqualTo("끄기"));
@@ -675,8 +677,8 @@ public sealed class StageTurretCommandHudTests
         turret = FindInactive(controller, firstId); Assert.That(turret.TryGetEntityId(out EntityId id), Is.True);
         CaptureCellForMap(regions,turret);
         player.transform.position = turret.transform.position;
-        Assert.That(hud.TrySelectTurret(id), Is.True);
         yield return new WaitForSecondsRealtime(.2f);
+        Assert.That(hud.TrySelectTurret(id), Is.True);
         int level = turret.Definition.Level;
         Click(view.Upgrade); Assert.That(view.UpgradeDrawer.gameObject.activeInHierarchy, Is.True);
         Click(view.LevelUp); yield return new WaitForSecondsRealtime(.2f); turret = Resolve(entities, id);
@@ -869,12 +871,14 @@ public sealed class StageTurretCommandHudTests
         Assert.That(minimap.gameObject.activeSelf, Is.False);
         Assert.That(tactical.CurrentCameraRect.width, Is.EqualTo(tactical.WorldBounds.width).Within(.1f));
         Assert.That(tactical.CurrentCameraRect.height, Is.EqualTo(tactical.WorldBounds.height).Within(.1f));
-        tactical.Zoom(1);
+        for (int step = 0; step < 4; step++) tactical.Zoom(1);
         yield return new WaitForSecondsRealtime(.25f);
         Vector2 pointer = tactical.OutputCamera.pixelRect.center;
         Vector2 beforePan = tactical.CameraPosition;
+        Vector2 towardCenter = tactical.WorldBounds.center - beforePan;
+        Vector2 drag = towardCenter.sqrMagnitude > .1f ? -towardCenter.normalized * 120f : new Vector2(70, 100);
         tactical.BeginPointerDrag(pointer, false);
-        tactical.PointerDrag(pointer, pointer + new Vector2(120, 0), new Vector2(120, 0), false, false);
+        tactical.PointerDrag(pointer, pointer + drag, drag, false, false);
         yield return new WaitForSecondsRealtime(.3f);
         Assert.That(tactical.FieldVisibilityAt(other), Is.EqualTo(FieldVisibilityState.Unseen));
         Assert.That(Vector2.Distance(tactical.CameraPosition, beforePan), Is.GreaterThan(1f));

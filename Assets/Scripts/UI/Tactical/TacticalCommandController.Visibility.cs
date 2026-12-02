@@ -89,7 +89,7 @@ public sealed partial class TacticalCommandController
         const float followMargin = 3f;
         field = Rect.MinMaxRect(field.xMin - followMargin, field.yMin - followMargin,
             field.xMax + followMargin, field.yMax + followMargin);
-        _fieldVisibility.Observe(field, _sampledRegions);
+        _fieldVisibility.Observe(field, Regions);
     }
 
     private void PruneUnobservedSelection()
