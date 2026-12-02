@@ -6,7 +6,7 @@
 
 첫 출격 전 우주선처럼 `EventSystem.current`가 없는 경우에만 Station이 UI 입력 모듈을 생성한다. 닫을 때 자신이 만든 모듈만 제거하며, 필드 등에서 제공하는 기존 EventSystem은 재사용하고 유지한다.
 
-- `SpaceShipGrayBox.unity`의 기존 `WeaponChoice`에 `PlayerArmoryStation`을 연결한다. 오브젝트의 그림·위치·기존 GUID를 유지한다.
+- `Spaceship.unity`의 기존 `WeaponChoice`에 `PlayerArmoryStation`을 연결한다. 오브젝트의 그림·위치·기존 GUID를 유지한다.
 - 시작 허브와 진행 중 우주선 방문 모두 `PlayerControlState.IsInSpaceship`인 로컬 생존 actor만 상호작용한다. 기존 `ILocalInputConsumer` 주입을 받은 `PlayerArmory`를 조회하고 거리(기본 3)를 검사한다.
 - 가까이 가면 `[F] 무기고`가 표시된다. F로 열고, F·Esc·닫기 버튼·거리 이탈·사망·전환·비활성화 시 닫는다. 입력 잠금은 자기 lease만 해제한다.
 - `PlayerArmory.prefab`은 편집 가능한 Canvas/UI다. 문구는 한글로 표시하고 프로젝트의 한글 지원 폰트를 연결한다. 기존 무기 그림과 UI 계층·텍스트·버튼·아이콘의 Inspector 참조를 유지하며 실행 중 UI 트리를 코드로 만들지 않는다.
@@ -67,7 +67,7 @@
 
 2026-11-15 한글화 검증: 무기고 관련 테스트 12/12 통과. 독립 실행 환경의 Canvas 캡처에서 얇은물마루 한글 문구와 강화 비교가 겹침 없이 표시됨을 확인했다. 실제 우주선 Scene에서의 수동 F 조작과 원격 Client 검증은 별도다.
 
-2026-11-15 첫 출격 전 입력 수정: 무기고 테스트 13/13 통과. EventSystem이 없는 fixture에서 키 입력 처리와 실제 포인터 입력 모듈·레이캐스트·버튼 콜백을 검사했다. 실제 Startup → SpaceShipGrayBox 경로도 자동 실행해 필드 미진입 상태의 EventSystem 부재, 무기고 열기, 스나이퍼 장착 버튼 클릭, 닫기를 확인했다. 사람이 직접 조작한 인수와 원격 Client 검증은 별도다.
+2026-11-15 첫 출격 전 입력 수정: 무기고 테스트 13/13 통과. EventSystem이 없는 fixture에서 키 입력 처리와 실제 포인터 입력 모듈·레이캐스트·버튼 콜백을 검사했다. 실제 Startup → Spaceship 경로도 자동 실행해 필드 미진입 상태의 EventSystem 부재, 무기고 열기, 스나이퍼 장착 버튼 클릭, 닫기를 확인했다. 사람이 직접 조작한 인수와 원격 Client 검증은 별도다.
 
 2026-11-15 토큰/첫 허브 후속: 무기고 런타임 9개 묶음, 상태 7개, XP 복원·롤백 2개를 각각 실행해 통과했다. 추가 5/10레벨 검사 2개는 메모리 저장소에 실제 XP·스탯을 저장한 뒤 `SpaceshipHubCompositionRoot`의 성장 읽기 경로로 새 허브에 복원해 통과했다. 첫 무기고에 5/10개, 강화 2회 후 새 actor에 3/8개, 강화 단계·투자 스탯·스킬 토큰을 확인했다. Hub 직접 실행/Startup 진입 2개도 통과했다. 직접 실행 검사는 Editor의 Startup 고정 설정 때문에 처음에 다른 시작 경로로 실패해, 테스트 동안 시작 Scene 고정을 해제하고 재검사한 결과다. 롤백 검사 1회도 Unity Scene 정리 오류로 완료되지 않아 해당 검사만 재실행해 통과했다.
 

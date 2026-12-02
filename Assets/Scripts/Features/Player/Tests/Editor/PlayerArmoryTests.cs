@@ -5,7 +5,7 @@ public sealed class PlayerArmoryTests
     [Test]
     public void SpaceshipWeaponChoiceReferencesTheAuthoredArmoryView()
     {
-        var scene=UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene("Assets/Scenes/Spaceship/SpaceShipGrayBox.unity");
+        var scene=UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene("Assets/Scenes/Spaceship/Spaceship.unity");
         try
         {
             PlayerArmoryStation station=null;

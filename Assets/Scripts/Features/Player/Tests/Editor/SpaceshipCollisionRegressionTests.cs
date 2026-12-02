@@ -23,7 +23,7 @@ public sealed class SpaceshipCollisionRegressionTests
     [Test]
     public void AuthoredSpaceshipWallsAndExitDoors_SupportTheActualFeetLayer()
     {
-        var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Spaceship/SpaceShipGrayBox.unity");
+        var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Spaceship/Spaceship.unity");
         try
         {
             int feet = LayerMask.NameToLayer("PlayerFeetBox");
