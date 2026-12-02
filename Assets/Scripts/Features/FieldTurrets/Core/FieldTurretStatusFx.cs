@@ -32,7 +32,7 @@ namespace TeamHJD.Game.FieldTurrets
 
         private readonly Atlas _atlas;
         private readonly SpriteRenderer _gun;
-        private SpriteRenderer _glow;
+        private SpriteRenderer _heatGlowRenderer;
         private float _displayedPartHeat;
         private double? _partHeatUpdatedAt;
         private readonly System.Random _visualRandom;
@@ -68,7 +68,7 @@ namespace TeamHJD.Game.FieldTurrets
             HeatGlowRenderer = null;
             if (destroyed)
             {
-                Hide(_glow);
+                Hide(_heatGlowRenderer);
                 _displayedPartHeat = 0f;
                 _partHeatUpdatedAt = null;
                 UpdateWreck(now);
@@ -140,13 +140,13 @@ namespace TeamHJD.Game.FieldTurrets
             Sprite sprite = _gun.sprite;
             if (_displayedPartHeat <= 0f || sprite == null || !_gun.enabled || _gun.forceRenderingOff)
             {
-                Hide(_glow);
+                Hide(_heatGlowRenderer);
                 return;
             }
 
-            DrawSprite(ref _glow, "Turret Overheat", sprite, _atlas.GetHeatMaterial(sprite),
+            DrawSprite(ref _heatGlowRenderer, "Turret Overheat", sprite, _atlas.GetHeatMaterial(sprite),
                 GlowOrderOffset, Vector3.zero, 1f, _displayedPartHeat, mirrorSprite: true);
-            HeatGlowRenderer = _glow;
+            HeatGlowRenderer = _heatGlowRenderer;
         }
 
         private void SetSmokeCount(int count, double now)
@@ -200,7 +200,7 @@ namespace TeamHJD.Game.FieldTurrets
         {
             SetSmokeCount(0, 0d);
             HideFire();
-            Hide(_glow);
+            Hide(_heatGlowRenderer);
             HeatGlowRenderer = null;
             _displayedPartHeat = 0f;
             _partHeatUpdatedAt = null;
@@ -226,7 +226,7 @@ namespace TeamHJD.Game.FieldTurrets
             }
             foreach (var renderer in _fire)
                 if (renderer != null && renderer.enabled) bounds.Encapsulate(renderer.bounds);
-            if (_glow != null && _glow.enabled) bounds.Encapsulate(_glow.bounds);
+            if (_heatGlowRenderer != null && _heatGlowRenderer.enabled) bounds.Encapsulate(_heatGlowRenderer.bounds);
         }
 
         public void ApplyGunMask()
@@ -234,7 +234,7 @@ namespace TeamHJD.Game.FieldTurrets
             for (int i = 0; i < _smokeCount; i++)
                 SetMask(_smoke[i].Renderer);
             foreach (var renderer in _fire) SetMask(renderer);
-            SetMask(_glow);
+            SetMask(_heatGlowRenderer);
         }
 
         private void SetMask(SpriteRenderer renderer)
