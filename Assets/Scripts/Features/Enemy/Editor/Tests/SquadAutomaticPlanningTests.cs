@@ -40,14 +40,7 @@ public sealed class SquadAutomaticPlanningTests
     public void AutomaticPlan_UsesEnvironmentCompositionAndCountWithoutMultiplyingCostBudget()
     {
         var planner = Planner(Preset("two", 2), Preset("three", 3));
-        var profile = Create<EncounterEnvironmentProfile>();
-        var serialized = new SerializedObject(profile); var rules = serialized.FindProperty("rules"); rules.arraySize = 1;
-        var rule = rules.GetArrayElementAtIndex(0);
-        rule.FindPropertyRelative("ruleId").stringValue = "night-test";
-        rule.FindPropertyRelative("timeOfDayId").stringValue = "night";
-        rule.FindPropertyRelative("presetOverride").stringValue = "two";
-        rule.FindPropertyRelative("budgetScale").floatValue = .5f;
-        serialized.ApplyModifiedPropertiesWithoutUndo();
+        var profile = NightProfile("two", .5f);
         var snapshot = Snapshot(); var environment = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30,
             default, new DefinitionId("night"));
         var points = new[] { Point("a", -3, 0), Point("b", 3, 0) };
@@ -68,15 +61,7 @@ public sealed class SquadAutomaticPlanningTests
     public void SpawnPlan_RejectsEnvironmentOverrideOfNightAssassinPreset(string requestKind)
     {
         var planner = Planner(Preset("two", 2), Preset("AssassinSquad", 2, EnemySquadRole.Ambush));
-        var profile = Create<EncounterEnvironmentProfile>();
-        var serialized = new SerializedObject(profile);
-        var rules = serialized.FindProperty("rules");
-        rules.arraySize = 1;
-        var rule = rules.GetArrayElementAtIndex(0);
-        rule.FindPropertyRelative("ruleId").stringValue = "night-test";
-        rule.FindPropertyRelative("timeOfDayId").stringValue = "night";
-        rule.FindPropertyRelative("presetOverride").stringValue = " AssassinSquad ";
-        serialized.ApplyModifiedPropertiesWithoutUndo();
+        var profile = NightProfile(" AssassinSquad ");
 
         var snapshot = Snapshot();
         var environment = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30, default, new DefinitionId("night"));
@@ -103,6 +88,53 @@ public sealed class SquadAutomaticPlanningTests
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(planner);
         Assert.That(reason, Does.Contain("night-test").And.Contain("presetOverride").And.Contain("AssassinSquad"));
         Assert.That(random.Calls, Is.Zero);
+    }
+
+    [TestCase(false, 1f)]
+    [TestCase(false, 0f)]
+    [TestCase(true, 1f)]
+    [TestCase(true, 0f)]
+    public void FixedOriginPlan_KeepsNightAssassinPresetAndCountRegardlessOfEnvironment(bool useAuthoredPoint, float budgetScale)
+    {
+        var planner = Planner(Preset("AssassinSquad", 2, EnemySquadRole.Ambush), Preset("Normal", 1), Preset("Other", 1));
+        var profile = NightProfile("Normal", budgetScale);
+        var snapshot = Snapshot();
+        var night = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30, default, new DefinitionId("night"));
+        var registry = new SpawnPointRegistry();
+        EncounterSpawnPlacement placement;
+        if (useAuthoredPoint)
+        {
+            var pointObject = new GameObject("Night ambush point");
+            _objects.Add(pointObject);
+            pointObject.transform.position = new Vector3(1, 1, 0);
+            var point = pointObject.AddComponent<SpawnPoint>();
+            registry.Initialize(new[] { point });
+            placement = new EncounterSpawnPlacement(EncounterSpawnOrigin.AtPoint(new DefinitionId(point.SpawnPointId)));
+        }
+        else
+        {
+            var area = new SpawnArea(new BattlefieldPoint(1, 1), 1, 1, 0);
+            placement = new EncounterSpawnPlacement(EncounterSpawnOrigin.AtWorld(area), area);
+        }
+
+        var request = new FixedPresetSpawnRequest("AssassinSquad", 2, 2);
+        Assert.That(planner.TryPlanOrigin(request, registry, snapshot, night, profile, placement, out var plans), Is.True);
+        Assert.That(plans.Single().SquadOrder, Is.EqualTo("AssassinSquad"));
+        Assert.That(plans.Sum(Count), Is.EqualTo(2));
+        Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("neutral"));
+
+        var insufficientBudget = new FixedPresetSpawnRequest("AssassinSquad", 2, 1);
+        Assert.That(planner.TryPlanOrigin(insufficientBudget, registry, snapshot, night, profile, placement, out plans), Is.False);
+        Assert.That(plans, Is.Empty);
+
+        var ordinaryRequest = new FixedPresetSpawnRequest("Other", 2, 2);
+        Assert.That(planner.TryPlanOrigin(ordinaryRequest, registry, snapshot, night, profile, placement, out plans),
+            Is.EqualTo(budgetScale > 0f));
+        Assert.That(planner.LastEnvironmentPolicy, Is.EqualTo("night-test"));
+        if (budgetScale > 0f)
+            Assert.That(plans.Single().SquadOrder, Is.EqualTo("Normal"));
+        else
+            Assert.That(plans, Is.Empty);
     }
 
     [Test]
@@ -569,6 +601,21 @@ public sealed class SquadAutomaticPlanningTests
         entries.GetArrayElementAtIndex(0).FindPropertyRelative("_weight").intValue = count;
         data.ApplyModifiedPropertiesWithoutUndo();
         return preset;
+    }
+
+    private EncounterEnvironmentProfile NightProfile(string presetOverride, float budgetScale = 1f)
+    {
+        var profile = Create<EncounterEnvironmentProfile>();
+        var serialized = new SerializedObject(profile);
+        var rules = serialized.FindProperty("rules");
+        rules.arraySize = 1;
+        var rule = rules.GetArrayElementAtIndex(0);
+        rule.FindPropertyRelative("ruleId").stringValue = "night-test";
+        rule.FindPropertyRelative("timeOfDayId").stringValue = "night";
+        rule.FindPropertyRelative("presetOverride").stringValue = presetOverride;
+        rule.FindPropertyRelative("budgetScale").floatValue = budgetScale;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        return profile;
     }
 
     private SpawnCompositionPlanner Planner(params EnemySquadPreset[] presets)

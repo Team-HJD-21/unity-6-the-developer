@@ -300,7 +300,8 @@ public sealed class SpawnCompositionPlanner
     private bool TryApplyFixedEnvironment(ref FixedPresetSpawnRequest request, MatchEnvironmentSnapshot environment,
         EncounterEnvironmentProfile profile)
     {
-        if (profile == null) return true;
+        // 야간 기습은 지정된 늑대 편성과 요청 마릿수를 유지합니다.
+        if (profile == null || request.SquadOrder == AssassinPresetId) return true;
         bool accepted = profile.TrySelect(request, environment, out request, out string policy, out string rejectionReason);
         LastEnvironmentPolicy = policy;
         LastRejectionReason = rejectionReason;
