@@ -11,7 +11,6 @@ public sealed class PlayerLevelRewardRow : MonoBehaviour
     [SerializeField] private Button _claimButton;
     private PlayerBaseStats _stats;
     private int _level;
-    private int _achievedLevel;
     public bool IsConfigured => _levelText != null && _rewardText != null && _buttonText != null && _claimButton != null;
     private void OnEnable() { if (_claimButton != null) _claimButton.onClick.AddListener(Claim); }
     private void OnDisable()
@@ -21,7 +20,7 @@ public sealed class PlayerLevelRewardRow : MonoBehaviour
     }
     public void Refresh(PlayerBaseStats stats, int level, int achievedLevel)
     {
-        _stats = stats; _level = level; _achievedLevel = achievedLevel;
+        _stats = stats; _level = level;
         _levelText.text = $"Lv. {level:00}";
         _rewardText.text = PlayerLevelTokenRewards.Describe(level, stats != null ? stats.PointsPerLevelReward : 1);
         _rewardText.enableAutoSizing = true;
@@ -37,7 +36,6 @@ public sealed class PlayerLevelRewardRow : MonoBehaviour
         if (_stats != null)
         {
             _stats.TryClaimReward(_level);
-            Refresh(_stats, _level, _achievedLevel);
             GetComponentInParent<PlayerLevelRewardsView>()?.Refresh();
         }
     }

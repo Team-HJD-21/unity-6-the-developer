@@ -184,7 +184,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         {
             EndBombPractice();
             _target.gameObject.SetActive(true);
-            Enter(Step.Shoot, "실습 4 / 7   사격", "2번으로 기본총을 들고 슬라임을 조준해 좌클릭하세요.", _target.transform);
+            Enter(Step.Shoot, "실습 4 / 7   사격", "무기를 사용하여 슬라임을 처치하세요.", _target.transform);
             return;
         }
 
