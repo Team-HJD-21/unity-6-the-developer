@@ -116,8 +116,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.32
-      minScalar: 0.24
+      scalar: 0.46222222
+      minScalar: 0.34666666
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -1317,8 +1317,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 0.2, g: 0.8, b: 1, a: 0}
-        key1: {r: 0.4, g: 0.85, b: 1, a: 0.65}
+        key0: {r: 0.85, g: 0.95, b: 1, a: 0}
+        key1: {r: 0.75, g: 0.89, b: 0.98, a: 0.65}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -1557,8 +1557,8 @@ ParticleSystem:
     y:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 4.8
-      minScalar: -4.8
+      scalar: 5.5
+      minScalar: -5.5
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -4961,8 +4961,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.32
-      minScalar: 0.24
+      scalar: 0.46222222
+      minScalar: 0.34666666
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -6162,8 +6162,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 0.2, g: 0.8, b: 1, a: 0.2}
-        key1: {r: 0.4, g: 0.85, b: 1, a: 0.5}
+        key0: {r: 0.69, g: 0.86, b: 0.97, a: 0.15}
+        key1: {r: 0.60, g: 0.82, b: 0.95, a: 0.44}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -6402,8 +6402,8 @@ ParticleSystem:
     y:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 3.8
-      minScalar: -3.8
+      scalar: 4.35
+      minScalar: -4.35
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -9840,8 +9840,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.32
-      minScalar: 0.24
+      scalar: 0.46222222
+      minScalar: 0.34666666
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -11041,8 +11041,8 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 0.85, g: 1, b: 1, a: 0.2}
-        key1: {r: 0.4, g: 0.85, b: 1, a: 0.9}
+        key0: {r: 0.94, g: 0.98, b: 1, a: 0.2}
+        key1: {r: 0.73, g: 0.9, b: 1, a: 0.9}
         key2: {r: 0, g: 0, b: 0, a: 0}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
@@ -11281,8 +11281,8 @@ ParticleSystem:
     y:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 1.1
-      minScalar: -1.1
+      scalar: 1.25
+      minScalar: -1.25
       maxCurve:
         serializedVersion: 2
         m_Curve:

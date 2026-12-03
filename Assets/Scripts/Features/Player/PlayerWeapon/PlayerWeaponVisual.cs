@@ -25,10 +25,6 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
     [SerializeField] private PlayerWeaponAppearance _spanner;
     [SerializeField] private PlayerWeaponAppearance _sniper;
     private Sprite _lastMissingFrame;
-    private Transform _repairSortingTarget;
-    private SortingGroup _repairTargetGroup;
-    private SortingGroup[] _repairTargetParts;
-    private uint _lastRepairImpactSequence;
     private IRandomSource _repairImpactRandom;
     private IDisposable _repairRandomLease;
 
@@ -65,7 +61,7 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         get
         {
             if (_motion != null && _motion.IsHoldingRepair) return _spanner;
-            switch (_selection.CurrentWeapon)
+            switch (_selection.DisplayedWeapon)
             {
                 case WeaponType.CryoBlaster: return _cryoBlaster;
                 case WeaponType.Spanner: return _spanner;
@@ -144,7 +140,6 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
         _weapon.enabled = true;
         RefreshForegroundHands(frame.ForegroundHands);
         RefreshRepairSorting();
-        RefreshRepairImpact();
     }
 
     private void RefreshForegroundHands(Sprite sprite)
@@ -166,7 +161,6 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
 
     private void Hide()
     {
-        _lastRepairImpactSequence = _motion != null ? _motion.HeldRepairImpactSequence : 0;
         if (_repairSortingGroup != null) _repairSortingGroup.enabled = false;
         if (_weapon != null) _weapon.enabled = false;
         if (_secondaryWeapon != null) _secondaryWeapon.enabled = false;
@@ -175,81 +169,31 @@ public sealed partial class PlayerWeaponVisual : MonoBehaviour, IPlayerPresentat
 
     private void OnDisable() => Hide();
 
-    private void RefreshRepairImpact()
+    // 불꽃의 정렬은 파티클 프리팹에 지정된 값을 사용합니다.
+    internal void PlayRepairStrikeImpact(Vector3 point)
     {
-        uint sequence = _motion.HeldRepairImpactSequence;
-        bool struck = sequence != _lastRepairImpactSequence;
-        _lastRepairImpactSequence = sequence;
-        if (!struck || _repairImpactPrefab == null || _aimRepair == null || !_aimRepair.isActiveAndEnabled ||
-            !_aimRepair.IsRepairing || _aimRepair.TargetTransform == null || !_motion.IsHoldingRepair ||
+        if (!isActiveAndEnabled || _repairImpactPrefab == null || _body == null || _sortingGroup == null ||
             _repairImpactRandom == null || !_repairImpactRandom.IsAvailable ||
             (_aimControls != null && !_aimControls.CanAct) ||
             !TeamHJD.Game.Presentation.Scene.FieldSimulationTime.CanAdvance(this)) return;
-
-        Vector3 point = _continuousAim
-            ? _weapon.transform.TransformPoint(SpritePoint(_aimSpanner.sprite, _aimSpanner.muzzle, _weapon.flipY))
-            : _weapon.bounds.ClosestPoint(_aimRepair.TargetTransform.position);
+        // 몸통/포신 Collider가 겹치면 접촉점이 손잡이 쪽으로 잡힐 수 있습니다.
+        // 수리 판정은 접촉점을 사용하되 불꽃은 현재 타격 자세의 스패너 머리에 맞춥니다.
+        if (_continuousAim && _selection != null && _selection.CurrentWeapon == WeaponType.Spanner && TryGetMuzzlePosition(out var head))
+            point = head;
         point.z = transform.position.z;
         uint seed = (uint)_repairImpactRandom.NextInt(1, int.MaxValue);
         var effect = Instantiate(_repairImpactPrefab, point, Quaternion.identity);
         effect.useAutoRandomSeed = false;
         effect.randomSeed = seed;
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(effect.gameObject, gameObject.scene);
-        var renderer = effect.GetComponent<ParticleSystemRenderer>();
-        if (renderer != null)
-        {
-            bool separate = _repairSortingGroup != null && _repairSortingGroup.enabled;
-            renderer.sortingLayerID = separate ? _repairSortingGroup.sortingLayerID : _body.sortingLayerID;
-            renderer.sortingOrder = Mathf.Min(short.MaxValue,
-                (separate ? _repairSortingGroup.sortingOrder : _sortingGroup.sortingOrder) + 1);
-        }
         effect.Play();
     }
 
-    private void RefreshRepairSorting()
+    private void RefreshRepairSorting(Vector2 aimDirection = default)
     {
         if (_repairSortingGroup == null) return;
-        bool repairing = _aimRepair != null && _aimRepair.isActiveAndEnabled && _aimRepair.IsRepairing &&
-            _aimRepair.TargetTransform != null && _motion.IsHoldingRepair;
-        _repairSortingGroup.enabled = repairing;
-        if (!repairing) return;
-
-        // Only the tool leaves the actor group while repairing. The body keeps
-        // its normal world depth, even when the turret is in front of it.
-        int layer = _sortingGroup.sortingLayerID;
-        int order = _sortingGroup.sortingOrder;
-        if (_repairSortingTarget != _aimRepair.TargetTransform)
-        {
-            _repairSortingTarget = _aimRepair.TargetTransform;
-            _repairTargetParts = _repairSortingTarget.GetComponentsInChildren<SortingGroup>(true);
-            _repairTargetGroup = _repairSortingTarget.GetComponentInParent<SortingGroup>();
-            while (_repairTargetGroup != null && !_repairTargetGroup.sortAtRoot)
-            {
-                var parent = _repairTargetGroup.transform.parent;
-                var outer = parent != null ? parent.GetComponentInParent<SortingGroup>() : null;
-                if (outer == null || !outer.isActiveAndEnabled) break;
-                _repairTargetGroup = outer;
-            }
-        }
-        IncludeRepairSorting(_repairTargetGroup, ref layer, ref order);
-        // Detached barrels use sortAtRoot and are sorted independently of the
-        // turret body. Keep the tool above those parts as their depth changes.
-        foreach (var part in _repairTargetParts)
-            if (part != null && part.sortAtRoot) IncludeRepairSorting(part, ref layer, ref order);
-        _repairSortingGroup.sortAtRoot = true;
-        _repairSortingGroup.sortingLayerID = layer;
-        _repairSortingGroup.sortingOrder = Mathf.Min(order + 1, short.MaxValue);
-    }
-
-    private static void IncludeRepairSorting(SortingGroup group, ref int layer, ref int order)
-    {
-        if (group == null || !group.isActiveAndEnabled) return;
-        int groupLayer = SortingLayer.GetLayerValueFromID(group.sortingLayerID);
-        int currentLayer = SortingLayer.GetLayerValueFromID(layer);
-        if (groupLayer > currentLayer || (groupLayer == currentLayer && group.sortingOrder > order))
-        {
-            layer = group.sortingLayerID;
-            order = group.sortingOrder;
-        }
+        // 닿을 수 있는 포탑을 향해 스패너를 들면 프리팹에 지정한 무기 정렬을 활성화합니다.
+        _repairSortingGroup.enabled = _selection != null && _selection.CurrentWeapon == WeaponType.Spanner &&
+            _selection.Spanner != null && _selection.Spanner.HasSortingTarget(aimDirection);
     }
 }

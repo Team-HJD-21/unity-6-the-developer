@@ -1,0 +1,451 @@
+using System;
+using System.Collections.Generic;
+using TeamHJD.Game.Application;
+using TeamHJD.Game.Bootstrap;
+using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
+using TeamHJD.Game.FieldTurrets;
+using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation.Scene;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>축소 훈련장에서 이동, 스킬 장착과 사용, 사격, 포탑 가동과 수리를 연습합니다.</summary>
+public sealed class PlayerFieldTutorial : MonoBehaviour
+{
+    private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Defend, Complete, Failed }
+    private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Ammo, Dash }
+
+    // 필드에서는 화면 표시와 전투 중 확인할 정보만 설명합니다.
+    private static readonly (string Title, string Details)[] HudPages =
+    {
+        ("플레이어 상태창", "I를 눌러 레벨, 경험치, 능력치와 받을 수 있는 보상을 확인하세요. 상태창을 닫으면 다음 안내로 넘어가요."),
+        ("전술지도", "M을 눌러 제어장치와 포탑의 위치를 확인하세요. 지도가 열린 뒤 닫으면 다음 안내로 넘어가요."),
+        ("플레이어 체력", "왼쪽은 플레이어의 남은 체력이에요. 적에게 맞으면 줄고, 전부 떨어지면 쓰러져요."),
+        ("제어장치와 전력", "오른쪽 두 바는 지켜야 할 제어장치의 체력과 남은 전력이에요. 포탑을 켜면 전력이 줄어요."),
+        ("낮·밤 타이머", "상단 중앙의 DAY와 NIGHT는 현재 시간대를 뜻해요. 옆의 숫자는 다음 시간대로 바뀌기까지 남은 시간이에요."),
+        ("무기와 탄약", "왼쪽 아래는 현재 무기와 잔탄이에요. 기본총은 남은 탄약/최대 탄약, 냉각총은 %, 스패너는 ∞로 표시돼요. R로 재장전해요."),
+        ("대시 상태", "하단 아이콘의 어두운 효과가 사라지면 Space로 다시 대시할 수 있어요.")
+    };
+
+    private const string BombEquipInstruction =
+        "화면 아래 가운데에 마우스를 올리고, 시한폭탄을 왼쪽 Q나 오른쪽 E로 드래그하세요.";
+
+    // 가운데를 비워 폭탄 한 발의 범위에 슬라임 세 마리를 넣습니다.
+    private static readonly Vector2[] BombTargetOffsets = { new(-2.6f, 0f), new(1.8f, 2.1f), new(1.8f, -2.1f) };
+
+    // 기존 방어 등장 지점을 기준으로 좌우 간격을 두고 함께 등장합니다.
+    private static readonly Vector2[] DefenseSpawnOffsets =
+    {
+        Vector2.zero, new(-1.75f, 2.25f), new(-1.75f, -2.25f), new(-3.5f, 1.1f), new(-3.5f, -1.1f)
+    };
+
+    [SerializeField] private GameObject _playerPrefab;
+    [SerializeField] private PlayerStart _playerStart;
+    [SerializeField] private MatchCameraFollow _cameraFollow;
+    [SerializeField] private FieldTurretController _power;
+    [SerializeField] private FieldTurretBase _turret;
+    [SerializeField] private ControlUnitHealth _controlUnit;
+    [SerializeField] private Transform _waypoint;
+    [SerializeField] private EnemyHealth _target;
+    [SerializeField] private EnemyHealth _attacker;
+    [SerializeField] private TMP_Text _title;
+    [SerializeField] private TMP_Text _instruction;
+    [SerializeField] private RectTransform _marker;
+    [SerializeField] private InitialStagePlayerHUD _stageHud;
+    [SerializeField] private PlayerSkillHudSceneBinding _skillHud;
+    [SerializeField] private Canvas _guide;
+    [SerializeField] private PlayerBossCutscenePreview _bossEntrance;
+    [SerializeField] private TMP_Text _hudDetails;
+    [SerializeField] private Button _hudNext;
+    [SerializeField] private TMP_Text _hudNextLabel;
+
+    private static readonly PlayerId LocalPlayer = new("tutorial-player");
+    private static readonly MatchId TutorialScope = new("stage-1-tutorial");
+    private readonly InputLockService _input = new();
+    private LocalPlayerActorSpawner _spawner;
+    private GameObject _player;
+    private PlayerInfo _health;
+    private PlayerSkillController _skills;
+    private PlayerBomb _bomb;
+    private CombatSkillPicker _bombPicker;
+    private PlayerStatusPanel _status;
+    private PlayerFieldTutorialHudFocus _hudFocus;
+    private CombatVitalsGroup _playerVitals;
+    private CombatVitalsGroup _controlUnitVitals;
+    private CombatHudHeader _header;
+    private CombatWeaponStack _weaponHud;
+    private RectTransform _dashHud;
+    private RandomService _random;
+    private IDisposable _powerRandom;
+    private MatchClock _clock;
+    private IDisposable _dayNightBinding;
+    private Step _step;
+    private EnemyHealth[] _defenseWave;
+    private int _remainingAttackers;
+    private HudPage _hudPage;
+    private bool _hudPanelOpened;
+    private Transform _goal;
+    private readonly EnemyHealth[] _bombTargets = new EnemyHealth[BombTargetOffsets.Length];
+    private readonly Dictionary<PlayerBombExplosion, int> _practiceBombs = new();
+    private bool _bombPracticeComplete;
+    private bool _bombPracticeRetry;
+    private string BombSlot => _skills.Loadout.Q == PlayerSkillId.Bomb ? "Q" :
+        _skills.Loadout.E == PlayerSkillId.Bomb ? "E" : null;
+
+    private void Start()
+    {
+        var app = FindFirstObjectByType<AppRoot>();
+        _spawner = new LocalPlayerActorSpawner(_playerPrefab, transform, app?.PresentationRandom);
+        _player = _spawner.Spawn(LocalPlayer, _playerStart);
+        _health = _player.GetComponent<PlayerInfo>();
+        _skills = _player.GetComponent<PlayerSkillController>();
+        _bomb = _player.GetComponent<PlayerBomb>();
+        _bomb.Placed += OnPracticeBombPlaced;
+        IInputBlocker input = app != null && app.IsInitialized ? app.LocalInput : _input;
+        // 튜토리얼 장착 상태는 출격·우주선 세션에 전달하지 않습니다. 조작 잠금은 공용 입력을 따릅니다.
+        foreach (var behaviour in _player.GetComponents<MonoBehaviour>())
+            if (behaviour is ILocalInputConsumer consumer && behaviour != _skills) consumer.BindInputBlocker(input);
+        _cameraFollow.Bind(_player.transform);
+
+        _random = new RandomService(1);
+        _powerRandom = _power.BindRandom(_random);
+        int startingHealth = Mathf.Max(1, Mathf.RoundToInt(_turret.MaxHealth * .55f));
+        _turret.PrepareInitialization(new FieldTurretInitializationData(_turret.Definition, startingHealth), _power);
+        _turret.gameObject.SetActive(true);
+        FieldTurretInstanceRegistry.LevelUpgraded += OnTurretReplaced;
+        FieldTurretInstanceRegistry.LevelDowngraded += OnTurretReplaced;
+
+        // 필드 HUD를 이 훈련장의 로컬 플레이어에 연결합니다.
+        _stageHud.BindLocalActor(TutorialScope, LocalPlayer, _player);
+        _skillHud.BindLocalPlayer(_skills);
+        _bombPicker = _skillHud.GetComponent<PlayerSkillHud>().CombatPicker;
+        _bossEntrance.BindInputBlocker(input);
+        _status = _stageHud.GetComponent<PlayerStatusPanel>();
+        foreach (var vitals in _stageHud.GetComponentsInChildren<CombatVitalsGroup>(true))
+            if (vitals.RightEdge) _controlUnitVitals = vitals;
+            else _playerVitals = vitals;
+        _header = _skillHud.GetComponentInChildren<CombatHudHeader>(true);
+        var dayNight = gameObject.AddComponent<MatchDayNightCycle>();
+        _clock = new MatchClock(TutorialScope, new UnityTimestampSource());
+        _dayNightBinding = dayNight.BindAuthority(TutorialScope, _clock, 1, () => true, default);
+        _header.ClockLabel.gameObject.SetActive(true);
+        _header.HeaderBackplate.gameObject.SetActive(true);
+        _weaponHud = _skillHud.GetComponentInChildren<CombatWeaponStack>(true);
+        _dashHud = _skillHud.GetComponentInChildren<PlayerDashHud>(true).transform as RectTransform;
+        _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
+        _hudNext.onClick.AddListener(AdvanceHudPage);
+        Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
+    }
+
+    private void Update()
+    {
+        _clock?.Pump();
+        if (_player == null || _step is Step.Complete or Step.Failed) return;
+        if (_health.IsDestroyed || _controlUnit.IsDestroyed || _turret.IsDestroyed)
+        {
+            if (_step == Step.Bomb) EndBombPractice();
+            Enter(Step.Failed, "실습 중단", "씬을 다시 실행하면 처음부터 연습할 수 있습니다.");
+            return;
+        }
+
+        switch (_step)
+        {
+            case Step.Move when Vector2.Distance(_waypoint.position, _player.transform.position) <= 1.5f:
+                ShowHudPage();
+                break;
+            case Step.HudOverview when IsHudPanelPage:
+                UpdateHudPanelPractice();
+                break;
+            case Step.Bomb:
+                UpdateBombPractice();
+                break;
+            case Step.Shoot when _target.IsDead:
+                _target.gameObject.SetActive(false);
+                Enter(Step.Activate, "실습 5 / 7   포탑 가동", "포탑 가까이에서 F를 눌러 전력을 공급하세요.", _turret.transform);
+                break;
+            case Step.Activate when _turret.IsActivated:
+                Enter(Step.Repair, "실습 6 / 7   포탑 수리", "1번으로 스패너를 들고 좌클릭으로 포탑 체력을 가득 채우세요.", _turret.transform);
+                break;
+            case Step.Repair when _turret.CurrentHealth >= _turret.MaxHealth:
+                StartDefense();
+                break;
+            case Step.Defend:
+                UpdateDefense();
+                break;
+        }
+    }
+
+    private void UpdateBombPractice()
+    {
+        if (_bombPracticeComplete)
+        {
+            EndBombPractice();
+            _target.gameObject.SetActive(true);
+            Enter(Step.Shoot, "실습 4 / 7   사격", "무기를 사용하여 슬라임을 처치하세요.", _target.transform);
+            return;
+        }
+
+        if (_practiceBombs.Count > 0)
+        {
+            _instruction.text = "폭탄이 터질 때까지 기다리세요. 한 번의 폭발로 슬라임 3마리를 잡으세요.";
+            return;
+        }
+
+        string key = BombSlot;
+        if (key == null)
+        {
+            _instruction.text = BombEquipInstruction;
+            return;
+        }
+
+        if (Array.Exists(_bombTargets, target => target == null || target.IsDead))
+        {
+            _bombPracticeRetry |= _bombTargets[0] != null;
+            SpawnBombTargets();
+        }
+
+        if (_bomb.IsPlacing)
+            _instruction.text = "슬라임 무리 가운데 표시된 빈 땅을 좌클릭해 폭탄을 설치하세요.";
+        else if (_bomb.CurrentBombCount == 0)
+            _instruction.text = $"폭탄이 다시 충전되면 {key}를 눌러 시도하세요.";
+        else
+            _instruction.text = _bombPracticeRetry
+                ? $"{key}를 눌러 무리 가운데에 폭탄을 다시 설치하세요. 한 번에 3마리를 잡아야 해요."
+                : $"선택창이 닫히면 {key}를 누르고, 무리 가운데 빈 땅을 좌클릭하세요.";
+    }
+
+    private void SpawnBombTargets()
+    {
+        RemoveBombTargets();
+        for (int i = 0; i < _bombTargets.Length; i++)
+        {
+            Vector3 position = _target.transform.position + (Vector3)BombTargetOffsets[i];
+            var slime = Instantiate(_target, position, _target.transform.rotation, transform);
+            slime.gameObject.name = $"Bomb Practice Slime {i + 1}";
+            // 배치와 체력은 연습 전용으로 설정하고 기존 피격 콜라이더를 사용합니다.
+            if (slime.TryGetComponent(out EnemyNetworkController controller)) controller.enabled = false;
+            foreach (var body in slime.GetComponentsInChildren<Rigidbody2D>(true)) body.constraints = RigidbodyConstraints2D.FreezeAll;
+            slime.gameObject.SetActive(true);
+            slime.Initialize();
+            _bombTargets[i] = slime;
+        }
+        _goal = _target.transform;
+        _marker.gameObject.SetActive(true);
+    }
+
+    private void RemoveBombTargets()
+    {
+        for (int i = 0; i < _bombTargets.Length; i++)
+        {
+            var slime = _bombTargets[i];
+            _bombTargets[i] = null;
+            if (slime == null) continue;
+            slime.gameObject.SetActive(false);
+            Destroy(slime.gameObject);
+        }
+    }
+
+    private void OnPracticeBombPlaced(PlayerBombExplosion bomb)
+    {
+        if (_step != Step.Bomb || _bombPracticeComplete || _bombTargets[0] == null) return;
+        _practiceBombs.Add(bomb, 0);
+        bomb.EnemyDefeated += OnPracticeEnemyDefeated;
+        bomb.Retired += OnPracticeBombRetired;
+    }
+
+    private void OnPracticeEnemyDefeated(PlayerBombExplosion bomb, EnemyHealth enemy)
+    {
+        if (!_practiceBombs.TryGetValue(bomb, out int count) || Array.IndexOf(_bombTargets, enemy) < 0) return;
+        _practiceBombs[bomb] = ++count;
+        _bombPracticeComplete = count == _bombTargets.Length;
+    }
+
+    private void OnPracticeBombRetired(PlayerBombExplosion bomb)
+    {
+        bomb.EnemyDefeated -= OnPracticeEnemyDefeated;
+        bomb.Retired -= OnPracticeBombRetired;
+        _practiceBombs.Remove(bomb);
+        _bombPracticeRetry = true;
+    }
+
+    private void EndBombPractice()
+    {
+        foreach (var bomb in _practiceBombs.Keys)
+        {
+            if (bomb == null) continue;
+            bomb.EnemyDefeated -= OnPracticeEnemyDefeated;
+            bomb.Retired -= OnPracticeBombRetired;
+        }
+        _practiceBombs.Clear();
+        if (_bomb != null) _bomb.CancelPlacement();
+        RemoveBombTargets();
+    }
+
+    private void StartDefense()
+    {
+        _defenseWave = new EnemyHealth[DefenseSpawnOffsets.Length];
+        _defenseWave[0] = _attacker;
+        for (int i = 1; i < _defenseWave.Length; i++)
+        {
+            Vector3 position = _attacker.transform.position + (Vector3)DefenseSpawnOffsets[i];
+            _defenseWave[i] = Instantiate(_attacker, position, _attacker.transform.rotation, transform);
+            _defenseWave[i].gameObject.name = $"Defense Slime {i + 1}";
+        }
+
+        _remainingAttackers = _defenseWave.Length;
+        Enter(Step.Defend, "실습 7 / 7   방어", DefenseInstruction(), _attacker.transform);
+        foreach (var enemy in _defenseWave) enemy.gameObject.SetActive(true);
+    }
+
+    private void UpdateDefense()
+    {
+        int alive = 0;
+        Transform firstAlive = null;
+        foreach (var enemy in _defenseWave)
+        {
+            if (enemy == null || enemy.IsDead) continue;
+            alive++;
+            if (firstAlive == null) firstAlive = enemy.transform;
+        }
+        if (alive == 0)
+        {
+            Enter(Step.Complete, "실습 완료", "전투 HUD를 확인하고 제어장치를 방어했습니다.");
+            return;
+        }
+        if (alive == _remainingAttackers) return;
+        _remainingAttackers = alive;
+        _goal = firstAlive;
+        _instruction.text = DefenseInstruction();
+    }
+
+    private string DefenseInstruction() => $"제어장치를 지키세요. 남은 슬라임 {_remainingAttackers}마리";
+
+    private void LateUpdate()
+    {
+        if (_player == null) return;
+        _guide.enabled = !_stageHud.Tactical.IsOpen && !_status.IsOpen && !_bossEntrance.IsPlaying;
+        if (_guide.enabled && _step == Step.HudOverview && _stageHud.Tactical.IsHudEntryComplete)
+            UpdateHudFocus();
+        else if (_guide.enabled && _step == Step.Bomb && BombSlot == null && _bombPicker != null && !_bombPicker.IsOpen)
+            _hudFocus.PointAt(_bombPicker.CompactRect, _bombPicker.CompactRect, Vector2.down);
+        else
+            _hudFocus.Clear();
+        if (_guide.enabled && _goal != null)
+        {
+            var camera = _cameraFollow.GetComponent<Camera>();
+            Vector3 screen = camera.WorldToScreenPoint(_goal.position + Vector3.up * 1.6f);
+            var canvas = (RectTransform)_marker.parent;
+            // 먼 목표도 찾을 수 있도록 안내 카드 아래의 화면 가장자리에 마커를 유지합니다.
+            Rect viewport = camera.pixelRect;
+            float sideInset = viewport.width * .02f;
+            screen.x = Mathf.Clamp(screen.x, viewport.xMin + sideInset, viewport.xMax - sideInset);
+            screen.y = Mathf.Clamp(screen.y, viewport.yMin + viewport.height * .12f, viewport.yMax - viewport.height * .22f);
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out var point))
+                _marker.anchoredPosition = point;
+        }
+    }
+
+    private bool IsHudPanelPage => _hudPage is HudPage.Status or HudPage.Tactical;
+
+    private void UpdateHudPanelPractice()
+    {
+        // 전술지도는 전환 효과가 끝나 지도 내용이 표시된 뒤에 열었다고 판단합니다.
+        bool presented = _hudPage == HudPage.Status ? _status.IsOpen : _stageHud.Tactical.IsMapPresented;
+        if (presented) _hudPanelOpened = true;
+        bool open = _hudPage == HudPage.Status ? _status.IsOpen : _stageHud.Tactical.IsOpen;
+        if (_hudPanelOpened && !open) NextHudPage();
+    }
+
+    private void ShowHudPage()
+    {
+        int pageIndex = (int)_hudPage;
+        var page = HudPages[pageIndex];
+        _hudPanelOpened = false;
+        Enter(Step.HudOverview, "실습 2 / 7   전투 HUD", $"{page.Title}   ({pageIndex + 1} / {HudPages.Length})");
+        _hudDetails.text = page.Details;
+        _hudNext.gameObject.SetActive(!IsHudPanelPage);
+        _hudNextLabel.text = _hudPage == HudPage.Dash ? "폭탄 실습" : "다음";
+    }
+
+    private void AdvanceHudPage()
+    {
+        if (_step == Step.HudOverview && !IsHudPanelPage) NextHudPage();
+    }
+
+    private void NextHudPage()
+    {
+        if (_hudPage != HudPage.Dash)
+        {
+            _hudPage++;
+            ShowHudPage();
+            return;
+        }
+        Enter(Step.Bomb, "실습 3 / 7   폭탄 스킬", BombEquipInstruction);
+    }
+
+    private void UpdateHudFocus()
+    {
+        switch (_hudPage)
+        {
+            case HudPage.Health:
+                _hudFocus.PointAt(_playerVitals.Slide, (RectTransform)_playerVitals.Primary.transform, Vector2.left);
+                break;
+            case HudPage.ControlUnit:
+                _hudFocus.PointAt(_controlUnitVitals.Slide, (RectTransform)_controlUnitVitals.Primary.transform,
+                    Vector2.right, (RectTransform)_controlUnitVitals.Secondary.transform);
+                break;
+            case HudPage.DayNight:
+                _hudFocus.PointAt((RectTransform)_header.transform, _header.HeaderBackplate, Vector2.left);
+                break;
+            case HudPage.Ammo:
+                _hudFocus.PointAt((RectTransform)_weaponHud.transform, _weaponHud.PanelRect, Vector2.down);
+                break;
+            case HudPage.Dash:
+                _hudFocus.PointAt(_dashHud, _dashHud, Vector2.down);
+                break;
+            default:
+                _hudFocus.Clear();
+                break;
+        }
+    }
+
+    private void OnTurretReplaced(FieldTurretBase previous, FieldTurretBase replacement)
+    {
+        if (previous != _turret) return;
+        if (_goal == previous.transform) _goal = replacement.transform;
+        _turret = replacement;
+    }
+
+    private void Enter(Step step, string title, string instruction, Transform goal = null)
+    {
+        _step = step;
+        _goal = goal;
+        _title.text = title;
+        _instruction.text = instruction;
+        _marker.gameObject.SetActive(goal != null);
+        _hudDetails.transform.parent.gameObject.SetActive(step == Step.HudOverview);
+    }
+
+    private void OnDisable()
+    {
+        if (_hudFocus != null) _hudFocus.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        if (_bomb != null) _bomb.Placed -= OnPracticeBombPlaced;
+        EndBombPractice();
+        FieldTurretInstanceRegistry.LevelUpgraded -= OnTurretReplaced;
+        FieldTurretInstanceRegistry.LevelDowngraded -= OnTurretReplaced;
+        if (_hudNext != null) _hudNext.onClick.RemoveListener(AdvanceHudPage);
+        _dayNightBinding?.Dispose();
+        _clock?.Dispose();
+        _powerRandom?.Dispose();
+        _random?.Dispose();
+        _spawner?.Dispose();
+        _input.Dispose();
+    }
+}

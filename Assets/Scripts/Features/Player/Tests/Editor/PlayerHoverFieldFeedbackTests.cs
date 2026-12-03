@@ -16,7 +16,9 @@ public sealed class PlayerHoverFieldFeedbackTests
     private PlayerHoverFieldFeedback _feedback;
     private Tilemap _ground, _plants;
     private Tile _landTile, _plantTile;
-    private SpriteRenderer[] _dust, _leaves;
+    private SpriteRenderer[] _dust;
+    private TilemapRenderer _plantRenderer;
+    private Material _plantMaterial;
     private readonly Vector3 _origin = new Vector3(50000, 50000);
     private readonly Vector3Int _plantCell = new Vector3Int(2, 0, 0);
     private Matrix4x4 _tileTransform;
@@ -43,11 +45,15 @@ public sealed class PlayerHoverFieldFeedbackTests
         _plantTile.colliderType = Tile.ColliderType.Sprite;
         _grid = new GameObject("Grid", typeof(Grid)); SceneManager.MoveGameObjectToScene(_grid, _scene); _grid.transform.position = _origin;
         _ground = Map("Ground"); _plants = Map("Plants");
+        _plantRenderer = _plants.GetComponent<TilemapRenderer>();
+        _plantMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+            "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Lit-Default.mat");
+        _plantRenderer.sharedMaterial = _plantMaterial;
         for (int x = -8; x < 8; x++) for (int y = -4; y < 4; y++) _ground.SetTile(new Vector3Int(x, y), _landTile);
         _plants.SetTile(_plantCell, _plantTile);
         _tileColor = _plants.GetColor(_plantCell); _tileFlags = _plants.GetTileFlags(_plantCell); _tileTransform = _plants.GetTransformMatrix(_plantCell);
         SpriteRenderer[] Displays(string name) { var p = data.FindProperty(name); return Enumerable.Range(0, p.arraySize).Select(i => (SpriteRenderer)p.GetArrayElementAtIndex(i).objectReferenceValue).ToArray(); }
-        _dust = Displays("_dustDisplays"); _leaves = Displays("_vegetationDisplays");
+        _dust = Displays("_dustDisplays");
         Stand(new Vector3(.5f, .5f)); _feedback.Tick(.01f);
     }
 
@@ -83,7 +89,7 @@ public sealed class PlayerHoverFieldFeedbackTests
         Assert.That(_dust.Any(d => d.enabled && d.color.a > 0), Is.True);
         for (int i = 0; i < 10; i++) _feedback.Tick(.1f);
         Assert.That(_dust.Any(d => d.enabled), Is.False);
-        Assert.That(_leaves.Any(d => d.enabled), Is.False);
+        Assert.That(_plantRenderer.sharedMaterial, Is.SameAs(_plantMaterial));
         Stand(new Vector3(30, 30)); _feedback.Tick(.1f);
         Stand(new Vector3(31, 30)); _feedback.Tick(.1f);
         Assert.That(_dust.Any(d => d.enabled), Is.False, "No trail over absent ground/water.");
@@ -114,20 +120,24 @@ public sealed class PlayerHoverFieldFeedbackTests
     }
 
     [Test]
-    public void VegetationSwaysWithoutChangingTileTransformOrCollisionAndDisableRestoresColor()
+    public void VegetationSwaysOnOriginalRendererAndDisableRestoresMaterial()
     {
         _plants.GetComponent<TilemapCollider2D>().ProcessTilemapChanges(); Physics2D.SyncTransforms();
         Bounds bounds = _plants.GetComponent<TilemapCollider2D>().bounds;
         MoveAndDisturb();
-        Assert.That(_leaves.Any(d => d.enabled), Is.True);
-        Assert.That(_plants.GetColor(_plantCell).a, Is.Zero);
+        Material material = _plantRenderer.sharedMaterial;
+        Assert.That(material.shader.name, Is.EqualTo("TheDeveloper/2D/TreeTileSway"));
+        Assert.That(material.GetVectorArray("_TreeSwayData")[3].x, Is.Not.Zero);
+        Assert.That(_player.GetComponentsInChildren<SpriteRenderer>().Any(display => display.sprite == _plantTile.sprite), Is.False);
+        Assert.That(_plants.GetColor(_plantCell), Is.EqualTo(_tileColor));
         Assert.That(_plants.GetTransformMatrix(_plantCell), Is.EqualTo(_tileTransform));
+        Assert.That(_plants.GetComponent<TilemapCollider2D>().hasTilemapChanges, Is.False);
         _plants.GetComponent<TilemapCollider2D>().ProcessTilemapChanges(); Physics2D.SyncTransforms();
         Assert.That(_plants.GetComponent<TilemapCollider2D>().bounds, Is.EqualTo(bounds));
         _feedback.enabled = false;
         Assert.That(_plants.GetColor(_plantCell), Is.EqualTo(_tileColor));
         Assert.That(_plants.GetTileFlags(_plantCell), Is.EqualTo(_tileFlags));
-        Assert.That(_leaves.Any(d => d.enabled), Is.False);
+        Assert.That(_plantRenderer.sharedMaterial, Is.SameAs(_plantMaterial));
     }
 
     [Test]
@@ -135,7 +145,8 @@ public sealed class PlayerHoverFieldFeedbackTests
     {
         MoveAndDisturb();
         _player.GetComponent<PlayerLocationState>().CheckLocation(true); _feedback.Tick(.1f);
-        Assert.That(_dust.Any(d => d.enabled) || _leaves.Any(d => d.enabled), Is.False);
+        Assert.That(_dust.Any(d => d.enabled), Is.False);
+        Assert.That(_plantRenderer.sharedMaterial, Is.SameAs(_plantMaterial));
         Assert.That(_plants.GetColor(_plantCell), Is.EqualTo(_tileColor));
         Stand(new Vector3(2.3f, .5f)); _feedback.Tick(.1f);
         Assert.That(_dust.Any(d => d.enabled), Is.False);
@@ -143,7 +154,8 @@ public sealed class PlayerHoverFieldFeedbackTests
         Stand(new Vector3(1.3f, .5f)); _feedback.Tick(.1f);
         Assert.That(_dust.Any(d => d.enabled), Is.True);
         _player.GetComponent<PlayerInfo>().curHp = 0; _feedback.Tick(.1f);
-        Assert.That(_dust.Any(d => d.enabled) || _leaves.Any(d => d.enabled), Is.False);
+        Assert.That(_dust.Any(d => d.enabled), Is.False);
+        Assert.That(_plantRenderer.sharedMaterial, Is.SameAs(_plantMaterial));
     }
 
     [Test]
@@ -152,10 +164,13 @@ public sealed class PlayerHoverFieldFeedbackTests
         var clock = new PlayerAutomaticRecoveryTests.Clock(); FieldSimulationActor.Attach(_player, clock, destroyOnCompletion: false);
         MoveAndDisturb();
         var display = _dust.First(d => d.enabled); Vector3 position = display.transform.position; Color color = display.color;
+        Vector4 sway = _plantRenderer.sharedMaterial.GetVectorArray("_TreeSwayData")[3];
         clock.Paused = true; _feedback.Tick(2);
         Assert.That(display.transform.position, Is.EqualTo(position)); Assert.That(display.color, Is.EqualTo(color));
+        Assert.That(_plantRenderer.sharedMaterial.GetVectorArray("_TreeSwayData")[3], Is.EqualTo(sway));
         clock.Paused = false; Stand(new Vector3(60, 60)); _feedback.Tick(.1f);
-        Assert.That(_dust.Any(d => d.enabled) || _leaves.Any(d => d.enabled), Is.False);
+        Assert.That(_dust.Any(d => d.enabled), Is.False);
+        Assert.That(_plantRenderer.sharedMaterial, Is.SameAs(_plantMaterial));
         Assert.That(_plants.GetColor(_plantCell), Is.EqualTo(_tileColor));
     }
 }

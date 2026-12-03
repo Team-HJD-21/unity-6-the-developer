@@ -75,11 +75,11 @@ public sealed class ProjectAssetMigrationTests
     public void Build_UsesCurrentGameplayAndSpaceshipOnly()
     {
         string[] enabled = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
-        Assert.That(enabled, Is.EqualTo(new[] { InitialStage, "Assets/Scenes/Spaceship/SpaceShipGrayBox.unity" }));
+        Assert.That(enabled, Is.EqualTo(new[] { InitialStage, "Assets/Scenes/Spaceship/Spaceship.unity" }));
     }
 
     [TestCase("Assets/Scenes/Gameplay/Initial_Stage.unity")]
-    [TestCase("Assets/Scenes/Spaceship/SpaceShipGrayBox.unity")]
+    [TestCase("Assets/Scenes/Spaceship/Spaceship.unity")]
     [TestCase("Assets/Scenes/Tests/EnemySandbox.unity")]
     public void CurrentScenes_DoNotContainMissingScripts(string path)
     {
@@ -124,9 +124,9 @@ public sealed class ProjectAssetMigrationTests
         Assert.That(launcher.TryRequestCurrentEncounter("Normal", 10, EncounterRequestSource.DebugWindow, out string message), Is.True, message);
         Assert.That(launcher.RecentDiagnostics.Any(item => item.SpawnDecision != null && item.SpawnDecision.Actuals.Count > 0), Is.True);
 
-        yield return SceneManager.LoadSceneAsync("SpaceShipGrayBox", LoadSceneMode.Additive);
+        yield return SceneManager.LoadSceneAsync("Spaceship", LoadSceneMode.Additive);
         Assert.That(root.CurrentMatchId, Is.EqualTo(firstMatch), "우주선 Additive 로드가 기존 Match를 교체하면 안 됩니다.");
-        yield return SceneManager.UnloadSceneAsync("SpaceShipGrayBox");
+        yield return SceneManager.UnloadSceneAsync("Spaceship");
         Assert.That(root.CurrentMatchId, Is.EqualTo(firstMatch));
 
         yield return SceneManager.LoadSceneAsync("Initial_Stage", LoadSceneMode.Single);

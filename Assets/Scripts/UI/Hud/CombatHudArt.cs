@@ -18,6 +18,7 @@ public sealed class CombatHudArt : MonoBehaviour
         };
         if (skill == PlayerSkillId.DualWield) id = "skill_dual_wield";
         if (skill == PlayerSkillId.Portal) id = "skill_portal";
+        if (skill == PlayerSkillId.PrecisionShot) id = "weapon_sniper";
         Main.sprite = Style.Get(id); Main.enabled = Main.sprite != null;
         Base.sprite = Style.Get(skill == PlayerSkillId.DualWield ? "skill_dual_wield" : "skill_turret_base");
         Base.enabled = skill == PlayerSkillId.PlayerTurret || skill == PlayerSkillId.DualWield;

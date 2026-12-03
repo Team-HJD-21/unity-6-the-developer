@@ -208,7 +208,7 @@ bool applied = receiver != null &&
 
 감속 기한은 `FieldSimulationTime`을 사용한다. 적 체크포인트 `world/enemies` v4는 배율과 남은 시간을 저장하며 v1~v3는 감속 없는 상태로 읽는다. 서버의 실제 이동은 기존 위치 동기화를 통해 Client에 전달한다.
 
-`PlayerCryoSpray`는 `EnemyHealth.TryTakeCryoDamage`로 `Player` 출처의 피해를 적용하고 살아남은 대상의 `IAttackSlowEffectReceiver.TryApplySlow`를 호출한다. 피해 시 서버가 냉각 여부를 클라이언트에 전달해 반동과 일반 파편을 생략하고 피해 숫자를 표시한다. `EnemyMovement`는 `Player` 출처의 감속을 적용하거나 갱신할 때 그 기한을 [냉각 셰이딩](stage1-enemy-content-guide.md#피격과-사망-연출)에 전달한다. 네트워크 적은 서버가 감속 종료 Match 시각을 동기화하고 각 Client는 그 시각부터 원래 색으로 서서히 되돌린다.
+`PlayerCryoSpray`는 `EnemyHealth.TryTakeCryoDamage`로 Player 출처의 피해를 적용하고, 살아남은 대상에는 `IAttackSlowEffectReceiver.TryApplySlow`를 호출한다. 감속은 마지막 적중부터 1.5초 유지되며 재적중 시 종료 기한이 갱신된다. 서버는 냉각 피해 여부를 클라이언트에 전달해 일반 피격 반동과 파편을 생략하고 피해 숫자를 표시한다. 감속이 적용된 적은 냉각 셰이딩을 유지하며, 감속 종료 후 원래 색으로 서서히 돌아온다.
 
 ## 실행 권한과 시간
 

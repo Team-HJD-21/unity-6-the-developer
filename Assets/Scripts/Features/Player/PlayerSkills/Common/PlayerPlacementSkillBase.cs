@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 /// <summary>원형 범위 안의 커서 위치 미리보기·클릭 확정·취소를 설치형 스킬에 제공합니다.</summary>
-public abstract class PlayerPlacementSkillBase : PlayerSkillBase
+public abstract class PlayerPlacementSkillBase : PlayerSavedSkillBase
 {
     [Header("Placement")]
     [SerializeField] private PlayerSkillPlacementPreview _previewPrefab;

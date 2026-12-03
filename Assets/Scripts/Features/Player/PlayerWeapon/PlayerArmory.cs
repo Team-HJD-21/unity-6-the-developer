@@ -12,6 +12,7 @@ public sealed partial class PlayerArmory : MonoBehaviour, ILocalInputConsumer, I
     [SerializeField] private PlayerArmorySettings _settings;
     private PlayerArmoryState _state = new();
     private PlayerExperience _experience;
+    private PlayerBaseStats _baseStats;
     private PlayerWeaponSelection _selection;
     private PlayerControlState _controls;
     private IInputBlocker _input;
@@ -40,12 +41,14 @@ public sealed partial class PlayerArmory : MonoBehaviour, ILocalInputConsumer, I
     private void Awake()
     {
         _experience = GetComponent<PlayerExperience>(); _selection = GetComponent<PlayerWeaponSelection>();
+        _baseStats = GetComponent<PlayerBaseStats>();
         _controls = GetComponent<PlayerControlState>();
     }
     private void OnEnable()
     {
         if (_experience != null)
         { _experience.LevelChanged += OnLevelChanged; _experience.Changed += QueueLevelRewards; ReconcileLevelRewards(); }
+        if (_baseStats != null) { _baseStats.LevelRewardsClaimed += ReconcileLevelRewards; _baseStats.Changed += QueueLevelRewards; }
         if (_input != null) LocalActors.Add(this);
     }
     private void QueueLevelRewards() => _levelRewardsPending = true;
@@ -54,8 +57,8 @@ public sealed partial class PlayerArmory : MonoBehaviour, ILocalInputConsumer, I
     private void ReconcileLevelRewards()
     {
         _levelRewardsPending = false;
-        if (_experience != null && IsConfigured && !IsRemoteClient &&
-            _state.GrantLevelRewards(_experience.Level, _settings.TokensPerLevel))
+        if (_experience != null && _baseStats != null && IsConfigured && !IsRemoteClient &&
+            _state.GrantClaimedRewards(_experience.Level, _baseStats.IsRewardClaimed))
         { SaveSession(); Changed?.Invoke(); }
     }
     public void BindInputBlocker(IInputBlocker input)
@@ -108,8 +111,10 @@ public sealed partial class PlayerArmory : MonoBehaviour, ILocalInputConsumer, I
         SaveSession(); Changed?.Invoke(); return true;
     }
     public int Level(WeaponType weapon) => _state.Level(weapon);
-    public float DamageMultiplier(WeaponType weapon, int level = 0) => IsConfigured && PlayerArmoryState.IsGun(weapon)
+    public float DamageMultiplier(WeaponType weapon, int level = 0) => IsConfigured && PlayerArmoryState.IsUpgradeable(weapon)
         ? _settings.DamageMultiplier(level > 0 ? level : Level(weapon)) : 1;
+    public float RepairMultiplier(int level = 0) => IsConfigured
+        ? _settings.SpannerRepairMultiplier(level > 0 ? level : Level(WeaponType.Spanner)) : 1;
     public bool TryGetStats(WeaponType weapon, bool next, out PlayerWeaponStats stats)
     {
         stats = default; var attack = GetComponent<PlayerAttack>();
@@ -121,5 +126,6 @@ public sealed partial class PlayerArmory : MonoBehaviour, ILocalInputConsumer, I
         Close(); SaveSession(); LocalActors.Remove(this);
         if (_experience != null)
         { _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards; }
+        if (_baseStats != null) { _baseStats.LevelRewardsClaimed -= ReconcileLevelRewards; _baseStats.Changed -= QueueLevelRewards; }
     }
 }
