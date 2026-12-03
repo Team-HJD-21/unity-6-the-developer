@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 /// <summary>탐지 상태에 따라 개체별 은신 셰이더 값을 부드럽게 전환한다.</summary>
 [DefaultExecutionOrder(10)]
 [RequireComponent(typeof(SpriteRenderer), typeof(EnemyDetection))]
-public sealed class EnemyStealthVisual : MonoBehaviour
+public sealed class StealthEnemyVisual : MonoBehaviour
 {
     // 상수와 공통 식별자
     private static readonly int StealthAmountId =

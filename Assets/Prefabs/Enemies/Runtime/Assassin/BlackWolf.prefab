@@ -452,7 +452,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4953794650ac496449ae677f7c841f86, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyStealthVisual
+  m_EditorClassIdentifier: Assembly-CSharp::StealthEnemyVisual
   spriteRenderer: {fileID: 8680322642003066561}
   enemyDetection: {fileID: 4592527766516815806}
   revealDuration: 1
