@@ -42,11 +42,11 @@ public partial class PlayerAttack : MonoBehaviour
     [SerializeField, Min(.01f)] private float _sniperInterval = .85f;
     private PlayerSkillController _skills;
     private PlayerSpriteMotion _motion;
-    private PlayerTurretRepair _repair;
     private PlayerWeaponAmmo _ammo;
     private PlayerBaseStats _baseStats;
     private PlayerArmory _armory;
     private PlayerWeaponVisual _visual;
+    private PlayerPrecisionShotSkill _precision;
     private PlayerCryoSpray SecondarySpray => _visual != null ? _visual.SecondaryCryoSpray : null;
     private double _nextShotTime;
     private double GameSeconds => FieldSimulationTime.Seconds(this);
@@ -56,10 +56,10 @@ public partial class PlayerAttack : MonoBehaviour
     public event System.Action<WeaponType> ShotFired;
     /// <summary>실제 발사 또는 근접 휘두르기에 성공했을 때 발생합니다. 비전투 Hover 표시의 기준입니다.</summary>
     public event System.Action AttackPerformed;
-    private bool CanAttack => isActiveAndEnabled && _selection != null && _selection.transform == transform &&
-        _selection.IsWeaponAvailable(_selection.CurrentWeapon) &&
-        _selection.CanSelectWeapon && (_skills == null || !_skills.IsPlacingSkill) &&
-        (_repair == null || !_repair.IsRepairing);
+    private bool HasAttackContext => isActiveAndEnabled && _selection != null && _selection.transform == transform &&
+        (_skills == null || !_skills.IsPlacingSkill);
+    private bool CanAttack => HasAttackContext && _selection.IsWeaponAvailable(_selection.CurrentWeapon) &&
+        _selection.CanSelectWeapon;
     private GameObject CurrentBulletPrefab => _selection != null ? _selection.CurrentBulletPrefab : null;
 
     private void Awake()
@@ -71,17 +71,18 @@ public partial class PlayerAttack : MonoBehaviour
         if (_cryoSpray == null) _cryoSpray = GetComponent<PlayerCryoSpray>();
         _skills = GetComponent<PlayerSkillController>();
         _motion = GetComponent<PlayerSpriteMotion>();
-        _repair = GetComponent<PlayerTurretRepair>();
         _ammo = GetComponent<PlayerWeaponAmmo>();
         _baseStats = GetComponent<PlayerBaseStats>();
         _armory = GetComponent<PlayerArmory>();
         _visual = GetComponent<PlayerWeaponVisual>();
+        _precision = GetComponent<PlayerPrecisionShotSkill>();
     }
 
     // 모든 UI Update와 설치 LateUpdate가 클릭을 처리한 뒤에만 공격합니다.
     private void LateUpdate()
     {
-        bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack);
+        bool aiming = _precision != null && _precision.IsAiming;
+        bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
         if (held) TryFire();
         if (_cryoSpray == null) return;
         if (held && CanAttack && FieldSimulationTime.CanAdvance(this) && _selection.CurrentWeapon == WeaponType.CryoBlaster &&
@@ -97,6 +98,15 @@ public partial class PlayerAttack : MonoBehaviour
         }
     }
 
+    internal void UpdatePrecisionAim()
+    {
+        if (!isActiveAndEnabled || _input == null || !_input.isActiveAndEnabled) return;
+        if (GameInput.PrimaryPointerWasPressedThisFrame && !GameInput.IsPointerOverUi() &&
+            _input.TryGetPrecisionTarget(out var target) && GameInput.TryConsumePrimaryPointerPress() &&
+            _precision.TryShoot(target)) return;
+        _visual?.Refresh();
+    }
+
     private void OnDisable()
     {
         if (_input != null) _input.CancelAttackGesture();
@@ -106,7 +116,7 @@ public partial class PlayerAttack : MonoBehaviour
 
     public bool TryFire()
     {
-        if (!FieldSimulationTime.CanAdvance(this) || !CanAttack || GameSeconds < _nextShotTime) return false;
+        if ((_precision != null && _precision.IsAiming) || !FieldSimulationTime.CanAdvance(this) || !CanAttack || GameSeconds < _nextShotTime) return false;
         // 재장전은 실제 발사만 막습니다. LMB 유지 입력은 보존해 완료 뒤 사격을 이어갑니다.
         if (_ammo != null && !_ammo.CanFire(_selection.CurrentWeapon)) return false;
         if (_selection.CurrentWeapon == WeaponType.Spanner) return TrySwingSpanner();
@@ -141,11 +151,35 @@ public partial class PlayerAttack : MonoBehaviour
 
         _nextShotTime = GameSeconds + Mathf.Max(.01f, shot.interval);
         if (!shot.cryogenic) _weaponRig.ShowShotFlash(shot.color);
+        PublishRangedShot(_selection.CurrentWeapon);
+        return true;
+    }
+
+    internal bool TryGetPrecisionAim(out Vector2 origin, out float range)
+    {
+        origin = default; range = 0f;
+        if (!HasAttackContext || !_selection.CanOperateWeapon || _precision == null || !_precision.IsAiming ||
+            !TryGetMuzzle(out var muzzle, _selection.ResolveBulletPrefab(WeaponType.Sniper)) ||
+            !TryGetWeaponStats(WeaponType.Sniper, 0, out var stats)) return false;
+        origin = muzzle.position;
+        range = stats.Range;
+        return float.IsFinite(range) && range > 0;
+    }
+
+    internal int ResolvePrecisionDamage(float multiplier)
+    {
+        float damage = GetShotSettings(WeaponType.Sniper).damage * multiplier;
+        return Mathf.RoundToInt(_baseStats != null ? _baseStats.ResolveWeaponDamage(damage) : Mathf.Max(0f, damage));
+    }
+
+    internal void PlayPrecisionShot() => PublishRangedShot(WeaponType.Sniper);
+
+    private void PublishRangedShot(WeaponType weapon)
+    {
         if (_motion != null) _motion.PlayRangedShot();
-        ShotFired?.Invoke(_selection.CurrentWeapon);
+        ShotFired?.Invoke(weapon);
         AttackPerformed?.Invoke();
         TeamHJD.Game.Presentation.GameAudioManager.Play(TeamHJD.Game.Presentation.GameSound.PlayerShot, this);
-        return true;
     }
 
     private (Color color, float damage, float interval, int pelletCount, float spreadAngle, bool cryogenic)
@@ -170,11 +204,13 @@ public partial class PlayerAttack : MonoBehaviour
             _ => (_defaultGunColor, _defaultGunDamage, _defaultGunInterval, _defaultGunPelletCount, _defaultGunSpreadAngle, false)
         };
 
-    private bool TryGetMuzzle(out Transform muzzle)
+    private bool TryGetMuzzle(out Transform muzzle) => TryGetMuzzle(out muzzle, CurrentBulletPrefab);
+
+    private bool TryGetMuzzle(out Transform muzzle, GameObject bulletPrefab)
     {
         muzzle = null;
-        if (_input == null || _input.transform != transform || CurrentBulletPrefab == null ||
-            CurrentBulletPrefab.GetComponent<PlayerBullet>() == null || _muzzleAnchor == null ||
+        if (_input == null || _input.transform != transform || bulletPrefab == null ||
+            bulletPrefab.GetComponent<PlayerBullet>() == null || _muzzleAnchor == null ||
             _weaponRig == null || _weaponRig.PlayerRoot != transform || _muzzleAnchor.WeaponRig != _weaponRig ||
             !_muzzleAnchor.TryGetMuzzle(out muzzle))
         {
@@ -208,7 +244,11 @@ public partial class PlayerAttack : MonoBehaviour
         bullet.SourceWeapon = _selection.CurrentWeapon;
         if (_selection.CurrentWeapon == WeaponType.Sniper && _armory != null && _armory.IsConfigured)
             bullet.ConfigurePenetration(_armory.Settings.SniperTargets(_armory.Level(WeaponType.Sniper)));
-        if (bullet.Initialize(color, damage, direction, cryogenic)) { TrackProjectile(bullet); return true; }
+        if (bullet.Initialize(color, damage, direction, cryogenic))
+        {
+            if (!bullet.StopAtObstructedMuzzle(transform)) TrackProjectile(bullet);
+            return true;
+        }
         Destroy(bullet.gameObject);
         return false;
     }

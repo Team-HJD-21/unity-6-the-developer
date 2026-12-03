@@ -946834,7 +946834,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 02b2b072bb5fa4231b1e7a71fa411644, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpaceshipEnter
-  sceneToLoadName: SpaceShipGrayBox
+  sceneToLoadName: Spaceship
   destinationName: Capsule
 --- !u!58 &1978399371
 CircleCollider2D:
