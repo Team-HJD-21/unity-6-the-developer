@@ -138,5 +138,6 @@ MonoBehaviour:
   rigidbody2D: {fileID: 7406884212227793675}
   moveSpeed: 5
   moveAcceleration: 8
+  knockbackDistance: 0.30
   moveDeceleration: 100
   pushSpeedLimitMultiplier: 1

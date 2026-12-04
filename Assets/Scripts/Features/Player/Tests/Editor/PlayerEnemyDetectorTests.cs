@@ -176,14 +176,14 @@ public sealed class PlayerEnemyDetectorTests
         enemy.transform.position = Vector3.right;
         var target = enemy.GetComponent<EnemyDetection>();
         var rule = enemy.GetComponent<EnemyAssassinDamageRule>(); Invoke(rule, "Awake");
-        var visual = enemy.GetComponent<EnemyStealthVisual>(); Invoke(visual, "Awake"); Invoke(visual, "OnEnable");
+        var visual = enemy.GetComponent<StealthEnemyVisual>(); Invoke(visual, "Awake"); Invoke(visual, "OnEnable");
         var health = enemy.GetComponent<EnemyHealth>(); health.Initialize();
         Assert.That(Array.Exists(enemy.GetComponentsInChildren<Collider2D>(),
             c => c.isTrigger && c.gameObject.layer == LayerMask.NameToLayer("EnemyHurtbox")), Is.True);
         Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.False);
         Step(detector);
         Assert.That(target.IsDetected, Is.True);
-        Assert.That(typeof(EnemyStealthVisual).GetField("_targetStealthAmount", Private).GetValue(visual),
+        Assert.That(typeof(StealthEnemyVisual).GetField("_targetStealthAmount", Private).GetValue(visual),
             Is.EqualTo(new SerializedObject(visual).FindProperty("detectedStealthAmount").floatValue));
         Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.True);
         Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
