@@ -26,10 +26,10 @@ public sealed partial class EncounterSceneBinding
     private float assassinSpawnCooldownSeconds = 60f;
     /// <summary>조회된 각 플레이어와 후보의 스폰 반경 가장자리 사이에 남겨야 하는 최소 월드 거리입니다.</summary>
     [SerializeField, Min(0f), FormerlySerializedAs("wolfAmbushMinimumDistance"), FormerlySerializedAs("ambushMinSpawnDistance")]
-    private float assassinSpawnMinDistance = 8f;
+    private float assassinSpawnMinDistance = 42f;
     /// <summary>기습 대상 플레이어부터 후보 스폰 지점의 중심까지 허용하는 최대 월드 거리입니다.</summary>
     [SerializeField, Min(0f), FormerlySerializedAs("wolfAmbushMaximumDistance"), FormerlySerializedAs("wolfAmbuㅋshMaximumDistance"), FormerlySerializedAs("ambushMaxSpawnDistance")]
-    private float assassinSpawnMaxDistance = 32f;
+    private float assassinSpawnMaxDistance = 60f;
 
     /// <summary>이번 확인에서 수집한 필드 플레이어 위치입니다. 키는 플레이어 ID입니다.</summary>
     private readonly Dictionary<PlayerId, PlayerLocationSnapshot> _currentPlayerLocations = new();
