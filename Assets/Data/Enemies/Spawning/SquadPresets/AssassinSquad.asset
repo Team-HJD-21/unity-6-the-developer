@@ -17,5 +17,6 @@ MonoBehaviour:
   - _enemyId: BlackWolf
     _weight: 2
   _targetRule: 1
+  excludeFromProduction: 1
   role: 7
   selectionWeight: 1

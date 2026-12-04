@@ -32,7 +32,7 @@
 | `Ranged/` | GoblinMage | ArcaneOrbProjectile의 직격 피해·명중 FX·감속 수신 API 호출 |
 | `Support/` | PartyMushroom | 자신을 제외한 범위 내 회복 가능한 아군 한 마리에게 구슬 발사 |
 | `Support/` | SpawnerMushroom | 타깃까지 이동 → 범위 진입 시 변태 → 위치 고정 → 주기적 Bomber 소환 |
-| `Assassin/` | BlackWolf | 개별 PlayerOnly 분대, 준비 시간 후 근접 공격, 탐지 상태 기반 Player 피격 허용 |
+| `Assassin/` | BlackWolf | 개별 PlayerOnly 분대, 준비 시간 후 근접 공격, 탐지 여부와 관계없이 Player 피격 허용 |
 | `Special/` | BomberSlime | Collider 표면 거리로 발동, 범위 피해 후 폭발 모션 종료 시 제거 |
 
 `SlimeTest` 및 예전 `Runtime/Slime.prefab`을 새 몬스터의 제작 기준으로 사용하지 않는다. 현재 Slime Definition은 `Runtime/Melee/Slime.prefab`을 가리킨다. 공통 Animator는 [Animations/Enemies/Common](../../../Assets/Art/Animations/Enemies/Common), 유형별 애니메이션은 `Assets/Art/Animations/Enemies/Runtime`과 해당 콘텐츠 에셋을 확인한다.
@@ -97,9 +97,9 @@ PartyMushroom은 `EnemyHealAbility`에서 자신의 몸통을 기준으로 주�
 
 ### 암살자
 
-BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등록돼 있으면 한 명이 해제돼도 탐지 상태를 유지하고, 마지막 탐지자가 빠지면 다시 비탐지 상태가 된다. 서버 판정만 `EnemyNetworkDetection`으로 동기화한다.
+BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등록돼 있으면 한 명이 해제돼도 탐지 상태를 유지하고, 마지막 탐지자가 빠지면 다시 비탐지 상태가 된다. 서버 판정은 `EnemyNetworkDetection`으로 동기화하고, `StealthEnemyVisual`이 이 상태에 따라 은신 표시를 전환한다.
 
-`EnemyAssassinDamageRule`은 탐지 중인 경우에만 `AttackSourceType.Player` 피해를 허용한다. BlackWolf 루트의 `IgnoreFieldTurretTarget`은 필드 터렛 타깃 제외 표시다. 같은 규칙이 필요한 다른 적에도 루트에 이 컴포넌트를 붙일 수 있다. 소비자는 후보 Collider의 부모에서 `GetComponentInParent<IgnoreFieldTurretTarget>()`을 조회해 표시가 있는 후보를 제외해야 한다. 이 표시는 물리 검색·피해 판정·플레이어 탐지를 직접 바꾸지 않는다. 현재 터렛 후보 검색은 이 표시를 소비하지 않으므로 실제 조준 제외 연결은 후속 작업이다. 탐지/피격 API 제공과 다른 파트의 실제 소비를 구분한다.
+`EnemyAssassinDamageRule`은 탐지 여부와 관계없이 `AttackSourceType.Player` 피해를 허용한다. `Turret`과 `Unknown` 출처는 거부한다. BlackWolf 루트의 `IgnoreFieldTurretTarget`은 필드 터렛 타깃 제외 표시다. 같은 규칙이 필요한 다른 적에도 루트에 이 컴포넌트를 붙일 수 있다. 소비자는 후보 Collider의 부모에서 `GetComponentInParent<IgnoreFieldTurretTarget>()`을 조회해 표시가 있는 후보를 제외해야 한다. 이 표시는 물리 검색·피해 판정·플레이어 탐지를 직접 바꾸지 않는다. 현재 터렛 후보 검색은 이 표시를 소비하지 않으므로 실제 조준 제외 연결은 후속 작업이다. 탐지/피격 API 제공과 다른 파트의 실제 소비를 구분한다.
 
 ## 프리셋과 비용
 
@@ -115,11 +115,11 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 | Backline | ArtilleryBackline | GreenGolem ×1, PlantLeafer ×1, CannonSlime ×1 | 3 | 9 | 1 |
 | Summon | SummonEscort | GreenGolem ×1, GoblinWarrior ×1, SpawnerMushroom ×1, Slime ×3 | 6 | 13 | 2 |
 | Sustain | SustainLine | Troll ×1, PartyMushroom ×1, GoblinMage ×1, Slime ×2 | 5 | 11 | 2 |
-| Ambush | AssassinSquad | BlackWolf ×2 | 2 | 6 | 1 |
+| 밤 기습 (`Ambush`) | AssassinSquad | BlackWolf ×2 | 2 | 6 | 지정 요청 |
 
-표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain·Ambush는 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
+표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain은 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. AssassinSquad는 밤에 미점유 지역에 있는 플레이어를 대상으로 하는 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
 
-Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성 대상으로 정한 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
+Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성과 밤 기습에 쓰이는 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
 
 ## 새 몬스터 추가 순서
 
@@ -164,7 +164,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 - **시험 씬 몬스터 전체 정리 · 소환물 포함**은 연결된 실행기와 같은 씬·같은 NetworkManager의 생성된 서버 몬스터를 제거한다. 소환사가 죽은 뒤 남은 봄버도 포함하며 사망 효과를 실행하지 않고 Despawn한다. 실제 플레이어·터렛·CU와 네트워크에 생성되지 않은 배치 개체는 대상이 아니다. 런처의 대기 중 생성 요청은 취소하지만 다른 도구의 반복 요청은 별도로 중지해야 한다. 운영용 `DespawnForMatch()`와 `TryClearSpawnedEnemies()`의 추적 대상은 그대로이며 창의 정리만 Editor 전용 경로를 사용한다. 생존 수 표시는 여전히 Executor의 요청 생성 적만 집계한다.
 - **테스트 표적**: Hierarchy에서 `EnemyDamageTestTarget`을 선택하거나 창의 표적 필드에 연결하면 체력·피격 횟수·최근/누적 피해를 표시한다. 선택 표적 또는 현재 실행기가 속한 씬의 모든 테스트 표적을 초기화할 수 있다. Host의 Play Mode에서만 허용하며 실제 터렛·CU·플레이어 체력은 초기화하지 않는다.
 - **몬스터 관찰**: Hierarchy에서 몬스터나 자식 HitBox를 선택하거나 창의 몬스터 필드에 연결한다. 체력·네트워크 생성 여부·배정 타깃·타깃 가능 여부·배정 인원·분대 대표 여부·남은 경로·속력·실제 연결된 능력의 활성/실행 여부·능력의 별도 방향 대상·탐지 상태를 0.5초마다 읽는다. 상태를 보기 위해 `CheckCondition()`·능력 실행·경로 계산을 호출하지 않는다. Client 표시가 Host와 같은 권위 상태를 보장하는 것은 아니다.
-- **선택 몬스터에 피해 적용**: 관찰 몬스터를 선택하고 양수 피해량·공격자 종류를 지정한다. `현재 체력만큼 피해 · 사망 시험`은 현재 체력만큼 같은 피해 API를 요청한다. 두 버튼 모두 Host에서 같은 시험 씬의 생성된 몬스터에만 사용할 수 있고 `EnemyHealth.TryTakeDamage()`의 탐지·피격 허용·필드 정지 규칙을 따른다. 사망 시험도 규칙상 거부될 수 있으며, 허용되면 실제 사망 이벤트와 소환사의 사망 소환을 실행한다. 힐러 시험에서는 치료받을 아군을 선택해 일부 피해를 준 뒤 회복을 관찰한다.
+- **선택 몬스터에 피해 적용**: 관찰 몬스터를 선택하고 양수 피해량·공격자 종류를 지정한다. `현재 체력만큼 피해 · 사망 시험`은 현재 체력만큼 같은 피해 API를 요청한다. 두 버튼 모두 Host에서 같은 시험 씬의 생성된 몬스터에만 사용할 수 있고 `EnemyHealth.TryTakeDamage()`의 피격 허용·필드 정지 규칙을 따른다. 사망 시험도 규칙상 거부될 수 있으며, 허용되면 실제 사망 이벤트와 소환사의 사망 소환을 실행한다. 힐러 시험에서는 치료받을 아군을 선택해 일부 피해를 준 뒤 회복을 관찰한다.
 - **개별 몬스터 기능 시험**: 카탈로그에 등록된 19개 정의 중 하나와 시험 구역을 선택한 뒤 `지정 지점에 1마리 생성·관찰`을 누른다. 출현 지점과 초기 타깃은 직접 바꿀 수 있으며, 타깃을 비우면 분대가 자동 선택한다. 생성 성공 시 해당 몬스터를 Hierarchy에서 선택해 관찰 영역에 연결한다.
 - 개별 시험은 Editor 전용 `EnemyTestSceneTools → EnemySpawnExecutor.Testing → Execute` 경로다. 프리셋·예산 계산을 생략하지만 기존 네트워크 생성·Match 시계 연결·Definition의 분대/집계 설정·생성 추적·정리는 그대로 사용한다. 타깃 유형과 포화도, 지점의 활성/Region 제한도 따른다. BlackWolf 같은 PlayerOnly 정의에는 터렛형 시험 표적을 지정할 수 없다. 실제 플레이어의 TargetableComponent를 연결하거나 초기 타깃을 비운다. 전체 Encounter 경로는 기존 두 편성 요청 버튼으로 검사한다.
 
@@ -182,7 +182,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 
 개별 시험·구역 추가 당시에는 정의 19개와 구역 3개 표시, GoblinSpear 1마리의 지정 지점 생성·초기 표적 배정, 실제 공격으로 시험 표적 체력 1000→475 및 피격 35회, PlayerOnly 정의의 터렛형 표적 거부, 비활성 출현 지점 거부, 정리 후 추적 수·타깃 배정 인원 0을 확인했다. 창의 소환 버튼 처리로 SpawnerMushroom을 생성하고 자동 관찰 선택까지 확인했다. 당시 구역 추가로 시험 표적이 10개가 됐으며, 현재 저장된 EnemyTest 씬의 구역은 `01_Turret`과 `02_Player` 두 개다.
 
-2026-11-15 Host 확인: 피해 버튼으로 GoblinSpear 체력 70→60 및 회복 가능 상태 전환, 비탐지 암살자의 Player 피해 거부, 탐지 중 암살자의 Turret 피해 거부·Player 피해 허용을 확인했다. 소환사의 변태 완료·소환 방출 콜백을 검증 코드에서 호출해 사망 시험을 준비했으며, 사망 피해 버튼으로 부모가 제거되고 봄버가 2→7마리로 늘어나는 것을 확인했다. 전체 정리 버튼 처리 후 같은 씬의 네트워크 몬스터·요청 생성 추적 수·타깃 배정 인원이 모두 0이었다. 이는 정리·피해 경로 확인이며 애니메이션 클립의 이벤트 타이밍 전체 검증은 아니다.
+2026-11-15 Host 확인: 피해 버튼으로 GoblinSpear 체력 70→60 및 회복 가능 상태 전환을 확인했다. 당시 암살자 피격 규칙에서는 비탐지 상태의 Player 피해 거부와 탐지 중 Turret 피해 거부·Player 피해 허용을 확인했다. 소환사의 변태 완료·소환 방출 콜백을 검증 코드에서 호출해 사망 시험을 준비했으며, 사망 피해 버튼으로 부모가 제거되고 봄버가 2→7마리로 늘어나는 것을 확인했다. 전체 정리 버튼 처리 후 같은 씬의 네트워크 몬스터·요청 생성 추적 수·타깃 배정 인원이 모두 0이었다. 이는 정리·피해 경로 확인이며 애니메이션 클립의 이벤트 타이밍 전체 검증은 아니다.
 
 ## 검증과 남은 작업
 

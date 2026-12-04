@@ -68,12 +68,16 @@ public sealed class EnemySquadPreset : ScriptableObject
     [SerializeField] private EnemyTargetRule _targetRule = EnemyTargetRule.PlayerOrTurret;
 
     [Header("자동 편성")]
+    [Tooltip("일반 자동 추첨 및 환경 규칙의 편성 지정에서 제외합니다. 직접 지정 요청은 사용할 수 있습니다.")]
+    [SerializeField] private bool excludeFromProduction;
     [SerializeField] private EnemySquadRole role;
     [Tooltip("자동 선택의 기본 가중치입니다. 0이면 자동 선택에서 제외됩니다.")]
     [SerializeField, Min(0)] private int selectionWeight = 1;
 
     public EnemySquadRole Role => role;
     public int SelectionWeight => selectionWeight;
+    /// <summary>일반 자동 추첨과 환경 규칙의 편성 지정에서 제외할지 반환합니다.</summary>
+    public bool ExcludeFromProduction => excludeFromProduction;
 
     /// <summary>
     /// <see cref="FixedPresetSpawnRequest.SquadOrder"/>와 비교해 이 프리셋을 선택할 명령 값을 반환한다.
@@ -94,25 +98,40 @@ public sealed class EnemySquadPreset : ScriptableObject
     /// 카탈로그나 구성, 적 정의 또는 비용이 유효하지 않으면 0을 반환한다.
     /// </summary>
     public int CalculateCost(EnemyCatalog catalog)
-    {
-        if (catalog == null || _composition == null || _composition.Count == 0)
-            return 0;
+        => TryReadComposition(catalog, out _, out int costPerSet) ? costPerSet : 0;
 
-        int total = 0;
+    /// <summary>편성 구성을 검사한다. 유효한 구성이지만 생산 비용을 사용할 수 없으면 비용만 0으로 반환한다.</summary>
+    internal bool TryReadComposition(EnemyCatalog catalog, out int countPerSet, out int costPerSet)
+    {
+        countPerSet = 0;
+        costPerSet = 0;
+        if (catalog == null || _composition == null || _composition.Count == 0)
+            return false;
+
+        int totalCount = 0;
+        long totalCost = 0;
+        bool hasValidCost = true;
         foreach (EnemySquadCompositionEntry entry in _composition)
         {
             if (entry == null || entry.Weight <= 0 ||
                 string.IsNullOrWhiteSpace(entry.EnemyId) ||
                 !catalog.TryGetDefinition(entry.EnemyId, out EnemyDefinition definition) ||
-                definition.SpawnCost <= 0)
+                entry.Weight > int.MaxValue - totalCount)
             {
-                return 0;
+                return false;
             }
 
-            total += definition.SpawnCost * entry.Weight;
+            totalCount += entry.Weight;
+            if (hasValidCost)
+            {
+                totalCost += (long)definition.SpawnCost * entry.Weight;
+                hasValidCost = definition.SpawnCost > 0 && totalCost <= int.MaxValue;
+            }
         }
 
-        return total;
+        countPerSet = totalCount;
+        costPerSet = hasValidCost ? (int)totalCost : 0;
+        return true;
     }
 
     /// <summary>
