@@ -1,4 +1,4 @@
-// Match Host가 점유 경계 이탈과 늑대 기습의 유예·재발동 시간을 관리합니다.
+// Match Host가 미점유 지역의 플레이어를 확인하고 늑대 기습의 유예·재발동 시간을 관리합니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -17,7 +17,7 @@ public sealed partial class EncounterSceneBinding
     /// <summary>Host가 플레이어 위치와 늑대 생존 여부를 확인하는 간격입니다. 단위는 필드 게임초입니다.</summary>
     private const double PlayerLocationPollIntervalSeconds = 0.2;
 
-    /// <summary>점유 경계를 벗어난 뒤 스폰을 요청하기까지의 유예 시간입니다. 단위는 필드 게임초입니다.</summary>
+    /// <summary>경고를 보낸 뒤 스폰을 요청하기까지의 유예 시간입니다. 단위는 필드 게임초입니다.</summary>
     [Header("야간 암살자 스폰")]
     [SerializeField, Min(0f), FormerlySerializedAs("wolfAmbushDelaySeconds"), FormerlySerializedAs("ambushSpawnDelaySeconds")]
     private float assassinSpawnDelaySeconds = 5f;
@@ -27,14 +27,12 @@ public sealed partial class EncounterSceneBinding
     /// <summary>조회된 각 플레이어와 후보의 스폰 반경 가장자리 사이에 남겨야 하는 최소 월드 거리입니다.</summary>
     [SerializeField, Min(0f), FormerlySerializedAs("wolfAmbushMinimumDistance"), FormerlySerializedAs("ambushMinSpawnDistance")]
     private float assassinSpawnMinDistance = 8f;
-    /// <summary>경계를 넘은 플레이어부터 후보 스폰 지점의 중심까지 허용하는 최대 월드 거리입니다.</summary>
+    /// <summary>기습 대상 플레이어부터 후보 스폰 지점의 중심까지 허용하는 최대 월드 거리입니다.</summary>
     [SerializeField, Min(0f), FormerlySerializedAs("wolfAmbushMaximumDistance"), FormerlySerializedAs("wolfAmbuㅋshMaximumDistance"), FormerlySerializedAs("ambushMaxSpawnDistance")]
     private float assassinSpawnMaxDistance = 32f;
 
-    /// <summary>경계 이탈 비교에 사용하는 직전 위치 기록입니다. 키는 플레이어 ID입니다.</summary>
-    private Dictionary<PlayerId, PlayerLocationSnapshot> _previousPlayerLocations = new();
-    /// <summary>이번 확인에서 수집한 위치 기록입니다. 확인이 끝나면 직전 기록으로 교환합니다.</summary>
-    private Dictionary<PlayerId, PlayerLocationSnapshot> _currentPlayerLocations = new();
+    /// <summary>이번 확인에서 수집한 필드 플레이어 위치입니다. 키는 플레이어 ID입니다.</summary>
+    private readonly Dictionary<PlayerId, PlayerLocationSnapshot> _currentPlayerLocations = new();
     /// <summary>대기 중인 기습을 일으킨 플레이어 ID입니다. 비어 있으면 예약이 없습니다.</summary>
     private PlayerId _triggeringPlayerId;
     /// <summary>예약 당시 플레이어의 캐릭터 참조입니다. 같은 ID의 새 캐릭터로 예약을 넘기지 않습니다.</summary>
@@ -49,7 +47,7 @@ public sealed partial class EncounterSceneBinding
     private double _assassinSpawnCooldownEndsAtSeconds;
     /// <summary>마지막 생존 확인 또는 스폰 직후에 살아 있는 BlackWolf가 있었는지 나타냅니다.</summary>
     private bool _assassinsWereAlive;
-    /// <summary>현재 위치 기록의 셀 번호를 해석하는 점유 격자의 ID입니다.</summary>
+    /// <summary>격자 교체 시 이전 격자에서 잡은 예약을 취소하는 데 쓰는 ID입니다.</summary>
     private Guid _playerLocationGridId;
 
     /// <summary>한 번의 확인에서 기록한 플레이어의 캐릭터 참조, 월드 위치와 점유 셀 상태입니다.</summary>
@@ -59,28 +57,24 @@ public sealed partial class EncounterSceneBinding
         public readonly PlayerMatchPresence Presence;
         /// <summary>거리 계산에 사용하는 전장 XY 좌표입니다.</summary>
         public readonly BattlefieldPoint Position;
-        /// <summary>점유 격자에서의 셀 번호입니다. 격자 밖이나 점유 불가 위치의 경우 -1입니다.</summary>
-        public readonly int CellIndex;
-        /// <summary>기록 당시 플레이어가 점유된 셀에 있었는지 나타냅니다.</summary>
-        public readonly bool IsInCapturedCell;
+        /// <summary>플레이어가 점유할 수 있는 미점유 셀에 있는지 나타냅니다.</summary>
+        public readonly bool IsInUncapturedCell;
 
         /// <summary>한 플레이어의 위치와 점유 상태를 한 시점의 값으로 보관합니다.</summary>
         /// <param name="presence">위치를 보고하는 캐릭터의 매치 참가 정보입니다.</param>
         /// <param name="position">플레이어의 전장 XY 좌표입니다.</param>
-        /// <param name="cellIndex">점유 격자의 셀 번호입니다. 유효한 점유 대상 셀이 없으면 -1입니다.</param>
-        /// <param name="isInCapturedCell">기록 당시 셀이 점유돼 있으면 <see langword="true"/>입니다.</param>
-        public PlayerLocationSnapshot(PlayerMatchPresence presence, BattlefieldPoint position, int cellIndex, bool isInCapturedCell)
+        /// <param name="isInUncapturedCell">점유 가능한 미점유 셀에 있으면 <see langword="true"/>입니다.</param>
+        public PlayerLocationSnapshot(PlayerMatchPresence presence, BattlefieldPoint position, bool isInUncapturedCell)
         {
             Presence = presence;
             Position = position;
-            CellIndex = cellIndex;
-            IsInCapturedCell = isInCapturedCell;
+            IsInUncapturedCell = isInUncapturedCell;
         }
     }
 
     /// <summary>
     /// Host에서 필드 시계 간격에 맞춰 늑대 생존과 플레이어 위치를 확인합니다.
-    /// 밤에는 기존 예약을 재검사하고, 새 경계 이탈을 감지하면 기습을 예약합니다.
+    /// 밤에는 기존 예약을 재검사하고, 미점유 셀에 있는 플레이어를 대상으로 기습을 예약합니다.
     /// </summary>
     private void UpdateNightAssassinSpawn()
     {
@@ -111,35 +105,31 @@ public sealed partial class EncounterSceneBinding
 
         if (_playerLocationGridId != regionSnapshot.GridId)
         {
-            // 격자가 바뀌면 같은 셀 번호도 다른 위치를 가리킬 수 있습니다.
+            // 이전 격자를 기준으로 보낸 경고는 이어가지 않습니다.
             ResetAssassinSpawnTracking();
             _playerLocationGridId = regionSnapshot.GridId;
         }
 
+        if (hasLivingAssassins || nowSeconds < _assassinSpawnCooldownEndsAtSeconds)
+        {
+            ClearPendingAssassinSpawn();
+            return;
+        }
+
         CapturePlayerLocations(executor, regionSnapshot);
+        if (_triggeringPlayerId.IsEmpty)
+            SelectAssassinSpawnTarget();
+        if (_triggeringPlayerId.IsEmpty) return;
 
-        if (!_triggeringPlayerId.IsEmpty)
+        // 유예 중 복귀하거나 캐릭터가 사라지면 경고와 남은 유예를 함께 취소합니다.
+        if (!_currentPlayerLocations.TryGetValue(_triggeringPlayerId, out var triggeringPlayerLocation) ||
+            triggeringPlayerLocation.Presence != _triggeringPlayerPresence || !triggeringPlayerLocation.IsInUncapturedCell)
         {
-            // 유예 중 복귀하거나 사망한 플레이어를 기준으로 늑대를 생성하지 않습니다.
-            if (hasLivingAssassins ||
-                !_currentPlayerLocations.TryGetValue(_triggeringPlayerId, out var triggeringPlayerLocation) ||
-                triggeringPlayerLocation.Presence != _triggeringPlayerPresence ||
-                triggeringPlayerLocation.CellIndex < 0 || triggeringPlayerLocation.IsInCapturedCell)
-            {
-                ClearPendingAssassinSpawn();
-            }
-            else if (nowSeconds >= _assassinSpawnCooldownEndsAtSeconds)
-            {
-                UpdatePendingAssassinSpawn(executor, regionSnapshot, triggeringPlayerLocation.Position, nowSeconds);
-            }
-        }
-        else if (!hasLivingAssassins)
-        {
-            ScheduleAssassinSpawnOnBoundaryExit();
+            ClearPendingAssassinSpawn();
+            return;
         }
 
-        // 이번 기록은 다음 확인의 비교 기준으로 쓰고, 이전 딕셔너리는 비워서 재사용합니다.
-        (_previousPlayerLocations, _currentPlayerLocations) = (_currentPlayerLocations, _previousPlayerLocations);
+        UpdatePendingAssassinSpawn(executor, regionSnapshot, triggeringPlayerLocation.Position, nowSeconds);
     }
 
     /// <summary>현재 씬과 매치에서 위치를 보고할 수 있는 살아 있는 필드 플레이어의 위치와 점유 상태를 수집합니다.</summary>
@@ -153,34 +143,25 @@ public sealed partial class EncounterSceneBinding
             if (!presence.isActiveAndEnabled || presence.gameObject.scene != executor.gameObject.scene ||
                 presence.MatchId != _boundMatchId || !presence.CanReport || presence.Location != MatchPlayerLocation.Field ||
                 !presence.TryGetComponent<TargetableComponent>(out var playerTarget) ||
-                playerTarget.TargetType != TargetType.Player || !playerTarget.CanBeTargeted)
+                playerTarget.TargetType != TargetType.Player || !playerTarget.CanBeTargeted ||
+                !presence.TryGetComponent<IPlayerInteractionActor>(out var actor) ||
+                !actor.TryCaptureInteraction(out var player) || !player.IsAlive)
                 continue;
 
-            Vector3 worldPosition = playerTarget.TargetTransform.position;
-            if (!float.IsFinite(worldPosition.x) || !float.IsFinite(worldPosition.y)) continue;
-            var battlefieldPosition = new BattlefieldPoint(worldPosition.x, worldPosition.y);
-            bool hasCapturableCell = regionSnapshot.Definition.TryGetCellIndex(battlefieldPosition, out int cellIndex) &&
-                regionSnapshot.Definition.CapturableCells[cellIndex];
-            // 격자 밖이나 점유할 수 없는 셀은 -1로 기록해 미점유 셀과 구분합니다.
-            _currentPlayerLocations[presence.PlayerId] = new PlayerLocationSnapshot(presence, battlefieldPosition,
-                hasCapturableCell ? cellIndex : -1, hasCapturableCell && regionSnapshot.CapturedCells[cellIndex]);
+            bool isInUncapturedCell = regionSnapshot.Definition.TryGetCellIndex(player.Position, out int cellIndex) &&
+                regionSnapshot.Definition.CapturableCells[cellIndex] && !regionSnapshot.CapturedCells[cellIndex];
+            _currentPlayerLocations[presence.PlayerId] = new PlayerLocationSnapshot(presence, player.Position, isInUncapturedCell);
         }
     }
 
-    /// <summary>밤에 새 미점유 셀로 이동한 플레이어 중 기습 예약 대상 한 명을 고릅니다.</summary>
-    private void ScheduleAssassinSpawnOnBoundaryExit()
+    /// <summary>현재 미점유 셀에 있는 플레이어 중 기습 예약 대상 한 명을 고릅니다.</summary>
+    private void SelectAssassinSpawnTarget()
     {
         foreach (var (playerId, currentLocation) in _currentPlayerLocations)
         {
-            // 밤이 될 때 이미 바깥에 있던 플레이어도 다른 미점유 셀로 이동하면 후보가 됩니다.
-            // 첫 관측이나 제자리에서의 점유 변경은 이동으로 세지 않습니다.
-            if (currentLocation.CellIndex < 0 || currentLocation.IsInCapturedCell ||
-                !_previousPlayerLocations.TryGetValue(playerId, out var previousLocation) ||
-                previousLocation.Presence != currentLocation.Presence || previousLocation.CellIndex < 0 ||
-                previousLocation.CellIndex == currentLocation.CellIndex)
-                continue;
+            if (!currentLocation.IsInUncapturedCell) continue;
 
-            // 동시에 이탈한 경우 한 사람만 예약하고 동일한 순서로 선택합니다.
+            // 후보가 여러 명이면 플레이어 ID 순으로 한 사람을 고릅니다.
             if (!_triggeringPlayerId.IsEmpty &&
                 string.CompareOrdinal(playerId.Value, _triggeringPlayerId.Value) >= 0)
                 continue;
@@ -301,7 +282,7 @@ public sealed partial class EncounterSceneBinding
     /// <summary>가까운 미점유 셀의 NavMesh에서 이미 시도한 위치를 제외하고 스폰 영역을 찾습니다.</summary>
     /// <param name="regionSnapshot">후보가 확보 지역에 닿는지 판단할 최신 점유 격자입니다.</param>
     /// <param name="battlefield">후보 영역에서 플레이어와 터렛 점유를 확인할 전장 스냅샷입니다.</param>
-    /// <param name="playerPosition">스폰 영역을 찾는 기준인 이탈자의 전장 좌표입니다.</param>
+    /// <param name="playerPosition">스폰 영역을 찾는 기준인 기습 대상의 전장 좌표입니다.</param>
     /// <param name="maxDistanceSquared">스폰 영역 중심까지 허용하는 최대 거리의 제곱입니다.</param>
     /// <param name="filter">늑대와 같은 NavMesh 에이전트 및 영역 설정입니다.</param>
     /// <param name="excludedArea">이미 시도한 월드 스폰 영역입니다. 첫 탐색에서는 비어 있습니다.</param>
@@ -387,11 +368,10 @@ public sealed partial class EncounterSceneBinding
         _assassinSpawnWarningSent = false;
     }
 
-    /// <summary>예약과 위치 기록, 격자 ID를 초기화해 다음 확인부터 경계를 다시 추적합니다.</summary>
+    /// <summary>예약과 현재 위치, 격자 ID를 초기화합니다.</summary>
     private void ResetAssassinSpawnTracking()
     {
         ClearPendingAssassinSpawn();
-        _previousPlayerLocations.Clear();
         _currentPlayerLocations.Clear();
         _playerLocationGridId = Guid.Empty;
     }
