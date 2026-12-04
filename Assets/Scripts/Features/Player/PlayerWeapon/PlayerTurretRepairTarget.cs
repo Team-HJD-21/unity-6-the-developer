@@ -2,7 +2,7 @@ using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using UnityEngine;
 
-/// <summary>필드 터렛과 전력을 사용하지 않는 플레이어 터렛을 같은 R 수리 흐름으로 연결합니다.</summary>
+/// <summary>필드 터렛과 전력을 사용하지 않는 플레이어 터렛을 같은 타격 수리 API로 연결합니다.</summary>
 internal readonly struct PlayerTurretRepairTarget
 {
     public MonoBehaviour Source { get; }

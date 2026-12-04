@@ -54,6 +54,7 @@ namespace TeamHJD.Game.FieldTurrets
         private float _gunHeatStrength;
         private SpriteRenderer _gunHeatWave;
         private Material _gunHeatWaveMaterial;
+        private bool _heatWaveIsLocalized;
         private Sprite _heatWaveGunSprite;
         private static readonly int HeatWaveTex = Shader.PropertyToID("_HeatWaveTex");
         private static readonly int HeatWaveAlphaTex = Shader.PropertyToID("_HeatWaveAlphaTex");
@@ -67,11 +68,9 @@ namespace TeamHJD.Game.FieldTurrets
         private static readonly int HeatWaveGunTransform = Shader.PropertyToID("_HeatWaveGunTransform");
         private static readonly int HeatWaveGunBounds = Shader.PropertyToID("_HeatWaveGunBounds");
         private static readonly int HeatWaveGunTint = Shader.PropertyToID("_HeatWaveGunTint");
-        private static readonly int HeatWavePartOpacity = Shader.PropertyToID("_HeatWavePartOpacity");
         private const float HeatWavePartPadding = 7f;
         private FieldTurretTreeMask _treeMask;
         private FieldTurretStatusFx _statusFx;
-        private double _overheatFlashStartedAt = double.NegativeInfinity;
         private bool _isResolvingDestruction;
         public bool IsInitialized => _activationController != null;
         // Shared by active overheat recovery and cooling after switching off.
@@ -450,10 +449,7 @@ namespace TeamHJD.Game.FieldTurrets
             {
                 _coolingDuration = Mathf.Max(0f, duration);
                 _coolingInitialHeatRatio = Mathf.Clamp01(initialHeatRatio);
-                double now = FieldSeconds;
-                _coolingEndsAt = now + _coolingDuration;
-                if (IsActivated && _coolingDuration > 0f && _coolingInitialHeatRatio >= 1f)
-                    _overheatFlashStartedAt = now;
+                _coolingEndsAt = FieldSeconds + _coolingDuration;
             }
 
             TimeTilFire = 0f;
@@ -503,9 +499,9 @@ namespace TeamHJD.Game.FieldTurrets
             double now = FieldSeconds;
             int maxHealth = MaxHealth;
             int smokeCount = maxHealth > 0 ? Mathf.Clamp((int)(4L * (maxHealth - CurrentHealth) / maxHealth), 0, 3) : 0;
-            if (_statusFx == null && (IsDestroyed || smokeCount > 0 || _gunHeatStrength > 0f || _overheatFlashStartedAt != double.NegativeInfinity))
-                _statusFx = FieldTurretStatusFx.Create(GunRenderer, Kind, Definition);
-            _statusFx?.Update(now, IsDestroyed, smokeCount, _gunHeatStrength, _overheatFlashStartedAt);
+            if (_statusFx == null && (IsDestroyed || smokeCount > 0 || _gunHeatStrength > 0f))
+                _statusFx = FieldTurretStatusFx.Create(GunRenderer);
+            _statusFx?.Update(now, IsDestroyed, smokeCount, IsLocked ? 0f : _gunHeatStrength);
             UpdateHeatWave();
 
             if (_treeMask != null)
@@ -524,7 +520,7 @@ namespace TeamHJD.Game.FieldTurrets
         private void UpdateHeatWave()
         {
             SpriteRenderer source = GunRenderer;
-            SpriteRenderer hotParts = _statusFx?.HeatPartsRenderer;
+            SpriteRenderer hotParts = _statusFx?.HeatGlowRenderer;
             bool localized = hotParts != null;
             bool showHeat = IsCoolingDown || (localized && IsActivated);
             if (!showHeat || _gunHeatStrength <= 0f || IsLocked || IsDestroyed || heatWaveMaterial == null || source == null ||
@@ -564,7 +560,12 @@ namespace TeamHJD.Game.FieldTurrets
                 _gunHeatWaveMaterial.SetTexture(HeatWaveAlphaTex, splitAlpha);
                 _gunHeatWaveMaterial.SetFloat(HeatWaveUseSplitAlpha, splitAlpha != null ? 1f : 0f);
                 _gunHeatWaveMaterial.SetVector(HeatWaveUvRect, new Vector4(min.x, min.y, max.x, max.y));
+            }
+
+            if (spriteChanged || _heatWaveIsLocalized != localized)
+            {
                 _gunHeatWaveMaterial.SetFloat(HeatWaveLocalized, localized ? 1f : 0f);
+                _heatWaveIsLocalized = localized;
             }
 
             Vector3 footprintScale = localized ? footprint.transform.localScale : Vector3.one;
@@ -585,14 +586,13 @@ namespace TeamHJD.Game.FieldTurrets
                 _gunHeatWaveMaterial.SetVector(HeatWaveGunTransform, new Vector4(scale.x, scale.y,
                     footprint.flipX ? -position.x : position.x, footprint.flipY ? -position.y : position.y));
                 _gunHeatWaveMaterial.SetColor(HeatWaveGunTint, source.color);
-                _gunHeatWaveMaterial.SetFloat(HeatWavePartOpacity, footprint.color.a);
             }
             _gunHeatWave.flipX = footprint.flipX;
             _gunHeatWave.flipY = footprint.flipY;
             _gunHeatWave.maskInteraction = source.maskInteraction;
             _gunHeatWave.sortingLayerID = source.sortingLayerID;
             _gunHeatWave.sortingOrder = source.sortingOrder + 6; // 과열 발광과 같은 나무 마스크 안에서 그 위에 그린다.
-            float intensity = localized ? _statusFx.HeatPartsStrength : _gunHeatStrength;
+            float intensity = localized ? _statusFx.HeatGlowStrength : _gunHeatStrength;
             _gunHeatWave.color = new Color(1f, 1f, 1f, intensity);
             _gunHeatWave.enabled = true;
         }
@@ -654,7 +654,6 @@ namespace TeamHJD.Game.FieldTurrets
             _treeMask = null;
             if (_gunHeatWave != null) _gunHeatWave.enabled = false;
             _statusFx?.Reset();
-            _overheatFlashStartedAt = double.NegativeInfinity;
             ReleaseMatchOperations();
             FieldTurretInstanceRegistry.Unregister(this);
         }
@@ -931,7 +930,6 @@ namespace TeamHJD.Game.FieldTurrets
             {
                 CancelInitialActivation();
                 _runtimeState.MarkDestroyed();
-                _overheatFlashStartedAt = double.NegativeInfinity;
                 float returnPercent = _configuredPowerSource is FieldTurretController controller
                     ? controller.DestructionPowerReturnPercent
                     : FieldTurretController.DefaultDestructionPowerReturnPercent;

@@ -1,4 +1,5 @@
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -12,6 +13,10 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     private PlayerControlState _controls;
     private PlayerInfo _health;
     private IInputBlocker _input;
+    private Transform _repairTarget;
+    private SpriteRenderer _repairBase;
+    private double _repairVisibleUntil;
+    private bool _completedRestoration;
     public PlayerInstallationHealthView View => _view;
     private void Awake() { _controls = GetComponent<PlayerControlState>(); _health = GetComponent<PlayerInfo>(); }
     public void BindInputBlocker(IInputBlocker input) { _input = input; EnsureView(); }
@@ -26,6 +31,8 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     private void OnDestroy() => RemoveView();
     private void RemoveView()
     {
+        _repairTarget = null;
+        _repairBase = null;
         if (_view == null) return;
         _view.Hide(); Destroy(_view.gameObject); _view = null;
     }
@@ -43,9 +50,12 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     public void Refresh(Camera camera, Vector2 pointer, bool overUi)
     {
         if (_view == null) return;
-        if (!isActiveAndEnabled || _input == null || _input.IsBlocked || overUi || camera == null ||
+        if (!isActiveAndEnabled || _input == null || _input.IsBlocked || camera == null ||
             !camera.isActiveAndEnabled || _health == null || _health.IsDestroyed ||
-            (_controls != null && (_controls.IsBlocked || _controls.IsInSpaceship))) { _view.Hide(); return; }
+            (_controls != null && (_controls.IsBlocked || _controls.IsInSpaceship)))
+        { _view.Hide(); return; }
+        if (TryShowRepair(camera)) return;
+        if (overUi) { _view.Hide(); return; }
         PlayerInstallationHealthTarget selected = null;
         Vector3 anchor = default;
         float nearest = float.PositiveInfinity;
@@ -58,5 +68,44 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
         }
         if (selected == null) _view.Hide();
         else _view.Show(camera, anchor, selected.Health, selected.MaxHealth);
+    }
+    public void ShowRepairTarget(Transform target, bool completedRestoration = false)
+    {
+        if (target == null || target.gameObject.scene != gameObject.scene) return;
+        EnsureView();
+        if (_repairTarget != target)
+        {
+            _repairTarget = target;
+            _repairBase = target.Find("Base")?.GetComponent<SpriteRenderer>();
+            if (_repairBase == null) _repairBase = target.GetComponent<SpriteRenderer>();
+        }
+        _completedRestoration = completedRestoration;
+        _repairVisibleUntil = FieldSimulationTime.Seconds(this) + 1.5;
+    }
+    private bool TryShowRepair(Camera camera)
+    {
+        if (_repairTarget == null || !_repairTarget.gameObject.activeInHierarchy ||
+            _repairTarget.gameObject.scene != gameObject.scene || FieldSimulationTime.Seconds(this) >= _repairVisibleUntil) return false;
+        // 포신이 돌아도 카드가 움직이지 않도록 고정 본체의 윗변을 기준으로 삼습니다.
+        Vector3 anchor = _repairTarget.position;
+        if (_repairBase != null && _repairBase.sprite != null)
+        {
+            Bounds bounds = _repairBase.bounds;
+            anchor = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+        }
+        var field = _repairTarget.GetComponent<FieldTurretBase>();
+        if (field != null && (field.IsDestroyed || _completedRestoration))
+        {
+            float progress = field.IsDestroyed ? PlayerTurretRestoreProgress.GetProgress(field) : 1f;
+            if (progress <= 0f) return false;
+            _view.ShowRestoration(camera, anchor, progress, completed: !field.IsDestroyed);
+            return true;
+        }
+        var player = _repairTarget.GetComponent<PlayerTurretHealth>();
+        float health = field != null ? field.CurrentHealth : player != null ? player.Health : 0;
+        float maximum = field != null ? field.MaxHealth : player != null ? player.MaxHealth : 0;
+        if (health <= 0 || maximum <= 0) return false;
+        _view.ShowRepair(camera, anchor, health, maximum);
+        return true;
     }
 }

@@ -57,7 +57,7 @@ public bool RollSuccess(double chance) => _random.Chance(chance);
 
 
 1. Unity 메뉴 `Tools > TeamHJD > The Developer > Open Core Startup Scene`을 선택한다. 경로는 `Assets/Scenes/Bootstrap/Startup.unity`다.
-2. Play 후 기존 Main의 **Start** 버튼을 누른다. 우주선 `SpaceShipGrayBox`로 이동한다. 이 경로는 실제 PlayMode 검사로 확인했다.
+2. Play 후 기존 Main의 **Start** 버튼을 누른다. 우주선 `Spaceship`로 이동한다. 이 경로는 실제 PlayMode 검사로 확인했다.
 3. Game Debugger의 **Overview > APP · GAME FLOW**에서 위치와 전환 상태를 확인한다. 선택 Mission 출격/귀환도 같은 API를 호출한다.
 4. `Initial_Stage`는 main의 기존 제작 Scene을 사용한다. 터렛 권한/ID/해금 초기화는 main의 승인된 계약으로 연결한다. 지원 Feature의 실제 시간 소비·저장 writer는 연결했다. 실제 Weather writer·원격 Player와 제품 전체 승패/복원 인수는 구분한다.
 

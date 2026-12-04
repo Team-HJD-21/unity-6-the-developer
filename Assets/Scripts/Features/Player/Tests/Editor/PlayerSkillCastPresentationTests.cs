@@ -140,6 +140,7 @@ public sealed class PlayerSkillCastPresentationTests
     public IEnumerator TurretSelectionDoesNotCastUntilADeploymentSucceeds()
     {
         var research = _player.GetComponent<PlayerSkillResearch>();
+        PlayerSkillResearchTestHub.GrantTokens(research,1);
         Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(research,1,PlayerSkillId.PlayerTurret), Is.True);
         Assert.That(_skills.TryEquip(1,PlayerSkillId.PlayerTurret), Is.True);
@@ -158,7 +159,7 @@ public sealed class PlayerSkillCastPresentationTests
     [UnityTest]
     public IEnumerator DualWieldCastsOnlyOnSuccessAndKeepsItsExistingDurationAndCooldown()
     {
-        _player.GetComponent<PlayerExperience>().AddExperience(400);
+        PlayerSkillResearchTestHub.GrantTokens(_player.GetComponent<PlayerSkillResearch>(),5);
         var research = _player.GetComponent<PlayerSkillResearch>();
         Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(research,1, PlayerSkillId.DualWield), Is.True);

@@ -11,7 +11,7 @@
 우클릭 이동·F·지도 설정·상태/점유 표시의 11-14 변경은 [후속 가독성 기록](../../01_planning/02_implementation-records/2026/11/2026-11-14-tactical-readability.md)에서 이번 실행 결과와 남은 인수를 구분한다.
 
 - 필드에서 **M / 전술 버튼**으로 열고 M·Esc·닫기 버튼으로 복귀한다. 플레이어 중심에서 실제 점유 셀을 최대한 담는 배율로 시작한다. 맵 가장자리에서는 플레이어가 보이도록 중심을 보정하고 실제 카메라 사각형을 맵 안에 제한한다. 화면비보다 맵이 좁아지면 무광 여백과 임시 viewport로 분리해 맵 밖의 월드를 그리지 않는다.
-- 카메라 경계는 Scene instance에 연결한 `CameraLeftTop`/`CameraRightBottom`을 우선한다. PR #722의 Stage_1은 LeftTop(-138,120), RightBottom(138,-120)인276×240이다. 참조가 없거나 좌표가 비정상/역전이면 기존 지역 geometry를 사용한다. 지역 정의·점유·권한의 원본은 바꾸지 않는다.
+- 카메라 경계는 Scene instance에 연결한 `CameraLeftTop`/`CameraRightBottom`을 우선한다. 참조가 없거나 좌표가 비정상 또는 역전되면 RegionGrid의 경계를 사용한다. 2026-11-27 기준 Stage_1에는 제작 마커 참조가 없어 실제 Play에서 220×170인 Grid 범위를 사용했다. 카메라 범위 설정은 지역 정의·점유·권한에 영향을 주지 않는다.
 - 플레이어 이동·발사·스킬 준비를 막고, WASD/방향키·우클릭 드래그·마우스 가운데 드래그는 카메라 이동에 사용한다. 우클릭은 drag threshold를 넘으면 이동만 수행하며 짧은 클릭만 핑을 지정한다. 실제 viewport 픽셀 높이로 이동량을 환산한다. 휠은 확대·축소, Home은 플레이어 복귀다. 게임 시간은 정지하지 않는다.
 - 터렛을 선택하면 좌측 하단 도크에 HP·전력·사거리 내 적 수와 켜기/끄기·강화를 표시한다. Enter는 선택 터렛 토글, U는 강화창이다. 성공을 미리 표시하지 않고 기존 Host 명령 결과·확정 스냅샷을 따른다.
 - 근처 터렛은 기존 거리 규칙으로 조작한다. 멀리 있는 개별 터렛은 Host의 **최신 점유 셀**에 있을 때만 허용한다. 사망·메뉴·전환 잠금·전력·냉각·잠금·강화 제약은 유지한다. CU 자동 활성화는 원격 허용에서 제외한다.
@@ -316,6 +316,8 @@ main에 병합된 PR #525의 냉각·조작 제한 변경을 사용한다.
 `InitialStagePlayerHUD.prefab`의 `PlayerHitFeedback`은 `StagePlayerVitalsView.Player`에 연결된 로컬 actor만 구독합니다. actor 교체·HUD 비활성화 때 구독과 연출을 정리합니다. `PlayerDamageVignette`는 프리팹에 배치된 전체 화면 Graphic으로, 중앙을 비우고 가장자리만 붉게 표시합니다. 전용 Canvas의 sorting order는 -1로 HUD 아래에 표시합니다. 상위 HUD의 시작 연출에 가려지지 않게 CanvasGroup의 `ignoreParentGroups`를 켜고 Graphic의 `maskable`을 끕니다. Raycast와 CanvasGroup 입력 차단은 꺼져 있습니다. 별도 텍스처나 실행 중 UI 오브젝트 생성은 사용하지 않습니다.
 
 Inspector에서 기본 붉은 효과 시간 0.45초, 최대 알파 0.65, 흔들림 시간 0.2초, 거리 0.14를 조절합니다. 피해 비율에 따라 강도를 조절하고 연속 피격은 합산 대신 시간을 다시 시작합니다. 감쇠하는 고정 진동을 사용해 랜덤 스트림을 소비하지 않습니다. `CameraManager.OutputChanged`를 따라 출력 카메라만 흔들고 렌더 콜백 종료에 기존 위치를 복구합니다. 추적·컷씬이 쓰는 카메라 위치에 변위를 누적하지 않습니다. 연출 시간은 unscaled time으로 진행합니다.
+
+로컬 actor의 정밀 저격 발사는 같은 렌더 경로에 사격 반대 방향의 짧은 반동을 더합니다. 화면의 붉은 효과는 피격에만 적용합니다.
 
 `PlayerHitFeedbackTests`는 실제 피해/회복/거부 구분, 사망 직전 이벤트, actor 해제, 카메라 위치 복구와 UI 입력 통과를 검사합니다. `PlayerAssassinAttackRuntimeTests`의 HUD 검사는 Play Mode에서 실제 카메라 렌더 결과의 붉은 가장자리·투명 중앙·효과 소멸을 확인합니다. 원격 Player 체력 복제 경로는 이번 변경에 추가하지 않았으며 Host/Client 피격 전달은 별도 검증이 필요합니다.
 

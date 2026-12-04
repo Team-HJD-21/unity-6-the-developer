@@ -41,15 +41,71 @@ public sealed class PlayerCryoSprayTests
         Quaternion rotation = Quaternion.Euler(0, 0, angle);
         Vector2 direction = rotation * Vector2.right;
         var inside = Enemy(rotation * new Vector2(2, .35f));
+        var outerEdge = Enemy(rotation * new Vector2(6.25f, -1.5f), .04f);
+        var beyondEdge = Enemy(rotation * new Vector2(6.25f, -1.73f), .04f);
         var outside = Enemy(rotation * new Vector2(2, 1.6f));
-        var distant = Enemy(direction * 5.5f);
+        var distant = Enemy(direction * (_spray.Range + 1f));
         var behind = Enemy(-direction);
         // One health owns two hitboxes; both are queried but damage is applied once.
         inside.gameObject.AddComponent<CircleCollider2D>().radius = .1f;
         Assert.That(_spray.ApplyDamage(Vector2.zero, direction, 3), Is.True);
         Assert.That(inside.CurrentHealth, Is.EqualTo(inside.MaxHealth - 3));
-        foreach (var untouched in new[] { outside, distant, behind })
+        Assert.That(outerEdge.CurrentHealth, Is.EqualTo(outerEdge.MaxHealth - 3));
+        foreach (var untouched in new[] { outside, distant, behind, beyondEdge })
             Assert.That(untouched.CurrentHealth, Is.EqualTo(untouched.MaxHealth));
+    }
+
+    [Test]
+    public void LongerSprayHitsBeyondTheOldRangeAndBothAuthoredHandsUseTheSameArea()
+    {
+        Assert.That(_spray.Range, Is.EqualTo(6.5f));
+        var distant = Enemy(new Vector2(5.7f, .15f));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(distant.CurrentHealth, Is.EqualTo(distant.MaxHealth - 1));
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var sprays = player.GetComponentsInChildren<PlayerCryoSpray>(true);
+        Assert.That(sprays.Length, Is.EqualTo(2));
+        foreach (var spray in sprays)
+        {
+            Assert.That(spray.Range, Is.EqualTo(6.5f));
+            Assert.That(spray.Contains(new Vector2(6.25f, 1.5f), Vector2.zero, Vector2.right), Is.True);
+            Assert.That(spray.Contains(new Vector2(6.25f, 1.73f), Vector2.zero, Vector2.right), Is.False);
+        }
+    }
+
+    [Test]
+    public void CryoSlowAllowsStandardHitFlashAndReturnsToOriginalColor()
+    {
+        var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);
+        target.gameObject.AddComponent<Rigidbody2D>().gravityScale = 0;
+        var movement = target.gameObject.AddComponent<EnemyMovement>();
+        typeof(EnemyMovement).GetMethod("Awake", Private).Invoke(movement, null);
+        var display = target.gameObject.AddComponent<SpriteRenderer>();
+        Color original = new(.8f, .65f, .5f, .45f); display.color = original;
+        var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
+        typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
+        visual.ResetPresentation();
+        var elapsed = typeof(EnemyHitDeathVisual).GetField("_hitFlashElapsed", Private);
+        var update = typeof(EnemyHitDeathVisual).GetMethod("Update", Private);
+        target.DamageApplied += (_, _, _) => visual.PlayHitFlash();
+
+        int hpBeforeSpray = target.CurrentHealth;
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(hpBeforeSpray - 1));
+        Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.8f).Within(.001f));
+        Assert.That(display.color.r, Is.GreaterThan(original.r));
+        Assert.That(display.color.b, Is.LessThan(original.b));
+        Assert.That(display.color.a, Is.EqualTo(original.a));
+        elapsed.SetValue(visual, .12f);
+        update.Invoke(visual, null);
+        Assert.That(display.color, Is.EqualTo(original));
+        Assert.That(movement.SlowSpeedMultiplier, Is.LessThan(1f));
+
+        clock.Now = 1.51;
+        update.Invoke(visual, null);
+        Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f));
+        Assert.That(display.color, Is.EqualTo(original));
     }
 
     [Test]
@@ -171,7 +227,7 @@ public sealed class PlayerCryoSprayTests
         {
             var armory = _spray.gameObject.AddComponent<PlayerArmory>();
             typeof(PlayerArmory).GetField("_settings", Private).SetValue(armory, settings);
-            armory.State.GrantLevelRewards(level, 1);
+            armory.State.GrantClaimedRewards(10, _ => true);
             for (int i = 1; i < level; i++) Assert.That(armory.State.Upgrade(WeaponType.CryoBlaster), Is.True);
             var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
             var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);
@@ -248,6 +304,7 @@ public sealed class PlayerCryoSprayTests
         var item = new GameObject(name); SceneManager.MoveGameObjectToScene(item, _scene);
         item.transform.position = position; return item;
     }
+
     private EnemyHealth Enemy(Vector2 position, float radius = .1f, string layer = "EnemyHurtbox")
     {
         var item = Create("Spray enemy", position); item.tag = "Enemy"; item.layer = LayerMask.NameToLayer(layer);

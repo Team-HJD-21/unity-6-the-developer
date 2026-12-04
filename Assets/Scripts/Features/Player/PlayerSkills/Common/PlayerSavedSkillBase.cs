@@ -1,4 +1,4 @@
-// 개별 스킬의 명시 schema를 현재 Player 슬롯과 권위 Match에 연결합니다.
+// 개별 World section을 가진 기존 스킬을 현재 Player 슬롯과 권위 Match에 연결합니다.
 // 각 파생 스킬이 실제 수량·기한·소유 생성물의 캡처 및 검증/복원을 제공합니다.
 using System;
 using System.IO;
@@ -6,7 +6,7 @@ using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 
-public abstract partial class PlayerSkillBase : ICheckpointParticipant
+public abstract class PlayerSavedSkillBase : PlayerSkillBase, ICheckpointParticipant
 {
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ?? throw new InvalidOperationException("Bind the Player actor before skill checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/skill/" + (int)Id;
