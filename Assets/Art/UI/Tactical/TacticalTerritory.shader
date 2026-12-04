@@ -7,6 +7,10 @@ Shader "The Developer/UI/TacticalTerritory"
   _Available("Available",Color)=(.69,.75,.72,.035)
   _Capturing("Capturing",Color)=(.87,.68,.35,.20)
   _Unoccupied("Unoccupied",Color)=(.08,.12,.11,.055)
+  [HideInInspector] _FieldSight ("Field sight", 2D) = "black" {}
+  [HideInInspector] _RegionBounds ("Region world XY", Vector) = (0,0,1,1)
+  [HideInInspector] _VisionBounds ("Fog world XY", Vector) = (0,0,1,1)
+  [HideInInspector] _ApplyFieldSight ("Apply field sight", Float) = 0
   _StencilComp("Stencil Comparison",Float)=8
   _Stencil("Stencil ID",Float)=0
   _StencilOp("Stencil Operation",Float)=0
@@ -30,10 +34,20 @@ Shader "The Developer/UI/TacticalTerritory"
    #include "UnityUI.cginc"
    struct a2v {float4 vertex:POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;};
    struct v2f {float4 vertex:SV_POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;float4 world:TEXCOORD1;};
-   sampler2D _MainTex;float4 _MainTex_TexelSize,_ClipRect,_Captured,_Available,_Capturing,_Unoccupied;
+   sampler2D _MainTex, _FieldSight;
+   float4 _MainTex_TexelSize,_ClipRect,_Captured,_Available,_Capturing,_Unoccupied;
+   float4 _RegionBounds, _VisionBounds;
+   float _ApplyFieldSight;
    v2f vert(a2v i){v2f o;o.world=i.vertex;o.vertex=UnityObjectToClipPos(i.vertex);o.uv=i.uv;o.color=i.color;return o;}
    fixed4 frag(v2f i):SV_Target
    {
+    if (_ApplyFieldSight > .5)
+    {
+     float2 worldXY = _RegionBounds.xy + i.uv * _RegionBounds.zw;
+     float2 sightUV = (worldXY - _VisionBounds.xy) / _VisionBounds.zw;
+     if (any(sightUV < 0) || any(sightUV >= 1) || tex2D(_FieldSight, sightUV).r <= .75)
+      return fixed4(0,0,0,0);
+    }
     float2 d=_MainTex_TexelSize.xy*.8;
     float4 m=tex2D(_MainTex,i.uv)*4;
     m+=tex2D(_MainTex,i.uv+float2(d.x,0))*2+tex2D(_MainTex,i.uv-float2(d.x,0))*2;

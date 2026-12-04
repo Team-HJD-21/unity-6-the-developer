@@ -31,6 +31,7 @@ public sealed partial class TacticalCommandController
         TurretPresentationSnapshot best = null; float distance = pixels * pixels;
         foreach (var row in _rows)
         {
+            if (!CanPresentFieldPoint(Point(row))) continue;
             var point = camera.WorldToScreenPoint(Point(row)); if (point.z < 0) continue;
             float d = ((Vector2)point - screen).sqrMagnitude;
             if (d > distance) continue; distance = d; best = row;
@@ -58,7 +59,8 @@ public sealed partial class TacticalCommandController
         foreach (var hit in _fieldHoverHits)
         {
             var turret = hit.GetComponentInParent<FieldTurretBase>();
-            if (turret == null || !_localIds.TryGetValue(turret, out var id) || !_byId.TryGetValue(id, out var row)) continue;
+            if (turret == null || !_localIds.TryGetValue(turret, out var id) || !_byId.TryGetValue(id, out var row) ||
+                !CanPresentFieldPoint(Point(row))) continue;
 
             float edgeDistance = (hit.ClosestPoint(position) - position).sqrMagnitude;
             float centerDistance = (Point(row) - position).sqrMagnitude;
@@ -100,7 +102,7 @@ public sealed partial class TacticalCommandController
         if(nearby==null)foreach(var row in _rows)
         {
             float distance=Vector2.Distance(PlayerPosition,Point(row));
-            if(distance<=nearest && StageTurretInteractionRules.CanToggle(row)){nearest=distance;nearby=row;}
+            if(distance<=nearest && CanPresentFieldPoint(Point(row)) && StageTurretInteractionRules.CanToggle(row)){nearest=distance;nearby=row;}
         }
         bool near = !reserved && Source.CanOperateTurrets && nearby != null && StageTurretInteractionRules.CanToggle(nearby) && !Pending(nearby);
         View.Prompt.gameObject.SetActive(near);
@@ -135,6 +137,12 @@ public sealed partial class TacticalCommandController
 
     private void RefreshIncidents()
     {
+        if (UsesSharedFieldSight)
+        {
+            _incidents.Clear();
+            foreach (var button in View.Incidents) button.gameObject.SetActive(false);
+            return;
+        }
         // 포인터가 목록에 있는 동안 순서를 유지해 클릭 직전 대상이 바뀌지 않게 합니다.
         bool keep = IsOpen && View.Incidents.Any(b => RectTransformUtility.RectangleContainsScreenPoint((RectTransform)b.transform, GameInput.PointerPosition));
         if (!keep)
@@ -213,7 +221,7 @@ public sealed partial class TacticalCommandController
             foreach (var group in _groups)
             {
                 if(!ShowEnemyGlyphs)break;
-                if(group.Count<2)continue;
+                if(group.Count<2 || !CanPresentFieldPoint(group.Position))continue;
                 var screen = OutputCamera.WorldToScreenPoint(group.Position);
                 if (screen.z < 0 || !IsInMapViewport(screen) || screen.x < 40 || screen.x > Screen.width - 80 || screen.y < 140 || screen.y > Screen.height - 70) continue;
                 Vector2 p = WorldCanvasPoint(screen) + new Vector2(10, 16); bool merged = false;
@@ -305,6 +313,7 @@ public sealed partial class TacticalCommandController
         foreach (var row in _rows)
         {
             if (used >= View.TurretGlyphs.Length || _glyphAlpha <= .001f) break;
+            if (!CanPresentFieldPoint(Point(row))) continue;
             var point = OutputCamera.WorldToScreenPoint(Point(row));
             if (point.z < 0 || !IsInMapViewport(point)) continue;
             Sprite sprite = Style.GlyphFor(row.DefinitionId.Value); if (sprite == null) continue;
@@ -386,7 +395,7 @@ public sealed partial class TacticalCommandController
     }
     private void RefreshRegionRaster()
     {
-        bool terrain = Style.OverviewTerrain != null && gameObject.scene.path == Style.TerrainScene &&
+        bool terrain = !UsesSharedFieldSight && Style.OverviewTerrain != null && gameObject.scene.path == Style.TerrainScene &&
             Mathf.Abs(WorldBounds.x - Style.TerrainBounds.x) < .01f && Mathf.Abs(WorldBounds.y - Style.TerrainBounds.y) < .01f &&
             Mathf.Abs(WorldBounds.width - Style.TerrainBounds.width) < .01f && Mathf.Abs(WorldBounds.height - Style.TerrainBounds.height) < .01f;
         View.OverviewTerrain.enabled = terrain;

@@ -38,7 +38,8 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     public Rect CurrentCameraRect => OutputCamera != null ? TacticalMapMath.CameraRect(OutputCamera.transform.position, OutputCamera.orthographicSize, OutputCamera.aspect) : new Rect();
     public EntityId SelectedId => _selected;
     public int SelectionCount => _batch.Count;
-    public TurretPresentationSnapshot Hovered => _byId.TryGetValue(_hovered, out var hovered) ? hovered : null;
+    public TurretPresentationSnapshot Hovered =>
+        _byId.TryGetValue(_hovered, out var hovered) && CanPresentFieldPoint(Point(hovered)) ? hovered : null;
     public bool HasGoal => _hasGoal;
     public bool MultipleSelection { get; private set; }
     public Vector2 GoalPosition => _goal;
@@ -54,6 +55,8 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private EntityId _selected, _hovered;
     private readonly HashSet<EntityId> _batch = new();
     private Vector2 _previousView, _goal;
+    private float _previousSize;
+    private bool _presentedMapForMatch;
     private bool _hasPreviousView, _hasGoal, _boxSelecting;
     private bool _mapPointerInside;
     public void SetMapPointerInside(bool inside) { _mapPointerInside=inside; if(!inside && IsOpen)_hovered=default; }
@@ -66,6 +69,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private float _viewAspect;
     private TacticalMapMath.CameraFrame Frame => TacticalMapMath.FrameCamera(WorldBounds, _size, FullAspect, _defaultViewport);
     private float FullAspect => Screen.width / (float)Mathf.Max(1, Screen.height) * _defaultViewport.width / Mathf.Max(.001f, _defaultViewport.height);
+    private float FullMapSize => TacticalMapMath.ClampViewSize(float.MaxValue, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
     public bool IsInMapViewport(Vector2 screen) => OutputCamera != null && OutputCamera.pixelRect.Contains(screen);
     private MatchId _match;
     private void Awake()
@@ -105,6 +109,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         var player = Source.LocalPlayer;
         if (_player != player || _match != Source.BoundMatchId)
         {
+            if (_match != Source.BoundMatchId) _presentedMapForMatch = _hasPreviousView = false;
             StopTerritoryFeedback();
             CloseImmediate(); if (_attack != null) _attack.AttackPerformed -= OnAttack;
             _player = player; _match = Source.BoundMatchId; _control = player != null ? player.GetComponent<PlayerControlState>() : null;
@@ -161,7 +166,9 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (!CaptureData()) UpdateBounds();
         _baseSize = _camera.OutputCamera.orthographicSize;
         _defaultViewport = _camera.OutputCamera.rect;
-        _size = Mathf.Clamp(TacticalMapMath.FitAround(PlayerPosition, OccupiedBounds(), _camera.OutputCamera.aspect, _baseSize * Style.EntryZoom) * 1.08f,
+        bool showWholeMap = UsesSharedFieldSight && !_presentedMapForMatch;
+        _size = showWholeMap ? FullMapSize : Mathf.Clamp(
+            TacticalMapMath.FitAround(PlayerPosition, OccupiedBounds(), _camera.OutputCamera.aspect, _baseSize * Style.EntryZoom) * 1.08f,
             _baseSize * Style.MinimumZoom, _baseSize * Style.MaximumZoom);
         _size = TacticalMapMath.ClampViewSize(_size, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
         var frame = Frame; _viewAspect = frame.Aspect;
@@ -183,7 +190,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ShowCommand(true);View.CommandGroup.alpha=0;
         ApplySceneryVisibility();RefreshMapSettings();RefreshDock();
     }
-    private void FinishMapOpen(){if(!IsOpen)return;IsMapPresented=true;View.ShowCommand(true);RefreshDock();}
+    private void FinishMapOpen(){if(!IsOpen)return;_presentedMapForMatch=true;IsMapPresented=true;View.ShowCommand(true);RefreshDock();}
     public void Close()
     {
         if(!IsOpen)return;
@@ -209,8 +216,9 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     {
         if (!IsOpen || IsTransitioning || Mathf.Approximately(wheel, 0)) return;
         _zoomFrom = _size; _zoomAt = Time.unscaledTime;
+        float ceiling = UsesSharedFieldSight ? FullMapSize : _baseSize * Style.MaximumZoom;
         _zoomGoal = TacticalMapMath.ClampViewSize(Mathf.Clamp(_zoomGoal / Mathf.Pow(Style.ZoomStep, Mathf.Sign(wheel)),
-            _baseSize * Style.MinimumZoom, _baseSize * Style.MaximumZoom), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
+            _baseSize * Style.MinimumZoom, ceiling), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
         // 가장자리에서 zoom-out하면 필요한 중심도 바뀝니다. 그 중심을 즉시 바꾸지 않고 실제 현재 위치에서 함께 보간합니다.
         _cameraFrom = CameraPosition; _cameraGoal = ClampCameraGoal(_cameraGoal); _cameraMoveAt = Time.unscaledTime;
     }
@@ -236,14 +244,30 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private void Focus(Vector2 position)
     {
         if (!IsOpen) return;
-        _previousView = CameraPosition; _hasPreviousView = true; MoveCameraTo(position);
+        _previousView = CameraPosition;
+        _previousSize = _size;
+        _hasPreviousView = true;
+        if (UsesSharedFieldSight && _size >= FullMapSize - .01f)
+            FocusZoom(_baseSize * Style.EntryZoom);
+        MoveCameraTo(position);
         EventSystem.current?.SetSelectedGameObject(null);
     }
     private void PreviousView()
     {
         if (!_hasPreviousView) return;
-        var previous = _previousView; _previousView = CameraPosition; MoveCameraTo(previous);
+        var previous = _previousView;
+        float size = _previousSize;
+        _previousView = CameraPosition;
+        _previousSize = _size;
+        FocusZoom(size);
+        MoveCameraTo(previous);
         EventSystem.current?.SetSelectedGameObject(null);
+    }
+    private void FocusZoom(float size)
+    {
+        _zoomFrom = _size;
+        _zoomGoal = TacticalMapMath.ClampViewSize(size, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
+        _zoomAt = Time.unscaledTime;
     }
     public void PointerClick(Vector2 screen, bool overview, bool secondary)
     {
@@ -295,7 +319,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     { Rect r = OutputCamera.pixelRect; return new Vector2(Mathf.Clamp(p.x,r.xMin,r.xMax),Mathf.Clamp(p.y,r.yMin,r.yMax)); }
     public bool Select(EntityId id)
     {
-        if (!IsOpen || !_byId.ContainsKey(id)) return false;
+        if (!IsOpen || !_byId.TryGetValue(id, out var row) || !CanPresentFieldPoint(Point(row))) return false;
         if (Source.IsAtControlUnit && (MultipleSelection || GameInput.IsPressed(GameKey.LeftShift) || GameInput.IsPressed(GameKey.RightShift)))
         {
             if (_batch.Add(id)) _selected = id;
@@ -336,6 +360,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private void OnEnable() { if (View != null) View.gameObject.SetActive(true); }
     private void OnDestroy()
     {
+        ReleaseSharedFieldSight();
         StopTerritoryFeedback();
         RestoreScenery();
         CloseImmediate(); if (_attack != null) _attack.AttackPerformed -= OnAttack;

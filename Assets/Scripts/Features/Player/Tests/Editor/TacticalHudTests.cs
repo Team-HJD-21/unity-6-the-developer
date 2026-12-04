@@ -6,6 +6,30 @@ using UnityEngine.UI;
 public sealed class TacticalHudTests
 {
     [Test]
+    public void SharedSightSeparatesNewRunFromSameRunRecovery()
+    {
+        var bounds = new Rect(0, 0, 100, 100);
+        var memory = new FieldVisibility.Exploration();
+        using (var field = new FieldVisibility(bounds, memory))
+        {
+            field.Observe(new Rect(10, 10, 12, 12), null);
+            Assert.That(field.At(new Vector2(15, 15)), Is.EqualTo(FieldVisibilityState.Current));
+            Assert.That(field.At(new Vector2(90, 90)), Is.EqualTo(FieldVisibilityState.Unseen));
+        }
+        using (var retry = new FieldVisibility(bounds, memory))
+        {
+            retry.Observe(new Rect(40, 40, 10, 10), null);
+            Assert.That(retry.At(new Vector2(15, 15)), Is.EqualTo(FieldVisibilityState.Remembered));
+            Assert.That(retry.At(new Vector2(45, 45)), Is.EqualTo(FieldVisibilityState.Current));
+        }
+        using (var fresh = new FieldVisibility(bounds, new FieldVisibility.Exploration()))
+        {
+            fresh.Observe(new Rect(40, 40, 10, 10), null);
+            Assert.That(fresh.At(new Vector2(15, 15)), Is.EqualTo(FieldVisibilityState.Unseen));
+        }
+    }
+
+    [Test]
     public void AuthoredCornersRejectInvalidMarkersAndPreserveTheRectangularStage()
     {
         Assert.That(TacticalMapMath.TryBounds(new Vector2(-138,120),new Vector2(138,-120),out var bounds),Is.True);
