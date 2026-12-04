@@ -35,9 +35,12 @@ public partial class EnemyNetworkController : NetworkBehaviour
     private readonly NetworkVariable<double> _footEnableAt = new(-1d);
     private bool _isWaitingForFootEnable;
     private EnemyExplosionAbility _explosionAbility;
+    private BossChargeAbility _bossChargeAbility;
+    private EnemySummonController _summonController;
     private EnemyMovement _agentMovement;
     private FieldSimulationActor _simulationActor;
     private readonly NetworkVariable<double> _deathStartedAt = new(-1d);
+    private readonly NetworkVariable<double> _cryoSlowEndsAt = new(0d);
     private bool _deathPresentationStarted;
     private bool _deathDespawnRequested;
 
@@ -101,6 +104,9 @@ public partial class EnemyNetworkController : NetworkBehaviour
             hitDeathVisual = GetComponent<EnemyHitDeathVisual>();
 
         _explosionAbility = GetComponent<EnemyExplosionAbility>();
+        if (enemyController is Stage1BossController)
+            TryGetComponent(out _bossChargeAbility);
+        _summonController = enemyController as EnemySummonController;
         if (TryGetComponent(out EnemyMovement movement) && movement.UsesNavMeshAgent)
             _agentMovement = movement;
 
@@ -138,6 +144,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
         if (IsServer)
         {
             _deathStartedAt.Value = -1d;
+            _cryoSlowEndsAt.Value = 0d;
             _footEnableAt.Value = NetworkManager.ServerTime.Time + SpawnFootDelay;
         }
 
@@ -146,13 +153,15 @@ public partial class EnemyNetworkController : NetworkBehaviour
             BeginDeathPresentation(_deathStartedAt.Value);
 
         NotifySpawned();
+        _cryoSlowEndsAt.OnValueChanged += OnCryoSlowEndChanged;
+        if (IsClient && _cryoSlowEndsAt.Value > 0d)
+            hitDeathVisual?.PlayCryoHit(_cryoSlowEndsAt.Value, showFrost: false);
         BeginSpawnFootDelay();
         if (!IsServer || !enemyHealth)
             return;
 
         enemyHealth.Initialize();
         enemyHealth.Died += OnHealthDied;
-        enemyHealth.DamageApplied += OnHealthDamageApplied;
         SubscribeExplosionAbility();
     }
 
@@ -178,6 +187,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
         }
 
         enemyController.ExecuteBehavior();
+        _agentMovement?.TickKnockback();
     }
 
     /// <summary>스폰 충돌 유예를 갱신하고 서버에서 사망 페이드 종료 후 제거한다.</summary>
@@ -207,6 +217,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
         _agentMovement?.DisableAgentMovement();
         _isWaitingForFootEnable = false;
         _deathStartedAt.OnValueChanged -= OnDeathStartedAtChanged;
+        _cryoSlowEndsAt.OnValueChanged -= OnCryoSlowEndChanged;
         NotifyDespawned();
         if (_explosionAbility != null)
             _explosionAbility.RemovalRequested -= OnExplosionRemovalRequested;
@@ -214,7 +225,6 @@ public partial class EnemyNetworkController : NetworkBehaviour
         if (enemyHealth != null)
         {
             enemyHealth.Died -= OnHealthDied;
-            enemyHealth.DamageApplied -= OnHealthDamageApplied;
             enemyHealth.Deactivate();
         }
 
@@ -325,27 +335,57 @@ public partial class EnemyNetworkController : NetworkBehaviour
         }
     }
 
-    /// <summary>서버에서 실제 피해가 적용된 생존 개체의 피격 연출을 전달한다.</summary>
-    private void OnHealthDamageApplied(
-        EnemyHealth health,
-        int damage,
-        TeamHJD.Game.Enemy.Contracts.AttackSourceType source)
+    /// <summary>서버가 확정한 피해량과 피격 순간의 몸체 반응을 전달한다.</summary>
+    internal void ShowDamageFeedback(int damage, bool lethal, bool isCryoDamage)
     {
-        if (health != enemyHealth || !IsServer || health.IsDead)
+        if (!IsSpawned || !IsServer)
             return;
 
-        hitDeathVisual?.PlayHitFlash();
-        PlayHitFlashRpc();
+        var bodyReaction = EnemyHitDeathVisual.BodyReaction.Default;
+        if (_bossChargeAbility != null && _bossChargeAbility.IsCharging)
+            bodyReaction = EnemyHitDeathVisual.BodyReaction.None;
+        else if (_summonController != null)
+            bodyReaction = _summonController.IsTransformed
+                ? EnemyHitDeathVisual.BodyReaction.LeanOnly
+                : EnemyHitDeathVisual.BodyReaction.SquashOnly;
+
+        PlayHitFeedbackRpc(damage, lethal, isCryoDamage, bodyReaction);
+        PlayHitFeedback(damage, lethal, isCryoDamage, bodyReaction);
     }
 
-    /// <summary>서버에서 이미 실행한 피격 연출을 중복하지 않고 클라이언트에 적용한다.</summary>
-    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-    private void PlayHitFlashRpc()
-    {
-        if (IsServer)
-            return;
+    [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayHitFeedbackRpc(int damage, bool lethal, bool isCryoDamage, EnemyHitDeathVisual.BodyReaction bodyReaction) =>
+        PlayHitFeedback(damage, lethal, isCryoDamage, bodyReaction);
 
-        hitDeathVisual?.PlayHitFlash();
+    internal void ShowCryoSlowFeedback(double endsAt)
+    {
+        if (!IsSpawned)
+        {
+            hitDeathVisual?.PlayCryoHit(endsAt);
+            return;
+        }
+
+        if (IsServer && endsAt > _cryoSlowEndsAt.Value)
+            _cryoSlowEndsAt.Value = endsAt;
+    }
+
+    private void OnCryoSlowEndChanged(double previous, double current)
+    {
+        if (IsClient)
+            hitDeathVisual?.PlayCryoHit(current);
+    }
+
+    private void PlayHitFeedback(int damage, bool lethal, bool isCryoDamage, EnemyHitDeathVisual.BodyReaction bodyReaction)
+    {
+        if (!isCryoDamage)
+        {
+            if (!lethal)
+                hitDeathVisual?.PlayHitFlash(bodyReaction);
+            if (IsClient)
+                hitDeathVisual?.PlayHitParticles();
+        }
+        if (IsClient)
+            EnemyDamageNumbers.Show(this, NetworkObjectId, damage);
     }
 
     /// <summary>동기화된 사망 시각으로 각 수신 측의 연출을 시작한다.</summary>

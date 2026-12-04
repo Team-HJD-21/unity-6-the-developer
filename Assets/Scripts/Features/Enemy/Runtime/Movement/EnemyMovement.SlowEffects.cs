@@ -74,12 +74,25 @@ public partial class EnemyMovement : IAttackSlowEffectReceiver
             else if (effect.Multiplier == speedMultiplier)
             {
                 _slowEffects[i] = new SlowEffect(speedMultiplier, Math.Max(effect.EndsAt, endsAt));
+                ShowPlayerSlowFeedback(source, endsAt);
                 return true;
             }
         }
         if (_slowEffects.Count >= MaximumSlowEffects) return false;
         _slowEffects.Add(new SlowEffect(speedMultiplier, endsAt));
+        ShowPlayerSlowFeedback(source, endsAt);
         return true;
+    }
+
+    private void ShowPlayerSlowFeedback(AttackSourceType source, double endsAt)
+    {
+        if (source != AttackSourceType.Player)
+            return;
+
+        if (_slowNetwork != null)
+            _slowNetwork.ShowCryoSlowFeedback(endsAt);
+        else if (TryGetComponent(out EnemyHitDeathVisual visual))
+            visual.PlayCryoHit(endsAt);
     }
 
     private void OnDisable()

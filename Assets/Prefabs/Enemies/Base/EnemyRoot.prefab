@@ -157,7 +157,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: 96b236a6fda94913ae7bf842e435835d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -449,7 +449,7 @@ MonoBehaviour:
   m_Name: EnemyHitDeathVisual
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHitDeathVisual
   hitColor: {r: 1, g: 0.25, b: 0.25, a: 1}
-  hitFlashDuration: 0.12
+  hitFlashDuration: 0.1
   deathFadeDuration: 0.55
 --- !u!195 &5568466084304201649
 NavMeshAgent:

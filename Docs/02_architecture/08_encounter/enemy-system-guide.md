@@ -145,6 +145,8 @@ Enemy 체크포인트 `world/enemies`는 v3부터 분대별 실제 규칙을 저
 
 서버의 행동 루프에서 `EnemyMovement`가 XY NavMesh에 목표를 투영하고 `NavMeshAgent`에 경로 계산과 이동, 지역 회피를 맡긴다. 일반 이동 중 Rigidbody2D는 Kinematic이고, 클라이언트는 `NetworkTransform`으로 위치를 받는다. `moveSpeed`에 감속 배율을 적용해 Agent의 속도를 정하고, `moveAcceleration`은 Agent 가속도에 사용한다. 공격 사거리는 콜라이더 간 거리로 판정한다. 사거리 진입·능력 실행·타깃 부재 시 `Brake()`로 Agent를 멈춘다.
 
+Troll, BattleTroll, Treant, GreenGolem, MushroomTreant와 InfectiousMushroom은 프리팹 스케일과 발 폭에 맞춘 개별 `NavMeshAgent.radius`를 사용한다. 이 반경은 무리에서 서로 피하는 간격을 정하며, NavMesh 타입의 베이크 반경은 지형과 시설 주변의 보행 가능 영역을 정한다.
+
 생성 위치와 Agent 이동은 씬에 베이크 데이터가 있는 타입을 같이 사용한다. 대형 데이터가 없는 씬에서는 기본 타입으로 생성하고 추적한다. 보스 돌진은 시작할 때 Agent를 끄고 Dynamic Rigidbody2D에 이동을 맡긴다. 돌진과 후딜이 끝나면 현재 위치에서 Agent 추적을 재개한다.
 
 ### NavMesh 목표 투영과 체크포인트
@@ -204,9 +206,9 @@ bool applied = receiver != null &&
 
 동일 배율의 재적중은 기존 기한을 줄이지 않고 갱신한다. 다른 배율은 각각 만료하며 활성 효과 중 가장 강한 감속만 적용한다. 서로 다른 활성 배율은 최대 64개이고 상한에 도달하면 새로운 배율만 거절한다. `BaseMoveSpeed`는 설정 원속도, `MoveSpeed`는 감속을 반영한 목표 속도, `SlowSpeedMultiplier`는 현재 배율이다. Agent의 이동 속도에 적용되며, 컴포넌트를 비활성화하면 효과를 해제한다. 새 프리팹 컴포넌트 추가는 필요 없다.
 
-감속 기한은 `FieldSimulationTime`을 사용한다. 적 체크포인트 `world/enemies` v4는 배율과 남은 시간을 저장하며 v1~v3는 감속 없는 상태로 읽는다. 서버의 실제 이동은 기존 위치 동기화를 통해 Client에 전달하고, 별도 냉기 시각 효과는 추가하지 않는다.
+감속 기한은 `FieldSimulationTime`을 사용한다. 적 체크포인트 `world/enemies` v4는 배율과 남은 시간을 저장하며 v1~v3는 감속 없는 상태로 읽는다. 서버의 실제 이동은 기존 위치 동기화를 통해 Client에 전달한다.
 
-현재 `PlayerCryoSpray`의 피해 루프에는 이 API를 연결하지 않았다. Player 담당자가 기존 확정 피격 경로에서 호출해야 실제 냉각 무기에 적용된다.
+`PlayerCryoSpray`는 `EnemyHealth.TryTakeCryoDamage`로 Player 출처의 피해를 적용하고, 살아남은 대상에는 `IAttackSlowEffectReceiver.TryApplySlow`를 호출한다. 감속은 마지막 적중부터 1.5초 유지되며 재적중 시 종료 기한이 갱신된다. 서버는 냉각 피해 여부를 클라이언트에 전달해 일반 피격 반동과 파편을 생략하고 피해 숫자를 표시한다. 감속이 적용된 적은 냉각 셰이딩을 유지하며, 감속 종료 후 원래 색으로 서서히 돌아온다.
 
 ## 실행 권한과 시간
 

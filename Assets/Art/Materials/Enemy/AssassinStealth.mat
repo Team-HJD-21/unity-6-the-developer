@@ -66,9 +66,8 @@ Material:
     - _Cutoff: 0.5
     - _DetailNormalMapScale: 1
     - _DistortionAmount: 0
-    - _DistortionScale: 12
     - _DistortionSpeed: 0.1
-    - _DistortionStrength: 0.006
+    - _DistortionStrength: 0.46
     - _DstBlend: 0
     - _GlossMapScale: 1
     - _Glossiness: 0.5
@@ -80,7 +79,7 @@ Material:
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
-    - _StealthAlpha: 0.25
+    - _StealthAlpha: 0.04
     - _StealthAmount: 0.8
     - _UVSec: 0
     - _ZWrite: 1

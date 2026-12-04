@@ -4,6 +4,7 @@ Shader "FieldTurrets/HeatEmission"
     {
         [HideInInspector] _MainTex("Sprite Texture", 2D) = "white" {}
         [NoScaleOffset] _EmissionTex("Heat Texture", 2D) = "white" {}
+        [HideInInspector] _EmissionUvRect("Heat Sprite UV Bounds", Vector) = (0, 0, 1, 1)
     }
 
     SubShader
@@ -24,6 +25,12 @@ Shader "FieldTurrets/HeatEmission"
 
         #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/2DCommon.hlsl"
 
+        float4 _EmissionUvRect;
+        float4 _EmissionTex_TexelSize;
+        #define SAMPLE_HEAT_SPRITE(uv) SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv)
+        #include "../Shader/Turret/FieldTurretHeatSpread.hlsl"
+        #undef SAMPLE_HEAT_SPRITE
+
         Varyings HeatVertex(Attributes input)
         {
             SetUpSpriteInstanceProperties();
@@ -35,7 +42,9 @@ Shader "FieldTurrets/HeatEmission"
 
         half4 HeatFragment(Varyings input) : SV_Target
         {
-            return CommonUnlitFragment(input, input.color);
+            half4 source = CommonUnlitFragment(input, half4(input.color.rgb, 1.0));
+            half opacity = HeatSpreadOpacity(input.uv, _EmissionUvRect, _EmissionTex_TexelSize.xy, input.color.a);
+            return half4(HeatSpreadColor(source.rgb, input.color.a), source.a * opacity);
         }
         ENDHLSL
 

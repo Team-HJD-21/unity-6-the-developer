@@ -19,6 +19,44 @@ using Object = UnityEngine.Object;
 
 public sealed class PlayerArmoryRuntimeTests
 {
+    [UnityTest]
+    public IEnumerator ClaimedMilestonesPayBothWalletsWithStatsAndSpannerPreviewMatchesTheUpgrade()
+    {
+        var experience = _player.GetComponent<PlayerExperience>();
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        var research = _player.GetComponent<PlayerSkillResearch>();
+        Assert.That(experience.AddExperience(1900), Is.True);
+        Assert.That(_armory.State.Tokens, Is.Zero); Assert.That(research.Tokens, Is.Zero);
+        Assert.That(stats.TryClaimReward(20), Is.True);
+        Assert.That(_armory.State.Tokens, Is.EqualTo(1)); Assert.That(research.Tokens, Is.EqualTo(1));
+        Assert.That(stats.TryClaimReward(20), Is.False);
+        Assert.That(stats.TryClaimReward(5), Is.True);
+        Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(1));
+        Assert.That(stats.TryClaimReward(15), Is.True);
+        Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(2));
+        Assert.That(stats.TryClaimReward(10), Is.True);
+        Assert.That(stats.TryClaimAllRewards(), Is.True);
+        Assert.That(stats.AvailablePoints, Is.EqualTo(19));
+        Assert.That(_armory.State.Tokens, Is.EqualTo(3)); Assert.That(research.Tokens, Is.EqualTo(3));
+        Assert.That(stats.TryClaimAllRewards(), Is.False);
+        Assert.That(_station.TryOpen(_armory), Is.True);
+        _station.View.Select(WeaponType.Spanner);
+        Assert.That(_station.View.ComparisonText, Does.Contain("수리량"));
+        Assert.That(_armory.TryGetStats(WeaponType.Spanner, false, out var before), Is.True);
+        Assert.That(_armory.TryGetStats(WeaponType.Spanner, true, out var preview), Is.True);
+        Assert.That(preview.Damage, Is.EqualTo(before.Damage * 1.15f).Within(.001f));
+        Assert.That(preview.Interval, Is.EqualTo(before.Interval));
+        Assert.That(_armory.TryUpgrade(WeaponType.Spanner), Is.True);
+        Assert.That(_armory.TryGetStats(WeaponType.Spanner, false, out var actual), Is.True);
+        Assert.That(actual.Damage, Is.EqualTo(preview.Damage).Within(.001f));
+        Assert.That(_armory.RepairMultiplier(), Is.EqualTo(1.15f).Within(.001f));
+        Assert.That(_armory.TryUpgrade(WeaponType.Spanner), Is.True);
+        Assert.That(_armory.TryUpgrade(WeaponType.Spanner), Is.False);
+        Assert.That(_armory.RepairMultiplier(), Is.EqualTo(1.3f).Within(.001f));
+        Assert.That(_armory.State.Tokens, Is.EqualTo(1));
+        Assert.That(_armory.TryEquip(0, WeaponType.Spanner), Is.False);
+        yield return null;
+    }
     private GameObject _player;
     private PlayerArmory _armory;
     private PlayerArmoryStation _station;
@@ -128,7 +166,7 @@ public sealed class PlayerArmoryRuntimeTests
     [UnityTest]
     public IEnumerator LevelUpPaysTokensAndButtonsUpgradeActualStatsWithoutChangingInterval()
     {
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(300), Is.True);
+        ClaimWeaponBudget(4);
         Assert.That(_armory.State.Tokens, Is.EqualTo(4));
         yield return KeyFrame(Key.F);
         Assert.That(_armory.TryGetStats(WeaponType.DefaultGun,false,out var before), Is.True);
@@ -168,7 +206,7 @@ public sealed class PlayerArmoryRuntimeTests
     [UnityTest]
     public IEnumerator UpgradedDefaultGunActuallySpawnsFivePelletsAndPreviewMatchesTheirDamage()
     {
-        _player.GetComponent<PlayerExperience>().AddExperience(200);
+        ClaimWeaponBudget(3);
         yield return KeyFrame(Key.F);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun), Is.True);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun), Is.True);
@@ -201,7 +239,7 @@ public sealed class PlayerArmoryRuntimeTests
             new[]{new PlayerLoadoutSnapshot(id,null)});
         var context=new CheckpointCaptureContext(config,0,System.Guid.NewGuid());
         var codec=new BinaryCheckpointPayloadCodec();
-        _player.GetComponent<PlayerExperience>().AddExperience(300);yield return KeyFrame(Key.F);
+        ClaimWeaponBudget(4);yield return KeyFrame(Key.F);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun),Is.True);
         var writer=(ICheckpointParticipant)_armory;var saved=writer.Capture(context,codec);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun),Is.True);
@@ -227,17 +265,24 @@ public sealed class PlayerArmoryRuntimeTests
         else armory.BindInputBlocker(input);
         return armory;
     }
+    private void ClaimWeaponBudget(int count)
+    {
+        var xp=_player.GetComponent<PlayerExperience>();var stats=_player.GetComponent<PlayerBaseStats>();
+        while(_armory.State.Tokens<count && xp.Level<xp.MaximumLevel)
+        {Assert.That(xp.AddExperience(100),Is.True);stats.TryClaimAllRewards();}
+        Assert.That(_armory.State.Tokens,Is.EqualTo(count));
+    }
     private void AssertDisplayedTokens(int tokens)
     {
         var label=(TMPro.TMP_Text)typeof(PlayerArmoryView).GetField("_tokens",Private).GetValue(_station.View);
         Assert.That(label.text,Is.EqualTo($"강화 토큰  {tokens}개"));
     }
     [UnityTest]
-    public IEnumerator FirstHubAtRestoredLevelFiveKeepsSpentTokensAcrossActorReplacement()
-    {yield return FirstOpenAtRestoredLevel(5);}
-    [UnityTest]
     public IEnumerator FirstHubAtRestoredLevelTenKeepsSpentTokensAcrossActorReplacement()
     {yield return FirstOpenAtRestoredLevel(10);}
+    [UnityTest]
+    public IEnumerator FirstHubAtRestoredLevelTwentyKeepsSpentTokensAcrossActorReplacement()
+    {yield return FirstOpenAtRestoredLevel(20);}
     private IEnumerator FirstOpenAtRestoredLevel(int level)
     {
         var id=new PlayerId("local-player");(_player.GetComponent<PlayerActorIdentity>()??_player.AddComponent<PlayerActorIdentity>()).Bind(id,0);
@@ -252,17 +297,21 @@ public sealed class PlayerArmoryRuntimeTests
         }
         var freshInput=new InputLockService();var first=SpawnReplacement(true,freshInput);RestoreHubGrowth(first,store,codec,id);_player.SetActive(false);
         yield return null;
-        Assert.That(first.GetComponent<PlayerExperience>().Level,Is.EqualTo(level));Assert.That(_station.TryOpen(first),Is.True);AssertDisplayedTokens(level);
+        Assert.That(first.GetComponent<PlayerExperience>().Level,Is.EqualTo(level));Assert.That(first.State.Tokens,Is.Zero);
+        Assert.That(first.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
+        int budget=Enumerable.Range(2,level-1).Count(PlayerLevelTokenRewards.HasWeapon);
+        int skillBudget=Enumerable.Range(2,level-1).Count(PlayerLevelTokenRewards.HasSkill);
+        Assert.That(_station.TryOpen(first),Is.True);AssertDisplayedTokens(budget);
         Assert.That(first.GetComponent<PlayerBaseStats>().Invested(PlayerBaseStat.Attack),Is.EqualTo(1));Assert.That(first.GetComponent<PlayerBaseStats>().IsRewardClaimed(2),Is.True);
-        Assert.That(first.GetComponent<PlayerSkillResearch>().Tokens,Is.EqualTo(level));
-        Assert.That(first.TryUpgrade(WeaponType.DefaultGun),Is.True);Assert.That(first.TryUpgrade(WeaponType.DefaultGun),Is.True);AssertDisplayedTokens(level-2);_station.Close();
+        Assert.That(first.GetComponent<PlayerSkillResearch>().Tokens,Is.EqualTo(skillBudget));
+        Assert.That(first.TryUpgrade(WeaponType.DefaultGun),Is.True);Assert.That(first.TryUpgrade(WeaponType.DefaultGun),Is.True);AssertDisplayedTokens(budget-2);_station.Close();
         var returned=SpawnReplacement(true,freshInput);RestoreHubGrowth(returned,store,codec,id);first.gameObject.SetActive(false);
         yield return null;
         Assert.That(returned.GetComponent<PlayerExperience>().Level,Is.EqualTo(level));
-        Assert.That(_station.TryOpen(returned),Is.True);AssertDisplayedTokens(level-2);Assert.That(returned.Level(WeaponType.DefaultGun),Is.EqualTo(3));_station.Close();
+        Assert.That(_station.TryOpen(returned),Is.True);AssertDisplayedTokens(budget-2);Assert.That(returned.Level(WeaponType.DefaultGun),Is.EqualTo(3));_station.Close();
         var field=SpawnReplacement(false,freshInput);returned.gameObject.SetActive(false);
         Assert.That(field.GetComponent<PlayerExperience>().AddExperience((level-1)*100),Is.True);
-        Assert.That(field.State.Tokens,Is.EqualTo(level-2),"Restoring the same achieved level cannot refund upgrades or pay it again.");
+        Assert.That(field.State.Tokens,Is.EqualTo(budget-2),"Restoring the same achieved level cannot refund upgrades or pay it again.");
     }
     private void RestoreHubGrowth(PlayerArmory owner,ICheckpointStore store,ICheckpointPayloadCodec codec,PlayerId id)
     {
@@ -282,13 +331,12 @@ public sealed class PlayerArmoryRuntimeTests
     [UnityTest]
     public IEnumerator FirstHubDepartureAndReturnKeepTokensUpgradesAndLoadoutAcrossNewActors()
     {
-        Assert.That(_station.TryOpen(_armory),Is.True);AssertDisplayedTokens(1);
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(300),Is.True);AssertDisplayedTokens(4);
+        ClaimWeaponBudget(4);Assert.That(_station.TryOpen(_armory),Is.True);AssertDisplayedTokens(4);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun),Is.True);AssertDisplayedTokens(3);
         Assert.That(_armory.TryEquip(0,WeaponType.Sniper),Is.True);_station.Close();
         var field=SpawnReplacement(false,_locks);
         Assert.That(field.State.Tokens,Is.EqualTo(3));Assert.That(field.Level(WeaponType.DefaultGun),Is.EqualTo(2));Assert.That(field.State.First,Is.EqualTo(WeaponType.Sniper));
-        Assert.That(field.GetComponent<PlayerExperience>().AddExperience(400),Is.True);
+        Assert.That(field.GetComponent<PlayerExperience>().AddExperience(2900),Is.True);Assert.That(field.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         Assert.That(field.State.Tokens,Is.EqualTo(4));
         field.BindInputBlocker(_locks);Assert.That(field.State.Tokens,Is.EqualTo(4));
         // The old scene may unload after its replacement has already earned rewards.
@@ -305,12 +353,12 @@ public sealed class PlayerArmoryRuntimeTests
         yield break;
     }
     [UnityTest]
-    public IEnumerator DifferentLocalScopeStartsWithOneTokenAndDoesNotCopyTheOtherArmory()
+    public IEnumerator DifferentLocalScopeStartsWithoutTokensAndDoesNotCopyTheOtherArmory()
     {
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(500),Is.True);
+        ClaimWeaponBudget(6);
         Assert.That(_station.TryOpen(_armory),Is.True);Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun),Is.True);_station.Close();
         var independent=SpawnReplacement(true,new InputLockService());
-        Assert.That(independent.State.Tokens,Is.EqualTo(1));Assert.That(independent.Level(WeaponType.DefaultGun),Is.EqualTo(1));
+        Assert.That(independent.State.Tokens,Is.Zero);Assert.That(independent.Level(WeaponType.DefaultGun),Is.EqualTo(1));
         var returned=SpawnReplacement(true,_locks);
         Assert.That(returned.State.Tokens,Is.EqualTo(5));Assert.That(returned.Level(WeaponType.DefaultGun),Is.EqualTo(2));
         yield break;
@@ -328,10 +376,10 @@ public sealed class PlayerArmoryRuntimeTests
         using(var step=writer.PrepareRestore(Restore(saved),saved,codec))
         {
             step.Apply();Assert.That(_armory.State.Tokens,Is.EqualTo(2));Assert.That(_armory.Level(WeaponType.Sniper),Is.EqualTo(2));
-            step.Apply();Assert.That(_armory.State.Tokens,Is.EqualTo(2));step.Rollback();Assert.That(_armory.State.Tokens,Is.EqualTo(1));
+            step.Apply();Assert.That(_armory.State.Tokens,Is.EqualTo(2));step.Rollback();Assert.That(_armory.State.Tokens,Is.Zero);
         }
         var invalid=Section(2);Assert.Throws<System.IO.InvalidDataException>(()=>writer.PrepareRestore(Restore(invalid),invalid,codec));
-        Assert.That(writer.Capture(context,codec).Version,Is.EqualTo(2));
+        Assert.That(writer.Capture(context,codec).Version,Is.EqualTo(3));
         yield break;
     }
 }

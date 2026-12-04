@@ -47,7 +47,7 @@ Assets/
 | `Scripts/Tower/Turret` 및 Tower의 나머지 코드 | `Scripts/Features/Turrets` | CU·전력·상태·업그레이드·연동 |
 | `PoC/Spaceship/Scripts` | `Scripts/Features/Spaceship` | MutiScene → SceneFlow |
 | `PoC/Spaceship/Scenes/Initial_Stage.unity` | `Scenes/Gameplay/Initial_Stage.unity` | 현행 통합 Scene |
-| `PoC/Spaceship/Scenes/SpaceShipGrayBox.unity` | `Scenes/Spaceship/SpaceShipGrayBox.unity` | 허브 |
+| `PoC/Spaceship/Scenes/SpaceShipGrayBox.unity` | `Scenes/Spaceship/Spaceship.unity` | 허브 |
 | `PoC/Enemy/Scenes/EnemySandbox.unity` | `Scenes/Tests/EnemySandbox.unity` | Enemy 테스트 |
 | `PoC/Tower` | `Prefabs/Turrets` | **PL이 지정한 현행 터렛 정본** |
 | `Prefabs/Tower` | 제거 | 정본 GUID/fileID 검사·재연결 후 제거 |
@@ -75,7 +75,7 @@ Assets/
 | Audio/Setting/Cursor Manager | 컴포넌트·호출 제거/주석 | 신규 Audio·옵션·커서 |
 | 구형 HP/미니맵/CU HUD | 컴포넌트·UnityEvent 제거 | 새 HUD 전체 |
 
-보존 코드에 `Legacy 제거로 인해 로직 무효화: 이유`를 표시한다. EnemyHealth 피해·Player 스킬·터렛 활성화·충돌은 함께 끄지 않는다. `MonsterSlowDebuff.cs`는 구형 전용 참고 소스로 보존하되 `#if false`로 컴파일하지 않는다. 신형 Enemy의 Cryo 감속은 이번에 새로 구현하지 않는다.
+보존 코드에 `Legacy 제거로 인해 로직 무효화: 이유`를 표시한다. EnemyHealth 피해·Player 스킬·터렛 활성화·충돌은 함께 끄지 않는다. 과거에는 구형 냉각 감속 코드를 컴파일 대상에서 제외해 참고용으로 보존했다. 현재 냉각총은 [Enemy 감속 API](../08_encounter/enemy-system-guide.md#외부-공격의-적-감속-api)와 [피격 셰이딩](../08_encounter/stage1-enemy-content-guide.md#피격과-사망-연출)을 사용하며, 구형 `MonsterSlowDebuff.cs`는 컴파일 대상에서 제외된 참고 소스로 남아 있다.
 
 Scene/Prefab에서 구형 MonoBehaviour와 해당 PersistentCall을 먼저 정리한 뒤 C#을 삭제한다. 터렛은 GUID와 참조 fileID 검사 후 재연결한다. 동일 이름만 보고 덮어쓰지 않는다.
 
@@ -85,7 +85,7 @@ Scene/Prefab에서 구형 MonoBehaviour와 해당 PersistentCall을 먼저 정�
 2. Play Mode에서 AppRoot/Player, 터렛 topology/Grid, 자동 Encounter와 Debugger 요청을 확인한다.
 3. 도구 메뉴는 그대로 `Tools > TeamHJD > Game Debugger`다. [사용법](../../05_tooling/game-debugger-guide.md)
 
-활성 Build Scene은 Initial_Stage → SpaceShipGrayBox다. EnemySandbox는 등록하되 비활성이다. 과거 Main부터 시작하던 Build와 참고 Scene은 현행 진입점이 아니다. 완성된 제품 진입 화면이나 Windows Build 검증을 의미하지 않는다.
+현재 Build의 시작 Scene은 `Startup`이다. `Stage_1`, `Spaceship`, `LeftRoom`, `RightRoom`, `EnemyTest`, `InitialStageTurretTest`, `Credits`, `Stage_1_BossRoom`도 활성화되어 있다. 좌우 방은 우주선 내부 이동에서 Additive로 로드하기 위해 등록한다. `EnemySandbox`는 등록되어 있지만 비활성화되어 있다. 위의 `Initial_Stage` 실행 순서는 이관 당시의 확인 절차이며, 현재 Build 시작 순서나 Windows Build 검증 결과를 뜻하지 않는다.
 
 재진입 검사에서 발견한 이전 NGO 루트 잔존을 보완했다. InitialStageCompositionRoot의 Encounter 소비자를 Scene에서 명시적으로 연결하고, `EncounterSceneBinding.BindTestHostToExecutorScene()`이 **임시 테스트 Host만** Executor Scene에 귀속시킨다. Scene 종료 시 SDK가 이 Host를 정리하고 새 Scene은 새 Host로 스폰한다. AppRoot는 계속 App 수명을 유지한다. 정식 App 네트워크 연결/Match 전환 정책은 #442에서 별도로 설계하며 이번 임시 정책을 그대로 멀티플레이 요구로 확정하지 않는다.
 

@@ -45,7 +45,9 @@ Shader "FieldTurrets/CanonHeatWave"
             sampler2D _HeatWaveGunTexture;
             float4 _HeatWaveGunU, _HeatWaveGunV, _HeatWaveGunTransform, _HeatWaveGunBounds;
             fixed4 _HeatWaveGunTint;
-            float _HeatWavePartOpacity;
+            #define SAMPLE_HEAT_SPRITE(uv) tex2D(_HeatWaveTex, uv)
+            #include "FieldTurretHeatSpread.hlsl"
+            #undef SAMPLE_HEAT_SPRITE
 
             struct heat_v2f
             {
@@ -147,8 +149,10 @@ Shader "FieldTurrets/CanonHeatWave"
                     gun.a *= inGun.x * inGun.y;
                     fixed4 part = SampleHotPart(warpedPartUv);
                     fixed3 map = tex2D(_CameraSortingLayerTexture, saturate(screenUv + offset)).rgb;
-                    fixed3 refracted = lerp(lerp(map, gun.rgb, gun.a), part.rgb, part.a * _HeatWavePartOpacity);
-                    return fixed4(refracted, coverage * heat * _PartRippleStrength);
+                    half opacity = HeatSpreadOpacity(warpedPartUv, _HeatWaveUvRect, _HeatWaveTex_TexelSize.xy, heat);
+                    fixed3 refracted = lerp(lerp(map, gun.rgb, gun.a), HeatSpreadColor(part.rgb, heat), part.a * opacity);
+                    float hotCoverage = lerp(coverage, min(coverage, opacity), part.a);
+                    return fixed4(refracted, hotCoverage * heat * _PartRippleStrength);
                 }
 
                 float2 inRect = step(minUv, gunUv) * step(gunUv, maxUv);

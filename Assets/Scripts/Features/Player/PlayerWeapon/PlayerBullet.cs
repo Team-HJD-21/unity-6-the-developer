@@ -128,6 +128,21 @@ public sealed partial class PlayerBullet : MonoBehaviour
         _expiresAt = GameSeconds + FlightLifetime;
     }
 
+    /// <summary>총구가 장애물 안이나 뒤에 있어도 발사자 쪽에서 만난 첫 면에 적중시킵니다.</summary>
+    internal bool StopAtObstructedMuzzle(Transform shooter)
+    {
+        Vector2 origin = shooter.position;
+        Vector2 toMuzzle = _body.position - origin;
+        float distance = toMuzzle.magnitude;
+        if (distance <= .001f) return false;
+
+        gameObject.scene.GetPhysicsScene2D().Raycast(origin, toMuzzle / distance, distance, _hitFilter, _flightHits);
+        foreach (var hit in _flightHits)
+            if (IsWorldObstacle(hit.collider, shooter.gameObject) && TryProcessHit(hit.collider, hit.point))
+                return true;
+        return false;
+    }
+
     private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
     private void Update()
@@ -196,7 +211,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             if (health == null) return false;
             string identity = CheckpointActorFactory.EnsureIdentity(health.gameObject).Value;
             if (!_piercedTargets.Add(identity)) return false;
-            bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player);
+            bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player, _flightDirection);
             if (damaged && _view != null) _view.ShowImpact(contactPosition ?? (Vector2)transform.position);
             if (_maximumEnemyTargets > 0 && _piercedTargets.Count >= _maximumEnemyTargets)
             {
@@ -220,7 +235,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             if (hitbox != null) hitbox.enabled = false;
         if (isEnemy)
         {
-            if (health != null) health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player);
+            if (health != null) health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player, _flightDirection);
         }
         if (_view != null) _view.ShowImpact();
         Destroy(gameObject);

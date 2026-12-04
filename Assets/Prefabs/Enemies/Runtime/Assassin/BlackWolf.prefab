@@ -8,6 +8,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 537142625686632609, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
+      propertyPath: hitSquashStrength
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 537142625686632609, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
+      propertyPath: hitDeformationDuration
+      value: 0.13
+      objectReference: {fileID: 0}
     - target: {fileID: 184536568083418583, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
       propertyPath: m_Size.x
       value: 0.24
@@ -444,7 +452,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4953794650ac496449ae677f7c841f86, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyStealthVisual
+  m_EditorClassIdentifier: Assembly-CSharp::StealthEnemyVisual
   spriteRenderer: {fileID: 8680322642003066561}
   enemyDetection: {fileID: 4592527766516815806}
   revealDuration: 1
