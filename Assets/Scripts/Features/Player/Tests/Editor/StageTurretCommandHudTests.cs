@@ -261,6 +261,113 @@ public sealed class StageTurretCommandHudTests
         yield return new ExitPlayMode();
     }
     [UnityTest]
+    public IEnumerator OffscreenKnownTurretWarnsOnceForLossAndDoesNotCaptureInput()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+
+        var hud = Object.FindAnyObjectByType<InitialStagePlayerHUD>();
+        var tactical = hud.Tactical;
+        var player = hud.LocalPlayer;
+        var regions = Object.FindAnyObjectByType<RegionSceneBinding>();
+        var turrets = Object.FindAnyObjectByType<FieldTurretController>();
+        var initial = regions.Source.Snapshot;
+        var control = player.GetComponent<PlayerControlState>();
+        player.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        var style = Object.Instantiate(tactical.Style);
+        style.HitHoldSeconds = 1.5f;
+        tactical.Style = style;
+
+        var outside = FieldTurretInstanceRegistry.GetAll()
+            .Where(t => turrets.OwnsTurret(t) && !t.IsDestroyed && t.TryGetEntityId(out _) &&
+                !tactical.CurrentCameraRect.Contains(t.transform.position))
+            .Where(t => initial.Definition.TryGetCellIndex(new BattlefieldPoint(t.transform.position.x, t.transform.position.y), out int cell) &&
+                initial.Definition.CapturableCells[cell] && !initial.CapturedCells[cell])
+            .OrderByDescending(t => ((Vector2)t.transform.position - tactical.PlayerPosition).sqrMagnitude)
+            .FirstOrDefault();
+        Assert.That(outside, Is.Not.Null, "The real stage must provide an offscreen turret on an eligible cell.");
+        CaptureCellForMap(regions, outside);
+        outside.TryGetEntityId(out var id);
+
+        Transform layer = null;
+        try
+        {
+            yield return new WaitForSecondsRealtime(.55f);
+            Assert.That(outside.IsLocked, Is.False);
+            Assert.That(tactical.IsOpen, Is.False);
+            Assert.That(tactical.Regions.TryIsCapturedAt(new BattlefieldPoint(outside.transform.position.x, outside.transform.position.y), out bool captured) && captured, Is.True);
+            Assert.That(tactical.View.transform.Find("Field turret warnings"), Is.Null, "An initial captured baseline is quiet.");
+
+            Assert.That(outside.ApplyDamage(outside.MaxHealth / 4), Is.True);
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while ((layer = tactical.View.transform.Find("Field turret warnings")) == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(layer != null && layer.gameObject.activeInHierarchy, Is.True);
+            var badge = layer.GetComponentInChildren<TacticalSymbolGraphic>();
+            Assert.That(badge.Shape, Is.EqualTo(TacticalSymbolGraphic.Symbol.Impact));
+            Assert.That(layer.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget), Is.True);
+            Assert.That(control.CanAct && control.CanMove, Is.True);
+            var arrow = layer.GetComponentInChildren<TacticalGoalArrow>();
+            var direction = ((Vector2)outside.transform.position - tactical.PlayerPosition).normalized;
+            Assert.That(Vector2.Dot((Vector2)arrow.rectTransform.up, direction), Is.GreaterThan(.98f));
+
+            // 실제 카메라에서 대상이 보이면 가장자리 표시가 빠지는지 확인합니다.
+            Vector3 formerPosition = player.transform.position;
+            var follow = tactical.OutputCamera.GetComponent<TeamHJD.Game.Presentation.Scene.MatchCameraFollow>();
+            player.transform.position = outside.transform.position + Vector3.down * 3f;
+            follow.SnapToTarget();
+            yield return null;
+            yield return null;
+            Assert.That(layer.gameObject.activeInHierarchy, Is.False);
+            player.transform.position = formerPosition;
+            follow.SnapToTarget();
+            yield return null;
+
+            // Grid 세대를 교체하는 로드가 아니라, 실제 Match에서 기존 Grid의 확보만 해제합니다.
+            var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+            var session = (MatchSession)typeof(InitialStageCompositionRoot)
+                .GetField("_matchSession", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .GetValue(stage);
+            var current = regions.Source.Snapshot;
+            Assert.That(session.UpdateRegionCapture(current, initial.CapturedCells
+                .Select((value, index) => (value, index)).Where(cell => cell.value).Select(cell => cell.index),
+                RegionCaptureUpdateMode.Replace), Is.EqualTo(RegionUpdateStatus.Applied));
+            deadline = Time.realtimeSinceStartup + 2f;
+            while ((!layer.gameObject.activeInHierarchy || badge.Shape != TacticalSymbolGraphic.Symbol.RegionExit) &&
+                Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(layer.gameObject.activeInHierarchy && badge.Shape == TacticalSymbolGraphic.Symbol.RegionExit, Is.True);
+            yield return new WaitForSecondsRealtime(style.HitHoldSeconds + .35f);
+            Assert.That(layer.gameObject.activeInHierarchy, Is.False, "A territory loss must expire without repeating.");
+            CaptureCellForMap(regions, outside);
+            yield return new WaitForSecondsRealtime(.55f);
+
+            Assert.That(outside.ApplyDamage(outside.CurrentHealth), Is.True);
+            deadline = Time.realtimeSinceStartup + 2f;
+            while ((!layer.gameObject.activeInHierarchy || badge.Shape != TacticalSymbolGraphic.Symbol.Destroyed) &&
+                Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(layer.gameObject.activeInHierarchy && badge.Shape == TacticalSymbolGraphic.Symbol.Destroyed, Is.True);
+            Assert.That(tactical.Turrets.Single(row => row.EntityId == id).IsDestroyed, Is.True);
+            Assert.That(layer.GetComponentsInChildren<TacticalGoalArrow>().Length, Is.EqualTo(1));
+
+            yield return new WaitForSecondsRealtime(style.HitHoldSeconds + .35f);
+            Assert.That(layer.gameObject.activeInHierarchy, Is.False, "A destroyed turret must not renew the one-shot warning on every snapshot.");
+            Assert.That(tactical.Open(), Is.True);
+            yield return FinishTransition(tactical);
+            Assert.That(layer.gameObject.activeInHierarchy, Is.False);
+            tactical.Close();
+            yield return FinishTransition(tactical);
+            Assert.That(control.CanAct && control.CanMove, Is.True);
+        }
+        finally
+        {
+            Object.Destroy(style);
+        }
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
     public IEnumerator RealTurretDamageShakesIconsAndLeavesAHealthTrailWithoutChangingTheCamera()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
