@@ -98,25 +98,40 @@ public sealed class EnemySquadPreset : ScriptableObject
     /// 카탈로그나 구성, 적 정의 또는 비용이 유효하지 않으면 0을 반환한다.
     /// </summary>
     public int CalculateCost(EnemyCatalog catalog)
-    {
-        if (catalog == null || _composition == null || _composition.Count == 0)
-            return 0;
+        => TryReadComposition(catalog, out _, out int costPerSet) ? costPerSet : 0;
 
-        int total = 0;
+    /// <summary>편성 구성을 검사한다. 유효한 구성이지만 생산 비용을 사용할 수 없으면 비용만 0으로 반환한다.</summary>
+    internal bool TryReadComposition(EnemyCatalog catalog, out int countPerSet, out int costPerSet)
+    {
+        countPerSet = 0;
+        costPerSet = 0;
+        if (catalog == null || _composition == null || _composition.Count == 0)
+            return false;
+
+        int totalCount = 0;
+        long totalCost = 0;
+        bool hasValidCost = true;
         foreach (EnemySquadCompositionEntry entry in _composition)
         {
             if (entry == null || entry.Weight <= 0 ||
                 string.IsNullOrWhiteSpace(entry.EnemyId) ||
                 !catalog.TryGetDefinition(entry.EnemyId, out EnemyDefinition definition) ||
-                definition.SpawnCost <= 0)
+                entry.Weight > int.MaxValue - totalCount)
             {
-                return 0;
+                return false;
             }
 
-            total += definition.SpawnCost * entry.Weight;
+            totalCount += entry.Weight;
+            if (hasValidCost)
+            {
+                totalCost += (long)definition.SpawnCost * entry.Weight;
+                hasValidCost = definition.SpawnCost > 0 && totalCost <= int.MaxValue;
+            }
         }
 
-        return total;
+        countPerSet = totalCount;
+        costPerSet = hasValidCost ? (int)totalCost : 0;
+        return true;
     }
 
     /// <summary>

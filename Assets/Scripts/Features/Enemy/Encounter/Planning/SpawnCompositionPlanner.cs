@@ -239,8 +239,8 @@ public sealed class SpawnCompositionPlanner
         ResetPlanningDiagnostics(environment);
         if (battlefield == null || placement == null || (environment != null && environment.MatchId != battlefield.MatchId)) return false;
         if (!TryApplyFixedEnvironment(ref request, environment, profile)) return false;
-        if (!TryReadPreset(request, out var preset, out int sets)) return false;
-        return TryPlacePreset(preset, sets, preset.TotalWeight, points, battlefield, placement, out instructions);
+        if (!TryReadPreset(request, out var preset, out int countPerSet, out int sets)) return false;
+        return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
     }
 
     /// <summary>Host가 확정한 편성의 세트 수를 공통 위치 배치 정책으로 계획합니다.</summary>
@@ -256,18 +256,11 @@ public sealed class SpawnCompositionPlanner
         if (origin.Kind == SpawnOriginKind.Automatic || origin.Delivery != SpawnDeliveryMode.Immediate) return false;
 
         if (sets <= 0) return false;
-        if (!TryGetPreset(squadOrder, out var preset) || preset.Composition == null || _enemyCatalog == null) return false;
+        if (!TryGetPreset(squadOrder, out var preset) ||
+            !preset.TryReadComposition(_enemyCatalog, out int countPerSet, out _) ||
+            sets > int.MaxValue / countPerSet) return false;
 
-        long countPerSet = 0;
-        foreach (var entry in preset.Composition)
-        {
-            if (entry == null || entry.Weight <= 0 || string.IsNullOrWhiteSpace(entry.EnemyId) ||
-                !_enemyCatalog.TryGetDefinition(entry.EnemyId, out _)) return false;
-            countPerSet += entry.Weight;
-            if (countPerSet * sets > int.MaxValue) return false;
-        }
-        return countPerSet > 0 &&
-            TryPlacePreset(preset, sets, (int)countPerSet, points, battlefield, placement, out instructions);
+        return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
     }
 
     /// <summary>고정 편성의 완전한 세트를 현재 전장과 요청한 위치에 배치합니다.</summary>
@@ -347,16 +340,17 @@ public sealed class SpawnCompositionPlanner
     /// <summary>
     /// 고정 편성의 구성과 비용을 검사하고 예산·마릿수 안에 들어가는 완전한 세트 수를 구한다.
     /// </summary>
-    private bool TryReadPreset(FixedPresetSpawnRequest request, out EnemySquadPreset preset, out int sets)
+    private bool TryReadPreset(FixedPresetSpawnRequest request, out EnemySquadPreset preset, out int countPerSet, out int sets)
     {
-        sets = 0; preset = null;
-        if (string.IsNullOrWhiteSpace(request.SquadOrder) || request.MaxCount <= 0 || !TryGetPreset(request.SquadOrder, out preset) ||
-            preset.Composition == null || preset.Composition.Count == 0 || preset.TotalWeight <= 0) return false;
-        foreach (var entry in preset.Composition)
-            if (entry == null || string.IsNullOrWhiteSpace(entry.EnemyId) || entry.Weight <= 0) return false;
-        int cost = preset.CalculateCost(_enemyCatalog);
-        if (cost <= 0) return false;
-        sets = Math.Min(request.MaxCount / preset.TotalWeight, request.SpawnBudget / cost);
+        preset = null;
+        countPerSet = 0;
+        sets = 0;
+        if (string.IsNullOrWhiteSpace(request.SquadOrder) || request.MaxCount <= 0 || request.SpawnBudget <= 0 ||
+            !TryGetPreset(request.SquadOrder, out preset) ||
+            !preset.TryReadComposition(_enemyCatalog, out countPerSet, out int costPerSet) || costPerSet <= 0)
+            return false;
+
+        sets = Math.Min(request.MaxCount / countPerSet, request.SpawnBudget / costPerSet);
         return sets > 0;
     }
 
@@ -386,37 +380,11 @@ public sealed class SpawnCompositionPlanner
                         new BattlefieldPoint(point.Position.x,point.Position.y),-1,-1,0,0,0,false,
                         !point.isActiveAndEnabled ? "Inactive point" : !point.CanSpawnEnemies ? "Spawn disabled / captured" : "Missing ID"));
 
-        if (spawnPoints == null ||
-            string.IsNullOrWhiteSpace(spawnRequest.SquadOrder) ||
-            spawnRequest.MaxCount <= 0 ||
-            spawnRequest.SpawnBudget <= 0 ||
-            !HasCatalog ||
-            !TryGetPreset(spawnRequest.SquadOrder, out EnemySquadPreset squadPreset) ||
-            squadPreset.Composition == null || squadPreset.Composition.Count == 0)
+        if (spawnPoints == null || !TryReadPreset(spawnRequest, out var squadPreset, out int countPerSet, out int totalSets))
             return false;
 
-        int totalWeight = squadPreset.TotalWeight;
-        if (totalWeight <= 0)
-            return false;
-
-        // 잘못된 프리셋은 어느 지점에도 부분적으로 배정하지 않는다.
-        foreach (EnemySquadCompositionEntry entry in squadPreset.Composition)
-        {
-            if (entry == null || string.IsNullOrWhiteSpace(entry.EnemyId) ||
-                entry.Weight <= 0)
-                return false;
-        }
-
-        int presetCost = squadPreset.CalculateCost(_enemyCatalog);
-        if (presetCost <= 0)
-            return false;
-
-        // 비용과 마릿수 제한을 모두 만족하는 완전한 편성만 생성한다.
-        int setsByBudget = spawnRequest.SpawnBudget / presetCost;
-        int setsByCount = spawnRequest.MaxCount / totalWeight;
-        int totalSets = Math.Min(setsByBudget, setsByCount);
         IReadOnlyList<SpawnPoint> availablePoints = spawnPoints.GetAvailableSpawnPoints();
-        if (totalSets == 0 || availablePoints.Count == 0)
+        if (availablePoints.Count == 0)
             return false;
 
         IReadOnlyList<SpatialSpawnAllocation> allocations;
@@ -427,7 +395,7 @@ public sealed class SpawnCompositionPlanner
                 candidates.Add(new SpatialSpawnCandidate(
                     point.SpawnPointId,
                     new BattlefieldPoint(point.Position.x, point.Position.y)));
-            allocations = _spatialPolicy.Allocate(snapshot, candidates, totalSets, totalWeight, out var evaluated);
+            allocations = _spatialPolicy.Allocate(snapshot, candidates, totalSets, countPerSet, out var evaluated);
             observations.AddRange(evaluated);
         }
         else
