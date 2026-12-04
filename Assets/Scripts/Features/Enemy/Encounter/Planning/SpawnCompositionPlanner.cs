@@ -249,10 +249,14 @@ public sealed class SpawnCompositionPlanner
     {
         instructions = Array.Empty<SpawnInstruction>();
         ResetPlanningDiagnostics(environment);
-        if (battlefield == null || placement == null || (environment != null && environment.MatchId != battlefield.MatchId) ||
-            placement.Origin.Kind == SpawnOriginKind.Automatic || placement.Origin.Delivery != SpawnDeliveryMode.Immediate ||
-            sets <= 0 || !TryGetPreset(squadOrder, out var preset) || preset.Composition == null ||
-            _enemyCatalog == null) return false;
+        if (battlefield == null || placement == null) return false;
+        if (environment != null && environment.MatchId != battlefield.MatchId) return false;
+
+        var origin = placement.Origin;
+        if (origin.Kind == SpawnOriginKind.Automatic || origin.Delivery != SpawnDeliveryMode.Immediate) return false;
+
+        if (sets <= 0) return false;
+        if (!TryGetPreset(squadOrder, out var preset) || preset.Composition == null || _enemyCatalog == null) return false;
 
         long countPerSet = 0;
         foreach (var entry in preset.Composition)

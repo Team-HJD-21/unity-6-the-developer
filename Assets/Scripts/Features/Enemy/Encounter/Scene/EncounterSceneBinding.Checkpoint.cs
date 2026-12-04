@@ -50,7 +50,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
 
     /// <summary>
     /// 대기 중인 Encounter 요청과 생성 분산 이력, 재발동 대기 시간을 저장한다.
-    /// 야간 기습의 경계 이탈 기록과 스폰 유예는 필드에서 다시 판정한다.
+    /// 야간 기습 예약은 복원된 필드의 현재 플레이어 위치를 기준으로 새로 판단한다.
     /// </summary>
     private SavedEncounter CaptureEncounter()
     {
