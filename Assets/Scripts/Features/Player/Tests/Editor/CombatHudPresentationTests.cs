@@ -18,6 +18,7 @@ public sealed class CombatHudPresentationTests
     private GameObject _player, _hud, _events, _camera, _appCanvas;
     private Mouse _mouse;
     private readonly List<InputDevice> _mutedPointers = new();
+    private InputSettings _testInputSettings, _originalInputSettings;
 
     [TestCase(200, 201, "99%")]
     [TestCase(255, 256, "99%")]
@@ -48,6 +49,11 @@ public sealed class CombatHudPresentationTests
     public IEnumerator CleanUp()
     {
         if (_mouse != null && _mouse.added) InputSystem.RemoveDevice(_mouse);
+        if (_testInputSettings != null)
+        {
+            InputSystem.settings = _originalInputSettings;
+            Object.DestroyImmediate(_testInputSettings);
+        }
         foreach (var device in _mutedPointers) if (device.added && !device.enabled) InputSystem.EnableDevice(device);
         _mutedPointers.Clear();
         if (_hud != null) Object.DestroyImmediate(_hud);
@@ -223,6 +229,12 @@ public sealed class CombatHudPresentationTests
 
     private IEnumerator ExercisePresentation()
     {
+        _originalInputSettings = InputSystem.settings;
+        _testInputSettings = Object.Instantiate(_originalInputSettings);
+        // Batch Mode has no focused Game view. Give the test's virtual devices the player input buffer.
+        _testInputSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        _testInputSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        InputSystem.settings = _testInputSettings;
         _mouse = InputSystem.AddDevice<Mouse>();
         // This automated fixture owns one pointer. Desktop activity must not replace it mid-hover.
         foreach (var pointer in InputSystem.devices.OfType<Mouse>().Where(m => m != _mouse && m.enabled).ToArray())
@@ -330,6 +342,9 @@ public sealed class CombatHudPresentationTests
         Assert.That(gained.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.WorldSpace));
         yield return Until(() => popups.All(p => !p.gameObject.activeSelf));
 
+        // 실제 선택창은 하단에 닫힌 뒤 포인터가 위로 빠져야 다시 열립니다.
+        MovePointer(new Vector2(Screen.width * .5f, Screen.height * .8f));
+        yield return null;
         MovePointer(new Vector2(Screen.width * .5f, 8));
         yield return Until(() => picker.Reveal > .99f);
         Canvas.ForceUpdateCanvases();
@@ -365,7 +380,7 @@ public sealed class CombatHudPresentationTests
         Assert.That(turret.Grip.alpha, Is.Zero, "The live drag disk replaces the pickup affordance.");
         alerts.RefreshLayout();
         Assert.That(ScreenRect((RectTransform)alerts.View.transform).Overlaps(ScreenRect(picker.DiskBase.rectTransform)), Is.False);
-        Assert.That(ScreenRect((RectTransform)alerts.View.transform).Overlaps(ScreenRect(picker.TooltipRect)), Is.False);
+        Assert.That(picker.TooltipGroup.alpha, Is.Zero, "Only destination feedback remains during a drag.");
         Assert.That(picker.Destination, Is.EqualTo(1));
         Assert.That(picker.DestinationBadge.activeSelf && !picker.CancelBadge.activeSelf, Is.True);
         Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.EnergyBarrier), "Preview is not a commit.");
@@ -410,10 +425,55 @@ public sealed class CombatHudPresentationTests
         Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.PlayerTurret));
         Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.Bomb));
         owner.Loadout.Changed -= changed;
+        _player.GetComponent<PlayerControlState>().SetInputBlocked(false);
+        yield return ExerciseQuickEquip(hud, owner, points[1]);
         hud.Unbind();
         alerts.RefreshLayout();
         Assert.That(((RectTransform)alerts.View.transform).anchoredPosition.y, Is.EqualTo(alerts.View.DefaultBottom).Within(.001f));
         Assert.That(picker.DiskGroup.alpha + picker.TooltipGroup.alpha, Is.Zero);
+    }
+
+    private IEnumerator ExerciseQuickEquip(PlayerSkillHud hud, PlayerSkillController owner, Vector2 turretSector)
+    {
+        Assert.That(owner.TryEquip(0, PlayerSkillId.Bomb), Is.True);
+        var picker = hud.CombatPicker;
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        int casts = 0;
+        System.Action<int, PlayerSkillId, bool> attempted = (slot, id, accepted) => casts++;
+        owner.SlotUseAttempted += attempted;
+        _player.GetComponent<PlayerInputHandler>().enabled = true;
+        try
+        {
+            MovePointer(new Vector2(Screen.width * .5f, Screen.height * .8f));
+            yield return null;
+            MovePointer(new Vector2(Screen.width * .5f, 8f));
+            yield return Until(() => picker.Reveal > .99f);
+            MovePointer(RectTransformUtility.WorldToScreenPoint(null, picker.PickerRect.TransformPoint(turretSector)));
+            yield return Until(() => picker.TooltipTitle.text == PlayerSkillDescriptions.Name(PlayerSkillId.PlayerTurret));
+
+            keyboard.MakeCurrent();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+            yield return new WaitForSecondsRealtime(.08f);
+            Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb), "An automatic ring must keep its existing drag-only behaviour.");
+            Assert.That(casts, Is.Zero);
+
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.V));
+            yield return Until(() => picker.TooltipTitle.text.Contains("Q/E 장착"));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+            yield return Until(() => owner.Loadout.Q == PlayerSkillId.PlayerTurret);
+            Assert.That(casts, Is.Zero, "The key that equips must not cast.");
+            Assert.That(owner.CanUse, Is.True, "Closing art does not own gameplay input.");
+
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+            yield return Until(() => casts == 1);
+        }
+        finally
+        {
+            owner.SlotUseAttempted -= attempted;
+            InputSystem.RemoveDevice(keyboard);
+        }
     }
 
     private void MovePointer(Vector2 point)

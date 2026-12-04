@@ -51,6 +51,8 @@ public sealed class PlayerSkillHud : MonoBehaviour
         }
     }
     public bool IsOpen => Owner != null && (_combatPicker != null ? _combatPicker.IsOpen : _panel != null && _panel.IsOpen);
+    public bool AcceptsSelectionInput => Owner != null &&
+        (_combatPicker != null ? _combatPicker.AcceptsSelectionInput : _panel != null && _panel.IsOpen);
     public CombatSkillPicker CombatPicker => _combatPicker;
     public bool IsConfigured => _qSlot != null && _qSlot.IsConfigured
         && _eSlot != null && _eSlot.IsConfigured && _panel != null && _panel.IsConfigured;

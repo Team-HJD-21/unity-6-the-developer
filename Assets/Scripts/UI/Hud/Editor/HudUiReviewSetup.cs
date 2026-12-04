@@ -85,13 +85,11 @@ public static class HudUiReviewSetup
         foreach (var group in root.GetComponentsInChildren<CombatVitalsGroup>(true))
         {
             group.StartPinned = true;
-            var pin = (RectTransform)group.Pin.transform;
-            pin.anchorMin = pin.anchorMax = new Vector2(group.RightEdge ? 1 : 0, 1);
-            pin.anchoredPosition = new Vector2(group.RightEdge ? -84 : 75, -50);
             Symbol((RectTransform)group.Pin.transform, CombatHudSymbol.Shape.Lock, style.Text, 1.6f);
         }
         ApplyIntro(root, style, null, root.GetComponent<InitialStagePlayerHUD>());
         HudFeedbackReviewSetup.ApplyVitals(root, style);
+        ApplyFieldVitalsLayout(root);
         var turret = root.GetComponentInChildren<StageTurretControlView>(true);
         if(turret==null)return;
         var serialized = new SerializedObject(turret);
@@ -107,6 +105,59 @@ public static class HudUiReviewSetup
                 Place((RectTransform)turret.transform.Find(branch + action), 40, 40, action == "Minus" ? 293 : 341, branch == "LowPower" ? 24 : -24);
         }
     }
+    private static void ApplyFieldVitalsLayout(GameObject root)
+    {
+        var scale = root.GetComponent<CombatHudScaleBinding>();
+        foreach (var group in root.GetComponentsInChildren<CombatVitalsGroup>(true))
+        {
+            bool cu = group.RightEdge;
+            var layout = (RectTransform)group.transform;
+            Vector2 corner = cu ? Vector2.one : Vector2.zero;
+            Vector2 home = cu ? new Vector2(-58, -286) : new Vector2(48, 137);
+            layout.anchorMin = layout.anchorMax = layout.pivot = corner;
+            layout.anchoredPosition = home;
+            layout.sizeDelta = new Vector2(280, cu ? 66 : 52);
+
+            group.Slide.anchorMin = group.Slide.anchorMax = group.Slide.pivot = Vector2.up;
+            group.Slide.anchoredPosition = Vector2.zero;
+            group.Slide.sizeDelta = layout.sizeDelta;
+            PlaceVitalPart((RectTransform)group.Slide.Find("Owner"), new Vector2(20, -25), new Vector2(39, 39));
+            PlaceVitalPart(group.Details.rectTransform, new Vector2(145, cu ? -75 : 12), new Vector2(198, 29));
+            PlaceVitalPart((RectTransform)group.Pin.transform, new Vector2(34, -43), new Vector2(15, 15));
+            PlaceVitalBar(group.Primary, cu ? -18 : -26);
+            if (cu) PlaceVitalBar(group.Secondary, -44);
+
+            if (scale == null) continue;
+            for (int i = 0; i < scale.Elements.Length; i++)
+                if (scale.Elements[i].Target == layout) scale.Elements[i].BaseOffset = home;
+        }
+    }
+
+    private static void PlaceVitalBar(CombatVitalsBar bar, float y)
+    {
+        var meter = (RectTransform)bar.transform;
+        // 세로 스프라이트와 충전 방향을 함께 회전해 기존 HP·실드·피격 잔상을 재사용합니다.
+        PlaceVitalPart(meter, new Vector2(53, y), new Vector2(20, 212));
+        meter.pivot = new Vector2(.5f, 0);
+        meter.localRotation = Quaternion.Euler(0, 0, -90);
+        foreach (var image in new[] { bar.Fill, bar.DamageTrail, bar.ShieldFill })
+        {
+            if (image == null) continue;
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(10, 202);
+        }
+    }
+
+    private static void PlaceVitalPart(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = Vector2.up;
+        rect.pivot = Vector2.one * .5f;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+
     private static void ApplyIntro(GameObject root, CombatHudStyle style, PlayerSkillHud skill, InitialStagePlayerHUD stage)
     {
         const string path = "Assets/Art/UI/HudV6/HudBootReveal.mat";
