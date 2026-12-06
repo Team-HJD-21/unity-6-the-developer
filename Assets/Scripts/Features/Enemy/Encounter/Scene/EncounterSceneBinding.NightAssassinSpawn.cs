@@ -260,7 +260,7 @@ public sealed partial class EncounterSceneBinding
             if (string.IsNullOrWhiteSpace(pointId) || pointId.Length > 128 || excludedOrigin?.PointId.Value == pointId ||
                 !battlefield.Grid.TryGetCellAt(spawnCenter, out var cell) || cell.PlayerCount > 0 || cell.TurretCount > 0)
                 continue;
-            double distanceSquared = DistanceSquared(spawnCenter, playerPosition);
+            double distanceSquared = spawnCenter.DistanceSquaredTo(playerPosition);
             if (distanceSquared > maximumDistanceSquared || distanceSquared > nearestDistanceSquared ||
                 (nearestSpawnPoint != null && distanceSquared == nearestDistanceSquared &&
                     string.CompareOrdinal(pointId, nearestSpawnPoint.SpawnPointId) >= 0))
@@ -312,12 +312,12 @@ public sealed partial class EncounterSceneBinding
             const float navMeshSearchRadius = 3;
             var center = new BattlefieldPoint(cellCenter.x, cellCenter.y);
             double searchRange = Math.Sqrt(nearestDistanceSquared) + navMeshSearchRadius;
-            if (DistanceSquared(center, playerPosition) > searchRange * searchRange ||
+            if (center.DistanceSquaredTo(playerPosition) > searchRange * searchRange ||
                 !NavMesh.SamplePosition(cellCenter, out var hit, navMeshSearchRadius, filter))
                 continue;
 
             var spawnCenter = new BattlefieldPoint(hit.position.x, hit.position.y);
-            double distanceSquared = DistanceSquared(spawnCenter, playerPosition);
+            double distanceSquared = spawnCenter.DistanceSquaredTo(playerPosition);
             // 점령 격자와 전장 격자의 크기가 다를 수 있어 같은 월드 좌표로 점유를 조회합니다.
             if (distanceSquared > nearestDistanceSquared ||
                 spawnCenter.X - areaRadius <= left || spawnCenter.X + areaRadius >= left + geometry.CellWidth ||
@@ -343,20 +343,9 @@ public sealed partial class EncounterSceneBinding
     {
         double minimumDistance = assassinSpawnMinDistance + radius;
         foreach (var playerLocation in _currentPlayerLocations.Values)
-            if (DistanceSquared(center, playerLocation.Position) < minimumDistance * minimumDistance)
+            if (center.DistanceSquaredTo(playerLocation.Position) < minimumDistance * minimumDistance)
                 return false;
         return true;
-    }
-
-    /// <summary>제곱근 계산 없이 후보의 거리를 비교할 수 있도록 두 전장 좌표 간 거리의 제곱을 구합니다.</summary>
-    /// <param name="from">거리 비교의 첫 번째 전장 좌표입니다.</param>
-    /// <param name="to">거리 비교의 두 번째 전장 좌표입니다.</param>
-    /// <returns>XY 평면에서의 거리 제곱입니다.</returns>
-    private static double DistanceSquared(BattlefieldPoint from, BattlefieldPoint to)
-    {
-        double deltaX = from.X - to.X;
-        double deltaY = from.Y - to.Y;
-        return deltaX * deltaX + deltaY * deltaY;
     }
 
     /// <summary>취소되거나 실행 시각이 된 기습의 예약 대상과 예정 시각을 비웁니다.</summary>

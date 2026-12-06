@@ -17,6 +17,17 @@ namespace TeamHJD.Game.Domain
             Y = y;
         }
 
+        /// <summary>전장 XY 평면에서 두 점 사이 직선거리의 제곱을 반환합니다.</summary>
+        public static double DistanceSquared(BattlefieldPoint from, BattlefieldPoint to)
+        {
+            double deltaX = from.X - to.X;
+            double deltaY = from.Y - to.Y;
+            return deltaX * deltaX + deltaY * deltaY;
+        }
+
+        /// <summary>이 점에서 다른 점까지 직선거리의 제곱을 반환합니다.</summary>
+        public double DistanceSquaredTo(BattlefieldPoint other) => DistanceSquared(this, other);
+
         public bool Equals(BattlefieldPoint other) => X.Equals(other.X) && Y.Equals(other.Y);
         public override bool Equals(object obj) => obj is BattlefieldPoint other && Equals(other);
         public override int GetHashCode() => unchecked((X.GetHashCode() * 397) ^ Y.GetHashCode());
