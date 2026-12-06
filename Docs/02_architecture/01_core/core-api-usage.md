@@ -38,6 +38,8 @@ Scene Feature의 등록은 `BindRandom`에서 `RandomBinding.Bind(streams, "weat
 
 `MatchState`는 Core의 Match 상태이며 Battlefield는 파생 분석이다. 현재 Unity actor의 실제 위치·체력과 Core 전투 상태를 모두 일원화한 것은 아니다. Scene adapter는 이 전환 경계에서 값만 투영한다. 전선 기하·셀 점유와 Spawn 정책은 분리하며, 후자는 Enemy/Encounter가 소유한다.
 
+`BattlefieldPoint.DistanceSquared(from, to)`와 `from.DistanceSquaredTo(to)`는 모두 전장 XY 평면의 직선거리 제곱을 `double`로 반환한다. 거리 한도와 비교할 때는 한도도 제곱한다.
+
 ## Command와 Query와 Event
 
 - Command는 수행 의도다. 터렛은 `TurretCommandGateway/Service`, 스폰은 `EncounterRequestService`의 명시 요청/결과를 사용한다. 각 경계가 Match·실제 발신자·권한·중복을 검증한다. Player 이동/공격은 Player Feature/Host 경계에서 처리한다. 처리기가 없는 범용 Submit과 전용 타입은 제거했다.

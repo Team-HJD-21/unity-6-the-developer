@@ -1,6 +1,7 @@
 // 개인 메뉴가 열릴 때만 우측 디버그를 표시합니다. Auto는 해당 메뉴만 닫은 뒤 기존 HUD 명령 Port로 요청합니다.
 // 다른 생존/전환 잠금과 Host 검증을 제거하지 않으며, 전장의 pause 정책을 바꾸지 않습니다.
 using TeamHJD.Game.Bootstrap;
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.UI;
@@ -18,6 +19,7 @@ public sealed class CombatHudDebugPanel : MonoBehaviour
     public TMP_Text ToastLabel;
     private AppRoot _app;
     private WeatherDebugHud _weather;
+    private MatchDayNightCycle _dayNightCycle;
     private readonly CombatHudTransition _panel = new();
     private float _nextSearch;
     private Coroutine _autoRequest;
@@ -34,13 +36,17 @@ public sealed class CombatHudDebugPanel : MonoBehaviour
     }
     private void LateUpdate()
     {
-        if (Time.unscaledTime >= _nextSearch && (_app == null || _weather == null))
+        if (Time.unscaledTime >= _nextSearch && (_app == null || (_weather == null && _dayNightCycle == null)))
         {
             _nextSearch = Time.unscaledTime + .5f;
             if (_app == null) _app = FindFirstObjectByType<AppRoot>();
             if (_weather == null)
                 foreach (var source in FindObjectsByType<WeatherDebugHud>(FindObjectsSortMode.None))
                     if (source.gameObject.scene == gameObject.scene) { _weather = source; break; }
+            // Stage_1은 기존 날씨 HUD 없이 공용 낮밤 컴포넌트만 제공합니다.
+            if (_weather == null && _dayNightCycle == null)
+                foreach (var cycle in FindObjectsByType<MatchDayNightCycle>(FindObjectsSortMode.None))
+                    if (cycle.gameObject.scene == gameObject.scene) { _dayNightCycle = cycle; break; }
         }
         if (_weather != null) _weather.SuppressLegacyControls();
         bool appReady = _app != null && _app.IsInitialized;
@@ -53,7 +59,9 @@ public sealed class CombatHudDebugPanel : MonoBehaviour
         float outside = ((RectTransform)PanelRect.parent).rect.width * .5f + PanelRect.rect.width * .5f;
         float dock = menu || amount > .001f ? MenuSidePosition() : 492;
         PanelRect.anchoredPosition = new Vector2(Mathf.Lerp(outside, dock, amount), 0);
-        Reset.interactable = Advance.interactable = _weather != null && _weather.CanChangePhase;
+        Reset.interactable = Advance.interactable = _weather != null
+            ? _weather.CanChangePhase
+            : _dayNightCycle != null && _dayNightCycle.CanRestartCurrentPhase;
         Auto.interactable = menu && Stage.isActiveAndEnabled;
         if (Toast != null) Toast.alpha = 0;
     }
@@ -74,13 +82,27 @@ public sealed class CombatHudDebugPanel : MonoBehaviour
     }
     private void ResetWeather()
     {
-        if (_weather == null || !_weather.CanChangePhase) return;
-        _weather.ResetTimerAndWeather(); GameAlerts.Show("구간 시간과 날씨를 초기화했습니다.", AlertTone.Success);
+        if (_weather != null)
+        {
+            if (!_weather.CanChangePhase) return;
+            _weather.ResetTimerAndWeather();
+        }
+        else
+        {
+            if (_dayNightCycle == null || !_dayNightCycle.TryRestartCurrentPhase()) return;
+            _dayNightCycle.GetComponent<Map.WeatherManager>()?.ChangeWeather();
+        }
+        GameAlerts.Show("구간 시간과 날씨를 초기화했습니다.", AlertTone.Success);
     }
     private void AdvanceWeather()
     {
-        if (_weather == null || !_weather.CanChangePhase) return;
-        _weather.AdvanceDayNight(); GameAlerts.Show("낮밤 전환을 요청했습니다.", AlertTone.Info);
+        if (_weather != null)
+        {
+            if (!_weather.CanChangePhase) return;
+            _weather.AdvanceDayNight();
+        }
+        else if (_dayNightCycle == null || !_dayNightCycle.TryAdvancePhase()) return;
+        GameAlerts.Show("낮밤 전환을 요청했습니다.", AlertTone.Info);
     }
     private void Activate()
     {

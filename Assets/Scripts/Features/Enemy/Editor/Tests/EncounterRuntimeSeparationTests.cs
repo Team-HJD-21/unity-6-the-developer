@@ -1,7 +1,6 @@
 // 정식 Encounter 연결이 네트워크 개설·테스트 UI·자동 생산을 암묵적으로 시작하지 않는지 검사합니다.
 // 격리된 Preview Scene을 사용하며 실제 게임 Scene을 수정하거나 저장하지 않습니다.
 using System;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -131,33 +130,45 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(_binding.IsListening, Is.True);
     }
 
-    [Test]
-    public void OldCheckpoint_TestStartupSlotsRemainReadableButAreNotSavedAsRuntimeState()
+    [TestCase(3)]
+    [TestCase(4)]
+    public void OldCheckpoint_TestStartupSlotsRemainReadableButAreNotSavedAsRuntimeState(int legacyVersion)
     {
         _binding.BindMatch(new MatchId("legacy-test-slots"), () => null);
         var type = typeof(EncounterSceneBinding);
-        var flags = BindingFlags.NonPublic | BindingFlags.Static;
-        var write = type.GetMethod("WriteEncounter", flags);
-        var read = type.GetMethod("ReadEncounter", flags);
-        var state = type.GetMethod("CaptureEncounter", BindingFlags.NonPublic | BindingFlags.Instance)
-            .Invoke(_binding, null);
+        var write = type.GetMethod("WriteEncounter", BindingFlags.NonPublic | BindingFlags.Static);
+        var read = type.GetMethod("ReadEncounter", BindingFlags.NonPublic | BindingFlags.Instance);
         var codec = new BinaryCheckpointPayloadCodec();
-        var original = codec.Write("world/encounter", 3, CheckpointSectionKind.World,
-            writer => write.Invoke(null, new[] { writer, state, codec }));
-        byte[] legacy = original.CopyPayload();
-        legacy[0] = 1;
-        BitConverter.GetBytes(9d).CopyTo(legacy, 1);
-        var section = new CheckpointSection(original.Key, 3, original.Kind, legacy);
-        var decoded = codec.Read(section, 3, reader => read.Invoke(null, new object[] { reader, codec, 3 }));
-        var rewritten = codec.Write(original.Key, 3, original.Kind,
+        var legacy = codec.Write("world/encounter", legacyVersion, CheckpointSectionKind.World, writer =>
+        {
+            writer.Write(true); // 폐기된 테스트 시작 예약
+            writer.Write(9d);
+            writer.Write(false); // 빈 분산 이력의 Grid, 셀, 지점
+            writer.Write(0);
+            writer.Write(0);
+            writer.Write(20); // 예산
+            writer.Write(12d); // 기존 내부 추가 스폰 대기 시간
+            writer.Write(0); // 예약 개수
+        });
+        var decoded = codec.Read(legacy, legacyVersion,
+            reader => read.Invoke(_binding, new object[] { reader, codec, legacyVersion }));
+        int currentVersion = ((ICheckpointParticipant)_binding).Version;
+        var rewritten = codec.Write(legacy.Key, currentVersion, legacy.Kind,
             writer => write.Invoke(null, new[] { writer, decoded, codec }));
 
-        using var stream = new MemoryStream(rewritten.CopyPayload());
-        using var binary = new BinaryReader(stream);
-        Assert.That(binary.ReadBoolean(), Is.False);
-        Assert.That(binary.ReadDouble(), Is.Zero);
-        Assert.That(rewritten.CopyPayload(), Is.EqualTo(original.CopyPayload()),
-            "예산·분산 이력·예약 payload는 보존하고 폐기된 테스트 시작 상태만 제거해야 합니다.");
+        codec.Read(rewritten, currentVersion, reader =>
+        {
+            Assert.That(reader.ReadBoolean(), Is.False);
+            Assert.That(reader.ReadDouble(), Is.Zero);
+            Assert.That(reader.ReadBoolean(), Is.False);
+            Assert.That(reader.ReadInt32(), Is.Zero);
+            Assert.That(reader.ReadInt32(), Is.Zero);
+            Assert.That(reader.ReadInt32(), Is.EqualTo(20));
+            Assert.That(reader.ReadDouble(), Is.EqualTo(12d));
+            Assert.That(reader.ReadDouble(), Is.Zero, "이전 저장의 늑대 기습 대기 시간은 기본값으로 복원합니다.");
+            Assert.That(reader.ReadInt32(), Is.Zero);
+            return true;
+        });
     }
 
     private void Set(string name, object value) => typeof(EncounterSceneBinding)

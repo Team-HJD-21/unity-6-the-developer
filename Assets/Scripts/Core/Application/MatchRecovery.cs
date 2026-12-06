@@ -68,7 +68,7 @@ namespace TeamHJD.Game.Application
             foreach (var pair in _actors)
             {
                 if (pair.Key == rescuer || !Read(pair.Key, out var other) || other.IsAlive) continue;
-                double distance = DistanceSquared(source.Position, other.Position);
+                double distance = BattlefieldPoint.DistanceSquared(source.Position, other.Position);
                 if (distance > nearest) continue;
                 nearest = distance;
                 target = pair.Key;
@@ -145,9 +145,7 @@ namespace TeamHJD.Game.Application
         private bool Eligible(PlayerId rescuer, PlayerId target) => rescuer != target &&
             Read(rescuer, out var source) && source.IsAlive && source.CanInteract &&
             Read(target, out var destination) && !destination.IsAlive &&
-            DistanceSquared(source.Position, destination.Position) <= _distanceSquared;
-        private static double DistanceSquared(BattlefieldPoint a, BattlefieldPoint b)
-            => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
+            BattlefieldPoint.DistanceSquared(source.Position, destination.Position) <= _distanceSquared;
         private void Fail(string reason)
         {
             if (_failed) return;

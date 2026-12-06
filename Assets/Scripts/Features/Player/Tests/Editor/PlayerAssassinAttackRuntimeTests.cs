@@ -89,7 +89,7 @@ public sealed class PlayerAssassinAttackRuntimeTests
                     Assert.That(projectile.Initialize(Vector2.right, 1), Is.True);
                     Call(projectile, "ProcessHit", hitbox);
                 }
-                Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - (detected && attack != "turret" ? 1 : 0)), attack + ", detected=" + detected);
+                Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - (attack != "turret" ? 1 : 0)), attack + ", detected=" + detected);
             }
         }
         wolf.transform.position = origin + Vector3.right * 30;

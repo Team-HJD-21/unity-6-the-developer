@@ -26,15 +26,44 @@ public static class EnemySpawnPlacementPolicy
             Vector2 offset = sample.HasValue ? new Vector2((float)sample.Value.X, (float)sample.Value.Y)
                 : UnityEngine.Random.insideUnitCircle;
             Vector3 candidate = point.Position + (Vector3)(offset * point.SpawnRadius);
-            if (!NavMesh.SamplePosition(new Vector3(candidate.x, candidate.y, 0), out var hit, .5f, filter)) continue;
-            if (Vector2.Distance(hit.position, point.Position) > point.SpawnRadius + .001f) continue;
-            var xy = new BattlefieldPoint(hit.position.x, hit.position.y);
-            if (battlefield != null && !battlefield.Grid.Configuration.TryMapPoint(xy, out _, out _)) continue;
-            position = new Vector3(hit.position.x, hit.position.y, point.Position.z);
+            if (!TryResolvePointCandidate(point, battlefield, candidate, filter, out position)) continue;
             reason = "";
             return true;
         }
         return false;
+    }
+
+    /// <summary>경고 전에 중앙과 주변의 NavMesh를 확인합니다. 매치의 배치 난수는 소비하지 않습니다.</summary>
+    internal static bool HasPointPlacement(SpawnPoint point, BattlefieldSpatialSnapshot battlefield, NavMeshQueryFilter filter)
+    {
+        if (!point.CanSpawnEnemies) return false;
+        if (TryResolvePointCandidate(point, battlefield, point.Position, filter, out _)) return true;
+        if (point.SpawnRadius <= 0f) return false;
+
+        for (int index = 0; index < 8; index++)
+        {
+            float angle = index * (Mathf.PI / 4f);
+            var direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle));
+            if (TryResolvePointCandidate(point, battlefield, point.Position + direction * (point.SpawnRadius * .5f), filter, out _) ||
+                TryResolvePointCandidate(point, battlefield, point.Position + direction * point.SpawnRadius, filter, out _))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>지정 지점의 배치 후보가 NavMesh와 해당 지점의 반경, 전장 범위를 만족하는지 확인합니다.</summary>
+    private static bool TryResolvePointCandidate(SpawnPoint point, BattlefieldSpatialSnapshot battlefield,
+        Vector3 candidate, NavMeshQueryFilter filter, out Vector3 position)
+    {
+        position = default;
+        if (!NavMesh.SamplePosition(new Vector3(candidate.x, candidate.y, 0), out var hit, .5f, filter) ||
+            Vector2.Distance(hit.position, point.Position) > point.SpawnRadius + .001f)
+            return false;
+
+        var xy = new BattlefieldPoint(hit.position.x, hit.position.y);
+        if (battlefield != null && !battlefield.Grid.Configuration.TryMapPoint(xy, out _, out _)) return false;
+        position = new Vector3(hit.position.x, hit.position.y, point.Position.z);
+        return true;
     }
 
     /// <summary>

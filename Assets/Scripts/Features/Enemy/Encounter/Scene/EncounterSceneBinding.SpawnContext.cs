@@ -40,6 +40,12 @@ public sealed partial class EncounterSceneBinding : IEncounterEnvironmentConsume
         get { int count = 0; foreach (var pending in _pendingSpawns.Values) if (pending.Reservation.IsPending) count++; return count; }
     }
     /// <summary>Host의 게임 사건/디버그 호출자가 명시 origin으로 요청합니다. 요청 수량은 상한이며 결과로 실제 생성을 확인합니다.</summary>
+    /// <param name="preset">요청할 편성의 카탈로그 ID입니다.</param>
+    /// <param name="maximum">이 요청에서 생성할 수 있는 적의 최대 마릿수입니다.</param>
+    /// <param name="source">요청을 일으킨 게임 사건 또는 호출 경로입니다.</param>
+    /// <param name="origin">스폰 지점이나 월드 영역을 지정하는 값입니다.</param>
+    /// <param name="cause">요청을 원인 사건과 연결하는 ID입니다.</param>
+    /// <returns>요청의 처리 상태와 계획·실제 생성 수량을 담은 결과입니다.</returns>
     public EncounterRequestResult RequestOrigin(string preset, int maximum, EncounterRequestSource source, EncounterSpawnOrigin origin, Guid cause)
     {
         Guid id = Guid.NewGuid();
@@ -74,6 +80,7 @@ public sealed partial class EncounterSceneBinding : IEncounterEnvironmentConsume
         if (request == null) throw new ArgumentNullException(nameof(request));
         if (double.IsNaN(delayGameSeconds) || double.IsInfinity(delayGameSeconds) || delayGameSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(delayGameSeconds));
+        if (request.EventPresetSetCount > 0) return false; // 이벤트가 예고 시점을 관리하고 즉시 생성만 요청합니다.
         if (!isActiveAndEnabled || _spawnClock == null || _requests == null || !IsServer ||
             request.Context.MatchId != _boundMatchId || request.Context.IssuerId != _authorityIssuer || _spawnGameplay.IsCancellationRequested) return false;
         if (_pendingSpawns.TryGetValue(request.Context.RequestId, out var previous))

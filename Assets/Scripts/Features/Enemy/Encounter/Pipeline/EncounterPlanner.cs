@@ -43,19 +43,26 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <summary>Pipeline 전용 계획 Step입니다. 예산 결정 뒤 기존 분배·선택 정책이 명령을 구성합니다.</summary>
         internal bool TryPlan(EncounterSituation situation, string fixedPreset, int maximumCount,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
-            EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false)
+            EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false,
+            int eventPresetSetCount = 0)
         {
             var collection = situation.Collection;
             var snapshot = collection.Battlefield;
             bool automatic = fixedPreset == null;
             string policy = automatic ? SpawnPointSpatialPolicy.AutomaticDescription : SpawnPointSpatialPolicy.Description;
             plan = null;
-            if (!TryDetermineBudget(snapshot, collection.Region, context, settings?.logSelectionDecisions == true,
-                    out int budget, out reason)) return false;
+            int budget = 0;
+            if (eventPresetSetCount == 0 && !TryDetermineBudget(snapshot, collection.Region, context,
+                    settings?.logSelectionDecisions == true, out budget, out reason)) return false;
             var timer = Stopwatch.StartNew();
             IReadOnlyList<SpawnInstruction> instructions;
             bool planned;
-            if (automatic)
+            if (eventPresetSetCount > 0)
+            {
+                planned = _composition.TryPlanEventPreset(fixedPreset, eventPresetSetCount, collection.Points,
+                    snapshot, context.Environment, context.Placement, out instructions);
+            }
+            else if (automatic)
             {
                 var request = new AreaSpawnPlanRequest(budget, maximumCount);
                 planned = _composition.TryPlan(request, situation.Candidates, snapshot,
@@ -87,7 +94,8 @@ namespace TeamHJD.Game.Enemies.Encounter
                 .GroupBy(candidate => candidate.Id, StringComparer.Ordinal).Select(group => group.First()).ToArray();
             plan = new EncounterPlan(snapshot, instructions, observations, policy,
                 _composition.LastEnvironmentPolicy, timer.Elapsed.TotalMilliseconds, deferred, situation.Targets);
-            reason = planned ? null : "No spawn plan satisfies eligible regions, spatial limits, composition and budget.";
+            reason = planned ? null : _composition.LastRejectionReason ??
+                "No spawn plan satisfies eligible regions, spatial limits, composition and budget.";
             return planned;
         }
 

@@ -546,8 +546,9 @@ public sealed class PlayerTurretSlotRuntimeTests
         TeamHJD.Game.Presentation.Scene.FieldSimulationActor.Attach(other.health.gameObject, new CombatClock());
         Physics2D.SyncTransforms();
         Assert.That(PlayerTurretTargeting.FindClosest(turret.transform.position, 21, "Enemy", turret), Is.EqualTo(valid.hitbox.transform));
-        var rule = valid.health.gameObject.AddComponent<EnemyAssassinDamageRule>(); valid.health.Initialize();
-        valid.health.GetComponent<EnemyDetection>().RegisterDetector(999);
+        var detection = valid.health.gameObject.AddComponent<EnemyDetection>();
+        valid.health.gameObject.AddComponent<EnemyAssassinDamageRule>(); valid.health.Initialize();
+        detection.RegisterDetector(999);
         Assert.That(PlayerTurretTargeting.FindClosest(turret.transform.position, 21, "Enemy", turret), Is.Null,
             "Revealing an assassin must not change Turret damage into Player damage.");
         yield break;

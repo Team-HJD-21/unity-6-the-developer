@@ -78,20 +78,24 @@ public sealed class PlayerEnemyDetectorTests
     }
 
     [Test]
-    public void LastPlayerLeavingControlsDetectionAndAssassinDamagePermission()
+    public void LastPlayerLeavingClearsDetectionWithoutChangingAssassinDamagePermission()
     {
         var a = Detector(Vector2.zero); var b = Detector(Vector2.zero);
         var target = Enemy(new Vector2(1, 0));
-        var rule = target.gameObject.AddComponent<EnemyAssassinDamageRule>(); Invoke(rule, "Awake");
+        target.gameObject.AddComponent<EnemyAssassinDamageRule>();
         var health = target.gameObject.AddComponent<EnemyHealth>(); health.Initialize();
-        Assert.That(health.CanBeAttackedBy(AttackSourceType.Player), Is.False);
+        Assert.That(target.IsDetected, Is.False);
+        Assert.That(health.CanBeAttackedBy(AttackSourceType.Player), Is.True);
+        Assert.That(health.CanBeAttackedBy(AttackSourceType.Turret), Is.False);
         Step(a, b);
+        Assert.That(target.IsDetected, Is.True);
         Assert.That(health.CanBeAttackedBy(AttackSourceType.Player), Is.True);
         Assert.That(health.CanBeAttackedBy(AttackSourceType.Turret), Is.False);
         a.transform.parent.position = Vector3.right * 20; Step(a, b);
         Assert.That(target.IsDetected, Is.True);
         b.transform.parent.position = Vector3.right * 20; Step(a, b);
-        Assert.That(health.CanBeAttackedBy(AttackSourceType.Player), Is.False);
+        Assert.That(target.IsDetected, Is.False);
+        Assert.That(health.CanBeAttackedBy(AttackSourceType.Player), Is.True);
     }
 
     [TestCase("range")] [TestCase("player")] [TestCase("death")]
@@ -168,31 +172,33 @@ public sealed class PlayerEnemyDetectorTests
     }
 
     [Test]
-    public void BlackWolfTriggerHitBoxRevealsAndAllowsOnlyDetectedPlayerDamage()
+    public void BlackWolfTriggerHitBoxRevealsAndAllowsPlayerDamageRegardlessOfDetection()
     {
         var detector = Detector(Vector2.zero);
         var enemy = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(
             "Assets/Prefabs/Enemies/Runtime/Assassin/BlackWolf.prefab"), _scene);
         enemy.transform.position = Vector3.right;
         var target = enemy.GetComponent<EnemyDetection>();
-        var rule = enemy.GetComponent<EnemyAssassinDamageRule>(); Invoke(rule, "Awake");
         var visual = enemy.GetComponent<StealthEnemyVisual>(); Invoke(visual, "Awake"); Invoke(visual, "OnEnable");
         var health = enemy.GetComponent<EnemyHealth>(); health.Initialize();
         Assert.That(Array.Exists(enemy.GetComponentsInChildren<Collider2D>(),
             c => c.isTrigger && c.gameObject.layer == LayerMask.NameToLayer("EnemyHurtbox")), Is.True);
-        Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.False);
+        Assert.That(target.IsDetected, Is.False);
+        Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.True);
+        Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
         Step(detector);
         Assert.That(target.IsDetected, Is.True);
         Assert.That(typeof(StealthEnemyVisual).GetField("_targetStealthAmount", Private).GetValue(visual),
             Is.EqualTo(new SerializedObject(visual).FindProperty("detectedStealthAmount").floatValue));
         Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.True);
-        Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 1));
+        Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 2));
         Assert.That(health.TryTakeDamage(1, AttackSourceType.Turret), Is.False);
         Assert.That(health.TryTakeDamage(1, AttackSourceType.Unknown), Is.False);
         enemy.transform.position = Vector3.right * 30;
         Step(detector);
         Assert.That(target.IsDetected, Is.False);
-        Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.False);
+        Assert.That(health.TryTakeDamage(1, AttackSourceType.Player), Is.True);
+        Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 3));
     }
 
     [Test]
