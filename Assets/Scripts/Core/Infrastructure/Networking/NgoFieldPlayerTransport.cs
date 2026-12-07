@@ -1,0 +1,107 @@
+using System;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace TeamHJD.Game.Infrastructure
+{
+    /// <summary>Match 세대별로 Client 이동 의도와 Host 확정 위치·체력을 교환합니다.</summary>
+    public sealed class NgoFieldPlayerTransport : IDisposable
+    {
+        private const string Channel = "teamhjd.match.field-player.v1";
+        private const int InputBytes = 32;
+        private const int StateBytes = 36;
+        private readonly NetworkManager _manager;
+        private readonly CustomMessagingManager _messages;
+        private readonly ulong _generationLow;
+        private readonly ulong _generationHigh;
+        private bool _disposed;
+
+        public event Action<ulong, uint, Vector2, uint> InputReceived;
+        public event Action<uint, Vector2, int, int> StateReceived;
+
+        public NgoFieldPlayerTransport(NetworkManager manager, Guid descriptorId)
+        {
+            if (manager == null || !manager.IsListening || manager.CustomMessagingManager == null)
+                throw new ArgumentException("Field Player transport requires a live NGO connection.", nameof(manager));
+            if (descriptorId == Guid.Empty) throw new ArgumentException("A Match descriptor is required.", nameof(descriptorId));
+            _manager = manager;
+            _messages = manager.CustomMessagingManager;
+            byte[] generation = descriptorId.ToByteArray();
+            _generationLow = BitConverter.ToUInt64(generation, 0);
+            _generationHigh = BitConverter.ToUInt64(generation, 8);
+            _messages.RegisterNamedMessageHandler(Channel, OnMessage);
+        }
+
+        public void SendInput(uint sequence, Vector2 direction, uint dashSequence)
+        {
+            if (_disposed || _manager.IsServer || !_manager.IsConnectedClient || _manager.ShutdownInProgress) return;
+            using var writer = new FastBufferWriter(InputBytes, Allocator.Temp);
+            WriteHeader(writer, sequence, direction);
+            writer.WriteValueSafe(dashSequence);
+            _messages.SendNamedMessage(Channel, NetworkManager.ServerClientId, writer, NetworkDelivery.UnreliableSequenced);
+        }
+
+        public void SendState(ulong connection, uint sequence, Vector2 position, int health, int maximumHealth)
+        {
+            if (_disposed || !_manager.IsServer || _manager.ShutdownInProgress || !IsRemotePeer(connection)) return;
+            using var writer = new FastBufferWriter(StateBytes, Allocator.Temp);
+            WriteHeader(writer, sequence, position);
+            writer.WriteValueSafe(health);
+            writer.WriteValueSafe(maximumHealth);
+            _messages.SendNamedMessage(Channel, connection, writer, NetworkDelivery.UnreliableSequenced);
+        }
+
+        private void WriteHeader(FastBufferWriter writer, uint sequence, Vector2 value)
+        {
+            writer.WriteValueSafe(_generationLow);
+            writer.WriteValueSafe(_generationHigh);
+            writer.WriteValueSafe(sequence);
+            writer.WriteValueSafe(value.x);
+            writer.WriteValueSafe(value.y);
+        }
+
+        private void OnMessage(ulong sender, FastBufferReader reader)
+        {
+            if (_disposed || !_manager.IsListening || _manager.ShutdownInProgress) return;
+            bool fromClient = _manager.IsServer;
+            if (fromClient ? !IsRemotePeer(sender) : sender != NetworkManager.ServerClientId) return;
+            if (reader.Length - reader.Position != (fromClient ? InputBytes : StateBytes)) return;
+
+            reader.ReadValueSafe(out ulong low);
+            reader.ReadValueSafe(out ulong high);
+            if (low != _generationLow || high != _generationHigh) return;
+            reader.ReadValueSafe(out uint sequence);
+            reader.ReadValueSafe(out float x);
+            reader.ReadValueSafe(out float y);
+            if (sequence == 0 || !float.IsFinite(x) || !float.IsFinite(y)) return;
+            var value = new Vector2(x, y);
+
+            if (fromClient)
+            {
+                reader.ReadValueSafe(out uint dashSequence);
+                if (value.sqrMagnitude <= 1.01f)
+                    InputReceived?.Invoke(sender, sequence, value, dashSequence);
+            }
+            else
+            {
+                reader.ReadValueSafe(out int health);
+                reader.ReadValueSafe(out int maximumHealth);
+                if (maximumHealth > 0 && health >= 0 && health <= maximumHealth)
+                    StateReceived?.Invoke(sequence, value, health, maximumHealth);
+            }
+        }
+
+        private bool IsRemotePeer(ulong connection) =>
+            connection != _manager.LocalClientId && _manager.ConnectedClients.ContainsKey(connection);
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _messages.UnregisterNamedMessageHandler(Channel);
+            InputReceived = null;
+            StateReceived = null;
+        }
+    }
+}

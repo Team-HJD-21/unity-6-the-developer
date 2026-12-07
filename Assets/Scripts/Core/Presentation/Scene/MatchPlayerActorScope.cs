@@ -119,6 +119,43 @@ namespace TeamHJD.Game.Presentation.Scene
             }
         }
 
+        /// <summary>Host에서만 같은 Match의 원격 참가자를 제작된 슬롯에 생성합니다.</summary>
+        public static MatchPlayerActorScope SpawnRemotePlayers(NetworkMatchDescriptor descriptor,
+            ulong localConnectionId, MatchSession session, IPlayerActorSpawner spawner, IEnumerable<PlayerStart> playerStarts)
+        {
+            if (descriptor == null || session == null || session.IsDisposed || descriptor.Config.MatchId != session.Config.MatchId)
+                throw new InvalidOperationException("An active authority Match is required for remote players.");
+            if (playerStarts == null) throw new ArgumentNullException(nameof(playerStarts));
+            var scope = new MatchPlayerActorScope(spawner);
+            try
+            {
+                var starts = new Dictionary<int, PlayerStart>();
+                foreach (PlayerStart start in playerStarts)
+                    if (start != null && start.isActiveAndEnabled && !starts.TryAdd(start.SlotIndex, start))
+                        throw new InvalidOperationException($"Duplicate PlayerStart slot '{start.SlotIndex}'.");
+
+                for (int slot = 0; slot < descriptor.Participants.Count; slot++)
+                {
+                    var participant = descriptor.Participants[slot];
+                    if (participant.ConnectionId == localConnectionId) continue;
+                    if (!starts.TryGetValue(slot, out var start))
+                        throw new InvalidOperationException($"Remote PlayerStart slot '{slot}' is missing.");
+                    GameObject actor = spawner.Spawn(participant.PlayerId, start);
+                    if (actor == null) throw new InvalidOperationException($"Could not spawn '{participant.PlayerId}'.");
+                    scope._actors.Add(participant.PlayerId, actor);
+                    var adapter = actor.GetComponent<PlayerSceneAdapter>() ?? actor.AddComponent<PlayerSceneAdapter>();
+                    adapter.Bind(session);
+                }
+                return scope;
+            }
+            catch (Exception error)
+            {
+                try { scope.Dispose(); }
+                catch (Exception cleanupError) { throw new AggregateException("Remote Player setup and cleanup failed.", error, cleanupError); }
+                throw;
+            }
+        }
+
         public void Dispose()
         {
             if (_isDisposed) return;
