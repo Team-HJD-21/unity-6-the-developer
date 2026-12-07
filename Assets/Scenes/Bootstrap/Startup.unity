@@ -241,7 +241,7 @@ MonoBehaviour:
   _credits: {fileID: 23396640}
   _music: {fileID: 1410185202}
   _atmosphere: {fileID: 367434261}
-  _spaceshipScene: Assets/Scenes/Spaceship/SpaceShipGrayBox.unity
+  _spaceshipScene: Assets/Scenes/Spaceship/Spaceship.unity
 --- !u!114 &23396638
 MonoBehaviour:
   m_ObjectHideFlags: 0
