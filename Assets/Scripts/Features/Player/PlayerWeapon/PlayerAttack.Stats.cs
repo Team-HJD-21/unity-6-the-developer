@@ -29,7 +29,8 @@ public partial class PlayerAttack
         {
             var spanner = _selection.Spanner;
             if (spanner == null) return false;
-            stats = new PlayerWeaponStats(true, _baseStats != null ? _baseStats.ScaleWeaponDamage(spanner.AttackDamage) : spanner.AttackDamage,
+            float damage = spanner.AttackDamage * (_armory != null ? _armory.DamageMultiplier(weapon, level) : 1f);
+            stats = new PlayerWeaponStats(true, _baseStats != null ? _baseStats.ScaleWeaponDamage(damage) : damage,
                 spanner.AttackInterval, 0, 0, spanner.AttackRange);
             return true;
         }

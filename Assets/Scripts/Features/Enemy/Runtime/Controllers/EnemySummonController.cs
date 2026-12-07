@@ -18,6 +18,8 @@ public sealed class EnemySummonController : MovingEnemyController
     private SummonState _state = SummonState.Mobile;
     private bool _deathHandled;
 
+    internal bool IsTransformed => _state == SummonState.Transformed;
+
     // Unity 생명주기
 
     /// <summary>공통 이동 초기화 후 변태 시 고정할 물리 본체를 연결한다.</summary>

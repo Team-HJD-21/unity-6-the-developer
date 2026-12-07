@@ -11,13 +11,8 @@ namespace TeamHJD.Game.FieldTurrets
         private const float PixelsPerUnit = 10f;
         private const int SmokeLimit = 4;
         private const int FireCount = 2;
-        private const double VentGlowDuration = 1.1d;
         private const float PartHeatRisePerSecond = 2f;
         private const int GlowOrderOffset = 5;
-        private const int MissileFrameSize = 128;
-        private const int MissileFrameCount = 5;
-        private const int MissileHeatFrameHeight = 48;
-        private static readonly Vector3 GunVent = new(0f, -1.7f, 0f);
         private static readonly string[] SmokeNames =
         {
             "Turret Status Smoke", "Turret Status Smoke 2", "Turret Status Smoke 3", "Turret Status Smoke 4"
@@ -37,9 +32,7 @@ namespace TeamHJD.Game.FieldTurrets
 
         private readonly Atlas _atlas;
         private readonly SpriteRenderer _gun;
-        private readonly Sprite _canonHeatParts;
-        private readonly int _missileLevel;
-        private SpriteRenderer _glow;
+        private SpriteRenderer _heatGlowRenderer;
         private float _displayedPartHeat;
         private double? _partHeatUpdatedAt;
         private readonly System.Random _visualRandom;
@@ -52,35 +45,30 @@ namespace TeamHJD.Game.FieldTurrets
         private bool _wasDestroyed;
         private bool _recovering;
 
-        public SpriteRenderer HeatPartsRenderer { get; private set; }
-        public float HeatPartsStrength => _displayedPartHeat;
+        public SpriteRenderer HeatGlowRenderer { get; private set; }
+        public float HeatGlowStrength => _displayedPartHeat;
 
-        private FieldTurretStatusFx(Atlas atlas, SpriteRenderer gun, FieldTurretKind kind, FieldTurretDefinition definition)
+        private FieldTurretStatusFx(Atlas atlas, SpriteRenderer gun)
         {
             _atlas = atlas;
             _gun = gun;
-            if (kind == FieldTurretKind.Canon)
-                _canonHeatParts = atlas.GetCanonHeatParts(definition.Level);
-            else if (kind == FieldTurretKind.Missile &&
-                     definition.Id?.StartsWith("missile_stage1_", StringComparison.Ordinal) == true)
-                _missileLevel = definition.Level;
             _visualRandom = new System.Random(gun.GetInstanceID());
         }
 
         internal static Atlas GetSharedAtlas() => _sharedAtlas ??= Atlas.Load();
 
-        public static FieldTurretStatusFx Create(SpriteRenderer gun, FieldTurretKind kind, FieldTurretDefinition definition)
+        public static FieldTurretStatusFx Create(SpriteRenderer gun)
         {
             var atlas = GetSharedAtlas();
-            return atlas == null ? null : new FieldTurretStatusFx(atlas, gun, kind, definition);
+            return atlas == null ? null : new FieldTurretStatusFx(atlas, gun);
         }
 
-        public void Update(double now, bool destroyed, int damagedSmokeCount, float heatRatio, double overheatStartedAt)
+        public void Update(double now, bool destroyed, int damagedSmokeCount, float heatRatio)
         {
-            HeatPartsRenderer = null;
+            HeatGlowRenderer = null;
             if (destroyed)
             {
-                Hide(_glow);
+                Hide(_heatGlowRenderer);
                 _displayedPartHeat = 0f;
                 _partHeatUpdatedAt = null;
                 UpdateWreck(now);
@@ -93,7 +81,7 @@ namespace TeamHJD.Game.FieldTurrets
                 _recovering = true;
                 _recoveryStartedAt = now;
             }
-            UpdateGlow(now, heatRatio, now - overheatStartedAt);
+            UpdateGlow(now, heatRatio);
 
             if (_recovering)
             {
@@ -141,57 +129,24 @@ namespace TeamHJD.Game.FieldTurrets
             }
         }
 
-        private void UpdateGlow(double now, float heatRatio, double flashAge)
+        private void UpdateGlow(double now, float heatRatio)
         {
-            if (_canonHeatParts != null || _missileLevel > 0)
-            {
-                float rise = _partHeatUpdatedAt.HasValue
-                    ? (float)Math.Max(0d, now - _partHeatUpdatedAt.Value) * PartHeatRisePerSecond
-                    : 1f;
-                _displayedPartHeat = Mathf.Min(heatRatio, _displayedPartHeat + rise);
-                _partHeatUpdatedAt = now;
-                if (_displayedPartHeat <= 0f)
-                {
-                    Hide(_glow);
-                    return;
-                }
-            }
+            float rise = _partHeatUpdatedAt.HasValue
+                ? (float)Math.Max(0d, now - _partHeatUpdatedAt.Value) * PartHeatRisePerSecond
+                : 1f;
+            _displayedPartHeat = Mathf.Min(heatRatio, _displayedPartHeat + rise);
+            _partHeatUpdatedAt = now;
 
-            Sprite parts = _canonHeatParts;
-            Material partsMaterial = _atlas.CanonHeatMaterial;
-            Vector3 origin = Vector3.zero;
-            float scale = 1f;
-            if (_missileLevel > 0 && _gun.sprite != null)
+            Sprite sprite = _gun.sprite;
+            if (_displayedPartHeat <= 0f || sprite == null || !_gun.enabled || _gun.forceRenderingOff)
             {
-                Sprite gun = _gun.sprite;
-                Rect rect = gun.rect;
-                parts = _atlas.GetMissileHeatParts(_missileLevel, (int)(rect.x / MissileFrameSize));
-                partsMaterial = _atlas.MissileHeatMaterial;
-                // Trimmed SpriteRects have their pivot relative to the imported crop.
-                float center = MissileFrameSize * .5f;
-                origin = new Vector3(center - rect.x % MissileFrameSize - gun.pivot.x,
-                    center - rect.y - gun.pivot.y, 0f) / gun.pixelsPerUnit;
-                scale = PixelsPerUnit / gun.pixelsPerUnit;
-            }
-
-            if (parts != null)
-            {
-                float opacity = _displayedPartHeat * (2f - _displayedPartHeat);
-                DrawSprite(ref _glow, "Turret Overheat", parts, partsMaterial,
-                    GlowOrderOffset, origin, scale, opacity, mirrorSprite: true);
-                HeatPartsRenderer = _glow;
+                Hide(_heatGlowRenderer);
                 return;
             }
 
-            if (flashAge < 0d || flashAge >= VentGlowDuration)
-            {
-                Hide(_glow);
-                return;
-            }
-
-            int frame = (int)(flashAge / VentGlowDuration * _atlas.VentGlow.Count);
-            var sprite = _atlas.GetSprite(_atlas.VentGlow.from + frame);
-            DrawSprite(ref _glow, "Turret Overheat", sprite, _atlas.VentGlowMaterial, GlowOrderOffset, GunVent, 1.7f);
+            DrawSprite(ref _heatGlowRenderer, "Turret Overheat", sprite, _atlas.GetHeatMaterial(sprite),
+                GlowOrderOffset, Vector3.zero, 1f, _displayedPartHeat, mirrorSprite: true);
+            HeatGlowRenderer = _heatGlowRenderer;
         }
 
         private void SetSmokeCount(int count, double now)
@@ -245,8 +200,8 @@ namespace TeamHJD.Game.FieldTurrets
         {
             SetSmokeCount(0, 0d);
             HideFire();
-            Hide(_glow);
-            HeatPartsRenderer = null;
+            Hide(_heatGlowRenderer);
+            HeatGlowRenderer = null;
             _displayedPartHeat = 0f;
             _partHeatUpdatedAt = null;
             _wasDestroyed = false;
@@ -271,7 +226,7 @@ namespace TeamHJD.Game.FieldTurrets
             }
             foreach (var renderer in _fire)
                 if (renderer != null && renderer.enabled) bounds.Encapsulate(renderer.bounds);
-            if (_glow != null && _glow.enabled) bounds.Encapsulate(_glow.bounds);
+            if (_heatGlowRenderer != null && _heatGlowRenderer.enabled) bounds.Encapsulate(_heatGlowRenderer.bounds);
         }
 
         public void ApplyGunMask()
@@ -279,7 +234,7 @@ namespace TeamHJD.Game.FieldTurrets
             for (int i = 0; i < _smokeCount; i++)
                 SetMask(_smoke[i].Renderer);
             foreach (var renderer in _fire) SetMask(renderer);
-            SetMask(_glow);
+            SetMask(_heatGlowRenderer);
         }
 
         private void SetMask(SpriteRenderer renderer)
@@ -333,22 +288,19 @@ namespace TeamHJD.Game.FieldTurrets
             private readonly Texture2D _texture;
             private readonly Sprite[] _sprites;
 
-            private readonly Sprite[] _canonHeatParts = new Sprite[3];
-            private readonly Sprite[,] _missileHeatParts = new Sprite[3, MissileFrameCount];
+            private readonly Shader _emissionShader;
+            private readonly Dictionary<Sprite, Material> _heatMaterials = new();
+            private static readonly int EmissionUvRectId = Shader.PropertyToID("_EmissionUvRect");
 
             public readonly Material Material;
-            public readonly Material CanonHeatMaterial;
-            public readonly Material MissileHeatMaterial;
-            public readonly Material VentGlowMaterial;
             public readonly Clip Damaged;
             public readonly Clip WreckSmoke;
             public readonly Clip WreckFlame;
-            public readonly Clip VentGlow;
             public readonly Clip[] Recovery;
             public int Fps => _data.meta.pixelfx.fps;
 
             private Atlas(AtlasData data, Texture2D texture, Shader shader, Dictionary<string, Clip> clips,
-                Texture2D canonParts, Texture2D missileParts, Shader emissionShader)
+                Shader emissionShader)
             {
                 _data = data;
                 _texture = texture;
@@ -356,43 +308,13 @@ namespace TeamHJD.Game.FieldTurrets
                 Damaged = clips["damaged"];
                 WreckSmoke = clips["wreckSmoke"];
                 WreckFlame = clips["wreckFlame"];
-                VentGlow = clips["ventGlow"];
                 Recovery = new Clip[WreckSmoke.Count];
                 for (int index = 0; index < Recovery.Length; index++)
                     Recovery[index] = clips["recovery" + index];
 
                 Material = new Material(shader) { name = "Turret Status Sprite Atlas", hideFlags = HideFlags.DontSave };
                 Material.SetTexture(AtlasTextureId, texture); // Use the same mask-safe texture binding as the LED.
-                CanonHeatMaterial = new Material(emissionShader) { name = "Canon Heat Parts", hideFlags = HideFlags.DontSave };
-                CanonHeatMaterial.SetTexture(EmissionTextureId, canonParts);
-                MissileHeatMaterial = new Material(emissionShader) { name = "Missile Heat Parts", hideFlags = HideFlags.DontSave };
-                MissileHeatMaterial.SetTexture(EmissionTextureId, missileParts);
-                VentGlowMaterial = new Material(emissionShader) { name = "Turret Vent Glow", hideFlags = HideFlags.DontSave };
-                VentGlowMaterial.SetTexture(EmissionTextureId, texture);
-
-                // Each crop is x 42..85, y 46..79 on the original 128×128 cannon frame.
-                Vector2 pivot = new(.5f, 16f / 34f);
-                for (int i = 0; i < _canonHeatParts.Length; i++)
-                {
-                    var sprite = Sprite.Create(canonParts, new Rect(i * 44, 0, 44, 34), pivot,
-                        PixelsPerUnit, 0, SpriteMeshType.FullRect);
-                    sprite.name = $"canonHeat_Lv{i + 1}";
-                    sprite.hideFlags = HideFlags.DontSave;
-                    _canonHeatParts[i] = sprite;
-                }
-
-                // Missile tiles contain y 43..90 of each original 128×128 frame.
-                Vector2 missilePivot = new(.5f, 27f / MissileHeatFrameHeight);
-                for (int level = 0; level < _missileHeatParts.GetLength(0); level++)
-                for (int frame = 0; frame < MissileFrameCount; frame++)
-                {
-                    Rect rect = new(frame * MissileFrameSize, missileParts.height - (level + 1) * MissileHeatFrameHeight,
-                        MissileFrameSize, MissileHeatFrameHeight);
-                    var sprite = Sprite.Create(missileParts, rect, missilePivot, PixelsPerUnit, 0, SpriteMeshType.FullRect);
-                    sprite.name = $"missileHeat_Lv{level + 1}_{frame}";
-                    sprite.hideFlags = HideFlags.DontSave;
-                    _missileHeatParts[level, frame] = sprite;
-                }
+                _emissionShader = emissionShader;
             }
 
             public static Atlas Load()
@@ -400,10 +322,8 @@ namespace TeamHJD.Game.FieldTurrets
                 var texture = Resources.Load<Texture2D>("FieldTurretStatusFx");
                 var frames = Resources.Load<TextAsset>("FieldTurretStatusFxFrames");
                 var shader = Resources.Load<Shader>("FieldTurretLed");
-                var canonParts = Resources.Load<Texture2D>("FieldCanonHeatParts");
-                var missileParts = Resources.Load<Texture2D>("FieldMissileHeatParts");
                 var emissionShader = Resources.Load<Shader>("FieldTurretHeatEmission");
-                if (texture == null || frames == null || shader == null || canonParts == null || missileParts == null || emissionShader == null)
+                if (texture == null || frames == null || shader == null || emissionShader == null)
                 {
                     Debug.LogError("Field turret status VFX resources are missing.");
                     return null;
@@ -412,15 +332,27 @@ namespace TeamHJD.Game.FieldTurrets
                 var data = JsonUtility.FromJson<AtlasData>(frames.text);
                 var clips = new Dictionary<string, Clip>(StringComparer.Ordinal);
                 foreach (Clip clip in data.meta.frameTags) clips.Add(clip.name, clip);
-                return new Atlas(data, texture, shader, clips, canonParts, missileParts, emissionShader);
+                return new Atlas(data, texture, shader, clips, emissionShader);
             }
 
-            public Sprite GetCanonHeatParts(int level) =>
-                level >= 1 && level <= _canonHeatParts.Length ? _canonHeatParts[level - 1] : null;
+            public Material GetHeatMaterial(Sprite sprite)
+            {
+                if (_heatMaterials.TryGetValue(sprite, out var material))
+                    return material;
 
-            public Sprite GetMissileHeatParts(int level, int frame) =>
-                level >= 1 && level <= _missileHeatParts.GetLength(0) && frame >= 0 && frame < MissileFrameCount
-                    ? _missileHeatParts[level - 1, frame] : null;
+                Vector2 min = Vector2.one, max = Vector2.zero;
+                foreach (Vector2 uv in sprite.uv)
+                {
+                    min = Vector2.Min(min, uv);
+                    max = Vector2.Max(max, uv);
+                }
+
+                material = new Material(_emissionShader) { name = "Turret Heat " + sprite.name, hideFlags = HideFlags.DontSave };
+                material.SetTexture(EmissionTextureId, sprite.texture);
+                material.SetVector(EmissionUvRectId, new Vector4(min.x, min.y, max.x, max.y));
+                _heatMaterials.Add(sprite, material);
+                return material;
+            }
 
             public int GetFrameIndex(Clip clip, double elapsed)
             {

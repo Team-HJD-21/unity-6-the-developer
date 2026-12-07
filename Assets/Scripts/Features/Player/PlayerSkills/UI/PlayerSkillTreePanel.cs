@@ -55,6 +55,7 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
     private void OnEnable()
     {
         Close();
+        AddPrecisionCard();
         if (_openButton != null) _openButton.onClick.AddListener(Open);
         if (_backButton != null) _backButton.onClick.AddListener(Close);
         if (_unlock != null) _unlock.onClick.AddListener(Unlock);
@@ -63,6 +64,42 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
         { if (card?.Button == null) continue; var id = card.Skill; card.Button.onClick.AddListener(() => Select(id)); }
         if (_candidateButtons != null) for (int i=0;i<_candidateButtons.Length;i++)
         { int slot=i; if (_candidateButtons[i] != null) _candidateButtons[i].onClick.AddListener(() => Assign(slot)); }
+    }
+
+    private void AddPrecisionCard()
+    {
+        if (_scroll == null || _scroll.content == null || _cards == null ||
+            System.Array.Exists(_cards, card => card?.Skill == PlayerSkillId.PrecisionShot)) return;
+        var placeholder = _scroll.content.Find("Attack Future") as RectTransform;
+        var template = System.Array.Find(_cards, card => card?.Skill == PlayerSkillId.DualWield);
+        if (placeholder == null || template == null || !template.IsConfigured) return;
+
+        var node = Instantiate(template.Button, placeholder.parent);
+        node.name = "Precision Shot Node";
+        var rect = (RectTransform)node.transform;
+        rect.anchoredPosition = placeholder.anchoredPosition;
+        var card = new SkillCard
+        {
+            Skill = PlayerSkillId.PrecisionShot,
+            Button = node,
+            Title = rect.Find(template.Title.name)?.GetComponent<TMP_Text>(),
+            Summary = rect.Find(template.Summary.name)?.GetComponent<TMP_Text>(),
+            State = rect.Find(template.State.name)?.GetComponent<TMP_Text>(),
+            Icon = rect.Find(template.Icon.name)?.GetComponent<Image>()
+        };
+        if (!card.IsConfigured) { Destroy(node.gameObject); return; }
+        card.Icon.sprite = null;
+        placeholder.gameObject.SetActive(false);
+        var link = _scroll.content.Find("Installation Link 0") as RectTransform;
+        if (link != null)
+        {
+            var attackLink = Instantiate(link, placeholder.parent);
+            attackLink.name = "Precision Shot Link";
+            attackLink.anchoredPosition = (rect.anchoredPosition + template.Button.image.rectTransform.anchoredPosition) * .5f;
+            attackLink.SetSiblingIndex(rect.GetSiblingIndex());
+        }
+        System.Array.Resize(ref _cards, _cards.Length + 1);
+        _cards[^1] = card;
     }
 
     private void OnDisable()
@@ -85,6 +122,7 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
         foreach (var card in _cards)
         {
             bool assigned = card.Skill != PlayerSkillId.None;
+            if (card.Skill == PlayerSkillId.PrecisionShot) card.Icon.sprite = _owner != null ? _owner.PrecisionIcon : null;
             card.Title.text = assigned ? PlayerSkillDescriptions.Name(card.Skill) : string.Empty;
             card.Summary.text = assigned ? PlayerSkillDescriptions.Summary(card.Skill) : string.Empty;
             card.Icon.enabled = assigned && card.Icon.sprite != null;
@@ -137,7 +175,7 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
     {
         if (!IsOpen || _owner == null || _owner.Research == null) return;
         var research = _owner.Research;
-        _tokens.text = $"스킬 토큰  {research.Tokens}개   /   플레이어 레벨당 1개";
+        _tokens.text = $"스킬 토큰  {research.Tokens}개   /   지정 레벨 보상에 들어 있어요";
         foreach(var card in _cards)
         {
             bool unlocked = research.IsUnlocked(card.Skill);

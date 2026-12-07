@@ -145,7 +145,7 @@ Transform:
   m_GameObject: {fileID: 1452530}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -35.1, y: 18.9, z: 0}
+  m_LocalPosition: {x: -50.4, y: -63.6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -495066,6 +495066,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TeamHJD.Game.Turrets::TeamHJD.Game.Turrets.TurretController
   maximumPower: 100
+  fixedMaximumPower: 0
   destructionPowerReturnPercent: 50
   unlockGridOrigin: {x: 0, y: 0}
   unlockGridOriginZ: 0
@@ -1336079,6 +1336080,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed390eac10fa41c09d4ecf09f0cc3253, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TeamHJD.Game.Bootstrap::TeamHJD.Game.Bootstrap.SceneComposition.InitialStageCompositionRoot
+  enableStage1BossFlow: 0
   _finalBattleSceneDriver: {fileID: 0}
   _finalBattlePreparationTimeout: 120
   rescueSettings:
@@ -1337719,7 +1337721,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 70bd44a44cd62c64fbfc1eea95b24880, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: NavMeshPlus::NavMeshPlus.Extensions.CollectSources2d
   m_OverrideByGrid: 0
   m_UseMeshPrefab: {fileID: 0}
@@ -1337735,7 +1337737,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e04976799df50f54ba128eff723155a7, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: NavMeshPlus::NavMeshPlus.Components.NavMeshSurface
   m_AgentTypeID: -887442656
   m_CollectObjects: 0
@@ -1337813,7 +1337815,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a706a0437709ae8478a97081b61dd731, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnPoint
   spawnPointId: SpawnPoint-7033c7af7296420e8e3ba74c0c173298
   areaId: Debug
@@ -1338549,15 +1338551,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterSceneBinding
   environmentProfile: {fileID: 0}
-  autoStartHost: 0
-  initialSquadOrder: Normal
-  initialEnemyLimit: 500
+  manualEnemyLimit: 500
   regionBinding: {fileID: 877435134}
   spawnBudget: 20
   maximumSpawnBudget: 100
   staticBudgetIncreasePerRequest: 5
-  initialEncounterDelay: 0.5
   selectionSettings:
+    roleWeights:
+    - role: 0
+      weight: 4
+    - role: 1
+      weight: 2
+    - role: 2
+      weight: 2
+    - role: 3
+      weight: 2
+    - role: 4
+      weight: 2
+    - role: 7
+      weight: 1
     nearbyCellRadius: 1
     sparseEnemyPercentage: 20
     preferredMultiplier: 3

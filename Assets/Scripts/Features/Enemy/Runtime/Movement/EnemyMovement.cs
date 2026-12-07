@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using NavMeshPlus.Components;
+using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
@@ -15,12 +17,29 @@ public partial class EnemyMovement : MonoBehaviour
     [SerializeField] private Rigidbody2D rigidbody2D;
     [SerializeField, Min(0f)] private float moveSpeed = 1.5f;
     [SerializeField, Min(0f)] private float moveAcceleration = 10f;
+    [SerializeField, Min(0f), Tooltip("기본 슬라임 스케일에서의 최대 넉백 거리")]
+    private float knockbackDistance;
 
     // 실행 중 참조와 상태
+    private const float KnockbackDuration = 0.12f;
+    private const float KnockbackRecoveryDuration = 0.08f;
+    private const float KnockbackRetriggerInterval = 0.32f;
+    private const float KnockbackClearance = 0.002f;
+    private const float SlimeKnockbackReferenceScale = 5f;
     private NavMeshAgent _agent;
     private bool _isAgentInitialized;
     private int _configuredAgentTypeId;
     private bool _physicsOwnsMovement;
+    private Collider2D _knockbackFoot;
+    private Collider2D _knockbackBody;
+    private ContactFilter2D _knockbackFootFilter;
+    private ContactFilter2D _knockbackBodyFilter;
+    private List<RaycastHit2D> _knockbackHits;
+    private Vector2 _knockbackDirection;
+    private float _scaledKnockbackDistance;
+    private float _knockbackTimeRemaining;
+    private double _chaseResumeTime;
+    private double _nextKnockbackTime;
     private static readonly Unity.Profiling.ProfilerMarker BrakeMarker = new("EnemyMovement.Brake");
 
     /// <summary>감속 효과를 적용하기 전의 설정 이동속도다.</summary>
@@ -45,6 +64,9 @@ public partial class EnemyMovement : MonoBehaviour
 
     private bool AgentReady =>
         _agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh;
+
+    private bool IsPositionFrozen =>
+        (rigidbody2D.constraints & RigidbodyConstraints2D.FreezePosition) != 0;
 
     /// <summary>추적에 사용할 경로가 있거나 Agent가 경로를 계산 중인지 반환한다.</summary>
     public bool HasPath => AgentReady && (_agent.pathPending ||
@@ -87,6 +109,9 @@ public partial class EnemyMovement : MonoBehaviour
 
     internal void DisableAgentMovement()
     {
+        _knockbackTimeRemaining = 0f;
+        _chaseResumeTime = 0d;
+        _nextKnockbackTime = 0d;
         if (_agent != null)
             _agent.enabled = false;
     }
@@ -117,8 +142,16 @@ public partial class EnemyMovement : MonoBehaviour
 
     internal Vector2 FollowAgentPath()
     {
-        if (!AgentReady)
+        if (!AgentReady || _knockbackTimeRemaining > 0f)
             return Vector2.zero;
+
+        if (_chaseResumeTime > 0d)
+        {
+            if (FieldSimulationTime.Seconds(this) < _chaseResumeTime)
+                return Vector2.zero;
+
+            _chaseResumeTime = 0d;
+        }
 
         _agent.speed = MoveSpeed;
         if (!_agent.pathPending)
@@ -130,6 +163,102 @@ public partial class EnemyMovement : MonoBehaviour
         }
 
         return _agent.isStopped ? Vector2.zero : (Vector2)_agent.velocity;
+    }
+
+    internal void TryStartKnockback(Vector2 direction)
+    {
+        if (knockbackDistance <= 0f || _agent == null || rigidbody2D == null ||
+            !isActiveAndEnabled || _physicsOwnsMovement || IsPositionFrozen ||
+            _knockbackTimeRemaining > 0f || !float.IsFinite(direction.x) || !float.IsFinite(direction.y))
+            return;
+
+        double now = FieldSimulationTime.Seconds(this);
+        if (now < _nextKnockbackTime || direction.sqrMagnitude < 0.0001f)
+            return;
+
+        if (_knockbackHits == null)
+        {
+            _knockbackFoot = transform.Find("Foot")?.GetComponent<Collider2D>();
+            _knockbackBody = transform.Find("TurretBodyCollider")?.GetComponent<Collider2D>();
+            int facilityLayerMask = LayerMask.GetMask("CU", "Turret", "TurretBase", "PlayerFieldDevice");
+            _knockbackBodyFilter.SetLayerMask(facilityLayerMask);
+            _knockbackFootFilter.SetLayerMask(facilityLayerMask | LayerMask.GetMask("Default", "Water", "Forest", "WorldGeometry"));
+            _knockbackHits = new List<RaycastHit2D>(4);
+        }
+
+        _knockbackDirection = direction.normalized;
+        Vector3 worldScale = transform.lossyScale;
+        float maxWorldScaleXY = Mathf.Max(Mathf.Abs(worldScale.x), Mathf.Abs(worldScale.y));
+        _scaledKnockbackDistance = knockbackDistance *
+            (SlimeKnockbackReferenceScale / Mathf.Max(SlimeKnockbackReferenceScale, maxWorldScaleXY));
+        _knockbackTimeRemaining = KnockbackDuration;
+        _nextKnockbackTime = now + KnockbackRetriggerInterval;
+    }
+
+    internal void TickKnockback()
+    {
+        if (_knockbackTimeRemaining <= 0f)
+            return;
+
+        if (!AgentReady || IsPositionFrozen)
+        {
+            _knockbackTimeRemaining = 0f;
+            return;
+        }
+
+        float stepDuration = Mathf.Min(_knockbackTimeRemaining, FieldSimulationTime.FixedDeltaTime(this));
+        if (stepDuration <= 0f)
+            return;
+
+        Brake();
+        Vector3 agentPosition = _agent.nextPosition;
+        float timeRemainingAfterStep = _knockbackTimeRemaining - stepDuration;
+        float remainingRatioBeforeStep = _knockbackTimeRemaining / KnockbackDuration;
+        float remainingRatioAfterStep = timeRemainingAfterStep / KnockbackDuration;
+        // 남은 시간 비율의 제곱으로 이동량을 계산해 피격 직후 가장 빠르게 밀린다.
+        float requestedDistance = _scaledKnockbackDistance *
+            (remainingRatioBeforeStep * remainingRatioBeforeStep - remainingRatioAfterStep * remainingRatioAfterStep);
+        Vector3 direction = _knockbackDirection;
+        float allowedDistance = requestedDistance;
+        if (_agent.Raycast(agentPosition + direction * allowedDistance, out NavMeshHit navMeshHit))
+            allowedDistance = Mathf.Clamp(Vector3.Dot(navMeshHit.position - agentPosition, direction) - KnockbackClearance, 0f, allowedDistance);
+
+        allowedDistance = GetKnockbackClearance(_knockbackFoot, _knockbackFootFilter, agentPosition, allowedDistance);
+        allowedDistance = GetKnockbackClearance(_knockbackBody, _knockbackBodyFilter, agentPosition, allowedDistance);
+        if (allowedDistance > 0f)
+            _agent.Move(direction * allowedDistance);
+
+        if (allowedDistance < requestedDistance || Mathf.Approximately(stepDuration, _knockbackTimeRemaining))
+        {
+            if (allowedDistance > 0f || _knockbackTimeRemaining < KnockbackDuration)
+                _chaseResumeTime = FieldSimulationTime.Seconds(this) + KnockbackRecoveryDuration;
+            _knockbackTimeRemaining = 0f;
+        }
+        else
+            _knockbackTimeRemaining = timeRemainingAfterStep;
+    }
+
+    private float GetKnockbackClearance(Collider2D sourceCollider, ContactFilter2D filter, Vector2 castOrigin, float maxDistance)
+    {
+        if (sourceCollider == null || !sourceCollider.enabled || maxDistance <= 0f)
+            return maxDistance;
+
+        sourceCollider.Cast(castOrigin, rigidbody2D.rotation, _knockbackDirection, filter, _knockbackHits, maxDistance + KnockbackClearance);
+        foreach (RaycastHit2D hit in _knockbackHits)
+        {
+            if (hit.distance == 0f)
+            {
+                // 처음부터 시설에 닿아 있으면 바깥으로 밀리는 경우만 허용한다.
+                Vector2 sourceCenter = (Vector2)sourceCollider.bounds.center + (castOrigin - rigidbody2D.position);
+                Vector2 awayFromObstacle = sourceCenter - hit.collider.ClosestPoint(sourceCenter);
+                if (Vector2.Dot(awayFromObstacle, _knockbackDirection) > 0f)
+                    continue;
+            }
+
+            return Mathf.Clamp(hit.distance - KnockbackClearance, 0f, maxDistance);
+        }
+
+        return maxDistance;
     }
 
     internal int GetNavMeshAgentTypeId(Scene scene)

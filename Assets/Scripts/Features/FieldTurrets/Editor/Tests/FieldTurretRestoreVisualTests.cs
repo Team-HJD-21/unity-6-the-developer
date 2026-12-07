@@ -239,6 +239,41 @@ public sealed class FieldTurretRestoreVisualTests
 
 
     [UnityTest]
+    public IEnumerator HeatWaveSwitchesToGlowWhileTheGunKeepsTheSameSprite()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture();
+        var actors = fixture.CreateActors(locked: false);
+        yield return null;
+        var beginCooling = typeof(FieldTurretBase).GetMethod("BeginCooling", Fields);
+        foreach (var actor in actors)
+        {
+            actor.RequestActivation(true);
+            Assert.That(actor.IsActivated, Is.True);
+            Assert.That(actor.ApplyDamage((actor.MaxHealth + 3) / 4), Is.True);
+            actor.SendMessage("LateUpdate"); // 연기로 상태 효과를 초기화하고 Field 시각을 그대로 둔다.
+
+            beginCooling.Invoke(actor, new object[] { 10f, .5f });
+            actor.SendMessage("LateUpdate");
+            var gun = Gun(actor);
+            var sprite = gun.sprite;
+            var wave = gun.transform.Find("Heat Wave").GetComponent<SpriteRenderer>();
+            Assert.That(wave.enabled, Is.True);
+            Assert.That(wave.sprite, Is.SameAs(sprite));
+            Assert.That(gun.transform.Find("Turret Overheat"), Is.Null);
+            Assert.That(wave.sharedMaterial.GetFloat("_HeatWaveLocalized"), Is.Zero);
+
+            fixture.Clock.ElapsedSeconds += .25d;
+            actor.SendMessage("LateUpdate");
+            var glow = gun.transform.Find("Turret Overheat").GetComponent<SpriteRenderer>();
+            Assert.That(glow.sprite, Is.SameAs(sprite));
+            Assert.That(wave.sprite, Is.SameAs(sprite));
+            Assert.That(wave.sharedMaterial.GetFloat("_HeatWaveLocalized"), Is.EqualTo(1f));
+        }
+    }
+
+    [UnityTest]
     public IEnumerator TurretStatusEffectsFollowHeatDamageDestructionAndRestore()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -268,7 +303,7 @@ public sealed class FieldTurretRestoreVisualTests
             actor.SendMessage("LateUpdate");
             var glow = gun.transform.Find("Turret Overheat").GetComponent<SpriteRenderer>();
             Assert.That(gun.transform.Find("Turret Status Smoke"), Is.Null);
-            Assert.That(glow.sprite.name, Is.EqualTo(actor is FieldCanonTurretLv1 ? "canonHeat_Lv1" : $"missileHeat_Lv1_{(int)(gun.sprite.rect.x / 128f)}"));
+            Assert.That(glow.sprite, Is.SameAs(gun.sprite));
             Assert.That(glow.sharedMaterial.shader.name, Is.EqualTo("FieldTurrets/HeatEmission"));
             Assert.That(glow.sharedMaterial.GetTexture("_EmissionTex"), Is.SameAs(glow.sprite.texture));
             Assert.That(gun.color, Is.EqualTo(Color.white));
