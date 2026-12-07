@@ -21,6 +21,7 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     private bool _hasHit;
     private Vector2 _direction;
     private readonly NetworkVariable<Vector2> _directionState = new();
+    protected bool SuppressesSecondaryEffects { get; private set; }
 
     // Unity 생명주기
 
@@ -58,9 +59,10 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     /// <summary>
     /// 피해량과 발사 방향을 설정하고 직선 이동 및 수명 계산을 시작한다.
     /// </summary>
-    public void Initialize(int projectileDamage, Vector2 direction)
+    public void Initialize(int projectileDamage, Vector2 direction, bool suppressesSecondaryEffects = false)
     {
         _projectileDamage = projectileDamage;
+        SuppressesSecondaryEffects = suppressesSecondaryEffects;
         _direction = direction.normalized;
         _hasHit = false;
 

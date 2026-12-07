@@ -15,6 +15,8 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
     [Header("공격 설정")]
     [SerializeField, Min(1)] private int attackDamage = 5;
     [SerializeField, Min(0f)] private float fireOffset = 0.3f;
+    [SerializeField, Range(0f, 45f)] private float spreadAngle;
+    [SerializeField, Min(1)] private int sideProjectileDamage = 6;
 
     [Header("발사 타이밍")]
     [Tooltip("공격 클립의 발사·종료 Animation Event를 사용하는 프리팹에서만 켠다.")]
@@ -134,6 +136,9 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
         Vector2 direction =
             ((Vector2)target.transform.position - (Vector2)transform.position).normalized;
 
+        if (spreadAngle > 0f && direction == Vector2.zero)
+            return false;
+
         if (fireOnAnimationEvent)
         {
             // 공격 방향을 고정하고, 실제 생성은 공격 모션의 발사 프레임에 맡긴다.
@@ -170,11 +175,23 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
         Vector3 spawnPosition =
             transform.position + (Vector3)(direction * fireOffset);
 
-        return projectileSpawner.TrySpawn(
-            projectilePrefab,
-            spawnPosition,
-            direction,
-            attackDamage, this);
+        if (!projectileSpawner.TrySpawn(projectilePrefab, spawnPosition, direction, attackDamage, this))
+            return false;
+
+        if (spreadAngle > 0f)
+        {
+            FireSideProjectile(spawnPosition, direction, -spreadAngle);
+            FireSideProjectile(spawnPosition, direction, spreadAngle);
+        }
+
+        return true;
+    }
+
+    private void FireSideProjectile(Vector3 spawnPosition, Vector2 direction, float angle)
+    {
+        Vector2 sideDirection = Quaternion.Euler(0f, 0f, angle) * (Vector3)direction;
+        projectileSpawner.TrySpawn(projectilePrefab, spawnPosition, sideDirection, sideProjectileDamage, this,
+            suppressesSecondaryEffects: true);
     }
 
     /// <summary>타깃 지정 시 저장한 컴포넌트 참조를 반환한다.</summary>

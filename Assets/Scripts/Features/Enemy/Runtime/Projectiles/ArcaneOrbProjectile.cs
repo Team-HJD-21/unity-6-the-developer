@@ -17,7 +17,8 @@ public class ArcaneOrbProjectile : EnemyProjectileWithImpactEffect
     protected override void OnHit(ITargetable target)
     {
         base.OnHit(target); // EnemyDamageProjectile의 기본 피해
-        ApplySlow(target);
+        if (!SuppressesSecondaryEffects)
+            ApplySlow(target);
     }
 
     /// <summary>

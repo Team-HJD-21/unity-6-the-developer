@@ -28,7 +28,7 @@ public partial class EnemySpawnExecutor
         private readonly EnemySpawnExecutor _owner;
         public EnemyCheckpointWriter(EnemySpawnExecutor owner) => _owner = owner;
         public string Key => "world/enemies";
-        public int Version => 4;
+        public int Version => 5;
         public CheckpointSectionKind Kind => CheckpointSectionKind.World;
         public int RestoreOrder => 160;
         public CheckpointSection Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec)
@@ -285,7 +285,7 @@ public partial class EnemySpawnExecutor
             r.ReadInt32(), EnemyNetworkController.State.Read(r, codec, version));
         var projectiles = new SavedProjectile[codec.ReadCount(r, 16384)];
         for (int i = 0; i < projectiles.Length; i++)
-            projectiles[i] = new SavedProjectile(codec.ReadText(r), EnemyDamageProjectile.State.Read(r));
+            projectiles[i] = new SavedProjectile(codec.ReadText(r), EnemyDamageProjectile.State.Read(r, version >= 5));
         EnemyTargetRule[] targetRules = null;
         if (version >= 3)
         {

@@ -2,6 +2,15 @@
 
 상태: 보스 프리팹에 페이즈 패턴·포효 소환·빨간 원 범위 공격·소환수 보호·탈진 피해 배율을 연결했다. 컴파일과 제작 참조 검사는 실제 Host/Client 플레이 검증과 구분한다.
 
+## 고블린 메이지 중간보스
+
+`Assets/Prefabs/Enemies/Runtime/Boss/GoblinMageMidboss.prefab`과 전용 Definition을 제작했다. `PlayerOrTurret` 규칙을 사용하는 독립 분대로, 기본 목표는 터렛이며 유효한 플레이어를 감지하면 전환한다. Enemy Test의 개별 몬스터 목록에서 `GoblinMageMidboss`를 선택해 생성한다. 66% 이벤트 배정과 일반 편성 조정은 별도 작업이다.
+
+- 네 방향 시전 클립은 원래 메이지 자세와 지팡이 충전 이펙트를 사용한다. 방향은 시전 시작에 고정하며 일반 속도에서 약 0.56초 뒤 발사한다. 완료 이벤트까지 이동을 멈춘다.
+- 기존 구슬을 가운데와 좌우 22도에 한 발씩 생성한다. 가운데는 피해 12와 기존 플레이어 감속(이동 속도 20% 감소, 2초), 양옆은 각각 피해 6이다. 터렛에는 피해가 들어간다.
+- 초기 밸런싱은 체력 420, 사거리 3.5, 시전 시작 기준 쿨다운 3.5초다. 다른 공격처럼 타깃이 없거나 사거리 밖에서는 시전을 시작하지 않는다.
+- 투사체 생성과 피해는 기존 권위 경로에서 처리한다. 시전 중 저장은 기존 원거리 발사 상태를 사용하고, 비행 중인 양옆 탄의 감속 제외 상태는 `world/enemies` v5에 기록한다. v1~v4의 투사체는 기존 효과로 복원한다.
+
 ## 프리팹
 
 `Assets/Prefabs/Enemies/Base/MovingEnemy.prefab` → `Assets/Prefabs/Enemies/Base/BossEnemy.prefab` → `Assets/Prefabs/Enemies/Runtime/Boss/Stage1Boss.prefab` 순서로 상속한다.

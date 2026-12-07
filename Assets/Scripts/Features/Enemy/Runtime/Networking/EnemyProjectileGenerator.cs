@@ -15,12 +15,12 @@ public sealed class EnemyProjectileGenerator : NetworkBehaviour
         EnemyDamageProjectile prefab,
         Vector3 position,
         Vector2 direction,
-        int damage, Component owner = null)
+        int damage, Component owner = null, bool suppressesSecondaryEffects = false)
     {
         EnemyDamageProjectile projectile = CreateProjectile(prefab, position, owner);
         if (projectile == null) return false;
 
-        projectile.Initialize(damage, direction);
+        projectile.Initialize(damage, direction, suppressesSecondaryEffects);
         SpawnNetworkProjectile(projectile);
 
         return true;
