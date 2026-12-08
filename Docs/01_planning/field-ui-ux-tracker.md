@@ -2,7 +2,7 @@
 
 12월 3일 Field UI 인계 v1.0과 후속 결정을 실제 Unity 구현에 연결한 기록이다. 다음 변경에서도 화면, 조작, 데이터 원본과 테스트를 함께 기록한다.
 
-12월 8일 확정한 외형과 표시 규칙은 [전 씬 UI 디자인 기준](../94_art/ui-asset-style-guide.md)에 둔다. 적용할 함수·에셋과 검수 순서는 [UI 구현 배치](field-ui-implementation-plan.md)에 있다. 이 문서의 다음 표는 당시 Unity 반영 상태와 검증 기록이다.
+12월 8일 확정한 외형과 표시 규칙은 [전 씬 UI 디자인 기준](../94_art/ui-asset-style-guide.md)에 둔다. 적용할 함수·에셋과 검수 순서는 [UI 구현 배치](field-ui-implementation-plan.md)에 있다. 이 문서의 다음 표는 적용 이력이다. main 기준 최종 변경과 실제 플레이 화면은 [PR #783 검토 기록](../03_team/00_reviews/pr-783-field-ui.md)에서 확인한다.
 
 ## 장비 HUD와 전술지도 후속 반영
 
@@ -53,7 +53,7 @@
 | 5, 7 | 타이머 아래는 지역 상태 기호와 짧은 문구를 표시한다. 플레이어 체력은 헬멧과 굵은 체력 바, CU는 본체 기호와 HP·전력 바로 빠르게 구분한다. | `TacticalPresentationRules`, `FieldVitalsReadout` |
 | 6, 11, 12 | 미니맵 기본 크기 1.3배. 원 안에서만 줌 커서·휠·더블클릭 복귀를 적용한다. 전술지도 진입 시 플레이어와 현재 확보 영역을 중심으로 먼저 본다. Field 경계는 가까이서 나타나고 지도에서는 잠김 기호와 함께 항상 표시한다. | `LocalMinimapGraphic`, `TacticalMapGraphic`, `TacticalCommandController.Open` |
 | 13, 14 | CU와 터렛의 첫 피격을 하나의 사건으로 읽고 방향·위험·파괴 상태를 가장자리, 미니맵, 전술지도에 같은 위치로 표시한다. 터렛 상실은 한 번 알린다. | `TacticalCommandController.FieldWarnings` |
-| 15 | 실제 1080p·720p 화면을 대조하며 SPACE–Q, 125% 오른쪽 E–지도 버튼의 겹침을 해결했다. 미리보기 미니맵은 원형 마스크와 현재 게임 지형을 사용한다. | [실행 화면](../Local/Review/Sprint-20261208/FieldHUD-Sprint-GameView/) |
+| 15 | 실제 1080p·720p 화면을 대조하며 SPACE–Q, 125% 오른쪽 E–지도 버튼의 겹침을 해결했다. 미리보기 미니맵은 원형 마스크와 현재 게임 지형을 사용한다. | [최종 Unity 실행 화면](../03_team/00_reviews/pr-783-field-ui.md#실제-화면) |
 
 ### 스프린트 연결
 
@@ -63,7 +63,7 @@
 - 인접 셀은 12/5에 정한 PoC 범위로 Game Debugger에서 시작한다. 실제 Stage_1 Grid의 CU 시작 셀, 인접 후보, 적 체류, 상실과 재확보를 확인한다. 기본 점유 타이머·해금 조건과 보스 진입률은 검증된 확정 정책을 기준으로 둔다.
 - 원격 참가자 위치 및 Startup 씬 이름 변경은 별도 [#786](https://github.com/Team-HJD-21/unity-6-the-developer/pull/786)에 있다. 동료 AI의 실제 조작 구현, 일반 재화와 청사진은 기존 담당 범위를 따른다.
 
-검증본에서 제작된 Q/E·설정 프리팹과 현 `feature/core`에 직접 반영한 변경은 [통합 검증 기록](../Local/Review/Sprint-20261208/IMPLEMENTATION.md)에 파일 단위로 기록한다.
+main 기반 통합본의 Q/E·설정 프리팹과 Stage_1 실행 검사는 [PR #783 검토 기록](../03_team/00_reviews/pr-783-field-ui.md)에 있다.
 
 ## 12월 3일 전체 UX 재평가와 재설계
 

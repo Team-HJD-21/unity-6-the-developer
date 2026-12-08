@@ -45,7 +45,7 @@ Unity 6000.3.23f1의 최신 main 기반 격리 사본에서 **72개 확인**. �
 Startup부터의 검증 실행에는 #786의 우주선 씬 경로 한 줄을 검증 사본에 적용했다. 실제 Stage_1 점유 스냅샷의 유효 셀을 100%로 맞춰 컷씬과 보스룸 진입, 대시 충전, 승리 후 우주선 귀환을 재현했다. 지도와 보스 검수는 에디터에서 진행했고, 동료 핑은 로컬 Host·Client 교환 테스트를 별도로 실행했다.
 시설 경보 재검사는 자동 Encounter 생산을 끈 Stage_1에서 피격시킨 터렛이 카메라에 들어오면 표시가 사라지고 상실·파괴가 한 번만 표시되는지 검증했다.
 
-Stage_1의 기존 Missing Script 경고는 앞선 검수와 동일하다. Windows 빌드와 두 기기의 직접 플레이는 별도 확인 범위다.
+최종 소스의 Unity 배치 컴파일은 종료 코드 0, Unity `.meta` 검사는 오류 0, 검사 스크립트의 단위 테스트는 9개 통과다. Stage_1에는 기존 `SpaceshipAnimationEventAdapter` 및 `WeatherChangeEvent` Missing Script 경고가 남아 있다. Windows 빌드와 두 기기의 직접 플레이는 별도 확인 범위다.
 
 ## 실제 화면
 
