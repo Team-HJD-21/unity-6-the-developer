@@ -18,6 +18,9 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     private double _repairVisibleUntil;
     private bool _completedRestoration;
     public PlayerInstallationHealthView View => _view;
+    internal bool IsShowingRepairFor(Transform target) =>
+        target != null && _repairTarget == target && _view != null && _view.IsVisible &&
+        FieldSimulationTime.Seconds(this) < _repairVisibleUntil;
     private void Awake() { _controls = GetComponent<PlayerControlState>(); _health = GetComponent<PlayerInfo>(); }
     public void BindInputBlocker(IInputBlocker input) { _input = input; EnsureView(); }
     private void EnsureView()

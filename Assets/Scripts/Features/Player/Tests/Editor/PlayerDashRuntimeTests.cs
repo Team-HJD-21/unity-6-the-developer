@@ -1,6 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -14,11 +15,20 @@ public sealed class PlayerDashRuntimeTests
     private PlayerDash _dash;
     private PlayerMovement _movement;
     private Rigidbody2D _body;
+    private PlayerInputHandler _input;
+    private InputSettings _originalInput, _testInput;
 
     [UnitySetUp]
     public IEnumerator SetUp()
     {
+        // 물리 픽스처는 맵 밖에 배치합니다. 팀원이 열어 둔 전장의 해안 제한을 상속하지 않습니다.
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
+        _originalInput = InputSystem.settings;
+        _testInput = Object.Instantiate(_originalInput);
+        _testInput.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        _testInput.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        InputSystem.settings = _testInput;
         _keyboard = InputSystem.AddDevice<Keyboard>();
         _player = new GameObject("Dash test player");
         _player.SetActive(false);
@@ -28,19 +38,26 @@ public sealed class PlayerDashRuntimeTests
         _body.gravityScale = 0;
         _body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         _player.AddComponent<CircleCollider2D>().radius = .25f;
-        _player.AddComponent<PlayerInputHandler>();
+        _input = _player.AddComponent<PlayerInputHandler>();
         _player.AddComponent<PlayerControlState>();
         _movement = _player.AddComponent<PlayerMovement>();
         _dash = _player.AddComponent<PlayerDash>();
         _player.SetActive(true);
         SetMove(true);
-        yield return null;
+        yield return WaitFor(() => _input.MoveInput == Vector2.right, "The test must deliver right movement.");
     }
 
     private void SetMove(bool moving)
     {
+        _keyboard.MakeCurrent();
         InputSystem.QueueStateEvent(_keyboard, moving ? new KeyboardState(Key.D) : new KeyboardState());
-        InputSystem.Update();
+    }
+
+    private static IEnumerator WaitFor(System.Func<bool> condition, string description)
+    {
+        float deadline = Time.realtimeSinceStartup + 2;
+        while (!condition() && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(condition(), Is.True, description);
     }
 
     [UnityTearDown]
@@ -50,6 +67,11 @@ public sealed class PlayerDashRuntimeTests
         if (_wall != null) Object.DestroyImmediate(_wall);
         if (_player != null) Object.DestroyImmediate(_player);
         if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
+        if (_testInput != null)
+        {
+            InputSystem.settings = _originalInput;
+            Object.DestroyImmediate(_testInput);
+        }
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
 
@@ -58,10 +80,10 @@ public sealed class PlayerDashRuntimeTests
     {
         Assert.That(_dash.TryDash(), Is.True);
         Assert.That(_dash.TryDash(), Is.False);
-        yield return new WaitForFixedUpdate();
+        yield return WaitFor(() => _body.linearVelocity.x > _movement.MoveSpeed, "A physics step must apply dash velocity.");
         Assert.That(_body.linearVelocity.x, Is.GreaterThan(_movement.MoveSpeed));
         _player.GetComponent<PlayerControlState>().SetInputBlocked(true);
-        yield return null;
+        yield return WaitFor(() => !_dash.IsDashing, "An update must apply the input block.");
         Assert.That(_dash.IsDashing, Is.False);
         Assert.That(_body.linearVelocity, Is.EqualTo(Vector2.zero));
         _player.GetComponent<PlayerControlState>().SetInputBlocked(false);
@@ -73,13 +95,13 @@ public sealed class PlayerDashRuntimeTests
     public IEnumerator StationaryDashKeepsLastDirectionAndPauseClearsVelocity()
     {
         SetMove(false);
-        yield return null;
+        yield return WaitFor(() => _input.MoveInput == Vector2.zero, "The test must deliver key release.");
         Assert.That(_dash.TryDash(), Is.True);
-        yield return new WaitForFixedUpdate();
+        yield return WaitFor(() => _body.linearVelocity.x > 0, "A physics step must apply stationary dash velocity.");
         Assert.That(_body.linearVelocity.x, Is.GreaterThan(0));
         Assert.That(Mathf.Abs(_body.linearVelocity.y), Is.LessThan(.001f));
         Time.timeScale = 0;
-        yield return null;
+        yield return WaitFor(() => !_dash.IsDashing, "An update must stop the dash while paused.");
         Assert.That(_dash.IsDashing, Is.False);
         Assert.That(_body.linearVelocity, Is.EqualTo(Vector2.zero));
         Time.timeScale = 1;
@@ -98,7 +120,7 @@ public sealed class PlayerDashRuntimeTests
         collider.layerOverridePriority = 20;
         Physics2D.SyncTransforms();
         Assert.That(_dash.TryDash(), Is.True);
-        for (int i = 0; i < 30 && _dash.IsDashing; i++) yield return new WaitForFixedUpdate();
+        yield return WaitFor(() => !_dash.IsDashing, "The dash must end before crossing the obstacle.");
         Assert.That(_dash.IsDashing, Is.False);
         Assert.That(_body.position.x, Is.LessThan(collider.bounds.min.x));
         Assert.That(_dash.CooldownRemaining, Is.GreaterThan(0));
@@ -132,9 +154,10 @@ public sealed class PlayerDashRuntimeTests
             Quaternion weaponRotation = weapon.transform.rotation;
             effect.Capture(body, weapon);
             source.transform.position += Vector3.right * 2;
-            yield return null;
             var copiedBody = effect.transform.Find("Body Snapshot").GetComponent<SpriteRenderer>();
             var copiedWeapon = effect.transform.Find("Weapon Snapshot").GetComponent<SpriteRenderer>();
+            yield return WaitFor(() => Vector3.Distance(copiedBody.transform.position, bodyPosition) < .001f,
+                "LateUpdate must hold the copied pose at the captured world position.");
             Assert.That(effect.IsPlaying, Is.True);
             Assert.That(copiedBody.sprite, Is.EqualTo(body.sprite));
             Assert.That(copiedWeapon.sprite, Is.EqualTo(weapon.sprite));

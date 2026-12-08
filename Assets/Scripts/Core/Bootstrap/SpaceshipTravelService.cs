@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using TeamHJD.Game.Application;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -35,10 +36,12 @@ namespace TeamHJD.Game.Bootstrap
             if (_app.GameFlow == null) throw new InvalidOperationException("Startup에서 구성한 게임 진입 경로가 필요합니다.");
             string key = ResolveScene(fieldScene);
             var lifetime = _app.destroyCancellationToken;
-            using var input = _app.LocalInput.Acquire("SpaceshipTravel");
             IsTransitioning = true;
             try
             {
+                if (!await _app.Screens.ConfirmDepartureAsync() || lifetime.IsCancellationRequested || player == null ||
+                    _app.GameFlow.Phase != GameFlowPhase.Spaceship) return;
+                using var input = _app.LocalInput.Acquire("SpaceshipTravel");
                 await _app.FadeSpaceshipTravelAsync(async () =>
                 {
                     IsLaunchingMission = true;

@@ -21,6 +21,51 @@ namespace TeamHJD.Game.Tests.EditMode
             public MatchTimeSnapshot Snapshot => new MatchTimeSnapshot(new MatchId("field-time"), Epoch, 0,
                 Anchor ?? Now, Anchor ?? Now, Rate, Paused, true);
         }
+
+        private sealed class Timestamp : ITimestampSource
+        {
+            public double Now;
+            public bool TryReadSeconds(out double seconds) { seconds = Now; return true; }
+        }
+
+        [Test]
+        public void MapRateLimitAppliesOnlyWhenEligibleAndReleasesWithoutChangingPauseOrSlowerRates()
+        {
+            var config = new MatchConfig(new MatchId("map-rate"), MatchMode.Story, new StageId("stage-1"),
+                new DefinitionId("normal"), "v1", 1, new[] { new PlayerLoadoutSnapshot(new PlayerId("host"), null) });
+            using var session = new MatchSessionFactory().Create(config,
+                new MatchState(config.MatchId, MatchPhase.Preparing), new StoryModeRules());
+            session.Start();
+            var source = new Timestamp();
+            using var time = new MatchTimeService(session, source, () => true);
+            bool solo = true;
+            using var map = time.AcquireRateLimit(.5, () => solo);
+
+            time.Pump(1);
+            source.Now = 2;
+            time.Pump(1);
+            Assert.That(time.FieldClock.ElapsedSeconds, Is.EqualTo(1));
+            Assert.That(time.Clock.Snapshot.Rate, Is.EqualTo(.5));
+
+            using (time.AcquirePause("QA pause"))
+            {
+                solo = false;
+                source.Now = 5;
+                time.Pump(1);
+                Assert.That(time.Clock.Snapshot.Rate, Is.EqualTo(1));
+                Assert.That(time.FieldClock.ElapsedSeconds, Is.EqualTo(1));
+                Assert.That(time.FieldClock.Snapshot.IsPaused, Is.True);
+            }
+
+            solo = true;
+            time.Pump(.25);
+            Assert.That(time.FieldClock.Snapshot.Rate, Is.EqualTo(.25));
+            map.Dispose();
+            time.Pump(1);
+            Assert.That(time.FieldClock.Snapshot.Rate, Is.EqualTo(1));
+            Assert.That(time.FieldClock.Snapshot.IsPaused, Is.False);
+        }
+
         [Test]
         public void HoldingField_PreservesDeadlinesWhileCommonTimeAdvances()
         {

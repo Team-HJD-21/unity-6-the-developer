@@ -25,7 +25,8 @@ public sealed partial class TacticalCommandController
     private EnemyHealth[] _enemySources = System.Array.Empty<EnemyHealth>();
     private float _nextEnemyDiscovery;
     public IReadOnlyList<EnemyGroup> EnemyGroups => _groups;
-    public TurretPresentationSnapshot Selected => _byId.TryGetValue(_selected, out var row) ? row : null;
+    public TurretPresentationSnapshot Selected =>
+        _byId.TryGetValue(_selected, out var row) && CanPresentFieldPoint(Point(row)) ? row : null;
     public static Vector2 Point(TurretPresentationSnapshot row) => new((float)row.Position.X, (float)row.Position.Y);
     public bool IsSelected(EntityId id) => id == _selected || _batch.Contains(id);
     public bool WasHit(EntityId id) => _damage.TryGetValue(id, out var sample) && Time.unscaledTime - sample.HitAt < Style.HitHoldSeconds;
@@ -46,6 +47,7 @@ public sealed partial class TacticalCommandController
         _captureProgress.Clear();
         if (_player == null || Source.Turrets == null)
         {
+            ResetFieldTurretWarnings();
             _enemies.Clear();
             _groups.Clear();
             return false;
@@ -56,6 +58,7 @@ public sealed partial class TacticalCommandController
         var frame = Source.Commands?.Presentation.Snapshot;
         if (useMatchFrame && (frame == null || frame.MatchId != Source.BoundMatchId))
         {
+            ResetFieldTurretWarnings();
             _enemies.Clear();
             _groups.Clear();
             _selected = default;
@@ -90,13 +93,17 @@ public sealed partial class TacticalCommandController
             regions.GridId == controller.RegionGridId && regions.Revision >= controller.RegionRevision)))
             Regions = regions;
         _playerVitality.Sample(_player.CurrentHealth, _player.MaxHealth, now);
-        if (useMatchFrame && controller.IsControlUnitAvailable)
+        if (useMatchFrame && controller?.IsControlUnitAvailable == true)
             _cuVitality.Sample(controller.ControlUnitHealth, controller.ControlUnitMaxHealth, now);
         else if (!useMatchFrame && Source.ControlUnit != null)
             _cuVitality.Sample(Source.ControlUnit.CurrentHealth, Source.ControlUnit.MaxHealth, now);
-
+        else if (_cuVitality.Maximum > 0)
+            _cuVitality = new TacticalPresentationRules.Vitality();
         CaptureIntel();
         UpdateBounds();
+        UpdateSharedFieldSight();
+        SampleFacilityWarnings(now);
+        PruneUnobservedSelection();
         CaptureEnemies();
         RefreshIncidents();
         RefreshRegionRaster();
@@ -169,7 +176,10 @@ public sealed partial class TacticalCommandController
         foreach (var enemy in _enemySources)
         {
             if (enemy == null || !enemy.isActiveAndEnabled || enemy.gameObject.scene != gameObject.scene || enemy.CurrentHealth <= 0) continue;
-            Vector2 p = enemy.transform.position; if (!float.IsFinite(p.x) || !float.IsFinite(p.y)) continue;
+            Vector2 p = enemy.transform.position;
+            if (!float.IsFinite(p.x) || !float.IsFinite(p.y) || !CanPresentFieldPoint(p)) continue;
+            if (enemy.TryGetComponent<EnemyAssassinDamageRule>(out _) &&
+                (!enemy.TryGetComponent<EnemyDetection>(out var detection) || !detection.IsDetected) && !RevealFieldForDebug) continue;
             _enemies.Add(p); var cell = new Vector2Int(Mathf.FloorToInt(p.x / bucketSize), Mathf.FloorToInt(p.y / bucketSize));
             _buckets.TryGetValue(cell, out var b); _buckets[cell] = (b.sum + p, b.count + 1);
         }
@@ -178,7 +188,7 @@ public sealed partial class TacticalCommandController
     }
     public bool CanOperate(TurretPresentationSnapshot row)
     {
-        if (row == null || IsTransitioning || !Source.CanOperateTurrets) return false;
+        if (row == null || IsTransitioning || !Source.CanOperateTurrets || !CanPresentFieldPoint(Point(row))) return false;
         bool captured = Regions != null && Regions.TryIsCapturedAt(row.Position, out bool c) && c;
         // 점령 없이 직접 실행하는 씬에서는 지도에서도 포탑까지의 실제 거리를 사용합니다.
         bool requiresCapturedRegion = IsOpen && (Source.RequiresCommands || Regions != null);

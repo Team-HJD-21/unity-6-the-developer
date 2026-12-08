@@ -53,6 +53,7 @@ MonoBehaviour:
     y: -120
     width: 276
     height: 240
+  LocalMapCursor: {fileID: 2800000, guid: beea786feb8b4388949bdfb5da236b04, type: 3}
   GlyphEnterZoom: 2.5
   GlyphLeaveZoom: 2.2
   GlyphSize: 32

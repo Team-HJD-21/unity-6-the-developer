@@ -1,9 +1,10 @@
+using System;
 using TeamHJD.Game.Bootstrap;
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
 
-/// <summary>첫 필드 표시와 명시적 보스전 재생에 기존 수평 스캔을 사용합니다. 입력과 게임 시간은 변경하지 않습니다.</summary>
+/// <summary>첫 필드 암전, 안내, HUD 스캔을 이어서 재생합니다. 보스는 안내와 스캔을 재사용합니다.</summary>
 [DefaultExecutionOrder(900)]
 public sealed class CombatHudIntro : MonoBehaviour
 {
@@ -17,12 +18,14 @@ public sealed class CombatHudIntro : MonoBehaviour
     [Min(0)] public float MessageFadeSeconds = .22f;
     [Min(0)] public float MessageHoldSeconds = 3f;
     [Min(.1f)] public float MessageEraseSeconds = .45f;
+    [Min(0)] public float BlackHoldSeconds = .08f;
+    [Min(.01f)] public float BlackRevealSeconds = .42f;
     [Min(.1f)] public float Duration = .6f;
     public bool Completed { get; private set; }
     public float Progress { get; private set; }
     private Material _maskMaterial, _scanMaterial;
     private AppRoot _app;
-    private float _readyAt = -1, _elapsed;
+    private float _elapsed;
     private bool _started;
     private bool _battleReplay;
     private float _replayStartedAt;
@@ -31,10 +34,12 @@ public sealed class CombatHudIntro : MonoBehaviour
     private Entry _entry;
     private int _scene;
     private FieldEntryAnnouncement _announcement;
+    private IDisposable _backdropInput;
     public float AnnouncementSeconds => MessageFadeSeconds + MessageHoldSeconds + MessageEraseSeconds;
     /// <summary>Core가 이미 잠근 보스전 준비 중에도 동일한 문구·스캔 순서를 명시 재생합니다.</summary>
     public void ReplayForBattle(string message)
     {
+        ClearBackdrop();
         _battleReplay = true; _replayStartedAt = Time.unscaledTime;
         _started = true; _elapsed = 0; Completed = false;
         Group.alpha = 0; Group.blocksRaycasts = Group.interactable = false;
@@ -74,18 +79,35 @@ public sealed class CombatHudIntro : MonoBehaviour
         bool ready = field && (_battleReplay || _app == null || (_app.IsInitialized && !_app.LocalInput.IsBlocked));
         if (!field)
         {
-            _readyAt = -1; _elapsed = 0; _started = false; Group.alpha = 0; ScanGraphic.enabled = false; SetProgress(0); return;
+            ClearBackdrop();
+            _elapsed = 0; _started = false; Group.alpha = 0; ScanGraphic.enabled = false; SetProgress(0); return;
         }
         if (!_started)
         {
-            if (!ready) { _readyAt = -1; return; }
-            if (_readyAt < 0) _readyAt = Time.unscaledTime;
-            if (Time.unscaledTime - _readyAt < .1f) return;
+            if (!ready)
+            {
+                _announcement?.SetBackdropOpacity(_app?.GameFlow?.IsTransitioning == true ? 1 : 0);
+                return;
+            }
             _started = true;
             if (_entry.Start < 0) _entry.Start = Time.unscaledTime;
         }
         _elapsed = Mathf.Max(0, Time.unscaledTime - (_battleReplay ? _replayStartedAt : _entry.Start));
-        if (_announcement != null) _announcement.Render(_elapsed, MessageFadeSeconds, MessageHoldSeconds, MessageEraseSeconds);
+        if (_announcement != null)
+        {
+            if (!_battleReplay)
+            {
+                float alpha = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((_elapsed - BlackHoldSeconds) / BlackRevealSeconds));
+                if (_announcement.Backdrop != null && alpha > .001f)
+                {
+                    _announcement.SetBackdropOpacity(alpha);
+                    if (_backdropInput == null && _app != null && _app.IsInitialized)
+                        _backdropInput = _app.LocalInput.Acquire("FieldEntryBackdrop");
+                }
+                else ClearBackdrop();
+            }
+            _announcement.Render(_elapsed, MessageFadeSeconds, MessageHoldSeconds, MessageEraseSeconds);
+        }
         if (_elapsed < AnnouncementSeconds) { Group.alpha = 0; return; }
         ScanGraphic.enabled = true;
         SetProgress(Mathf.Clamp01((_elapsed - AnnouncementSeconds) / Duration));
@@ -94,6 +116,15 @@ public sealed class CombatHudIntro : MonoBehaviour
         Completed = true; _battleReplay = false; Group.alpha = 1; Group.blocksRaycasts = Group.interactable = true;
         RevealMask.enabled = MaskGraphic.enabled = ScanGraphic.enabled = false;
     }
+    private void ClearBackdrop()
+    {
+        _announcement?.SetBackdropOpacity(0);
+        _backdropInput?.Dispose();
+        _backdropInput = null;
+    }
+
+    private void OnDisable() => ClearBackdrop();
+
     private void SetProgress(float progress)
     {
         Progress = progress;
@@ -104,6 +135,7 @@ public sealed class CombatHudIntro : MonoBehaviour
     }
     private void OnDestroy()
     {
+        ClearBackdrop();
         if (_entry != null && --_entry.Users == 0) Entries.Remove(_scene);
         if (_announcement != null) Destroy(_announcement.gameObject);
         if (_maskMaterial != null) Destroy(_maskMaterial);

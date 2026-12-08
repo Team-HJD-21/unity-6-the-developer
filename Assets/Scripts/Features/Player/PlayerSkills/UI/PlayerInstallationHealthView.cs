@@ -1,4 +1,5 @@
 using TMPro;
+using TeamHJD.Game.Presentation;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,11 +12,20 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
     [SerializeField] private RectTransform _panel;
     [SerializeField] private Image _fill;
     [SerializeField] private TMP_Text _health;
+    private MissionMeter _meter;
     public bool IsConfigured => _canvas != null && _panel != null && _fill != null && _health != null;
     public bool IsVisible => IsConfigured && _panel.gameObject.activeSelf;
     public string HealthText => _health != null ? _health.text : "";
     public float HealthRatio => _fill != null ? _fill.fillAmount : 0;
-    private void Awake() => Hide();
+    private void Awake()
+    {
+        if (IsConfigured)
+        {
+            foreach (Image image in _panel.GetComponentsInChildren<Image>(true)) image.enabled = false;
+            _meter = MissionMeter.Mount(_fill.rectTransform);
+        }
+        Hide();
+    }
     public void Hide() { if (_panel != null) _panel.gameObject.SetActive(false); }
 
     public void Show(Camera camera, Vector3 anchor, float health, float maximum)
@@ -43,6 +53,8 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
         }
         _panel.anchoredPosition = point;
         _fill.fillAmount = Mathf.Clamp01(health / maximum);
+        if (_meter != null)
+            _meter.Set(_fill.fillAmount, label != null ? MissionUiArt.Power : MissionUiArt.Health, label != null ? 5 : 8);
         _health.text = label ?? $"{Mathf.CeilToInt(health - .0001f)} / {Mathf.CeilToInt(maximum)}";
         _panel.gameObject.SetActive(true);
     }

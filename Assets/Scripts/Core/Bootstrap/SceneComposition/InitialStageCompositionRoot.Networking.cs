@@ -100,7 +100,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             previous?.Dispose();
             (_timeOfDaySource as MatchDayNightCycle)?.SetReplicaClock(null);
             if (source == null) return;
-            _replicaField = new MatchFieldReplicaScope(source, fieldSource, GetFieldSimulationConsumers(), _playerActors.Actors.Values.Single());
+            _replicaField = new MatchFieldReplicaScope(source, fieldSource, GetFieldSimulationConsumers(),
+                RegionBinding.ControlUnit.gameObject, _playerActors.Actors.Values.Single());
             _timeReplica = source; _fieldTimeReplica = fieldSource;
             (_timeOfDaySource as MatchDayNightCycle)?.SetReplicaClock(source);
         }

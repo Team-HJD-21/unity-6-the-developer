@@ -48,6 +48,15 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     public float AttackArc => Mathf.Clamp(_arc, 1f, 180f);
     public float AttackRange { get { GetStrikeGeometry(_swingDirection, out _, out var range, out _); return range; } }
 
+    internal bool HasRepairCue()
+    {
+        if (!isActiveAndEnabled || _repair == null || _owner == null || _input == null) return false;
+        var direction = _input.AimDirection;
+        if (!PlayerAimUtility.IsValidDirection(direction)) return false;
+        GetStrikeGeometry(direction, out var origin, out var range, out var minimumForward);
+        return _repair.HasRepairStrikeTarget(_owner, direction, origin, range, AttackArc, minimumForward);
+    }
+
     internal bool HasSortingTarget(Vector2 aimDirection)
     {
         if (!isActiveAndEnabled || _repair == null || _owner == null) return false;

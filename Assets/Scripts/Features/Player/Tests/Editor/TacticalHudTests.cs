@@ -1,10 +1,68 @@
 using NUnit.Framework;
+using TeamHJD.Game.Domain;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
 public sealed class TacticalHudTests
 {
+    [Test]
+    public void LocalMapUsesAnImportedTransparentCursor()
+    {
+        var style = Resources.Load<TacticalHudStyle>("Core/TacticalHudStyle");
+        var cursor = style.LocalMapCursor;
+        Assert.That(cursor, Is.Not.Null);
+        Assert.That((cursor.width, cursor.height), Is.EqualTo((32, 32)));
+        var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(cursor));
+        Assert.That(importer.textureType, Is.EqualTo(TextureImporterType.Cursor));
+        Assert.That(importer.alphaIsTransparency && importer.isReadable && !importer.mipmapEnabled, Is.True);
+    }
+
+    [Test]
+    public void SharedSightSeparatesNewRunFromSameRunRecovery()
+    {
+        var bounds = new Rect(0, 0, 100, 100);
+        var memory = new FieldVisibility.Exploration();
+        using (var field = new FieldVisibility(bounds, memory))
+        {
+            field.Observe(new Vector2(16, 16), 6, null);
+            Assert.That(field.At(new Vector2(15, 15)), Is.EqualTo(FieldVisibilityState.Current));
+            Assert.That(field.At(new Vector2(90, 90)), Is.EqualTo(FieldVisibilityState.Unseen));
+        }
+        using (var retry = new FieldVisibility(bounds, memory))
+        {
+            retry.Observe(new Vector2(45, 45), 5, null);
+            Assert.That(retry.At(new Vector2(15, 15)), Is.EqualTo(FieldVisibilityState.Remembered));
+            Assert.That(retry.At(new Vector2(45, 45)), Is.EqualTo(FieldVisibilityState.Current));
+        }
+        using (var fresh = new FieldVisibility(bounds, new FieldVisibility.Exploration()))
+        {
+            fresh.Observe(new Vector2(45, 45), 5, null);
+            Assert.That(fresh.At(new Vector2(15, 15)), Is.EqualTo(FieldVisibilityState.Unseen));
+        }
+    }
+
+    [Test]
+    public void SharedSightFollowsAnExactCircleAndKeepsConfirmedDistantLandCurrent()
+    {
+        var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(50, 50), 0, 100, 100, 5, 5);
+        var region = RegionGridSnapshot.FromCapturedCells(new MatchId("circle-sight"), System.Guid.NewGuid(), 1,
+            RegionPolicyMode.Static, new RegionGridDefinition(geometry), new[] { 24 });
+        using var field = new FieldVisibility(new Rect(0, 0, 100, 100), new FieldVisibility.Exploration());
+
+        field.Observe(new Vector2(15, 15), 6, region);
+        Assert.That(field.At(new Vector2(20.9f, 15)), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.At(new Vector2(20, 20)), Is.EqualTo(FieldVisibilityState.Unseen));
+        Assert.That(field.At(new Vector2(90, 90)), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.Mask.GetPixel(90, 90).g, Is.GreaterThan(.75f));
+        Assert.That(field.Mask.GetPixel(15, 15).g, Is.Zero);
+
+        // 텍스처 다시 굽는 이동량보다 작은 이동도 현재 원에 즉시 반영합니다.
+        field.Observe(new Vector2(15.5f, 15), 6, region);
+        Assert.That(field.At(new Vector2(21.3f, 15)), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.ObserverCircle, Is.EqualTo(new Vector4(15.5f, 15, 6, 0)));
+    }
+
     [Test]
     public void AuthoredCornersRejectInvalidMarkersAndPreserveTheRectangularStage()
     {

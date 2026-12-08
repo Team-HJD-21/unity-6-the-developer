@@ -1,4 +1,5 @@
 // 현재 무기 한 장과 작은 번호 목록만 표시합니다. 교체 시 해당 카드의 짧은 회전은 유지합니다.
+using TeamHJD.Game.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -17,7 +18,6 @@ public sealed class CombatWeaponStack : MonoBehaviour
     public TMP_Text[] NumberShadows;
     public PlayerSkillHud SkillHud;
     public RectTransform PanelRect;
-    public Image PanelEdge;
     public Vector2 CardPosition = new(50, 64), NamePosition = new(175, 35);
     public CanvasGroup NameGroup;
     public RectTransform NameRect;
@@ -30,8 +30,13 @@ public sealed class CombatWeaponStack : MonoBehaviour
     private float _changeAt;
     private int _selected = -1;
     private float _nameUntil, _nameAlpha, _nameFrom, _nameTarget, _nameElapsed;
+    private Image _panelFace;
     private readonly Vector3[] _nameCorners = new Vector3[4];
     public int SelectedIndex => _selected;
+    private void Awake()
+    {
+        _panelFace = MissionUiArt.SkinEquipmentPanel(PanelRect, "Surface", "Edge");
+    }
     private void OnEnable()
     {
         if (NumberButtons == null) return;
@@ -96,7 +101,7 @@ public sealed class CombatWeaponStack : MonoBehaviour
                     hovered = i;
             }
         }
-        if (PanelEdge != null) PanelEdge.color = hovered >= 0 ? new Color(.83f, .8f, .65f, .9f) : new Color(.57f, .63f, .59f, .7f);
+        if (_panelFace != null) _panelFace.color = hovered >= 0 ? Color.white : new Color(.94f, .96f, .96f, .94f);
         float target = usable && (hovered >= 0 || Time.unscaledTime < _nameUntil) ? 1 : 0;
         if (_nameTarget != target)
         { _nameTarget = target; _nameFrom = _nameAlpha; _nameElapsed = 0; }

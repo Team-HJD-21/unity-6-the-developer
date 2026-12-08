@@ -22,6 +22,7 @@ namespace TeamHJD.Game.Application
         private IDisposable _events;
         private readonly int _ownerThread = System.Environment.CurrentManagedThreadId;
         private readonly HashSet<PauseLease> _pauses = new HashSet<PauseLease>();
+        private readonly HashSet<RateLease> _rateLimits = new HashSet<RateLease>();
         private bool _policyPaused;
         private bool _stopped, _disposed;
         public IMatchTime Clock => _clock;
@@ -66,6 +67,8 @@ namespace TeamHJD.Game.Application
             { ApplyPause(); _clock.Pump(); return; }
             if (!IsGameplayRunning) { Stop(); return; }
             ApplyPause();
+            foreach (var request in _rateLimits)
+                if (request.Applies()) rate = Math.Min(rate, request.Maximum);
             if (_clock.Snapshot.Rate != rate) _clock.SetRate(rate);
             _clock.Pump(); _scheduler.Pump(); _fieldScheduler.Pump();
         }
@@ -89,6 +92,33 @@ namespace TeamHJD.Game.Application
         {
             bool paused = _policyPaused || _pauses.Count > 0 || _stopped || _session.State.Phase == MatchPhase.Preparing;
             if (_clock.Snapshot.IsPaused != paused) _clock.SetPaused(paused);
+        }
+        /// <summary>UI가 열려 있는 동안만 유효한 배속 상한입니다. 기존 정지와 다른 배속 요청은 유지합니다.</summary>
+        public IDisposable AcquireRateLimit(double maximum, Func<bool> applies)
+        {
+            RequireAuthority();
+            if (!double.IsFinite(maximum) || maximum <= 0) throw new ArgumentOutOfRangeException(nameof(maximum));
+            if (applies == null) throw new ArgumentNullException(nameof(applies));
+            var lease = new RateLease(this, maximum, applies);
+            _rateLimits.Add(lease);
+            return lease;
+        }
+
+        private sealed class RateLease : IDisposable
+        {
+            private MatchTimeService _service;
+            public double Maximum { get; }
+            public Func<bool> Applies { get; }
+            public RateLease(MatchTimeService service, double maximum, Func<bool> applies)
+            { _service = service; Maximum = maximum; Applies = applies; }
+
+            public void Dispose()
+            {
+                if (_service == null) return;
+                _service.RequireOwnerThread();
+                _service._rateLimits.Remove(this);
+                _service = null;
+            }
         }
         private void ReleasePause(PauseLease lease)
         {
@@ -114,6 +144,7 @@ namespace TeamHJD.Game.Application
             RequireOwnerThread();
             _stopped = true;
             _pauses.Clear();
+            _rateLimits.Clear();
             var errors = new List<Exception>();
             Cleanup(_lifetime.Cancel, errors); Cleanup(_scheduler.CancelPending, errors); Cleanup(_fieldScheduler.CancelPending, errors);
             Cleanup(() => _clock.SetPaused(true), errors);

@@ -17,6 +17,8 @@ public sealed class CombatCursorView : MonoBehaviour
     private float _scopeOpenedAt;
     private bool _finishingShot;
     private Canvas _canvas;
+    private CombatHudSymbol _skillPointer;
+    private Image _repairIcon;
     private CombatPrecisionScope _scopeMask;
     private RectTransform _scopeReadout;
     private readonly Image[] _rounds = new Image[PlayerPrecisionShotSkill.ShotLimit];
@@ -29,35 +31,65 @@ public sealed class CombatCursorView : MonoBehaviour
     }
 
     public void Present(Vector2 screen, bool visible, int precisionRounds = 0, float scopeDiameter = 0f,
-        bool allowFinishingPulse = false)
+        bool allowFinishingPulse = false, CombatSkillPicker.PointerMode skillHint = CombatSkillPicker.PointerMode.None,
+        float wheelPulse = 0, Sprite repairIcon = null, bool reduceMotion = false)
     {
         float now = Time.unscaledTime;
         float scopeShotAge = now - _scopeShotAt;
         bool finishing = allowFinishingPulse && _finishingShot && scopeShotAge < ScopeRecoilSeconds;
         bool scoped = precisionRounds > 0 || finishing;
+        bool showSkill = !scoped && skillHint != CombatSkillPicker.PointerMode.None;
         if (!scoped)
         {
             _finishingShot = false;
             _scopeShotAt = float.NegativeInfinity;
         }
-        gameObject.SetActive(visible || scoped);
-        Reticle.gameObject.SetActive(visible && !scoped);
+        gameObject.SetActive(visible || scoped || showSkill);
+        Reticle.gameObject.SetActive(visible && !scoped && !showSkill);
+        if (showSkill && _skillPointer == null) BuildSkillPointer();
+        if (_skillPointer != null) _skillPointer.gameObject.SetActive(showSkill);
+        bool showRepair = visible && !scoped && !showSkill && repairIcon != null;
+        if (showRepair && _repairIcon == null)
+        {
+            _repairIcon = new GameObject("Spanner cursor cue", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            _repairIcon.rectTransform.SetParent(Reticle, false);
+            _repairIcon.rectTransform.sizeDelta = new Vector2(24, 20);
+            _repairIcon.preserveAspect = true;
+            _repairIcon.raycastTarget = false;
+        }
+        if (_repairIcon != null)
+        {
+            _repairIcon.gameObject.SetActive(showRepair);
+            _repairIcon.sprite = repairIcon;
+            _repairIcon.rectTransform.anchoredPosition = new Vector2(screen.x + 35 > Screen.width ? -20 : 20, -12);
+        }
         if (scoped && _scopeMask == null) BuildScope();
         if (_scopeMask != null)
         {
             if (scoped && !_scopeMask.gameObject.activeSelf) _scopeOpenedAt = now;
             _scopeMask.gameObject.SetActive(scoped);
         }
-        if (!visible && !scoped) { _shotAt = float.NegativeInfinity; Pulse = 0; return; }
+        if (!visible && !scoped && !showSkill) { _shotAt = float.NegativeInfinity; Pulse = 0; return; }
 
         if (_canvas == null) _canvas = GetComponent<Canvas>();
         Camera camera = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
         RectTransform root = (RectTransform)transform;
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, camera, out var local))
+        {
             Reticle.position = root.TransformPoint(local);
+            if (showSkill) _skillPointer.rectTransform.position = Reticle.position;
+        }
+        if (showSkill)
+        {
+            _skillPointer.rectTransform.localScale = new Vector3(screen.x + 34 > Screen.width ? -1 : 1, 1, 1);
+            _skillPointer.SetSkillPointer(skillHint, ShotColor, reduceMotion ? 0 : wheelPulse);
+            _shotAt = float.NegativeInfinity;
+            Pulse = 0;
+            return;
+        }
 
         Pulse = 1 - Mathf.SmoothStep(0, 1, (now - _shotAt) / PulseSeconds);
-        Reticle.localScale = Vector3.one * (1 + .22f * Pulse);
+        Reticle.localScale = Vector3.one * (1 + (reduceMotion ? 0 : .22f * Pulse));
         Art.color = Color.Lerp(IdleColor, ShotColor, Pulse);
         if (!scoped) return;
 
@@ -74,6 +106,17 @@ public sealed class CombatCursorView : MonoBehaviour
         loaded.a *= hudFade;
         for (int i = 0; i < _rounds.Length; i++)
             _rounds[i].color = i < precisionRounds ? loaded : new Color(.18f, .29f, .31f, .78f * hudFade);
+    }
+
+    private void BuildSkillPointer()
+    {
+        _skillPointer = new GameObject("Skill pointer", typeof(RectTransform), typeof(CombatHudSymbol)).GetComponent<CombatHudSymbol>();
+        _skillPointer.rectTransform.SetParent(transform, false);
+        _skillPointer.rectTransform.pivot = Vector2.up;
+        _skillPointer.rectTransform.sizeDelta = new Vector2(34, 30);
+        _skillPointer.Symbol = CombatHudSymbol.Shape.SkillPointer;
+        _skillPointer.color = IdleColor;
+        _skillPointer.raycastTarget = false;
     }
 
     private void BuildScope()

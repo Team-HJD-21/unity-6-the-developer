@@ -39,10 +39,11 @@ public sealed partial class TacticalCommandController
     };
     private void InitializeMapSettings()
     {
-        ShowAllRanges = PlayerPrefs.GetInt(RangesKey,1) != 0;
+        ShowAllRanges = PlayerPrefs.GetInt(RangesKey,0) != 0;
         ShowScenery = PlayerPrefs.GetInt(SceneryKey,1) != 0;
         View.MapSettings.onClick.AddListener(() => {
             View.SettingsDrawer.gameObject.SetActive(!View.SettingsDrawer.gameObject.activeSelf);
+            RefreshMapSettings();
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
         });
         View.Ranges.onClick.AddListener(() => SetMapVisibility(!ShowAllRanges,ShowScenery));
@@ -59,12 +60,15 @@ public sealed partial class TacticalCommandController
     }
     private void RefreshMapSettings()
     {
-        View.RangeLabel.text="사거리";
+        View.RangeLabel.text = ShowAllRanges ? "사거리   전체" : "사거리   선택만";
         View.RangeState.Set(ShowAllRanges?TacticalSymbolGraphic.Symbol.RangeAll:TacticalSymbolGraphic.Symbol.RangeSelected,ShowAllRanges?Style.Common.Accent:Style.Common.Text);
-        View.SceneryLabel.text="지형지물";
+        string scenery = UsesSharedFieldSight ? "지형 상세" : "지형지물";
+        View.SceneryLabel.text = scenery + (ShowScenery ? "   표시" : "   숨김");
         View.SceneryState.Set(ShowScenery?TacticalSymbolGraphic.Symbol.TerrainVisible:TacticalSymbolGraphic.Symbol.TerrainHidden,ShowScenery?Style.Common.Accent:Style.Common.Text);
         View.RangeLabel.color=ShowAllRanges?Style.Common.Accent:Style.Common.Text;
         View.SceneryLabel.color=ShowScenery?Style.Common.Accent:Style.Common.Text;
+        View.MapSettings.GetComponent<TeamHJD.Game.Presentation.UiButtonFeedback>().Text =
+            View.SettingsDrawer.gameObject.activeSelf ? Style.Common.Accent : Style.Common.Text;
         View.ClearGoal.gameObject.SetActive(_hasGoal);
     }
     private void ApplySceneryVisibility()
@@ -161,13 +165,16 @@ public sealed partial class TacticalCommandController
             if(View.FieldStatusLabel.text!=caption)
             {
                 View.FieldStatusLabel.text=caption;
-                View.FieldStatusIcon.rectTransform.anchoredPosition=new Vector2(-View.FieldStatusLabel.preferredWidth*.5f-22,0);
+                _fieldMaps?.LayoutRegionStatus();
             }
         }
-        float target=state==TacticalPresentationRules.FieldState.Hidden?0:1;
+        float sinceChange = Time.unscaledTime - _fieldStatusChanged;
+        // 지형 진입은 잠깐 알리고, 확보가 진행되거나 막힌 동안에는 현재 판단을 계속 보여줍니다.
+        bool traversal = state == TacticalPresentationRules.FieldState.Outside || state == TacticalPresentationRules.FieldState.Locked;
+        float target = state == TacticalPresentationRules.FieldState.Hidden || traversal && sinceChange > 2.2f ? 0 : 1;
         View.FieldStatusGroup.alpha=Mathf.MoveTowards(View.FieldStatusGroup.alpha,target,Time.unscaledDeltaTime/.14f);
-        float pulse=Mathf.Sin(Mathf.Clamp01((Time.unscaledTime-_fieldStatusChanged)/.5f)*Mathf.PI);
-        View.FieldStatusContent.localScale=Vector3.one*(1+pulse*.10f);
+        float pulse=Mathf.Sin(Mathf.Clamp01(sinceChange/.5f)*Mathf.PI);
+        View.FieldStatusContent.localScale=Vector3.one*(1+pulse*.045f);
         View.FieldStatusGroup.gameObject.SetActive(target>0 || View.FieldStatusGroup.alpha>.001f);
     }
     public void SetGoal(Vector2 position)

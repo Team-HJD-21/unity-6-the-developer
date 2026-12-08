@@ -76,6 +76,15 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     private void OnEnable()
     {
         Close();
+        if (_panelRoot != null)
+            MissionUiArt.UseSprite(_panelRoot.GetComponent<Image>(), MissionUiArt.Shell, Color.white);
+        MissionUiArt.SkinButton(_closeButton);
+        MissionUiArt.SkinButton(_previousWeaponButton);
+        MissionUiArt.SkinButton(_nextWeaponButton);
+        if (_investButtons != null)
+            foreach (var button in _investButtons) MissionUiArt.SkinButton(button);
+        if (_refundButtons != null)
+            foreach (var button in _refundButtons) MissionUiArt.SkinButton(button);
         if (_closeButton != null) _closeButton.onClick.AddListener(Close);
         if (_previousWeaponButton != null) _previousWeaponButton.onClick.AddListener(SelectPreviousWeapon);
         if (_nextWeaponButton != null) _nextWeaponButton.onClick.AddListener(SelectNextWeapon);

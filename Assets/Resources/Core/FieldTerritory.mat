@@ -25,16 +25,19 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _InnerWidth: 3.5
-    - _OuterWidth: 2.7
-    - _Falloff: 1.7
-    - _LineOpacity: 0.16
-    - _FlowIntensity: 0.12
+    - _InnerWidth: 2.4
+    - _OuterWidth: 1.7
+    - _Falloff: 1.35
+    - _LineOpacity: 0.56
+    - _FlowIntensity: 0.08
     - _FlowSpeed: 0.12
+    - _BoundaryNear: 7
+    - _BoundaryFar: 17
+    - _LockWidth: 0.21
     - _BoundaryBlend: 1
     m_Colors:
-    - _InsideColor: {r: 0.25, g: 0.7, b: 0.41, a: 0.24}
-    - _OutsideColor: {r: 0.76, g: 0.36, b: 0.35, a: 0.2}
+    - _InsideColor: {r: 0.36, g: 0.82, b: 0.55, a: 0.21}
+    - _OutsideColor: {r: 0.82, g: 0.38, b: 0.36, a: 0.15}
     - _ExpansionColor: {r: 0.4, g: 0.76, b: 0.5, a: 0.16}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

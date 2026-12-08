@@ -70,72 +70,154 @@ public static class HudV6PrefabSetup
             var slide = root.GetComponentInChildren<PlayerCombatHudSlideController>(true);
             if (slide != null) { Set(slide, "_weapons", wr); Set(slide, "_dash", compactDock); }
 
-            var picker = Get<CombatSkillPicker>(Rect("V6 Presentation", canvas, 1920, 1080, new(.5f, .5f), new(.5f, .5f)));
-            Stretch((RectTransform)picker.transform);
-            picker.Style = S; picker.CanvasRect = canvas; picker.CompactRect = compact; picker.CompactGroup = compactGroup;
-            picker.PickerRect = Rect("Selector", picker.transform, 720, 360, new(.5f, 0), new(.5f, 0));
-            picker.PickerGroup = Get<CanvasGroup>(picker.PickerRect);
-            var inner = Picture("Inner Recess", picker.PickerRect, "picker_inner_surface", 720, 360, 0, 0); Bottom(inner.rectTransform, 720, 360);
-            picker.Wedges = new CombatSkillWedge[4];
-            for (int i = 0; i < 4; i++)
-            {
-                var r = Rect("Wedge " + i, picker.PickerRect, 720, 360, new(.5f, 0), new(.5f, 0));
-                var wedge = Get<CombatSkillWedge>(r); wedge.Picker = picker; wedge.Style = S; wedge.Skill = (PlayerSkillId)(i + 1); wedge.Index = i;
-                wedge.Surface = Picture("Surface", r, $"picker_wedge_{i}_surface", 720, 360, 0, 0); Bottom(wedge.Surface.rectTransform, 720, 360); wedge.Surface.raycastTarget = true;
-                wedge.Edge = Picture("Edge", r, $"picker_wedge_{i}_edge_idle", 720, 360, 0, 0); Bottom(wedge.Edge.rectTransform, 720, 360);
-                Vector2 p = CombatHudGeometry.Radial(262, CombatHudGeometry.SkillAngle(wedge.Skill));
-                var art = Art("Art", r, 100, 90); art.transform.SetParent(r, false);
-                art.GetComponent<RectTransform>().anchorMin = art.GetComponent<RectTransform>().anchorMax = new Vector2(.5f, 0);
-                art.GetComponent<RectTransform>().anchoredPosition = p + new Vector2(0, 10); art.Show(wedge.Skill);
-                var label = Text("Name", r, PlayerSkillDescriptions.Name(wedge.Skill), 165, 30, 0, 0, 21, S.BodyFont);
-                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f, 0); label.rectTransform.anchoredPosition = p + new Vector2(0, -52);
-                picker.Wedges[i] = wedge;
-            }
-            var rail = Picture("Mounting Rail", picker.PickerRect, "picker_rail", 720, 360, 0, 0); Bottom(rail.rectTransform, 720, 360);
-            picker.QNeedle = Needle("Q Needle", picker.PickerRect); picker.ENeedle = Needle("E Needle", picker.PickerRect);
-            picker.QNeedleLabel = Text("Q Marker", picker.PickerRect, "Q", 45, 35, 0, 0, 23, S.LabelFont);
-            picker.ENeedleLabel = Text("E Marker", picker.PickerRect, "E", 45, 35, 0, 0, 23, S.LabelFont);
-            foreach (var label in new[] { picker.QNeedleLabel, picker.ENeedleLabel }) label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f, 0);
-
-            RectTransform band = Rect("Drop Band", picker.transform, 0, 0, new(.5f, .5f), new(.5f, .5f));
-            band.anchorMin = new Vector2(0, 432f / 1080); band.anchorMax = new Vector2(1, 822f / 1080); band.offsetMin = band.offsetMax = Vector2.zero;
-            picker.DropBand = band.gameObject;
-            picker.LeftGradient = Gradient(band, "Q Field", false); picker.RightGradient = Gradient(band, "E Field", true);
-            var qTarget = Text("Q Target", band, "Q", 140, 80, 0, 0, 49, S.LabelFont); qTarget.rectTransform.anchorMin = qTarget.rectTransform.anchorMax = new Vector2(.25f, .5f);
-            var eTarget = Text("E Target", band, "E", 140, 80, 0, 0, 49, S.LabelFont); eTarget.rectTransform.anchorMin = eTarget.rectTransform.anchorMax = new Vector2(.7f, .5f);
-            picker.QDropLabel = qTarget; picker.EDropLabel = eTarget;
-            picker.DropHint = Text("Drop Hint", picker.transform, "", 320, 40, 0, 0, 23, S.BodyFont);
-            picker.HoverUnderline = Picture("Hover Underline", picker.transform, "fill_white", 160, 1.4f, 0, 0); picker.HoverUnderline.color = S.Accent; picker.HoverUnderline.enabled = false;
-            picker.DiskRect = Rect("Drag Disk", picker.transform, 200, 200, new(.5f, .5f), new(.5f, .5f));
-            picker.DiskGroup = Get<CanvasGroup>(picker.DiskRect);
-            picker.DiskBase = Picture("Disk Base", picker.DiskRect, "drag_disk_base", 220, 220, 0, 0);
-            picker.DiskArt = Art("Disk Skill", picker.DiskRect, 93, 71); picker.DiskArt.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -34);
-            var badge = Rect("Destination", picker.DiskRect, 45, 45, new(.5f, .5f), new(.5f, .5f)); badge.anchoredPosition = new Vector2(86, 87); Panel(badge, "effect");
-            picker.DestinationBadge = badge.gameObject; picker.DestinationText = Text("Key", badge, "E", 40, 40, 0, 0, 24, S.LabelFont);
-            picker.CancelBadge = Picture("Cancel Preview", picker.DiskRect, "drag_cancel", 44, 44, 86, 87).gameObject;
-            picker.TooltipRect = Rect("Description", picker.transform, 368, 148, new(.5f, .5f), new(.5f, .5f)); Panel(picker.TooltipRect, "panel");
-            picker.TooltipGroup = Get<CanvasGroup>(picker.TooltipRect);
-            picker.TooltipTitle = Text("Title", picker.TooltipRect, "", 332, 32, 0, 48, 24, S.BodyFont);
-            picker.TooltipBody = Text("Body", picker.TooltipRect, "", 332, 88, 0, -18, 20, S.BodyFont);
-            picker.TooltipBody.textWrappingMode = TextWrappingModes.Normal;
-            picker.TooltipTitle.alignment = picker.TooltipBody.alignment = TextAlignmentOptions.Left;
-            picker.PickerGroup.alpha = picker.DiskGroup.alpha = picker.TooltipGroup.alpha = 0;
-            picker.PickerGroup.blocksRaycasts = picker.DiskGroup.blocksRaycasts = picker.TooltipGroup.blocksRaycasts = false;
-            band.gameObject.SetActive(false);
-            Set(hud, "_combatPicker", picker);
             ConfigureIndicators(root, hud, weapon, canvas);
             ConfigureHeader(hud, canvas);
             var scale = Get<CombatHudScaleBinding>(root.transform);
             scale.Elements = new[] {
-                Scale(wr), Scale(compactDock), Scale(picker.PickerRect), Scale(picker.DiskRect), Scale(picker.TooltipRect, minimum:.9f),
-                Scale(picker.DropHint.rectTransform), Scale(picker.QDropLabel.rectTransform), Scale(picker.EDropLabel.rectTransform), Scale(picker.HoverUnderline.rectTransform),
+                Scale(wr), Scale(compactDock),
                 Scale((RectTransform)canvas.Find("V6 Header"), minimum:.85f), Scale((RectTransform)canvas.Find("Slow Effect"), true, .85f),
                 Scale((RectTransform)canvas.Find("V6 Boss"), true), Scale(root.GetComponentInChildren<CombatPlayerIndicators>(true).AmmoRoot) };
+            var picker = ConfigureCarousel(root, hud);
+            Set(hud, "_combatPicker", picker);
             HudUiReviewSetup.ApplySkill(root, S);
             PrefabUtility.SaveAsPrefabAsset(root, path);
         }
         finally { PrefabUtility.UnloadPrefabContents(root); }
     }
+    [MenuItem("Tools/TeamHJD/The Developer/HUD v6/Update Q and E controls")]
+    public static void UpdateSkillControls()
+    {
+        S = AssetDatabase.LoadAssetAtPath<CombatHudStyle>(HudV6AssetImport.StylePath);
+        if (S == null) throw new InvalidOperationException("Combat HUD style is required.");
+        const string path = "Assets/Prefabs/UI/PlayerSkillHUD.prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var hud = root.GetComponent<PlayerSkillHud>();
+            Set(hud, "_combatPicker", ConfigureCarousel(root, hud));
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        AssetDatabase.SaveAssets();
+    }
+
+    private static CombatSkillPicker ConfigureCarousel(GameObject root, PlayerSkillHud hud)
+    {
+        var canvas = (RectTransform)root.transform;
+        var dock = (RectTransform)canvas.Find("V6 Compact Dock");
+        var slots = (RectTransform)dock.Find("V6 Compact");
+        Place(dock, 212, 170, Vector2.zero, new Vector2(.5f, 0));
+        dock.anchoredPosition = new Vector2(740, 0);
+        Place(slots, 212, 170, new Vector2(.5f, 0), new Vector2(.5f, 0));
+        slots.anchoredPosition = Vector2.zero;
+        var slotImages = new CombatHudSymbol[2];
+        for (int i = 0; i < slotImages.Length; i++)
+        {
+            var slot = Ref<PlayerSkillSlotView>(hud, i == 0 ? "_qSlot" : "_eSlot");
+            var rect = (RectTransform)slot.transform;
+            rect.localScale = Vector3.one;
+            rect.sizeDelta = new Vector2(98, 101);
+            rect.anchoredPosition = new Vector2(i == 0 ? -54 : 54, 113);
+            // 카드 안의 쿨타임과 키 레이블까지 같이 줄입니다. 호버 보간은 feedback이 소유합니다.
+            var contents = Rect("Skill Card Face", rect, 132, 137, Vector2.one * .5f, Vector2.one * .5f);
+            contents.anchoredPosition = Vector2.zero;
+            contents.localScale = Vector3.one * .74f;
+            foreach (var child in rect.Cast<Transform>().Where(t => t != contents && t.name != "Available Skill").ToArray())
+                child.SetParent(contents, false);
+
+            var arrowRect = Rect("Available Skill", rect, 17, 12, new Vector2(.5f, 1), Vector2.one * .5f);
+            arrowRect.anchoredPosition = new Vector2(0, 8);
+            slotImages[i] = Get<CombatHudSymbol>(arrowRect);
+            slotImages[i].Symbol = CombatHudSymbol.Shape.SlotArrow;
+            slotImages[i].raycastTarget = false;
+            slotImages[i].enabled = false;
+        }
+
+        var weapons = root.GetComponentInChildren<PlayerWeaponHud>(true);
+        var dash = root.GetComponentInChildren<PlayerDashHud>(true);
+        var dashRect = (RectTransform)dash.transform;
+        dashRect.SetParent(weapons.transform, false);
+        Place(dashRect, 132, 137, Vector2.zero, Vector2.one * .5f);
+        dashRect.anchoredPosition = new Vector2(551, 113);
+        var dashFace = Rect("Dash Card Face", dashRect, 132, 137, Vector2.one * .5f, Vector2.one * .5f);
+        dashFace.localScale = Vector3.one * .66f;
+        dashFace.anchoredPosition = Vector2.zero;
+        foreach (var child in dashRect.Cast<Transform>().Where(t => t != dashFace).ToArray())
+            child.SetParent(dashFace, false);
+
+        // 이 Picker는 기존 Prefab 참조를 계속 사용하고, 선택 전용 하위 계층만 교체합니다.
+        var picker = Get<CombatSkillPicker>(Rect("V6 Presentation", canvas, 0, 0, Vector2.one * .5f, Vector2.one * .5f));
+        Stretch((RectTransform)picker.transform);
+        foreach (var name in new[] { "Selector", "Drop Band", "Drop Hint", "Hover Underline", "Description", "Drag Disk" })
+        {
+            var obsolete = picker.transform.Find(name);
+            if (obsolete != null) UnityEngine.Object.DestroyImmediate(obsolete.gameObject);
+        }
+        picker.Style = S;
+        picker.CanvasRect = canvas;
+        picker.CompactRect = slots;
+        picker.CompactGroup = Get<CanvasGroup>(slots);
+        picker.EmptySlotArrows = slotImages;
+        picker.PickerRect = Rect("Skill Candidates", picker.transform, 462, 118, Vector2.one * .5f, Vector2.one * .5f);
+        picker.PickerGroup = Get<CanvasGroup>(picker.PickerRect);
+
+        picker.Cards = new CombatSkillPicker.Card[4];
+        for (int i = 0; i < picker.Cards.Length; i++)
+        {
+            var card = Rect("Candidate " + (i + 1), picker.PickerRect, 100, 100, Vector2.one * .5f, Vector2.one * .5f);
+            Panel(card, "skill");
+            AddOpaqueInterior(card);
+            var art = Art("Skill Icon", card, 65, 65);
+            var face = card.Find("V6 Surface").GetComponent<Image>();
+            face.raycastTarget = true;
+            picker.Cards[i] = new CombatSkillPicker.Card
+            {
+                Rect = card, Face = face, Edge = card.Find("V6 Panel Edge").GetComponent<Image>(), Art = art
+            };
+        }
+
+        picker.TooltipRect = Rect("Skill Details", picker.transform, 342, 104, Vector2.one * .5f, Vector2.one * .5f);
+        Panel(picker.TooltipRect, "panel");
+        AddOpaqueInterior(picker.TooltipRect);
+        picker.TooltipRect.Find("V6 Surface").GetComponent<Image>().raycastTarget = true;
+        picker.TooltipGroup = Get<CanvasGroup>(picker.TooltipRect);
+        picker.TooltipTitle = Text("Skill Name", picker.TooltipRect, "", 306, 28, 0, 27, 23, S.BodyFont);
+        picker.TooltipBody = Text("Skill Summary", picker.TooltipRect, "", 306, 60, 0, -15, 17, S.BodyFont);
+        picker.TooltipBody.textWrappingMode = TextWrappingModes.Normal;
+        var inputHint = picker.TooltipRect.Find("Skill Controls");
+        if (inputHint != null) UnityEngine.Object.DestroyImmediate(inputHint.gameObject);
+        picker.TooltipTitle.alignment = picker.TooltipBody.alignment = TextAlignmentOptions.MidlineLeft;
+        picker.PlacementHint = Text("Placement Help", picker.transform, "", 580, 38, 0, 0, 20, S.BodyFont);
+        picker.PlacementHint.rectTransform.anchorMin = picker.PlacementHint.rectTransform.anchorMax = new Vector2(.5f, 0);
+        picker.PlacementHint.rectTransform.anchoredPosition = new Vector2(0, 158);
+        picker.PlacementHint.enabled = false;
+        picker.PickerGroup.alpha = picker.TooltipGroup.alpha = 0;
+        picker.PickerGroup.blocksRaycasts = picker.TooltipGroup.blocksRaycasts = false;
+
+        var scale = root.GetComponent<CombatHudScaleBinding>();
+        if (scale != null)
+        {
+            var elements = scale.Elements.Where(x => x.Target != null && x.Target != picker.PickerRect &&
+                x.Target != picker.TooltipRect && x.Target != picker.PlacementHint.rectTransform).ToList();
+            elements.Add(Scale(picker.PickerRect));
+            elements.Add(Scale(picker.TooltipRect, minimum: .8f));
+            elements.Add(Scale(picker.PlacementHint.rectTransform));
+            scale.Elements = elements.ToArray();
+        }
+        return picker;
+    }
+
+    private static void AddOpaqueInterior(RectTransform rect)
+    {
+        var interior = Rect("Opaque Interior", rect, rect.sizeDelta.x - 2, rect.sizeDelta.y - 2, Vector2.one * .5f, Vector2.one * .5f);
+        interior.anchoredPosition = Vector2.zero;
+        interior.SetAsFirstSibling();
+        var shape = Get<CombatHudShape>(interior);
+        shape.Shape = CombatHudShape.Form.SlotSilhouette;
+        shape.color = new Color(.055f, .074f, .078f, .97f);
+        shape.raycastTarget = false;
+    }
+
     private static void SkillSlot(PlayerSkillSlotView slot, RectTransform compact, float x, string key)
     {
         var r = (RectTransform)slot.transform; r.SetParent(compact, false); HideGraphics(r);
@@ -299,21 +381,6 @@ public static class HudV6PrefabSetup
             shield.transform.SetSiblingIndex(fill.transform.GetSiblingIndex()); view.ShieldFill = shield;
         }
         return view;
-    }
-    private static Image Gradient(RectTransform parent, string name, bool right)
-    {
-        var clip = Rect(name, parent, 0, 0, new(.5f, .5f), new(.5f, .5f));
-        clip.anchorMin = new Vector2(right ? .5f : 0, 0); clip.anchorMax = new Vector2(right ? 1 : .5f, 1); clip.offsetMin = clip.offsetMax = Vector2.zero;
-        Get<RectMask2D>(clip);
-        var image = Picture("Global X Gradient", clip, "drop_global_horizontal_idle", 0, 0, 0, 0);
-        image.rectTransform.anchorMin = new Vector2(right ? -1 : 0, 0); image.rectTransform.anchorMax = new Vector2(right ? 1 : 2, 1);
-        image.rectTransform.offsetMin = image.rectTransform.offsetMax = Vector2.zero; image.raycastTarget = true;
-        return image;
-    }
-    private static RectTransform Needle(string name, RectTransform parent)
-    {
-        var image = Picture(name, parent, "equipped_needle_long", 24, 176, 0, 0);
-        var r = image.rectTransform; r.anchorMin = r.anchorMax = new Vector2(.5f, 0); r.pivot = new Vector2(.5f, 5f / 176); return r;
     }
     private static CombatHudArt Art(string name, Transform parent, float w, float h)
     {

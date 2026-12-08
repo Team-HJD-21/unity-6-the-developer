@@ -121,7 +121,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 using var pause = _matchTime.AcquirePause("BossVictory");
                 using var input = app.LocalInput.Acquire("BossVictory");
-                await _bossPresentation.PlayVictoryAsync("보스를 처치하는데에 성공했습니다", 5, cancellation);
+                await _bossPresentation.PlayVictoryAsync("보스 처치", 5, cancellation);
                 BossBattlePhase = StageBossBattlePhase.Returning;
                 // 귀환은 Match를 종료하므로 그 Match의 취소 토큰으로 귀환 자체를 취소하지 않습니다.
                 await app.FadeSceneTravelAsync(async () =>

@@ -45,13 +45,18 @@ public sealed class CombatHudHeader : MonoBehaviour
         OccupancyLabel.gameObject.SetActive(visible);
         if(OccupancyTitle!=null)OccupancyTitle.SetActive(visible);
         if(OccupancyDivider!=null)OccupancyDivider.SetActive(visible);
+        ClockLabel.gameObject.SetActive(!_battleMode);
         ClockLabel.rectTransform.anchoredPosition = new Vector2(visible ? -88 : 0,-28);
         OccupancyLabel.rectTransform.sizeDelta=new Vector2(132,40);
         OccupancyLabel.rectTransform.anchoredPosition=new Vector2(174,-28);
         OccupancyLabel.enableAutoSizing=true;OccupancyLabel.fontSizeMin=20;OccupancyLabel.fontSizeMax=24;
         OccupancyLabel.textWrappingMode=TextWrappingModes.NoWrap;
         ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,visible?520:300);
-        if(HeaderBackplate!=null)HeaderBackplate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,visible?520:300);
+        if(HeaderBackplate!=null)
+        {
+            HeaderBackplate.gameObject.SetActive(!_battleMode);
+            HeaderBackplate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,visible?520:300);
+        }
     }
     private void OnEnable()
     {

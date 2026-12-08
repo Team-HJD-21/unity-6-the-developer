@@ -103,7 +103,7 @@
 - [`03_team/`](03_team/) — 담당 영역, 협업 절차, 이슈 분류
 - [`04_development/`](04_development/) — 개발·런타임 검증 지침
 - [`05_tooling/`](05_tooling/) — Unity·CLI 설치와 디버깅 도구
-- `94_art/` — 아트 검토 자료 · [승인된 공통 UI 규칙 / HUD v6](94_art/common-ui-rules.md) · [한글 픽셀 폰트](94_art/korean-pixel-fonts.md) · [Credits 컷신 제작·편집 지점](94_art/credits-cinematic.md)
+- `94_art/` — [전 씬 UI 디자인 기준](94_art/ui-asset-style-guide.md) · [현행 공통 UI 규칙 / HUD v6](94_art/common-ui-rules.md) · [한글 픽셀 폰트](94_art/korean-pixel-fonts.md) · [Credits 컷신 제작·편집 지점](94_art/credits-cinematic.md)
 - [`95_licenses/`](95_licenses/), `96_images/`, `97_screenshots/`, `98_videos/` — 라이선스와 참고 자료
 - [`99_archive/`](99_archive/) — 현행 기준에 반영한 회의 요약, 종료된 스프린트, 레거시 기록
   - [계획·구현 보관 안내](99_archive/planning-links/) — 보관 원문과 현행 기준으로 연결
@@ -178,6 +178,7 @@ Issue를 작성할 때는 [ISSUE_LABEL_GUIDE.md](03_team/ISSUE_LABEL_GUIDE.md)�
 | --- | --- |
 | 게임 방향·범위·확정 제품 규칙 | [Product Plan](00_product/PROJECT_PLAN.md) |
 | 현재 목표·미정·검증할 항목 | [현재 실행 계획](01_planning/current-execution-plan.md) |
+| UI 디자인과 Unity 적용 상태 | [전 씬 UI 디자인 기준](94_art/ui-asset-style-guide.md) · [승인 화면](94_art/ui-panel-and-cursor-design.md#저장소의-승인-화면) · [구현 배치](01_planning/field-ui-implementation-plan.md) · [Field UI 구현 이력](01_planning/field-ui-ux-tracker.md) |
 | 장기 Milestone·기술 Gate | [Milestone](01_planning/milestones-and-core-design.md) |
 | 책임·수명과 공용 호출 | [Core API 지도](02_architecture/01_core/core-lifecycle-and-api-guide.md), [Match 책임](02_architecture/02_match/match-management-responsibilities.md), 각 영역 API |
 | Player 입력·설치 | [입력 계약](02_architecture/06_player/player-primary-input-api.md), [스킬](02_architecture/06_player/player-skill-review.md) |

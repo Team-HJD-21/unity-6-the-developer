@@ -38,3 +38,9 @@ flowchart TD
 실제 Startup→우주선→실제 SpaceshipExit 호출→Stage_1을 실행해 Hub/Stage 각각 Player1·활성 Camera1, Stage 새 actor·Mission 준비를 확인했다. 실제 필드 출입구 API 호출은 위치·Match·Scene 수를 유지했다. CU 파괴로 Defeat를 확정한 뒤 명시 허브 귀환을 실행해 Match없음/새 허브 actor1·Camera1을 확인했다.
 
 출구 필드 이름 변경 뒤 실제 우주선 Scene을 읽어 두 경로가 유지됨을 검사했다. Scene을 저장/덮어쓰지 않고 clean Stage_1 편집 상태로 복귀했다. 실제 키보드·물리 문 접촉 연출의 인수와 실제2인 왕복 검증은 별개다. 이전 [11/5 검수 기록](../../01_planning/02_implementation-records/2026/11/2026-11-05-spaceship-fade-results.md)은 당시 동작 기록이며 현행 자유 출입 정책으로 읽지 않는다.
+
+## 시작 우주선에서 출격 확인
+
+`Startup.unity`의 허브는 `Assets/Scenes/Spaceship/Spaceship.unity`다. 허브 출구의 `SpaceshipExit.ExitAsync`가 Core `SpaceshipTravelService.ExitAsync`를 호출하면 `ScreenManager.ConfirmDepartureAsync`가 출격 화면을 먼저 연다. 기본 포커스는 취소다. 취소나 Esc, 화면 컨텍스트 교체는 요청을 닫는다. 출격을 누르면 화면 입력 잠금을 해제한 뒤 기존 암전 안에서 `Stage_1`을 연다. 출격 대기 중 같은 출구에서 들어온 중복 호출은 무시한다.
+
+솔로 필드에서 Pause 화면을 띄우면 Match 시계를 정지하고 설정 화면을 여는 동안에도 유지한다. 화면을 닫으면 해당 Pause lease를 해제한다. 공용 필드 시계에 연결한 CU와 터렛, 전투 타이머가 함께 멈춘다. 협동 메뉴에서는 공용 플레이가 계속된다는 상태를 표시한다.

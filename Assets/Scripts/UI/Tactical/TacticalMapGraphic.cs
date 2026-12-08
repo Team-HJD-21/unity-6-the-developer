@@ -25,6 +25,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     private RegionGridSnapshot _boundarySnapshot;
     private IReadOnlyList<RegionBoundarySegment> _boundary = Array.Empty<RegionBoundarySegment>();
     private IReadOnlyList<RegionBoundarySegment> _unlockBoundary = Array.Empty<RegionBoundarySegment>();
+    private readonly List<Vector2> _lockSymbols = new();
     public override Texture mainTexture =>
         Field && _hoverRangeSprite != null ? _hoverRangeSprite.texture : base.mainTexture;
 
@@ -33,9 +34,11 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         if (!Overview && !Field && Owner != null) Owner.RenderVisuals();
         if (Field)
         {
+            Owner?.RenderFacilityWarnings();
             RefreshHoverRangeSprite();
             UpdateHoverRanges();
             SetVerticesDirty();
+            Owner?.RenderSharedFieldSight();
         }
     }
 
@@ -106,14 +109,13 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         {
             if (owner.IsOpen) return;
             DrawHoverRanges();
+            DrawFacilityWarnings();
             var hover = owner.Hovered;
             if (hover != null && View.ToggleMap.gameObject.activeSelf) Brackets(Project(TacticalCommandController.Point(hover)), 20, owner.Style.Common.Accent);
             return;
         }
         var regions = owner.Regions;
 
-        DrawCaptureProgress();
-        if(!Overview) DrawRanges();
         if (regions != null)
         {
             if (_boundarySnapshot == null || _boundarySnapshot.MatchId != regions.MatchId ||
@@ -124,65 +126,255 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                 _unlockBoundary = RegionBoundaryGeometry.BuildUnlockBoundary(regions);
                 _boundarySnapshot = regions;
             }
-            Color unlockColor = owner.Style.Territory;
-            unlockColor.a *= .65f;
-            foreach (var edge in _unlockBoundary)
-                Line(Project(edge.Start), Project(edge.End), Overview ? .65f : .8f, unlockColor);
-            // Field와 전체도 모두 동일한 확정 셀 외곽 좌표를 그대로 투영합니다.
-            foreach (var edge in _boundary)
-                Line(Project(edge.Start), Project(edge.End), Overview ? .8f : 1.1f, owner.Style.Territory);
-        }
-        foreach (var row in owner.Turrets)
-        {
-            Vector2 p = Project(TacticalCommandController.Point(row)); if (!rectTransform.rect.Overlaps(new Rect(p - Vector2.one * 25, Vector2.one * 50))) continue;
-            p+=owner.HitOffset(row.EntityId)*(Overview?.38f:PixelScale);
-            var status=owner.StateOf(row);
-            Color state = owner.StateColor(status);
-            float glyphScale=Overview?1:1/Mathf.Min(1,Mathf.Max(.1f,View.Canvas.rootCanvas.scaleFactor));
-            if (!Overview && owner.HasTurretGlyph(row.EntityId))
-            {
-                DrawStatus(p + Vector2.down * (24*glyphScale),status,state,glyphScale);
-            }
-            else if(Overview) DrawStatus(p,status,state,.52f);
-            else DrawStatus(p+Vector2.down*24*glyphScale,status,state,glyphScale);
-            if (owner.IsSelected(row.EntityId)) Brackets(p, Overview ? 7 : owner.HasTurretGlyph(row.EntityId)?19*glyphScale:18, owner.Style.Common.Accent);
-            else if(!Overview && owner.Hovered?.EntityId==row.EntityId)Brackets(p,owner.HasTurretGlyph(row.EntityId)?19*glyphScale:18,owner.Style.Common.Text);
-            if (!Overview && (row.CurrentHealth<row.MaxHealth || owner.IsSelected(row.EntityId) || owner.WasHit(row.EntityId)))
-            {
-                Vector2 hp=p+Vector2.down*(38*glyphScale);
-                Health(hp,42*glyphScale,4*glyphScale,row.CurrentHealth/(float)Mathf.Max(1,row.MaxHealth),owner.HealthTrail(row));
-            }
-            float impact=owner.HitImpact(row.EntityId);
-            if(impact>0){var flash=owner.Style.Enemy;flash.a=impact;Brackets(p,Overview?10:24*glyphScale,flash);}
 
+            DrawTerritoryEdges();
         }
+
+        if (!Overview) DrawRanges();
+        DrawCaptureProgress();
+        DrawEnemies();
+        DrawTurrets();
+
         if (Overview)
         {
-            foreach (var p in owner.Enemies) Quad(Project(p) - Vector2.one * 1.5f, Project(p) + Vector2.one * 1.5f, owner.Style.Enemy);
-            var player = Project(owner.PlayerPosition); Circle(player, 5, 1.5f, owner.Style.Common.Text, 12);
+            Vector2 player = Project(owner.PlayerPosition);
+            Disc(player, 8, MarkerShadow);
+            Circle(player, 6.5f, 1.5f, new Color32(141, 231, 232, 255), 18);
+            Diamond(player, 3, MissionUiArt.Paper);
             if (owner.TryControlPosition(out var cu)) Brackets(Project(cu), 5, owner.Style.Common.Power);
             Rect camera = owner.CurrentCameraRect;
-            Vector2 a = Project(camera.min), b = Project(camera.max);
-            Frame(a, b, 1.5f, owner.Style.Common.Text);
-            if (owner.HasGoal) Brackets(Project(owner.GoalPosition), 5, owner.Style.Common.Accent);
+            Frame(Project(camera.min), Project(camera.max), 1.5f, owner.Style.Common.Text);
         }
         else
         {
-            if(owner.ShowEnemyGlyphs)
-                foreach(var enemy in owner.Enemies)
-                {var p=Project(enemy);if(rectTransform.rect.Contains(p))Disc(p,3*PixelScale,owner.Style.Enemy);}
-            if(owner.HasGoal) Brackets(Project(owner.GoalPosition),12*PixelScale,owner.Style.Common.Accent);
-            var player=owner.PlayerVitality;var playerPoint=Project(owner.PlayerPosition)+player.Offset(Time.unscaledTime)*PixelScale;
-            if(player.Maximum>0)Health(playerPoint+Vector2.down*20*PixelScale,36*PixelScale,4*PixelScale,player.Fraction,player.Trail(Time.unscaledTime));
-            if(owner.TryControlPosition(out var cu))
+            DrawVitalityMarkers();
+            DrawEnemyBadges();
+        }
+        DrawFacilityWarnings();
+
+        if (owner.HasGoal)
+            Brackets(Project(owner.GoalPosition), Overview ? 5 : 12 * PixelScale, owner.Style.Common.Accent);
+        if (owner.TeamPings != null && owner.TeamPings.TryLatest(false, out var ping, out float remaining))
+        {
+            var color = TacticalCommandController.TeamPingColor;
+            color.a = Mathf.Clamp01(remaining);
+            Vector2 point = Project(ping);
+            float scale = Overview ? .54f : PixelScale;
+            float ripple = Mathf.Repeat(Time.unscaledTime * 1.4f, 1);
+            Diamond(point, 7 * scale, MarkerShadow);
+            Diamond(point, 4 * scale, color);
+            color.a *= 1 - ripple * .7f;
+            Circle(point, Mathf.Lerp(10, 23, ripple) * scale, 1.5f * scale, color, 24);
+        }
+    }
+
+    private static readonly Color MarkerShadow = new(.027f, .039f, .044f, .95f);
+    private float PixelScale => 1 / Mathf.Min(1, Mathf.Max(.1f, View.Canvas.rootCanvas.scaleFactor));
+
+    private void DrawFacilityWarnings()
+    {
+        if (!Owner.CanRenderFacilityWarnings) return;
+
+        float now = Time.unscaledTime;
+        float scale = Overview ? .52f : PixelScale;
+        foreach (var warning in Owner.ActiveFacilityWarnings)
+        {
+            if (warning.Until <= now) continue;
+            Vector2 center = Project(warning.LastPosition);
+            if (!rectTransform.rect.Contains(center)) continue;
+            float pulse = warning.Pulse(now);
+            float radius = (warning.IsControlUnit ? 27 : 21) * scale + (1 - pulse) * 4f * scale;
+            Color accent = Color.Lerp(warning.ColorFor(Owner.Style), Owner.Style.Common.Text, pulse * .35f);
+            Brackets(center, radius + 1.5f * scale, MarkerShadow);
+            Brackets(center, radius, accent);
+            DrawWarningSymbol(center + Vector2.up * (radius + 7f * scale), scale, accent, warning.Symbol);
+        }
+    }
+
+    private void DrawWarningSymbol(Vector2 point, float scale, Color color, TacticalSymbolGraphic.Symbol symbol)
+    {
+        Disc(point, 8.5f * scale, MarkerShadow);
+        foreach (var stroke in TacticalSymbolGraphic.WarningStrokes(symbol))
+        {
+            Vector2 start = point + new Vector2(stroke.x, stroke.y) * (.56f * scale);
+            Vector2 end = point + new Vector2(stroke.z, stroke.w) * (.56f * scale);
+            Line(start, end, 1.6f * scale, color);
+        }
+    }
+
+    private void DrawTerritoryEdges()
+    {
+        Color capture = Color.Lerp(Owner.Style.Territory, Owner.Style.Active, .65f);
+        capture.a = .95f;
+        Color available = Owner.Style.Common.Power;
+        available.a = .83f;
+        float scale = Overview ? .7f : PixelScale;
+        // 확정 점유는 Field와 동일한 월드 외곽선입니다. 해금 경계만 점선으로 구별합니다.
+        foreach (var edge in _boundary)
+        {
+            Vector2 start = Project(edge.Start);
+            Vector2 end = Project(edge.End);
+            if (!IntersectsView(start, end, 4 * scale)) continue;
+            Line(start, end, 4 * scale, MarkerShadow);
+            Line(start, end, 2 * scale, capture);
+        }
+        _lockSymbols.Clear();
+        foreach (var edge in _unlockBoundary)
+        {
+            Vector2 start = Project(edge.Start);
+            Vector2 end = Project(edge.End);
+            if (!IntersectsView(start, end, 3 * scale)) continue;
+            float length = Vector2.Distance(start, end);
+            if (length < .01f) continue;
+
+            int dashCount = Mathf.Clamp(Mathf.RoundToInt(length / (13 * scale)), 1, 48);
+            for (int i = 0; i < dashCount; i++)
             {
-                var vitality=owner.ControlVitality;var p=Project(cu)+vitality.Offset(Time.unscaledTime)*PixelScale;
-                if(vitality.Maximum>0)Health(p+Vector2.down*20*PixelScale,48*PixelScale,5*PixelScale,vitality.Fraction,vitality.Trail(Time.unscaledTime));
-                if(vitality.Impact(Time.unscaledTime)>0)Brackets(p,24*PixelScale,owner.Style.Enemy);
+                float from = (i + .14f) / dashCount;
+                float to = (i + .81f) / dashCount;
+                Vector2 a = Vector2.Lerp(start, end, from);
+                Vector2 b = Vector2.Lerp(start, end, to);
+                Line(a, b, 3 * scale, MarkerShadow);
+                Line(a, b, 1.35f * scale, available);
+            }
+            if (!Overview) DrawBoundaryLock((start + end) * .5f, scale, available);
+        }
+    }
+
+    private void DrawBoundaryLock(Vector2 center, float scale, Color color)
+    {
+        if (!rectTransform.rect.Contains(center)) return;
+        float spacing = 69 * scale;
+        foreach (Vector2 placed in _lockSymbols)
+            if ((placed - center).sqrMagnitude < spacing * spacing) return;
+        _lockSymbols.Add(center);
+
+        Disc(center, 10 * scale, MarkerShadow);
+        Vector2 At(float x, float y) => center + new Vector2(x, y) * scale;
+        Frame(At(-4.5f, -5), At(4.5f, 1), 1.3f * scale, color);
+        Line(At(-2.7f, 1), At(-2.7f, 5), 1.3f * scale, color);
+        Line(At(-2.7f, 5), At(2.7f, 5), 1.3f * scale, color);
+        Line(At(2.7f, 5), At(2.7f, 1), 1.3f * scale, color);
+        Line(At(0, -1), At(0, -3), 1.3f * scale, color);
+    }
+
+    private bool IntersectsView(Vector2 a, Vector2 b, float margin)
+    {
+        var bounds = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - margin, Mathf.Min(a.y, b.y) - margin,
+            Mathf.Max(a.x, b.x) + margin, Mathf.Max(a.y, b.y) + margin);
+        return rectTransform.rect.Overlaps(bounds);
+    }
+
+    private void DrawEnemies()
+    {
+        if (!Overview && !Owner.UsesSharedFieldSight && !Owner.ShowEnemyGlyphs) return;
+        float radius = Overview ? 1.25f : 3.2f * PixelScale;
+        Color tone = Color.Lerp(Owner.Style.Enemy, Owner.Style.Common.Text, .24f);
+        foreach (var enemy in Owner.Enemies)
+        {
+            if (!Owner.CanPresentFieldPoint(enemy)) continue;
+            Vector2 point = Project(enemy);
+            if (!rectTransform.rect.Contains(point)) continue;
+            Diamond(point, radius * 1.55f, MarkerShadow);
+            Diamond(point, radius, tone);
+        }
+    }
+
+    private void DrawTurrets()
+    {
+        foreach (var row in Owner.Turrets)
+        {
+            Vector2 world = TacticalCommandController.Point(row);
+            if (!Owner.CanPresentFieldPoint(world)) continue;
+
+            Vector2 point = Project(world);
+            if (!rectTransform.rect.Overlaps(new Rect(point - Vector2.one * 25, Vector2.one * 50))) continue;
+            float scale = Overview ? .52f : PixelScale;
+            point += Owner.HitOffset(row.EntityId) * (Overview ? .38f : scale);
+            var state = Owner.StateOf(row);
+            Color tone = Owner.StateColor(state);
+            bool hasGlyph = !Overview && Owner.HasTurretGlyph(row.EntityId);
+            if (hasGlyph && Owner.UsesSharedFieldSight)
+            {
+                float radius = (Owner.Style.GlyphSize * .5f + 1) * scale;
+                Disc(point, radius, MarkerShadow);
+                tone.a = .65f;
+                Circle(point, radius, 1.25f * scale, tone, 12);
+                tone = Owner.StateColor(state);
+            }
+            bool statusAtCenter = Overview || Owner.UsesSharedFieldSight && !hasGlyph;
+            DrawStatus(statusAtCenter ? point : point + Vector2.down * (24 * scale), state, tone, scale);
+            bool selected = Owner.IsSelected(row.EntityId);
+            bool hovered = !Overview && Owner.Hovered?.EntityId == row.EntityId;
+            if (selected || hovered)
+                Brackets(point, Overview ? 7 : 19 * scale,
+                    selected ? Owner.Style.Common.Accent : Owner.Style.Common.Text);
+
+            if (!Overview && (row.CurrentHealth < row.MaxHealth || selected || Owner.WasHit(row.EntityId)))
+            {
+                float barOffset = statusAtCenter ? 17 : 38;
+                Health(point + Vector2.down * (barOffset * scale), 42 * scale, 4 * scale,
+                    row.CurrentHealth / (float)Mathf.Max(1, row.MaxHealth), Owner.HealthTrail(row));
             }
         }
     }
-    private float PixelScale => 1/Mathf.Min(1,Mathf.Max(.1f,View.Canvas.rootCanvas.scaleFactor));
+
+    private void DrawVitalityMarkers()
+    {
+        float now = Time.unscaledTime;
+        float scale = PixelScale;
+        var player = Owner.PlayerVitality;
+        Vector2 playerPoint = Project(Owner.PlayerPosition) + player.Offset(now) * scale;
+        if (player.Maximum > 0 && player.Fraction < .999f)
+            Health(playerPoint + Vector2.down * (26 * scale), 38 * scale, 4 * scale, player.Fraction, player.Trail(now));
+
+        if (!Owner.TryControlPosition(out var cu)) return;
+        var vitality = Owner.ControlVitality;
+        Vector2 anchor = Project(cu);
+        Vector2 position = anchor + vitality.Offset(now) * scale;
+        if (Owner.UsesSharedFieldSight && View.ControlMarker.gameObject.activeSelf)
+        {
+            Vector2 elevated = position + Vector2.up * (29 * scale);
+            Line(anchor, elevated, 2 * scale, MarkerShadow);
+            Diamond(anchor, 3.5f * scale, Owner.Style.Common.Power);
+            Disc(elevated, 19 * scale, MarkerShadow);
+            Circle(elevated, 18 * scale, 1.5f * scale, Owner.Style.Common.Power, 16);
+        }
+        if (vitality.Maximum > 0 && vitality.Fraction < .999f)
+            Health(position + Vector2.down * (16 * scale), 44 * scale, 4 * scale, vitality.Fraction, vitality.Trail(now));
+    }
+
+    private void DrawEnemyBadges()
+    {
+        float scale = PixelScale;
+        Vector2 half = TacticalCommandController.EnemyBadgeSize * (.5f * scale);
+        for (int i = 0; i < View.EnemyLabels.Length; i++)
+        {
+            var label = View.EnemyLabels[i];
+            if (!label.gameObject.activeSelf) continue;
+            Vector2 center = rectTransform.InverseTransformPoint(label.rectTransform.position);
+            center -= Vector2.right * (TacticalCommandController.EnemyBadgeCountOffset * scale);
+            Vector2 min = center - half;
+            Vector2 max = center + half;
+            Quad(min, max, new Color(.14f, .09f, .08f, .97f));
+            Line(min, new Vector2(min.x, max.y), 2 * scale, Owner.Style.Enemy);
+            if (Owner.Style.EnemyGlyph == null)
+                Diamond(center + Vector2.left * (19 * scale), 3.2f * scale, Owner.Style.Enemy);
+        }
+    }
+
+    private void Diamond(Vector2 center, float radius, Color tone)
+    {
+        if (_mesh.currentVertCount > 59990) return;
+        int first = _mesh.currentVertCount;
+        _mesh.AddVert(center + Vector2.left * radius, tone, Vector2.zero);
+        _mesh.AddVert(center + Vector2.up * radius, tone, Vector2.zero);
+        _mesh.AddVert(center + Vector2.right * radius, tone, Vector2.zero);
+        _mesh.AddVert(center + Vector2.down * radius, tone, Vector2.zero);
+        _mesh.AddTriangle(first, first + 1, first + 2);
+        _mesh.AddTriangle(first, first + 2, first + 3);
+    }
+
     private void Health(Vector2 p,float width,float height,float fraction,float trail)
     {
         var half=new Vector2(width*.5f,height*.5f);
@@ -197,6 +389,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     {
         foreach(var capture in Owner.CaptureMarkers)
         {
+            if (!Owner.CanPresentFieldPoint(capture.Position)) continue;
             Vector2 p=Project(capture.Position);float radius=Overview?7:18*PixelScale,w=Overview?2:3*PixelScale;
             Circle(p,radius,w+2*PixelScale,new Color(.025f,.04f,.035f,.94f),32);
             Arc(p,radius,w,Owner.Style.Common.Power,-90,-90+360*capture.Progress,40);
@@ -212,6 +405,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     {
         foreach(var row in Owner.Turrets)
         {
+            if (!Owner.CanPresentFieldPoint(TacticalCommandController.Point(row))) continue;
             bool selected=Owner.IsSelected(row.EntityId);
             if(!(selected || Owner.ShowAllRanges && row.IsActivated && !row.IsDestroyed))continue;
             var p=Project(TacticalCommandController.Point(row));
@@ -228,6 +422,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         foreach (var range in _hoverRanges)
         {
             Vector2 position = TacticalCommandController.Point(range.Turret);
+            if (!Owner.CanPresentFieldPoint(position)) continue;
             Vector2 center = Project(position);
             Vector2 edge = Project(position + Vector2.right * (float)range.Turret.Range);
             float radius = Vector2.Distance(center, edge) * Mathf.SmoothStep(0f, 1f, range.Progress);
@@ -299,8 +494,13 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     { Line(a, new Vector2(a.x, b.y), w, c); Line(new Vector2(a.x, b.y), b, w, c); Line(b, new Vector2(b.x, a.y), w, c); Line(new Vector2(b.x, a.y), a, w, c); }
     private void Brackets(Vector2 p, float r, Color c)
     {
-        foreach (var sign in new[] { new Vector2(-1, -1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(1, 1) })
-        { Vector2 a = p + sign * r; Line(a, a - new Vector2(sign.x * r * .4f, 0), 1.6f, c); Line(a, a - new Vector2(0, sign.y * r * .4f), 1.6f, c); }
+        for (int y = -1; y <= 1; y += 2)
+        for (int x = -1; x <= 1; x += 2)
+        {
+            Vector2 corner = p + new Vector2(x, y) * r;
+            Line(corner, corner - Vector2.right * (x * r * .4f), 1.6f, c);
+            Line(corner, corner - Vector2.up * (y * r * .4f), 1.6f, c);
+        }
     }
     private void Circle(Vector2 p, float radius, float width, Color c, int steps)
     {

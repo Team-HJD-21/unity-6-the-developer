@@ -4,16 +4,27 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Presentation.Scene;
+using UnityEngine;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
     internal sealed class FieldSimulationSceneScope : IDisposable
     {
         private readonly List<IDisposable> _bindings = new();
+        private readonly IMatchTime _time;
+        private readonly FieldSimulationActor _controlUnit;
         private bool _disposed;
-        public FieldSimulationSceneScope(IEnumerable<IFieldSimulationConsumer> features, IMatchTime time, CancellationToken gameplay)
+        public FieldSimulationSceneScope(IEnumerable<IFieldSimulationConsumer> features, GameObject controlUnit,
+            IMatchTime time, CancellationToken gameplay)
         {
-            try { foreach (var feature in features) _bindings.Add(feature.BindFieldSimulation(time, gameplay)); }
+            _time = time;
+            try
+            {
+                // CU는 FieldTurretBase 등록 목록에 없으므로 Scene이 확보한 실제 체력 오브젝트에 직접 연결합니다.
+                _controlUnit = FieldSimulationActor.Attach(controlUnit, time, gameplay);
+                foreach (var feature in features) _bindings.Add(feature.BindFieldSimulation(time, gameplay));
+            }
             catch (Exception error)
             { try { Dispose(); } catch (Exception cleanup) { throw new AggregateException(error, cleanup); } throw; }
         }
@@ -24,6 +35,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             for (int i = _bindings.Count - 1; i >= 0; i--)
                 try { _bindings[i].Dispose(); } catch (Exception error) { errors.Add(error); }
             _bindings.Clear();
+            try { if (_controlUnit != null) _controlUnit.Unbind(_time); } catch (Exception error) { errors.Add(error); }
             if (errors.Count > 0) throw new AggregateException("Field simulation bindings were released with errors.", errors);
         }
     }

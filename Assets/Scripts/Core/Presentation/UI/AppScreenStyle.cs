@@ -22,6 +22,7 @@ namespace TeamHJD.Game.Presentation
         public AppPanelView MenuPrefab, ResultPrefab, RecoveryPrefab;
         public AppSettingsView SettingsPrefab;
         public AppLoadingView LoadingPrefab;
+        public Sprite ControlUnitIllustration;
         public bool HasAuthoredViews => CanvasPrefab != null && CanvasPrefab.IsConfigured && MenuPrefab != null &&
             MenuPrefab.IsConfigured && ResultPrefab != null && ResultPrefab.IsConfigured && RecoveryPrefab != null &&
             RecoveryPrefab.IsConfigured && SettingsPrefab != null && LoadingPrefab != null;

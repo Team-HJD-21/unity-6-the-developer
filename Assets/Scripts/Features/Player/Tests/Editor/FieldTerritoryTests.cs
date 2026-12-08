@@ -114,6 +114,11 @@ public sealed class FieldTerritoryTests
         Assert.That(material.HasProperty("_ExpansionField"), Is.True);
         Assert.That(material.HasProperty("_BoundaryBlend"), Is.True);
         Assert.That(material.HasProperty("_ExpansionColor"), Is.True);
+        Assert.That(material.HasProperty("_BoundaryViewer"), Is.True);
+        Assert.That(material.HasProperty("_ShowLock"), Is.True);
+        Assert.That(material.GetFloat("_BoundaryNear"), Is.GreaterThan(0));
+        Assert.That(material.GetFloat("_BoundaryFar"), Is.GreaterThan(material.GetFloat("_BoundaryNear")));
+        Assert.That(material.GetFloat("_LockWidth"), Is.LessThan(material.GetFloat("_InnerWidth")));
         var inside = material.GetColor("_InsideColor");
         var outside = material.GetColor("_OutsideColor");
         Assert.That(inside.g, Is.GreaterThan(inside.r));

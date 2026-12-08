@@ -161,7 +161,8 @@ public sealed partial class TacticalCommandController
     {
         if (!IsOpen || !Source.IsAtControlUnit) return;
         foreach (var id in _batch.ToArray())
-            if (_byId.TryGetValue(id, out var row) && row.IsActivated != activate && !Pending(row) && StageTurretInteractionRules.CanToggle(row))
+            if (_byId.TryGetValue(id, out var row) && CanOperate(row) && row.IsActivated != activate &&
+                !Pending(row) && StageTurretInteractionRules.CanToggle(row))
                 Submit(row, TurretCommandKind.SetActivation, activate);
     }
 }

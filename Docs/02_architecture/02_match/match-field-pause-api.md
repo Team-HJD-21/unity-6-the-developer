@@ -52,6 +52,7 @@ sequenceDiagram
 
 - **Enemy**: Encounter consumer가 실제 `EnemySpawnExecutor`에 시계를 전달한다. 기존 적과 이후 생성 적 모두 바인딩한다. 서버 행동/공격과 분대 타깃 갱신을 정지한다. Player 장치가 AI를 임시 제어하는 `PlayerFieldEnemyAdapter`도 같은 필드 정지를 따른다.
 - **FieldTurret**: `FieldTurretController`가 전력 회복·자동 활성화의 진행을 멈춘다. 등록/해제 이벤트를 통해 추가·교체 터렛을 같은 시계에 연결한다. 냉각과 자동 활성화 기한은 Match 게임 초를 사용한다. 과열·활성 상태 자체를 정지 이유로 변경하지 않는다.
+- **CU**: `FieldSimulationSceneScope`가 `RegionSceneBinding.ControlUnit`에 Field 시계를 연결한다. 이 객체의 `ControlUnitHealth.ApplyDamage`와 `ControlUnitDamageFx`가 동일한 시간 원본을 읽는다. Match가 끝나거나 읽기 시계가 해제되면 Scene scope가 이 연결도 정리한다.
 - **투사체**: 캐논·미사일·Player 탄환과 보조 포탑 탄환은 생성 때 같은 시계를 받는다. 이동·충돌 실행·수명·폭발 지연이 필드 정지를 따른다. Match 완료 취소 시 임시 생성물을 정리해 폐기된 시계를 계속 읽지 않는다.
 - **Player 필드 효과**: 폭탄 도화선·폭발, 배리어·비콘·임시 터렛의 진행과 관련 쿨다운을 정지한다. 이미 존재하는 필드 효과는 참가자 개인 위치보다 공유 필드 시계를 따른다. 내부 Player의 필드 공격은 차단하지만 이동·HUD·스킬 선택 UI를 전역 비활성화하지 않는다.
 - **Weather**: 기존에 이관한 scheduler가 동결된 시계를 사용하므로 날씨 예약도 멈춘다. 복귀 시 정지 구간을 밀린 날씨 사건으로 실행하지 않는다.
