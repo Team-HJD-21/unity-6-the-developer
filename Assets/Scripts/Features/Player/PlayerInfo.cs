@@ -10,7 +10,7 @@ using TeamHJD.Game.Domain;
 using UnityEngine;
 using UnityEngine.Events;
 
-public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatchBinding, IPlayerNetworkMatchBinding
+public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamageReceiver, IPlayerMatchBinding, IPlayerNetworkMatchBinding
 {
     public int curHp;
     public int maxHp = 400;
@@ -19,6 +19,8 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
     public UnityEvent<int,int> onHpChange = new UnityEvent<int, int>();
     /// <summary>실제로 적용된 피해량만 알립니다. 초기 바인딩·회복·체크포인트 복원은 피격 연출을 만들지 않습니다.</summary>
     public event Action<int> Damaged;
+    /// <summary>몬스터가 실제 체력을 깎았을 때 그 공격자를 알립니다.</summary>
+    internal event Action<EnemyHealth> DamagedByEnemy;
     private bool _isDead;
     private const double RecoveryInterval = 0.02;
     private bool _recovering;
@@ -80,7 +82,11 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
     }
 
     /// <summary>서버 전투가 터렛과 동일한 피해 계약으로 호출합니다. Client 원본 변경은 거부합니다.</summary>
-    public bool ApplyDamage(int damage)
+    public bool ApplyDamage(int damage) => ApplyDamageFrom(damage, null);
+
+    bool IEnemyDamageReceiver.ApplyEnemyDamage(int damage, EnemyHealth attacker) => ApplyDamageFrom(damage, attacker);
+
+    private bool ApplyDamageFrom(int damage, EnemyHealth attacker)
     {
         AdvanceHitProtection();
         if (!CanWriteHealth || _isDead || damage <= 0 || !FieldSimulationTime.CanReceiveDamage(this)) return false;
@@ -100,6 +106,9 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
         if (applied > 0 && Damaged != null)
             foreach (Action<int> observer in Damaged.GetInvocationList())
                 try { observer(applied); } catch (Exception error) { Debug.LogException(error); }
+        if (applied > 0 && attacker != null && DamagedByEnemy != null)
+            foreach (Action<EnemyHealth> observer in DamagedByEnemy.GetInvocationList())
+                try { observer(attacker); } catch (Exception error) { Debug.LogException(error); }
         if (curHp <= 0) Die();
         return true;
     }

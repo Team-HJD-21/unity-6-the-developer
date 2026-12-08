@@ -45,6 +45,10 @@ PlayerAttackGesture는 새 누름으로만 연사를 시작한다. UI 진입·�
 - 무기 숫자키·휠·HUD 버튼과 씬·프리팹 배치는 유지한다. 새 UI 오브젝트를 런타임에 만들지 않는다.
 - 몬스터 내부 코드와 터렛 Core/API는 변경하지 않는다.
 
+## Ally Player 입력 테스트
+
+AI의 입력 전달, 행동 우선순위, 테스트 씬 실행 방법과 검증 결과는 [Ally Player](ally-player.md)에서 관리한다.
+
 ## 검증
 
 PlayerAttackGestureTests의 새 클릭·버튼 해제·차단된 클릭의 드래그/메뉴 닫기·공격 중 차단·비활성화 후 입력 유지 시나리오 3건을 동일 소스의 .NET 실행으로 통과했다. 런타임·Editor 코드는 컴파일했다.

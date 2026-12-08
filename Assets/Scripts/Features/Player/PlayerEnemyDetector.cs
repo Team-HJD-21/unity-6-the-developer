@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using Unity.Netcode;
 using UnityEngine;
@@ -12,6 +13,7 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
     [SerializeField] private LayerMask _enemyLayers = 1 << 23; // EnemyHurtbox
     private PlayerInfo _health;
     private PlayerMatchPresence _presence;
+    private FieldSimulationActor _fieldActor;
     private int _detectorId;
     private readonly List<Collider2D> _hits = new(16);
     private readonly HashSet<EnemyDetection> _registered = new();
@@ -20,6 +22,9 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
     // Core는 Player prefab의 Awake 이후에 Match presence를 추가할 수 있습니다.
     private PlayerMatchPresence Presence => _presence != null ? _presence :
         _presence = _owner != null ? _owner.GetComponent<PlayerMatchPresence>() : null;
+    // 아군 AI에는 생성 후 FieldSimulationActor를 붙여 같은 Match의 필드 시계를 연결합니다.
+    private FieldSimulationActor FieldActor => _fieldActor != null ? _fieldActor :
+        _fieldActor = _owner != null ? _owner.GetComponentInParent<FieldSimulationActor>() : null;
 
     private void Awake()
     {
@@ -53,7 +58,7 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
             if (presence != null && (presence.GameplayCancellation.IsCancellationRequested ||
                 (presence.TimeSource != null && (!presence.CanReport ||
                     presence.Location != TeamHJD.Game.Domain.MatchPlayerLocation.Field)))) return false;
-            return true;
+            return presence?.TimeSource != null || FieldActor?.GameplayCancellation.IsCancellationRequested != true;
         }
     }
 
@@ -70,10 +75,11 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
         _hits.Clear();
         _range.Overlap(filter, _hits);
         _current.Clear();
+        var playerTime = Presence?.TimeSource ?? FieldActor?.TimeSource;
         foreach (var hit in _hits)
         {
             var target = hit != null ? hit.GetComponentInParent<EnemyDetection>() : null;
-            if (IsEligible(target)) _current.Add(target);
+            if (IsEligible(target, playerTime)) _current.Add(target);
         }
         _stale.Clear();
         foreach (var target in _registered)
@@ -93,7 +99,7 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
         }
     }
 
-    private bool IsEligible(EnemyDetection target)
+    private bool IsEligible(EnemyDetection target, IMatchTime playerTime)
     {
         if (target == null || !target.isActiveAndEnabled || target.gameObject.scene != _owner.gameObject.scene) return false;
         var health = target.GetComponent<EnemyHealth>();
@@ -101,7 +107,6 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
         var network = target.GetComponent<EnemyNetworkDetection>();
         if (network != null && network.NetworkManager != null && network.NetworkManager.IsListening &&
             (!network.IsSpawned || !network.IsServer)) return false;
-        var playerTime = Presence != null ? Presence.TimeSource : null;
         var enemyTime = target.GetComponent<FieldSimulationActor>()?.TimeSource;
         if (playerTime == null) return enemyTime == null;
         if (enemyTime != null) return playerTime.Snapshot.MatchId.Equals(enemyTime.Snapshot.MatchId);

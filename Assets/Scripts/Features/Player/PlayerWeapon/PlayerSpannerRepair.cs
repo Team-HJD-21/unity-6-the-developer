@@ -67,11 +67,15 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         float range, float arc, float minimumForward) =>
         FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Sorting, out _).Transform;
 
+    internal Transform PreviewStrikeTarget(Transform owner, Vector2 direction, Vector2 origin,
+        float range, float arc, float minimumForward) =>
+        FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Strike, out _, preview: true).Transform;
+
     private PlayerTurretRepairTarget FindTarget(Transform owner, Vector2 direction, Vector2 origin,
-        float range, float arc, float minimumForward, TargetSearch search, out Vector3 point)
+        float range, float arc, float minimumForward, TargetSearch search, out Vector3 point, bool preview = false)
     {
         point = default;
-        if (!isActiveAndEnabled || owner == null || _repairAmount <= 0 ||
+        if (!(preview ? enabled : isActiveAndEnabled) || owner == null || _repairAmount <= 0 ||
             !PlayerAimUtility.IsValidDirection(direction) || !float.IsFinite(origin.x) || !float.IsFinite(origin.y) ||
             !float.IsFinite(range) || range <= 0 || !float.IsFinite(minimumForward) || minimumForward < 0 ||
             !FieldSimulationTime.CanAdvance(owner) ||
@@ -137,8 +141,7 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         // 정렬 대상에는 최대 체력인 포탑도 포함합니다. 실제 수리와 복구는 권한과 상태를 검사합니다.
         var field = target.Field;
         if (target.IsDestroyed)
-            return restoring && (forSorting || field.HasStateAuthority && field.IsInitialized &&
-                !field.IsLocked && !field.IsManualOperationBlocked);
+            return restoring && (forSorting || PlayerTurretRestoreProgress.CanRestore(field));
         return forSorting || target.CanRepair && (field == null || field.HasStateAuthority);
     }
 }

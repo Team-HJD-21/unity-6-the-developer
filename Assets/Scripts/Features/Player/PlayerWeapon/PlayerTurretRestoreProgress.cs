@@ -37,12 +37,14 @@ public static class PlayerTurretRestoreProgress
         return 0f;
     }
 
+    internal static bool CanRestore(FieldTurretBase turret) =>
+        turret != null && turret.IsInitialized && turret.isActiveAndEnabled && turret.HasStateAuthority &&
+        turret.IsDestroyed && !turret.IsLocked && !turret.IsManualOperationBlocked && FieldSimulationTime.CanAdvance(turret);
+
     /// <summary>복구 작업이 진행됐으면 true. 100%에서만 기존 Restore API를 호출합니다.</summary>
     public static bool TryAdvance(FieldTurretBase turret, float fractionPerSecond, float deltaTime)
     {
-        if (turret == null || !turret.IsInitialized || !turret.isActiveAndEnabled ||
-            !turret.HasStateAuthority || !turret.IsDestroyed || turret.IsLocked || turret.IsManualOperationBlocked ||
-            !FieldSimulationTime.CanAdvance(turret) ||
+        if (!CanRestore(turret) ||
             fractionPerSecond <= 0f || float.IsNaN(fractionPerSecond) || float.IsInfinity(fractionPerSecond) ||
             deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return false;
 

@@ -58,6 +58,21 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         return _repair.FindSortingTarget(_owner, direction, origin, range, AttackArc, minimumForward) != null;
     }
 
+    // AI는 후보 위치에서 실제 조준 기준점을 사용해 휘두르기가 터렛에 닿는지 확인합니다.
+    internal bool CanRepairWithNextSwing(Transform target, Vector2 aimPoint, Vector2? ownerPosition = null)
+    {
+        if (!enabled || _repair == null || _owner == null) return false;
+        Vector2 position = _owner.position;
+        Vector2 offset = ownerPosition.GetValueOrDefault(position) - position;
+        Vector2 aimOrigin = _weaponVisual != null && _weaponVisual.UsesContinuousAim &&
+            _weaponVisual.isActiveAndEnabled && _weaponVisual.IsConfigured ? _weaponVisual.ContinuousAimOrigin : position;
+        Vector2 direction = aimPoint - (aimOrigin + offset);
+        if (!PlayerAimUtility.IsValidDirection(direction)) return false;
+        direction.Normalize();
+        GetStrikeGeometry(direction, out var origin, out var range, out var minimumForward);
+        return _repair.PreviewStrikeTarget(_owner, direction, origin + offset, range, AttackArc, minimumForward) == target;
+    }
+
     public bool TryGetSwingDirection(out Vector2 direction)
     {
         direction = _swingDirection;

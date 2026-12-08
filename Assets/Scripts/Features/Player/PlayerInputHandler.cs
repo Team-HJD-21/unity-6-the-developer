@@ -41,6 +41,9 @@ public class PlayerInputHandler : MonoBehaviour
     private Camera _mainCamera;
     private PlayerSkillController _skills;
     private readonly PlayerAttackInputState _attackGesture = new();
+    private bool _allyControlled;
+    private bool _allyAttackHeld;
+    internal bool IsAllyControlled => _allyControlled;
 
     private void Awake()
     {
@@ -64,7 +67,7 @@ public class PlayerInputHandler : MonoBehaviour
     private void OnCameraOutputChanged(Camera camera)
     {
         _mainCamera = camera;
-        HasAimTarget = false;
+        if (!_allyControlled) HasAimTarget = false;
     }
 
     private bool TryProjectPointer(out Vector2 target)
@@ -84,13 +87,38 @@ public class PlayerInputHandler : MonoBehaviour
     // 정밀 조준 중에는 카메라가 이동한 프레임에도 총구와 발사가 같은 커서 투영을 사용합니다.
     internal bool TryGetPrecisionTarget(out Vector2 target)
     {
-        if (isActiveAndEnabled) return TryProjectPointer(out target);
+        if (isActiveAndEnabled && !_allyControlled) return TryProjectPointer(out target);
         target = MouseWorldPosition;
         return HasAimTarget;
     }
 
+    internal void SetAllyControl(bool enabled)
+    {
+        _allyControlled = enabled;
+        CancelAttackGesture();
+        MoveInput = Vector2.zero;
+        HasAimTarget = false;
+        WasBombPressed = WasSkillQPressed = WasRecoverPressed = WasDashPressed = WasReloadPressed = false;
+        WasWeaponSwitchPressed = false;
+        RequestedWeaponSlot = WeaponScrollStep = 0;
+    }
+
+    // 이동, 자세, 무기 조준에서 함께 읽는 캐릭터별 행동 값을 갱신합니다.
+    internal void ApplyAllyIntent(Vector2 move, Vector2 aimPoint, bool attackHeld)
+    {
+        if (!_allyControlled || !isActiveAndEnabled) return;
+        MoveInput = Vector2.ClampMagnitude(move, 1f);
+        _allyAttackHeld = attackHeld;
+        Vector2 direction = aimPoint - (Vector2)transform.position;
+        HasAimTarget = PlayerAimUtility.IsValidDirection(direction);
+        if (!HasAimTarget) return;
+        MouseWorldPosition = aimPoint;
+        AimDirection = direction.normalized;
+    }
+
     private void Update()
     {
+        if (_allyControlled) return;
         // 1. 이동 방향 (WASD 및 화살표)
         MoveInput = GameInput.Move;
 
@@ -139,6 +167,7 @@ public class PlayerInputHandler : MonoBehaviour
 
     public bool ResolvePrimaryAttack(bool canAttack)
     {
+        if (_allyControlled) return IsAttackPressed = isActiveAndEnabled && canAttack && _allyAttackHeld;
         bool blocked = !isActiveAndEnabled || !canAttack || GameInput.PrimaryPointerWasConsumed ||
             GameInput.PrimaryPointerReservedForPlacement ||
             (GameInput.PrimaryPointerIsPressed && GameInput.IsPointerOverUi());
@@ -150,6 +179,7 @@ public class PlayerInputHandler : MonoBehaviour
     public void CancelAttackGesture()
     {
         _attackGesture.Reset();
+        _allyAttackHeld = false;
         IsAttackPressed = false;
     }
 

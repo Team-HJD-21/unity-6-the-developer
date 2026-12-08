@@ -91,6 +91,25 @@ public sealed partial class PlayerBullet : MonoBehaviour
         _hitFilter.SetLayerMask(hitLayers);
     }
 
+    // 아군은 실제 탄환을 생성하기 전에 프리팹의 물리 레이어 설정을 읽습니다.
+    internal ContactFilter2D ReadFlightFilter()
+    {
+        var body = GetComponent<Rigidbody2D>();
+        int hitLayers = 0;
+        foreach (Collider2D hitbox in GetComponentsInChildren<Collider2D>(true))
+        {
+            // 프리팹에서는 계층에서 소유 Rigidbody를 찾습니다.
+            if (hitbox.GetComponentInParent<Rigidbody2D>(true) != body) continue;
+            int included = Physics2D.GetLayerCollisionMask(hitbox.gameObject.layer) |
+                hitbox.includeLayers.value | body.includeLayers.value;
+            hitLayers |= included & ~(hitbox.excludeLayers.value | body.excludeLayers.value);
+        }
+
+        var filter = new ContactFilter2D { useTriggers = true };
+        filter.SetLayerMask(hitLayers);
+        return filter;
+    }
+
     /// <summary>색상·피해량·월드 방향으로 초기화합니다. 발사자의 이동속도는 전달받지 않습니다.</summary>
     public bool Initialize(Color color, float damage, Vector2 direction)
         => Initialize(color, damage, direction, false);
