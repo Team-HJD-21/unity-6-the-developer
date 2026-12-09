@@ -99,8 +99,8 @@ public sealed class FieldMissileHeatTests
         Assert.That(_turret.CountEnemiesInAttackRange(), Is.EqualTo(3));
         Invoke(_turret, "NoTargetInRange");
         var targets = GetField<Transform[]>(_turret, "Targets");
-        Assert.That(targets, Has.No.Member(assassin.transform));
-        Assert.That(targets, Has.Member(_enemies[1]));
+        Assert.That(Array.Exists(targets, target => target == assassin.transform), Is.False);
+        Assert.That(Array.Exists(targets, target => target == _enemies[1]), Is.True);
     }
 
     [Test]
