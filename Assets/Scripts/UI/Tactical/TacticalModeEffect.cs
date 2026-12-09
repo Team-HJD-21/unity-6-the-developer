@@ -19,6 +19,7 @@ public sealed class TacticalModeEffect : MonoBehaviour
     public bool ContentIsMap { get; private set; }
     private Material _instance;
     private Canvas _canvas;
+    private Image _mapFrame;
     private float _started,_coverFrom,_revealFrom,_modeFrom;
     private int _phase;
     private Action _covered,_completed;
@@ -43,6 +44,7 @@ public sealed class TacticalModeEffect : MonoBehaviour
         _coverFrom=Cover;_revealFrom=Reveal;_modeFrom=Progress;_started=Time.unscaledTime;_phase=1;
         if(Commands!=null){Commands.alpha=0;Commands.interactable=false;Commands.blocksRaycasts=false;}
         if(Surface!=null){Surface.enabled=true;Surface.raycastTarget=true;}
+        if (_mapFrame != null) _mapFrame.enabled = false;
         if(_canvas!=null)_canvas.sortingOrder=800;
         if(open)
         {
@@ -57,6 +59,20 @@ public sealed class TacticalModeEffect : MonoBehaviour
         }
         Apply();
     }
+    public void PlaceMapFrame(RectTransform map, Transform symbols)
+    {
+        if (_instance == null || map == null || symbols == null) return;
+        var frame = new GameObject("Map hex frame", typeof(RectTransform), typeof(Image));
+        var rect = (RectTransform)frame.transform;
+        rect.SetParent(map, false);
+        rect.SetSiblingIndex(symbols.GetSiblingIndex());
+        TacticalHudView.FitViewport(rect, new Rect(0, 0, 1, 1));
+        _mapFrame = frame.GetComponent<Image>();
+        _mapFrame.material = _instance;
+        _mapFrame.color = Surface.color;
+        _mapFrame.raycastTarget = false;
+        _mapFrame.enabled = Opened && !Animating;
+    }
     public void SetRevealViewport(Rect viewport)
     {
         float x=Mathf.Clamp01(viewport.xMin),y=Mathf.Clamp01(viewport.yMin);
@@ -68,7 +84,8 @@ public sealed class TacticalModeEffect : MonoBehaviour
         ReleaseHud();
         _phase=0;_covered=_completed=null;Opened=open;ContentIsMap=open;Progress=open?1:0;Cover=0;Reveal=0;
         if(!open)_revealViewport=new Rect(0,0,1,1);
-        if(Surface!=null){Surface.enabled=open;Surface.raycastTarget=false;}
+        if(Surface!=null){Surface.enabled=open && _mapFrame == null;Surface.raycastTarget=false;}
+        if (_mapFrame != null) _mapFrame.enabled = open;
         if(Commands!=null){Commands.alpha=open?1:0;Commands.interactable=open;Commands.blocksRaycasts=open;}
         if(_canvas!=null)_canvas.sortingOrder=-900;Apply();
     }
@@ -94,7 +111,8 @@ public sealed class TacticalModeEffect : MonoBehaviour
             if(t>=1)
             {
                 _phase=0;Cover=0;Reveal=0;Progress=Opened?1:0;
-                if(Surface!=null){Surface.enabled=Opened;Surface.raycastTarget=false;}
+                if(Surface!=null){Surface.enabled=Opened && _mapFrame == null;Surface.raycastTarget=false;}
+                if (_mapFrame != null) _mapFrame.enabled = Opened;
                 if(_canvas!=null)_canvas.sortingOrder=-900;
                 if(Commands!=null){Commands.alpha=Opened?1:0;Commands.interactable=Opened;Commands.blocksRaycasts=Opened;}
                 ReleaseHud();

@@ -13,12 +13,14 @@ namespace TeamHJD.Game.Presentation
         private readonly Action _close, _released;
         private readonly float _before;
         private readonly bool _minimapBefore, _overviewBefore;
-        private readonly bool _compactBefore, _turretInfoBefore;
+        private readonly bool _compactBefore;
+        private readonly FieldTurretInfoMode _turretInfoBefore;
         private readonly TerritoryDisplay _territoryBefore;
         private readonly SkillDockPosition _skillDockBefore;
         private readonly SkillPickerInput _skillInputBefore;
         private readonly FacilityAlertPlacement _facilityAlertsBefore;
         private readonly bool _reduceMotionBefore;
+        private readonly int _lowFacilityHealthBefore, _facilityHitHoldBefore;
         private readonly FieldSettingsTabs _fieldTabs;
         private readonly GameAudioSettings _audio;
         private readonly AudioVolumeState _audioBefore;
@@ -32,12 +34,14 @@ namespace TeamHJD.Game.Presentation
             _minimapBefore = display.ShowFieldMinimap;
             _overviewBefore = display.ShowTacticalOverview;
             _compactBefore = display.CompactMinimap;
-            _turretInfoBefore = display.ShowFieldTurretInfo;
+            _turretInfoBefore = display.TurretInfo;
             _territoryBefore = display.FieldTerritory;
             _skillDockBefore = display.SkillDock;
             _skillInputBefore = display.SkillInput;
             _facilityAlertsBefore = display.FacilityAlerts;
             _reduceMotionBefore = display.ReduceHudMotion;
+            _lowFacilityHealthBefore = display.LowFacilityHealthPercent;
+            _facilityHitHoldBefore = display.FacilityHitHoldSeconds;
             _audio = audio ?? new GameAudioSettings(); _audioBefore = _audio.Values;
             _previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _view = UnityEngine.Object.Instantiate(prefab, parent, false); _view.name = "Screen:Settings";
@@ -58,7 +62,6 @@ namespace TeamHJD.Game.Presentation
         private void Preview(float percent)
         {
             _display.SetHudScale(percent / 100);
-            _fieldTabs.SelectPreview(false);
             _view.ShowHudPreview(_display);
         }
         private void PreviewAudio(float ignored)
@@ -73,12 +76,14 @@ namespace TeamHJD.Game.Presentation
             _fieldTabs.RefreshAudio();
             _display.SetMapViews(true, false);
             _display.CompactMinimap = false;
-            _display.ShowFieldTurretInfo = true;
+            _display.TurretInfo = FieldTurretInfoMode.Hover;
             _display.FieldTerritory = TerritoryDisplay.Always;
             _display.SkillDock = SkillDockPosition.Left;
             _display.SkillInput = SkillPickerInput.Scroll;
             _display.FacilityAlerts = FacilityAlertPlacement.ScreenEdge;
             _display.ReduceHudMotion = false;
+            _display.LowFacilityHealthPercent = 10;
+            _display.FacilityHitHoldSeconds = 0;
             _fieldTabs.RefreshLabels();
         }
         private void Cancel() => _close();
@@ -109,12 +114,14 @@ namespace TeamHJD.Game.Presentation
                 _display.SetHudScale(_before); _audio.Restore(_audioBefore);
                 _display.SetMapViews(_minimapBefore, _overviewBefore);
                 _display.CompactMinimap = _compactBefore;
-                _display.ShowFieldTurretInfo = _turretInfoBefore;
+                _display.TurretInfo = _turretInfoBefore;
                 _display.FieldTerritory = _territoryBefore;
                 _display.SkillDock = _skillDockBefore;
                 _display.SkillInput = _skillInputBefore;
                 _display.FacilityAlerts = _facilityAlertsBefore;
                 _display.ReduceHudMotion = _reduceMotionBefore;
+                _display.LowFacilityHealthPercent = _lowFacilityHealthBefore;
+                _display.FacilityHitHoldSeconds = _facilityHitHoldBefore;
             }
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null &&
                 EventSystem.current.currentSelectedGameObject.transform.IsChildOf(_view.transform))

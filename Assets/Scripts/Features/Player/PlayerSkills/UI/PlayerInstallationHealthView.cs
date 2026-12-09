@@ -29,18 +29,15 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
     public void Hide() { if (_panel != null) _panel.gameObject.SetActive(false); }
 
     public void Show(Camera camera, Vector3 anchor, float health, float maximum)
-        => Show(camera, anchor, health, maximum, repairing: false, label: null);
+        => Show(camera, anchor, health, maximum, repairing: false, restoration: null);
 
     public void ShowRepair(Camera camera, Vector3 anchor, float health, float maximum)
-        => Show(camera, anchor, health, maximum, repairing: true, label: null);
+        => Show(camera, anchor, health, maximum, repairing: true, restoration: null);
 
     public void ShowRestoration(Camera camera, Vector3 anchor, float progress, bool completed)
-    {
-        int percent = completed ? 100 : Mathf.Min(99, Mathf.RoundToInt(progress * 100f));
-        Show(camera, anchor, progress, 1f, repairing: true, label: $"복구 {percent}%");
-    }
+        => Show(camera, anchor, progress, 1f, repairing: true, restoration: completed ? 1f : Mathf.Min(progress, .999f));
 
-    private void Show(Camera camera, Vector3 anchor, float health, float maximum, bool repairing, string label)
+    private void Show(Camera camera, Vector3 anchor, float health, float maximum, bool repairing, float? restoration)
     {
         if (!IsConfigured || camera == null || health <= 0 || maximum <= 0) { Hide(); return; }
         Vector3 screen = camera.WorldToScreenPoint(anchor);
@@ -53,9 +50,21 @@ public sealed class PlayerInstallationHealthView : MonoBehaviour
         }
         _panel.anchoredPosition = point;
         _fill.fillAmount = Mathf.Clamp01(health / maximum);
-        if (_meter != null)
-            _meter.Set(_fill.fillAmount, label != null ? MissionUiArt.Power : MissionUiArt.Health, label != null ? 5 : 8);
-        _health.text = label ?? $"{Mathf.CeilToInt(health - .0001f)} / {Mathf.CeilToInt(maximum)}";
+        PresentMeter(_meter, _health, health, maximum, restoration);
         _panel.gameObject.SetActive(true);
+    }
+
+    /// <summary>포대 호버와 설치물 수리에서 같은 체력 눈금과 숫자를 그립니다.</summary>
+    internal static void PresentMeter(MissionMeter meter, TMP_Text text, float health, float maximum, float? restoration = null)
+    {
+        float ratio = restoration ?? (maximum > 0 ? health / maximum : 0);
+        meter?.Set(ratio, restoration.HasValue ? MissionUiArt.Power : MissionUiArt.Health, restoration.HasValue ? 5 : 8);
+        if (text == null) return;
+        if (restoration is float progress)
+        {
+            int percent = progress >= 1 ? 100 : Mathf.Min(99, Mathf.RoundToInt(progress * 100));
+            text.text = $"복구 {percent}%";
+        }
+        else text.text = $"{Mathf.CeilToInt(health - .0001f)} / {Mathf.CeilToInt(maximum)}";
     }
 }

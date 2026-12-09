@@ -15,7 +15,6 @@ internal sealed class FieldMapSurfaces : IDisposable
     private readonly Image _controlUnit;
     private readonly TacticalGoalArrow _controlDirection;
     private readonly RectTransform _navigator;
-    private readonly RectTransform _chartKey;
     private readonly TacticalSymbolGraphic _teamPingMarker;
     private readonly TacticalSymbolGraphic _fieldTeamPing;
     private readonly TacticalGoalArrow _fieldPingBearing;
@@ -40,7 +39,6 @@ internal sealed class FieldMapSurfaces : IDisposable
         _style = style;
         _navigator = (RectTransform)view.Overview.parent;
         _navigatorHeight = _navigator.sizeDelta.y;
-        _chartKey = CreateChartKey();
         PlaceNavigatorButton(view.FocusPlayer, 34);
         PlaceNavigatorButton(view.FocusCU, 84);
         PlaceNavigatorButton(view.ClearGoal, 256);
@@ -71,7 +69,7 @@ internal sealed class FieldMapSurfaces : IDisposable
         _mini = new Surface("Local minimap", (RectTransform)view.transform, material, 2);
         _mini.Rect.anchorMin = _mini.Rect.anchorMax = Vector2.one;
         _minimapInput = (LocalMinimapGraphic)_mini.Image;
-        _minimapInput.Configure(style.LocalMapRadius, style.LocalMapCursor);
+        _minimapInput.Configure(style.LocalMapRadius, style.LocalMapCursor, () => view.Owner?.Open());
 
         var scale = AddGraphic<Image>("Map scale plate", _mini.Rect, new Vector2(80, 27));
         scale.sprite = style.Common.Get("panel_surface");
@@ -137,7 +135,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             Rect field = owner.CurrentCameraRect;
             TacticalHudView.FitViewport(_field.Rect, camera.rect);
             _field.Paint(sight, _style, field, debugReveal);
-            if (mapCamera) _tactical.Paint(sight, _style, field, debugReveal, owner.ShowScenery);
+            if (mapCamera) _tactical.Paint(sight, _style, field, debugReveal, owner.ShowScenery, blur: owner.MapTerrainBlur);
         }
         _field.SetVisible(showFog);
         _tactical.SetVisible(mapCamera);
@@ -159,8 +157,6 @@ internal sealed class FieldMapSurfaces : IDisposable
             var nav = _navigator.sizeDelta;
             nav.y = showOverview || (_view.SettingsDrawer != null && _view.SettingsDrawer.gameObject.activeSelf) ? _navigatorHeight : 50;
             _navigator.sizeDelta = nav;
-            _chartKey.localScale = Vector3.one * hudScale;
-            _chartKey.gameObject.SetActive(!debugReveal);
         }
         _view.OverviewTerrain.enabled = false;
         if (showOverview)
@@ -248,8 +244,9 @@ internal sealed class FieldMapSurfaces : IDisposable
         foreach (var turret in owner.Turrets)
         {
             Vector2 at = TacticalCommandController.Point(turret);
-            if (!owner.CanPresentFieldPoint(at)) continue;
+            if (!owner.KnowsTurret(turret)) continue;
             Color tone = Color.Lerp(owner.StateColor(owner.StateOf(turret)), _style.Common.Text, .42f);
+            tone.a = owner.CanPresentFieldPoint(at) ? 1 : .6f;
             PutMarker(at, _style.GlyphFor(turret.DefinitionId.Value), tone, 18);
         }
         foreach (var enemy in owner.Enemies)
@@ -301,7 +298,7 @@ internal sealed class FieldMapSurfaces : IDisposable
         {
             foreach (var warning in owner.ActiveFacilityWarnings)
             {
-                if (warning.Until <= now) continue;
+                if (warning.VisibleUntil <= now) continue;
                 Vector2 offset = (warning.LastPosition - player) * (size * .5f / radius);
                 bool outside = offset.sqrMagnitude >= size * size * .25f;
                 Vector2 position = Vector2.ClampMagnitude(offset + (outside ? Vector2.zero : Vector2.up * 12f), size * .5f - 21f);
@@ -369,29 +366,6 @@ internal sealed class FieldMapSurfaces : IDisposable
         outline.effectColor = new Color(.03f, .04f, .045f, .95f);
     }
 
-    private RectTransform CreateChartKey()
-    {
-        var panel = AddGraphic<Image>("Survey map key", _view.CommandRoot, new Vector2(153, 86));
-        MissionUiArt.UseSprite(panel, MissionUiArt.Shell, new Color(.88f, .92f, .92f, .95f));
-        var root = panel.rectTransform;
-        root.anchorMin = root.anchorMax = root.pivot = Vector2.up;
-        root.anchoredPosition = new Vector2(28, -27);
-
-        Key("현재 시야", 19, new Color(.48f, .68f, .44f));
-        Key("탐사 기록", 43, new Color(.39f, .49f, .46f));
-        Key("미탐사", 67, Color.black);
-        return root;
-
-        void Key(string name, float y, Color color)
-        {
-            var mark = AddGraphic<Image>(name + " sample", root, new Vector2(13, 9));
-            mark.rectTransform.anchorMin = mark.rectTransform.anchorMax = Vector2.up;
-            mark.rectTransform.anchoredPosition = new Vector2(21, -y);
-            mark.color = color;
-            MapLabel(name, root, new Vector2(85, -y), new Vector2(109, 22), 18);
-        }
-    }
-
     private static void PlaceNavigatorButton(Button button, float x)
     {
         if (button == null) return;
@@ -399,19 +373,6 @@ internal sealed class FieldMapSurfaces : IDisposable
         rect.pivot = new Vector2(.5f, 1);
         rect.anchoredPosition = new Vector2(x, -7);
         rect.sizeDelta = new Vector2(44, 34);
-    }
-
-    private TMP_Text MapLabel(string text, RectTransform parent, Vector2 position, Vector2 size, float fontSize)
-    {
-        var label = AddGraphic<TextMeshProUGUI>(text, parent, size);
-        label.rectTransform.anchorMin = label.rectTransform.anchorMax = Vector2.up;
-        label.rectTransform.anchoredPosition = position;
-        label.alignment = TextAlignmentOptions.MidlineLeft;
-        label.font = _style.Common.BodyFont;
-        label.fontSize = fontSize;
-        label.color = _style.Common.Text;
-        label.text = text;
-        return label;
     }
 
     private static T AddGraphic<T>(string name, RectTransform parent, Vector2 size) where T : Graphic
@@ -454,7 +415,8 @@ internal sealed class FieldMapSurfaces : IDisposable
             SetVisible(false);
         }
 
-        public void Paint(FieldVisibility sight, TacticalHudStyle style, Rect world, bool reveal, bool terrainDetail = true, float focus = 0)
+        public void Paint(FieldVisibility sight, TacticalHudStyle style, Rect world, bool reveal, bool terrainDetail = true,
+            float focus = 0, float blur = 0)
         {
             if (_material == null) return;
             _image.texture = sight.Mask;
@@ -466,6 +428,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             _material.SetVector("_SightCircle", sight.ObserverCircle);
             _material.SetFloat("_RevealAll", reveal ? 1 : 0);
             _material.SetFloat("_TerrainDetail", terrainDetail ? 1 : 0);
+            _material.SetFloat("_TerrainBlur", blur);
             _material.SetFloat("_MapFocus", focus);
         }
 

@@ -1,4 +1,4 @@
-// 필드 출입구의 Player 접촉을 Core 진입 제한 API에 전달합니다.
+// 필드 출입구의 Player 접촉을 Core 이동 API에 전달합니다.
 // 문 연출과 접촉 추적을 담당하며 Scene을 직접 생성하거나 Player를 이동시키지 않습니다.
 
 using System;
@@ -37,7 +37,7 @@ public class SpaceshipEnter : MonoBehaviour, ISpaceshipTravelConsumer
         if (_nearPlayer.Remove(other) && _animator != null) _animator.SetBool("NearPlayer", _nearPlayer.Count > 0);
     }
 
-    /// <summary>필드 Player의 접촉을 Core에 전달합니다. 출격 중 내부 진입은 공통 Alert로 안내합니다.</summary>
+    /// <summary>필드 Player와 귀환 위치의 기준이 되는 출입구를 Core에 전달합니다.</summary>
     public async Task EnterAsync(Collider2D other)
     {
         if (isTransitioning || _travel?.IsTransitioning == true) return;
@@ -49,7 +49,7 @@ public class SpaceshipEnter : MonoBehaviour, ISpaceshipTravelConsumer
             var identity = other.GetComponentInParent<PlayerActorIdentity>();
             if (identity == null) throw new ArgumentException("Core Player actor가 아닙니다.", nameof(other));
             Transform player = identity.transform;
-            await _travel.EnterAsync(player);
+            await _travel.EnterAsync(player, _blockingCollider);
         }
         finally
         {

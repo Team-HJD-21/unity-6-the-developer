@@ -52,3 +52,16 @@ Startup부터의 검증 실행에는 #786의 우주선 씬 경로 한 줄을 검
 - [이전 보스 HUD 초안 · 720p](../../97_screenshots/pr-783-field-ui/boss-before-720p.png)
 - [최종 보스 HUD · 1080p](../../97_screenshots/pr-783-field-ui/boss-1080p.png) 및 [125% · 720p](../../97_screenshots/pr-783-field-ui/boss-720p.png)
 - [Field HUD · 1080p](../../97_screenshots/pr-783-field-ui/field-1080p.png) 및 [전술지도 · 720p](../../97_screenshots/pr-783-field-ui/map-720p.png)
+
+## 12월 10일 후속 검토
+
+| 파일 | 확인할 흐름 |
+| --- | --- |
+| [FieldVitalsFace](../../../Assets/Scripts/Core/Presentation/UI/FieldVitalsFace.cs)와 [필드 터렛 카드](../../../Assets/Scripts/UI/Tactical/TacticalCommandController.FieldTurretHud.cs) | 실제 체력·전력 변화는 같은 카드에 들어오고 마지막 수치가 서서히 사라진다. 수리 문구와 전력 팝업은 상자 없이 나타난다. |
+| [지도 명령](../../../Assets/Scripts/UI/Tactical/TacticalCommandController.Commands.cs)과 [FieldTurretBase](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretBase.cs) | 전술지도에서 권위 상태를 읽고, 시간 정지 상태에서 가동·냉각 중인 터렛의 강화를 요청한다. 전력이 모자라면 강화 뒤 정지하고 기존 전력 예약은 회수한다. |
+| [SpaceshipTravelService](../../../Assets/Scripts/Core/Bootstrap/SpaceshipTravelService.cs) | 1인 출격 도중 기존 actor와 Match를 유지하면서 우주선에 다녀온다. 들어가면 필드 시간이 멈추고 돌아오면 재개된다. |
+| [StaticRegionCapture](../../../Assets/Scripts/Core/Domain/Regions/StaticRegionCapture.cs) | 플레이어 부재 중에도 이미 확보한 방어선에 최소 한 명 몫의 적 허용량을 둔다. 미완료 확보는 기존 이탈 유예를 유지한다. |
+
+[수리 카드](../../97_screenshots/pr-783-field-ui/01-flat-repair-card-1920x1080.png) · [선택과 전력](../../97_screenshots/pr-783-field-ui/02-map-selected-power-1920x1080.png) · [지도 확대](../../97_screenshots/pr-783-field-ui/03-map-closest-detail-1920x1080.png)
+
+캡처는 12월 10일 로컬 UI 실행에서 기록했다. 이 PR에 담긴 지형은 기존 main의 Stage_1 Grid에서 다시 구웠다. Enemy 이동·CU Grid·NavMesh Bake와 인접 셀 실험은 별도 범위이며, 원격 플레이어 위치·생존 원본은 #786에서 검토한다.

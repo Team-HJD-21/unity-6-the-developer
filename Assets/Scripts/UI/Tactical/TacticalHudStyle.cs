@@ -54,11 +54,11 @@ public sealed class TacticalHudStyle : ScriptableObject
     public Color Territory = new(.72f, .75f, .67f, .55f);
     public Color Enemy = new(.84f, .38f, .31f);
     [Header("Confirmed territory feedback (presentation only)")]
-    [Min(.01f)] public float CaptureSweepSeconds = .65f;
-    [Min(0)] public float CaptureGlowSeconds = .12f;
-    [Min(.01f)] public float CaptureSettleSeconds = .28f;
+    [Min(.01f)] public float CaptureSweepSeconds = .92f;
+    [Min(0)] public float CaptureGlowSeconds = .16f;
+    [Min(.01f)] public float CaptureSettleSeconds = .4f;
     [Min(.01f)] public float CaptureLossSeconds = .16f;
     [Min(0)] public float CaptureMergeSeconds = .18f;
     [Min(0)] public float CaptureToastFreshSeconds = 1;
-    public Color CaptureGlow = new(.40f,.76f,.50f,.16f);
+    public Color CaptureGlow = new(.38f, .8f, .64f, .21f);
 }

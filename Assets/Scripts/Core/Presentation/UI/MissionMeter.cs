@@ -9,7 +9,8 @@ namespace TeamHJD.Game.Presentation
     {
         private static readonly Color Recess = new Color32(16, 28, 34, 255);
         private static readonly Color Empty = new Color32(45, 62, 68, 255);
-        private float _low, _high, _trail, _shield;
+        private float _low, _high, _trail, _shield, _projected, _gainStart, _gainAmount;
+        private bool _isPower;
         private int _cells = 8;
 
         public static MissionMeter Mount(RectTransform parent)
@@ -29,14 +30,33 @@ namespace TeamHJD.Game.Presentation
             SetRange(0, ratio, tone, cells, trail, shield);
 
         public void SetRange(float low, float high, Color tone, int cells = 8, float trail = 0f, float shield = 0f)
+            => SetMeter(low, high, tone, cells, trail, shield, false, 0);
+
+        /// <summary>현재 전력과 회수 후 예상 전력을 서로 다른 구간으로 그립니다.</summary>
+        public void SetPower(float current, float trail, float projected)
+            => SetMeter(0, current, MissionUiArt.Power, 6, trail, 0, true, projected);
+
+        public void SetGain(float start, float amount)
+        {
+            if (_gainStart == start && _gainAmount == amount) return;
+            _gainStart = start;
+            _gainAmount = amount;
+            SetVerticesDirty();
+        }
+
+        private void SetMeter(float low, float high, Color tone, int cells, float trail, float shield, bool isPower, float projected)
         {
             low = Mathf.Clamp01(float.IsFinite(low) ? low : 0);
             high = Mathf.Clamp(float.IsFinite(high) ? high : 0, low, 1);
             trail = Mathf.Max(high, Mathf.Clamp01(float.IsFinite(trail) ? trail : high));
             shield = Mathf.Max(high, Mathf.Clamp01(float.IsFinite(shield) ? shield : high));
+            projected = Mathf.Clamp(float.IsFinite(projected) ? projected : high, high, 1);
             cells = Mathf.Max(1, cells);
-            if (_low == low && _high == high && _trail == trail && _shield == shield && color == tone && _cells == cells) return;
+            if (_low == low && _high == high && _trail == trail && _shield == shield && color == tone && _cells == cells &&
+                _isPower == isPower && _projected == projected) return;
             _low = low; _high = high; _trail = trail; _shield = shield; _cells = cells;
+            _isPower = isPower;
+            _projected = projected;
             color = tone;
             SetVerticesDirty();
         }
@@ -55,9 +75,11 @@ namespace TeamHJD.Game.Presentation
             float filledEnd = Mathf.Lerp(left, right, _high);
             float trailEnd = Mathf.Lerp(left, right, _trail);
             float shieldEnd = Mathf.Lerp(left, right, _shield);
+            float returnEnd = Mathf.Lerp(left, right, _projected);
+            float gainFrom = Mathf.Lerp(left, right, _gainStart);
             Color rim = Color.Lerp(Empty, Color.white, .14f);
             Color sheen = Color.Lerp(color, Color.white, .25f);
-            Color trailTone = Color.Lerp(color, Empty, .55f);
+            Color trailTone = _isPower ? Color.Lerp(FieldVitalsFace.PowerSpent, Empty, .47f) : Color.Lerp(color, Empty, .55f);
 
             for (int i = 0; i < _cells; i++)
             {
@@ -67,9 +89,27 @@ namespace TeamHJD.Game.Presentation
                 AddQuad(mesh, x, top - 1, end, top, rim);
                 AddQuad(mesh, Mathf.Max(x, filledEnd), bottom, Mathf.Min(end, trailEnd), top, trailTone);
                 AddQuad(mesh, Mathf.Max(x, filledEnd), bottom, Mathf.Min(end, shieldEnd), top, new Color32(125, 198, 235, 255));
+                if (_isPower && returnEnd > filledEnd)
+                    AddReturnHatching(mesh, Mathf.Max(x, filledEnd), Mathf.Min(end, returnEnd), bottom, top);
                 float fillMin = Mathf.Max(x, filledStart), fillMax = Mathf.Min(end, filledEnd);
                 AddQuad(mesh, fillMin, bottom, fillMax, top, color);
                 AddQuad(mesh, fillMin, top - 1, fillMax, top, sheen);
+                if (_gainAmount > 0)
+                    AddQuad(mesh, Mathf.Max(fillMin, gainFrom), bottom, fillMax, top,
+                        Color.Lerp(color, FieldVitalsFace.PowerReturn, _gainAmount));
+            }
+            if (_isPower && returnEnd > filledEnd)
+                AddQuad(mesh, Mathf.Max(left, returnEnd - 2), bottom, returnEnd, top, FieldVitalsFace.PowerReturn);
+        }
+
+        private static void AddReturnHatching(VertexHelper mesh, float left, float right, float bottom, float top)
+        {
+            AddQuad(mesh, left, bottom, right, top, new Color32(49, 90, 84, 255));
+            float middle = (bottom + top) / 2;
+            for (float x = left; x < right; x += 8)
+            {
+                AddQuad(mesh, x, bottom, Mathf.Min(x + 3, right), middle, FieldVitalsFace.PowerReturn);
+                AddQuad(mesh, x + 3, middle, Mathf.Min(x + 6, right), top, FieldVitalsFace.PowerReturn);
             }
         }
 

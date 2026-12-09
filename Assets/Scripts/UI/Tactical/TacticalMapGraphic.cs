@@ -4,7 +4,6 @@ using TeamHJD.Game.Presentation;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Sprites;
 using UnityEngine.UI;
 
 /// <summary>전체도는 공용 좌표를 그리며 별도 Camera/AudioListener/게임 원본을 만들지 않습니다.</summary>
@@ -15,90 +14,21 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     public TacticalHudView View;
     public bool Overview, Field;
     private TacticalCommandController Owner => View != null ? View.Owner : null;
-    private const float HoverRangeSeconds = 0.8f;
-    private const double HoverRangeHoldSeconds = 2.0;
-    private readonly List<(TurretPresentationSnapshot Turret, float Progress, double? ShrinkAt)> _hoverRanges = new();
-    private Sprite _hoverRangeSprite;
-    private Vector4 _hoverRangeUv;
-    private Vector2 _solidUv;
     private VertexHelper _mesh;
     private RegionGridSnapshot _boundarySnapshot;
     private IReadOnlyList<RegionBoundarySegment> _boundary = Array.Empty<RegionBoundarySegment>();
-    private IReadOnlyList<RegionBoundarySegment> _unlockBoundary = Array.Empty<RegionBoundarySegment>();
+    private IReadOnlyList<RegionBoundarySegment> _availableBoundary = Array.Empty<RegionBoundarySegment>();
+    private IReadOnlyList<RegionBoundarySegment> _lockedBoundary = Array.Empty<RegionBoundarySegment>();
     private readonly List<Vector2> _lockSymbols = new();
-    public override Texture mainTexture =>
-        Field && _hoverRangeSprite != null ? _hoverRangeSprite.texture : base.mainTexture;
-
     private void LateUpdate()
     {
         if (!Overview && !Field && Owner != null) Owner.RenderVisuals();
         if (Field)
         {
             Owner?.RenderFacilityWarnings();
-            RefreshHoverRangeSprite();
-            UpdateHoverRanges();
             SetVerticesDirty();
             Owner?.RenderSharedFieldSight();
         }
-    }
-
-    protected override void OnDisable()
-    {
-        _hoverRanges.Clear();
-        base.OnDisable();
-    }
-
-    private void RefreshHoverRangeSprite()
-    {
-        var owner = Owner;
-        Sprite sprite = owner != null && owner.Style != null ? owner.Style.HoverRangeSprite : null;
-        if (_hoverRangeSprite == sprite) return;
-
-        _hoverRangeSprite = sprite;
-        _hoverRangeUv = sprite != null ? DataUtility.GetOuterUV(sprite) : default;
-        _solidUv = new Vector2(
-            (_hoverRangeUv.x + _hoverRangeUv.z) * .5f, (_hoverRangeUv.y + _hoverRangeUv.w) * .5f); // 원의 중앙 흰색 픽셀을 괄호에 사용합니다.
-        SetMaterialDirty();
-    }
-
-    private void UpdateHoverRanges()
-    {
-        var owner = Owner;
-        if (_hoverRangeSprite == null || owner == null || !owner.isActiveAndEnabled || owner.IsOpen ||
-            owner.IsTransitioning || HudPresentationVisibility.IsSuppressed ||
-            !View.ToggleMap.gameObject.activeInHierarchy)
-        {
-            _hoverRanges.Clear();
-            return;
-        }
-
-        var hovered = owner.Hovered;
-        double now = Time.unscaledTimeAsDouble;
-        float step = Time.unscaledDeltaTime / HoverRangeSeconds;
-        bool hasHoveredRange = false;
-        for (int i = _hoverRanges.Count - 1; i >= 0; i--)
-        {
-            var range = _hoverRanges[i];
-            bool isHovered = hovered != null && range.Turret.EntityId == hovered.EntityId;
-            if (isHovered)
-            {
-                range.Turret = hovered;
-                range.ShrinkAt = null;
-                hasHoveredRange = true;
-            }
-
-            bool show = !range.ShrinkAt.HasValue || now < range.ShrinkAt.Value;
-            range.Progress = Mathf.MoveTowards(range.Progress, show ? 1f : 0f, step);
-            if (!isHovered && !range.ShrinkAt.HasValue)
-                range.ShrinkAt = now + (1f - range.Progress) * HoverRangeSeconds + HoverRangeHoldSeconds;
-
-            if (show || range.Progress > 0f)
-                _hoverRanges[i] = range;
-            else
-                _hoverRanges.RemoveAt(i);
-        }
-        if (hovered != null && !hasHoveredRange)
-            _hoverRanges.Add((hovered, Mathf.Min(1f, step), null));
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)
@@ -108,13 +38,10 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         if (Field)
         {
             if (owner.IsOpen) return;
-            DrawHoverRanges();
             DrawFacilityWarnings();
-            var hover = owner.Hovered;
-            if (hover != null && View.ToggleMap.gameObject.activeSelf) Brackets(Project(TacticalCommandController.Point(hover)), 20, owner.Style.Common.Accent);
             return;
         }
-        var regions = owner.Regions;
+        var regions = owner.DisplayedRegions;
 
         if (regions != null)
         {
@@ -123,15 +50,16 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                 !ReferenceEquals(_boundarySnapshot.Definition, regions.Definition))
             {
                 _boundary = RegionBoundaryGeometry.Build(regions);
-                _unlockBoundary = RegionBoundaryGeometry.BuildUnlockBoundary(regions);
+                (_availableBoundary, _lockedBoundary) = RegionBoundaryGeometry.BuildAccessBoundaries(regions);
                 _boundarySnapshot = regions;
             }
 
             DrawTerritoryEdges();
+            DrawTerritoryLoss(regions);
         }
 
         if (!Overview) DrawRanges();
-        DrawCaptureProgress();
+        if (regions?.GridId == owner.Regions?.GridId) DrawCaptureProgress();
         DrawEnemies();
         DrawTurrets();
 
@@ -168,6 +96,24 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         }
     }
 
+    private void DrawTerritoryLoss(RegionGridSnapshot regions)
+    {
+        float opacity = Owner.TerritoryLossOpacity;
+        if (opacity <= 0 || Owner.RecentlyLostCells.Count == 0) return;
+        var grid = regions.Definition.Geometry;
+        var tone = Owner.Style.Enemy;
+        tone.a = opacity * .36f;
+        foreach (int cell in Owner.RecentlyLostCells)
+        {
+            float x = (float)(grid.MinimumX + cell % grid.CellsX * grid.CellWidth);
+            float y = (float)(grid.MinimumY + cell / grid.CellsX * grid.CellHeight);
+            Vector2 a = Project(new Vector2(x, y));
+            Vector2 b = Project(new Vector2(x + (float)grid.CellWidth, y + (float)grid.CellHeight));
+            if (!rectTransform.rect.Overlaps(Rect.MinMaxRect(a.x, a.y, b.x, b.y))) continue;
+            Quad(a, b, tone);
+        }
+    }
+
     private static readonly Color MarkerShadow = new(.027f, .039f, .044f, .95f);
     private float PixelScale => 1 / Mathf.Min(1, Mathf.Max(.1f, View.Canvas.rootCanvas.scaleFactor));
 
@@ -179,7 +125,8 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         float scale = Overview ? .52f : PixelScale;
         foreach (var warning in Owner.ActiveFacilityWarnings)
         {
-            if (warning.Until <= now) continue;
+            if (warning.VisibleUntil <= now) continue;
+            if (Field && !warning.TurretId.IsEmpty && warning.TurretId == Owner.FieldDetailTurret) continue;
             Vector2 center = Project(warning.LastPosition);
             if (!rectTransform.rect.Contains(center)) continue;
             float pulse = warning.Pulse(now);
@@ -204,40 +151,67 @@ public sealed class TacticalMapGraphic : MaskableGraphic
 
     private void DrawTerritoryEdges()
     {
-        Color capture = Color.Lerp(Owner.Style.Territory, Owner.Style.Active, .65f);
-        capture.a = .95f;
-        Color available = Owner.Style.Common.Power;
-        available.a = .83f;
+        var capture = new Color(.48f, .83f, .63f, .96f);
+        var available = new Color(.64f, .79f, .77f, .87f);
+        Color locked = Owner.Style.Common.Power;
+        locked.a = .84f;
         float scale = Overview ? .7f : PixelScale;
-        // 확정 점유는 Field와 동일한 월드 외곽선입니다. 해금 경계만 점선으로 구별합니다.
+
+        // 월드 변의 두 상태를 구별할 수 있도록 유도선과 잠금 표시는 각자의 셀 쪽으로 치웁니다.
+        foreach (var edge in _availableBoundary)
+        {
+            Vector2 start = Project(edge.Start);
+            Vector2 end = Project(edge.End);
+            if (!IntersectsView(start, end, 7 * scale)) continue;
+            Vector2 along = end - start;
+            float length = along.magnitude;
+            if (length < .01f) continue;
+            Vector2 inward = new Vector2(-along.y, along.x) / length;
+            Vector2 offset = inward * (2.75f * scale);
+            int groups = Mathf.Clamp(Mathf.RoundToInt(length / (25 * scale)), 1, 32);
+            for (int i = 0; i < groups; i++)
+            {
+                Vector2 a = start + along * ((i + .16f) / groups) + offset;
+                Vector2 b = start + along * ((i + .84f) / groups) + offset;
+                Vector2 tips = inward * (2.5f * scale);
+                Line(a, b, 3 * scale, MarkerShadow);
+                Line(a, b, 1.15f * scale, available);
+                Line(a, a + tips, 1.35f * scale, available);
+                Line(b, b + tips, 1.35f * scale, available);
+            }
+        }
+
+        _lockSymbols.Clear();
+        foreach (var edge in _lockedBoundary)
+        {
+            Vector2 start = Project(edge.Start);
+            Vector2 end = Project(edge.End);
+            if (!IntersectsView(start, end, 9 * scale)) continue;
+            Vector2 along = end - start;
+            float length = along.magnitude;
+            if (length < .01f) continue;
+            Vector2 inward = new Vector2(-along.y, along.x) / length;
+            Vector2 offset = inward * (2.25f * scale);
+
+            int dashCount = Mathf.Clamp(Mathf.RoundToInt(length / (13 * scale)), 1, 48);
+            for (int i = 0; i < dashCount; i++)
+            {
+                Vector2 a = start + along * ((i + .19f) / dashCount) + offset;
+                Vector2 b = start + along * ((i + .76f) / dashCount) + offset;
+                Line(a, b, 3.8f * scale, MarkerShadow);
+                Line(a, b, 1.65f * scale, locked);
+            }
+            if (!Overview) DrawBoundaryLock((start + end) * .5f + inward * (8 * scale), scale, locked);
+        }
+
+        // 실선의 중심은 Field와 같은 확정 외곽선 위에 놓습니다.
         foreach (var edge in _boundary)
         {
             Vector2 start = Project(edge.Start);
             Vector2 end = Project(edge.End);
             if (!IntersectsView(start, end, 4 * scale)) continue;
-            Line(start, end, 4 * scale, MarkerShadow);
+            Line(start, end, 4.4f * scale, MarkerShadow);
             Line(start, end, 2 * scale, capture);
-        }
-        _lockSymbols.Clear();
-        foreach (var edge in _unlockBoundary)
-        {
-            Vector2 start = Project(edge.Start);
-            Vector2 end = Project(edge.End);
-            if (!IntersectsView(start, end, 3 * scale)) continue;
-            float length = Vector2.Distance(start, end);
-            if (length < .01f) continue;
-
-            int dashCount = Mathf.Clamp(Mathf.RoundToInt(length / (13 * scale)), 1, 48);
-            for (int i = 0; i < dashCount; i++)
-            {
-                float from = (i + .14f) / dashCount;
-                float to = (i + .81f) / dashCount;
-                Vector2 a = Vector2.Lerp(start, end, from);
-                Vector2 b = Vector2.Lerp(start, end, to);
-                Line(a, b, 3 * scale, MarkerShadow);
-                Line(a, b, 1.35f * scale, available);
-            }
-            if (!Overview) DrawBoundaryLock((start + end) * .5f, scale, available);
         }
     }
 
@@ -285,30 +259,29 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         foreach (var row in Owner.Turrets)
         {
             Vector2 world = TacticalCommandController.Point(row);
-            if (!Owner.CanPresentFieldPoint(world)) continue;
+            if (!Owner.KnowsTurret(row)) continue;
 
             Vector2 point = Project(world);
             if (!rectTransform.rect.Overlaps(new Rect(point - Vector2.one * 25, Vector2.one * 50))) continue;
             float scale = Overview ? .52f : PixelScale;
             point += Owner.HitOffset(row.EntityId) * (Overview ? .38f : scale);
-            var state = Owner.StateOf(row);
-            Color tone = Owner.StateColor(state);
+            var state = Owner.MapStateOf(row);
+            Color tone = Owner.MapStateColor(state);
+            bool hit = !row.IsDestroyed && Owner.WasHit(row.EntityId);
             bool hasGlyph = !Overview && Owner.HasTurretGlyph(row.EntityId);
             if (hasGlyph && Owner.UsesSharedFieldSight)
             {
                 float radius = (Owner.Style.GlyphSize * .5f + 1) * scale;
                 Disc(point, radius, MarkerShadow);
-                tone.a = .65f;
-                Circle(point, radius, 1.25f * scale, tone, 12);
-                tone = Owner.StateColor(state);
+                Circle(point, radius, 2 * scale, hit ? Owner.Style.Enemy : tone, 16);
             }
             bool statusAtCenter = Overview || Owner.UsesSharedFieldSight && !hasGlyph;
             DrawStatus(statusAtCenter ? point : point + Vector2.down * (24 * scale), state, tone, scale);
             bool selected = Owner.IsSelected(row.EntityId);
             bool hovered = !Overview && Owner.Hovered?.EntityId == row.EntityId;
-            if (selected || hovered)
+            if (selected || hovered || hit)
                 Brackets(point, Overview ? 7 : 19 * scale,
-                    selected ? Owner.Style.Common.Accent : Owner.Style.Common.Text);
+                    hit ? Owner.Style.Enemy : selected ? Owner.Style.Common.Accent : Owner.Style.Common.Text);
 
             if (!Overview && (row.CurrentHealth < row.MaxHealth || selected || Owner.WasHit(row.EntityId)))
             {
@@ -417,23 +390,6 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         }
     }
 
-    private void DrawHoverRanges()
-    {
-        foreach (var range in _hoverRanges)
-        {
-            Vector2 position = TacticalCommandController.Point(range.Turret);
-            if (!Owner.CanPresentFieldPoint(position)) continue;
-            Vector2 center = Project(position);
-            Vector2 edge = Project(position + Vector2.right * (float)range.Turret.Range);
-            float radius = Vector2.Distance(center, edge) * Mathf.SmoothStep(0f, 1f, range.Progress);
-            Vector2 halfSize = Vector2.one * radius;
-            if (radius <= 0f ||
-                !rectTransform.rect.Overlaps(new Rect(center - halfSize, halfSize * 2f))) continue;
-
-            Quad(center - halfSize, center + halfSize, Owner.Style.HoverRangeTint, _hoverRangeUv);
-        }
-    }
-
     private void DrawStatus(Vector2 p,TacticalPresentationRules.TurretState status,Color c,float scale)
     {
         Vector2 S(float x,float y)=>p+new Vector2(x,y)*scale;
@@ -475,7 +431,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         if (_mesh.currentVertCount > 59990 || !float.IsFinite(a.x + a.y + b.x + b.y)) return;
         Vector2 normal = (b - a).normalized; normal = new Vector2(-normal.y, normal.x) * width * .5f;
         int i = _mesh.currentVertCount;
-        Vector2 uv = Field ? _solidUv : Vector2.zero;
+        Vector2 uv = Vector2.zero;
         _mesh.AddVert(a - normal, c, uv); _mesh.AddVert(a + normal, c, uv);
         _mesh.AddVert(b + normal, c, uv); _mesh.AddVert(b - normal, c, uv);
         _mesh.AddTriangle(i, i + 1, i + 2); _mesh.AddTriangle(i, i + 2, i + 3);

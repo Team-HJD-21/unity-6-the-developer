@@ -58,14 +58,14 @@ public static class TacticalPresentationRules
         {
             FieldState.Capturing => "확보 중",
             FieldState.Paused => "일시 중단",
-            FieldState.LeftCapture => "구역 이탈",
+            FieldState.LeftCapture => "확보 일시 중단",
             FieldState.Locked => "잠김",
             FieldState.Contested => "대치",
             FieldState.Outside => "미점유",
             _ => ""
         };
         if(progress==null || progress.IsSecured || requiredHoldSeconds<=0 || double.IsNaN(requiredHoldSeconds) || double.IsInfinity(requiredHoldSeconds) ||
-            (state!=FieldState.Capturing && state!=FieldState.Paused && state!=FieldState.Contested))return caption;
+            (state!=FieldState.Capturing && state!=FieldState.Paused && state!=FieldState.Contested && state!=FieldState.LeftCapture))return caption;
         // 실제 누적만 표시하며 확보 확정 전 반올림으로 100%를 먼저 보여주지 않습니다.
         int percent=Mathf.Clamp(Mathf.FloorToInt((float)(progress.HoldSeconds/requiredHoldSeconds*100)),0,99);
         return percent == 0 ? caption : $"{caption}  {percent}%";

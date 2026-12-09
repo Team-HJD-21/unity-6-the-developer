@@ -80,7 +80,9 @@ public sealed class TacticalPresentationTests
         Assert.That(TacticalPresentationRules.FieldCaption(TacticalPresentationRules.FieldState.Contested,capture.Snapshot,30),Is.EqualTo("대치  50%"));
         capture.Tick(18,true,0,0,settings);
         Assert.That(TacticalPresentationRules.FieldCaption(TacticalPresentationRules.FieldState.Paused,capture.Snapshot,30),Is.EqualTo("일시 중단  50%"));
-        foreach(var state in new[]{TacticalPresentationRules.FieldState.Outside,TacticalPresentationRules.FieldState.LeftCapture,TacticalPresentationRules.FieldState.Locked,TacticalPresentationRules.FieldState.Hidden})
+        Assert.That(TacticalPresentationRules.FieldCaption(TacticalPresentationRules.FieldState.LeftCapture, capture.Snapshot, 30),
+            Is.EqualTo("확보 일시 중단  50%"));
+        foreach(var state in new[]{TacticalPresentationRules.FieldState.Outside,TacticalPresentationRules.FieldState.Locked,TacticalPresentationRules.FieldState.Hidden})
             Assert.That(TacticalPresentationRules.FieldCaption(state,capture.Snapshot,30),Does.Not.Contain("%"));
         capture.Tick(19,true,1,0,settings);capture.Tick(33.999,true,1,0,settings);
         Assert.That(TacticalPresentationRules.FieldCaption(TacticalPresentationRules.FieldState.Capturing,capture.Snapshot,30),Is.EqualTo("확보 중  99%"));

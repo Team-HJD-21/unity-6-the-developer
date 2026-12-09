@@ -1,10 +1,12 @@
+using System;
+using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>HUD에 주입된 로컬 Player의 상태를 미리 배치한 패널에 표시합니다. 게임은 정지하지 않습니다.</summary>
+/// <summary>HUD에 주입된 로컬 Player의 상태를 표시하고 열린 동안 싱글 필드 시간 정지를 요청합니다.</summary>
 [DisallowMultipleComponent]
 // AppRoot.Update(0)의 메뉴 ESC 처리보다 먼저 닫기 입력을 소비합니다.
 // LateUpdate에서는 Core 메뉴 입력이 이미 처리되므로 닫기 검사를 옮기지 않습니다.
@@ -55,6 +57,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     private PlayerDash _dash;
     private PlayerAttack _attack;
     private PlayerBaseStats _baseStats;
+    private IDisposable _pause;
 
     public bool IsOpen => _panelRoot != null && _panelRoot.activeSelf;
     public PlayerInfo Owner => _owner;
@@ -118,7 +121,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     private void LateUpdate()
     {
         RefreshOwner();
-        if (!IsOpen) return;
+        if (!IsOpen) { ReleasePause(); return; }
         if (_controls != null && (_controls.IsBlocked || _controls.IsInTacticalView)) { Close(); return; }
         RefreshValues();
     }
@@ -128,7 +131,9 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         RefreshOwner();
         if (!isActiveAndEnabled || !IsConfigured || _owner == null ||
             (_controls != null && (_controls.IsBlocked || _controls.IsInTacticalView))) return false;
+        if (IsOpen) return true;
         RefreshValues();
+        _pause = FindFirstObjectByType<AppRoot>()?.TryPauseMatchFromPlayerStatus();
         _panelRoot.SetActive(true);
         // 활성화 이후 분리해야 필드 등장 마스크/부모 CanvasGroup의 숨김을 상속하지 않습니다.
         var rootCanvas = GetComponent<Canvas>();
@@ -141,10 +146,17 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     public void Close()
     {
         if (_skillTree != null) _skillTree.Close();
+        ReleasePause();
         if (_panelRoot == null || _panelRoot == gameObject || !_panelRoot.activeSelf) return;
         // X로 닫은 클릭이 같은 프레임에 월드 공격/선택으로 새지 않게 합니다.
         GameInput.TryConsumePrimaryPointerPress();
         _panelRoot.SetActive(false);
+    }
+
+    private void ReleasePause()
+    {
+        _pause?.Dispose();
+        _pause = null;
     }
 
     private void RefreshOwner()

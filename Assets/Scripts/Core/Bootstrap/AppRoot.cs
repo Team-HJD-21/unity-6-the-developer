@@ -243,13 +243,21 @@ namespace TeamHJD.Game.Bootstrap
         private bool IsSharedMatchRunning() => NetworkMatches?.IsGameplayRunning == true &&
             NetworkMatches.Descriptor.Participants.Count > 1;
 
-        /// <summary>로컬 전술지도의 표시 수명에 맞춰 현재 권위 매치만 감속합니다.</summary>
-        public IDisposable TryLimitTacticalMapRate()
+        private const string TacticalMapPause = "TacticalMap";
+        /// <summary>전술지도가 열린 동안 사람 동료가 없는 권위 매치의 시계를 멈춥니다.</summary>
+        public IDisposable TryPauseMatchFromTacticalMap() => TryPauseMatchFromSoloOverlay(TacticalMapPause);
+
+        /// <summary>상태창이 열린 동안 사람 동료가 없는 권위 매치의 필드를 멈춥니다.</summary>
+        public IDisposable TryPauseMatchFromPlayerStatus() => TryPauseMatchFromSoloOverlay("PlayerStatus");
+
+        private IDisposable TryPauseMatchFromSoloOverlay(string owner)
         {
             var time = _currentMatchTime;
             if (time == null || !time.IsGameplayRunning) return null;
-            return time.AcquireRateLimit(.5, () => ReferenceEquals(_currentMatchTime, time) && !IsSharedMatchRunning());
+            return time.AcquirePause(owner, () => ReferenceEquals(_currentMatchTime, time) && !IsSharedMatchRunning());
         }
+
+        public bool CanPlanDuringTacticalPause() => _currentMatchTime?.IsPausedOnlyBy(TacticalMapPause) == true;
 
         // 포털의 실제 Scene/actor 이동은 완전 암전 구간에서만 실행합니다.
         internal Task FadeSpaceshipTravelAsync(Func<Task> move)

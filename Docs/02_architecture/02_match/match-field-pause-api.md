@@ -12,6 +12,8 @@ Host의 `MatchPresenceService`가 위치 원본과 판정을 소유한다. `Play
 
 `Time.timeScale=0`으로 허브까지 멈추지 않는다. `MatchTimeService.SetPaused`가 게임 시계를 동결하고, 같은 시계를 받은 Enemy·FieldTurret·Player의 필드 생성물만 진행을 중지한다. 우주선의 Player 이동·UI와 NGO 서버 시각·통신은 계속 실행할 수 있다. Game Debugger의 **Editor Pause**는 Editor 전체 실행 정지이며 이 정책과 다른 기능이다.
 
+싱글의 전술지도와 `I` 상태창은 열린 동안 각각 독립적으로 필드 시간 정지를 요청한다. 상태창 전체를 닫거나 HUD가 해제되면 상태창의 요청이 끝난다. 스킬 트리에서 상태창으로 돌아오는 동작은 상태창을 계속 열어 두므로 필드 정지도 유지된다. 사람 둘이 진행 중인 매치에서는 개인 상태창을 열어도 공용 필드 시간이 흐른다.
+
 ## 실제 호출 흐름
 
 ```mermaid

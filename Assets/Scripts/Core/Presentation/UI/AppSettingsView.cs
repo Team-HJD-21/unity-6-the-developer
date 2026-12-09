@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace TeamHJD.Game.Presentation
 {
@@ -45,8 +46,9 @@ namespace TeamHJD.Game.Presentation
             Preview.anchoredPosition = Vector2.zero;
             _controlAlert ??= CreateAlert(MissionUiArt.ControlUnitMark, .24f, MissionUiArt.Health);
             _turretAlert ??= CreateAlert(MissionUiArt.TurretMark, .71f, MissionUiArt.Power);
-            SkinVitalsPreview("Player Health/Slide", .78f);
-            SkinVitalsPreview("Control Unit/Slide", .824f, .72f);
+            var style = Resources.Load<AppScreenStyle>("Core/AppScreenStyle");
+            MountVitalsPreview("Player Health", false, 312, 400, style);
+            MountVitalsPreview("Control Unit", true, 1236, 1500, style);
             if (Preview.Find("Map shortcut") is RectTransform shortcut)
             {
                 shortcut.sizeDelta = Vector2.one * FieldHudLayout.MapButtonSize;
@@ -65,20 +67,43 @@ namespace TeamHJD.Game.Presentation
             }
         }
 
-        private void SkinVitalsPreview(string path, float health, float? power = null)
+        private void MountVitalsPreview(string name, bool control, int health, int maximum, AppScreenStyle style)
         {
-            if (Preview.Find(path) is not Transform slide) return;
-            if (slide.Find("Vitals backing") is Transform shell && shell.TryGetComponent<Image>(out var backdrop))
-                MissionUiArt.UseSprite(backdrop, MissionUiArt.Shell, new Color(1, 1, 1, .92f));
-            if (slide.Find("Vitals edge") is Transform edge) edge.gameObject.SetActive(false);
-            SetMeter("Health", health, MissionUiArt.Health);
-            if (power.HasValue) SetMeter("Power", power.Value, MissionUiArt.Power);
+            if (Preview.Find(name) is not RectTransform root || root.Find("Slide") is not RectTransform slide ||
+                slide.Find("Vitals preview face") != null) return;
 
-            void SetMeter(string name, float ratio, Color color)
+            Sprite emblem = slide.Find("Owner")?.GetComponent<Image>()?.sprite;
+            // 회전된 레거시 막대를 끄고 실제 HUD와 같은 가로 계기판을 만듭니다.
+            foreach (Transform legacy in slide) legacy.gameObject.SetActive(false);
+            Vector2 size = control ? new(FieldHudLayout.ControlWidth, FieldHudLayout.ControlHeight) :
+                new(FieldHudLayout.PlayerVitalsWidth, FieldHudLayout.VitalsHeight);
+            root.sizeDelta = slide.sizeDelta = size;
+            slide.anchorMin = slide.anchorMax = slide.pivot = Vector2.up;
+            slide.anchoredPosition = Vector2.zero;
+            var holder = (RectTransform)new GameObject("Vitals preview face", typeof(RectTransform)).transform;
+            holder.SetParent(slide, false);
+            holder.anchorMin = holder.anchorMax = holder.pivot = Vector2.up;
+            holder.anchoredPosition = Vector2.zero;
+            holder.sizeDelta = size;
+
+            var face = new FieldVitalsFace(holder, control, emblem, style?.VitalsHealthIcon, style?.VitalsPowerIcon,
+                style?.VitalsNumberFont != null ? style.VitalsNumberFont : ScaleValue.font);
+            face.Health.Set(health / (float)maximum, MissionUiArt.Health);
+            face.Power?.SetPower(.72f, .72f, .72f);
+            face.Backing.raycastTarget = true;
+            var hover = face.Backing.gameObject.AddComponent<EventTrigger>();
+            Bind(EventTriggerType.PointerEnter, true);
+            Bind(EventTriggerType.PointerExit, false);
+
+            void Bind(EventTriggerType kind, bool visible)
             {
-                if (slide.Find(name) is not RectTransform bar) return;
-                foreach (Image image in bar.GetComponentsInChildren<Image>(true)) image.enabled = false;
-                MissionMeter.Mount(bar).Set(ratio, color);
+                var entry = new EventTrigger.Entry { eventID = kind };
+                entry.callback.AddListener(_ =>
+                {
+                    face.ShowHealth(health, maximum, visible);
+                    if (control) face.ShowPower(360, 500, visible);
+                });
+                hover.triggers.Add(entry);
             }
         }
 
@@ -127,7 +152,7 @@ namespace TeamHJD.Game.Presentation
             SetVisible("Stage terrain", layout);
             SetVisible("Clock", layout);
             SetVisible("Minimap", layout && settings.ShowFieldMinimap);
-            SetVisible("Map shortcut", layout);
+            SetVisible("Map shortcut", false);
             SetVisible("Skill 2", false);
             bool orbit = settings.FacilityAlerts == FacilityAlertPlacement.AroundPlayer;
             PositionAlert(_controlAlert, layout, orbit ? new Vector2(.41f, .65f) : new Vector2(.07f, .68f), scale);
@@ -162,12 +187,12 @@ namespace TeamHJD.Game.Presentation
             Place("Player Health", Vector2.up, Vector2.up, new Vector2(left, top), scale);
             Place("Weapon", Vector2.up, Vector2.up, new Vector2(left - 40 * scale, top - height - 12 * scale), scale);
             Place("Control Unit", Vector2.up, Vector2.up, new Vector2(left, top - height - 135 * scale), scale);
-            float skillX = Preview.rect.width - 24 - SkillDockLayout.SlotSize.x * .5f * scale;
+            float skillX = Preview.rect.width - 10 - SkillDockLayout.SlotSize.x * .5f * scale;
             for (int slot = 0; slot < 2; slot++)
             {
                 bool horizontal = settings.SkillDock == SkillDockPosition.Center;
                 float x = skillX - (horizontal && slot == 0 ? 108 * scale : 0);
-                float y = top - (horizontal ? 236 : 51 + 109 * slot) * scale;
+                float y = top - (horizontal ? 44 : 51 + 109 * slot) * scale;
                 Place("Skill " + slot, Vector2.up, Vector2.one * .5f, new Vector2(x, y), scale);
             }
         }

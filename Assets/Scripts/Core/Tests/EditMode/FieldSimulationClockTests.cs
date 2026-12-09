@@ -29,6 +29,36 @@ namespace TeamHJD.Game.Tests.EditMode
         }
 
         [Test]
+        public void TacticalPausePermitsPlanningOnlyWhileItIsTheOnlyPause()
+        {
+            var config = new MatchConfig(new MatchId("map-pause"), MatchMode.Story, new StageId("stage-1"),
+                new DefinitionId("normal"), "v1", 1, new[] { new PlayerLoadoutSnapshot(new PlayerId("host"), null) });
+            using var session = new MatchSessionFactory().Create(config,
+                new MatchState(config.MatchId, MatchPhase.Preparing), new StoryModeRules());
+            session.Start();
+            var source = new Timestamp();
+            using var time = new MatchTimeService(session, source, () => true);
+            bool solo = true;
+            using var map = time.AcquirePause("TacticalMap", () => solo);
+            source.Now = 5;
+            time.Pump(1);
+            Assert.That(time.FieldClock.ElapsedSeconds, Is.Zero);
+            Assert.That(time.IsPausedOnlyBy("TacticalMap"), Is.True);
+
+            using (time.AcquirePause("Menu"))
+            {
+                Assert.That(time.IsPausedOnlyBy("TacticalMap"), Is.False);
+                solo = false;
+                time.Pump(1);
+                Assert.That(time.FieldClock.Snapshot.IsPaused, Is.True);
+            }
+            Assert.That(time.FieldClock.Snapshot.IsPaused, Is.False);
+            source.Now = 7;
+            time.Pump(1);
+            Assert.That(time.FieldClock.ElapsedSeconds, Is.EqualTo(2));
+        }
+
+        [Test]
         public void MapRateLimitAppliesOnlyWhenEligibleAndReleasesWithoutChangingPauseOrSlowerRates()
         {
             var config = new MatchConfig(new MatchId("map-rate"), MatchMode.Story, new StageId("stage-1"),

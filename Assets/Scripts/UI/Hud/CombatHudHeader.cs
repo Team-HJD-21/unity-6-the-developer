@@ -101,7 +101,7 @@ public sealed class CombatHudHeader : MonoBehaviour
                 {_regionSource=source;break;}
         }
         var tactical=_regionSource!=null && _regionSource.isActiveAndEnabled?_regionSource.Tactical:null;
-        var regions=tactical!=null && tactical.isActiveAndEnabled?tactical.Regions:null;
+        var regions=tactical!=null && tactical.isActiveAndEnabled?tactical.DisplayedRegions:null;
         if(regions!=null && (!_regionSource.RequiresCommands || regions.MatchId==_regionSource.BoundMatchId))
             SetConfirmedOccupancy(regions.CapturedCellCount,regions.Definition.CapturableCellCount);
         else SetConfirmedOccupancy(-1,0);

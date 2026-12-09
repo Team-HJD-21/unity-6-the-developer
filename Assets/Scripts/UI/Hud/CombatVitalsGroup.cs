@@ -16,6 +16,7 @@ public sealed class CombatVitalsGroup : MonoBehaviour, IPointerEnterHandler, IPo
     public bool StartPinned = true;
     public bool IsPinned { get; private set; }
     internal bool HasPointerFocus => _pointerInside || _hover != null;
+    private bool KeepControlUnitVisible => RightEdge && Secondary != null;
     internal bool BattleReadout { get; set; }
     public float Visibility => _motion.Value;
     public bool HasSource => Primary.Maximum > 0 || (Secondary != null && Secondary.Maximum > 0);
@@ -97,6 +98,7 @@ public sealed class CombatVitalsGroup : MonoBehaviour, IPointerEnterHandler, IPo
     {
         IsPinned = StartPinned; _hover = null; _pointerInside = false; _visibleUntil = 0;
         _pendingPower = 0;
+        _readout?.ResetFeedback();
         _hitAt = float.NegativeInfinity;
         Primary.SetShield(0); Primary.Set(0, 0); if (Secondary != null) Secondary.Set(0, 0);
         _motion.Snap(0); Apply(0);
@@ -105,10 +107,10 @@ public sealed class CombatVitalsGroup : MonoBehaviour, IPointerEnterHandler, IPo
     {
         bool edge = RightEdge ? GameInput.PointerPosition.x >= Screen.width - Screen.width * .052f : GameInput.PointerPosition.x <= Screen.width * .052f;
         bool critical = Primary.Maximum > 0 && Primary.Current <= Primary.Maximum * .30f;
-        _motion.Set(_contextVisible && HasSource && (BattleReadout || IsPinned || edge || _hover != null || _pointerInside || critical ||
-            Time.unscaledTime < _visibleUntil) ? 1 : 0, Style.SlideSeconds);
+        _motion.Set(_contextVisible && HasSource && (BattleReadout || KeepControlUnitVisible || IsPinned || edge || _hover != null || _pointerInside || critical ||
+            Time.unscaledTime < _visibleUntil || _readout?.HasRecentChange == true) ? 1 : 0, Style.SlideSeconds);
         Apply(_motion.Tick(Time.unscaledDeltaTime));
-        Pin.SetActive(!BattleReadout && !HudPresentationVisibility.IsSuppressed && _contextVisible && HasSource &&
+        Pin.SetActive(!KeepControlUnitVisible && !BattleReadout && !HudPresentationVisibility.IsSuppressed && _contextVisible && HasSource &&
             (_readout != null ? _motion.Value > .8f : IsPinned));
         Details.enabled = _readout == null && !HudPresentationVisibility.IsSuppressed &&
             _hover != null && _hover.Maximum > 0 && _motion.Value > .1f;

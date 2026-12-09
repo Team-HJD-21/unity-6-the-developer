@@ -1,11 +1,40 @@
 using NUnit.Framework;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using EntityId = TeamHJD.Game.Domain.EntityId;
 
 public sealed class TacticalHudTests
 {
+    [Test]
+    public void ActiveTurretSightSurvivesSwitchOffAndLosingControlButDisappearsOnDestruction()
+    {
+        var bounds = new Rect(0, 0, 60, 60);
+        using var field = new FieldVisibility(bounds, new FieldVisibility.Exploration());
+        var id = new EntityId("relay-turret");
+        var origin = new Vector2(8, 10);
+        var seenFromTurret = new Vector2(19, 10);
+        field.Observe(origin, 10, null, new[] { Turret(TurretPresentationFlags.None) });
+        Assert.That(field.KnowsTurret(id), Is.True);
+        Assert.That(field.At(seenFromTurret), Is.EqualTo(FieldVisibilityState.Unseen));
+        field.Observe(origin, 10, null, new[] { Turret(TurretPresentationFlags.Activated) });
+        field.Observe(origin, 10, null, new[] { Turret(TurretPresentationFlags.Locked) });
+        Assert.That(field.At(seenFromTurret), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.At(new Vector2(21.9f, 10)), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.At(new Vector2(22.1f, 10)), Is.Not.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.Mask.GetPixel(19, 10).b, Is.GreaterThan(.5f));
+        Assert.That(field.Mask.GetPixel(19, 10).g, Is.EqualTo(1), "시야가 경계 일부를 잘라내지 않습니다.");
+        Assert.That(field.Mask.GetPixel(19, 10).a, Is.Zero, "터렛 시야가 점유로 표시되지 않습니다.");
+        field.Observe(origin, 10, null, new[] { Turret(TurretPresentationFlags.Destroyed) });
+        Assert.That(field.KnowsTurret(id), Is.True);
+        Assert.That(field.At(seenFromTurret), Is.EqualTo(FieldVisibilityState.Remembered));
+        Assert.That(field.Mask.GetPixel(19, 10).b, Is.Zero);
+
+        TurretPresentationSnapshot Turret(TurretPresentationFlags flags) => new(id, new DefinitionId("relay"), "Relay",
+            new BattlefieldPoint(10, 10), 1, 100, 100, 1, 50, 90, 0, default, 0, flags | TurretPresentationFlags.Initialized);
+    }
     [Test]
     public void LocalMapUsesAnImportedTransparentCursor()
     {
@@ -55,6 +84,7 @@ public sealed class TacticalHudTests
         Assert.That(field.At(new Vector2(20, 20)), Is.EqualTo(FieldVisibilityState.Unseen));
         Assert.That(field.At(new Vector2(90, 90)), Is.EqualTo(FieldVisibilityState.Current));
         Assert.That(field.Mask.GetPixel(90, 90).g, Is.GreaterThan(.75f));
+        Assert.That(field.Mask.GetPixel(90, 90).a, Is.EqualTo(1));
         Assert.That(field.Mask.GetPixel(15, 15).g, Is.Zero);
 
         // 텍스처 다시 굽는 이동량보다 작은 이동도 현재 원에 즉시 반영합니다.

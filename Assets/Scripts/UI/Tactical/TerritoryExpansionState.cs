@@ -8,7 +8,7 @@ public sealed class TerritoryExpansionState
 {
     public enum Receipt { Ignored, Baseline, Metadata, Capture }
     public RegionGridSnapshot Snapshot { get; private set; }
-    public float SweepSeconds = .65f, HoldSeconds = .12f, SettleSeconds = .28f, LossSeconds = .16f, MergeSeconds = .18f;
+    public float SweepSeconds = .92f, HoldSeconds = .16f, SettleSeconds = .4f, LossSeconds = .16f, MergeSeconds = .18f;
     public float BandWidth = 3.5f;
     public int Version { get; private set; }
     public Color[] Pixels { get; private set; }
@@ -36,6 +36,23 @@ public sealed class TerritoryExpansionState
         : Ease((float)((now - _started - _sweep - _hold) / Math.Max(.001, _settle)));
     public float Glow(double now) => !Animating(now) || IsLoss ? 0 : 1 - Blend(now);
     public float CarryFade(double now) => !Animating(now) || IsLoss ? 0 : 1 - Ease((float)((now - _started) / Math.Max(.001, _settle)));
+
+    /// <summary>확보 파동의 출발점을 잠깐 드러내고, 끝에 도착하기 전에 이전 경계를 지웁니다.</summary>
+    public float PreviousOutline(double now)
+    {
+        if (!Animating(now) || IsLoss) return 0;
+        float progress = (float)((now - _started) / _sweep);
+        return Ease(progress / .1f) * (1 - Ease((progress - .26f) / .64f));
+    }
+
+    /// <summary>파동이 도착한 직후 새 외곽선에 짧은 고정 불빛을 남깁니다.</summary>
+    public float BoundaryConfirm(double now)
+    {
+        if (!Animating(now) || IsLoss) return 0;
+        float sinceArrival = (float)(now - SweepEndsAt);
+        return Ease(sinceArrival / .06f) * (1 - Ease((sinceArrival - .06f) / (_hold + _settle)));
+    }
+
     public static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }
 
     public Receipt Accept(RegionGridSnapshot next, double now)

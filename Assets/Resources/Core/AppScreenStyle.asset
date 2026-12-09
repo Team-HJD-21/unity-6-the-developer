@@ -24,3 +24,6 @@ MonoBehaviour:
   SettingsPrefab: {fileID: 4476319987068881976, guid: e6fad11d8fd2a324d8a631ae92eb77dc, type: 3}
   LoadingPrefab: {fileID: 2173820242857921020, guid: f6232e4510154654ea00e53cee92b029, type: 3}
   ControlUnitIllustration: {fileID: 21300000, guid: 9fa697a14ac84b6a897da930b6efcea5, type: 3}
+  VitalsHealthIcon: {fileID: 21300000, guid: d8140cac9098fbb419ff20298d086289, type: 3}
+  VitalsPowerIcon: {fileID: 21300000, guid: 744ef2593cac1ef41ba9d52c4ce1bc93, type: 3}
+  VitalsNumberFont: {fileID: 11400000, guid: f425d3be4914f4a4280a6e0b49f79db8, type: 2}

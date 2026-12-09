@@ -1,4 +1,5 @@
 using System;
+using TMPro;
 using UnityEngine;
 
 namespace TeamHJD.Game.Presentation
@@ -7,11 +8,12 @@ namespace TeamHJD.Game.Presentation
     public enum SkillDockPosition { Left, Center, Right }
     public enum SkillPickerInput { Scroll, ClickThenScroll }
     public enum FacilityAlertPlacement { ScreenEdge, AroundPlayer }
+    public enum FieldTurretInfoMode { Hidden, Hover, OnScreen }
 
     public static class SkillDockLayout
     {
         public static readonly Vector2 SlotSize = new(98, 101);
-        private const float SlotSpacing = 108;
+        private const float SlotSpacing = 108, ColumnSpacing = 109, LowerSlot = 300;
 
         public static Vector2 Anchor(SkillDockPosition dock) => new(dock switch
         {
@@ -33,7 +35,7 @@ namespace TeamHJD.Game.Presentation
 
         public static Vector2 SlotOffset(SkillDockPosition dock, int slot, bool battle = false)
         {
-            if (!battle && dock != SkillDockPosition.Center) return new Vector2(0, slot == 0 ? 409 : 300);
+            if (!battle && dock != SkillDockPosition.Center) return new Vector2(0, LowerSlot + (1 - slot) * ColumnSpacing);
             float y = battle ? FieldHudLayout.WeaponBottom + SlotSize.y * .5f : 113;
             return new Vector2((slot == 0 ? -.5f : .5f) * SlotSpacing, y);
         }
@@ -44,9 +46,14 @@ namespace TeamHJD.Game.Presentation
             if (face == null) return;
             float inward = dock == SkillDockPosition.Left ? 1 : dock == SkillDockPosition.Right ? -1 : 0;
             bool vertical = inward != 0;
-            var artCenter = new Vector2(10 * inward, vertical ? 7 : 9);
-            Place("V6 Key", new Vector2(-34 * inward, vertical ? 0 : -34), new Vector2(vertical ? 24 : 35, 24));
-            Place("V6 Art", artCenter, new Vector2(vertical ? 66 : 76, 63));
+            var artCenter = new Vector2(10 * inward, vertical ? 3 : 9);
+            Place("V6 Key", new Vector2(-33 * inward, vertical ? 3 : -34), new Vector2(vertical ? 26 : 35, 26));
+            if (face.Find("V6 Key") is Transform key && key.TryGetComponent<TMP_Text>(out var label))
+            {
+                label.alignment = TextAlignmentOptions.MidlineGeoAligned;
+                label.margin = Vector4.zero;
+            }
+            Place("V6 Art", artCenter, Vector2.one * (vertical ? 57 : 63));
             Place("V6 Empty", artCenter, new Vector2(39, 39));
             var countCenter = new Vector2(vertical ? 30 * inward : 31, -34);
             Place("V6 Count Well", countCenter, new Vector2(31, 20));
@@ -55,6 +62,7 @@ namespace TeamHJD.Game.Presentation
             void Place(string name, Vector2 point, Vector2 size)
             {
                 if (face.Find(name) is not RectTransform child) return;
+                child.anchorMin = child.anchorMax = child.pivot = Vector2.one * .5f;
                 child.anchoredPosition = point;
                 child.sizeDelta = size;
             }
@@ -65,7 +73,7 @@ namespace TeamHJD.Game.Presentation
     public static class FieldHudLayout
     {
         public const float Edge = 50, PlayerVitalsWidth = 314, PlayerVitalsTop = 234;
-        public const float VitalsHeight = 62, ControlWidth = 256, ControlHeight = 103;
+        public const float VitalsHeight = 54, ControlWidth = 512, ControlHeight = 78;
         public const float WeaponBottom = 64;
         public const float MinimapTop = 36, MapButtonSize = 44;
         public static readonly Vector2 PlayerVitals = new(Edge, PlayerVitalsTop);
@@ -78,7 +86,7 @@ namespace TeamHJD.Game.Presentation
             -MinimapTop - MapButtonSize * .5f - (minimapSize > 0 ? minimapSize + 31 : 0));
     }
 
-    /// <summary>App이 소유하는 표시 설정입니다. 게임 데이터와 별개이며 Apply 때만 로컬에 저장합니다.</summary>
+    /// <summary>App이 소유하는 HUD와 조작 환경 설정입니다. 설정에서 적용할 때 로컬에 저장합니다.</summary>
     public sealed class UiDisplaySettings
     {
         public const float MinimumScale = .70f, MaximumScale = 1.25f, DefaultScale = .85f;
@@ -92,17 +100,21 @@ namespace TeamHJD.Game.Presentation
         private const string SkillPickerInputKey = "CBC.UI.SkillPickerInput";
         private const string FacilityAlertKey = "CBC.UI.FacilityAlertPlacement";
         private const string ReduceHudMotionKey = "CBC.UI.ReduceHudMotion";
+        private const string LowFacilityHealthKey = "CBC.UI.LowFacilityHealthPercent";
+        private const string FacilityHitHoldKey = "CBC.UI.FacilityHitHoldSeconds";
         private string _fieldDebugMatch;
         public float HudScale { get; private set; }
         public bool ShowFieldMinimap { get; private set; }
         public bool ShowTacticalOverview { get; private set; }
         public bool CompactMinimap { get; set; }
-        public bool ShowFieldTurretInfo { get; set; }
+        public FieldTurretInfoMode TurretInfo { get; set; }
         public TerritoryDisplay FieldTerritory { get; set; }
         public SkillDockPosition SkillDock { get; set; }
         public SkillPickerInput SkillInput { get; set; }
         public FacilityAlertPlacement FacilityAlerts { get; set; }
         public bool ReduceHudMotion { get; set; }
+        public int LowFacilityHealthPercent { get; set; } = 10;
+        public int FacilityHitHoldSeconds { get; set; }
         public bool RevealFieldForDebug { get; private set; }
         public static bool CanShowFieldDebug => UnityEngine.Application.isEditor || Debug.isDebugBuild;
         public event Action<float> Changed;
@@ -112,7 +124,8 @@ namespace TeamHJD.Game.Presentation
             ShowFieldMinimap = !loadSaved || PlayerPrefs.GetInt(MinimapKey, 1) != 0;
             ShowTacticalOverview = loadSaved && PlayerPrefs.GetInt(OverviewKey, 0) != 0;
             CompactMinimap = loadSaved && PlayerPrefs.GetInt(CompactMinimapKey, 0) != 0;
-            ShowFieldTurretInfo = !loadSaved || PlayerPrefs.GetInt(FieldTurretInfoKey, 1) != 0;
+            // 기존 저장의 0(숨김)과 1(호버)을 그대로 읽습니다.
+            TurretInfo = loadSaved ? (FieldTurretInfoMode)Mathf.Clamp(PlayerPrefs.GetInt(FieldTurretInfoKey, 1), 0, 2) : FieldTurretInfoMode.Hover;
             FieldTerritory = loadSaved
                 ? (TerritoryDisplay)Mathf.Clamp(PlayerPrefs.GetInt(TerritoryKey, 0), 0, (int)TerritoryDisplay.Hidden)
                 : TerritoryDisplay.Always;
@@ -124,6 +137,13 @@ namespace TeamHJD.Game.Presentation
             FacilityAlerts = loadSaved && PlayerPrefs.GetInt(FacilityAlertKey) == (int)FacilityAlertPlacement.AroundPlayer
                 ? FacilityAlertPlacement.AroundPlayer : FacilityAlertPlacement.ScreenEdge;
             ReduceHudMotion = loadSaved && PlayerPrefs.GetInt(ReduceHudMotionKey) != 0;
+            if (loadSaved)
+            {
+                int threshold = PlayerPrefs.GetInt(LowFacilityHealthKey, 10);
+                LowFacilityHealthPercent = threshold is 0 or 10 or 25 or 40 ? threshold : 10;
+                int duration = PlayerPrefs.GetInt(FacilityHitHoldKey);
+                FacilityHitHoldSeconds = duration is 2 or 8 ? duration : 0;
+            }
         }
         public static float Sanitize(float value) => float.IsFinite(value)
             ? Mathf.Round(Mathf.Clamp(value, MinimumScale, MaximumScale) * 100) / 100f : DefaultScale;
@@ -152,11 +172,13 @@ namespace TeamHJD.Game.Presentation
             PlayerPrefs.SetInt(OverviewKey, ShowTacticalOverview ? 1 : 0);
             PlayerPrefs.SetInt(CompactMinimapKey, CompactMinimap ? 1 : 0);
             PlayerPrefs.SetInt(TerritoryKey, (int)FieldTerritory);
-            PlayerPrefs.SetInt(FieldTurretInfoKey, ShowFieldTurretInfo ? 1 : 0);
+            PlayerPrefs.SetInt(FieldTurretInfoKey, (int)TurretInfo);
             PlayerPrefs.SetInt(SkillDockKey, (int)SkillDock);
             PlayerPrefs.SetInt(SkillPickerInputKey, (int)SkillInput);
             PlayerPrefs.SetInt(FacilityAlertKey, (int)FacilityAlerts);
             PlayerPrefs.SetInt(ReduceHudMotionKey, ReduceHudMotion ? 1 : 0);
+            PlayerPrefs.SetInt(LowFacilityHealthKey, LowFacilityHealthPercent);
+            PlayerPrefs.SetInt(FacilityHitHoldKey, FacilityHitHoldSeconds);
             PlayerPrefs.Save();
         }
     }

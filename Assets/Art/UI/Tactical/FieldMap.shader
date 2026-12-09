@@ -9,6 +9,7 @@ Shader "UI/The Developer/Field Map"
         [HideInInspector] _TerrainBounds ("Terrain world XY", Vector) = (0,0,1,1)
         [HideInInspector] _RevealAll ("Runtime debug visibility", Float) = 0
         [HideInInspector] _TerrainDetail ("Show terrain detail", Float) = 1
+        [HideInInspector] _TerrainBlur ("Zoom blur", Range(0,1)) = 0
         [HideInInspector] _SightCircle ("Observer world XY and radius", Vector) = (0,0,0,0)
         [HideInInspector] _MapFocus ("Map pointer focus", Float) = 0
         [HideInInspector] _Surface ("Surface presentation mode", Float) = 0
@@ -48,7 +49,7 @@ Shader "UI/The Developer/Field Map"
 
             sampler2D _MainTex, _TerrainTex;
             float4 _DrawBounds, _VisionBounds, _TerrainBounds, _ClipRect, _SightCircle, _TerrainTex_TexelSize, _MainTex_TexelSize;
-            float _RevealAll, _Surface, _TerrainDetail, _MapFocus;
+            float _RevealAll, _Surface, _TerrainDetail, _MapFocus, _TerrainBlur;
 
             Varyings Vert(AppData input)
             {
@@ -68,39 +69,47 @@ Shader "UI/The Developer/Field Map"
                 float2 visionUV = (world - _VisionBounds.xy) / _VisionBounds.zw;
                 float2 terrainUV = (world - _TerrainBounds.xy) / _TerrainBounds.zw;
                 bool onMap = Inside(visionUV);
-                float seen = onMap ? tex2D(_MainTex, visionUV).r : 0;
+                float4 sight = onMap ? tex2D(_MainTex, visionUV) : 0;
+                float seen = sight.r;
                 // 탐사 자국만 보간합니다. 확보 셀 샘플이 인접 셀로 퍼지지 않게 표본 중심에서 읽습니다.
                 float2 sampleUV = (floor(visionUV * _MainTex_TexelSize.zw) + .5) * _MainTex_TexelSize.xy;
-                bool captured = onMap && tex2D(_MainTex, sampleUV).g > .5;
+                bool captured = onMap && tex2D(_MainTex, sampleUV).a > .5;
                 float insideSight = _SightCircle.z - distance(world, _SightCircle.xy);
+                // 개별 반투명 마스크를 겹치지 않고 시야의 합집합을 한 번 어둡게 합니다.
+                insideSight = max(insideSight, (sight.b - .5) * 4.4);
                 bool current = _RevealAll > .5 || (onMap && (captured || insideSight >= 0));
+
+                if (_Surface < .5)
+                {
+                    // 화면의 실제 지형 위에는 시야 알파만 얹습니다. 축소된 지도 원본은 지도에서만 읽습니다.
+                    float alpha = (_RevealAll > .5 || !onMap || captured) ? 0 : 1 - smoothstep(0, 2.2, insideSight);
+                    #ifdef UNITY_UI_CLIP_RECT
+                    alpha *= UnityGet2DClipping(input.local, _ClipRect);
+                    #endif
+                    return fixed4(.014, .019, .022, alpha) * input.color;
+                }
 
                 fixed4 color = fixed4(.014, .019, .022, 1);
                 if (Inside(terrainUV) && onMap)
                 {
                     float3 terrain = tex2D(_TerrainTex, terrainUV).rgb;
-                    if (_Surface > .5)
+                    // 먼 배율에서만 지형을 낮추고, 가까운 현시야는 Stage 타일의 색과 픽셀 디테일을 살립니다.
+                    if (_TerrainBlur > .01)
                     {
-                        // 지도 원본에서 큰 해안·도로 형상만 살려 현재 전황의 실루엣을 먼저 읽게 합니다.
-                        float2 texel = _TerrainTex_TexelSize.xy * lerp(2.5, 1.25, _TerrainDetail);
-                        float3 neighboring = (tex2D(_TerrainTex, terrainUV + texel).rgb +
-                            tex2D(_TerrainTex, terrainUV - texel).rgb) * .5;
-                        terrain = lerp(terrain, neighboring, .32);
-                        float lightness = dot(terrain, float3(.26, .58, .16));
-                        terrain = lerp(terrain, lightness.xxx, lerp(.54, .34, _TerrainDetail)) * .82;
-                        // 탐사한 부분만 지형을 기억합니다. 미탐사 영역에는 해안 등 정적 정보도 드러내지 않습니다.
-                        color.rgb = current ? terrain : terrain * float3(.48, .57, .59) * seen;
+                        float2 texel = _TerrainTex_TexelSize.xy * lerp(.75, 2.5, _TerrainBlur);
+                        float2 dx = float2(texel.x, 0), dy = float2(0, texel.y);
+                        float3 neighboring = (tex2D(_TerrainTex, terrainUV + dx).rgb + tex2D(_TerrainTex, terrainUV - dx).rgb +
+                            tex2D(_TerrainTex, terrainUV + dy).rgb + tex2D(_TerrainTex, terrainUV - dy).rgb) * .25;
+                        terrain = lerp(terrain, neighboring, .48 * _TerrainBlur);
                     }
-                    else color.rgb = terrain * float3(.19, .24, .28) * seen;
+                    float lightness = dot(terrain, float3(.26, .58, .16));
+                    float fidelity = _TerrainDetail * (1 - _TerrainBlur);
+                    terrain = lerp(terrain, lightness.xxx, lerp(.54, .08, fidelity)) * lerp(.82, .96, fidelity);
+                    // 탐사한 부분만 지형을 기억합니다. 미탐사 영역에는 해안 등 정적 정보도 드러나지 않습니다.
+                    color.rgb = current ? terrain : terrain * float3(.48, .57, .59) * seen;
                 }
 
-                if (_Surface < .5)
-                {
-                    if (_RevealAll > .5 || !onMap || captured) color.a = 0;
-                    // 블렌딩 대역은 시야의 안쪽에 둡니다. 시야 밖의 오브젝트가 비치지 않습니다.
-                    else if (current) color.a = 1 - smoothstep(0, 2.2, insideSight);
-                }
-                else if (onMap && current && !captured && _RevealAll < .5)
+                if (onMap && current && !captured && _RevealAll < .5)
                     color.rgb *= lerp(.80, 1, smoothstep(0, 2, insideSight));
 
                 if (_Surface > .5 && current && captured)
@@ -112,10 +121,10 @@ Shader "UI/The Developer/Field Map"
                     if (captured)
                     {
                         float2 texel = _MainTex_TexelSize.xy;
-                        float horizontal = min(tex2D(_MainTex, sampleUV - float2(texel.x, 0)).g,
-                            tex2D(_MainTex, sampleUV + float2(texel.x, 0)).g);
-                        float vertical = min(tex2D(_MainTex, sampleUV - float2(0, texel.y)).g,
-                            tex2D(_MainTex, sampleUV + float2(0, texel.y)).g);
+                        float horizontal = min(tex2D(_MainTex, sampleUV - float2(texel.x, 0)).a,
+                            tex2D(_MainTex, sampleUV + float2(texel.x, 0)).a);
+                        float vertical = min(tex2D(_MainTex, sampleUV - float2(0, texel.y)).a,
+                            tex2D(_MainTex, sampleUV + float2(0, texel.y)).a);
                         color.rgb = lerp(color.rgb, float3(.52, .76, .54), .54 * (1 - min(horizontal, vertical)));
                     }
                     float radius = length((input.uv - .5) * 2);

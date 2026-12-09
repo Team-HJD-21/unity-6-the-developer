@@ -77,6 +77,8 @@ namespace TeamHJD.Game.Presentation
                 image.sprite = illustration; image.preserveAspect = true; image.raycastTarget = false;
                 image.color = new Color(.77f, .83f, .82f);
             }
+            if (departure || kind is ScreenKind.MatchResult or ScreenKind.MissionRecovery)
+                MissionFocusGradient.Mount(Panel, new Color(.62f, .57f, .39f, .24f));
             _initialized = false;
             EnsureInitialized();
 

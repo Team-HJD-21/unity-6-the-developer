@@ -20,6 +20,7 @@ public sealed class CommonUiSettingsTests
     private bool _hadPreference;
     private float _oldPreference;
     private readonly System.Collections.Generic.Dictionary<string, int> _oldSkillPreferences = new();
+    private readonly System.Collections.Generic.Dictionary<string, float> _oldVolumes = new();
 
     [TestCase(.5f, UiDisplaySettings.MinimumScale)] [TestCase(2f, UiDisplaySettings.MaximumScale)] [TestCase(.856f, .86f)]
     public void ScaleIsFiniteClampedAndQuantized(float value, float expected)
@@ -98,6 +99,7 @@ public sealed class CommonUiSettingsTests
         yield return null;
         var view = _canvas.GetComponentInChildren<AppSettingsView>();
         var general = view.Panel.Find("General settings");
+        var gameplay = view.Panel.Find("Gameplay settings");
         var audioPage = view.Panel.Find("Audio settings");
 
         Button FindButton(string name) => view.Panel.GetComponentsInChildren<Button>(true).Single(b => b.name == name);
@@ -106,14 +108,34 @@ public sealed class CommonUiSettingsTests
             new AxisEventData(EventSystem.current) { moveDir = direction }, ExecuteEvents.moveHandler);
         void Submit() => ExecuteEvents.Execute(EventSystem.current.currentSelectedGameObject,
             new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
+        void AssertAudioRow(string name, Slider slider, TMP_Text value, Button mute)
+        {
+            Bounds BoundsOf(Transform control) => RectTransformUtility.CalculateRelativeRectTransformBounds(audioPage, control);
+            var labelBounds = BoundsOf(audioPage.Find(name));
+            var controlBounds = BoundsOf(slider.transform);
+            var valueBounds = BoundsOf(value.rectTransform);
+            Assert.That(controlBounds.min.x, Is.GreaterThan(labelBounds.max.x), name);
+            Assert.That(valueBounds.min.x, Is.GreaterThan(controlBounds.max.x), name);
+            Assert.That(BoundsOf(mute.transform).min.x, Is.GreaterThan(valueBounds.max.x), name);
+        }
 
         var minimap = FindButton("Field minimap");
         var compact = FindButton("Minimap size");
+        var overview = FindButton("Tactical overview");
         var territory = FindButton("Territory line");
         var turretInfo = FindButton("Field turret info");
         var alerts = FindButton("Facility alerts");
         var reduceMotion = FindButton("Reduce HUD motion");
-        Assert.That(settings.ShowFieldTurretInfo, Is.True);
+        var displayTab = FindButton("일반");
+        var gameplayTab = FindButton("Gameplay");
+        var audioTab = FindButton("Audio");
+        var debugTab = FindButton("Debug");
+        Assert.That(gameplay.gameObject.activeSelf, Is.False);
+        Assert.That(alerts.transform.parent, Is.SameAs(general));
+        Assert.That(compact.transform.parent, Is.SameAs(general));
+        Assert.That(minimap.transform.parent, Is.SameAs(general));
+        Assert.That(minimap.gameObject.activeInHierarchy, Is.True);
+        Assert.That(settings.TurretInfo, Is.EqualTo(FieldTurretInfoMode.Hover));
         Assert.That(settings.FacilityAlerts, Is.EqualTo(FacilityAlertPlacement.ScreenEdge));
         alerts.onClick.Invoke();
         Assert.That(settings.FacilityAlerts, Is.EqualTo(FacilityAlertPlacement.AroundPlayer));
@@ -121,51 +143,110 @@ public sealed class CommonUiSettingsTests
         Assert.That(view.Preview.GetComponentsInChildren<MissionHealthRing>().Length, Is.EqualTo(2));
         reduceMotion.onClick.Invoke();
         Assert.That(settings.ReduceHudMotion, Is.True);
-        turretInfo.onClick.Invoke();
-        Assert.That(settings.ShowFieldTurretInfo, Is.False);
-        Assert.That(Value(turretInfo), Is.EqualTo("숨김"));
         var skillDock = FindButton("Q/E 위치 가운데");
         var skillInput = FindButton("스킬 교체 클릭 후 휠");
         Assert.That(view.HudScale.navigation.selectOnDown, Is.SameAs(FindButton("Q/E 위치 왼쪽")));
         Assert.That(skillDock.navigation.selectOnRight, Is.SameAs(FindButton("Q/E 위치 오른쪽")));
-        Assert.That(skillDock.navigation.selectOnDown, Is.SameAs(FindButton("스킬 교체 바로 휠")));
-        Assert.That(skillInput.navigation.selectOnDown, Is.SameAs(minimap));
+        Assert.That(skillDock.navigation.selectOnDown, Is.SameAs(minimap));
         skillDock.onClick.Invoke();
-        skillInput.onClick.Invoke();
         Assert.That(settings.SkillDock, Is.EqualTo(SkillDockPosition.Center));
-        Assert.That(settings.SkillInput, Is.EqualTo(SkillPickerInput.ClickThenScroll));
         Assert.That(((RectTransform)view.Preview.Find("Skill 0")).anchorMin.x, Is.EqualTo(.5f));
         Assert.That(view.Preview.Find("Stage terrain").gameObject.activeSelf, Is.True);
+        AssertVitalsPreview();
+        view.HudScale.value = 100;
+        Assert.That(view.Preview.Find("Stage terrain").gameObject.activeSelf, Is.True);
+        Assert.That(view.Preview.Find("Skill 0").localScale.x, Is.EqualTo(1));
+        Assert.That(FindButton("Preview field layout").image.sprite.name, Is.EqualTo("selected-key"));
         FindButton("Preview actual size").onClick.Invoke();
+        view.HudScale.value = 90;
         Assert.That(view.Preview.Find("Stage terrain").gameObject.activeSelf, Is.False);
+        Assert.That(view.Preview.Find("Skill 0").localScale.x, Is.EqualTo(.9f).Within(.001f));
+        Assert.That(FindButton("Preview actual size").image.sprite.name, Is.EqualTo("selected-key"));
+        AssertVitalsPreview();
         Assert.That(view.HudScale.navigation.selectOnRight, Is.Null, "Left and right should adjust the slider.");
         Assert.That(view.MasterVolume.gameObject.activeInHierarchy, Is.False);
-        Assert.That(minimap.transform.parent, Is.SameAs(general));
-        Assert.That(Value(minimap), Is.EqualTo("표시"));
+
+        void AssertVitalsPreview()
+        {
+            var face = view.Preview.Find("Control Unit/Slide/Vitals preview face");
+            Assert.That(face.Find("Vitals emblem plate"), Is.Null);
+            Assert.That(face.Find("Vitals emblem"), Is.Not.Null);
+            var health = (RectTransform)face.Find("CU health cells");
+            var power = (RectTransform)face.Find("CU power cells");
+            foreach (var track in new[] { health, power })
+            {
+                Assert.That(track.localRotation, Is.EqualTo(Quaternion.identity));
+                Assert.That(track.rect.width, Is.GreaterThan(track.rect.height * 6));
+            }
+            var backing = face.Find("Vitals backing").gameObject;
+            var value = face.Find("CU power value plate").gameObject;
+            Assert.That(value.activeSelf, Is.False);
+            ExecuteEvents.Execute(backing, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            Assert.That(value.activeSelf, Is.True);
+            var label = value.GetComponentInChildren<TMP_Text>();
+            label.ForceMeshUpdate();
+            Assert.That(label.GetParsedText(), Is.EqualTo("360 / 500"));
+            Assert.That(label.rectTransform.localScale, Is.EqualTo(Vector3.one));
+            ExecuteEvents.Execute(backing, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
+            Assert.That(value.activeSelf, Is.False);
+        }
         Assert.That(compact.interactable, Is.True);
         compact.onClick.Invoke();
         Assert.That(settings.CompactMinimap, Is.True);
         Assert.That(Value(compact), Is.EqualTo("작게"));
+        Assert.That(Value(minimap), Is.EqualTo("켜짐"));
+        Assert.That(view.Preview.Find("Minimap").gameObject.activeInHierarchy, Is.True);
         minimap.onClick.Invoke();
-        Assert.That(Value(minimap), Is.EqualTo("숨김"));
+        Assert.That(Value(minimap), Is.EqualTo("꺼짐"));
+        Assert.That(view.Preview.Find("Minimap").gameObject.activeInHierarchy, Is.False);
         Assert.That(compact.interactable, Is.False);
-        Assert.That(FindButton("Tactical overview").navigation.selectOnDown, Is.SameAs(territory));
+        Assert.That(Value(compact), Is.EqualTo("꺼짐"));
+
+        EventSystem.current.SetSelectedGameObject(view.HudScale.gameObject);
+        MoveFocus(MoveDirection.Up);
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(displayTab.gameObject));
+        MoveFocus(MoveDirection.Down);
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(gameplayTab.gameObject));
+        Submit();
+        Assert.That(gameplay.gameObject.activeSelf, Is.True);
+        Assert.That(general.gameObject.activeSelf, Is.False);
+        Assert.That(gameplayTab.image.sprite.name, Is.EqualTo("selected-key"));
+        Assert.That(skillInput.transform.parent, Is.SameAs(gameplay));
+        Assert.That(overview.transform.parent, Is.SameAs(gameplay));
+        Assert.That(minimap.gameObject.activeInHierarchy, Is.False);
+        Assert.That(FindButton("Low facility health").transform.parent, Is.SameAs(gameplay));
+        Assert.That(FindButton("Facility hit hold").transform.parent, Is.SameAs(gameplay));
+        MoveFocus(MoveDirection.Right);
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(FindButton("스킬 교체 바로 휠").gameObject));
+        MoveFocus(MoveDirection.Right);
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(skillInput.gameObject));
+        Submit();
+        Assert.That(settings.SkillInput, Is.EqualTo(SkillPickerInput.ClickThenScroll));
+        Assert.That(skillInput.navigation.selectOnDown, Is.SameAs(overview));
+        turretInfo.onClick.Invoke();
+        Assert.That(settings.TurretInfo, Is.EqualTo(FieldTurretInfoMode.OnScreen));
+        Assert.That(Value(turretInfo), Is.EqualTo("화면 안"));
+        turretInfo.onClick.Invoke();
+        Assert.That(settings.TurretInfo, Is.EqualTo(FieldTurretInfoMode.Hidden));
+        Assert.That(Value(turretInfo), Is.EqualTo("끄기"));
+        Assert.That(overview.navigation.selectOnRight, Is.SameAs(turretInfo));
         territory.onClick.Invoke();
         Assert.That(Value(territory), Is.EqualTo("변화 시"));
         Assert.That(settings.FieldTerritory, Is.EqualTo(TerritoryDisplay.Changes));
 
-        var displayTab = FindButton("일반");
-        var audioTab = FindButton("Audio");
-        var debugTab = FindButton("Debug");
-        EventSystem.current.SetSelectedGameObject(view.HudScale.gameObject);
         MoveFocus(MoveDirection.Up);
-        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(displayTab.gameObject));
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(gameplayTab.gameObject));
         MoveFocus(MoveDirection.Down);
         Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(audioTab.gameObject));
         Submit();
         Assert.That(audioPage.gameObject.activeSelf, Is.True);
         Assert.That(general.gameObject.activeSelf, Is.False);
+        Assert.That(gameplay.gameObject.activeSelf, Is.False);
         Assert.That(audioTab.image.sprite.name, Is.EqualTo("selected-key"));
+        Canvas.ForceUpdateCanvases();
+        AssertAudioRow("Master Volume Label", view.MasterVolume, view.MasterValue, FindButton("Master mute"));
+        AssertAudioRow("Music Volume Label", view.MusicVolume, view.MusicValue, FindButton("Music mute"));
+        AssertAudioRow("Effects Volume Label", view.EffectsVolume, view.EffectsValue, FindButton("Effects mute"));
         MoveFocus(MoveDirection.Right);
         Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(view.MasterVolume.gameObject));
         Assert.That(view.MasterVolume.transform.parent, Is.SameAs(audioPage));
@@ -200,13 +281,13 @@ public sealed class CommonUiSettingsTests
         displayTab.onClick.Invoke();
         Assert.That(general.gameObject.activeSelf, Is.True);
         Assert.That(displayTab.image.sprite.name, Is.EqualTo("selected-key"));
-        Assert.That(Value(minimap), Is.EqualTo("숨김"), "Switching tabs keeps pending preferences.");
+        Assert.That(Value(minimap), Is.EqualTo("꺼짐"), "Switching tabs keeps pending preferences.");
 
         view.Back.onClick.Invoke();
         Assert.That(settings.ShowFieldMinimap, Is.True);
         Assert.That(settings.CompactMinimap, Is.False);
         Assert.That(settings.FieldTerritory, Is.EqualTo(TerritoryDisplay.Always));
-        Assert.That(settings.ShowFieldTurretInfo, Is.True, "Back restores pending turret label changes.");
+        Assert.That(settings.TurretInfo, Is.EqualTo(FieldTurretInfoMode.Hover), "Back restores pending turret label changes.");
         Assert.That(settings.SkillDock, Is.EqualTo(SkillDockPosition.Left));
         Assert.That(settings.SkillInput, Is.EqualTo(SkillPickerInput.Scroll));
         Assert.That(settings.FacilityAlerts, Is.EqualTo(FacilityAlertPlacement.ScreenEdge));
@@ -221,8 +302,11 @@ public sealed class CommonUiSettingsTests
         foreach (var key in new[] { "CBC.UI.SkillDock", "CBC.UI.SkillPickerInput", "CBC.UI.FieldMinimap", "CBC.UI.TacticalOverview",
                      "CBC.UI.CompactMinimap", "CBC.UI.FieldTerritory", "CBC.UI.FieldTurretInfo",
                      "CBC.UI.FacilityAlertPlacement", "CBC.UI.ReduceHudMotion",
+                     "CBC.UI.LowFacilityHealthPercent", "CBC.UI.FacilityHitHoldSeconds",
                      GameAudioSettings.MasterMuteKey, GameAudioSettings.MusicMuteKey, GameAudioSettings.EffectsMuteKey })
             _oldSkillPreferences[key] = PlayerPrefs.GetInt(key, -1);
+        foreach (var key in new[] { GameAudioSettings.MasterKey, GameAudioSettings.MusicKey, GameAudioSettings.EffectsKey })
+            _oldVolumes[key] = PlayerPrefs.GetFloat(key, -1);
         var style = Resources.Load<AppScreenStyle>("Core/AppScreenStyle");
         _canvas = Object.Instantiate(style.CanvasPrefab).gameObject;
         var parent = _canvas.GetComponent<AppScreenCanvasView>().Screens;
@@ -241,10 +325,12 @@ public sealed class CommonUiSettingsTests
         _presenter.SetFocused(true); yield return null;
         view = _canvas.GetComponentInChildren<AppSettingsView>();
         view.HudScale.value = 75;
-        view.Panel.GetComponentsInChildren<Button>(true).Single(b => b.name == "Q/E 위치 가운데").onClick.Invoke();
-        view.Panel.GetComponentsInChildren<Button>(true).Single(b => b.name == "스킬 교체 클릭 후 휠").onClick.Invoke();
-        view.Panel.GetComponentsInChildren<Button>(true).Single(b => b.name == "Facility alerts").onClick.Invoke();
-        view.Panel.GetComponentsInChildren<Button>(true).Single(b => b.name == "Reduce HUD motion").onClick.Invoke();
+        Button Option(string name) => view.Panel.GetComponentsInChildren<Button>(true).Single(b => b.name == name);
+        Option("Q/E 위치 가운데").onClick.Invoke();
+        Option("Facility alerts").onClick.Invoke();
+        Option("Reduce HUD motion").onClick.Invoke();
+        Option("Gameplay").onClick.Invoke();
+        Option("스킬 교체 클릭 후 휠").onClick.Invoke();
         view.Apply.onClick.Invoke();
         Assert.That(settings.HudScale, Is.EqualTo(.75f));
         Assert.That(new UiDisplaySettings().HudScale, Is.EqualTo(.75f));
@@ -275,6 +361,9 @@ public sealed class CommonUiSettingsTests
             foreach (var saved in _oldSkillPreferences)
                 if (saved.Value < 0) PlayerPrefs.DeleteKey(saved.Key); else PlayerPrefs.SetInt(saved.Key, saved.Value);
             _oldSkillPreferences.Clear();
+            foreach (var saved in _oldVolumes)
+                if (saved.Value < 0) PlayerPrefs.DeleteKey(saved.Key); else PlayerPrefs.SetFloat(saved.Key, saved.Value);
+            _oldVolumes.Clear();
             PlayerPrefs.Save(); yield return new ExitPlayMode();
         }
     }

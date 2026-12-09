@@ -61,6 +61,29 @@ public sealed class TacticalHudView : MonoBehaviour
         if(Canvas!=null){Canvas.overrideSorting=true;Canvas.sortingOrder=SortingOrder;}
         foreach (var panel in new[] { Dock, UpgradeDrawer, SettingsDrawer })
             if (panel != null) MissionUiArt.UseSprite(panel.GetComponent<Image>(), MissionUiArt.Shell, Color.white);
+        CenterDock(Dock, 24);
+        CenterDock(UpgradeDrawer, 154);
+        if (Title != null)
+        {
+            Title.fontSize = 22;
+            Title.rectTransform.sizeDelta = new Vector2(172, 28);
+        }
+        if (Stats != null)
+        {
+            Stats.rectTransform.anchorMin = Stats.rectTransform.anchorMax = Stats.rectTransform.pivot = Vector2.up;
+            Stats.rectTransform.anchoredPosition = new Vector2(281, -12);
+            Stats.rectTransform.sizeDelta = new Vector2(95, 24);
+            Stats.alignment = TextAlignmentOptions.MidlineRight;
+            Stats.color = MissionUiArt.Paper;
+        }
+        if (PowerValue != null)
+        {
+            PowerValue.fontSize = 20;
+            PowerValue.rectTransform.sizeDelta = new Vector2(112, 26);
+        }
+        if (ThreatIcon != null) ThreatIcon.rectTransform.anchoredPosition = new Vector2(302, -76);
+        if (ThreatValue != null) ThreatValue.rectTransform.anchoredPosition = new Vector2(331, -74);
+        if (DockHealth != null) DockHealth.rectTransform.sizeDelta = new Vector2(272, 11);
         foreach (var button in new[] { ToggleMap, Close, Upgrade, LevelUp, LevelDown, LowPlus,
             LowMinus, FirePlus, FireMinus, AutoActivate, BatchActivate, BatchDeactivate, SelectMultiple,
             FocusPlayer, FocusCU, MapSettings, Ranges, Scenery, ClearGoal })
@@ -77,13 +100,23 @@ public sealed class TacticalHudView : MonoBehaviour
         if (FocusPlayer != null && FocusPlayer.GetComponent<UiButtonFeedback>()?.Icon is Image focusIcon)
             MissionUiArt.UseSprite(focusIcon, MissionUiArt.PlayerLocator, Color.white);
     }
-    public void Bind(TacticalCommandController owner) => Owner = owner;
+    private static void CenterDock(RectTransform panel, float bottom)
+    {
+        if (panel == null) return;
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(.5f, 0);
+        panel.anchoredPosition = new Vector2(0, bottom);
+    }
+    public void Bind(TacticalCommandController owner)
+    {
+        Owner = owner;
+        if (ModeEffect != null && WorldGraphic != null) ModeEffect.PlaceMapFrame(WorldClip, WorldGraphic.transform);
+    }
     internal void BindVitals(TacticalHudStyle style) => _vitals = new TacticalVitalsReadout(CommandRoot, style.Common);
 
     internal void RefreshVitals(TacticalPresentationRules.Vitality player, TacticalPresentationRules.Vitality controlUnit,
-        StagePlayerVitalsView values, float scale)
+        int power, int maximumPower, float scale)
     {
-        _vitals?.Render(player, controlUnit, values?.AvailablePower ?? 0, values?.MaximumPower ?? 0, scale);
+        _vitals?.Render(player, controlUnit, power, maximumPower, scale);
     }
 
     internal void PlaceFieldMapButton(float minimapSize, float hudScale)
@@ -119,13 +152,15 @@ internal sealed class TacticalVitalsReadout
     private readonly RectTransform _controlUnit;
     private readonly TMP_Text _playerValue, _cuValue, _powerValue;
     private readonly TacticalHealthGraphic _playerHealth, _cuHealth;
+    private readonly MissionMeter _powerMeter;
+    private readonly PowerSpendFeedback _powerSpend = new();
     private (int current, int max) _shownPlayer, _shownCu, _shownPower;
     internal RectTransform Rect { get; }
 
     internal TacticalVitalsReadout(RectTransform parent, CombatHudStyle style)
     {
         _style = style;
-        // 범례·사건 목록은 좌측을 사용하고, 위쪽 중앙에는 전장의 시계가 남습니다.
+        // 위쪽 중앙에는 전장의 시계가 남습니다.
         Rect = NewRect("Tactical vitals", parent, new Vector2(-32, -30), new Vector2(464, 58));
         Rect.anchorMin = Rect.anchorMax = Rect.pivot = Vector2.one;
         var plate = Rect.gameObject.AddComponent<Image>();
@@ -146,14 +181,17 @@ internal sealed class TacticalVitalsReadout
         Glyph("Relay", _controlUnit, "owner_cu", new Vector2(12, -9), 35, style.Text);
         _cuValue = Value("CU health", _controlUnit, new Vector2(55, -8), 118, style.Text);
         _cuHealth = Graphic<TacticalHealthGraphic>("CU HP", _controlUnit, new Vector2(55, -34), new Vector2(116, 8));
-        Glyph("Power", _controlUnit, "stat_power", new Vector2(184, -18), 20, style.Power);
-        _powerValue = Value("Available power", _controlUnit, new Vector2(206, -17), 75, style.Power);
+        Glyph("Power", _controlUnit, "stat_power", new Vector2(181, -11), 19, style.Power);
+        _powerValue = Value("Available power", _controlUnit, new Vector2(202, -8), 78, style.Power);
         _powerValue.alignment = TextAlignmentOptions.MidlineRight;
+        _powerMeter = MissionMeter.Mount(NewRect("CU power meter", _controlUnit, new Vector2(183, -34), new Vector2(98, 8)));
     }
 
     internal void Render(TacticalPresentationRules.Vitality player, TacticalPresentationRules.Vitality cu,
         int power, int maxPower, float scale)
     {
+        float now = Time.unscaledTime;
+        _powerSpend.Sample(power, cu.Maximum > 0 && player.Maximum > 0 ? maxPower : 0, now);
         Rect.gameObject.SetActive(player.Maximum > 0);
         if (player.Maximum <= 0) return;
         Rect.localScale = Vector3.one * Mathf.Clamp(scale, .85f, 1.1f);
@@ -163,6 +201,9 @@ internal sealed class TacticalVitalsReadout
         if (cu.Maximum <= 0) return;
         UpdateValue(_cuValue, ref _shownCu, cu.Health, cu.Maximum);
         UpdateValue(_powerValue, ref _shownPower, power, maxPower);
+        float balance = maxPower > 0 ? power / (float)maxPower : 0;
+        // 확정 수치와 기호의 톤은 고정하고 소모 잔상만 게이지에 남깁니다.
+        _powerMeter.Set(balance, _style.Power, cells: 6, trail: _powerSpend.Trail(balance));
         RefreshBar(_cuHealth, cu);
     }
 
@@ -181,12 +222,13 @@ internal sealed class TacticalVitalsReadout
             bar.Set(value.Fraction, trail, tone);
     }
 
-    private void Glyph(string name, RectTransform parent, string sprite, Vector2 point, int size, Color color)
+    private Image Glyph(string name, RectTransform parent, string sprite, Vector2 point, int size, Color color)
     {
         var image = Graphic<Image>(name, parent, point, Vector2.one * size);
         image.sprite = _style.Get(sprite);
         image.preserveAspect = true;
         image.color = color;
+        return image;
     }
 
     private TMP_Text Value(string name, RectTransform parent, Vector2 point, int width, Color color)

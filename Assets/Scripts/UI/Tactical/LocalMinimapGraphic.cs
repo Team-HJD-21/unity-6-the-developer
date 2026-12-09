@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using System;
 
 /// <summary>원 안에서만 지도 배율을 조작합니다. 월드 좌표와 플레이어 시야는 그대로입니다.</summary>
 public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPointerExitHandler,
@@ -10,16 +11,19 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
     private float _targetRadius = 42f;
     private Texture2D _pointerTexture;
     private bool _ownsCursor;
+    private Action _openMap;
+    private float _resetAt = float.PositiveInfinity;
     public float Radius { get; private set; } = 42f;
     public float Zoom => _defaultRadius / Radius;
     public bool IsHovered { get; private set; }
     public float Focus { get; private set; }
 
-    public void Configure(float radius, Texture2D pointerTexture)
+    public void Configure(float radius, Texture2D pointerTexture, Action openMap = null)
     {
         _defaultRadius = Mathf.Max(1f, radius);
         Radius = _targetRadius = _defaultRadius;
         _pointerTexture = pointerTexture;
+        _openMap = openMap;
     }
 
     public void OnPointerEnter(PointerEventData data)
@@ -46,12 +50,23 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
     {
         if (!isActiveAndEnabled || !Raycast(data.position, data.pressEventCamera) ||
             data.button != PointerEventData.InputButton.Left) return;
-        if (data.clickCount >= 2) _targetRadius = _defaultRadius;
+        if (data.clickCount == 2)
+        {
+            _resetAt = float.PositiveInfinity;
+            _openMap?.Invoke();
+        }
+        else if (data.clickCount == 1)
+            _resetAt = Time.unscaledTime + .32f;
         data.Use();
     }
 
     public void Tick(float unscaledDelta)
     {
+        if (Time.unscaledTime >= _resetAt)
+        {
+            _resetAt = float.PositiveInfinity;
+            _targetRadius = _defaultRadius;
+        }
         Radius = Mathf.Lerp(Radius, _targetRadius, 1 - Mathf.Exp(-18f * unscaledDelta));
         if (Mathf.Abs(Radius - _targetRadius) < .002f) Radius = _targetRadius;
         Focus = Mathf.MoveTowards(Focus, IsHovered ? 1 : 0, unscaledDelta * 8f);
@@ -74,6 +89,7 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
     protected override void OnDisable()
     {
         ReleasePointer();
+        _resetAt = float.PositiveInfinity;
         Focus = 0;
         base.OnDisable();
     }

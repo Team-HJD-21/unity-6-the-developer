@@ -11,7 +11,7 @@ using EntityId = TeamHJD.Game.Domain.EntityId;
 
 public sealed partial class TacticalCommandController
 {
-    internal enum FieldWarningKind { Hit, Critical, TerritoryLost, Destroyed }
+    internal enum FieldWarningKind { Tracking, Hit, Critical, TerritoryLost, Destroyed }
     private enum WarningEdge { Left, Right, Bottom, Top }
     private const float WarningInset = 10f;
     private const float WarningSpacing = 6f;
@@ -21,6 +21,9 @@ public sealed partial class TacticalCommandController
         public bool WasAlertable;
         public bool WasCaptured;
         public bool IsControlUnit;
+        public EntityId TurretId;
+        public bool Persistent;
+        public float VisibleUntil => Persistent ? float.PositiveInfinity : Until;
         public Vector2 LastPosition;
         public Sprite Glyph;
         public FieldWarningKind Kind;
@@ -39,6 +42,7 @@ public sealed partial class TacticalCommandController
         public Color ColorFor(TacticalHudStyle style) => Kind switch
         {
             FieldWarningKind.TerritoryLost => style.Common.Accent,
+            FieldWarningKind.Tracking => style.Common.Power,
             FieldWarningKind.Critical => Color.Lerp(style.Enemy, style.Common.Power, .32f),
             _ => Color.Lerp(style.Enemy, style.Common.Text, IsControlUnit ? .35f : .2f)
         };
@@ -80,6 +84,9 @@ public sealed partial class TacticalCommandController
     private RectTransform _fieldWarningLayer;
     private FieldWarningMarker _controlUnitWarningMarker;
     private readonly FacilityWarning _controlUnitWarning = new() { IsControlUnit = true };
+    private readonly FacilityWarning _controlUnitTracking = new()
+    { IsControlUnit = true, Persistent = true, Kind = FieldWarningKind.Tracking, Since = float.NegativeInfinity };
+
     private Guid _fieldWarningGrid;
 
     private void ResetFieldTurretWarnings()
@@ -87,6 +94,7 @@ public sealed partial class TacticalCommandController
         _fieldTurretWarnings.Clear();
         _activeFacilityWarnings.Clear();
         _controlUnitWarning.Until = 0;
+        _controlUnitWarning.Persistent = false;
         _fieldWarningGrid = Guid.Empty;
         HideFieldWarnings();
     }
@@ -111,32 +119,38 @@ public sealed partial class TacticalCommandController
         }
 
         // CU와 터렛 모두 같은 Match 표본을 사용합니다. 회복·최초 바인딩은 피격이 아닙니다.
-        if (_cuVitality.Maximum == 0 || !TryControlPosition(out var controlPosition))
-            _controlUnitWarning.Until = 0;
-        else if (_cuVitality.HitAt == now)
+        Vector2 controlPosition = default;
+        bool hasControl = _cuVitality.Maximum > 0 && TryControlPosition(out controlPosition);
+        float lowHealth = (_app?.DisplaySettings.LowFacilityHealthPercent ?? 10) * .01f;
+        _controlUnitWarning.Persistent = hasControl && _cuVitality.Health > 0 && _cuVitality.Fraction <= lowHealth;
+        if (!hasControl) _controlUnitWarning.Until = 0;
+        else
         {
             _controlUnitWarning.LastPosition = controlPosition;
             _controlUnitWarning.Glyph = Style.Common.Get("owner_cu");
-            SetFieldWarning(_controlUnitWarning, DamageKind(_cuVitality), now);
+            if (_cuVitality.HitAt == now) SetFieldWarning(_controlUnitWarning, DamageKind(_cuVitality), now);
+            else if (_controlUnitWarning.Persistent && _controlUnitWarning.Until <= now)
+                _controlUnitWarning.Kind = FieldWarningKind.Critical;
         }
         _controlUnitWarning.HealthFraction = _cuVitality.Fraction;
-        if (_controlUnitWarning.Until > now) _activeFacilityWarnings.Add(_controlUnitWarning);
+        if (_controlUnitWarning.VisibleUntil > now) _activeFacilityWarnings.Add(_controlUnitWarning);
 
         foreach (var row in _rows)
         {
             bool captured = regions.TryIsCapturedAt(row.Position, out bool confirmed) && confirmed;
             Vector2 position = Point(row);
-            bool known = captured || _fieldVisibility == null ||
-                _fieldVisibility.At(position) != FieldVisibilityState.Unseen;
+            bool known = captured || KnowsTurret(row) || _fieldVisibility?.At(position) == FieldVisibilityState.Remembered;
             bool alertable = known && row.IsInitialized && !row.IsLocked && !row.IsDestroyed;
+            float fraction = row.MaxHealth > 0 ? row.CurrentHealth / (float)row.MaxHealth : 0;
+            bool low = known && row.IsInitialized && !row.IsDestroyed && fraction > 0 && fraction <= lowHealth;
             if (!_fieldTurretWarnings.TryGetValue(row.EntityId, out var warning))
             {
-                if (!alertable) continue;
-                _fieldTurretWarnings.Add(row.EntityId, warning = new FacilityWarning());
+                if (!alertable && !low) continue;
+                _fieldTurretWarnings.Add(row.EntityId, warning = new FacilityWarning { TurretId = row.EntityId });
             }
 
             // 발견한 터렛의 피격과 전술지도의 점유지 원격 조작은 다른 조건을 사용합니다.
-            if (alertable)
+            if (alertable || low)
             {
                 warning.LastPosition = position;
                 warning.Glyph = Style.GlyphFor(row.DefinitionId.Value);
@@ -156,14 +170,16 @@ public sealed partial class TacticalCommandController
                 SetFieldWarning(warning, DamageKind(_damage[row.EntityId]), now);
             }
             warning.WasAlertable = alertable;
-            warning.HealthFraction = row.MaxHealth > 0 ? (float)row.CurrentHealth / row.MaxHealth : 0;
+            warning.HealthFraction = fraction;
+            warning.Persistent = low;
+            if (low && warning.Until <= now) warning.Kind = FieldWarningKind.Critical;
             warning.WasCaptured = alertable && captured;
-            if (warning.Until > now) _activeFacilityWarnings.Add(warning);
+            if (warning.VisibleUntil > now) _activeFacilityWarnings.Add(warning);
         }
 
         _expiredFieldWarnings.Clear();
         foreach (var entry in _fieldTurretWarnings)
-            if (!_byId.ContainsKey(entry.Key) || (!entry.Value.WasAlertable && entry.Value.Until <= now))
+            if (!_byId.ContainsKey(entry.Key) || (!entry.Value.WasAlertable && entry.Value.VisibleUntil <= now))
                 _expiredFieldWarnings.Add(entry.Key);
         foreach (var id in _expiredFieldWarnings) _fieldTurretWarnings.Remove(id);
     }
@@ -176,17 +192,20 @@ public sealed partial class TacticalCommandController
 
     private void SetFieldWarning(FacilityWarning warning, FieldWarningKind kind, float now)
     {
+        int holdOverride = _app?.DisplaySettings.FacilityHitHoldSeconds ?? 0;
+        float hold = holdOverride > 0 && (kind is FieldWarningKind.Hit or FieldWarningKind.Critical) ? holdOverride : Style.HitHoldSeconds;
         // 연속 피격은 유지하고, 처음 맞거나 표시 주기가 지나 다시 맞았을 때만 강조합니다.
-        if (warning.Until <= now || warning.Kind != kind || now - warning.Since >= Style.HitHoldSeconds)
+        if (warning.Until <= now || warning.Kind != kind || now - warning.Since >= hold)
             warning.Since = now;
         warning.Kind = kind;
-        warning.Until = now + Style.HitHoldSeconds;
+        warning.Until = now + hold;
         if (kind is FieldWarningKind.Hit or FieldWarningKind.Critical) warning.StampImpact(now);
     }
 
     internal void RenderFacilityWarnings()
     {
-        if (_sampledRegions == null || !CanRenderFacilityWarnings)
+        // 지도에서는 시설의 실제 좌표에 표식을 그리고 필드용 방향 표식은 숨깁니다.
+        if (IsOpen || _sampledRegions == null || !CanRenderFacilityWarnings)
         {
             HideFieldWarnings();
             return;
@@ -204,7 +223,7 @@ public sealed partial class TacticalCommandController
         Rect safeArea = WarningSafeArea(canvas);
         var display = _app != null && _app.IsInitialized ? _app.DisplaySettings : null;
         float hudScale = display?.HudScale ?? 1f;
-        bool orbit = !IsOpen && display?.FacilityAlerts == FacilityAlertPlacement.AroundPlayer;
+        bool orbit = display?.FacilityAlerts == FacilityAlertPlacement.AroundPlayer;
         bool reduceMotion = display?.ReduceHudMotion == true;
         float scale = Mathf.Max(hudScale, .85f / Mathf.Max(.1f, View.Canvas.rootCanvas.scaleFactor));
         Vector2 turretHalf = FieldWarningMarker.Size(false) * (scale * .5f);
@@ -212,7 +231,7 @@ public sealed partial class TacticalCommandController
         Rect turretRail = WarningRail(safeArea, turretHalf, scale);
         Rect cuRail = WarningRail(safeArea, cuHalf, scale);
         Rect viewport = camera.rect;
-        Vector2 origin = WarningCanvasPoint(IsOpen ? Vector2.one * .5f : (Vector2)camera.WorldToViewportPoint(PlayerPosition));
+        Vector2 origin = WarningCanvasPoint(camera.WorldToViewportPoint(PlayerPosition));
 
         _fieldWarningClusters.Clear();
         foreach (var warning in _fieldTurretWarnings.Values)
@@ -221,7 +240,16 @@ public sealed partial class TacticalCommandController
                 AddFieldWarningCluster(threat, turretHalf, scale);
         }
 
-        bool controlOffscreen = TryProject(_controlUnitWarning, cuRail, out var controlThreat);
+        var control = _controlUnitWarning;
+        bool trackControl = !IsOpen && display?.ShowFieldMinimap == false;
+        if (trackControl && control.VisibleUntil <= now &&
+            _cuVitality.Health > 0 && TryControlPosition(out var controlPosition))
+        {
+            _controlUnitTracking.LastPosition = controlPosition;
+            _controlUnitTracking.HealthFraction = _cuVitality.Fraction;
+            control = _controlUnitTracking;
+        }
+        bool controlOffscreen = TryProject(control, cuRail, out var controlThreat, trackControl);
         if (!controlOffscreen && _fieldWarningClusters.Count == 0)
         {
             HideFieldWarnings();
@@ -258,14 +286,18 @@ public sealed partial class TacticalCommandController
         Vector2 WarningCanvasPoint(Vector2 cameraPoint) => canvas.min +
             Vector2.Scale(canvas.size, viewport.min + Vector2.Scale(viewport.size, cameraPoint));
 
-        bool TryProject(FacilityWarning warning, Rect rail, out FieldWarningCluster threat)
+        bool TryProject(FacilityWarning warning, Rect rail, out FieldWarningCluster threat, bool showInView = false)
         {
             threat = default;
-            if (warning.Until <= now || rail.width <= 0 || rail.height <= 0) return false;
+            if (warning.VisibleUntil <= now || rail.width <= 0 || rail.height <= 0) return false;
             Vector3 screen = camera.WorldToViewportPoint(warning.LastPosition);
-            if (screen.z <= 0 || InCameraViewport(screen)) return false;
+            if (screen.z <= 0 || InCameraViewport(screen) && !warning.Persistent && !showInView) return false;
             Vector2 direction = (WarningCanvasPoint(screen) - origin).normalized;
-            if (direction.sqrMagnitude < .01f) return false;
+            if (direction.sqrMagnitude < .01f)
+            {
+                if (!showInView) return false;
+                direction = Vector2.down;
+            }
             Vector2 start = new(Mathf.Clamp(origin.x, rail.xMin, rail.xMax), Mathf.Clamp(origin.y, rail.yMin, rail.yMax));
             float x = direction.x < 0 ? rail.xMin : rail.xMax;
             float y = direction.y < 0 ? rail.yMin : rail.yMax;
@@ -277,7 +309,7 @@ public sealed partial class TacticalCommandController
             else point.y = y;
             threat = new FieldWarningCluster
             {
-                Point = point, Direction = direction, Warning = warning, Until = warning.Until, Count = 1,
+                Point = point, Direction = direction, Warning = warning, Until = warning.VisibleUntil, Count = 1,
                 Edge = side ? direction.x < 0 ? WarningEdge.Left : WarningEdge.Right
                     : direction.y < 0 ? WarningEdge.Bottom : WarningEdge.Top
             };
@@ -535,6 +567,7 @@ public sealed partial class TacticalCommandController
             float pulse = reduceMotion ? 0 : cluster.Warning.Pulse(now);
             Color color = Color.Lerp(cluster.Warning.ColorFor(style), style.Common.Text, pulse * .35f);
             _healthRing.Set(cluster.Warning.HealthFraction, color);
+            _badge.enabled = cluster.Warning.Kind != FieldWarningKind.Tracking;
             if (_badge.Shape != symbol || _badge.color != color) _badge.Set(symbol, color);
             _arrow.enabled = cluster.Direction.sqrMagnitude > .001f;
             _arrow.color = color;

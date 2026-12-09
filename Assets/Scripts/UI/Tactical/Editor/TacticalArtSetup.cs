@@ -169,8 +169,21 @@ public static class TacticalArtSetup
                 {clone.SetTileFlags(cell,TileFlags.None);clone.SetColor(cell,map.GetColor(cell));clone.SetTransformMatrix(cell,map.GetTransformMatrix(cell));}
                 var renderer=layer.GetComponent<TilemapRenderer>();renderer.sortingLayerID=sourceRenderer.sortingLayerID;renderer.sortingOrder=sourceRenderer.sortingOrder;renderer.sharedMaterial=material;
             }
-            int width=512,height=Mathf.Max(1,Mathf.RoundToInt(width*bounds.height/bounds.width));
-            string path=Art+"/Stage_1-overview.png";File.WriteAllBytes(path,Render(preview,bounds,width,height,new Color(.035f,.055f,.06f,1)));style.OverviewTerrain=Import(path,false);
+            const int longEdge = 4096;
+            float scale = longEdge / Mathf.Max(bounds.width, bounds.height);
+            int width = Mathf.Max(1, Mathf.RoundToInt(bounds.width * scale));
+            int height = Mathf.Max(1, Mathf.RoundToInt(bounds.height * scale));
+            string path = Art + "/Stage_1-overview.png";
+            File.WriteAllBytes(path, Render(preview, bounds, width, height, new Color(.035f, .055f, .06f, 1)));
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.maxTextureSize = longEdge;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.filterMode = FilterMode.Point;
+            importer.mipmapEnabled = true;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.SaveAndReimport();
+            style.OverviewTerrain = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             style.TerrainScene=FieldScene;style.TerrainBounds=bounds;
         }
         finally

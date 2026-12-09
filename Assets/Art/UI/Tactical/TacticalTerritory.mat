@@ -36,8 +36,8 @@ Material:
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
     m_Colors:
-    - _Available: {r: 0.73, g: 0.71, b: 0.54, a: 0.1}
-    - _Captured: {r: 0.38, g: 0.74, b: 0.53, a: 0.29}
+    - _Available: {r: 0.52, g: 0.67, b: 0.63, a: 0.11}
+    - _Captured: {r: 0.31, g: 0.64, b: 0.45, a: 0.27}
     - _Capturing: {r: 0.87, g: 0.68, b: 0.35, a: 0.28}
     - _Unoccupied: {r: 0.09, g: 0.1, b: 0.13, a: 0.18}
   m_BuildTextureStacks: []

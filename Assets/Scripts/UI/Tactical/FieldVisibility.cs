@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using UnityEngine;
+using EntityId = TeamHJD.Game.Domain.EntityId;
 
 public enum FieldVisibilityState { Unseen, Remembered, Current }
 
@@ -11,12 +15,19 @@ public sealed class FieldVisibility : IDisposable
     {
         internal Rect Bounds;
         internal byte[] Seen;
+        internal readonly HashSet<EntityId> KnownTurrets = new();
+        internal readonly HashSet<EntityId> ActivatedTurrets = new();
     }
 
     private readonly int _width, _height;
     private readonly Exploration _exploration;
     private readonly Color32[] _pixels;
     private readonly bool[] _captured;
+    private readonly byte[] _turretCoverage;
+    private List<(Vector2 position, float radius)> _turretSight = new();
+    private List<(Vector2 position, float radius)> _nextTurretSight = new();
+    private const float FadeWidth = 2.2f;
+    private const float TurretSightMultiplier = 1.2f;
     private RegionGridSnapshot _region;
     private Vector2 _center, _bakedCenter;
     private float _radius, _bakedRadius;
@@ -34,6 +45,7 @@ public sealed class FieldVisibility : IDisposable
         _height = Mathf.Clamp(Mathf.CeilToInt(bounds.height), 1, 512);
         _pixels = new Color32[_width * _height];
         _captured = new bool[_pixels.Length];
+        _turretCoverage = new byte[_pixels.Length];
         _exploration = exploration ?? throw new ArgumentNullException(nameof(exploration));
         if (_exploration.Bounds != bounds || _exploration.Seen?.Length != _pixels.Length)
         {
@@ -54,17 +66,24 @@ public sealed class FieldVisibility : IDisposable
         _radius = Mathf.Max(0f, radius);
     }
 
-    public void Observe(Vector2 fieldActor, float radius, RegionGridSnapshot region)
+    public void Observe(Vector2 fieldActor, float radius, RegionGridSnapshot region,
+        IReadOnlyList<TurretPresentationSnapshot> turrets = null)
     {
         MoveObserver(fieldActor, radius);
         float sampleWidth = Bounds.width / _width, sampleHeight = Bounds.height / _height;
         float sampleStep = Mathf.Min(sampleWidth, sampleHeight) * .75f;
         bool regionChanged = !_sampled || !ReferenceEquals(region, _region);
+        _region = region;
+        _sampled = true;
+        bool turretSightChanged = SampleTurretSight(turrets);
+        if (turrets != null)
+            foreach (var turret in turrets)
+                if (At(turret.Position) == FieldVisibilityState.Current ||
+                    _exploration.ActivatedTurrets.Contains(turret.EntityId)) _exploration.KnownTurrets.Add(turret.EntityId);
         // 정기 표본에서 충분히 움직였거나 점유가 바뀔 때만 기억 텍스처를 올립니다.
-        if (!regionChanged && _radius == _bakedRadius && (_center - _bakedCenter).sqrMagnitude < sampleStep * sampleStep)
+        if (!regionChanged && !turretSightChanged && _radius == _bakedRadius && (_center - _bakedCenter).sqrMagnitude < sampleStep * sampleStep)
             return;
         if (regionChanged) RebuildCaptured(region);
-        _sampled = true;
         _bakedCenter = _center;
         _bakedRadius = _radius;
         _region = region;
@@ -76,13 +95,58 @@ public sealed class FieldVisibility : IDisposable
             {
                 int i = y * _width + x;
                 float dx = Bounds.xMin + (x + .5f) * sampleWidth - _center.x;
-                if (dx * dx + dy * dy <= radiusSquared || _captured[i]) _exploration.Seen[i] = 1;
+                bool terrainVisible = _captured[i] || _turretCoverage[i] >= 128;
+                if (dx * dx + dy * dy <= radiusSquared || terrainVisible) _exploration.Seen[i] = 1;
+                // 경계 렌더러는 G로 외부 시야를 읽고, 지도는 A에서 실제 점유만 읽습니다.
                 _pixels[i] = new Color32(_exploration.Seen[i] != 0 ? (byte)255 : (byte)0,
-                    _captured[i] ? (byte)255 : (byte)0, 0, 255);
+                    terrainVisible ? (byte)255 : (byte)0, _turretCoverage[i], _captured[i] ? (byte)255 : (byte)0);
             }
         }
         Mask.SetPixels32(_pixels);
         Mask.Apply(false, false);
+    }
+
+    public bool KnowsTurret(EntityId id) => _exploration.KnownTurrets.Contains(id);
+
+    private FieldVisibilityState At(BattlefieldPoint point) => At(new Vector2((float)point.X, (float)point.Y));
+
+    private bool SampleTurretSight(IReadOnlyList<TurretPresentationSnapshot> turrets)
+    {
+        _nextTurretSight.Clear();
+        float turretRadius = Mathf.Min(_radius * TurretSightMultiplier, Bounds.size.magnitude);
+        if (turrets != null)
+        {
+            foreach (var turret in turrets)
+            {
+                if (turret.IsDestroyed) { _exploration.ActivatedTurrets.Remove(turret.EntityId); continue; }
+                if (turret.IsActivated) _exploration.ActivatedTurrets.Add(turret.EntityId);
+                if (turretRadius <= 0 || !_exploration.ActivatedTurrets.Contains(turret.EntityId)) continue;
+                _nextTurretSight.Add((new Vector2((float)turret.Position.X, (float)turret.Position.Y), turretRadius));
+            }
+        }
+        if (_turretSight.SequenceEqual(_nextTurretSight)) return false;
+        (_turretSight, _nextTurretSight) = (_nextTurretSight, _turretSight);
+        Array.Clear(_turretCoverage, 0, _turretCoverage.Length);
+        float stepX = Bounds.width / _width, stepY = Bounds.height / _height;
+        foreach (var circle in _turretSight)
+        {
+            float extent = circle.radius + FadeWidth;
+            Vector2 center = circle.position - Bounds.min;
+            int left = Mathf.Clamp(Mathf.FloorToInt((center.x - extent) / stepX), 0, _width - 1);
+            int right = Mathf.Clamp(Mathf.CeilToInt((center.x + extent) / stepX), 0, _width - 1);
+            int bottom = Mathf.Clamp(Mathf.FloorToInt((center.y - extent) / stepY), 0, _height - 1);
+            int top = Mathf.Clamp(Mathf.CeilToInt((center.y + extent) / stepY), 0, _height - 1);
+            for (int y = bottom; y <= top; y++)
+            for (int x = left; x <= right; x++)
+            {
+                var sample = new Vector2((x + .5f) * stepX, (y + .5f) * stepY);
+                float distance = circle.radius - Vector2.Distance(sample, center);
+                byte coverage = (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f + distance / (2 * FadeWidth)) * 255);
+                int i = y * _width + x;
+                if (coverage > _turretCoverage[i]) _turretCoverage[i] = coverage;
+            }
+        }
+        return true;
     }
 
     public FieldVisibilityState At(Vector2 world)
@@ -95,6 +159,8 @@ public sealed class FieldVisibility : IDisposable
         if ((_center - world).sqrMagnitude <= _radius * _radius ||
             (_region != null && _region.TryIsCapturedAt(point, out bool captured) && captured))
             return FieldVisibilityState.Current;
+        foreach (var turret in _turretSight)
+            if ((turret.position - world).sqrMagnitude <= turret.radius * turret.radius) return FieldVisibilityState.Current;
         return _exploration.Seen[texel] != 0 ? FieldVisibilityState.Remembered : FieldVisibilityState.Unseen;
     }
 

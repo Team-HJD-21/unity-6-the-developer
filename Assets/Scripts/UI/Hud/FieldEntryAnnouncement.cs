@@ -57,6 +57,7 @@ public sealed class FieldEntryAnnouncement : MonoBehaviour
         var shadeImage = shade.GetComponent<Image>();
         MissionUiArt.UseSprite(shadeImage, MissionUiArt.ReturnShade, Color.white);
         shadeImage.raycastTarget = false;
+        MissionFocusGradient.Mount(surface, new Color(.71f, .62f, .36f, .20f));
 
         var title = _message.rectTransform;
         title.SetParent(surface, false);

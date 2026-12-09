@@ -2,9 +2,29 @@
 
 12월 3일 Field UI 인계 v1.0과 후속 결정을 실제 Unity 구현에 연결한 기록이다. 다음 변경에서도 화면, 조작, 데이터 원본과 테스트를 함께 기록한다.
 
-12월 8일 확정한 외형과 표시 규칙은 [전 씬 UI 디자인 기준](../94_art/ui-asset-style-guide.md)에 둔다. 적용할 함수·에셋과 검수 순서는 [UI 구현 배치](field-ui-implementation-plan.md)에 있다. 이 문서의 다음 표는 적용 이력이다. main 기준 최종 변경과 실제 플레이 화면은 [PR #783 검토 기록](../03_team/00_reviews/pr-783-field-ui.md)에서 확인한다.
+12월 8일 확정한 외형과 표시 규칙은 [전 씬 UI 디자인 기준](../94_art/ui-asset-style-guide.md)에 둔다. 적용할 함수·에셋과 검수 순서는 [UI 구현 배치](field-ui-implementation-plan.md)에 있다. 이 문서의 다음 표는 당시 Unity 반영 상태와 검증 기록이다.
 
-## 장비 HUD와 전술지도 후속 반영
+## 12월 10일 터렛 카드·전술지도 후속
+
+- 필드 수리는 터렛 카드의 하단에 글자만 표시한다. 터렛 전력 팝업은 볼트와 증감 수치만 보여준다. 플레이어/CU 실측값은 기존 노출 시간이 끝나면 0.32초 동안 사라진다.
+- 전술지도는 범례와 화면 가장자리 시설 경보를 없애고, 실제 시설 위치에는 계속 피격을 표시한다. 시설 상태는 가동의 연두색 전원, 정지의 청색 대시, 잠금의 황동 자물쇠, 파괴의 적색 X로 구별한다.
+- 선택 카드는 아래 가운데에 두며 가동 중인 터렛은 끌 때 돌아올 전력을 표시한다. 지도 상단의 CU 전력은 Host 확정값을 읽고 게이지만 소모 잔상을 표시한다.
+- 확대 지형은 실제 Stage_1 타일맵에서 다시 굽고 가까운 배율에 원래 색을 살린다. 드러나는 시야 범위는 기존 마스크를 사용한다.
+- 지도 정지 중 가동·냉각 여부에 관계없이 강화할 수 있다. 추가 전력이 부족하면 강화된 터렛은 정지 상태로 남는다. [강화 API](../02_architecture/07_turrets/api-reference.md)
+
+## 12월 9일 전술지도·시설 피드백
+
+| 항목 | 현행 동작 | 연결 지점 |
+| --- | --- | --- |
+| 지도 진입과 시간 | `M`이나 미니맵 더블클릭으로 플레이어 주변부터 연다. 미니맵 한 번 클릭은 배율 복귀다. 싱글·Ally AI에서는 전환이 끝난 뒤 Match와 Field 시계를 멈춘다. 사람 동료가 함께하면 시계가 흐른다. 지도 정지 중에도 팬·줌·선택과 권한이 있는 터렛 조작을 사용할 수 있다. | [지도 입력](../../Assets/Scripts/UI/Tactical/LocalMinimapGraphic.cs) · [전환](../../Assets/Scripts/UI/Tactical/TacticalCommandController.cs) · [정지 소유권](../../Assets/Scripts/Core/Application/Time/MatchTimeService.cs) |
+| 터렛과 CU 전력 | 호버에서 실제 터렛 전력 비용을 즉시 읽는다. 같은 터렛의 `F`는 호버 안에 한 번 표시한다. 가동이 확정되면 터렛 위에 실제 비용을 잠깐 띄운다. 필드와 지도에서 CU 가용/최대 전력을 항상 표시하고 가용 전력이 줄면 게이지 잔상이 남는다. | [호버와 표시](../../Assets/Scripts/UI/Tactical/TacticalCommandController.View.cs) · [CU 전력계](../../Assets/Scripts/UI/Hud/FieldVitalsReadout.cs) |
+| 시야와 발견 | 발견한 터렛은 같은 판의 탐사 기억에 남는다. 한 번 켠 터렛의 시야를 플레이어 시야에 합치며 터렛이 OFF가 되거나 점유를 잃어도 유지한다. 파괴 시 시야를 거둔다. 실제 점유와 시야 범위는 독립적으로 표시한다. | [필드 시야](../../Assets/Scripts/UI/Tactical/FieldVisibility.cs) · [시야 합성](../../Assets/Art/UI/Tactical/FieldMap.shader) |
+| 시설 경보 | 미니맵을 끄면 CU 방향 표식이 유지된다. 설정에서 저체력 지속 표시를 끄거나 10%, 25%, 40% 중 고르고, 피격 강조 시간도 따로 고른다. 점유를 잃은 셀은 필드 알림과 지도에 표시한다. | [시설 경보](../../Assets/Scripts/UI/Tactical/TacticalCommandController.FieldWarnings.cs) |
+| 설정 탭 | 화면은 HUD 크기와 배치, 미니맵 표시와 크기, 경보 위치와 동작 효과를 담당한다. HUD 크기 조절은 선택한 미리보기 모드를 유지한다. 게임 플레이에서 스킬 교체 입력, 전술 전체도·터렛·경계 정보, 시설 경보를 조절한다. 두 탭의 변경은 공용 적용·취소·기본값을 따른다. | [설정 탭](../../Assets/Scripts/Core/Presentation/UI/FieldSettingsTabs.cs) · [적용과 복원](../../Assets/Scripts/Core/Presentation/UI/SettingsScreenPresenter.cs) |
+
+[Stage_1 결과·캡처·검수 체크리스트](../Local/Review/TacticalPower-20261209/CHECKLIST.md)
+
+## 12월 8일 장비 HUD와 전술지도 후속 반영 이력
 
 | 화면 | 현재 표시와 조작 | 연결 지점 |
 | --- | --- | --- |
@@ -13,7 +33,7 @@
 | 전술지도 | 미니맵 아래의 지도 버튼은 접힌 지도 그림으로 표시한다. 지도에서는 내 위치를 청록색 링과 헬멧으로 표시한다. 카메라의 이전 위치·줌으로 복귀하는 버튼을 제거했다. 내 위치·CU 찾기, 목표 해제, 탐사 기억은 사용할 수 있다. | [지도 화면](../../Assets/Scripts/UI/Tactical/TacticalHudView.cs) · [지도 조작](../../Assets/Scripts/UI/Tactical/TacticalCommandController.cs) |
 | 공용 화면 | 화면·음량 설정 항목의 행 간격을 넓히고 미리보기의 안내 문장을 뺐다. 시작 화면 버튼은 Startup에 배치된 기존 색과 모양을 쓴다. | [설정 화면](../../Assets/Scripts/Core/Presentation/UI/FieldSettingsTabs.cs) · [장비 미리보기](../../Assets/Scripts/Core/Presentation/UI/AppSettingsView.cs) |
 
-[PR #783 검토와 실제 캡처](../03_team/00_reviews/pr-783-field-ui.md)
+[후속 검증과 실제 캡처](../Local/Review/HudFollowup-20261208/RESULT.md)
 
 ## 12월 8일 확정 디자인 적용 이력
 
@@ -29,7 +49,7 @@
 
 금속 슬롯·패널·게이지 홈·손잡이·시설 기호·선택 귀퉁이·귀환 음영은 [MissionUi 스프라이트](../../Assets/Resources/Core/MissionUi/)로 관리한다. [제작 스크립트](../../tools/UI/GenerateMissionUiSprites.py)에서 같은 원본과 임포트 메타를 재현할 수 있다. 가변 프레임은 9슬라이스, 시설 그림은 투명 픽셀 에셋을 사용한다. 현재 참조 프리팹의 제품 경로에서 공용 면을 붙이고, 별도 씬 및 제작 도구가 참조하는 폴백은 추적한다.
 
-초기 검수 기록은 로컬 `Docs/Local/Review/UiDesignImplementation-20261208/RESULT.md`에 남겼다.
+[Unity 화면과 검증 기록](../Local/Review/UiDesignImplementation-20261208/RESULT.md)
 
 ## 12월 8일 후속 조정
 
@@ -41,7 +61,7 @@
 | 오디오 설정 | 전체 음량, 배경 음악, 효과음 각각 음소거할 수 있다. 해제하면 슬라이더의 값으로 듣고, 적용·취소·기본값은 음량과 음소거를 함께 처리한다. | `SettingsScreenPresenter`, `GameAudioSettings`, `GameAudioManager` |
 | 전술지도 | 우상단의 지도 전용 상태판에 플레이어와 CU를 나란히 배치한다. 지도 범례와 상태판을 양쪽으로 두고 각 대상의 생존 상태와 CU 잔여 전력을 읽는다. 지도 종료 후에는 Field 상태판이 다시 표시된다. | `TacticalHudView`, `StagePlayerVitalsView` |
 
-이 단계의 초기 검수 기록은 로컬 `Docs/Local/Review/HudRefinement-20261208/RESULT.md`에 남겼다.
+[Stage_1 실행 화면과 검증 기록](../Local/Review/HudRefinement-20261208/RESULT.md)
 
 ## 12월 8일 사용자 피드백 15개 반영
 
@@ -53,17 +73,17 @@
 | 5, 7 | 타이머 아래는 지역 상태 기호와 짧은 문구를 표시한다. 플레이어 체력은 헬멧과 굵은 체력 바, CU는 본체 기호와 HP·전력 바로 빠르게 구분한다. | `TacticalPresentationRules`, `FieldVitalsReadout` |
 | 6, 11, 12 | 미니맵 기본 크기 1.3배. 원 안에서만 줌 커서·휠·더블클릭 복귀를 적용한다. 전술지도 진입 시 플레이어와 현재 확보 영역을 중심으로 먼저 본다. Field 경계는 가까이서 나타나고 지도에서는 잠김 기호와 함께 항상 표시한다. | `LocalMinimapGraphic`, `TacticalMapGraphic`, `TacticalCommandController.Open` |
 | 13, 14 | CU와 터렛의 첫 피격을 하나의 사건으로 읽고 방향·위험·파괴 상태를 가장자리, 미니맵, 전술지도에 같은 위치로 표시한다. 터렛 상실은 한 번 알린다. | `TacticalCommandController.FieldWarnings` |
-| 15 | 실제 1080p·720p 화면을 대조하며 SPACE–Q, 125% 오른쪽 E–지도 버튼의 겹침을 해결했다. 미리보기 미니맵은 원형 마스크와 현재 게임 지형을 사용한다. | [최종 Unity 실행 화면](../03_team/00_reviews/pr-783-field-ui.md#실제-화면) |
+| 15 | 실제 1080p·720p 화면을 대조하며 SPACE–Q, 125% 오른쪽 E–지도 버튼의 겹침을 해결했다. 미리보기 미니맵은 원형 마스크와 현재 게임 지형을 사용한다. | [실행 화면](../Local/Review/Sprint-20261208/FieldHUD-Sprint-GameView/) |
 
 ### 스프린트 연결
 
 - 우주선 상태 바로가기는 플레이어가 기존 `I` 상태창을 열 수 있을 때만 보인다. 허브의 기존 연구·장비·성장 원본을 사용한다.
 - 협동에서 지도 휠 클릭으로 팀 위치를 공유한다. Host가 참가자와 Match를 확인하고 필드·미니맵·전술지도에서 7초 표시한다. AI 지시 입력, 우클릭 개인 목표, 적 위치 보고와는 수명이 다르다.
-- 별도 성장 배치에서는 5의 배수 레벨마다 기존 스킬·무기 토큰을 각각 1개 주도록 검토했다. 기존 레벨 보상 수령에 지급을 붙이며, 별도 토큰 타입이나 장부를 추가하지 않는다.
+- 5의 배수 레벨에서 기존의 스킬·무기 토큰을 각각 1개 받을 수 있다. 기존 레벨 보상 수령에 지급을 붙이며, 별도 토큰 타입이나 장부를 추가하지 않는다.
 - 인접 셀은 12/5에 정한 PoC 범위로 Game Debugger에서 시작한다. 실제 Stage_1 Grid의 CU 시작 셀, 인접 후보, 적 체류, 상실과 재확보를 확인한다. 기본 점유 타이머·해금 조건과 보스 진입률은 검증된 확정 정책을 기준으로 둔다.
 - 원격 참가자 위치 및 Startup 씬 이름 변경은 별도 [#786](https://github.com/Team-HJD-21/unity-6-the-developer/pull/786)에 있다. 동료 AI의 실제 조작 구현, 일반 재화와 청사진은 기존 담당 범위를 따른다.
 
-main 기반 통합본의 Q/E·설정 프리팹과 Stage_1 실행 검사는 [PR #783 검토 기록](../03_team/00_reviews/pr-783-field-ui.md)에 있다.
+검증본에서 제작된 Q/E·설정 프리팹과 현 `feature/core`에 직접 반영한 변경은 [통합 검증 기록](../Local/Review/Sprint-20261208/IMPLEMENTATION.md)에 파일 단위로 기록한다.
 
 ## 12월 3일 전체 UX 재평가와 재설계
 

@@ -2,6 +2,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
@@ -33,6 +34,8 @@ public sealed partial class TacticalCommandController
     private bool RevealFieldForDebug => _app != null && _app.IsInitialized && _app.DisplaySettings.RevealFieldForDebug;
     internal bool CanPresentFieldPoint(Vector2 position) =>
         _fieldVisibility == null || RevealFieldForDebug || _fieldVisibility.At(position) == FieldVisibilityState.Current;
+    internal bool KnowsTurret(TurretPresentationSnapshot turret) =>
+        CanPresentFieldPoint(Point(turret)) || _fieldVisibility?.KnowsTurret(turret.EntityId) == true;
     // 지도의 현재 시야 밖으로 필드 경계 표시가 새어 나가지 않도록 반경을 공유합니다.
     internal float LimitBoundarySight(float distance) =>
         _fieldVisibility == null ? distance : Mathf.Min(distance, _fieldSightRadius);
@@ -88,14 +91,17 @@ public sealed partial class TacticalCommandController
 
         // 기본 카메라 높이는 기준값만 제공합니다. 화면 비율이나 지도 줌으로 탐사 반경이 변하지 않습니다.
         _fieldSightRadius = camera.FieldOrthographicSize * 1.65f;
-        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions);
+#if UNITY_EDITOR
+        if (IsEditorTerritoryPreviewing) return;
+#endif
+        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows);
     }
 
     private void PruneUnobservedSelection()
     {
         if (_fieldVisibility == null) return;
-        _batch.RemoveWhere(id => !_byId.TryGetValue(id, out var row) || !CanPresentFieldPoint(Point(row)));
-        if (Selected != null && CanPresentFieldPoint(Point(Selected))) return;
+        _batch.RemoveWhere(id => !_byId.TryGetValue(id, out var row) || !KnowsTurret(row));
+        if (Selected != null) return;
         _selected = default;
         foreach (var id in _batch) { _selected = id; break; }
     }
@@ -121,9 +127,24 @@ public sealed partial class TacticalCommandController
         bool showMini = normalField && (_app == null || !_app.IsInitialized || _app.DisplaySettings.ShowFieldMinimap);
         bool showOverview = IsOpen && _app != null && _app.IsInitialized && _app.DisplaySettings.ShowTacticalOverview;
         bool showFog = active && (IsOpen || !(CameraManager.Current?.HasOverride ?? false));
+        var sight = _fieldVisibility;
+#if UNITY_EDITOR
+        if (active && IsEditorTerritoryPreviewing)
+        {
+            // 검증 위치와 확보 구역은 같은 판의 탐사 기억으로 기록하지 않습니다.
+            if (_editorTerritorySight == null || _editorTerritorySight.Bounds != _fieldVisibility.Bounds)
+            {
+                _editorTerritorySight?.Dispose();
+                _editorTerritorySight = new FieldVisibility(_fieldVisibility.Bounds, new FieldVisibility.Exploration());
+            }
+            sight = _editorTerritorySight;
+            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions);
+        }
+        else
+#endif
         if (active && _fieldSightRadius > 0)
-            _fieldVisibility.MoveObserver(PlayerPosition, _fieldSightRadius);
-        _fieldMaps.Render(this, _fieldVisibility, showFog, showMini, showOverview, RevealFieldForDebug,
+            sight.MoveObserver(PlayerPosition, _fieldSightRadius);
+        _fieldMaps.Render(this, sight, showFog, showMini, showOverview, RevealFieldForDebug,
             _app.DisplaySettings.HudScale, _app.DisplaySettings.CompactMinimap);
     }
 

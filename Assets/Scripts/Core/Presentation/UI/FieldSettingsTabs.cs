@@ -8,25 +8,30 @@ using Object = UnityEngine.Object;
 
 namespace TeamHJD.Game.Presentation
 {
-    /// <summary>설정 프리팹의 HUD·음량과 공용 버튼을 배치하고, 표시 옵션과 현장 개발 명령을 연결합니다.</summary>
+    /// <summary>설정 프리팹에 화면·게임 플레이·오디오와 현장 개발 명령을 배치합니다.</summary>
     internal sealed class FieldSettingsTabs
     {
         private const float Left = 232, HudWidth = 565, ContentWidth = 1320;
         private const float OptionWidth = (HudWidth - 16) * .5f, OptionRight = Left + OptionWidth + 16;
         private const float PreviewLeft = 834, PreviewWidth = Left + ContentWidth - PreviewLeft;
+        private const float GameplayRight = Left + HudWidth + 16;
         private static readonly Color Muted = new(.74f, .78f, .75f);
         private static readonly Color Divider = new(.28f, .33f, .32f);
         private static readonly Color Insert = new(.094f, .118f, .122f);
 
-        private enum Page { Display, Audio, Debug }
+        private enum Page { Display, Gameplay, Audio, Debug }
 
         private readonly AppSettingsView _view;
         private readonly UiDisplaySettings _display;
         private readonly GameAudioSettings _audio;
-        private readonly RectTransform _generalContent, _audioContent, _debugContent;
-        private readonly Button _generalTab, _audioTab, _debugTab, _reset, _advance, _auto;
+        private readonly RectTransform _generalContent, _gameplayContent, _audioContent, _debugContent;
+        private readonly Button _generalTab, _gameplayTab, _audioTab, _debugTab, _reset, _advance, _auto;
         private readonly (Button button, TMP_Text value) _minimap, _overview, _compact, _territory, _turretInfo, _reveal;
         private readonly (Button button, TMP_Text value) _facilityAlerts, _reduceMotion;
+        private readonly (Button button, TMP_Text value) _lowFacilityHealth, _facilityHitHold;
+        private readonly RectTransform _lowFacilityChoices;
+        private readonly Button[] _lowFacilityOptions;
+        private static readonly int[] LowHealthOptions = { 0, 10, 25, 40 };
         private readonly Button[] _dockChoices, _inputChoices;
         private readonly Button[] _muteButtons = new Button[3];
         private readonly Button _sizePreview, _layoutPreview;
@@ -36,6 +41,7 @@ namespace TeamHJD.Game.Presentation
 
         public GameObject FocusTarget => _page switch
         {
+            Page.Gameplay => _inputChoices[(int)_display.SkillInput].gameObject,
             Page.Audio => _view.MasterVolume.gameObject,
             Page.Debug => _debugTab.gameObject,
             _ => _view.HudScale.gameObject
@@ -58,9 +64,11 @@ namespace TeamHJD.Game.Presentation
             MissionUiArt.UseSprite(navigationSurface, MissionUiArt.Shell, new Color(.73f, .66f, .59f));
             navigationSurface.raycastTarget = false;
             _generalContent = NewRect("General settings", view.Panel);
+            _gameplayContent = NewRect("Gameplay settings", view.Panel);
             _audioContent = NewRect("Audio settings", view.Panel);
             _debugContent = NewRect("Field Debug settings", view.Panel);
             Stretch(_generalContent);
+            Stretch(_gameplayContent);
             Stretch(_audioContent);
             Stretch(_debugContent);
 
@@ -72,8 +80,9 @@ namespace TeamHJD.Game.Presentation
             if (view.Panel.Find("Rule") is RectTransform tabRule)
                 tabRule.gameObject.SetActive(false);
             _generalTab = MakeTab("일반", "화면", 118, Page.Display);
-            _audioTab = MakeTab("Audio", "오디오", 178, Page.Audio);
-            _debugTab = MakeTab("Debug", "개발 도구", _view.HasAudioControls ? 238 : 178, Page.Debug);
+            _gameplayTab = MakeTab("Gameplay", "게임 플레이", 178, Page.Gameplay);
+            _audioTab = MakeTab("Audio", "오디오", 238, Page.Audio);
+            _debugTab = MakeTab("Debug", "개발 도구", _view.HasAudioControls ? 298 : 238, Page.Debug);
             _audioTab.gameObject.SetActive(_view.HasAudioControls);
             _debugTab.gameObject.SetActive(_showDebug);
             BuildGeneralLayout();
@@ -81,50 +90,88 @@ namespace TeamHJD.Game.Presentation
             _layoutPreview = MakeButton("Preview field layout", "전장 배치", _generalContent, 1378, 112, 174, 39, () => SelectPreview(true));
             SelectPreview(false);
             BuildAudioLayout();
-            _minimap = MakeOption("Field minimap", "미니맵", _generalContent, Left, 480, OptionWidth, () =>
+            Section(_gameplayContent, "조작", Left, 114);
+            Section(_gameplayContent, "전투 정보", Left, 271);
+            Section(_gameplayContent, "시설·동료 경보", Left, 485);
+            _minimap = MakeOption("Field minimap", "미니맵 표시", _generalContent, Left, 434, OptionWidth, () =>
             {
                 _display.SetMapViews(!_display.ShowFieldMinimap, _display.ShowTacticalOverview);
                 SelectPreview(true);
                 RefreshLabels();
             });
-            _overview = MakeOption("Tactical overview", "전술 전체도", _generalContent, Left, 565, OptionWidth, () =>
+            _overview = MakeOption("Tactical overview", "전술 전체도", _gameplayContent, Left, 321, HudWidth, () =>
             {
                 _display.SetMapViews(_display.ShowFieldMinimap, !_display.ShowTacticalOverview);
                 RefreshLabels();
             });
-            _compact = MakeOption("Minimap size", "미니맵 크기", _generalContent, OptionRight, 480, OptionWidth, () =>
+            _compact = MakeOption("Minimap size", "미니맵 크기", _generalContent, OptionRight, 434, OptionWidth, () =>
             {
                 if (!_display.ShowFieldMinimap) return;
                 _display.CompactMinimap = !_display.CompactMinimap;
                 SelectPreview(true);
                 RefreshLabels();
             });
-            _territory = MakeOption("Territory line", "지역 경계", _generalContent, OptionRight, 565, OptionWidth, CycleTerritory);
-            _turretInfo = MakeOption("Field turret info", "터렛 호버 정보", _generalContent, Left, 650, HudWidth, () =>
+            _territory = MakeOption("Territory line", "지역 경계", _gameplayContent, Left, 401, HudWidth, CycleTerritory);
+            _turretInfo = MakeOption("Field turret info", "터렛 정보 표시", _gameplayContent, GameplayRight, 321, HudWidth, () =>
             {
-                _display.ShowFieldTurretInfo = !_display.ShowFieldTurretInfo;
+                _display.TurretInfo = _display.TurretInfo switch
+                {
+                    FieldTurretInfoMode.Hidden => FieldTurretInfoMode.Hover,
+                    FieldTurretInfoMode.Hover => FieldTurretInfoMode.OnScreen,
+                    _ => FieldTurretInfoMode.Hidden
+                };
                 RefreshLabels();
             });
-            _facilityAlerts = MakeOption("Facility alerts", "시설 경보 위치", _generalContent, Left, 735, HudWidth, () =>
+            _facilityHitHold = MakeOption("Facility hit hold", "피격 경보 유지 시간", _gameplayContent, GameplayRight, 535, HudWidth, () =>
+            {
+                _display.FacilityHitHoldSeconds = _display.FacilityHitHoldSeconds switch { 0 => 8, 8 => 2, _ => 0 };
+                RefreshLabels();
+            });
+            _facilityAlerts = MakeOption("Facility alerts", "시설 경보 위치", _generalContent, Left, 511, HudWidth, () =>
             {
                 _display.FacilityAlerts = _display.FacilityAlerts == FacilityAlertPlacement.ScreenEdge
                     ? FacilityAlertPlacement.AroundPlayer : FacilityAlertPlacement.ScreenEdge;
                 SelectPreview(true);
                 RefreshLabels();
             });
-            _reduceMotion = MakeOption("Reduce HUD motion", "동작 효과", _generalContent, 1280, 735, 272, () =>
+            _reduceMotion = MakeOption("Reduce HUD motion", "동작 효과", _generalContent, Left, 588, HudWidth, () =>
             {
                 _display.ReduceHudMotion = !_display.ReduceHudMotion;
                 RefreshLabels();
             });
+            _lowFacilityChoices = NewRect("Low facility health options", _gameplayContent);
+            Place(_lowFacilityChoices, Left, 597, HudWidth, 189);
+            var lowOptionsSurface = _lowFacilityChoices.gameObject.AddComponent<Image>();
+            MissionUiArt.UseSprite(lowOptionsSurface, MissionUiArt.Shell, Color.white);
+            _lowFacilityHealth = MakeOption("Low facility health", "저체력 경보", _gameplayContent, Left, 535, HudWidth, () =>
+            {
+                bool open = !_lowFacilityChoices.gameObject.activeSelf;
+                _lowFacilityChoices.gameObject.SetActive(open);
+                RefreshNavigation();
+                if (open) EventSystem.current?.SetSelectedGameObject(_lowFacilityOptions[0].gameObject);
+            });
+            _lowFacilityOptions = new Button[LowHealthOptions.Length];
+            for (int i = 0; i < LowHealthOptions.Length; i++)
+            {
+                int threshold = LowHealthOptions[i];
+                _lowFacilityOptions[i] = MakeButton("Facility threshold " + threshold, FacilityThreshold(threshold), _lowFacilityChoices,
+                    8, 8 + 44 * i, HudWidth - 16, 40, () =>
+                    {
+                        _display.LowFacilityHealthPercent = threshold;
+                        _lowFacilityChoices.gameObject.SetActive(false);
+                        RefreshLabels();
+                        EventSystem.current?.SetSelectedGameObject(_lowFacilityHealth.button.gameObject);
+                    });
+            }
+            _lowFacilityChoices.gameObject.SetActive(false);
 
-            _dockChoices = MakeChoices("Q/E 위치", 267, new[] { "왼쪽", "가운데", "오른쪽" }, index =>
+            _dockChoices = MakeChoices(_generalContent, "Q/E 위치", 267, new[] { "왼쪽", "가운데", "오른쪽" }, index =>
             {
                 _display.SkillDock = (SkillDockPosition)index;
                 SelectPreview(true);
                 RefreshLabels();
             });
-            _inputChoices = MakeChoices("스킬 교체", 345, new[] { "바로 휠", "클릭 후 휠" }, index =>
+            _inputChoices = MakeChoices(_gameplayContent, "스킬 교체", 169, new[] { "바로 휠", "클릭 후 휠" }, index =>
             {
                 _display.SkillInput = (SkillPickerInput)index;
                 RefreshLabels();
@@ -156,18 +203,18 @@ namespace TeamHJD.Game.Presentation
         private void BuildGeneralLayout()
         {
             Section(_generalContent, "전투 HUD", Left, 114);
-            Section(_generalContent, "전장 표시", Left, 431);
+            Section(_generalContent, "배치·효과", Left, 387);
             MoveLabel(_generalContent, "HUD Scale Label", Left, 162, 295, 40, 26, "표시 크기");
             Move(_view.ScaleValue.rectTransform, _generalContent, Left + HudWidth - 114, 162, 114, 40);
             PositionSlider(_view.HudScale, _generalContent, Left, 205, HudWidth);
             if (_view.Panel.Find("Minimum") is Transform minimum) minimum.gameObject.SetActive(false);
             if (_view.Panel.Find("Maximum") is Transform maximum) maximum.gameObject.SetActive(false);
-            Rule(_generalContent, Left, 418, HudWidth);
+            Rule(_generalContent, Left, 359, HudWidth);
 
             MoveLabel(_generalContent, "Preview Label", PreviewLeft, 114, 264, 35, 25,
                 "HUD 미리보기", TextAlignmentOptions.MidlineLeft);
             var preview = NewRect("HUD preview frame", _generalContent);
-            const float height = 522;
+            const float height = 474;
             Place(preview, PreviewLeft, 173, PreviewWidth, height);
             var border = preview.gameObject.AddComponent<Image>();
             MissionUiArt.UseSprite(border, MissionUiArt.Well, Color.white);
@@ -210,10 +257,12 @@ namespace TeamHJD.Game.Presentation
 
         private void PositionAudio(Slider slider, TMP_Text value, string label, string caption, float y)
         {
-            MoveLabel(_audioContent, label, Left, y, 174, 48, 24, caption);
-            Move(value.rectTransform, _audioContent, 893, y, 99, 48);
+            const float labelWidth = 174, labelGap = 24, valueLeft = 893, valueGap = 28;
+            float sliderLeft = Left + labelWidth + labelGap;
+            MoveLabel(_audioContent, label, Left, y, labelWidth, 48, 24, caption);
+            Move(value.rectTransform, _audioContent, valueLeft, y, 99, 48);
             value.fontSize = 25;
-            PositionSlider(slider, _audioContent, 245, y + 5, 620);
+            PositionSlider(slider, _audioContent, sliderLeft, y + 5, valueLeft - valueGap - sliderLeft);
             Rule(_audioContent, Left, y + 67, 1196);
         }
 
@@ -242,15 +291,15 @@ namespace TeamHJD.Game.Presentation
             _view.SetHudPreviewLayout(layout);
         }
 
-        private Button[] MakeChoices(string caption, float y, string[] names, Action<int> select)
+        private Button[] MakeChoices(RectTransform parent, string caption, float y, string[] names, Action<int> select)
         {
-            Label(_generalContent, caption, Left, y, 158, 47, 24, Muted);
+            Label(parent, caption, Left, y, 158, 47, 24, Muted);
             var choices = new Button[names.Length];
             float width = (HudWidth - 167 - (names.Length - 1) * 8) / names.Length;
             for (int i = 0; i < names.Length; i++)
             {
                 int choice = i;
-                choices[i] = MakeButton(caption + " " + names[i], names[i], _generalContent,
+                choices[i] = MakeButton(caption + " " + names[i], names[i], parent,
                     Left + 167 + i * (width + 8), y, width, 47, () => select(choice));
             }
             return choices;
@@ -324,11 +373,14 @@ namespace TeamHJD.Game.Presentation
 
         private void Show(Page page, bool focus = true)
         {
+            _lowFacilityChoices.gameObject.SetActive(false);
             _page = page;
             _generalContent.gameObject.SetActive(page == Page.Display);
+            _gameplayContent.gameObject.SetActive(page == Page.Gameplay);
             _audioContent.gameObject.SetActive(page == Page.Audio);
             _debugContent.gameObject.SetActive(page == Page.Debug);
             SetChoiceState(_generalTab, page == Page.Display);
+            SetChoiceState(_gameplayTab, page == Page.Gameplay);
             SetChoiceState(_audioTab, page == Page.Audio);
             SetChoiceState(_debugTab, page == Page.Debug);
 
@@ -350,13 +402,19 @@ namespace TeamHJD.Game.Presentation
                 EventSystem.current.SetSelectedGameObject(ActiveTab.gameObject);
         }
 
-        private Button ActiveTab => _page == Page.Debug ? _debugTab : _page == Page.Audio ? _audioTab : _generalTab;
+        private Button ActiveTab => _page switch
+        {
+            Page.Gameplay => _gameplayTab,
+            Page.Audio => _audioTab,
+            Page.Debug => _debugTab,
+            _ => _generalTab
+        };
 
         public void RefreshLabels()
         {
-            _minimap.value.text = _display.ShowFieldMinimap ? "표시" : "숨김";
+            _minimap.value.text = _display.ShowFieldMinimap ? "켜짐" : "꺼짐";
             _overview.value.text = _display.ShowTacticalOverview ? "표시" : "숨김";
-            _compact.value.text = _display.CompactMinimap ? "작게" : "기본";
+            _compact.value.text = !_display.ShowFieldMinimap ? "꺼짐" : _display.CompactMinimap ? "작게" : "기본";
             _compact.button.interactable = _display.ShowFieldMinimap;
             _compact.value.color = _compact.button.interactable ? _view.ScaleValue.color : Muted;
             _territory.value.text = _display.FieldTerritory switch
@@ -365,9 +423,16 @@ namespace TeamHJD.Game.Presentation
                 TerritoryDisplay.Hidden => "숨김",
                 _ => "가까이"
             };
-            _turretInfo.value.text = _display.ShowFieldTurretInfo ? "표시" : "숨김";
+            _turretInfo.value.text = _display.TurretInfo switch
+            {
+                FieldTurretInfoMode.Hidden => "끄기",
+                FieldTurretInfoMode.OnScreen => "화면 안",
+                _ => "호버 시"
+            };
             _facilityAlerts.value.text = _display.FacilityAlerts == FacilityAlertPlacement.ScreenEdge ? "화면 가장자리" : "플레이어 주변";
             _reduceMotion.value.text = _display.ReduceHudMotion ? "최소화" : "기본";
+            _lowFacilityHealth.value.text = FacilityThreshold(_display.LowFacilityHealthPercent);
+            _facilityHitHold.value.text = _display.FacilityHitHoldSeconds > 0 ? $"{_display.FacilityHitHoldSeconds}초" : "기본";
             _reveal.value.text = _display.RevealFieldForDebug ? "켜짐" : "꺼짐";
             for (int i = 0; i < _dockChoices.Length; i++) SetChoiceState(_dockChoices[i], i == (int)_display.SkillDock);
             for (int i = 0; i < _inputChoices.Length; i++) SetChoiceState(_inputChoices[i], i == (int)_display.SkillInput);
@@ -391,20 +456,26 @@ namespace TeamHJD.Game.Presentation
                 body.AddRange(new Selectable[] { _view.MasterVolume, _muteButtons[0], _view.MusicVolume,
                     _muteButtons[1], _view.EffectsVolume, _muteButtons[2] });
             }
+            else if (_page == Page.Gameplay)
+            {
+                body.AddRange(_inputChoices);
+                body.Add(_overview.button);
+                body.Add(_turretInfo.button);
+                body.Add(_territory.button);
+                body.Add(_lowFacilityHealth.button);
+                if (_lowFacilityChoices.gameObject.activeSelf) body.AddRange(_lowFacilityOptions);
+                body.Add(_facilityHitHold.button);
+            }
             else
             {
                 body.Add(_view.HudScale);
                 body.AddRange(_dockChoices);
-                body.AddRange(_inputChoices);
                 body.Add(_minimap.button);
                 if (_compact.button.interactable) body.Add(_compact.button);
-                body.Add(_overview.button);
-                body.Add(_territory.button);
-                body.Add(_turretInfo.button);
                 body.Add(_facilityAlerts.button);
+                body.Add(_reduceMotion.button);
                 body.Add(_sizePreview);
                 body.Add(_layoutPreview);
-                body.Add(_reduceMotion.button);
             }
             body.Add(_view.Defaults);
             body.Add(_view.Back);
@@ -419,22 +490,31 @@ namespace TeamHJD.Game.Presentation
                     selectOnDown = body[(i + 1) % body.Count]
                 };
 
-            NavigateTab(_generalTab, null, _view.HasAudioControls ? _audioTab : _showDebug ? _debugTab : null);
-            if (_view.HasAudioControls) NavigateTab(_audioTab, _generalTab, _showDebug ? _debugTab : null);
-            if (_showDebug) NavigateTab(_debugTab, _view.HasAudioControls ? _audioTab : _generalTab, null);
+            var firstControl = _page == Page.Gameplay ? _inputChoices[(int)_display.SkillInput] : body[1];
+            NavigateTab(_generalTab, null, _gameplayTab);
+            NavigateTab(_gameplayTab, _generalTab, _view.HasAudioControls ? _audioTab : _showDebug ? _debugTab : null);
+            if (_view.HasAudioControls) NavigateTab(_audioTab, _gameplayTab, _showDebug ? _debugTab : null);
+            if (_showDebug) NavigateTab(_debugTab, _view.HasAudioControls ? _audioTab : _gameplayTab, null);
             LinkHorizontal(_view.Defaults, _view.Back);
             LinkHorizontal(_view.Back, _view.Apply);
             if (_page == Page.Display)
             {
                 for (int i = 1; i < _dockChoices.Length; i++) LinkHorizontal(_dockChoices[i - 1], _dockChoices[i]);
-                LinkHorizontal(_inputChoices[0], _inputChoices[1]);
+                if (_compact.button.interactable) LinkHorizontal(_minimap.button, _compact.button);
                 LinkHorizontal(_sizePreview, _layoutPreview);
                 var dock = _dockChoices[(int)_display.SkillDock];
-                var input = _inputChoices[(int)_display.SkillInput];
                 NavigateVertically(_view.HudScale, ActiveTab, dock);
-                foreach (var position in _dockChoices) NavigateVertically(position, _view.HudScale, input);
-                foreach (var method in _inputChoices) NavigateVertically(method, dock, _minimap.button);
-                NavigateVertically(_minimap.button, input, _minimap.button.navigation.selectOnDown);
+                foreach (var position in _dockChoices) NavigateVertically(position, _view.HudScale, _minimap.button);
+                NavigateVertically(_minimap.button, dock, _minimap.button.navigation.selectOnDown);
+            }
+            else if (_page == Page.Gameplay)
+            {
+                LinkHorizontal(_inputChoices[0], _inputChoices[1]);
+                LinkHorizontal(_overview.button, _turretInfo.button);
+                LinkHorizontal(_lowFacilityHealth.button, _facilityHitHold.button);
+                var input = _inputChoices[(int)_display.SkillInput];
+                foreach (var method in _inputChoices) NavigateVertically(method, ActiveTab, _overview.button);
+                NavigateVertically(_overview.button, input, _overview.button.navigation.selectOnDown);
             }
 
             void NavigateTab(Button tab, Button previous, Button next)
@@ -444,10 +524,12 @@ namespace TeamHJD.Game.Presentation
                     mode = Navigation.Mode.Explicit,
                     selectOnUp = previous != null ? previous : _view.Apply,
                     selectOnDown = next != null ? next : _view.Defaults,
-                    selectOnRight = tab == ActiveTab ? body[1] : ActiveTab
+                    selectOnRight = tab == ActiveTab ? firstControl : ActiveTab
                 };
             }
         }
+
+        private static string FacilityThreshold(int percent) => percent == 0 ? "끄기" : $"{percent}% 이하";
 
         private static void LinkHorizontal(Selectable left, Selectable right)
         {

@@ -2,21 +2,16 @@ using System.Collections.Generic;
 using System.Linq;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
-using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using EntityId = TeamHJD.Game.Domain.EntityId;
 
 public sealed partial class TacticalCommandController
 {
-    private const float FieldHoverPaddingPixels = 8f;
-    private const float FieldHoverCenterPixels = 42f;
-    private readonly List<Collider2D> _fieldHoverHits = new();
-    private readonly List<SpriteRenderer> _fieldHoverSprites = new();
-    private Image _fieldSelection;
-    private FieldTurretBase _fieldHoverVisual;
-    private ContactFilter2D _fieldHoverFilter;
+    private readonly Dictionary<Image, Image> _turretDetails = new();
+    private TacticalGoalArrow _playerHeading;
     private readonly List<(Vector2 point, int count)> _labelGroups = new();
     private readonly List<Vector2> _placedEnemyLabels = new();
     internal static readonly Vector2 EnemyBadgeSize = new(60, 24);
@@ -40,186 +35,12 @@ public sealed partial class TacticalCommandController
         TurretPresentationSnapshot best = null; float distance = pixels * pixels;
         foreach (var row in _rows)
         {
-            if (!CanPresentFieldPoint(Point(row))) continue;
+            if (IsOpen ? !KnowsTurret(row) : !CanPresentFieldPoint(Point(row))) continue;
             var point = camera.WorldToScreenPoint(Point(row)); if (point.z < 0) continue;
             float d = ((Vector2)point - screen).sqrMagnitude;
             if (d > distance) continue; distance = d; best = row;
         }
         return best;
-    }
-    private TurretPresentationSnapshot PickFieldHover(Vector2 pointer, TurretPresentationSnapshot centerTarget)
-    {
-        var camera = OutputCamera;
-        if (camera == null || !camera.pixelRect.Contains(pointer)) return null;
-
-        Vector2 position = ScreenToWorld(pointer);
-        float padding = Vector2.Distance(position, ScreenToWorld(pointer + Vector2.right * FieldHoverPaddingPixels));
-        if (padding <= 0f) return centerTarget;
-        if (!_fieldHoverFilter.useLayerMask)
-        {
-            _fieldHoverFilter.useTriggers = true;
-            _fieldHoverFilter.SetLayerMask(LayerMask.GetMask("Turret", "TurretBase"));
-        }
-
-        gameObject.scene.GetPhysicsScene2D().OverlapCircle(position, padding, _fieldHoverFilter, _fieldHoverHits);
-        TurretPresentationSnapshot best = null;
-        float bestEdgeDistance = float.PositiveInfinity;
-        float bestCenterDistance = float.PositiveInfinity;
-        foreach (var hit in _fieldHoverHits)
-        {
-            var turret = hit.GetComponentInParent<FieldTurretBase>();
-            if (turret == null || !_localIds.TryGetValue(turret, out var id) || !_byId.TryGetValue(id, out var row) ||
-                !CanPresentFieldPoint(Point(row))) continue;
-
-            float edgeDistance = (hit.ClosestPoint(position) - position).sqrMagnitude;
-            float centerDistance = (Point(row) - position).sqrMagnitude;
-            if (edgeDistance > bestEdgeDistance ||
-                (edgeDistance == bestEdgeDistance && centerDistance >= bestCenterDistance)) continue;
-
-            best = row;
-            bestEdgeDistance = edgeDistance;
-            bestCenterDistance = centerDistance;
-        }
-        return best ?? centerTarget;
-    }
-
-    private void ConfigureFieldTooltip()
-    {
-        // 기존 HUD 에셋의 정보 컴포넌트를 사용하고, 필드에서는 읽기 전용으로 표시합니다.
-        var card = View.Tooltip;
-        card.sizeDelta = new Vector2(184, 59);
-        if (card.TryGetComponent<Image>(out var backing)) backing.enabled = false;
-        if (card.Find("Power") is Transform extraGlyph) extraGlyph.gameObject.SetActive(false);
-        foreach (var graphic in card.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
-        View.TooltipIcon.enabled = false;
-        SetRect(View.TooltipLabel.rectTransform, 0, -3, 184, 25);
-        SetRect(View.TooltipHealth.rectTransform, 9, -31, 166, 10);
-        SetRect(View.TooltipState.rectTransform, 8, -45, 14, 14);
-        SetRect(View.TooltipPower.rectTransform, 24, -43, 160, 19);
-        View.TooltipLabel.alignment = TMPro.TextAlignmentOptions.Center;
-        View.TooltipPower.fontSize = 16;
-        if (View.Prompt.TryGetComponent<Image>(out var key)) MissionUiArt.SkinKey(key, MissionUiArt.KeyFace.Selected);
-        var corners = new GameObject("Field turret selection", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        corners.transform.SetParent(View.transform, false);
-        corners.transform.SetSiblingIndex(card.GetSiblingIndex());
-        _fieldSelection = corners.GetComponent<Image>();
-        _fieldSelection.raycastTarget = false;
-        MissionUiArt.UseSprite(_fieldSelection, MissionUiArt.TurretSelection, new Color(1, 1, 1, .8f));
-        corners.SetActive(false);
-
-        static void SetRect(RectTransform rect, float x, float y, float width, float height)
-        {
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(width, height);
-        }
-    }
-
-    private void RefreshHover()
-    {
-        Vector2 pointer = GameInput.PointerPosition;
-        bool overUi = GameInput.IsPointerOverUi();
-        var centerTarget = overUi ? null : Pick(pointer, FieldHoverCenterPixels);
-        var target = overUi ? null : PickFieldHover(pointer, centerTarget);
-        var id = target != null ? target.EntityId : default;
-        if (_hovered != id) { _hovered = id; _hoverSince = Time.unscaledTime; }
-        bool quiet = Time.unscaledTime - _lastShot >= Style.ShotQuietSeconds && !GameInput.PrimaryPointerIsPressed;
-        bool information = (_app?.DisplaySettings.ShowFieldTurretInfo ?? true) && target != null && quiet &&
-            Time.unscaledTime - _hoverSince >= Style.HoverDelay;
-        if (information && _locals.TryGetValue(id, out var local) &&
-            _player.TryGetComponent<PlayerInstallationHealthHud>(out var repair) &&
-            repair.IsShowingRepairFor(local.transform))
-            information = false;
-        View.Tooltip.gameObject.SetActive(information);
-        _fieldSelection.gameObject.SetActive(information);
-        if (information)
-        {
-            var state = StateOf(target);
-            View.TooltipLabel.text = TurretName(target);
-            bool detail = Time.unscaledTime - _hoverSince >= Style.HoverDelay + .3f;
-            View.TooltipState.enabled = detail;
-            View.TooltipPower.enabled = detail;
-            if (detail)
-                View.TooltipPower.text = state is TacticalPresentationRules.TurretState.Active or TacticalPresentationRules.TurretState.Off
-                    ? $"전력 {target.Power}" : TacticalPresentationRules.Caption(state);
-            View.TooltipState.Set(TacticalSymbolGraphic.ForState(state), StateColor(state));
-            SetHealth(View.TooltipHealth, target);
-            PlaceFieldTooltip(target);
-        }
-        // 기존 F 구조와 플레이어가 설치한 포탑 회수를 먼저 처리합니다. 같은 입력으로 두 행동을 실행하지 않습니다.
-        var skills=_player.GetComponent<PlayerSkillController>();
-        bool reserved=_player.HasRescueTarget || (skills!=null && skills.CanRecover && skills.RecoverableTurret!=null);
-        var nearby=centerTarget!=null && Vector2.Distance(PlayerPosition,Point(centerTarget))<=Source.InteractionDistance?centerTarget:null;
-        float nearest=Source.InteractionDistance;
-        if(nearby==null)foreach(var row in _rows)
-        {
-            float distance=Vector2.Distance(PlayerPosition,Point(row));
-            if(distance<=nearest && CanPresentFieldPoint(Point(row)) && StageTurretInteractionRules.CanToggle(row)){nearest=distance;nearby=row;}
-        }
-        bool near = !reserved && Source.CanOperateTurrets && nearby != null && StageTurretInteractionRules.CanToggle(nearby);
-        View.Prompt.gameObject.SetActive(near);
-        if (near)
-        {
-            bool pending = Pending(nearby);
-            View.PromptLabel.text = pending ? "…" : "F"; View.PromptAction.sprite = Style.PowerGlyph;
-            View.PromptAction.color = pending ? Style.Common.Power : nearby.IsActivated ? Style.Common.Health : StateColor(StateOf(nearby));
-            PlaceClamped(View.Prompt, (Vector2)OutputCamera.WorldToScreenPoint(Point(nearby)) + Vector2.down * 44);
-            if (!pending && GameInput.WasPressedThisFrame(GameKey.F)) { _selected = nearby.EntityId; ToggleSelected(); }
-        }
-    }
-
-    private void HideFieldHover()
-    {
-        View.Tooltip.gameObject.SetActive(false);
-        if (_fieldSelection != null) _fieldSelection.gameObject.SetActive(false);
-    }
-
-    private void PlaceFieldTooltip(TurretPresentationSnapshot target)
-    {
-        _locals.TryGetValue(target.EntityId, out var turret);
-        if (_fieldHoverVisual != turret)
-        {
-            _fieldHoverVisual = turret;
-            _fieldHoverSprites.Clear();
-            if (turret != null) turret.GetComponentsInChildren(true, _fieldHoverSprites);
-        }
-        Vector2 center = Point(target);
-        float left = center.x - 1.15f;
-        float right = center.x + 1.15f;
-        float top = center.y + 1.4f;
-        float bottom = center.y - 1.4f;
-        // 총구와 받침의 실제 외곽을 사용합니다. 사거리와 미니맵 렌더러는 제외합니다.
-        foreach (var sprite in _fieldHoverSprites)
-        {
-            if (sprite == null || !sprite.enabled || !sprite.gameObject.activeInHierarchy || sprite.sprite == null ||
-                (_fieldHoverFilter.layerMask.value & (1 << sprite.gameObject.layer)) == 0) continue;
-            Bounds bounds = sprite.bounds;
-            left = Mathf.Min(left, bounds.min.x);
-            right = Mathf.Max(right, bounds.max.x);
-            top = Mathf.Max(top, bounds.max.y);
-            bottom = Mathf.Min(bottom, bounds.min.y);
-        }
-        var camera = OutputCamera;
-        var corners = _fieldSelection.rectTransform;
-        var minimum = CanvasPoint(camera.WorldToScreenPoint(new Vector2(left, bottom)));
-        var maximum = CanvasPoint(camera.WorldToScreenPoint(new Vector2(right, top)));
-        corners.anchoredPosition = (maximum + minimum) * .5f;
-        corners.sizeDelta = maximum - minimum + new Vector2(10, 10);
-        var card = View.Tooltip;
-        float half = card.rect.height * card.localScale.y * .5f;
-        float gap = half + 9;
-        Vector2 screenTop = camera.WorldToScreenPoint(new Vector2(center.x, top));
-        var root = (RectTransform)View.transform;
-        if (CanvasPoint(screenTop).y + gap + half <= root.rect.yMax - 16)
-            PlaceClamped(card, screenTop, Vector2.up * gap);
-        else
-            PlaceClamped(card, camera.WorldToScreenPoint(new Vector2(center.x, bottom)), Vector2.down * gap);
-    }
-
-    private void PlaceClamped(RectTransform rect, Vector2 screen, Vector2 offset = default)
-    {
-        var root = (RectTransform)View.transform; Vector2 p = CanvasPoint(screen) + offset; Vector2 half = Vector2.Scale(rect.rect.size,rect.localScale) * .5f;
-        p.x = Mathf.Clamp(p.x, root.rect.xMin + half.x + 16, root.rect.xMax - half.x - 16);
-        p.y = Mathf.Clamp(p.y, root.rect.yMin + half.y + 16, root.rect.yMax - half.y - 16); rect.anchoredPosition = p;
     }
     public string Caption(TurretPresentationSnapshot row) => $"T-{_rows.IndexOf(row) + 1:00}  {TurretName(row)}";
 
@@ -323,6 +144,21 @@ public sealed partial class TacticalCommandController
             View.PlayerMarker.gameObject.SetActive(IsInMapViewport(playerScreen));
             View.PlayerMarker.rectTransform.sizeDelta=Vector2.one*46*readableScale;
             View.PlayerMarker.rectTransform.anchoredPosition = WorldCanvasPoint(playerScreen)+_playerVitality.Offset(Time.unscaledTime)*readableScale;
+            if (_playerHeading == null)
+            {
+                var heading = new GameObject("Player heading", typeof(RectTransform), typeof(TacticalGoalArrow));
+                heading.transform.SetParent(View.PlayerMarker.transform, false);
+                _playerHeading = heading.GetComponent<TacticalGoalArrow>();
+                _playerHeading.rectTransform.sizeDelta = new Vector2(11, 14);
+                _playerHeading.color = TeamPingColor;
+                _playerHeading.raycastTarget = false;
+            }
+            Vector2 aim = _player.GetComponent<PlayerInputHandler>()?.AimDirection ?? Vector2.down;
+            if (aim.sqrMagnitude > .001f)
+            {
+                _playerHeading.rectTransform.anchoredPosition = aim * (30 * readableScale);
+                _playerHeading.rectTransform.up = aim;
+            }
             bool cu = TryControlPosition(out var cuPoint) && IsInMapViewport(OutputCamera.WorldToScreenPoint(cuPoint)); View.ControlMarker.gameObject.SetActive(cu);
             if (cu)
             {
@@ -330,9 +166,9 @@ public sealed partial class TacticalCommandController
                 View.ControlMarker.rectTransform.anchoredPosition = WorldCanvasPoint(OutputCamera.WorldToScreenPoint(cuPoint)) + Vector2.up * (29*readableScale)+_cuVitality.Offset(Time.unscaledTime)*readableScale;
             }
         }
-        if(Regions!=null && View.TerritoryFill.texture!=null)
+        if(DisplayedRegions!=null && View.TerritoryFill.texture!=null)
         {
-            var g=Regions.Definition.Geometry;
+            var g=DisplayedRegions.Definition.Geometry;
             Vector2 a=WorldCanvasPoint(OutputCamera.WorldToScreenPoint(new Vector2((float)g.MinimumX,(float)g.MinimumY)));
             Vector2 b=WorldCanvasPoint(OutputCamera.WorldToScreenPoint(new Vector2((float)g.MaximumX,(float)g.MaximumY)));
             View.TerritoryFill.rectTransform.anchoredPosition=(a+b)*.5f;View.TerritoryFill.rectTransform.sizeDelta=b-a;
@@ -409,7 +245,10 @@ public sealed partial class TacticalCommandController
 
     private Color HealthColor(float fraction)=>fraction<.3f?Style.Enemy:fraction<.6f?Style.Common.Power:Style.Active;
     private void SetHealth(TacticalHealthGraphic graphic,TurretPresentationSnapshot row)
-    {float fraction=row.CurrentHealth/(float)Mathf.Max(1,row.MaxHealth);graphic.Set(fraction,HealthTrail(row),HealthColor(fraction));}
+    {
+        float fraction = row.CurrentHealth / (float)Mathf.Max(1, row.MaxHealth);
+        graphic.Set(fraction, HealthTrail(row), graphic == View.DockHealth ? MissionUiArt.Health : HealthColor(fraction));
+    }
     private void RenderTacticalDetails()
     {
         var row=Selected;
@@ -442,15 +281,35 @@ public sealed partial class TacticalCommandController
         foreach (var row in _rows)
         {
             if (used >= View.TurretGlyphs.Length || _glyphAlpha <= .001f) break;
-            if (!CanPresentFieldPoint(Point(row))) continue;
+            if (!KnowsTurret(row)) continue;
             var point = OutputCamera.WorldToScreenPoint(Point(row));
             if (point.z < 0 || !IsInMapViewport(point)) continue;
             Sprite sprite = Style.GlyphFor(row.DefinitionId.Value); if (sprite == null) continue;
             var icon = View.TurretGlyphs[used++]; icon.gameObject.SetActive(true); icon.sprite = sprite;
-            var state=StateOf(row);
-            Color tone = state==TacticalPresentationRules.TurretState.Active?Color.Lerp(Style.Common.Text,Style.Active,.3f):
-                state==TacticalPresentationRules.TurretState.Off?Style.Common.Text:StateColor(state);
-            tone.a = _glyphAlpha; icon.color = tone;
+            var state = MapStateOf(row);
+            Color tone = MapStateColor(state);
+            bool current = CanPresentFieldPoint(Point(row));
+            float detailBlend = current ? TurretDetailBlend : 0;
+            var detailSprite = detailBlend > .001f ? Style.DetailFor(row.DefinitionId.Value) : null;
+            if (detailSprite == null || detailSprite == sprite) detailBlend = 0;
+            if (detailBlend > 0 && !_turretDetails.ContainsKey(icon))
+            {
+                var graphic = new GameObject("Close turret illustration", typeof(RectTransform), typeof(Image));
+                var rect = (RectTransform)graphic.transform;
+                rect.SetParent(icon.transform, false);
+                TacticalHudView.FitViewport(rect, new Rect(0, 0, 1, 1));
+                var detail = graphic.GetComponent<Image>();
+                detail.raycastTarget = false;
+                detail.preserveAspect = true;
+                _turretDetails.Add(icon, detail);
+            }
+            if (_turretDetails.TryGetValue(icon, out var close))
+            {
+                close.enabled = detailBlend > 0;
+                close.sprite = detailSprite;
+                close.color = new Color(1, 1, 1, _glyphAlpha * detailBlend);
+            }
+            tone.a = _glyphAlpha * (current ? 1 : .86f) * (1 - detailBlend); icon.color = tone;
             icon.rectTransform.anchoredPosition = WorldCanvasPoint(point)+HitOffset(row.EntityId)/Mathf.Min(1,Mathf.Max(.1f,View.Canvas.rootCanvas.scaleFactor));
             icon.rectTransform.sizeDelta = Vector2.one * Style.GlyphSize / Mathf.Min(1,Mathf.Max(.1f,View.Canvas.rootCanvas.scaleFactor));
             float targetScale=IsSelected(row.EntityId)?1.1f:row.EntityId==_hovered?1.07f:1;
@@ -544,9 +403,10 @@ public sealed partial class TacticalCommandController
             Rect terrainFit = TacticalMapMath.Fit(View.Overview.rect, WorldBounds);
             View.OverviewTerrain.rectTransform.anchoredPosition = terrainFit.center; View.OverviewTerrain.rectTransform.sizeDelta = terrainFit.size;
         }
-        View.OverviewFill.enabled = Regions != null;View.TerritoryFill.enabled=Regions!=null;
-        if (Regions == null) return;
-        var g = Regions.Definition.Geometry;
+        var regions = DisplayedRegions;
+        View.OverviewFill.enabled = regions != null;View.TerritoryFill.enabled=regions!=null;
+        if (regions == null) return;
+        var g = regions.Definition.Geometry;
         if (_regionTexture == null || _regionTexture.width != g.CellsX*8 || _regionTexture.height != g.CellsY*8)
         {
             if (_regionTexture != null) Destroy(_regionTexture);
@@ -554,12 +414,12 @@ public sealed partial class TacticalCommandController
             _rasterRevision = -1;
         }
         int stateHash=17;for(int i=0;i<g.TotalCellCount;i++)stateHash=unchecked(stateHash*31+(int)StateOfCell(i));
-        if (_rasterGrid != Regions.GridId || _rasterRevision != Regions.Revision || _regionMaskHash!=stateHash)
+        if (_rasterGrid != regions.GridId || _rasterRevision != regions.Revision || _regionMaskHash!=stateHash)
         {
             var pixels = new Color32[_regionTexture.width*_regionTexture.height];
             for(int y=0;y<g.CellsY;y++)for(int x=0;x<g.CellsX;x++)
             {
-                var state=StateOfCell(Regions.Definition.GetCellIndex(x,y));
+                var state=StateOfCell(regions.Definition.GetCellIndex(x,y));
                 // RGBA는 각각 점유·점유 가능·확보 중·잠김 마스크입니다. 점유 불가 지형은 모든 채널을 비웁니다.
                 Color32 c = state switch
                 {
@@ -572,7 +432,7 @@ public sealed partial class TacticalCommandController
                 for(int yy=0;yy<8;yy++)for(int xx=0;xx<8;xx++)pixels[(y*8+yy)*_regionTexture.width+x*8+xx]=c;
             }
             _regionMaskHash=stateHash;
-            _regionTexture.SetPixels32(pixels); _regionTexture.Apply(false, false); _rasterGrid = Regions.GridId; _rasterRevision = Regions.Revision;
+            _regionTexture.SetPixels32(pixels); _regionTexture.Apply(false, false); _rasterGrid = regions.GridId; _rasterRevision = regions.Revision;
         }
         View.OverviewFill.texture = _regionTexture;View.TerritoryFill.texture=_regionTexture;
         Rect regionBounds = Rect.MinMaxRect((float)g.MinimumX, (float)g.MinimumY, (float)g.MaximumX, (float)g.MaximumY);

@@ -3,8 +3,8 @@ Shader "The Developer/UI/TacticalTerritory"
  Properties
  {
   [PerRendererData] _MainTex("Region masks",2D)="black" {}
-  _Captured("Captured",Color)=(.38,.74,.53,.29)
-  _Available("Available",Color)=(.73,.71,.54,.10)
+  _Captured("Captured",Color)=(.31,.64,.45,.27)
+  _Available("Available",Color)=(.52,.67,.63,.11)
   _Capturing("Capturing",Color)=(.87,.68,.35,.28)
   _Unoccupied("Unoccupied",Color)=(.09,.10,.13,.18)
   [HideInInspector] _FieldSight ("Field sight", 2D) = "black" {}

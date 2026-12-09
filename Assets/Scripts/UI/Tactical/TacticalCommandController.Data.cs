@@ -24,9 +24,10 @@ public sealed partial class TacticalCommandController
     private readonly Dictionary<Vector2Int, (Vector2 sum, int count)> _buckets = new();
     private EnemyHealth[] _enemySources = System.Array.Empty<EnemyHealth>();
     private float _nextEnemyDiscovery;
+    private int _sampledPower, _sampledMaxPower;
     public IReadOnlyList<EnemyGroup> EnemyGroups => _groups;
     public TurretPresentationSnapshot Selected =>
-        _byId.TryGetValue(_selected, out var row) && CanPresentFieldPoint(Point(row)) ? row : null;
+        _byId.TryGetValue(_selected, out var row) && (IsOpen ? KnowsTurret(row) : CanPresentFieldPoint(Point(row))) ? row : null;
     public static Vector2 Point(TurretPresentationSnapshot row) => new((float)row.Position.X, (float)row.Position.Y);
     public bool IsSelected(EntityId id) => id == _selected || _batch.Contains(id);
     public bool WasHit(EntityId id) => _damage.TryGetValue(id, out var sample) && Time.unscaledTime - sample.HitAt < Style.HitHoldSeconds;
@@ -44,6 +45,7 @@ public sealed partial class TacticalCommandController
         _localIds.Clear();
         Regions = null;
         Battlefield = null;
+        _sampledPower = _sampledMaxPower = 0;
         _captureProgress.Clear();
         if (_player == null || Source.Turrets == null)
         {
@@ -89,6 +91,17 @@ public sealed partial class TacticalCommandController
 
         var regions = Source.Turrets.Regions?.Snapshot;
         var controller = frame?.Controller;
+        if (useMatchFrame)
+        {
+            _sampledPower = controller.AvailablePower;
+            _sampledMaxPower = controller.MaximumPower;
+        }
+        else
+        {
+            var budget = Source.Turrets.Budget;
+            _sampledPower = budget.CurrentPower;
+            _sampledMaxPower = budget.MaximumPower;
+        }
         if (regions != null && (!useMatchFrame || (regions.MatchId == _match &&
             regions.GridId == controller.RegionGridId && regions.Revision >= controller.RegionRevision)))
             Regions = regions;
