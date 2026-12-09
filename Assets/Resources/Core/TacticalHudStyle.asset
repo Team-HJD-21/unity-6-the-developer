@@ -49,10 +49,10 @@ MonoBehaviour:
   TerrainScene: Assets/Scenes/Gameplay/Stage_1.unity
   TerrainBounds:
     serializedVersion: 2
-    x: -98.76
-    y: -104.76
-    width: 220
-    height: 170
+    x: -138
+    y: -120
+    width: 276
+    height: 240
   LocalMapRadius: 42
   LocalMapSize: 270.4
   LocalMapCursor: {fileID: 2800000, guid: beea786feb8b4388949bdfb5da236b04, type: 3}
