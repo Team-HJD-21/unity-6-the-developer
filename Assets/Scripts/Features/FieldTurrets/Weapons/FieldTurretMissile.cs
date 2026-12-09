@@ -1,4 +1,4 @@
-// 미사일의 기존 유도·예약·피해 규칙을 유지하며 이동/기한을 Match 필드 시간으로 읽습니다.
+// 미사일의 유도·예약·피해 처리와 Match 필드 시간 기준의 이동/기한을 관리합니다.
 using TeamHJD.Game.Presentation.Scene;
 using System;
 using TeamHJD.Game.FieldTurrets;
@@ -30,6 +30,7 @@ public partial class FieldTurretMissile : MonoBehaviour
     
     [Header("Combat Settings")]
     [SerializeField] private float explosionRange = 20f;
+    private const float EdgeDamageMultiplier = 0.5f;
 
     public LayerMask layerMask;
     private float _bulletDamage;
@@ -223,13 +224,25 @@ public partial class FieldTurretMissile : MonoBehaviour
         _hasAppliedExplosion = true;
         try
         {
-            Collider2D[] monsters = Physics2D.OverlapCircleAll(rb.position, explosionRange, FieldTurretTargetingUtility.EnemyHitBoxMask);
-            HashSet<EnemyHealth> damagedEnemies = new();
+            Vector2 center = rb.position;
+            Collider2D[] monsters = Physics2D.OverlapCircleAll(center, explosionRange, FieldTurretTargetingUtility.EnemyHitBoxMask);
+            var closestHitByEnemy = new Dictionary<EnemyHealth, float>();
             foreach (Collider2D candidate in monsters)
             {
                 EnemyHealth enemyHealth = candidate.GetComponentInParent<EnemyHealth>();
-                if (enemyHealth != null && damagedEnemies.Add(enemyHealth))
-                    enemyHealth.TryTakeDamage(Mathf.RoundToInt(_bulletDamage), AttackSourceType.Turret);
+                if (enemyHealth == null) continue;
+
+                float distanceSquared = (candidate.ClosestPoint(center) - center).sqrMagnitude;
+                if (!closestHitByEnemy.TryGetValue(enemyHealth, out float previousDistance) || distanceSquared < previousDistance)
+                    closestHitByEnemy[enemyHealth] = distanceSquared;
+            }
+
+            foreach (var hit in closestHitByEnemy)
+            {
+                if (hit.Key == null) continue;
+                float distanceFraction = Mathf.InverseLerp(0f, explosionRange, Mathf.Sqrt(hit.Value));
+                int damage = Mathf.RoundToInt(_bulletDamage * Mathf.Lerp(1f, EdgeDamageMultiplier, distanceFraction));
+                hit.Key.TryTakeDamage(damage, AttackSourceType.Turret);
             }
         }
         finally
