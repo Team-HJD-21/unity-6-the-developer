@@ -96,6 +96,7 @@
 
 - [`00_product/`](00_product/PROJECT_PLAN.md) — 게임의 정체성, 제품 범위, 결정 기록
 - [`01_planning/`](01_planning/) — 마일스톤, 현재 실행 계획, 진행 중인 검토
+  - [AllyPlayer FSM·행동 우선순위 초안](01_planning/00_ally_player/ally-player-fsm-priority.md) — 자율 행동 상태와 우선순위 검토
   - [터렛·CU 스킬 트리](01_planning/00_turrets/00_skill-tree/turret-cu-skill-tree.md) — Stage 진행에 따른 성장 설계 초안과 다이어그램
   - [회의 기록](01_planning/01_meetings/) — 회의 개최일 기준 연도·월별 정리
   - [개발·검증 기록](01_planning/02_implementation-records/) — 기록일 기준 연도·월별 정리
