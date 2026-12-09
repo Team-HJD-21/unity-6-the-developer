@@ -20,6 +20,7 @@ namespace TeamHJD.Game.FieldTurrets.Contracts
         RequiresDeactivation,
         CoolingDown,
         AutoActivationInProgress,
-        NotAuthoritative
+        NotAuthoritative,
+        CampaignResearchActive
     }
 }

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011!
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
+  m_Name: TES_R
+  m_EditorClassIdentifier:
+  _node: 21
+  _id: TES_R
+  _displayName: "Tesla \uc5f0\uc1c4 \ud655\uc7a5"
+  _effectDescription: "\ub300\uc0c1 \uc0ac\uc774 \uc5f0\uc1c4 \uac70\ub9ac +10% / \ub2e8\uacc4"
+  _effectUnit: 0
+  _prerequisite: {fileID: 11400000, guid: c98b7a190150f8c741f7e42aee735107, type: 2}
+  _prerequisiteRank: 2
+  _ranks:
+  - _unlockStage: 7
+    _tokenCost: 3
+    _effectValue: 10
+  - _unlockStage: 7
+    _tokenCost: 3
+    _effectValue: 10

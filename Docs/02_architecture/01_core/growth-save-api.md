@@ -2,9 +2,7 @@
 
 2026-11-15 Editor 시험 정책: Play Mode의 성장은 현재 Play 안에서만 유지한다. Editor는 `persistentDataPath/EditorPlayMode/<프로젝트 경로 Hash>/Checkpoints`에 저장하며, 종료 시 성장 쓰기 완료 → App/Store 정리 → 해당 임시 저장 파일 삭제 순서로 처리한다. 중단된 이전 Play의 임시 파일도 다음 시작 전에 비운다. 기존 `persistentDataPath/Checkpoints`는 Editor에서 읽지 않으며 빌드의 영구 저장으로 보존한다. 저장·복원 자체의 테스트는 한 Play 안에서 진행하고, Play 종료 후 이어하기는 현재 Editor 정책에서 지원하지 않는다.
 
-2026-11-15 전력 시험 설정: `Stage_1`과 `Initial_Stage`의 FieldTurretController는 `maximumPower = 500`, `fixedMaximumPower = 500`으로 둔다. 최대 전력은 새 시작·성장 로드·월드 복원 모두 500이다. 과거 성장 저장의 100/1000 용량은 이 설정을 덮어쓰지 않으며, 터렛 레벨·강화는 보존한다. 가동 예약은 기존 복원 우선순위로 다시 계산하고 한도를 넘는 터렛은 OFF로 복원해 이유를 표시한다. 가용 전력은 사용량에 따라 줄어들며 HUD의 100%는 최대 용량 숫자와 구분한다.
-
-이 고정은 시험용 Scene 정책이다. `fixedMaximumPower = 0`으로 해제하면 기존처럼 성장 저장의 용량을 복원한다. 고정 중에는 `TrySetMaximumPower`로 다른 용량을 적용하는 요청을 거절한다. 다른 시험 Scene과 신규 컴포넌트의 기본 정책은 바꾸지 않는다.
+`Stage_1`과 `Initial_Stage`의 제작 기본 전력은 500이다. 기존 성장 저장의 용량은 기본 전력으로 복원한다. 적용 중인 연구 보정은 기본 전력에서 유효 용량을 계산할 때 한 번 반영한다. 보조 축전기 1단계를 적용한 기본 전력 500의 최대 용량은 550이다. 월드 복원에는 현재 기본 전력과 연구를 사용하고, 가동 예약은 기존 우선순위로 다시 검증한다.
 
 2026-11-15: Stage_1의 터렛 제작 목록이 달라져도 같은 논리 ID·같은 무기 계열의 성장은 유지한다. 새 ID는 제작 기본값, 빠진 ID의 성장 기록은 저장에 보존한다. 임의 위치 매칭·환급·파일 삭제는 하지 않는다. 이는 성장 이관이며 과거 월드 체크포인트의 배치 호환을 자동 보장하지 않는다. [실제 검사와 미연결 범위](../../03_team/00_reviews/mission-safety-audit-20261115.md)를 참고한다.
 
@@ -42,7 +40,7 @@ flowchart LR
 
 ## Host 공용 전장 성장과 월드 복귀
 
-`FieldTurretController.CreateGrowthParticipant()`는 실제 터렛의 논리 ID별 제작 Definition(승급 레벨), 강화 종류/단계·DamageBonus, CU 전력 용량을 한 원본으로 캡처한다. 실제 강화/승급·용량 변경 사건만 즉시 저장한다. 일반 피해·냉각·ON/OFF는 성장 쓰기를 발생시키지 않는다.
+`FieldTurretController.CreateGrowthParticipant()`는 실제 터렛의 논리 ID별 제작 Definition(승급 레벨), 강화 종류/단계·DamageBonus, CU 기본 전력을 한 원본으로 캡처한다. 실제 강화/승급·기본 전력 변경 사건만 즉시 저장한다. 연구 단계와 토큰은 이후 캠페인 연구 저장을 연결할 때 이 슬롯 밖에서 관리한다. 일반 피해·냉각·ON/OFF는 성장 쓰기를 발생시키지 않는다.
 
 성장 로드는 현재 전투 상태를 보존해 실제 터렛을 재구성한다. Cannon/Missile의 포신은 일반 실행과 같은 과열 표현과 프리팹별 비활성 색을 사용한다. Stage1 Canon·Missile LV1은 식은 포신을 기본 색으로 복원하고 LED에 해금과 전원 상태를 표시한다. 상태를 소비하는 호출부는 IsLocked와 IsActivated를 읽는다. [Stage1 LV1 전원 LED](../07_turrets/turret-system-guide.md#stage1-lv1-전원-led)
 

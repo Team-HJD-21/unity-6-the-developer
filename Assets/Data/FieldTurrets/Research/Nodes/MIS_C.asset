@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011!
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
+  m_Name: MIS_C
+  m_EditorClassIdentifier:
+  _node: 17
+  _id: MIS_C
+  _displayName: "Missile \ub0c9\uac01 \ud68c\ub85c"
+  _effectDescription: "\ub0c9\uac01 \uc2dc\uac04 -5% / \ub2e8\uacc4"
+  _effectUnit: 0
+  _prerequisite: {fileID: 11400000, guid: 15642da7708b6f1ae41ec4d16382a779, type: 2}
+  _prerequisiteRank: 2
+  _ranks:
+  - _unlockStage: 6
+    _tokenCost: 3
+    _effectValue: -5
+  - _unlockStage: 6
+    _tokenCost: 3
+    _effectValue: -5

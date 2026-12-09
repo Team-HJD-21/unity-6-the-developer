@@ -16,7 +16,7 @@ namespace TeamHJD.Game.Debugging
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-1000)]
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "TeamHJD.Game.Debugging", sourceAssembly: "Assembly-CSharp", sourceClassName: "TurretTestController")]
-    public sealed class FieldTurretTestController : MonoBehaviour
+    public sealed partial class FieldTurretTestController : MonoBehaviour
     {
         private const float PanelWidth = 360f;
         private const float TurretWindowWidth = 540f;
@@ -187,10 +187,17 @@ namespace TeamHJD.Game.Debugging
             FieldTurretInstanceRegistry.Unregistered -= HandleRegistryChanged;
             _showAllRanges = false;
             CloseTurretWindow();
+            _researchVisible = false;
+            ReleaseResearchFont();
         }
 
         private void Update()
         {
+            if (_researchVisible)
+            {
+                if (GameInput.WasPressedThisFrame(GameKey.Escape)) _researchVisible = false;
+                return;
+            }
             HandleTurretSelection();
             if (!IsPointerOverDebugUi(GameInput.PointerPosition))
                 AdjustCameraMoveSpeed();
@@ -210,6 +217,12 @@ namespace TeamHJD.Game.Debugging
             float appliedUiScale = Mathf.Max(1f, uiScale);
             try
             {
+                if (_researchVisible)
+                {
+                    DrawResearchWindow();
+                    return;
+                }
+
                 GUI.matrix = Matrix4x4.Scale(new Vector3(appliedUiScale, appliedUiScale, 1f));
                 DrawUnlockZoneOverlay(appliedUiScale);
                 if (_isPanelVisible)
@@ -255,6 +268,8 @@ namespace TeamHJD.Game.Debugging
             }
             GUILayout.EndHorizontal();
 
+            if (GUILayout.Button("Open Research Tree", GUILayout.Height(30f)))
+                _researchVisible = true;
             showUnlockZones = GUILayout.Toggle(showUnlockZones, "Show Unlock Grid");
             _scrollPosition = GUILayout.BeginScrollView(_scrollPosition);
             DrawWrappedLabel("Click a turret in the map to open its controls.");
@@ -707,7 +722,7 @@ namespace TeamHJD.Game.Debugging
             GUILayout.BeginHorizontal();
             GUI.enabled = turret.CanModifyUpgrades;
             if (levelUpgradeCatalog.TryGetNext(turret.Definition, out FieldTurretBase nextPrefab) &&
-                GUILayout.Button($"Level Up: LV {nextPrefab.Definition.Level}"))
+                DrawTestPromotionButton(turret.Kind, nextPrefab.Definition.Level))
             {
                 string previousName = turret.name;
                 int previousId = turret.InstanceId;
@@ -730,6 +745,23 @@ namespace TeamHJD.Game.Debugging
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
+        }
+
+        private bool DrawTestPromotionButton(FieldTurretKind kind, int level)
+        {
+            int requiredStage = kind switch
+            {
+                FieldTurretKind.Canon or FieldTurretKind.Missile => level == 2 ? 3 : 5,
+                FieldTurretKind.Laser => 5,
+                FieldTurretKind.Tesla => 7,
+                _ => 1
+            };
+            bool canPromote = _testStage >= requiredStage;
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && canPromote;
+            bool pressed = GUILayout.Button(canPromote ? $"Level Up: LV {level}" : $"LV {level} · Stage {requiredStage}");
+            GUI.enabled = enabled;
+            return pressed;
         }
 
         private void DrawUpgradeButtons(FieldTurretBase turret)

@@ -4,7 +4,7 @@
 최종 갱신: 2026-10-26
 상태: Sprint 1 전환기 구현 가이드 / Canon·Missile 기준
 
-2026-11-15: 현재 `Stage_1`과 `Initial_Stage`의 공용 최대 전력은 **500 고정**이다. `FieldTurretController.fixedMaximumPower`가 양수이면 최초 예산·성장 복원·용량 변경 요청에 같은 고정값을 적용한다. 저장된 터렛 성장은 유지하고 예약 전력만 기존 규칙으로 재검증한다. `0`이면 기존 가변 용량 정책이다. [저장 동작과 해제 방법](../01_core/growth-save-api.md)을 참고한다.
+`Stage_1`과 `Initial_Stage`의 제작 기본 전력은 **500**이다. 최대 전력은 `BaseMaximumPower`에 적용 중인 보조 축전기 연구를 반영한 값이다. [성장·월드 복원 동작](../01_core/growth-save-api.md)을 참고한다.
 
 냉각·수동 조작·강화 제한은 main `8d08001a`에 병합된 PR #525를 기준으로 최신화했다.
 미사일 예약 토큰과 시간 기반 발사체 수명 처리는 PR #547로 main에 반영됐다. 문서에 기록한 로컬 테스트와 실제 Stage 인수는 구분한다.
@@ -63,7 +63,7 @@ Canon과 Missile은 CU를 직접 찾지 않는다. 전력은 `FieldTurretControl
 
 `FieldTurretPowerBudget`은 Unity와 CU를 참조하지 않는 C# 클래스다. 가용 전력과 최대 전력 및 반환 대기 전력을 관리한다. 활성화 전력 예약과 업그레이드 차액 변경 및 비활성화 후 지연 반환을 처리한다. `FieldTurretController.Update`는 `Tick(Time.deltaTime)`을 호출해 반환을 진행한다. CU가 없어도 전력 계산은 작동한다.
 
-씬에 활성 `FieldTurretController`를 미리 배치하고 최대 전력을 설정하는 것을 권장한다. 터렛의 `_turretController` 참조로 명시적으로 지정할 수도 있다. 참조가 없으면 자신의 씬에서 활성 컨트롤러를 찾으며 없으면 런타임에 기본 전력 250인 컨트롤러를 생성한다. 이름이 `ControlUnit`인 오브젝트는 필요 없다. 런타임 용량 변경은 `TrySetMaximumPower(int)`를 사용한다. 이미 예약된 전력보다 낮은 용량은 거부한다. 기존 예약과 반환 대기를 유지하므로 용량 변경으로 사용 중인 전력을 임의로 초기화하지 않는다.
+씬에 활성 `FieldTurretController`를 미리 배치하고 최대 전력을 설정하는 것을 권장한다. 터렛의 `_turretController` 참조로 명시적으로 지정할 수도 있다. 참조가 없으면 자신의 씬에서 활성 컨트롤러를 찾으며 없으면 런타임에 기본 전력 250인 컨트롤러를 생성한다. 이름이 `ControlUnit`인 오브젝트는 필요 없다. 런타임 기본 용량 변경은 `TrySetMaximumPower(int)`를 사용한다. 연구 적용 후의 용량이 이미 예약된 전력보다 낮으면 거부한다. 기존 예약과 반환 대기를 유지하므로 용량 변경으로 사용 중인 전력을 임의로 초기화하지 않는다.
 
 `ControlUnitHealth`는 CU 체력, 피격, 접근 지점과 상태 이벤트만 담당한다. 최대 체력은 `ControlUnit.asset`의 `FieldTurretDefinition`에서 읽으며 `DataManager`의 CU 수치를 사용하지 않는다. CU와 `FieldTurretBase`는 모두 `IDamageableTarget`을 구현하므로 Enemy는 구체 타입이나 Registry를 확인하지 않고 같은 `ApplyDamage(int)` 계약으로 피해를 준다. Definition의 `FieldTurretRole.ControlUnit`은 CU를 무기 터렛과 구분한다.
 
@@ -294,6 +294,8 @@ flowchart TD
 
 `FieldTurretTest` 화면 상단에서 전력 값과 컨트롤러별 등록 수 및 활성 수와 작동 수 및 종류별 활성 수를 확인할 수 있다. Debug UI는 패널이 보이는 동안 LateUpdate에 한 번 조회해서 동일 프레임의 IMGUI 호출이 집계를 반복하지 않도록 한다.
 
+`FieldTurretTest`의 **Open Research Tree**에서 CU·공통, 캐논, 미사일 연구 카드를 선택하고 구매할 수 있다. 한 번의 Play Mode에서 테스트 토큰 13개로 시작한다. **Stage 1 최초 클리어 처리**로 2단계 연구를 열고, 보조 축전기 구매 뒤 전력 정류가 열리는지 확인할 수 있다. 구매 결과는 같은 씬의 실제 터렛과 CU에 적용된다. 하단은 CU 체력과 기본·최대 전력이며, 선택 카드 우측은 해당 능력치의 적용 후 수치다. **초기화**는 테스트 클리어와 토큰을 되돌리고 적용된 연구를 해제한다. 창을 닫으면 현재 Play의 연구가 유지된다.
+
 ### 3.7 개별 터렛 선택 UI
 
 `TurretInteractionUI`는 Scene의 터렛을 직접 클릭했을 때 선택·사거리 표시·정보 표시·개별 활성화 요청만 담당한다. `TowerManager`의 태그 기반 정적 목록과 Canon/Missile 구체 타입 분기는 제거했다. 클릭한 Collider의 부모에서 `FieldTurretBase`를 찾으므로 새 터렛도 공통 기반을 사용하면 별도 타입 분기 없이 같은 UI에 들어온다.
@@ -519,7 +521,7 @@ Missile은 적 수가 부족하면 첫 Target을 두 번째 발사 슬롯에서�
 
 미사일은 `Missile` 물리 레이어를 사용하고, Stage1에서 쓰는 충돌 매트릭스의 `Missile × EnemyHurtbox` 쌍이 켜져 있어야 접촉 콜백을 받는다. 피격 Trigger는 `OnTriggerEnter2D`, 비트리거 접촉은 `OnCollisionEnter2D`를 거쳐 폭발한다. 지형 뒤의 적 추적을 위해 현재 매트릭스의 미사일과 지형 충돌 쌍은 꺼져 있다. 발사체 Z는 터렛 중심에 맞추고 실제 발사 성공 후 `isShoot`을 필드 시간 0.6초 동안 켠다.
 
-폭발 피해는 범위에 겹치는 `EnemyHurtbox`의 부모 `EnemyHealth.TryTakeDamage(..., AttackSourceType.Turret)`에 전달한다. 같은 적에 콜라이더가 여러 개 있어도 한 번만 처리하고, 접촉과 수명 종료가 겹쳐도 한 번만 폭발한다. 권한과 공격 허용 정책은 Enemy 측 API를 따른다. Host에서 Network Spawn된 적을 기준으로 추적·접촉·HP 감소·사망 Despawn을 확인한다.
+폭발 피해는 범위에 겹치는 `EnemyHurtbox`의 부모 `EnemyHealth.TryTakeDamage(..., AttackSourceType.Turret)`에 전달한다. 폭발 중심에서 해당 적의 가장 가까운 히트박스 지점까지의 거리를 사용한다. 중심에서는 100%, 폭발 반경 끝에서는 50%가 되도록 피해를 선형으로 줄이고 마지막에 정수로 반올림한다. 같은 적에 콜라이더가 여러 개 있어도 한 번만 처리하고, 접촉과 수명 종료가 겹쳐도 한 번만 폭발한다. 권한과 공격 허용 정책은 Enemy 측 API를 따른다. Host에서 Network Spawn된 적을 기준으로 추적·접촉·HP 감소·사망 Despawn을 확인한다.
 
 ### 4.5 과열과 냉각
 

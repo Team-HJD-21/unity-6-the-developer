@@ -13,8 +13,9 @@ public abstract partial class DefaultFieldMissileTurret : FieldTurretBase
     
     
     protected Transform[] Targets;
-    protected int OverHeatMissileCount => Definition.OverHeatMissileCount;
-    protected float CoolTime => Definition.CoolTime;
+    protected int OverHeatMissileCount => AppliedResearch?.MissileOverheatCount(Definition.OverHeatMissileCount) ?? Definition.OverHeatMissileCount;
+    protected float CoolTime => AppliedResearch?.MissileCoolingTime(Definition.CoolTime) ?? Definition.CoolTime;
+    protected override float RotationSpeed => AppliedResearch?.GetMissileRotationSpeed(base.RotationSpeed) ?? base.RotationSpeed;
 
     private readonly List<Collider2D> _targetCandidates = new();
     private MissileTargetReservation[] _targetReservations;
