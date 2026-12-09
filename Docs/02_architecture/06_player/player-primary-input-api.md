@@ -47,7 +47,7 @@ PlayerAttackGesture는 새 누름으로만 연사를 시작한다. UI 진입·�
 
 ## Ally Player 입력 테스트
 
-AI의 입력 전달, 행동 우선순위, 테스트 씬 실행 방법과 검증 결과는 [Ally Player](ally-player.md)에서 관리한다.
+캐릭터의 `PlayerInputHandler`는 한 컨트롤러의 입력을 전달한다. 기본 `LocalPlayerInputController`는 키보드·마우스·UI 클릭과 카메라 조준을 읽는다. 아군은 생성 시 `AllyPlayerInputController`에 조작권을 연결하고 Behavior가 결정한 입력을 보낸다. 조작권을 바꿀 때 이동·조준 상태와 연사·단발 키 입력을 초기화한다. 이동·무기·스킬은 공통 입력을 사용한다. [Ally Player](ally-player.md)
 
 ## 검증
 

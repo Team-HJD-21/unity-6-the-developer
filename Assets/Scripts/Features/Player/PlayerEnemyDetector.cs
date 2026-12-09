@@ -22,7 +22,7 @@ public sealed class PlayerEnemyDetector : MonoBehaviour
     // Core는 Player prefab의 Awake 이후에 Match presence를 추가할 수 있습니다.
     private PlayerMatchPresence Presence => _presence != null ? _presence :
         _presence = _owner != null ? _owner.GetComponent<PlayerMatchPresence>() : null;
-    // 아군 AI에는 생성 후 FieldSimulationActor를 붙여 같은 Match의 필드 시계를 연결합니다.
+    // Match presence가 없는 필드 액터도 자신의 필드 시계로 감지를 검사합니다.
     private FieldSimulationActor FieldActor => _fieldActor != null ? _fieldActor :
         _fieldActor = _owner != null ? _owner.GetComponentInParent<FieldSimulationActor>() : null;
 

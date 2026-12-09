@@ -1,12 +1,15 @@
 using System;
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.FieldTurrets;
 using Unity.Behavior;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -43,6 +46,23 @@ public sealed class AllyPlayerBehaviorTests
         yield return Until(() => input.ResolvePrimaryAttack(true), "수리 중 공격 입력 유지");
         agent.enabled = false;
         yield return Until(() => input.MoveInput == Vector2.zero && !input.ResolvePrimaryAttack(true), "이동·공격 입력 해제");
+
+        // 그래프를 꺼도 같은 씬의 키보드 입력은 사람 캐릭터에만 전달합니다.
+        var human = Object.FindObjectsByType<PlayerInputHandler>(FindObjectsSortMode.None)
+            .Single(actor => actor.gameObject.scene == ally.gameObject.scene && actor.name == "Human Player");
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        try
+        {
+            keyboard.MakeCurrent();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+            InputSystem.Update();
+            var update = typeof(PlayerInputHandler).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+            update.Invoke(human, null);
+            update.Invoke(input, null);
+            Assert.That(human.MoveInput, Is.EqualTo(Vector2.right));
+            Assert.That(input.MoveInput, Is.EqualTo(Vector2.zero));
+        }
+        finally { InputSystem.RemoveDevice(keyboard); }
     }
 
     private static IEnumerator Until(Func<bool> condition, string action)

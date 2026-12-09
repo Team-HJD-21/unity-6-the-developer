@@ -1,8 +1,7 @@
 // 현재 무기의 입력·발사 대기와 실제 소유 탄환을 관리합니다.
-using System.Collections.Generic;
+using System;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
 /// <summary>활성 총구에서 무기별 탄환을 발사하고 실제 발사에 맞춰 효과와 재사용 시간을 갱신합니다.</summary>
@@ -11,8 +10,6 @@ using UnityEngine.Serialization;
 [DefaultExecutionOrder(300)]
 public partial class PlayerAttack : MonoBehaviour
 {
-    private const float AllyShotRadius = .12f;
-
     [Header("References")]
     [SerializeField] private PlayerWeaponSelection _selection;
     [SerializeField] private PlayerMuzzleAnchor _muzzleAnchor;
@@ -56,9 +53,7 @@ public partial class PlayerAttack : MonoBehaviour
     private double GameSeconds => FieldSimulationTime.Seconds(this);
     private PlayerMatchPresence Presence => GetComponent<PlayerMatchPresence>();
     private bool _reportedConfigurationError;
-    private GameObject _allyShotPrefab;
-    private ContactFilter2D _allyShotFilter;
-    private readonly List<RaycastHit2D> _allyShotHits = new(8);
+    private Func<WeaponType, Vector2, Vector2, bool> _primaryShotConstraint;
     /// <summary>탄환 발사 또는 냉기 피해 틱에 성공하면 발생합니다. 막힌 입력에는 발생하지 않습니다.</summary>
     public event System.Action<WeaponType> ShotFired;
     /// <summary>실제 발사 또는 근접 휘두르기에 성공했을 때 발생합니다. 비전투 Hover 표시의 기준입니다.</summary>
@@ -108,9 +103,7 @@ public partial class PlayerAttack : MonoBehaviour
     internal void UpdatePrecisionAim()
     {
         if (!isActiveAndEnabled || _input == null || !_input.isActiveAndEnabled) return;
-        if (GameInput.PrimaryPointerWasPressedThisFrame && !GameInput.IsPointerOverUi() &&
-            _input.TryGetPrecisionTarget(out var target) && GameInput.TryConsumePrimaryPointerPress() &&
-            _precision.TryShoot(target)) return;
+        if (_input.TryConsumePrimaryAttackPress(out var target) && _precision.TryShoot(target)) return;
         _visual?.Refresh();
     }
 
@@ -127,10 +120,8 @@ public partial class PlayerAttack : MonoBehaviour
         // 재장전은 실제 발사만 막습니다. LMB 유지 입력은 보존해 완료 뒤 사격을 이어갑니다.
         if (_ammo != null && !_ammo.CanFire(_selection.CurrentWeapon)) return false;
         if (_selection.CurrentWeapon == WeaponType.Spanner) return TrySwingSpanner();
-        if (!TryGetMuzzle(out Transform muzzle) || !TryGetAimDirection(out Vector2 direction)) return false;
-        // AI가 판단한 뒤 자세가 바뀔 수 있으므로 실제 발사 위치에서도 확인합니다.
-        if (_input.IsAllyControlled && _selection.CurrentWeapon == WeaponType.DefaultGun &&
-            !IsAllyShotClear(muzzle.position, direction)) return false;
+        if (!TryGetPrimaryShot(out var muzzle, out var direction)) return false;
+        if (_primaryShotConstraint?.Invoke(_selection.CurrentWeapon, muzzle.position, direction) == false) return false;
 
         var shot = GetShotSettings();
         if (_visual != null && _visual.IsDualWieldVisible)
@@ -246,58 +237,20 @@ public partial class PlayerAttack : MonoBehaviour
         return true;
     }
 
-    internal bool CanAllyFireDefaultGun() =>
-        TryGetMuzzle(out var muzzle) && TryGetAimDirection(out var direction) && IsAllyShotClear(muzzle.position, direction);
-
-    // 이동 후보를 고를 때는 현재 자세 대신 해당 위치에서 표적까지의 탄환 통로를 검사합니다.
-    internal bool HasClearAllyShotPath(Vector2 origin, Vector2 target)
+    // 조작 컨트롤러도 실제 발사 경로와 같은 총구·조준 정보를 조회합니다.
+    internal bool TryGetPrimaryShot(out Transform muzzle, out Vector2 direction)
     {
-        Vector2 offset = target - origin;
-        if (!PlayerAimUtility.IsValidDirection(offset) || !TryCacheAllyShotFilter()) return false;
-        float distance = offset.magnitude;
-        return IsAllyFlightClear(origin, offset / distance, distance);
+        direction = default;
+        return TryGetMuzzle(out muzzle) && TryGetAimDirection(out direction);
     }
 
-    private bool IsAllyShotClear(Vector2 muzzle, Vector2 direction)
-    {
-        if (!_input.HasAimTarget || !TryCacheAllyShotFilter()) return false;
-        float shotDistance = Vector2.Dot(_input.MouseWorldPosition - muzzle, direction);
-        if (shotDistance <= .001f) return false;
+    // 실제 탄환 생성 및 탄약 소비 직전에 현재 발사 조건을 검사합니다.
+    internal void SetPrimaryShotConstraint(Func<WeaponType, Vector2, Vector2, bool> constraint)
+        => _primaryShotConstraint = constraint;
 
-        Vector2 origin = transform.position;
-        Vector2 offset = muzzle - origin;
-        float muzzleDistance = offset.magnitude;
-        if (muzzleDistance > .001f)
-        {
-            gameObject.scene.GetPhysicsScene2D().Raycast(origin, offset / muzzleDistance, muzzleDistance, _allyShotFilter, _allyShotHits);
-            if (HasAllyShotObstacle()) return false;
-        }
-        return IsAllyFlightClear(muzzle, direction, shotDistance);
-    }
-
-    private bool TryCacheAllyShotFilter()
+    internal void ClearPrimaryShotConstraint(Func<WeaponType, Vector2, Vector2, bool> constraint)
     {
-        GameObject prefab = _selection.ResolveBulletPrefab(WeaponType.DefaultGun);
-        if (prefab == null) return false;
-        if (prefab == _allyShotPrefab) return true;
-        if (!prefab.TryGetComponent<PlayerBullet>(out var bullet)) return false;
-        _allyShotFilter = bullet.ReadFlightFilter();
-        _allyShotPrefab = prefab;
-        return true;
-    }
-
-    private bool IsAllyFlightClear(Vector2 origin, Vector2 direction, float distance)
-    {
-        // 기본총 탄환의 폭과 모서리 여유를 포함해 벽을 스치는 조준도 피합니다.
-        gameObject.scene.GetPhysicsScene2D().CircleCast(origin, AllyShotRadius, direction, distance, _allyShotFilter, _allyShotHits);
-        return !HasAllyShotObstacle();
-    }
-
-    private bool HasAllyShotObstacle()
-    {
-        foreach (var hit in _allyShotHits)
-            if (PlayerBullet.IsWorldObstacle(hit.collider, gameObject)) return true;
-        return false;
+        if (_primaryShotConstraint == constraint) _primaryShotConstraint = null;
     }
 
     private bool FireProjectile(Vector3 spawnPosition, Vector2 direction, Color color, float damage, bool cryogenic)

@@ -42,9 +42,9 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         Vector2.zero, new(0f, .38f), new(.38f, .38f), new(.38f, 0f), new(.38f, -.38f),
         new(0f, -.38f), new(-.38f, -.38f), new(-.38f, 0f), new(-.38f, .38f)
     };
-    private PlayerInputHandler _input;
+    private AllyPlayerInputController _inputController;
+    private AllyPlayerShotPlanner _shotPlanner;
     private PlayerWeaponSelection _weapons;
-    private PlayerAttack _attack;
     private PlayerMovement _movement;
     private PlayerControlState _controls;
     private PlayerInfo _health;
@@ -102,8 +102,16 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     /// <summary>선택한 행동입니다. 테스트 HUD와 순찰 진행 판단에서 읽습니다.</summary>
     public Goal CurrentGoal { get; private set; }
 
-    // 아군 프리팹이 깨어날 때부터 자신의 입력 핸들러를 AI 모드로 전환합니다.
-    private void Awake() => GetComponent<PlayerInputHandler>().SetAllyControl(true);
+    // 아군은 생성될 때 자신의 컨트롤러에 조작권을 연결합니다.
+    private void Awake()
+    {
+        var input = GetComponent<PlayerInputHandler>();
+        _weapons = GetComponent<PlayerWeaponSelection>();
+        var attack = GetComponent<PlayerAttack>();
+        if (attack != null) _shotPlanner = new AllyPlayerShotPlanner(attack, _weapons, input);
+        _inputController = new AllyPlayerInputController(input, attack, _shotPlanner);
+        input.Possess(_inputController);
+    }
 
     // 작은 테스트 씬에서는 미리 배치한 적과 수리·경계 지점을 사용합니다.
     internal void Bind(ControlUnitHealth controlUnit, EnemyHealth[] threats, FieldTurretBase turret,
@@ -119,8 +127,6 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     private void BindPlayer(Transform guardPosition)
     {
         if (_health != null) _health.DamagedByEnemy -= OnStageDamaged;
-        _input = GetComponent<PlayerInputHandler>();
-        _weapons = GetComponent<PlayerWeaponSelection>();
         _controls = GetComponent<PlayerControlState>();
         _health = GetComponent<PlayerInfo>();
         _colliders = GetComponent<PlayerDirectionalColliders>();
@@ -138,8 +144,8 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         _movement = GetComponent<PlayerMovement>();
         _ground = PlayerTurretPlacementRules.FindGround(gameObject.scene);
         _patrolFilter.SetLayerMask(Physics2D.GetLayerCollisionMask(gameObject.layer));
-        _attack = GetComponent<PlayerAttack>();
-        _stageFireDistance = _attack != null && _attack.TryGetWeaponStats(WeaponType.DefaultGun, 0, out var stats)
+        var attack = GetComponent<PlayerAttack>();
+        _stageFireDistance = attack != null && attack.TryGetWeaponStats(WeaponType.DefaultGun, 0, out var stats)
             ? Mathf.Min(stats.Range, EngagementDistance)
             : FireDistance;
         if (_health != null) _health.DamagedByEnemy += OnStageDamaged;
@@ -148,7 +154,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     // 행동 우선순위는 그래프의 Try In Order에서 왼쪽부터 정합니다.
     internal bool TryBeginDecision()
     {
-        if (!isActiveAndEnabled || _input == null) return false;
+        if (!isActiveAndEnabled || _controls == null) return false;
         if (!_controls.CanAct || !FieldSimulationTime.CanAdvance(this))
         {
             if (_health != null && _health.IsDestroyed) _retaliationTarget = null;
@@ -238,7 +244,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         Vector2 repairPoint = inStage ? _stageRepairPoint : _repairPosition.position;
         bool armed = _weapons.TrySelectWeapon(WeaponType.Spanner);
         Vector2 aim = _turret.transform.position;
-        bool inReach = inStage ? armed && _weapons.Spanner.CanRepairWithNextSwing(_turret.transform, aim) :
+        bool inReach = inStage ? armed && AllyPlayerRepairPlanner.CanRepairWithNextSwing(_weapons.Spanner, _turret.transform, aim) :
             (repairPoint - (Vector2)transform.position).sqrMagnitude <= ArrivalDistance * ArrivalDistance;
         // 접근 중에는 포탑을 조준하고, 스패너가 닿으면 기본 공격 입력으로 수리합니다.
         ApplyIntent(inReach ? Vector2.zero : MoveToward(repairPoint), aim, inReach && armed);
@@ -341,7 +347,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         Vector2 origin = transform.position;
         Vector2 aim = turret.transform.position;
         destination = origin;
-        if (spanner.CanRepairWithNextSwing(turret.transform, aim)) return true;
+        if (AllyPlayerRepairPlanner.CanRepairWithNextSwing(spanner, turret.transform, aim)) return true;
 
         float nearest = float.PositiveInfinity;
         foreach (float offset in RepairApproachDistances)
@@ -350,7 +356,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
             Vector2 candidate = aim + direction * offset;
             if (!TryGetStageRoute(candidate, .55f, out var approach, checkGround: true)) continue;
             float distance = (approach - origin).sqrMagnitude;
-            if (distance >= nearest || !spanner.CanRepairWithNextSwing(turret.transform, aim, approach)) continue;
+            if (distance >= nearest || !AllyPlayerRepairPlanner.CanRepairWithNextSwing(spanner, turret.transform, aim, approach)) continue;
             destination = approach;
             nearest = distance;
         }
@@ -369,12 +375,12 @@ public sealed class AllyPlayerBrain : MonoBehaviour
 
         Vector2 toEnemy = target - (Vector2)transform.position;
         _stageShotBlocked = false;
-        if (armed && _attack != null && InStageFireRange(toEnemy))
+        if (armed && _shotPlanner != null && InStageFireRange(toEnemy))
         {
             Vector2 movement = GetCombatStrafe(target, toEnemy, now);
             // 이동과 조준을 먼저 적용해야 그 자세의 총구를 기준으로 사선을 검사할 수 있습니다.
             ApplyIntent(movement, target, false);
-            if (_attack.CanAllyFireDefaultGun())
+            if (_shotPlanner.CanFireDefaultGun())
             {
                 // PlayerAttack의 LateUpdate에서 공격 유지 입력을 읽어 기본총 발사를 시도합니다.
                 ApplyIntent(movement, target, true);
@@ -386,7 +392,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
                 // 이동 자세의 총구만 가려졌다면 이번 스텝을 멈추고 정지 자세로 조준합니다.
                 _strafeUntil = now;
                 ApplyIntent(Vector2.zero, target, false);
-                if (_attack.CanAllyFireDefaultGun())
+                if (_shotPlanner.CanFireDefaultGun())
                 {
                     ApplyIntent(Vector2.zero, target, true);
                     return;
@@ -498,7 +504,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         PlayerAimUtility.IsValidDirection(offset) && offset.sqrMagnitude <= _stageFireDistance * _stageFireDistance;
 
     private bool CanShootFrom(Vector2 origin, Vector2 target) =>
-        InStageFireRange(target - origin) && _attack != null && _attack.HasClearAllyShotPath(origin, target);
+        InStageFireRange(target - origin) && _shotPlanner != null && _shotPlanner.HasClearShotPath(origin, target);
 
     private bool CanStepWithClearShot(Vector2 travel, Vector2 target)
     {
@@ -776,13 +782,13 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     private void ApplyIntent(Vector2 move, Vector2 aim, bool attackHeld)
     {
         _lastIntentFrame = Time.frameCount;
-        _input.ApplyAllyIntent(move, aim, attackHeld);
+        _inputController.SetIntent(move, aim, attackHeld);
     }
 
     private void LateUpdate()
     {
         // 그래프가 꺼지거나 이번 프레임에 행동을 선택하지 못하면 이전 사격과 이동을 풀어줍니다.
-        if (_input != null && _lastIntentFrame != Time.frameCount)
+        if (_controls != null && _lastIntentFrame != Time.frameCount)
             ApplyIntent(Vector2.zero, transform.position, false);
     }
 
@@ -790,7 +796,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     {
         _retaliationTarget = null;
         _refreshTargetsAt = 0f;
-        if (_input != null) _input.ApplyAllyIntent(Vector2.zero, transform.position, false);
+        _inputController?.SetIntent(Vector2.zero, transform.position, false);
     }
 
     private void OnDestroy()

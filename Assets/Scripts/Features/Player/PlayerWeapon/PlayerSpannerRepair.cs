@@ -40,7 +40,7 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         repairedTarget = null;
         completedRestoration = false;
         if (!float.IsFinite(attackInterval) || attackInterval <= 0) return false;
-        var target = FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Strike, out position);
+        var target = FindStrikeTarget(owner, direction, origin, range, arc, minimumForward, out position);
         if (!target.Exists) return false;
         var repair = owner.GetComponent<PlayerTurretRepair>();
         // 기존 초당 회복량을 실제 휘두르기 간격만큼 적용합니다. 이동/밀림은 타격을 취소하지 않습니다.
@@ -67,15 +67,16 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         float range, float arc, float minimumForward) =>
         FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Sorting, out _).Transform;
 
-    internal Transform PreviewStrikeTarget(Transform owner, Vector2 direction, Vector2 origin,
-        float range, float arc, float minimumForward) =>
-        FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Strike, out _, preview: true).Transform;
+    /// <summary>스패너 타격과 같은 기준으로 수리 대상을 조회합니다. 포탑 상태는 바꾸지 않습니다.</summary>
+    internal PlayerTurretRepairTarget FindStrikeTarget(Transform owner, Vector2 direction, Vector2 origin,
+        float range, float arc, float minimumForward, out Vector3 point, bool requireActiveObject = true) =>
+        FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Strike, out point, requireActiveObject);
 
     private PlayerTurretRepairTarget FindTarget(Transform owner, Vector2 direction, Vector2 origin,
-        float range, float arc, float minimumForward, TargetSearch search, out Vector3 point, bool preview = false)
+        float range, float arc, float minimumForward, TargetSearch search, out Vector3 point, bool requireActiveObject = true)
     {
         point = default;
-        if (!(preview ? enabled : isActiveAndEnabled) || owner == null || _repairAmount <= 0 ||
+        if (!(requireActiveObject ? isActiveAndEnabled : enabled) || owner == null || _repairAmount <= 0 ||
             !PlayerAimUtility.IsValidDirection(direction) || !float.IsFinite(origin.x) || !float.IsFinite(origin.y) ||
             !float.IsFinite(range) || range <= 0 || !float.IsFinite(minimumForward) || minimumForward < 0 ||
             !FieldSimulationTime.CanAdvance(owner) ||

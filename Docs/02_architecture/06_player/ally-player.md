@@ -15,11 +15,17 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 
 프로젝트 창에서 `AllyPlayerBehavior.asset`을 더블클릭하면 그래프를 연다. Play 중 Hierarchy에서 생성된 `Ally Player`의 Behavior Agent를 선택하고 그래프의 디버그 대상으로 잡으면 실행 중인 분기를 볼 수 있다. 우선순위를 조정할 때는 `Try In Order` 아래 노드를 좌우로 옮긴 뒤 그래프를 저장한다. 가장 왼쪽 행동부터 검사한다. [아군 Behavior 그래프](../../../Assets/Data/Player/AllyPlayerBehavior.asset)
 
+## Stage 1 동기화
+
+`git pull` 전후로 원본 `Stage_1.unity`의 변경을 확인한다. 원본 씬에 변경이 들어오면 추가·수정·삭제된 내용을 `Stage_1_AllyPlayerTest.unity`에도 반영한다. 테스트용 `AllyPlayerStageTest` 컴포넌트와 아군 시작 위치, 보스방 전환에 필요한 씬 등록을 유지한다. 원본에서 아군 시작 지점을 옮기거나 삭제한 경우에는 해당 변경을 반영한 뒤 아군 스폰 참조를 다시 연결한다. [Stage 1 원본](../../../Assets/Scenes/Gameplay/Stage_1.unity) · [아군 테스트 씬](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
+
 ## 스크립트별 역할
 
 | 스크립트 | 진입점과 책임 |
 | --- | --- |
-| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayerBrain.cs) | `Awake()`에서 아군 프리팹의 입력을 AI 모드로 전환한다. `BindStage()`로 Stage의 지역 상태를 연결하고, `Bind()`로 작은 테스트 씬의 연습용 대상을 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격 입력을 갱신한다. |
+| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `BindStage()`로 Stage의 지역 상태를 연결하고, `Bind()`로 작은 테스트 씬의 연습용 대상을 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격을 결정한다. |
+| [AllyPlayerInputController.cs](../../../Assets/Scripts/Features/Player/AllyPlayerInputController.cs) | Brain이 정한 행동을 캐릭터의 공통 입력에 전달하고 조작권을 가진 동안 사격 제약을 연결한다. |
+| [AllyPlayerShotPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayerShotPlanner.cs) · [AllyPlayerRepairPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayerRepairPlanner.cs) | 후보 사격 위치·실제 총구 사선과 포탑 수리 접근점을 검사한다. |
 | [AllyPlayerBehaviorActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayerBehaviorActions.cs) | 그래프의 타깃 탐색·교전·수리 노드를 기존 아군 행동에 연결한다. 실행 조건을 충족한 노드는 성공을 반환하고, 다음 프레임에는 그래프가 우선순위를 다시 평가한다. |
 | [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 `FieldSimulationActor`에 같은 필드 시계와 매치 종료 신호를 연결한다. 제어장치 Transform과 순찰용 지역 상태를 프리팹에 붙은 Brain에 전달한다. |
 | [AllyPlayerTestScenario.cs](../../../Assets/Scripts/Features/Player/AllyPlayerTestScenario.cs) | `Start()`에서 작은 씬의 사람·AI 플레이어를 생성한다. 포탑을 최대 체력의 70%로 초기화하고 연습용 적 목록, 수리 접근점, 경계 복귀점을 Brain에 연결한다. |
@@ -50,11 +56,11 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 
 ## 입력 전달과 길찾기
 
-`SetAllyControl(true)`로 전환된 캐릭터의 `PlayerInputHandler`는 Brain이 매 프레임 보내는 `ApplyAllyIntent(move, aimPoint, attackHeld)` 값을 사용한다. [플레이어 기본 입력 계약](player-primary-input-api.md)
+사람의 키보드·마우스는 `LocalPlayerInputController`가 읽는다. 아군은 `AllyPlayerBrain`이 `AllyPlayerInputController.SetIntent(move, aimPoint, attackHeld)`로 입력을 전달한다. `PlayerInputHandler`는 현재 조작권을 가진 컨트롤러의 값만 이동·무기·스킬에 전달한다. 그래프가 꺼지면 아군 조작권을 유지한 채 이동·공격 요청을 초기화한다. [플레이어 기본 입력 계약](player-primary-input-api.md)
 
 | 값 | 사용하는 쪽 |
 | --- | --- |
-| `move` | `PlayerInputHandler`가 크기를 최대 1로 제한한다. `PlayerMovement`가 방향과 세기에 이동 속도를 적용해 Rigidbody2D를 움직인다. |
+| `move` | 아군 컨트롤러가 크기를 최대 1로 제한한다. `PlayerMovement`가 방향과 세기에 이동 속도를 적용해 Rigidbody2D를 움직인다. |
 | `aimPoint` | 월드 좌표를 `MouseWorldPosition`과 `AimDirection`으로 전달한다. 기존 무기와 스프라이트 표시가 이 입력을 사용한다. |
 | `attackHeld` | `PlayerAttack`이 `ResolvePrimaryAttack()`으로 읽는다. 공격 가능 상태와 발사 간격, 탄약을 확인하고 기본총을 쏘거나 스패너를 휘두른다. AI 기본총은 실제 발사 직전에도 총구 위치와 사선을 확인한다. |
 | 무기 선택 | Brain이 `PlayerWeaponSelection.TrySelectWeapon()`으로 기본총이나 스패너를 선택한다. |
@@ -65,13 +71,13 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 
 Stage에서 새 적을 고르면 전장 시간으로 0.5초 동안 조준한 뒤 행동한다. 적을 쫓을 때는 기존 이동 입력의 75%만 사용한다. 사선이 열리면 적을 바라보면서 약 0.22~0.36초 옆으로 움직이고 0.35~0.65초씩 멈춘다. Host Match의 `player/ally-strafe` 난수로 방향과 간격을 정한다. 옆걸음은 육지, 몸이 지나갈 폭, 이동 후 사선까지 확인한다. 한쪽이 막히면 반대쪽을 확인한다.
 
-AI 사선 검사는 기본총 탄환 프리팹의 Rigidbody와 Collider 충돌 레이어 설정을 사용한다. 사격 전에는 플레이어 몸에서 실제 총구까지, 총구에서 발사 방향까지 확인한다. 탄환 폭을 고려해 경로에 여유를 두며, 지형이나 포탑에 막히면 발사와 탄약 소모를 막는다.
+아군 사선 검사는 `AllyPlayerShotPlanner`가 맡고, 기본총 프리팹과 생성된 탄환은 `PlayerBulletFlightFilter`의 같은 레이어 계산을 사용한다. 사격 전에는 플레이어 몸에서 실제 총구까지, 총구에서 발사 방향까지 확인한다. 탄환 폭을 고려해 지형이나 포탑에 막히면 발사와 탄약 소모를 막는다.
 
 스패너의 현장 복구율과 완료 처리는 기존 무기 경로에서 확인할 수 있다. [플레이어 무기와 포탑 수리](player-weapon-api.md)
 
 ## 아군 AI 스킬 사용 인수인계
 
-현재 `ApplyAllyIntent()`는 이동 방향, 조준 좌표, 기본 공격 유지 여부를 전달한다. AI 스킬 발동은 후속 연동 항목이다. AI가 스킬 슬롯과 필요한 표적이나 월드 좌표를 전달하면 `PlayerSkillController`와 각 스킬 컴포넌트가 사용 조건과 실제 효과를 처리하는 구조로 연결할 수 있다. [AI 판단 코드](../../../Assets/Scripts/Features/Player/AllyPlayerBrain.cs) · [스킬 컨트롤러](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.cs)
+현재 아군 컨트롤러의 `SetIntent()`는 이동 방향, 조준 좌표, 기본 공격 유지 여부를 전달한다. AI 스킬 발동은 후속 연동 항목이다. AI가 스킬 슬롯과 필요한 표적이나 월드 좌표를 전달하면 `PlayerSkillController`와 각 스킬 컴포넌트가 사용 조건과 실제 효과를 처리하는 구조로 연결할 수 있다. [AI 판단 코드](../../../Assets/Scripts/Features/Player/AllyPlayerBrain.cs) · [스킬 컨트롤러](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.cs)
 
 ### 스폰할 때 프리셋 연결
 

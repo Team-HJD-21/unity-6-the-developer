@@ -47,6 +47,9 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     public int AttackDamage => Mathf.Max(0, _damage);
     public float AttackArc => Mathf.Clamp(_arc, 1f, 180f);
     public float AttackRange { get { GetStrikeGeometry(_swingDirection, out _, out var range, out _); return range; } }
+    internal Transform Owner => _owner;
+    internal PlayerSpannerRepair Repair => _repair;
+    internal PlayerWeaponVisual WeaponVisual => _weaponVisual;
 
     internal bool HasSortingTarget(Vector2 aimDirection)
     {
@@ -58,21 +61,6 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
         return _repair.FindSortingTarget(_owner, direction, origin, range, AttackArc, minimumForward) != null;
     }
 
-    // AI는 후보 위치에서 실제 조준 기준점을 사용해 휘두르기가 터렛에 닿는지 확인합니다.
-    internal bool CanRepairWithNextSwing(Transform target, Vector2 aimPoint, Vector2? ownerPosition = null)
-    {
-        if (!enabled || _repair == null || _owner == null) return false;
-        Vector2 position = _owner.position;
-        Vector2 offset = ownerPosition.GetValueOrDefault(position) - position;
-        Vector2 aimOrigin = _weaponVisual != null && _weaponVisual.UsesContinuousAim &&
-            _weaponVisual.isActiveAndEnabled && _weaponVisual.IsConfigured ? _weaponVisual.ContinuousAimOrigin : position;
-        Vector2 direction = aimPoint - (aimOrigin + offset);
-        if (!PlayerAimUtility.IsValidDirection(direction)) return false;
-        direction.Normalize();
-        GetStrikeGeometry(direction, out var origin, out var range, out var minimumForward);
-        return _repair.PreviewStrikeTarget(_owner, direction, origin + offset, range, AttackArc, minimumForward) == target;
-    }
-
     public bool TryGetSwingDirection(out Vector2 direction)
     {
         direction = _swingDirection;
@@ -81,7 +69,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
                 (_motion != null && _motion.IsPlayingToolAction && !_motion.IsHoldingRepair));
     }
 
-    private void GetStrikeGeometry(Vector2 direction, out Vector2 origin, out float range, out float minimumForward)
+    internal void GetStrikeGeometry(Vector2 direction, out Vector2 origin, out float range, out float minimumForward)
     {
         if (!PlayerAimUtility.IsValidDirection(direction)) direction = Vector2.right;
         if (_weaponVisual != null && _weaponVisual.TryGetSpannerStrikeGeometry(direction, out origin, out range, out minimumForward)) return;
