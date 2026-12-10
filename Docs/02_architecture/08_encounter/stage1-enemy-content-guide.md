@@ -32,7 +32,7 @@
 | `Ranged/` | GoblinMage | ArcaneOrbProjectile의 직격 피해·명중 FX·감속 수신 API 호출 |
 | `Support/` | PartyMushroom | 자신을 제외한 범위 내 회복 가능한 아군 한 마리에게 구슬 발사 |
 | `Support/` | SpawnerMushroom | 타깃까지 이동 → 범위 진입 시 변태 → 위치 고정 → 주기적 Bomber 소환 |
-| `Assassin/` | BlackWolf | 개별 PlayerOnly 분대, 준비 시간 후 근접 공격, 탐지 상태 기반 Player 피격 허용 |
+| `Assassin/` | BlackWolf | 개별 PlayerOnly 분대, 준비 시간 후 근접 공격, 탐지 여부와 관계없이 Player 피격 허용 |
 | `Special/` | BomberSlime | Collider 표면 거리로 발동, 범위 피해 후 폭발 모션 종료 시 제거 |
 
 `SlimeTest` 및 예전 `Runtime/Slime.prefab`을 새 몬스터의 제작 기준으로 사용하지 않는다. 현재 Slime Definition은 `Runtime/Melee/Slime.prefab`을 가리킨다. 공통 Animator는 [Animations/Enemies/Common](../../../Assets/Art/Animations/Enemies/Common), 유형별 애니메이션은 `Assets/Art/Animations/Enemies/Runtime`과 해당 콘텐츠 에셋을 확인한다.
@@ -41,7 +41,39 @@
 
 ### 피격과 사망 연출
 
-`EnemyHealth.DamageApplied`에서 사망하지 않은 피해만 `EnemyHitDeathVisual`의 짧은 붉은 점멸로 표시한다. 서버가 피해를 확정하고 RPC로 각 클라이언트에 전달하므로 피해 판정은 클라이언트에서 하지 않는다.
+`EnemyHealth`가 피격 연출에 전달한 실제 피해량을 `EnemyNetworkController`가 피격 RPC로 보낸다. 각 클라이언트는 피격마다 피해 숫자를 띄우고, 생존한 적은 `EnemyHitDeathVisual`의 피격 셰이딩도 재생한다. 호스트는 자신의 화면에서 한 번만 재생한다.
+
+냉각 스프레이는 기존 Player 피해와 감속 판정을 사용한다. 피해와 피해 숫자는 분사 틱마다 적용하고, 냉각 피해에는 일반 피격 반동과 파편을 재생하지 않는다. 감속이 처음 적용되면 발밑에 작은 서리 입자가 퍼지고, 몸통을 따라 아래에서 위로 밝은 서리가 0.15 게임 초 동안 한 번 지나간다. 감속 중 다시 맞으면 종료 기한만 갱신한다. 감속 중에는 청록빛과 몸통 아래의 얇은 서리를 유지하고, 감속이 끝나면 둘 다 0.16 게임 초에 걸쳐 사라진다. 현재 냉각총의 감속은 마지막 적중 후 1.5 게임 초 동안 지속된다.
+
+`EnemyDamageNumbers`는 씬마다 화면 공간 Canvas 하나에서 TextMeshPro 숫자를 재사용한다. 숫자는 피격 순간 적 머리의 월드 위치에서 튀어나와 0.4초 동안 올라가며 사라진다. 동일 적에게 연속 적중하면 서로 다른 위치에 표시되며 최대 4개를 유지한다. 해당 적에게 이미 숫자 4개가 표시 중이면 그 적의 가장 오래된 숫자를 교체한다. 그 한도에 도달하지 않았는데 씬 전체 표시 한도 64개가 찬 경우에는 씬에서 가장 오래된 숫자를 교체한다. 막타도 실제로 깎인 체력만 표시하며 적이 사라져도 숫자는 해당 위치에서 재생을 마친다.
+
+피해 숫자의 기본 글자 크기는 20이며, 실제 피해량 기준으로 1–10은 흰색, 11–30은 노란색, 31 이상은 주황빛 빨간색으로 표시한다.
+
+몸통 `SpriteRenderer`의 머티리얼이 `_HitFlash`를 지원하면 `EnemyHitDeathVisual`이 이 값을 개체별로 갱신한다. `EnemyHitFlash` 머티리얼은 피격 직후 흰색으로 번쩍이고, 기본 0.1초 동안 원래 조명 색으로 복귀한다. 스크립트는 남은 시간 비율을 제곱해 전달하고 사망 페이드 시작 시 점멸 값을 0으로 돌린다. 셰이더는 투명도를 유지하며, `_HitFlash`가 없는 머티리얼은 붉은 색상 점멸을 사용한다.
+
+Slime, AntennaSlime, BomberSlime은 생존 피격 시 현재 스프라이트의 하단을 기준으로 몸이 낮고 넓어졌다가 점멸과 함께 약 0.1초 안에 원래 형태로 돌아온다. 최대 높이 감소율은 각각 30%, 26%, 18%다. Slime과 AntennaSlime은 정점과 하단 기준점을 몸통 SpriteRenderer의 로컬 좌표로 맞춰 변형한다. CannonSlime은 바라보는 방향에 따라 포신이 들썩이는 피격 포즈를 최대 0.10초 표시한다. 방향이 정해지지 않으면 몸통이 최대 15% 낮아지는 기본 연출을 재생한다.
+
+`MovingEnemy`를 상속하는 적이 플레이어 탄 피해를 받고 살아남으면, 탄이 날아온 방향으로 0.12초 동안 밀린다. 기본 거리는 0.3 유닛이고 Slime, AntennaSlime, CannonSlime, BomberSlime은 각각 0.65, 0.6, 0.4, 0.5 유닛을 사용한다. 피격 순간 적 루트의 월드 X·Y 스케일 절댓값 중 큰 값이 기본 Slime의 스케일 5보다 크면, 설정 거리에 `5 / 스케일`을 곱한다. 스케일이 5 이하이면 설정 거리를 그대로 사용한다. 처음에 빠르게 밀린 뒤 감속하고, 서버는 보행면 경계와 벽·시설 콜라이더 앞에서 밀림을 멈춘다. 밀려난 적은 그 위치에서 0.08초 뒤 추적을 재개하며, 밀림 시작 뒤 0.32초 동안 추가 넉백은 발생하지 않는다. 위치가 고정된 SpawnerMushroom과 돌진 능력이 이동을 제어하는 Stage1Boss는 해당 상태에서 넉백을 건너뛴다.
+
+GoblinWarrior, GoblinDual, GoblinSpear, GoblinMage는 생존 피격 시 Animator가 바라보는 방향의 피격 포즈를 정지 중 최대 0.25초, 이동 중 최대 0.12초 표시한다. 피격 포즈 시작 간격은 최소 0.40초다. 그 사이 추가 피격은 포즈 유지 시간을 늘리지 않으며 점멸은 계속 재생한다. 고블린은 발 위치를 유지한 채 상체에 짧은 반동을 준다. GoblinWarrior는 방패로 몸통을 가리면서 상체를 살짝 젖힌다. 좌우를 볼 때는 얼굴과 투구의 원래 형태를 유지한 채 방패를 가슴 앞쪽으로 내민다. GoblinDual은 두 칼날을 가슴 앞에 모으고, GoblinSpear는 창을 비스듬히 받치며, GoblinMage는 쥔 손 가까이 지팡이를 세운 채 상체가 짧게 밀린다. 표시 중 방향이 바뀌면 해당 방향의 피격 포즈로 전환하고, 표시가 끝나면 Animator가 선택한 자세로 돌아간다. 바라보는 방향이 정해지지 않으면 몸통이 움츠러드는 기본 연출을 사용한다. 몸통 높이 감소량은 GoblinMage가 최대 18%, 나머지 세 고블린이 최대 22%다. 흰색 점멸은 기존 0.1초에 끝난다. Troll은 발을 디딘 채 상체가 뒤로 밀렸다가 0.15초에 돌아온다. BattleTroll은 장비를 든 몸이 더 작게 밀리며 0.18초에 돌아온다. 두 트롤 모두 걷는 프레임 위에 반동을 적용한다. GreenGolem은 광석과 얼굴 형태를 유지한 채 돌어깨가 들리는 방향별 피격 포즈를 최대 0.12초 표시한다. 몸체 반동의 길이를 지정한 몬스터는 반동이 끝난 뒤 0.07초를 더 기다린 후 다음 반동을 시작할 수 있다.
+
+InfectiousMushroom과 PartyMushroom은 갓 쪽이 눌렸다 각각 0.17초, 0.15초에 돌아온다. Treant는 밑동을 디딘 채 가지 끝이 휘는 방향별 피격 포즈를 최대 0.12초 표시한다. Treant와 GreenGolem에서 방향이 정해지지 않은 경우 가벼운 셰이더 반동을 적용한다. MushroomTreant는 밑동을 디딘 채 상단이 휘었다 0.18초에, PlantLeafer는 잎 쪽이 더 크게 휘었다 0.16초에 돌아온다. SpawnerMushroom은 변태 전에는 몸이 눌리고 위치가 고정된 뒤에는 상단이 흔들린다. Stage1Boss는 일반 피격에 상단이 가볍게 흔들리고, 돌진 중에는 점멸과 파편을 재생한다. 서버가 피격 순간의 상태를 판정해 기존 피격 RPC에 포함한다.
+
+BlackWolf는 은신 중 정지하면 윤곽이 희미하게 남고, 움직이면 실루엣 안에서 지면이 진행 방향을 따라 휜다. `StealthEnemyVisual`은 현재 애니메이션 스프라이트를 `Territory / -1`의 굴절 렌더러에 전달한다. 늑대 본체는 `Entities`에서 그려져 나무와의 기존 앞뒤 순서를 따른다. 굴절은 `Map` 캡처를 사용하고, 같은 씬에서 `Map`에 그려지는 터렛 받침대와 CU의 스프라이트 영역을 화면 위치와 샘플 위치 양쪽에서 제외한다. 피격 직후에는 `_HitFlash`로 굴절을 줄여 몸통을 드러내고 밝은 털에 청백색이 짧게 스친다. 탐지 상태에서는 추가로 어깨가 0.13초 동안 낮아졌다 돌아온다. 탐지와 피해 허용 여부는 기존 판정에 따른다.
+
+각 몬스터 프리팹의 `EnemyHitDeathVisual`에 연결한 파티클은 피격과 막타에 몸통에서 방출된다. 파편은 월드 공간에서 약 0.1~0.3초 동안 흩어지며 작아진다. 연속 피격 때 일반 적의 파편 방출 간격은 최소 0.075초다. 월드 X·Y 스케일 절댓값 중 큰 값이 9 이상인 적은 점멸과 파편을 각각 최소 0.18초 간격으로 재생하며, 점멸 강도와 몸체 젖힘은 설정의 65%와 60%로 줄인다. 각 적은 같은 파티클 시스템을 재사용하며, 이미 방출한 파편은 수명이 끝날 때까지 남는다. 자동 재생은 몬스터 프리팹에서 끄고, 독립 효과 프리팹에서 확인할 수 있다.
+
+| 몬스터 | 피격 파편 |
+| --- | --- |
+| Slime, AntennaSlime, BomberSlime | 초록 젤 세 방울 |
+| CannonSlime | 초록 젤 두 방울과 회보라색 포신 조각 하나 |
+| GreenGolem | 방출할 때마다 몸통 안에서 좌우와 높이를 바꾼다. 같은 지점에서 회색 돌과 초록 광맥이 박힌 짙은 녹회색 돌을 섞어 네 조각을 뿌린다. 돌에 붙은 초록 광석 한 조각도 몸 가까이에서 짧게 튄다. 돌의 수명은 최대 0.175초다. |
+| Troll, BattleTroll | 몸통 안에서 방출 위치를 바꾸며 회갈색 먼지 세 개를 낮게 퍼뜨린다. BattleTroll은 짧게 튀는 회색 조각 하나를 더한다. |
+| GoblinDual, GoblinSpear, GoblinWarrior, GoblinMage | 근접형은 회청색 불꽃 세 점. GoblinMage는 회청색 두 점과 보라색 한 점을 서로 다른 방향으로 내보낸다. 불꽃은 약 0.16~0.22초 동안 보인다. |
+| Mushroom, InfectiousMushroom, PartyMushroom, SpawnerMushroom | 각각 황토색, 연두색, 복숭아색, 연보라색 포자 세 개 |
+| Treant, MushroomTreant, Stage1Boss | 몸통 안에서 방출 위치를 바꾼다. 몸통 색을 따온 거친 적갈색 껍질 세 조각이 몸 가까이에서 흩어지며 최대 0.17초 유지된다. 같은 몸통 스프라이트를 쓰는 MushroomTreant와 Stage1Boss도 이 효과를 공유한다. |
+| PlantLeafer | 회전하는 초록 잎 두 조각 |
+| BlackWolf | 위의 청백색 은신 끊김 효과 |
 
 체력이 0이 되면 서버가 `EnemyController.OnDeath()`를 먼저 호출해 소환형의 사망 소환 등 고유 반응을 처리한다. 그 다음 공유 사망 시각을 전송하고 이동 애니메이션·피격·콜라이더·Rigidbody 시뮬레이션을 멈춘 채 스프라이트를 페이드아웃한다. 페이드 시간 뒤 서버가 NetworkObject를 Despawn한다. 효과는 EnemyRoot에 붙어 파생 Variant가 상속한다.
 
@@ -65,9 +97,9 @@ PartyMushroom은 `EnemyHealAbility`에서 자신의 몸통을 기준으로 주�
 
 ### 암살자
 
-BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등록돼 있으면 한 명이 해제돼도 탐지 상태를 유지하고, 마지막 탐지자가 빠지면 다시 비탐지 상태가 된다. 서버 판정만 `EnemyNetworkDetection`으로 동기화한다.
+BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등록돼 있으면 한 명이 해제돼도 탐지 상태를 유지하고, 마지막 탐지자가 빠지면 다시 비탐지 상태가 된다. 서버 판정은 `EnemyNetworkDetection`으로 동기화하고, `StealthEnemyVisual`이 이 상태에 따라 은신 표시를 전환한다.
 
-`EnemyAssassinDamageRule`은 탐지 중인 경우에만 `AttackSourceType.Player` 피해를 허용한다. BlackWolf 루트의 `IgnoreFieldTurretTarget`은 필드 터렛 타깃 제외 표시다. 같은 규칙이 필요한 다른 적에도 루트에 이 컴포넌트를 붙일 수 있다. 소비자는 후보 Collider의 부모에서 `GetComponentInParent<IgnoreFieldTurretTarget>()`을 조회해 표시가 있는 후보를 제외해야 한다. 이 표시는 물리 검색·피해 판정·플레이어 탐지를 직접 바꾸지 않는다. 현재 터렛 후보 검색은 이 표시를 소비하지 않으므로 실제 조준 제외 연결은 후속 작업이다. 탐지/피격 API 제공과 다른 파트의 실제 소비를 구분한다. 은신 셰이더는 포함하지 않는다.
+`EnemyAssassinDamageRule`은 탐지 여부와 관계없이 `AttackSourceType.Player` 피해를 허용한다. `Turret`과 `Unknown` 출처는 거부한다. BlackWolf 루트의 `IgnoreFieldTurretTarget`은 필드 터렛 타깃 제외 표시다. 같은 규칙이 필요한 다른 적에도 루트에 이 컴포넌트를 붙일 수 있다. 소비자는 후보 Collider의 부모에서 `GetComponentInParent<IgnoreFieldTurretTarget>()`을 조회해 표시가 있는 후보를 제외해야 한다. 이 표시는 물리 검색·피해 판정·플레이어 탐지를 직접 바꾸지 않는다. 현재 터렛 후보 검색은 이 표시를 소비하지 않으므로 실제 조준 제외 연결은 후속 작업이다. 탐지/피격 API 제공과 다른 파트의 실제 소비를 구분한다.
 
 ## 프리셋과 비용
 
@@ -83,11 +115,11 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 | Backline | ArtilleryBackline | GreenGolem ×1, PlantLeafer ×1, CannonSlime ×1 | 3 | 9 | 1 |
 | Summon | SummonEscort | GreenGolem ×1, GoblinWarrior ×1, SpawnerMushroom ×1, Slime ×3 | 6 | 13 | 2 |
 | Sustain | SustainLine | Troll ×1, PartyMushroom ×1, GoblinMage ×1, Slime ×2 | 5 | 11 | 2 |
-| Ambush | AssassinSquad | BlackWolf ×2 | 2 | 6 | 1 |
+| 밤 기습 (`Ambush`) | AssassinSquad | BlackWolf ×2 | 2 | 6 | 지정 요청 |
 
-표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain·Ambush는 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
+표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain은 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. AssassinSquad는 밤에 미점유 지역에 있는 플레이어를 대상으로 하는 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
 
-Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성 대상으로 정한 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
+Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성과 밤 기습에 쓰이는 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
 
 ## 새 몬스터 추가 순서
 
@@ -132,7 +164,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 - **시험 씬 몬스터 전체 정리 · 소환물 포함**은 연결된 실행기와 같은 씬·같은 NetworkManager의 생성된 서버 몬스터를 제거한다. 소환사가 죽은 뒤 남은 봄버도 포함하며 사망 효과를 실행하지 않고 Despawn한다. 실제 플레이어·터렛·CU와 네트워크에 생성되지 않은 배치 개체는 대상이 아니다. 런처의 대기 중 생성 요청은 취소하지만 다른 도구의 반복 요청은 별도로 중지해야 한다. 운영용 `DespawnForMatch()`와 `TryClearSpawnedEnemies()`의 추적 대상은 그대로이며 창의 정리만 Editor 전용 경로를 사용한다. 생존 수 표시는 여전히 Executor의 요청 생성 적만 집계한다.
 - **테스트 표적**: Hierarchy에서 `EnemyDamageTestTarget`을 선택하거나 창의 표적 필드에 연결하면 체력·피격 횟수·최근/누적 피해를 표시한다. 선택 표적 또는 현재 실행기가 속한 씬의 모든 테스트 표적을 초기화할 수 있다. Host의 Play Mode에서만 허용하며 실제 터렛·CU·플레이어 체력은 초기화하지 않는다.
 - **몬스터 관찰**: Hierarchy에서 몬스터나 자식 HitBox를 선택하거나 창의 몬스터 필드에 연결한다. 체력·네트워크 생성 여부·배정 타깃·타깃 가능 여부·배정 인원·분대 대표 여부·남은 경로·속력·실제 연결된 능력의 활성/실행 여부·능력의 별도 방향 대상·탐지 상태를 0.5초마다 읽는다. 상태를 보기 위해 `CheckCondition()`·능력 실행·경로 계산을 호출하지 않는다. Client 표시가 Host와 같은 권위 상태를 보장하는 것은 아니다.
-- **선택 몬스터에 피해 적용**: 관찰 몬스터를 선택하고 양수 피해량·공격자 종류를 지정한다. `현재 체력만큼 피해 · 사망 시험`은 현재 체력만큼 같은 피해 API를 요청한다. 두 버튼 모두 Host에서 같은 시험 씬의 생성된 몬스터에만 사용할 수 있고 `EnemyHealth.TryTakeDamage()`의 탐지·피격 허용·필드 정지 규칙을 따른다. 사망 시험도 규칙상 거부될 수 있으며, 허용되면 실제 사망 이벤트와 소환사의 사망 소환을 실행한다. 힐러 시험에서는 치료받을 아군을 선택해 일부 피해를 준 뒤 회복을 관찰한다.
+- **선택 몬스터에 피해 적용**: 관찰 몬스터를 선택하고 양수 피해량·공격자 종류를 지정한다. `현재 체력만큼 피해 · 사망 시험`은 현재 체력만큼 같은 피해 API를 요청한다. 두 버튼 모두 Host에서 같은 시험 씬의 생성된 몬스터에만 사용할 수 있고 `EnemyHealth.TryTakeDamage()`의 피격 허용·필드 정지 규칙을 따른다. 사망 시험도 규칙상 거부될 수 있으며, 허용되면 실제 사망 이벤트와 소환사의 사망 소환을 실행한다. 힐러 시험에서는 치료받을 아군을 선택해 일부 피해를 준 뒤 회복을 관찰한다.
 - **개별 몬스터 기능 시험**: 카탈로그에 등록된 19개 정의 중 하나와 시험 구역을 선택한 뒤 `지정 지점에 1마리 생성·관찰`을 누른다. 출현 지점과 초기 타깃은 직접 바꿀 수 있으며, 타깃을 비우면 분대가 자동 선택한다. 생성 성공 시 해당 몬스터를 Hierarchy에서 선택해 관찰 영역에 연결한다.
 - 개별 시험은 Editor 전용 `EnemyTestSceneTools → EnemySpawnExecutor.Testing → Execute` 경로다. 프리셋·예산 계산을 생략하지만 기존 네트워크 생성·Match 시계 연결·Definition의 분대/집계 설정·생성 추적·정리는 그대로 사용한다. 타깃 유형과 포화도, 지점의 활성/Region 제한도 따른다. BlackWolf 같은 PlayerOnly 정의에는 터렛형 시험 표적을 지정할 수 없다. 실제 플레이어의 TargetableComponent를 연결하거나 초기 타깃을 비운다. 전체 Encounter 경로는 기존 두 편성 요청 버튼으로 검사한다.
 
@@ -150,7 +182,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 
 개별 시험·구역 추가 당시에는 정의 19개와 구역 3개 표시, GoblinSpear 1마리의 지정 지점 생성·초기 표적 배정, 실제 공격으로 시험 표적 체력 1000→475 및 피격 35회, PlayerOnly 정의의 터렛형 표적 거부, 비활성 출현 지점 거부, 정리 후 추적 수·타깃 배정 인원 0을 확인했다. 창의 소환 버튼 처리로 SpawnerMushroom을 생성하고 자동 관찰 선택까지 확인했다. 당시 구역 추가로 시험 표적이 10개가 됐으며, 현재 저장된 EnemyTest 씬의 구역은 `01_Turret`과 `02_Player` 두 개다.
 
-2026-11-15 Host 확인: 피해 버튼으로 GoblinSpear 체력 70→60 및 회복 가능 상태 전환, 비탐지 암살자의 Player 피해 거부, 탐지 중 암살자의 Turret 피해 거부·Player 피해 허용을 확인했다. 소환사의 변태 완료·소환 방출 콜백을 검증 코드에서 호출해 사망 시험을 준비했으며, 사망 피해 버튼으로 부모가 제거되고 봄버가 2→7마리로 늘어나는 것을 확인했다. 전체 정리 버튼 처리 후 같은 씬의 네트워크 몬스터·요청 생성 추적 수·타깃 배정 인원이 모두 0이었다. 이는 정리·피해 경로 확인이며 애니메이션 클립의 이벤트 타이밍 전체 검증은 아니다.
+2026-11-15 Host 확인: 피해 버튼으로 GoblinSpear 체력 70→60 및 회복 가능 상태 전환을 확인했다. 당시 암살자 피격 규칙에서는 비탐지 상태의 Player 피해 거부와 탐지 중 Turret 피해 거부·Player 피해 허용을 확인했다. 소환사의 변태 완료·소환 방출 콜백을 검증 코드에서 호출해 사망 시험을 준비했으며, 사망 피해 버튼으로 부모가 제거되고 봄버가 2→7마리로 늘어나는 것을 확인했다. 전체 정리 버튼 처리 후 같은 씬의 네트워크 몬스터·요청 생성 추적 수·타깃 배정 인원이 모두 0이었다. 이는 정리·피해 경로 확인이며 애니메이션 클립의 이벤트 타이밍 전체 검증은 아니다.
 
 ## 검증과 남은 작업
 

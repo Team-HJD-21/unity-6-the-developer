@@ -23,6 +23,7 @@ public sealed class SpawnCompositionPlanner
 
     public MatchEnvironmentSnapshot LastEnvironment { get; private set; }
     public string LastEnvironmentPolicy { get; private set; } = "neutral";
+    internal string LastRejectionReason { get; private set; }
 
     /// <summary>
     /// 분대 프리셋과 몬스터 비용을 조회할 카탈로그가 준비되었는지 반환한다.
@@ -83,16 +84,14 @@ public sealed class SpawnCompositionPlanner
         MatchEnvironmentSnapshot environment = null, EncounterEnvironmentProfile environmentProfile = null)
     {
         instructions = Array.Empty<SpawnInstruction>();
-        LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
-        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
-        LastEnvironment = environment;
-        LastEnvironmentPolicy = "neutral";
+        ResetPlanningDiagnostics(environment);
         string requiredPreset = null;
         if (environment != null && (snapshot == null || environment.MatchId != snapshot.MatchId)) return false;
         if (environmentProfile != null)
         {
             request = environmentProfile.Select(request, environment, out requiredPreset, out string policy);
             LastEnvironmentPolicy = policy;
+            if (!ValidateEnvironmentOverride(requiredPreset)) return false;
         }
         if (!HasCatalog || request.SpawnBudget <= 0 || request.MaxCount <= 0 ||
             snapshot?.Grid == null || spawnPoints == null || targetPositions == null || targetAttackTypes == null ||
@@ -107,6 +106,7 @@ public sealed class SpawnCompositionPlanner
         var orders = new HashSet<string>(StringComparer.Ordinal);
         foreach (EnemySquadPreset preset in GetSpawnablePresets(request.SpawnBudget, request.MaxCount))
         {
+            if (preset.ExcludeFromProduction) continue;
             if (!string.IsNullOrWhiteSpace(requiredPreset) && preset.SquadOrder != requiredPreset) continue;
             if (string.IsNullOrWhiteSpace(preset.SquadOrder) || preset.SelectionWeight <= 0 ||
                 !Enum.IsDefined(typeof(EnemySquadRole), preset.Role) || settings.GetRoleWeight(preset.Role) <= 0 ||
@@ -222,15 +222,11 @@ public sealed class SpawnCompositionPlanner
     public bool TryPlan(FixedPresetSpawnRequest request, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
         MatchEnvironmentSnapshot environment, EncounterEnvironmentProfile profile, out IReadOnlyList<SpawnInstruction> instructions)
     {
-        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
-        LastEnvironment = environment; LastEnvironmentPolicy = "neutral";
+        instructions = Array.Empty<SpawnInstruction>();
+        ResetPlanningDiagnostics(environment);
         if (environment != null && (battlefield == null || environment.MatchId != battlefield.MatchId))
-        { LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>(); instructions = Array.Empty<SpawnInstruction>(); return false; }
-        if (profile != null)
-        {
-            request = profile.Select(request, environment, out string policy);
-            LastEnvironmentPolicy = policy;
-        }
+            return false;
+        if (!TryApplyFixedEnvironment(ref request, environment, profile)) return false;
         return TryBuildInstructions(request, points, battlefield, out instructions);
     }
 
@@ -240,12 +236,38 @@ public sealed class SpawnCompositionPlanner
         out IReadOnlyList<SpawnInstruction> instructions)
     {
         instructions = Array.Empty<SpawnInstruction>();
-        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
-        LastEnvironment = environment; LastEnvironmentPolicy = "neutral";
-        LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
+        ResetPlanningDiagnostics(environment);
         if (battlefield == null || placement == null || (environment != null && environment.MatchId != battlefield.MatchId)) return false;
-        if (profile != null) { request = profile.Select(request, environment, out var rule); LastEnvironmentPolicy = rule; }
-        if (!TryReadPreset(request, out var preset, out int sets)) return false;
+        if (!TryApplyFixedEnvironment(ref request, environment, profile)) return false;
+        if (!TryReadPreset(request, out var preset, out int countPerSet, out int sets)) return false;
+        return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
+    }
+
+    /// <summary>Host가 확정한 편성의 세트 수를 공통 위치 배치 정책으로 계획합니다.</summary>
+    internal bool TryPlanEventPreset(string squadOrder, int sets, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
+        MatchEnvironmentSnapshot environment, EncounterSpawnPlacement placement, out IReadOnlyList<SpawnInstruction> instructions)
+    {
+        instructions = Array.Empty<SpawnInstruction>();
+        ResetPlanningDiagnostics(environment);
+        if (battlefield == null || placement == null) return false;
+        if (environment != null && environment.MatchId != battlefield.MatchId) return false;
+
+        var origin = placement.Origin;
+        if (origin.Kind == SpawnOriginKind.Automatic || origin.Delivery != SpawnDeliveryMode.Immediate) return false;
+
+        if (sets <= 0) return false;
+        if (!TryGetPreset(squadOrder, out var preset) ||
+            !preset.TryReadComposition(_enemyCatalog, out int countPerSet, out _) ||
+            sets > int.MaxValue / countPerSet) return false;
+
+        return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
+    }
+
+    /// <summary>고정 편성의 완전한 세트를 현재 전장과 요청한 위치에 배치합니다.</summary>
+    private bool TryPlacePreset(EnemySquadPreset preset, int sets, int countPerSet, SpawnPointRegistry points,
+        BattlefieldSpatialSnapshot battlefield, EncounterSpawnPlacement placement, out IReadOnlyList<SpawnInstruction> instructions)
+    {
+        instructions = Array.Empty<SpawnInstruction>();
         var candidates = new List<SpatialSpawnCandidate>();
         var areas = new Dictionary<string, SpawnArea>(StringComparer.Ordinal);
         bool authored = placement.Origin.Kind == SpawnOriginKind.AuthoredPoint;
@@ -274,7 +296,7 @@ public sealed class SpawnCompositionPlanner
                 areas.Add(key, clipped); candidates.Add(new SpatialSpawnCandidate(key, clipped.Center));
             }
         }
-        var allocations = _spatialPolicy.Allocate(battlefield, candidates, sets, preset.TotalWeight, out var decisions);
+        var allocations = _spatialPolicy.Allocate(battlefield, candidates, sets, countPerSet, out var decisions);
         LastCandidates = decisions;
         var plans = new List<SpawnInstruction>();
         foreach (var allocation in allocations)
@@ -282,26 +304,53 @@ public sealed class SpawnCompositionPlanner
             if (allocation.Sets == 0) continue;
             var entries = new List<EnemySpawnEntry>();
             foreach (var entry in preset.Composition) entries.Add(new EnemySpawnEntry(entry.EnemyId, entry.Weight * allocation.Sets));
-            plans.Add(new SpawnInstruction(request.SquadOrder, authored ? allocation.SpawnPointId : "",
+            plans.Add(new SpawnInstruction(preset.SquadOrder, authored ? allocation.SpawnPointId : "",
                 entries, authored ? placement : new EncounterSpawnPlacement(placement.Origin, areas[allocation.SpawnPointId]),
                 preset.TargetRule));
         }
         instructions = plans.AsReadOnly(); return plans.Count > 0;
     }
 
+    private void ResetPlanningDiagnostics(MatchEnvironmentSnapshot environment)
+    {
+        LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
+        LastBudgetAllocations = Array.Empty<SpawnBudgetAllocation>();
+        LastEnvironment = environment;
+        LastEnvironmentPolicy = "neutral";
+        LastRejectionReason = null;
+    }
+
+    private bool TryApplyFixedEnvironment(ref FixedPresetSpawnRequest request, MatchEnvironmentSnapshot environment,
+        EncounterEnvironmentProfile profile)
+    {
+        if (profile == null) return true;
+        request = profile.Select(request, environment, out string presetOverride, out string policy);
+        LastEnvironmentPolicy = policy;
+        return ValidateEnvironmentOverride(presetOverride);
+    }
+
+    private bool ValidateEnvironmentOverride(string presetOverride)
+    {
+        if (string.IsNullOrEmpty(presetOverride) || !TryGetPreset(presetOverride, out var preset) || !preset.ExcludeFromProduction)
+            return true;
+        LastRejectionReason = $"Encounter environment rule '{LastEnvironmentPolicy}' cannot set presetOverride to '{presetOverride}': this preset is excluded from production.";
+        return false;
+    }
+
     /// <summary>
     /// 고정 편성의 구성과 비용을 검사하고 예산·마릿수 안에 들어가는 완전한 세트 수를 구한다.
     /// </summary>
-    private bool TryReadPreset(FixedPresetSpawnRequest request, out EnemySquadPreset preset, out int sets)
+    private bool TryReadPreset(FixedPresetSpawnRequest request, out EnemySquadPreset preset, out int countPerSet, out int sets)
     {
-        sets = 0; preset = null;
-        if (string.IsNullOrWhiteSpace(request.SquadOrder) || request.MaxCount <= 0 || !TryGetPreset(request.SquadOrder, out preset) ||
-            preset.Composition == null || preset.Composition.Count == 0 || preset.TotalWeight <= 0) return false;
-        foreach (var entry in preset.Composition)
-            if (entry == null || string.IsNullOrWhiteSpace(entry.EnemyId) || entry.Weight <= 0) return false;
-        int cost = preset.CalculateCost(_enemyCatalog);
-        if (cost <= 0) return false;
-        sets = Math.Min(request.MaxCount / preset.TotalWeight, request.SpawnBudget / cost);
+        preset = null;
+        countPerSet = 0;
+        sets = 0;
+        if (string.IsNullOrWhiteSpace(request.SquadOrder) || request.MaxCount <= 0 || request.SpawnBudget <= 0 ||
+            !TryGetPreset(request.SquadOrder, out preset) ||
+            !preset.TryReadComposition(_enemyCatalog, out countPerSet, out int costPerSet) || costPerSet <= 0)
+            return false;
+
+        sets = Math.Min(request.MaxCount / countPerSet, request.SpawnBudget / costPerSet);
         return sets > 0;
     }
 
@@ -331,37 +380,11 @@ public sealed class SpawnCompositionPlanner
                         new BattlefieldPoint(point.Position.x,point.Position.y),-1,-1,0,0,0,false,
                         !point.isActiveAndEnabled ? "Inactive point" : !point.CanSpawnEnemies ? "Spawn disabled / captured" : "Missing ID"));
 
-        if (spawnPoints == null ||
-            string.IsNullOrWhiteSpace(spawnRequest.SquadOrder) ||
-            spawnRequest.MaxCount <= 0 ||
-            spawnRequest.SpawnBudget <= 0 ||
-            !HasCatalog ||
-            !TryGetPreset(spawnRequest.SquadOrder, out EnemySquadPreset squadPreset) ||
-            squadPreset.Composition == null || squadPreset.Composition.Count == 0)
+        if (spawnPoints == null || !TryReadPreset(spawnRequest, out var squadPreset, out int countPerSet, out int totalSets))
             return false;
 
-        int totalWeight = squadPreset.TotalWeight;
-        if (totalWeight <= 0)
-            return false;
-
-        // 잘못된 프리셋은 어느 지점에도 부분적으로 배정하지 않는다.
-        foreach (EnemySquadCompositionEntry entry in squadPreset.Composition)
-        {
-            if (entry == null || string.IsNullOrWhiteSpace(entry.EnemyId) ||
-                entry.Weight <= 0)
-                return false;
-        }
-
-        int presetCost = squadPreset.CalculateCost(_enemyCatalog);
-        if (presetCost <= 0)
-            return false;
-
-        // 비용과 마릿수 제한을 모두 만족하는 완전한 편성만 생성한다.
-        int setsByBudget = spawnRequest.SpawnBudget / presetCost;
-        int setsByCount = spawnRequest.MaxCount / totalWeight;
-        int totalSets = Math.Min(setsByBudget, setsByCount);
         IReadOnlyList<SpawnPoint> availablePoints = spawnPoints.GetAvailableSpawnPoints();
-        if (totalSets == 0 || availablePoints.Count == 0)
+        if (availablePoints.Count == 0)
             return false;
 
         IReadOnlyList<SpatialSpawnAllocation> allocations;
@@ -372,7 +395,7 @@ public sealed class SpawnCompositionPlanner
                 candidates.Add(new SpatialSpawnCandidate(
                     point.SpawnPointId,
                     new BattlefieldPoint(point.Position.x, point.Position.y)));
-            allocations = _spatialPolicy.Allocate(snapshot, candidates, totalSets, totalWeight, out var evaluated);
+            allocations = _spatialPolicy.Allocate(snapshot, candidates, totalSets, countPerSet, out var evaluated);
             observations.AddRange(evaluated);
         }
         else

@@ -5,6 +5,7 @@ internal struct PlayerInputFrame
 {
     public Vector2 Move, AimPoint;
     public bool HasAimTarget, SkillE, SkillQ, Recover, Dash, Reload, SwitchWeapon;
+    public bool FaceMovement;
     public int WeaponSlot, WeaponScrollStep;
 }
 

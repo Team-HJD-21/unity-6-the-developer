@@ -127,11 +127,21 @@ radius 1이면 타깃 셀과 상하좌우/대각선 최대 9개 셀을 조사하
 | Backline / BacklineGuard, ArtilleryBackline | 병력 적음 + Area |
 | Summon / SummonEscort | 병력 적음 + SingleTarget |
 | Sustain / SustainLine | 병력 많음 |
-| Ambush / AssassinSquad | 주변 Player 있음 |
+| Ambush | 주변 Player 있음. `AssassinSquad`는 밤 기습을 통해 생성 |
 
 비용·수량 제한으로 후보 프리셋을 추린 뒤 출현 셀 수용량을 적용해 Role을 추첨하고, 선택된 Role의 후보 프리셋을 추첨한다. 두 단계 모두 Core `enemy/squad-selection` 난수를 사용한다. `Composition.Weight`는 수량, `SelectionWeight`는 Role 내부 프리셋의 확률 비중이다. Role 순서와 프리셋 Order 정렬은 카탈로그 순서에 영향을 받지 않는다.
 
-[현재 비용 표](stage1-enemy-content-guide.md#프리셋과-비용)에서 Normal·AntennaPatrol은 4, AssassinSquad는 6, HeavyAssault·ArtilleryBackline은 9, 나머지는 10~13이다. 작은 전체 예산을 여러 타깃 셀에 나누면 저비용 편성만 지역 후보에 남을 수 있다. 특정 적만 반복 등장할 때는 가중치를 바꾸기 전에 실제 지역 예산·후보 목록을 확인한다.
+[현재 비용 표](stage1-enemy-content-guide.md#프리셋과-비용)에서 Normal·AntennaPatrol은 4, HeavyAssault·ArtilleryBackline은 9, 나머지는 10~13이다. 작은 전체 예산을 여러 타깃 셀에 나누면 저비용 편성만 지역 후보에 남을 수 있다. 특정 적만 반복 등장할 때는 가중치를 바꾸기 전에 실제 지역 예산·후보 목록을 확인한다.
+
+## 밤 늑대 기습
+
+일반 고정 편성과 이벤트 편성은 구성 항목의 적 ID, 가중치, 카탈로그 등록을 같은 규칙으로 검사한다. 일반 고정 편성은 예산과 마릿수 한도로 세트 수를 계산하고, 이벤트 편성은 Host가 지정한 세트 수를 생산 예산 차감 없이 배치한다.
+
+`AssassinSquad`(BlackWolf 2마리)는 일반 생산에서 제외된 프리셋이다. Host의 밤 기습은 `EncounterRequest.ForEvent`로 한 세트를 요청한다. 살아 있는 필드 플레이어가 점유 가능한 미점유 셀에 있으면 기습 대상이 된다. 밤이 되기 전부터 그 자리에 머문 플레이어도 대상에 포함한다. 유예 중 0.2 필드초 간격으로 대상을 확인하며, 점유 지역 복귀·사망·캐릭터 교체·낮 전환·Grid 교체를 확인하면 예약을 취소한다. 다시 대상이 되면 새 유예를 시작한다.
+
+기습 대상에서 스폰 영역 중심까지 최대 60유닛, 스폰 영역 가장자리에서 조회된 각 플레이어까지 최소 42유닛을 적용한다. 플레이어 또는 터렛이 있는 전장 셀은 후보에서 제외한다. 거리와 배치 조건을 통과한 가장 가까운 지정 지점을 우선하고, 적합한 지정 지점이 없으면 같은 거리 조건으로 미점유 셀의 NavMesh 위에서 작은 월드 스폰 영역을 찾는다.
+
+Match에 살아 있는 BlackWolf가 있으면 새 기습을 예약하지 않는다. 마지막 BlackWolf가 사라진 뒤 재발동 대기 시간(기본 60게임초)이 끝나면 그 시점의 플레이어 위치로 예약 여부를 결정한다. 배치 가능한 위치를 찾으면 Host가 `WolfComing` 경고음을 연결된 플레이어에게 한 번 전달하고 기본 5필드초 유예를 시작한다. 생성 직전에 위치를 다시 고르고, 첫 요청이 위치 불가 또는 생성 실패로 0마리를 반환하면 대체 위치를 최대 한 번 시도한다. 일부라도 생성됐거나 실행 수량이 불명확하면 재시도하지 않는다. 경고음은 각 플레이어의 효과음 설정을 따르는 2D 큐다. 체크포인트는 남은 재발동 대기 시간을 저장하고, 복원 후에는 그때의 플레이어 위치로 예약 여부를 다시 판단한다. 발동 범위는 Host에 등록되어 `IPlayerInteractionActor.TryCaptureInteraction()`으로 위치를 읽을 수 있는 플레이어다.
 
 ## 배치와 제한의 의미
 

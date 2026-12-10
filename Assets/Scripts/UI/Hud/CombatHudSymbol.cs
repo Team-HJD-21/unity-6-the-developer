@@ -1,13 +1,26 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>단순 잠금/재장전 심볼을 같은 굵기의 UI 벡터로 그립니다.</summary>
+/// <summary>잠금, 재장전, 장착 가능 표시 등 작은 HUD 심볼을 그립니다.</summary>
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class CombatHudSymbol : MaskableGraphic
 {
-    public enum Shape { Lock, Reload }
+    public enum Shape { Lock, Reload, SlotArrow, SkillPointer }
     public Shape Symbol;
     [Range(.5f, 4)] public float Stroke = 1.8f;
+    private CombatSkillPicker.PointerMode _pointer;
+    private Color _pointerAccent;
+    private float _wheelPulse;
+
+    internal void SetSkillPointer(CombatSkillPicker.PointerMode pointer, Color accent, float wheelPulse)
+    {
+        if (_pointer == pointer && _pointerAccent == accent && Mathf.Approximately(_wheelPulse, wheelPulse)) return;
+        _pointer = pointer;
+        _pointerAccent = accent;
+        _wheelPulse = wheelPulse;
+        SetVerticesDirty();
+    }
+
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
@@ -27,6 +40,14 @@ public sealed class CombatHudSymbol : MaskableGraphic
             Line(mesh, center + new Vector2(size * .19f, size * .1f), center + new Vector2(size * .19f, top));
             Line(mesh, center + new Vector2(0, -size * .12f), center + new Vector2(0, -size * .23f));
         }
+        else if (Symbol == Shape.SlotArrow)
+        {
+            Triangle(mesh, center + Vector2.down * size * .36f,
+                center + new Vector2(-size * .53f, size * .32f),
+                center + new Vector2(size * .53f, size * .32f));
+        }
+        else if (Symbol == Shape.SkillPointer)
+            DrawSkillPointer(mesh, new Vector2(rect.xMin, rect.yMax));
         else
         {
             for (int i = 0; i < 2; i++)
@@ -41,6 +62,41 @@ public sealed class CombatHudSymbol : MaskableGraphic
             }
         }
     }
+
+    private void DrawSkillPointer(VertexHelper mesh, Vector2 tip)
+    {
+        Color shadow = new(.035f, .055f, .061f, .98f);
+        Triangle(mesh, tip, tip + new Vector2(1, -16), tip + new Vector2(12, -9), shadow);
+        Triangle(mesh, tip + new Vector2(1, -2), tip + new Vector2(2, -13), tip + new Vector2(10, -9), color);
+
+        Block(13, -28, 33, -4, shadow);
+        Edge(15, -26, 31, -26);
+        Edge(31, -26, 31, -6);
+        Edge(31, -6, 15, -6);
+        Edge(15, -6, 15, -26);
+        Edge(15, -17, 31, -17);
+        Edge(23, -6, 23, -17);
+        if (_pointer is CombatSkillPicker.PointerMode.Open or CombatSkillPicker.PointerMode.Choose)
+            Block(17, -15, 21, -8, _pointerAccent);
+        if (_pointer is CombatSkillPicker.PointerMode.Browse or CombatSkillPicker.PointerMode.Choose)
+        {
+            float width = 1.25f + _wheelPulse;
+            Block(23 - width, -14f - _wheelPulse, 23 + width, -9f, Color.Lerp(color, _pointerAccent, _wheelPulse));
+        }
+
+        void Edge(float x, float y, float endX, float endY) =>
+            Line(mesh, tip + new Vector2(x, y), tip + new Vector2(endX, endY), color, 1.25f);
+        void Block(float xMin, float yMin, float xMax, float yMax, Color tint)
+        {
+            int start = mesh.currentVertCount;
+            mesh.AddVert(tip + new Vector2(xMin, yMin), tint, Vector2.zero);
+            mesh.AddVert(tip + new Vector2(xMin, yMax), tint, Vector2.zero);
+            mesh.AddVert(tip + new Vector2(xMax, yMax), tint, Vector2.zero);
+            mesh.AddVert(tip + new Vector2(xMax, yMin), tint, Vector2.zero);
+            mesh.AddTriangle(start, start + 1, start + 2);
+            mesh.AddTriangle(start, start + 2, start + 3);
+        }
+    }
     private static Vector2 Direction(float angle) => new(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
     private void Arc(VertexHelper mesh, Vector2 center, float radius, float from, float to, int steps)
     {
@@ -48,20 +104,24 @@ public sealed class CombatHudSymbol : MaskableGraphic
             Line(mesh, center + Direction(Mathf.Lerp(from, to, (float)i / steps)) * radius,
                 center + Direction(Mathf.Lerp(from, to, (float)(i + 1) / steps)) * radius);
     }
-    private void Line(VertexHelper mesh, Vector2 from, Vector2 to)
+    private void Line(VertexHelper mesh, Vector2 from, Vector2 to) => Line(mesh, from, to, color, Stroke);
+
+    private static void Line(VertexHelper mesh, Vector2 from, Vector2 to, Color tint, float stroke)
     {
         Vector2 direction = to - from;
         if (direction.sqrMagnitude < .00001f) return;
-        Vector2 side = new Vector2(-direction.y, direction.x).normalized * (Stroke * .5f);
+        Vector2 side = new Vector2(-direction.y, direction.x).normalized * (stroke * .5f);
         int at = mesh.currentVertCount;
-        mesh.AddVert(from - side, color, Vector2.zero); mesh.AddVert(from + side, color, Vector2.zero);
-        mesh.AddVert(to + side, color, Vector2.zero); mesh.AddVert(to - side, color, Vector2.zero);
+        mesh.AddVert(from - side, tint, Vector2.zero); mesh.AddVert(from + side, tint, Vector2.zero);
+        mesh.AddVert(to + side, tint, Vector2.zero); mesh.AddVert(to - side, tint, Vector2.zero);
         mesh.AddTriangle(at, at + 1, at + 2); mesh.AddTriangle(at, at + 2, at + 3);
     }
-    private void Triangle(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c)
+    private void Triangle(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c) => Triangle(mesh, a, b, c, color);
+
+    private static void Triangle(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c, Color tint)
     {
         int at = mesh.currentVertCount;
-        mesh.AddVert(a, color, Vector2.zero); mesh.AddVert(b, color, Vector2.zero); mesh.AddVert(c, color, Vector2.zero);
+        mesh.AddVert(a, tint, Vector2.zero); mesh.AddVert(b, tint, Vector2.zero); mesh.AddVert(c, tint, Vector2.zero);
         mesh.AddTriangle(at, at + 1, at + 2);
     }
 }

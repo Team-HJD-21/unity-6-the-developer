@@ -15,8 +15,10 @@ public static class HudMotionCapture
     [Serializable] private sealed class Frame
     {
         public int frame;
-        public float seconds, wheel, disk, tooltip, menuAlpha, reloadAngle;
-        public bool dragging, reloading;
+        public float seconds, skillPicker, tooltip, menuAlpha, reloadAngle;
+        public int editingSlot;
+        public string focusedSkill;
+        public bool reloading;
         public float[] cards, rotations;
         public float mainAlpha;
         public bool mainReady;
@@ -27,10 +29,9 @@ public static class HudMotionCapture
         public string clock, alert;
         public bool timeWarning;
         public float clockScale, alertAlpha;
-        public float[] hpFill, hpTrail, hitX, hitY, keyAlpha, keyScale, pickupScale;
-        public Vector2 qBadge, eBadge;
+        public float[] hpFill, hpTrail, hitX, hitY, keyAlpha, keyScale, skillCardScale;
         public float alertBottom, alertTop;
-        public bool alertOverSkills, alertOverTooltip, alertOverDisk;
+        public bool alertOverSkills, alertOverTooltip;
         public int rounds;
         public float ammoPulse, ammoAlpha, ammoCountScale;
         public Vector2 ammoPosition;
@@ -104,8 +105,10 @@ public static class HudMotionCapture
         Rect alertBounds = alert != null ? ScreenBounds((RectTransform)alert.transform) : default;
         bool showingAlert = alert != null && alert.Group.alpha > .001f;
         _recording.samples.Add(new Frame { frame = Time.frameCount, seconds = (float)(now - _start),
-            wheel = picker != null ? picker.Reveal : 0, disk = picker != null ? picker.DiskGroup.alpha : 0,
-            tooltip = picker != null ? picker.TooltipGroup.alpha : 0, dragging = picker != null && picker.IsDragging,
+            skillPicker = picker != null ? picker.Reveal : 0,
+            tooltip = picker?.TooltipGroup != null ? picker.TooltipGroup.alpha : 0,
+            editingSlot = picker != null ? picker.EditingSlot : -1,
+            focusedSkill = picker?.FocusedSkill.ToString(),
             cards = stack != null ? stack.Groups.Select(g => g.alpha).ToArray() : null,
             rotations = stack != null ? stack.Slots.Select(s => s.transform.localEulerAngles.z).ToArray() : null,
             menuAlpha = panel != null ? panel.Group.alpha : 0,
@@ -121,7 +124,6 @@ public static class HudMotionCapture
                 ((picker.PickerGroup.alpha > .001f && alertBounds.Overlaps(ScreenBounds(picker.PickerRect))) ||
                  (picker.CompactGroup.alpha > .001f && alertBounds.Overlaps(ScreenBounds(picker.CompactRect)))),
             alertOverTooltip = showingAlert && picker != null && picker.TooltipGroup.alpha > .001f && alertBounds.Overlaps(ScreenBounds(picker.TooltipRect)),
-            alertOverDisk = showingAlert && picker != null && picker.DiskGroup.alpha > .001f && alertBounds.Overlaps(ScreenBounds(picker.DiskBase.rectTransform)),
             rounds = indicators != null ? indicators.DisplayedRounds : -1,
             ammoPulse = indicators != null ? indicators.ShotPulse : 0,
             ammoAlpha = indicators != null ? indicators.AmmoGroup.alpha : 0,
@@ -130,9 +132,7 @@ public static class HudMotionCapture
             hpFill = bars.Select(v => v.Primary.Fill.fillAmount).ToArray(), hpTrail = bars.Select(v => v.Primary.DamageTrail != null ? v.Primary.DamageTrail.fillAmount : 0).ToArray(),
             hitX = bars.Select(v => v.Slide.anchoredPosition.x).ToArray(), hitY = bars.Select(v => v.Slide.anchoredPosition.y).ToArray(),
             keyAlpha = keys.Select(v => v.Overlay.color.a).ToArray(), keyScale = keys.Select(v => v.transform.localScale.x).ToArray(),
-            pickupScale = picker != null ? picker.Wedges.Select(w => w.Art != null ? w.Art.localScale.x : 1).ToArray() : null,
-            qBadge = picker != null && picker.QKeyBadge != null ? picker.QKeyBadge.anchoredPosition : Vector2.zero,
-            eBadge = picker != null && picker.EKeyBadge != null ? picker.EKeyBadge.anchoredPosition : Vector2.zero,
+            skillCardScale = picker?.Cards?.Select(c => c.Rect.localScale.x).ToArray(),
             introProgress = UnityEngine.Object.FindObjectsByType<CombatHudIntro>(FindObjectsSortMode.None).Select(i => i.Progress).ToArray(),
             reloading = indicators != null && indicators.ReloadVisible, reloadAngle = indicators != null ? indicators.ReloadArrows.localEulerAngles.z : 0 });
     }

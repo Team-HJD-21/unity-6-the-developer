@@ -240,6 +240,22 @@ PrefabInstance:
       propertyPath: rightSprite
       value: 
       objectReference: {fileID: -7945456662546988824, guid: 0b5233a01a1bfb945b8a528972fb51ca, type: 3}
+    - target: {fileID: 7665131933433851520, guid: e3b54ce28b78a7a47b0301da1a1326c4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.53090006
+      objectReference: {fileID: 0}
+    - target: {fileID: 8123349988818817573, guid: e3b54ce28b78a7a47b0301da1a1326c4, type: 3}
+      propertyPath: UVModule.sprites.Array.data[0].sprite
+      value:
+      objectReference: {fileID: -479760846, guid: a2e3f9548ff5c104299073027c1d508c, type: 3}
+    - target: {fileID: 8595083322812576839, guid: e3b54ce28b78a7a47b0301da1a1326c4, type: 3}
+      propertyPath: hitSquashStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 8595083322812576839, guid: e3b54ce28b78a7a47b0301da1a1326c4, type: 3}
+      propertyPath: hitDeformationDuration
+      value: 0.15
+      objectReference: {fileID: 0}
     - target: {fileID: 8389194018421224393, guid: e3b54ce28b78a7a47b0301da1a1326c4, type: 3}
       propertyPath: m_Size.x
       value: 1.1816564

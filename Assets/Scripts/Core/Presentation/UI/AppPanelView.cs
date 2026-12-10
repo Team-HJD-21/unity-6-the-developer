@@ -1,4 +1,5 @@
 using TMPro;
+using TeamHJD.Game.Application;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,6 +33,73 @@ namespace TeamHJD.Game.Presentation
         private bool _secondarySet, _secondaryVisible;
         public bool IsConfigured => Group != null && Panel != null && Title != null && Primary != null;
         protected virtual void Awake() => EnsureInitialized();
+
+        internal void ApplyMissionLayout(ScreenKind kind, Sprite illustration = null)
+        {
+            bool menu = kind == ScreenKind.Menu;
+            bool departure = kind == ScreenKind.DepartureConfirmation;
+            Panel.sizeDelta = new Vector2(1584, 660);
+            if (TryGetComponent<Image>(out var scrim)) scrim.color = new Color(.045f, .065f, .067f, .78f);
+            foreach (string decoration in new[] { "Surface", "Edge", "Opaque Interior", "Rule" })
+                if (Panel.Find(decoration) is Transform part) part.gameObject.SetActive(false);
+            if (OutcomeAccent != null) OutcomeAccent.gameObject.SetActive(false);
+
+            float titleY = menu ? 180 : 272;
+            Title.fontSize = menu ? 64 : 68;
+            Title.color = MissionUiArt.Paper;
+            Title.alignment = TextAlignmentOptions.MidlineLeft;
+            Place(Title.rectTransform, 28, titleY, 760, 84);
+            PlaceLabel(Body, 28, titleY + 91, 670, SafetyCount != null ? 68 : 96);
+            PlaceLabel(Status, 28, menu ? 545 : 561, 710, 65);
+            PlaceLabel(SafetyCount, 28, titleY + 161, 650, 34);
+
+            float buttonY = menu ? 275 : 472;
+            MissionUiArt.SkinButton(Primary, MissionUiArt.KeyFace.Brass);
+            MissionUiArt.SkinButton(Secondary);
+            MissionUiArt.SkinButton(Settings);
+            MissionUiArt.SkinButton(MainMenu);
+            const float actionWidth = 214, secondAction = 254;
+            PlaceButton(Primary, departure ? secondAction : 28, buttonY, actionWidth);
+            PlaceButton(Secondary, menu || departure ? 28 : secondAction, menu ? 399 : buttonY, actionWidth);
+            PlaceButton(Settings, 28, 337, actionWidth);
+            PlaceButton(MainMenu, 28, 461, actionWidth);
+            if (menu) SecondaryRowHeight = 62;
+
+            if (illustration != null)
+            {
+                var art = new GameObject("Control unit illustration", typeof(RectTransform), typeof(Image));
+                var rect = (RectTransform)art.transform;
+                rect.SetParent(Panel, false);
+                rect.SetAsFirstSibling();
+                rect.anchorMin = rect.anchorMax = new Vector2(.8f, .5f);
+                rect.sizeDelta = new Vector2(475, 475);
+                var image = art.GetComponent<Image>();
+                image.sprite = illustration; image.preserveAspect = true; image.raycastTarget = false;
+                image.color = new Color(.77f, .83f, .82f);
+            }
+            if (departure || kind is ScreenKind.MatchResult or ScreenKind.MissionRecovery)
+                MissionFocusGradient.Mount(Panel, new Color(.62f, .57f, .39f, .24f));
+            _initialized = false;
+            EnsureInitialized();
+
+            static void PlaceButton(Button button, float x, float y, float width)
+            {
+                if (button != null) Place((RectTransform)button.transform, x, y, width, 55);
+            }
+            static void PlaceLabel(TMP_Text text, float x, float y, float width, float height)
+            {
+                if (text == null) return;
+                text.alignment = TextAlignmentOptions.MidlineLeft;
+                Place(text.rectTransform, x, y, width, height);
+            }
+            static void Place(RectTransform rect, float x, float y, float width, float height)
+            {
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+                rect.anchoredPosition = new Vector2(x, -y);
+                rect.sizeDelta = new Vector2(width, height);
+            }
+        }
+
         private void EnsureInitialized()
         {
             if (_initialized) return;

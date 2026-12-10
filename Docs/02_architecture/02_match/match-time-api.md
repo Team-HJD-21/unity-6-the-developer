@@ -43,7 +43,7 @@ Domain/Application은 Unity·NGO에 의존하지 않는다. SDK 어댑터만 원
 
 `Restore(gameSeconds)`는 현재의 준비된 원본 시각을 기준으로 게임 초를 복원하고 새 epoch를 발행한다. scheduler는 이전 epoch 예약을 취소한다. Feature는 복원한 상태에 맞춰 다시 등록한다. 체크포인트에는 원본 NGO timestamp나 callback delegate를 저장하지 않는다.
 
-개인 메뉴는 공유 Match 시간을 변경하지 않는다. 우주선 정지는 Host의 참가자 판정에 연결하며 필드 정지 중에도 네트워크·허브 UI/이동은 계속해야 한다. 권위 Scene의 위치 등록과 필드 Feature 연결은 [필드 정지 API](match-field-pause-api.md)를 따른다. Client 출입 요청은 별도 통합이며 시각 복제는 아래 현재 구현을 따른다.
+1인 권위 Match에서 운영 메뉴는 `AcquirePause("LocalPauseMenu")`로 공용 시계와 그 위의 Field 시계를 함께 멈춘다. 메뉴 위 설정을 닫아도 메뉴가 열려 있다면 계속 정지한다. 협동의 개인 메뉴는 로컬 입력만 차단한다. 우주선 정지는 Host의 참가자 판정에 연결하며 메뉴가 닫혀도 그 판정과 별도 임시 정지 lease는 남는다. 네트워크 원본 시간과 UI 전환은 계속 흐른다. 권위 Scene의 위치 등록과 필드 Feature 연결은 [필드 정지 API](match-field-pause-api.md)를 따른다. Client 출입 요청은 별도 통합이며 시각 복제는 아래 현재 구현을 따른다.
 
 현재 Weather는 `IMatchScheduledEnvironmentFeature.BindAuthority`로 공용 scheduler를 받고 CountTick이 제작 간격을 등록한다. 정식 바인딩 중에는 CountTick/WeatherManager의 polling 호환 경로가 동시에 진행하지 않는다. 기존 날씨 선택·seed·예고·셰이더 규칙은 유지했다. 실제 TimeOfDay source는 현재 없어 새 Feature가 같은 확장 계약을 사용할 수 있도록 제공한다.
 

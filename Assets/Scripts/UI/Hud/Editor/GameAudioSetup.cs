@@ -35,9 +35,10 @@ public static class GameAudioSetup
         var player = Profile(mixer, GameAudioBus.Player, true, 48, 6, .035f, 24);
         var turret = Profile(mixer, GameAudioBus.Turret, true, 100, 8, .06f, 28);
         var enemy = Profile(mixer, GameAudioBus.Enemy, true, 128, 6, .1f, 22);
-        Profile(mixer, GameAudioBus.UI, false, 8, 3, .04f, 1);
+        var ui = Profile(mixer, GameAudioBus.UI, false, 8, 3, .04f, 1);
         Profile(mixer, GameAudioBus.Ambience, true, 180, 3, .2f, 30);
         Profile(mixer, GameAudioBus.Cinematic, false, 64, 8, .04f, 1);
+        var wolfAttack = Cue(GameSound.WolfAttack, enemy, "WolfBite", .3f, .38f, .95f);
         var cues = new[]
         {
             Cue(GameSound.PlayerShot, player, "PlayerBullet", .36f, .035f, .32f),
@@ -46,7 +47,9 @@ public static class GameAudioSetup
             Cue(GameSound.Explosion, turret, "MissileExplosion", .4f),
             Cue(GameSound.TurretOn, turret, "TurretOn", .35f),
             Cue(GameSound.TurretOff, turret, "TurretOff", .35f),
-            Cue(GameSound.WolfAttack, enemy, "WolfBite", .3f, .38f, .95f)
+            Cue(GameSound.SkillEquipUi, ui, "SkillEquipSwitch", .37f),
+            wolfAttack,
+            Cue(GameSound.WolfComing, ui, "WolfComing", .5f, maximumInstances: 1)
         };
         if (fresh) config.Cues = cues;
         else config.Cues = config.Cues.Concat(cues.Where(c => !config.Cues.Any(old => old != null && old.Id == c.Id))).ToArray();
@@ -60,7 +63,7 @@ public static class GameAudioSetup
         {
             var animation = root.GetComponentInChildren<EnemyAnimation>(true);
             if (animation != null && animation.AbilitySound == null)
-            { animation.AbilitySound = cues.Last(); PrefabUtility.SaveAsPrefabAsset(root, wolf); }
+            { animation.AbilitySound = wolfAttack; PrefabUtility.SaveAsPrefabAsset(root, wolf); }
         }
         finally { PrefabUtility.UnloadPrefabContents(root); }
         Debug.Log("NATIVE_GAME_AUDIO_CONFIGURED");
@@ -108,13 +111,14 @@ public static class GameAudioSetup
         asset.MaximumVoices = voices; asset.RetriggerSeconds = retrigger; asset.MaximumDistance = distance;
         AssetDatabase.CreateAsset(asset, path); return asset;
     }
-    private static GameAudioCue Cue(GameSound id, SoundClassProfile profile, string clip, float volume, float start = 0, float duration = 0)
+    private static GameAudioCue Cue(GameSound id, SoundClassProfile profile, string clip, float volume,
+        float start = 0, float duration = 0, int maximumInstances = 6)
     {
         string path = DataFolder + "/" + id + ".asset";
         var cue = AssetDatabase.LoadAssetAtPath<GameAudioCue>(path);
         if (cue != null) return cue;
         cue = ScriptableObject.CreateInstance<GameAudioCue>(); cue.name = id.ToString(); cue.Id = id; cue.Class = profile; cue.Volume = volume;
-        cue.StartSeconds = start; cue.DurationSeconds = duration;
+        cue.StartSeconds = start; cue.DurationSeconds = duration; cue.MaximumInstances = maximumInstances;
         cue.Clips = new[] { AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Sfx/" + clip + ".wav") };
         if (cue.Clips[0] == null) throw new InvalidOperationException("Missing source sound: " + clip);
         AssetDatabase.CreateAsset(cue, path); return cue;

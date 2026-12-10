@@ -63,6 +63,32 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
     private readonly Dictionary<ulong, TrackedEnemy> _spawnedEnemies = new();
     public event Action<EnemyLifecycleObservation> LifecycleObserved;
 
+    /// <summary>기습 유예 시작을 현재 연결된 플레이어에게 알립니다.</summary>
+    internal void BroadcastAssassinSpawnWarning()
+    {
+        if (CanSpawn)
+            PlayAssassinSpawnWarningRpc();
+    }
+
+    /// <summary>Host와 Client에서 받는 쪽의 로컬 오디오 설정으로 경고음을 재생합니다.</summary>
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayAssassinSpawnWarningRpc() => TeamHJD.Game.Presentation.GameAudioManager.Play(
+        TeamHJD.Game.Presentation.GameSound.WolfComing, this);
+
+    /// <summary>이 실행기가 추적하는 적 중 지정한 종류의 살아 있는 개체가 있는지 확인합니다.</summary>
+    /// <param name="matchId">조회 대상 Match의 ID입니다.</param>
+    /// <param name="enemyType">조회할 EnemyDefinition의 ID입니다.</param>
+    /// <returns>지정한 Match와 종류에 해당하며, 실제 스폰돼 있고 체력이 양수인 적이 있으면 <see langword="true"/>입니다.</returns>
+    internal bool HasLivingEnemy(MatchId matchId, string enemyType)
+    {
+        foreach (TrackedEnemy enemy in _spawnedEnemies.Values)
+            if (enemy.Context?.MatchId == matchId && enemy.EnemyType == enemyType &&
+                enemy.NetworkObject != null && enemy.NetworkObject.IsSpawned &&
+                enemy.Health != null && enemy.Health.CurrentHealth > 0)
+                return true;
+        return false;
+    }
+
     /// <summary>
     /// 이 실행기가 추적하는 해당 Match의 적 수를 반환한다. 소환 적도 같은 생성 기록에 포함한다.
     /// </summary>

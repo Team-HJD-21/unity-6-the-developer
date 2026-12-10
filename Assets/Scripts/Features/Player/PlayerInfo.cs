@@ -27,6 +27,7 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
     private double _nextRecoveryAt;
     private bool _matchBound;
     private bool _healthAuthority;
+    private bool _receivedAuthorityHealth;
     public int CurrentHealth => Mathf.Max(0, curHp);
     public int MaxHealth => maxHp;
     public bool IsDestroyed => _isDead || curHp <= 0;
@@ -103,14 +104,35 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
             ScheduleAutomaticRecovery();
             if (curHp > 0) StartHitProtection();
         }
-        if (applied > 0 && Damaged != null)
-            foreach (Action<int> observer in Damaged.GetInvocationList())
-                try { observer(applied); } catch (Exception error) { Debug.LogException(error); }
+        NotifyDamage(applied);
         if (applied > 0 && attacker != null && DamagedByEnemy != null)
             foreach (Action<EnemyHealth> observer in DamagedByEnemy.GetInvocationList())
                 try { observer(attacker); } catch (Exception error) { Debug.LogException(error); }
         if (curHp <= 0) Die();
         return true;
+    }
+
+    internal void ApplyAuthorityHealth(int health, int maximumHealth)
+    {
+        if (!_matchBound || _healthAuthority) return;
+        int damage = _receivedAuthorityHealth && maximumHealth == maxHp ? curHp - health : 0;
+        _receivedAuthorityHealth = true;
+        maxHp = maximumHealth;
+        curHp = health;
+        NotifyDamage(damage);
+        if (curHp == 0) Die();
+        else if (_isDead)
+        {
+            _isDead = false;
+            GetComponent<PlayerControlState>()?.SetLifeBlocked(false);
+        }
+    }
+
+    private void NotifyDamage(int damage)
+    {
+        if (damage <= 0 || Damaged == null) return;
+        foreach (Action<int> observer in Damaged.GetInvocationList())
+            try { observer(damage); } catch (Exception error) { Debug.LogException(error); }
     }
 
     public void RecoverHp()
@@ -134,6 +156,7 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
         if (match == null || localPlayerId.IsEmpty) throw new ArgumentException("A prepared Player binding is required.");
         _matchBound = true;
         _healthAuthority = false;
+        _receivedAuthorityHealth = false;
     }
 
     public void UnbindMatch() { UnbindRescue(); _healthAuthority = false; _recovering = false; ClearAutomaticRecovery(); ClearHitProtection(); GetComponent<PlayerPortalSkill>()?.ResetArrivalShield(); }

@@ -190,6 +190,37 @@ public static class CommonUiPrefabSetup
         var scan = Rect("Scan Light", area, 1200, 116);
         view.ScanGraphic = Get<Image>(scan); view.ScanGraphic.sprite = null; view.ScanGraphic.material = material;
         view.ScanGraphic.color = new Color(S.Text.r, S.Text.g, S.Text.b, .75f); view.ScanGraphic.raycastTarget = false;
+        ConfigureEntryBackdrop(view);
+    }
+
+    public static void UpdateEntryBackdrop()
+    {
+        const string path = "Assets/Prefabs/UI/Common/FieldEntryAnnouncement.prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            ConfigureEntryBackdrop(root.GetComponent<FieldEntryAnnouncement>());
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+
+    private static void ConfigureEntryBackdrop(FieldEntryAnnouncement view)
+    {
+        var root = (RectTransform)view.transform;
+        var canvasGroup = Get<CanvasGroup>(root);
+        canvasGroup.alpha = 1;
+        canvasGroup.interactable = canvasGroup.blocksRaycasts = false;
+        view.Group = Get<CanvasGroup>(view.MaskGraphic.rectTransform);
+        view.Group.alpha = 0;
+        var rect = Rect("Field reveal backdrop", root, 0, 0);
+        Stretch(rect);
+        rect.SetAsFirstSibling();
+        view.Backdrop = Get<Image>(rect);
+        view.Backdrop.sprite = null;
+        view.Backdrop.raycastTarget = false;
+        view.Backdrop.color = Color.clear;
+        view.Backdrop.enabled = false;
     }
     private static void BuildSettings(RectTransform root)
     {

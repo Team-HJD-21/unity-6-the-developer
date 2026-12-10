@@ -1,7 +1,7 @@
 using TeamHJD.Game.Presentation;
 using UnityEngine;
 
-/// <summary>Alert를 실제 하단 HUD 경계 위에 두며 설명/드래그와 겹칠 때만 자리를 비웁니다.</summary>
+/// <summary>Alert가 현재 열려 있는 스킬 선택과 명령 조작을 가리지 않도록 배치합니다.</summary>
 [DefaultExecutionOrder(1000)]
 public sealed class CombatHudAlertLayout : MonoBehaviour
 {
@@ -37,6 +37,7 @@ public sealed class CombatHudAlertLayout : MonoBehaviour
             for(int pass=0;pass<3;pass++)
             {
                 Avoid(tactical.Dock,true); Avoid(tactical.UpgradeDrawer,true);
+                Avoid(tactical.VitalsStrip,true);
                 Avoid(tactical.Overview.parent as RectTransform,true);
                 Avoid(tactical.AutoActivate.transform as RectTransform,true);
                 Avoid(tactical.BatchActivate.transform as RectTransform,true);
@@ -48,25 +49,17 @@ public sealed class CombatHudAlertLayout : MonoBehaviour
         if (!Hud.AreCombatControlsVisible || !_canvas.enabled)
         { ResetReservation(); return; }
 
-        Rect compact = ScreenRect(Picker.CompactRect);
-        // The compact dock slides out while the selector opens; retain its resting top as a minimum.
-        Vector3 displacement = Picker.CompactRect.parent.TransformVector(new Vector3(0, -Picker.CompactRect.anchoredPosition.y, 0));
-        Camera camera = UiCamera(Picker.CompactRect);
-        float restingTop = compact.yMax + RectTransformUtility.WorldToScreenPoint(camera, Picker.CompactRect.position + displacement).y
-            - RectTransformUtility.WorldToScreenPoint(camera, Picker.CompactRect.position).y;
-        float occupied = Mathf.Max(0, restingTop);
-        if (Picker.PickerGroup.alpha > .001f) occupied = Mathf.Max(occupied, ScreenRect(Picker.PickerRect).yMax);
-        View.SetScreenBottomClearance(occupied); _reserved = true;
-
-        // Far-away drag art does not move the alert. Only intersecting visible rectangles reserve more space.
+        View.ResetBottomClearance(); _reserved = true;
         for (int pass = 0; pass < 3; pass++)
         {
+            Avoid(Hud.SlotRect(0), Picker.CompactGroup.alpha > .001f);
+            Avoid(Hud.SlotRect(1), Picker.CompactGroup.alpha > .001f);
+            foreach (var arrow in Picker.EmptySlotArrows)
+                Avoid(arrow.rectTransform, arrow.enabled);
+            Avoid(Picker.PickerRect, Picker.PickerGroup != null && Picker.PickerGroup.alpha > .001f);
             Avoid(CompactTooltip, CompactTooltip != null && CompactTooltip.gameObject.activeInHierarchy);
-            Avoid(Picker.TooltipRect, Picker.TooltipGroup.alpha > .001f);
-            bool disk = Picker.DiskGroup.alpha > .001f;
-            Avoid(Picker.DiskBase.rectTransform, disk);
-            Avoid(Picker.CancelBadge.transform as RectTransform, disk && Picker.CancelBadge.activeSelf);
-            Avoid(Picker.DestinationBadge.transform as RectTransform, disk && Picker.DestinationBadge.activeSelf);
+            Avoid(Picker.TooltipRect, Picker.TooltipGroup != null && Picker.TooltipGroup.alpha > .001f);
+            Avoid(Picker.PlacementHint != null ? Picker.PlacementHint.rectTransform : null, Picker.PlacementHint != null && Picker.PlacementHint.enabled);
         }
     }
     private void Avoid(RectTransform target, bool visible)

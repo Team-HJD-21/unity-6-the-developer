@@ -36,6 +36,7 @@ public sealed class BossChargeAbility : EnemyAbility
     private bool _isExecuting;
 
     public override bool IsExecuting => _isExecuting;
+    internal bool IsCharging => _isExecuting && _state == ChargeState.Charging;
     public override bool ControlsMovement => true;
     public bool IsInStoppingRange => enemyTargeting != null &&
         IsInRange(enemyTargeting.TargetColliders, stoppingRange);

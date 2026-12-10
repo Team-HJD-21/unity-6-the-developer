@@ -1,10 +1,11 @@
-// 시작 우주선의 출격을 App 게임 흐름으로 전달합니다. 진행 중 전장의 내부 방문은 허용하지 않습니다.
-// 0.3초 암전·최소0.3초 전환·0.3초 복귀를 사용하고 실제 PlayerStart에서 새 actor를 만듭니다.
-// 결과 뒤 허브 귀환은 GameFlow가 소유합니다. 임시 Additive 방문·순간이동·위치 보고는 만들지 않습니다.
+// 첫 출격은 GameFlow에 전달합니다. 진행 중 방문은 같은 매치와 플레이어를 유지합니다.
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using TeamHJD.Game.Application;
+using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -13,32 +14,93 @@ namespace TeamHJD.Game.Bootstrap
     internal sealed class SpaceshipTravelService : ISpaceshipTravel
     {
         private readonly AppRoot _app;
+        private Transform _visitor;
+        private Vector3 _returnPosition;
+        private string _loadedVisitScene;
 
         public bool IsTransitioning { get; private set; }
         internal bool IsLaunchingMission { get; private set; }
 
         public SpaceshipTravelService(AppRoot app) => _app = app;
 
-        public Task EnterAsync(Transform player)
+        public async Task EnterAsync(Transform player, Collider2D entrance)
         {
             RequireIdle(player);
-            GameAlerts.Show("출격 중에는 우주선에 진입할 수 없습니다.\n미션 종료 후 귀환할 수 있습니다.",
-                AlertTone.Info, "spaceship/mission-entry-blocked");
-            return Task.CompletedTask;
-        }
+            var presence = player.GetComponent<PlayerMatchPresence>();
+            var config = _app.NetworkMatches?.Descriptor?.Config ?? _app.CurrentMatchConfig;
+            bool running = _app.IsCurrentMatchRunning || _app.NetworkMatches?.IsGameplayRunning == true;
+            if (!running || config == null || config.Players.Count != 1 || presence == null ||
+                !presence.CanReport || presence.Location != MatchPlayerLocation.Field)
+            {
+                GameAlerts.Show("우주선 방문은 정상 진행 중인 1인 출격에서 가능합니다.",
+                    AlertTone.Info, "spaceship/visit-unavailable");
+                return;
+            }
+            if (entrance == null || entrance.gameObject.scene != player.gameObject.scene ||
+                _visitor != null || _app.LocalInput.IsBlocked) return;
 
-        public async Task ExitAsync(Transform player, string fieldScene)
-        {
-            RequireIdle(player);
-            if (!_app.CurrentMatchId.IsEmpty || _app.NetworkMatches?.Descriptor != null)
-                throw new InvalidOperationException("이미 출격한 Match에서 우주선 임시 방문 복귀를 실행할 수 없습니다.");
-            if (_app.GameFlow == null) throw new InvalidOperationException("Startup에서 구성한 게임 진입 경로가 필요합니다.");
-            string key = ResolveScene(fieldScene);
+            string hub = _app.GameFlow?.Routes.SpaceshipScene ?? AppRoot.DefaultHubScene;
+            var scenes = _app.Services.SceneFlow;
+            bool ownsScene = !scenes.IsLoaded(hub);
+            Vector3 from = player.position;
+            Vector3 returnPosition = GetReturnPosition(entrance, player);
             var lifetime = _app.destroyCancellationToken;
             using var input = _app.LocalInput.Acquire("SpaceshipTravel");
             IsTransitioning = true;
             try
             {
+                await _app.FadeSpaceshipTravelAsync(async () =>
+                {
+                    try
+                    {
+                        await scenes.LoadAsync(hub, lifetime);
+                        if (player == null || !presence.CanReport)
+                        {
+                            if (ownsScene) await scenes.UnloadAsync(hub, lifetime);
+                            return;
+                        }
+                        var settings = Resources.Load<SpaceshipHubSettings>(SpaceshipHubSettings.ResourceKey);
+                        var arrival = SceneManager.GetSceneByPath(hub).GetRootGameObjects()
+                            .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                            .Single(marker => settings != null && marker.name == settings.spawnMarker);
+                        MoveActor(player, arrival.position);
+                        presence.Report(MatchPlayerLocation.Spaceship);
+                        _returnPosition = returnPosition;
+                        _visitor = player;
+                        _loadedVisitScene = ownsScene ? hub : null;
+                    }
+                    catch when (!lifetime.IsCancellationRequested)
+                    {
+                        if (player != null) MoveActor(player, from);
+                        if (presence != null && presence.CanReport) presence.TryReportLocation(MatchPlayerLocation.Field);
+                        if (ownsScene && scenes.IsLoaded(hub)) await scenes.UnloadAsync(hub, lifetime);
+                        throw;
+                    }
+                });
+            }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            finally { IsTransitioning = false; }
+        }
+
+        public async Task ExitAsync(Transform player, string fieldScene)
+        {
+            RequireIdle(player);
+            if (player == _visitor)
+            {
+                await LeaveVisitAsync(player);
+                return;
+            }
+            if (!_app.CurrentMatchId.IsEmpty || _app.NetworkMatches?.Descriptor != null)
+                throw new InvalidOperationException("이미 출격한 Match에서 우주선 임시 방문 복귀를 실행할 수 없습니다.");
+            if (_app.GameFlow == null) throw new InvalidOperationException("Startup에서 구성한 게임 진입 경로가 필요합니다.");
+            string key = ResolveScene(fieldScene);
+            var lifetime = _app.destroyCancellationToken;
+            IsTransitioning = true;
+            try
+            {
+                if (!await _app.Screens.ConfirmDepartureAsync() || lifetime.IsCancellationRequested || player == null ||
+                    _app.GameFlow.Phase != GameFlowPhase.Spaceship) return;
+                using var input = _app.LocalInput.Acquire("SpaceshipTravel");
                 await _app.FadeSpaceshipTravelAsync(async () =>
                 {
                     IsLaunchingMission = true;
@@ -48,6 +110,53 @@ namespace TeamHJD.Game.Bootstrap
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             finally { IsTransitioning = false; }
+        }
+
+        private async Task LeaveVisitAsync(Transform player)
+        {
+            var presence = player.GetComponent<PlayerMatchPresence>();
+            if (presence == null || !presence.CanReport || presence.Location != MatchPlayerLocation.Spaceship) return;
+            var lifetime = _app.destroyCancellationToken;
+            using var input = _app.LocalInput.Acquire("SpaceshipTravel");
+            IsTransitioning = true;
+            try
+            {
+                await _app.FadeSpaceshipTravelAsync(async () =>
+                {
+                    MoveActor(player, _returnPosition);
+                    presence.Report(MatchPlayerLocation.Field);
+                    _visitor = null;
+                    var loaded = _loadedVisitScene;
+                    _loadedVisitScene = null;
+                    if (loaded != null) await _app.Services.SceneFlow.UnloadAsync(loaded, lifetime);
+                });
+            }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            finally { IsTransitioning = false; }
+        }
+
+        private static Vector3 GetReturnPosition(Collider2D entrance, Transform player)
+        {
+            var bounds = entrance.bounds;
+            float playerTop = 0;
+            foreach (var body in player.GetComponentsInChildren<Collider2D>())
+                if (body.enabled && !body.isTrigger)
+                    playerTop = Mathf.Max(playerTop, body.bounds.max.y - player.position.y);
+            return new Vector3(bounds.center.x, bounds.min.y - playerTop - .5f, player.position.z);
+        }
+
+        private static void MoveActor(Transform player, Vector3 position)
+        {
+            if (player.TryGetComponent<Rigidbody2D>(out var body))
+            {
+                body.linearVelocity = Vector2.zero;
+                body.angularVelocity = 0;
+                body.position = position;
+            }
+            player.position = position;
+            Physics2D.SyncTransforms();
+            foreach (var follow in UnityEngine.Object.FindObjectsByType<MatchCameraFollow>(FindObjectsSortMode.None))
+                if (follow.Target == player) follow.SnapToTarget();
         }
 
         private void RequireIdle(Transform player)

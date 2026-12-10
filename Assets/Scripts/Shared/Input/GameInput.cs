@@ -47,12 +47,16 @@ public static class GameInput
     private static readonly List<RaycastResult> UiHits = new();
     private static int _consumedPrimaryFrame = -1;
     private static int _placementFrame = -1;
+    private static int _consumedSkillSlotsFrame = -1;
+    private static int _consumedScrollFrame = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetPointerState()
+    private static void ResetInputState()
     {
         _consumedPrimaryFrame = -1;
         _placementFrame = -1;
+        _consumedSkillSlotsFrame = -1;
+        _consumedScrollFrame = -1;
         UiHits.Clear();
     }
 
@@ -77,7 +81,7 @@ public static class GameInput
     /// <summary>설치 시작·확정·취소 프레임도 일반 포탑 선택과 공격에서 제외합니다.</summary>
     public static void ReservePrimaryPointerForPlacement() => _placementFrame = Time.frameCount;
 
-    public static bool IsPointerOverUi()
+    public static bool IsPointerOverUi(Transform subtree = null)
     {
         var eventSystem = EventSystem.current;
         if (eventSystem == null) return false;
@@ -88,7 +92,7 @@ public static class GameInput
         foreach (var hit in UiHits)
         {
             if (hit.module is not GraphicRaycaster) continue;
-            overUi = true;
+            overUi = subtree == null || hit.gameObject.transform.IsChildOf(subtree);
             break;
         }
         UiHits.Clear();
@@ -102,9 +106,18 @@ public static class GameInput
     {
         get
         {
+            if (_consumedScrollFrame == Time.frameCount) return 0f;
             float scroll = Mouse.current?.scroll.ReadValue().y ?? 0f;
             return Mathf.Approximately(scroll, 0f) ? 0f : Mathf.Sign(scroll);
         }
+    }
+
+    /// <summary>앞서 갱신되는 UI가 휠을 처리하면 같은 입력으로 무기나 월드 조작을 바꾸지 않습니다.</summary>
+    public static int ConsumeScrollStep()
+    {
+        int step = (int)ScrollY;
+        if (step != 0) _consumedScrollFrame = Time.frameCount;
+        return step;
     }
 
     public static Vector2 Move
@@ -136,9 +149,15 @@ public static class GameInput
     public static bool WasPressedThisFrame(GameKey key)
     {
         if (key == GameKey.Escape) return TeamHJD.Game.Presentation.UIEscapeInput.WasPressedThisFrame;
+        if ((key == GameKey.Q || key == GameKey.E) && SkillSlotPressesWereConsumed) return false;
         var control = GetControl(key);
         return control?.wasPressedThisFrame ?? false;
     }
+
+    public static bool SkillSlotPressesWereConsumed => _consumedSkillSlotsFrame == Time.frameCount;
+
+    /// <summary>스킬 장착에 사용한 Q/E를 같은 프레임의 시전 입력에서 제외합니다.</summary>
+    public static void ConsumeSkillSlotPresses() => _consumedSkillSlotsFrame = Time.frameCount;
 
     private static UnityEngine.InputSystem.Controls.KeyControl GetControl(GameKey key)
     {

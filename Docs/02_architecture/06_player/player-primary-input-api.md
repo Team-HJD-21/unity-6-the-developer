@@ -49,6 +49,8 @@ PlayerAttackGesture는 새 누름으로만 연사를 시작한다. UI 진입·�
 
 캐릭터의 `PlayerInputHandler`는 한 컨트롤러의 입력을 전달한다. 기본 `LocalPlayerInputController`는 키보드·마우스·UI 클릭과 카메라 조준을 읽는다. 아군은 생성 시 `AllyPlayerInputController`에 조작권을 연결하고 Behavior가 결정한 입력을 보낸다. 조작권을 바꿀 때 이동·조준 상태와 연사·단발 키 입력을 초기화한다. 이동·무기·스킬은 공통 입력을 사용한다. [Ally Player](ally-player.md)
 
+호스트에서 원격 참가자를 생성하면 `RemotePlayerInputController`에 조작권을 연결한다. 이동은 마지막으로 받은 방향을 유지하고, 대시 요청은 다음 입력 프레임에 한 번만 전달한다. 방향이 들어오면 해당 방향을 바라보며 정지 시 마지막 방향을 유지한다. 로컬 키보드나 마우스는 원격 캐릭터에 연결하지 않는다.
+
 ## 검증
 
 PlayerAttackGestureTests의 새 클릭·버튼 해제·차단된 클릭의 드래그/메뉴 닫기·공격 중 차단·비활성화 후 입력 유지 시나리오 3건을 동일 소스의 .NET 실행으로 통과했다. 런타임·Editor 코드는 컴파일했다.

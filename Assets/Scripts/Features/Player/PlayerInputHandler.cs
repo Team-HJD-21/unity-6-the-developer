@@ -42,6 +42,19 @@ public class PlayerInputHandler : MonoBehaviour
         Controller.Activate();
     }
 
+    // 호스트의 원격 캐릭터에 네트워크 입력 조작권을 연결합니다.
+    internal void UseRemoteMovement()
+    {
+        if (_controller is not RemotePlayerInputController)
+            Possess(new RemotePlayerInputController(this));
+    }
+
+    internal void SetRemoteMovement(Vector2 direction, bool dashPressed)
+    {
+        if (_controller is RemotePlayerInputController remote)
+            remote.SetMovement(direction, dashPressed);
+    }
+
     private void Update()
     {
         IsAttackPressed = false;
@@ -72,6 +85,8 @@ public class PlayerInputHandler : MonoBehaviour
             Vector2 direction = frame.AimPoint - (Vector2)transform.position;
             if (PlayerAimUtility.IsValidDirection(direction)) AimDirection = direction.normalized;
         }
+        else if (frame.FaceMovement && frame.Move.sqrMagnitude > .001f)
+            AimDirection = frame.Move.normalized;
         WasBombPressed = frame.SkillE;
         WasSkillQPressed = frame.SkillQ;
         WasRecoverPressed = frame.Recover;

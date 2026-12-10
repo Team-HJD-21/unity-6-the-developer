@@ -39,6 +39,7 @@ namespace TeamHJD.Game.Presentation.Scene
             if (body == null) throw new ArgumentNullException(nameof(body));
             body.simulated = Simulated;
             ApplyPose(body);
+            if (body.bodyType == RigidbodyType2D.Static) return;
             body.linearVelocity = Velocity; body.angularVelocity = AngularVelocity;
             if (Sleeping) body.Sleep(); else body.WakeUp();
         }

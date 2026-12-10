@@ -24,6 +24,9 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
     public bool CanRepair(Transform owner, Vector2 direction) => owner != null &&
         FindTarget(owner, direction, owner.position, _repairRange, _repairArc, 0, TargetSearch.DirectRepair, out _).Exists;
 
+    internal bool HasRepairStrikeTarget(Transform owner, Vector2 direction, Vector2 origin, float range, float arc, float minimumForward) =>
+        FindTarget(owner, direction, origin, range, arc, minimumForward, TargetSearch.Strike, out _).Exists;
+
     public bool TryRepair(Transform owner, Vector2 direction, out Vector3 position)
     {
         position = default;
