@@ -21,6 +21,8 @@ public sealed class PlayerStatusPanelTests
     [UnitySetUp]
     public IEnumerator SetUp()
     {
+        UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+            UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
         yield return new EnterPlayMode();
         _previousKeyboard = Keyboard.current;
         _keyboard = InputSystem.AddDevice<Keyboard>();
@@ -52,7 +54,9 @@ public sealed class PlayerStatusPanelTests
         {
             var controls=_player.GetComponent<PlayerControlState>();controls.BindHub(locks);
             var binding=_player.GetComponent<PlayerHubStatusBinding>();Assert.That(binding,Is.Not.Null);
-            binding.BindHub(locks);yield return null;
+            binding.BindHub(locks);
+            float playerDeadline = Time.realtimeSinceStartup + 2;
+            while (binding.Panel?.Owner == null && Time.realtimeSinceStartup < playerDeadline) yield return null;
             var panel=binding.Panel;Assert.That(panel,Is.Not.Null);Assert.That(panel.Owner,Is.SameAs(_player.GetComponent<PlayerInfo>()));
             Press(Key.I);typeof(PlayerStatusPanel).GetMethod("Update",Private).Invoke(panel,null);
             Assert.That(panel.IsOpen,Is.True);
@@ -67,12 +71,22 @@ public sealed class PlayerStatusPanelTests
         }
     }
 
-    private static void ClickThroughInput(Button button,UnityEngine.EventSystems.EventSystem events,Mouse mouse)
+    private static IEnumerator ClickThroughInput(Button button,UnityEngine.EventSystems.EventSystem events,Mouse mouse)
     {
-        Canvas.ForceUpdateCanvases();var rect=(RectTransform)button.transform;
-        Vector2 point=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center));
+        var rect=(RectTransform)button.transform;
+        Vector2 point;
         var hits=new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
-        events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events){position=point},hits);
+        float deadline=Time.realtimeSinceStartup+2;
+        // 렌더러가 렌더 깊이를 갖고 상태창이 실제 입력 대상으로 나타날 때 같은 위치를 클릭합니다.
+        do
+        {
+            Canvas.ForceUpdateCanvases();
+            point=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center));
+            events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events){position=point},hits);
+            if(hits.Count>0 && hits[0].gameObject.GetComponentInParent<Button>()==button)break;
+            yield return null;
+        }
+        while(Time.realtimeSinceStartup<deadline);
         Assert.That(hits.Count,Is.GreaterThan(0),button.name+" must receive a UI raycast.");
         Assert.That(hits[0].gameObject.GetComponentInParent<Button>(),Is.SameAs(button),button.name+" must be the top raycast target; actual: "+hits[0].gameObject.name+" / "+hits[0].sortingOrder);
         mouse.MakeCurrent();
@@ -95,29 +109,41 @@ public sealed class PlayerStatusPanelTests
         {
             foreach(var events in previous)events.enabled=false;
             Assert.That(UnityEngine.EventSystems.EventSystem.current,Is.Null);Cursor.lockState=CursorLockMode.None;
-            _player.GetComponent<PlayerControlState>().BindHub(locks);binding.BindHub(locks);yield return null;
+            _player.GetComponent<PlayerControlState>().BindHub(locks);binding.BindHub(locks);
+            yield return WaitForHubUiModule();
             var created=UnityEngine.EventSystems.EventSystem.current;
             Assert.That(created,Is.Not.Null,"The first hub needs a UI input system before the armory or field has been opened.");
             Assert.That(created.currentInputModule,Is.TypeOf<UnityEngine.InputSystem.UI.InputSystemUIInputModule>());
-            var panel=binding.Panel;Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(400),Is.True);Assert.That(panel.TryOpen(),Is.True);
-            yield return null; // Graphic.depth becomes raycastable after its first rendered frame.
+            var panel=binding.Panel;
+            var experience=_player.GetComponent<PlayerExperience>();
+            while(experience.Level<10)Assert.That(experience.AddExperience((int)experience.RemainingToNextLevel),Is.True);
+            Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
+            Assert.That(panel.TryOpen(),Is.True);
             var tree=panel.GetComponentInChildren<PlayerSkillTreePanel>(true);
-            ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_openButton",Private).GetValue(tree),created,mouse);Assert.That(tree.IsOpen,Is.True);
+            yield return ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_openButton",Private).GetValue(tree),created,mouse);
+            Assert.That(tree.IsOpen,Is.True);
             yield return null;
             tree.Select(PlayerSkillId.DualWield);
             var research=_player.GetComponent<PlayerSkillResearch>();int tokens=research.Tokens;
-            ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_unlock",Private).GetValue(tree),created,mouse);Assert.That(research.IsUnlocked(PlayerSkillId.DualWield),Is.True);
+            yield return ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_unlock",Private).GetValue(tree),created,mouse);
+            Assert.That(research.IsUnlocked(PlayerSkillId.DualWield),Is.True);
             yield return null;
-            ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_upgrade",Private).GetValue(tree),created,mouse);Assert.That(research.Level(PlayerSkillId.DualWield),Is.EqualTo(2));Assert.That(research.Tokens,Is.EqualTo(tokens-2));
+            yield return ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_upgrade",Private).GetValue(tree),created,mouse);
+            Assert.That(research.Level(PlayerSkillId.DualWield),Is.EqualTo(2));Assert.That(research.Tokens,Is.EqualTo(tokens-2));
             yield return null;
             var candidates=(Button[])typeof(PlayerSkillTreePanel).GetField("_candidateButtons",Private).GetValue(tree);
-            ClickThroughInput(candidates[3],created,mouse);Assert.That(research.Candidate(3),Is.EqualTo(PlayerSkillId.DualWield));
+            yield return ClickThroughInput(candidates[3],created,mouse);
+            Assert.That(research.Candidate(3),Is.EqualTo(PlayerSkillId.DualWield));
             yield return null;
-            ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_backButton",Private).GetValue(tree),created,mouse);Assert.That(tree.IsOpen,Is.False);
+            yield return ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_backButton",Private).GetValue(tree),created,mouse);
+            Assert.That(tree.IsOpen,Is.False);
             yield return null;
-            ClickThroughInput((Button)typeof(PlayerStatusPanel).GetField("_closeButton",Private).GetValue(panel),created,mouse);Assert.That(panel.IsOpen,Is.False);
+            yield return ClickThroughInput((Button)typeof(PlayerStatusPanel).GetField("_closeButton",Private).GetValue(panel),created,mouse);
+            Assert.That(panel.IsOpen,Is.False);
             Assert.That(UnityEngine.EventSystems.EventSystem.current,Is.SameAs(created),"Closing I must leave hub input available for other facilities.");
-            binding.UnbindHub();yield return null;Assert.That(created==null,Is.True);Assert.That(locks.Count,Is.Zero);
+            binding.UnbindHub();
+            yield return WaitForHubUiDestroy(created);
+            Assert.That(locks.Count,Is.Zero);
         }
         finally
         {
@@ -145,11 +171,13 @@ public sealed class PlayerStatusPanelTests
             binding.UnbindHub();yield return null;
             Assert.That(existing!=null&&existing.isActiveAndEnabled,Is.True,"Hub cleanup must preserve a system it did not create.");
             binding.BindHub(locks);yield return null;Object.Destroy(provided);provided=null;
-            yield return null;yield return null;
+            yield return null;
+            yield return WaitForHubUiModule();
             var created=UnityEngine.EventSystems.EventSystem.current;
             Assert.That(created,Is.Not.Null);Assert.That(created.transform.IsChildOf(binding.Panel.transform),Is.True);
             Assert.That(created.currentInputModule,Is.TypeOf<UnityEngine.InputSystem.UI.InputSystemUIInputModule>());
-            binding.UnbindHub();yield return null;Assert.That(created==null,Is.True);
+            binding.UnbindHub();
+            yield return WaitForHubUiDestroy(created);
         }
         finally
         {
@@ -253,9 +281,11 @@ public sealed class PlayerStatusPanelTests
         Assert.That(UIEscapeInput.WasPressedThisFrame, Is.False);
         Assert.That(experience.TotalExperience, Is.EqualTo(previousExperience));
         Assert.That(stats.AvailablePoints, Is.EqualTo(previousPoints));
+        int firstEscapeFrame = Time.frameCount;
         Press();
-        yield return null;
+        yield return new WaitUntil(() => Time.frameCount > firstEscapeFrame);
         Press(Key.Escape);
+        Assert.That(UIEscapeInput.WasPressedThisFrame, Is.True);
         Tick();
         Assert.That(_panel.IsOpen, Is.False);
         Assert.That(tree.IsOpen, Is.False);
@@ -437,8 +467,8 @@ public sealed class PlayerStatusPanelTests
                 try { claim.onClick.Invoke(); claim.onClick.Invoke(); }
                 finally { stats.Changed -= changed; stats.GrowthChanged -= saved; }
                 Assert.That(stats.AvailablePoints, Is.EqualTo(before + pending));
-                Assert.That(armory.State.Tokens, Is.EqualTo(weaponsBefore + 3));
-                Assert.That(research.Tokens, Is.EqualTo(skillsBefore + 3));
+                Assert.That(armory.State.Tokens, Is.EqualTo(weaponsBefore + 4));
+                Assert.That(research.Tokens, Is.EqualTo(skillsBefore + 4));
                 Assert.That(stats.ClaimableRewardPoints, Is.Zero);
                 Assert.That(changes, Is.EqualTo(1)); Assert.That(saves, Is.EqualTo(1));
                 Assert.That(claim.interactable, Is.False);
@@ -503,7 +533,7 @@ public sealed class PlayerStatusPanelTests
             all.onClick.Invoke(); all.onClick.Invoke();
             Assert.That(stats.AvailablePoints, Is.EqualTo(4));
             Assert.That(_player.GetComponent<PlayerArmory>().State.Tokens, Is.EqualTo(1));
-            Assert.That(_player.GetComponent<PlayerSkillResearch>().Tokens, Is.Zero);
+            Assert.That(_player.GetComponent<PlayerSkillResearch>().Tokens, Is.EqualTo(1));
             Assert.That(otherStats.AvailablePoints, Is.Zero);
         }
         finally { Object.DestroyImmediate(view.gameObject); }
@@ -563,7 +593,23 @@ public sealed class PlayerStatusPanelTests
     private void Tick() => Invoke("Update");
     private void Press(params Key[] keys)
     {
+        _keyboard.MakeCurrent();
         InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
         InputSystem.Update();
+    }
+
+    private static IEnumerator WaitForHubUiModule()
+    {
+        float deadline = Time.realtimeSinceStartup + 2;
+        while (UnityEngine.EventSystems.EventSystem.current?.currentInputModule == null &&
+            Time.realtimeSinceStartup < deadline) yield return null;
+    }
+
+    private static IEnumerator WaitForHubUiDestroy(UnityEngine.EventSystems.EventSystem owned)
+    {
+        Assert.That(owned == null || !owned.isActiveAndEnabled, Is.True);
+        float deadline = Time.realtimeSinceStartup + 2;
+        while (owned != null && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(owned == null, Is.True);
     }
 }

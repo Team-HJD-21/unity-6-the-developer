@@ -32,6 +32,7 @@ public sealed class PlayerSkillHud : MonoBehaviour
     private GraphicRaycaster _raycaster;
     private CombatHudScaleBinding _scaleBinding;
     public float DisplayScale => _scaleBinding != null ? _scaleBinding.CurrentScale : 1;
+    internal UiDisplaySettings DisplaySettings => _scaleBinding != null ? _scaleBinding.Settings : null;
     public PlayerSkillController Owner { get; private set; }
     public bool IsFieldVisible => CombatHudContext.IsFieldActor(Owner);
     private TacticalCommandController _tactical;
@@ -51,7 +52,18 @@ public sealed class PlayerSkillHud : MonoBehaviour
         }
     }
     public bool IsOpen => Owner != null && (_combatPicker != null ? _combatPicker.IsOpen : _panel != null && _panel.IsOpen);
+    public bool AcceptsSelectionInput => Owner != null &&
+        (_combatPicker != null ? _combatPicker.AcceptsSelectionInput : _panel != null && _panel.IsOpen);
     public CombatSkillPicker CombatPicker => _combatPicker;
+    internal bool IsBattleLayout { get; private set; }
+    internal void SetBattleLayout(bool active)
+    {
+        if (IsBattleLayout == active) return;
+        Close();
+        IsBattleLayout = active;
+    }
+    internal PlayerSkillSlotView Slot(int slot) => slot == 0 ? _qSlot : _eSlot;
+    public RectTransform SlotRect(int slot) => (RectTransform)Slot(slot).transform;
     public bool IsConfigured => _qSlot != null && _qSlot.IsConfigured
         && _eSlot != null && _eSlot.IsConfigured && _panel != null && _panel.IsConfigured;
     public bool IsFullyConfigured => IsConfigured && HasTooltip && _recovery != null
@@ -133,8 +145,8 @@ public sealed class PlayerSkillHud : MonoBehaviour
     {
         if (Owner == null || !IsFieldVisible || !Owner.CanPrepare) return;
         if (_tooltip != null) _tooltip.Hide();
-        if (_combatPicker != null) _combatPicker.Open();
-        else _panel.SetOpen(true);
+        if (_combatPicker != null) return;
+        _panel.SetOpen(true);
         OnLoadoutChanged();
         RefreshPlacementFeedback();
         if (_recovery != null) _recovery.Refresh();
@@ -189,9 +201,9 @@ public sealed class PlayerSkillHud : MonoBehaviour
             if (_tooltip != null) _tooltip.Hide();
             return;
         }
-        if (IsOpen && (!Owner.CanPrepare || GameInput.WasPressedThisFrame(GameKey.Escape))) Close();
+        if (_combatPicker == null && IsOpen && (!Owner.CanPrepare || GameInput.WasPressedThisFrame(GameKey.Escape))) Close();
         RefreshSlots();
-        if (IsOpen) _panel.RefreshCooldowns();
+        if (_combatPicker == null && IsOpen) _panel.RefreshCooldowns();
         if (_tooltip != null)
         {
             if (HasTooltip) _tooltip.Refresh();
@@ -218,7 +230,7 @@ public sealed class PlayerSkillHud : MonoBehaviour
     {
         if (Owner == null) return;
         RefreshSlots();
-        if (!IsOpen) return;
+        if (_combatPicker != null || !IsOpen) return;
         _panel.RefreshSelection();
         _panel.RefreshCooldowns();
     }
@@ -232,7 +244,9 @@ public sealed class PlayerSkillHud : MonoBehaviour
 
     private void OnSlotUseAttempted(int slot, PlayerSkillId skill, bool accepted)
     {
-        if (IsFieldVisible && skill == PlayerSkillId.None)
+        if (!IsFieldVisible || skill != PlayerSkillId.None) return;
+        if (_combatPicker != null) _combatPicker.TryPromptAssignment(slot);
+        else
             GameAlerts.Show($"{(slot == 0 ? "Q" : "E")} 슬롯에 스킬이 없습니다.", key: "skill/unassigned/" + slot);
     }
     private void OnPlacementRejected(string reason)

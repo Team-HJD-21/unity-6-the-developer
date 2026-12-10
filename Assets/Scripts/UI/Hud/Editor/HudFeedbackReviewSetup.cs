@@ -28,38 +28,11 @@ public static class HudFeedbackReviewSetup
         var layout = Get<CombatHudAlertLayout>(root.transform); layout.Hud = root.GetComponent<PlayerSkillHud>(); layout.Picker = picker;
         var compactTooltip = (PlayerSkillTooltipView)new SerializedObject(layout.Hud).FindProperty("_tooltip").objectReferenceValue;
         layout.CompactTooltip = compactTooltip != null ? (RectTransform)compactTooltip.transform : null;
-        Needle(picker.QNeedle, style, 100); Needle(picker.ENeedle, style, 142);
-        picker.QKeyBadge = Badge("Q Key Badge", picker.PickerRect, picker.QNeedleLabel, style);
-        picker.EKeyBadge = Badge("E Key Badge", picker.PickerRect, picker.ENeedleLabel, style);
-        // All stems precede both opaque key faces, including while the pointers cross.
-        picker.QNeedle.SetAsLastSibling(); picker.ENeedle.SetAsLastSibling();
-        picker.QKeyBadge.SetAsLastSibling(); picker.EKeyBadge.SetAsLastSibling();
-        foreach (var wedge in picker.Wedges)
-        {
-            wedge.Art = (RectTransform)wedge.transform.Find("Art");
-            var shadow = wedge.transform.Find("Lift Shadow");
-            if (shadow == null)
-            {
-                shadow = UnityEngine.Object.Instantiate(wedge.Art, wedge.transform, false);
-                shadow.name = "Lift Shadow";
-            }
-            shadow.SetSiblingIndex(wedge.Art.GetSiblingIndex());
-            wedge.Art.SetSiblingIndex(shadow.GetSiblingIndex() + 1);
-            foreach (var image in shadow.GetComponentsInChildren<Image>(true))
-            { image.color = new Color(.03f, .035f, .04f, 1); image.raycastTarget = false; }
-            wedge.LiftShadow = Get<CanvasGroup>(shadow); wedge.LiftShadow.alpha = 0;
-            wedge.LiftShadow.blocksRaycasts = wedge.LiftShadow.interactable = false;
-            var grip = Rect("Drag Grip", wedge.Art, 15, 20);
-            grip.anchoredPosition = new Vector2(51, -16);
-            Shape(grip, CombatHudShape.Form.Grip, style.Accent);
-            wedge.Grip = Get<CanvasGroup>(grip); wedge.Grip.alpha = 0;
-            wedge.Grip.blocksRaycasts = wedge.Grip.interactable = false;
-        }
         foreach (var slot in root.GetComponentsInChildren<PlayerSkillSlotView>(true))
         {
             var so = new SerializedObject(slot);
             var fill = (Image)so.FindProperty("_cooldown").objectReferenceValue;
-            var pulse = Slot((RectTransform)slot.transform, fill, style);
+            var pulse = Slot((RectTransform)slot.transform, fill, style, "Skill Card Face");
             so.FindProperty("_inputFeedback").objectReferenceValue = pulse;
             so.FindProperty("_cooldownColor").colorValue = new Color(.045f, .055f, .06f, .68f);
             so.FindProperty("_partialChargeAlpha").floatValue = .3f;
@@ -68,7 +41,7 @@ public static class HudFeedbackReviewSetup
         var dash = root.GetComponentInChildren<PlayerDashHud>(true);
         var ds = new SerializedObject(dash);
         var dashFill = (Image)ds.FindProperty("_cooldownFill").objectReferenceValue;
-        ds.FindProperty("_inputFeedback").objectReferenceValue = Slot((RectTransform)dash.transform, dashFill, style);
+        ds.FindProperty("_inputFeedback").objectReferenceValue = Slot((RectTransform)dash.transform, dashFill, style, "Dash Card Face");
         dashFill.color = new Color(.045f, .055f, .06f, .68f);
         ds.ApplyModifiedPropertiesWithoutUndo();
         var header = root.GetComponentInChildren<CombatHudHeader>(true);
@@ -101,8 +74,9 @@ public static class HudFeedbackReviewSetup
             bar.DamageTrail = trail;
         }
     }
-    private static CombatSkillSlotFeedback Slot(RectTransform parent, Image fill, CombatHudStyle style)
+    private static CombatSkillSlotFeedback Slot(RectTransform host, Image fill, CombatHudStyle style, string face)
     {
+        var parent = host.Find(face) as RectTransform ?? host;
         var maskRect = Rect("Whole Slot Cooldown", parent, 132, 137); Stretch(maskRect);
         var oldMask = maskRect.GetComponent<Image>();
         if (oldMask != null) UnityEngine.Object.DestroyImmediate(oldMask);
@@ -116,25 +90,8 @@ public static class HudFeedbackReviewSetup
         var press = Get<Image>(Rect("Key Press", parent, 132, 137)); Stretch(press.rectTransform);
         press.sprite = style.Get("skill_surface"); press.type = Image.Type.Sliced; press.color = Color.clear; press.raycastTarget = false;
         press.transform.SetAsLastSibling();
-        var feedback = Get<CombatSkillSlotFeedback>(parent); feedback.Overlay = press;
+        var feedback = Get<CombatSkillSlotFeedback>(host); feedback.Overlay = press;
         return feedback;
-    }
-    private static void Needle(RectTransform root, CombatHudStyle style, float radius)
-    {
-        root.anchorMin = root.anchorMax = new Vector2(.5f, 0); root.pivot = new Vector2(.5f, 0);
-        root.sizeDelta = new Vector2(30, 200); root.anchoredPosition = Vector2.zero;
-        var old = root.GetComponent<Image>(); if (old != null) old.enabled = false;
-        var line = Rect("Pointer", root, 30, 200); line.pivot = new Vector2(.5f, 0);
-        line.anchorMin = line.anchorMax = new Vector2(.5f, 0);
-        var graphic = Shape(line, CombatHudShape.Form.Needle, style.Accent); graphic.KeyRadius = radius; graphic.Stroke = 1.8f;
-    }
-    private static RectTransform Badge(string name, Transform parent, TMP_Text label, CombatHudStyle style)
-    {
-        var rect = Rect(name, parent, 36, 36); rect.anchorMin = rect.anchorMax = new Vector2(.5f, 0);
-        Shape(rect, CombatHudShape.Form.KeyBadge, style.Accent);
-        label.transform.SetParent(rect, false); Stretch(label.rectTransform);
-        label.fontSize = 21; label.color = style.Text; label.alignment = TextAlignmentOptions.Center;
-        label.raycastTarget = false; return rect;
     }
     private static CombatHudShape Shape(RectTransform rect, CombatHudShape.Form form, Color tint)
     {

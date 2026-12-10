@@ -88,6 +88,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
         }
 
+        internal MatchPlayerActorScope SpawnRemoteAuthorityPlayers(NetworkMatchDescriptor descriptor, ulong localConnectionId)
+        {
+            if (!_ownsMatch || !HasCurrentMatch || _matchSession == null)
+                throw new InvalidOperationException("Compose the Host Match before registering its remote players.");
+            return MatchPlayerActorScope.SpawnRemotePlayers(descriptor, localConnectionId, _matchSession,
+                new LocalPlayerActorSpawner(playerPrefab, actorParent, (_matchHost as AppRoot)?.PresentationRandom),
+                FindPlayerStarts());
+        }
+
         /// <summary>네트워크 Scene 어댑터가 준비 세대를 검증한 Client 시계를 연결/해제합니다. 권위 시계는 교체하지 않습니다.</summary>
         public void BindTimeReplica(IMatchTime source, IMatchTime fieldSource)
         {
@@ -100,7 +109,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             previous?.Dispose();
             (_timeOfDaySource as MatchDayNightCycle)?.SetReplicaClock(null);
             if (source == null) return;
-            _replicaField = new MatchFieldReplicaScope(source, fieldSource, GetFieldSimulationConsumers(), _playerActors.Actors.Values.Single());
+            _replicaField = new MatchFieldReplicaScope(source, fieldSource, GetFieldSimulationConsumers(),
+                RegionBinding.ControlUnit.gameObject, _playerActors.Actors.Values.Single());
             _timeReplica = source; _fieldTimeReplica = fieldSource;
             (_timeOfDaySource as MatchDayNightCycle)?.SetReplicaClock(source);
         }

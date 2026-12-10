@@ -86,13 +86,15 @@ namespace TeamHJD.Game.Presentation
         private void Start() { if (_settings != null) ApplyVolumes(_settings.Values); }
         private void ApplyVolumes(AudioVolumeState state)
         {
-            if (Configuration.Mixer == null) return;
-            Configuration.Mixer.SetFloat(Configuration.MasterParameter, GameAudioSettings.Decibels(state.Master));
-            ApplyMusicBusGain();
-            Configuration.Mixer.SetFloat(Configuration.EffectsParameter, GameAudioSettings.Decibels(state.Effects));
-            foreach (var voice in _voices) voice.Source.mute = state.Master <= 0 || state.Effects <= 0;
-            foreach (var source in _musicSources) if (source != null) source.mute = state.Master <= 0 || state.Music <= 0;
-            foreach (var source in _cinematicSources) if (source != null) source.mute = state.Master <= 0 || state.Effects <= 0;
+            if (Configuration.Mixer != null)
+            {
+                Configuration.Mixer.SetFloat(Configuration.MasterParameter, GameAudioSettings.Decibels(state.MasterOutput));
+                ApplyMusicBusGain();
+                Configuration.Mixer.SetFloat(Configuration.EffectsParameter, GameAudioSettings.Decibels(state.EffectsOutput));
+            }
+            foreach (var voice in _voices) voice.Source.mute = state.AreEffectsSilent;
+            foreach (var source in _musicSources) if (source != null) source.mute = state.IsMusicSilent;
+            foreach (var source in _cinematicSources) if (source != null) source.mute = state.AreEffectsSilent;
         }
         public static VoiceHandle Play(GameSound sound, Component emitter)
         {
@@ -159,7 +161,7 @@ namespace TeamHJD.Game.Presentation
             v.WorldPosition = position;
             v.Generation++; v.Gain = 0;
             var source = v.Source; source.clip = clip; source.loop = cue.Loop; source.volume = 0;
-            source.mute = _settings.Values.Master <= 0 || _settings.Values.Effects <= 0;
+            source.mute = _settings.Values.AreEffectsSilent;
             source.outputAudioMixerGroup = profile.Output; source.priority = Mathf.Clamp(profile.Priority, 0, 256);
             source.spatialBlend = profile.WorldSpace ? 1 : 0; source.dopplerLevel = 0; source.rolloffMode = AudioRolloffMode.Linear;
             source.minDistance = Mathf.Max(.01f, profile.MinimumDistance); source.maxDistance = Mathf.Max(source.minDistance + .01f, profile.MaximumDistance);
@@ -258,13 +260,13 @@ namespace TeamHJD.Game.Presentation
             if (source == null || Current == null) return;
             source.outputAudioMixerGroup = Current.Configuration.MusicOutput; source.priority = 0;
             source.spatialBlend = 0; source.dopplerLevel = 0;
-            Current._musicSources.Add(source); source.mute = Current._settings.Values.Master <= 0 || Current._settings.Values.Music <= 0;
+            Current._musicSources.Add(source); source.mute = Current._settings.Values.IsMusicSilent;
         }
         public static void RouteCinematic(AudioSource source)
         {
             if (source == null || Current == null) return;
             source.outputAudioMixerGroup = Current.Configuration.CinematicOutput; Current._cinematicSources.Add(source);
-            source.mute = Current._settings.Values.Master <= 0 || Current._settings.Values.Effects <= 0;
+            source.mute = Current._settings.Values.AreEffectsSilent;
         }
         public void Shutdown()
         {

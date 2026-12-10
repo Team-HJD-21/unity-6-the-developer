@@ -16,11 +16,22 @@ public sealed class TacticalHealthGraphic : MaskableGraphic
             int i=vh.currentVertCount;vh.AddVert(new Vector2(x,y),c,Vector2.zero);vh.AddVert(new Vector2(x,yy),c,Vector2.zero);
             vh.AddVert(new Vector2(xx,yy),c,Vector2.zero);vh.AddVert(new Vector2(xx,y),c,Vector2.zero);vh.AddTriangle(i,i+1,i+2);vh.AddTriangle(i,i+2,i+3);
         }
-        Quad(r.xMin-1,r.yMin-1,r.xMax+1,r.yMax+1,new Color(.025f,.04f,.035f,.98f));
-        Quad(r.xMin,r.yMin,r.xMax,r.yMax,new Color(.18f,.22f,.19f,.95f));
-        Quad(r.xMin,r.yMin,r.xMin+r.width*Trail,r.yMax,new Color(.86f,.43f,.31f));
-        Quad(r.xMin,r.yMin,r.xMin+r.width*Fraction,r.yMax,color);
-        int steps=r.width>=100?10:5;
-        for(int n=1;n<steps;n++){float x=r.xMin+r.width*n/steps;Quad(x-.5f,r.yMin,x+.5f,r.yMax,new Color(.03f,.05f,.04f,.7f));}
+        if (r.width <= 2 || r.height <= 0) return;
+        Quad(r.xMin - 1, r.yMin - 1, r.xMax + 1, r.yMax + 1, new Color32(16, 28, 34, 255));
+        Color track = new Color32(48, 65, 69, 255);
+        Color sheen = Color.Lerp(color, Color.white, .26f);
+        int steps = r.width >= 100 ? 8 : 5;
+        for (int i = 0; i < steps; i++)
+        {
+            float start = r.xMin + r.width * i / steps;
+            float end = r.xMin + r.width * (i + 1) / steps - Mathf.Min(1.5f, r.width / steps * .2f);
+            float fill = Mathf.Clamp(r.xMin + r.width * Fraction, start, end);
+            float trail = Mathf.Clamp(r.xMin + r.width * Trail, fill, end);
+            Quad(start, r.yMin, end, r.yMax, track);
+            if (trail > fill) Quad(fill, r.yMin, trail, r.yMax, Color.Lerp(color, track, .48f));
+            if (fill <= start) continue;
+            Quad(start, r.yMin, fill, r.yMax, color);
+            Quad(start, r.yMax - Mathf.Min(1, r.height * .3f), fill, r.yMax, sheen);
+        }
     }
 }

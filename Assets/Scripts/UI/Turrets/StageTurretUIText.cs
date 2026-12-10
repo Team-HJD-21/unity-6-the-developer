@@ -26,11 +26,8 @@ internal static class StageTurretUIText
     public static string UpgradeRestriction(TurretPresentationSnapshot turret)
     {
         if (turret == null || !turret.IsInitialized) return "Upgrades: waiting for Host state";
-        if (turret.IsManualOperationBlocked) return "Upgrades: automatic activation in progress";
         if (turret.IsDestroyed) return "Upgrades: turret destroyed";
         if (turret.IsLocked) return "Upgrades: zone locked";
-        if (turret.IsCoolingDown) return $"Upgrades: cooling down ({turret.CoolingRemaining:0.0}s)";
-        if (turret.IsActivated) return "Upgrades: deactivate the turret first";
         return turret.UpgradeLevel == 0 ? "" : "Reduce the selected branch to 0 to switch";
     }
     public static string WithCooling(string message, FieldTurretBase turret) => turret.IsCoolingDown
@@ -41,12 +38,8 @@ internal static class StageTurretUIText
     {
         if (!turret.IsInitialized) return "Upgrades: waiting for initialization";
         if (!turret.HasStateAuthority) return "Upgrades: requires server authority";
-        if (turret.IsManualOperationBlocked)
-            return WithCooling("Upgrades: automatic activation in progress", turret);
         if (turret.IsDestroyed) return "Upgrades: turret destroyed";
         if (turret.IsLocked) return "Upgrades: zone locked";
-        if (turret.IsCoolingDown) return $"Upgrades: cooling down ({turret.CoolingDownRemaining:0.0}s)";
-        if (turret.IsActivated) return "Upgrades: deactivate the turret first";
         return turret.RuntimeState.UpgradeLevel == 0
             ? "" : "Reduce the selected branch to 0 to switch";
     }

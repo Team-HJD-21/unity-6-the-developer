@@ -26,6 +26,7 @@ namespace TeamHJD.Game.Bootstrap
         public IPlatformService Platform => Services?.Platform;
         private readonly HashSet<int> _composedSceneHandles = new HashSet<int>();
         private MatchSession _currentMatch;
+        private MatchTimeService _currentMatchTime;
         private bool _isDisposed;
         private GameObject _pendingRoomReturnHub;
         private string _pendingRoomReturnSceneName;
@@ -165,6 +166,7 @@ namespace TeamHJD.Game.Bootstrap
                 (Services.Platform as IPlatformRuntime)?.Pump();
                 Services.PumpNetwork();
                 RenderGameplaySoundtrack();
+                Audio?.SetPauseMusicMix(Services.Screens.IsMenuOpen);
                 _screenPresenter?.Render();
             }
         }
@@ -222,8 +224,40 @@ namespace TeamHJD.Game.Bootstrap
                         GameFlow.Phase == GameFlowPhase.Mission || GameFlow.Phase == GameFlowPhase.Faulted,
                     Services.Alerts, AudioSettings,
                     () => LastMissionRecoveryError, RetryPendingMissionRecoveryAsync,
-                    () => _activeMission?.Recovery, UseMissionSafetyAsync);
+                    () => _activeMission?.Recovery, UseMissionSafetyAsync,
+                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning);
         }
+
+        // Scene 조립부의 권위 시계를 현재 Match와 함께 보관합니다. 저장·복귀가 없어도 사용합니다.
+        internal void BindMatchTime(MatchSession session, MatchTimeService time)
+        {
+            if (!ReferenceEquals(_currentMatch, session) || time == null || _currentMatchTime != null)
+                throw new InvalidOperationException("Bind one clock to the current authority Match.");
+            _currentMatchTime = time;
+        }
+
+        private IDisposable TryPauseSoloMatchFromMenu() =>
+            IsCurrentMatchRunning && _currentMatch.Config.Players.Count == 1 && _currentMatchTime?.IsGameplayRunning == true
+                ? _currentMatchTime.AcquirePause("LocalPauseMenu") : null;
+
+        private bool IsSharedMatchRunning() => NetworkMatches?.IsGameplayRunning == true &&
+            NetworkMatches.Descriptor.Participants.Count > 1;
+
+        private const string TacticalMapPause = "TacticalMap";
+        /// <summary>전술지도가 열린 동안 사람 동료가 없는 권위 매치의 시계를 멈춥니다.</summary>
+        public IDisposable TryPauseMatchFromTacticalMap() => TryPauseMatchFromSoloOverlay(TacticalMapPause);
+
+        /// <summary>상태창이 열린 동안 사람 동료가 없는 권위 매치의 필드를 멈춥니다.</summary>
+        public IDisposable TryPauseMatchFromPlayerStatus() => TryPauseMatchFromSoloOverlay("PlayerStatus");
+
+        private IDisposable TryPauseMatchFromSoloOverlay(string owner)
+        {
+            var time = _currentMatchTime;
+            if (time == null || !time.IsGameplayRunning) return null;
+            return time.AcquirePause(owner, () => ReferenceEquals(_currentMatchTime, time) && !IsSharedMatchRunning());
+        }
+
+        public bool CanPlanDuringTacticalPause() => _currentMatchTime?.IsPausedOnlyBy(TacticalMapPause) == true;
 
         // 포털의 실제 Scene/actor 이동은 완전 암전 구간에서만 실행합니다.
         internal Task FadeSpaceshipTravelAsync(Func<Task> move)
@@ -441,6 +475,7 @@ namespace TeamHJD.Game.Bootstrap
             var endingMatch = _currentMatch;
             Exception growthSaveError = FlushMissionGrowthBeforeEnd();
             _currentMatch = null;
+            _currentMatchTime = null;
             try
             {
                 endingMatch.Dispose();

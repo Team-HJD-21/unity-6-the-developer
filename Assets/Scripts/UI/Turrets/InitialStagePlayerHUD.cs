@@ -58,6 +58,10 @@ public sealed class InitialStagePlayerHUD : MonoBehaviour, ILocalPlayerActorCons
     public bool CanOperateTurrets => CanInteract();
     public bool IsAtControlUnit => CanInteractAtControlUnit();
     public ControlUnitHealth ControlUnit => vitalsView != null ? vitalsView.ControlUnit : null;
+    internal void SetBattleLayout(bool active)
+    {
+        if (vitalsView != null) vitalsView.SetBattleLayout(active);
+    }
     public event Action<TurretCommandResult> TurretCommandCompleted;
     public MatchId BoundMatchId => _boundMatchId;
     public PlayerId BoundPlayerId => _boundPlayerId;

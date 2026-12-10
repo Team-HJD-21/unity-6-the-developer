@@ -35,12 +35,35 @@ public sealed class TerritoryExpansionTests
         Assert.That(state.Snapshot, Is.SameAs(after)); Assert.That(after.CapturedCellCount, Is.EqualTo(4));
         int near = Pixel(state, new Vector2(-5, 0)), far = Pixel(state, new Vector2(15, 0));
         Assert.That(state.DisplayedAtPixel(near, 0), Is.LessThan(0));
-        Assert.That(state.DisplayedAtPixel(near, .4), Is.GreaterThan(0));
-        Assert.That(state.DisplayedAtPixel(far, .4), Is.LessThan(0));
-        Assert.That(state.DisplayedAtPixel(far, .7), Is.GreaterThan(0));
-        Assert.That(state.Blend(.7), Is.Zero); Assert.That(state.Glow(.7), Is.EqualTo(1));
-        Assert.That(state.Blend(1.06), Is.EqualTo(1)); Assert.That(state.Animating(1.06), Is.False);
+        double midSweep = state.SweepSeconds * .62;
+        double hold = state.SweepEndsAt + state.HoldSeconds * .5;
+        Assert.That(state.DisplayedAtPixel(near, midSweep), Is.GreaterThan(0));
+        Assert.That(state.DisplayedAtPixel(far, midSweep), Is.LessThan(0));
+        Assert.That(state.DisplayedAtPixel(far, hold), Is.GreaterThan(0));
+        Assert.That(state.Blend(hold), Is.Zero); Assert.That(state.Glow(hold), Is.EqualTo(1));
+        Assert.That(state.Blend(state.EndsAt), Is.EqualTo(1));
+        Assert.That(state.Animating(state.EndsAt), Is.False);
         Assert.That(before.CapturedCellCount, Is.EqualTo(1), "표시 진행은 과거/최신 Snapshot을 변경하지 않습니다.");
+    }
+
+    [Test]
+    public void PreviousOutlineAndFinalLightOnlyAppearInTheirOwnCapturePhase()
+    {
+        var definition = Definition();
+        var state = new TerritoryExpansionState();
+        state.Accept(Frame(definition, 0, new[] { 0 }), 0);
+        Assert.That(state.PreviousOutline(.2), Is.Zero);
+        state.Accept(Frame(definition, 1, new[] { 0, 1 }, RegionChangeKind.StaticSecured, 0), 1);
+        Assert.That(state.PreviousOutline(1.2), Is.GreaterThan(.8f));
+        Assert.That(state.BoundaryConfirm(1.2), Is.Zero);
+        Assert.That(state.PreviousOutline(state.SweepEndsAt), Is.Zero);
+        Assert.That(state.BoundaryConfirm(state.SweepEndsAt + .08), Is.GreaterThan(.8f));
+        Assert.That(state.BoundaryConfirm(state.EndsAt), Is.Zero);
+
+        state.Accept(Frame(definition, 2, new[] { 0 }, RegionChangeKind.StaticLost, 1), state.EndsAt + .1);
+        Assert.That(state.IsLoss, Is.True);
+        Assert.That(state.PreviousOutline(state.SweepEndsAt - .08), Is.Zero);
+        Assert.That(state.BoundaryConfirm(state.SweepEndsAt - .08), Is.Zero);
     }
 
     [Test]
@@ -78,7 +101,7 @@ public sealed class TerritoryExpansionTests
         Assert.That(state.Snapshot.CapturedCellCount, Is.EqualTo(3)); Assert.That(state.HasPending, Is.True);
         Assert.That(state.Version, Is.EqualTo(version)); state.Tick(.2);
         Assert.That(state.HasPending, Is.False); Assert.That(state.Version, Is.GreaterThan(version));
-        Assert.That(state.SweepEndsAt, Is.EqualTo(.85).Within(.00001));
+        Assert.That(state.SweepEndsAt, Is.EqualTo(.2 + state.SweepSeconds).Within(.00001));
     }
 
     [Test]
@@ -86,8 +109,9 @@ public sealed class TerritoryExpansionTests
     {
         var d = Definition(); var state = new TerritoryExpansionState(); state.Accept(Frame(d, 0, new[] { 0 }), 0);
         state.Accept(Frame(d, 1, new[] { 0, 1 }, RegionChangeKind.StaticSecured, 0), 0);
-        float previousGlow = state.Glow(.9);
-        state.Accept(Frame(d, 2, new[] { 0, 1, 2 }, RegionChangeKind.StaticSecured, 1, secured: 3), .9);
+        double duringSettle = state.SweepEndsAt + state.HoldSeconds + .12;
+        float previousGlow = state.Glow(duringSettle);
+        state.Accept(Frame(d, 2, new[] { 0, 1, 2 }, RegionChangeKind.StaticSecured, 1, secured: 3), duringSettle);
         float carried = state.Pixels[Pixel(state, new Vector2(-5, 0))].a;
         Assert.That(carried, Is.LessThan(0)); Assert.That(-carried, Is.EqualTo(previousGlow).Within(.0001));
         Assert.That(state.Pixels[Pixel(state, new Vector2(5, 0))].a, Is.EqualTo(1));
@@ -100,7 +124,7 @@ public sealed class TerritoryExpansionTests
         state.Accept(Frame(d, 1, new[] { 0, 1, 2 }, RegionChangeKind.StaticSecured, 0), 0);
         int outside = Pixel(state, new Vector2(.625f, 0));
         Assert.That(state.DisplayedAtPixel(outside, .3), Is.LessThan(-state.BandWidth));
-        Assert.That(state.DisplayedAtPixel(outside, .7), Is.GreaterThan(-state.BandWidth));
+        Assert.That(state.DisplayedAtPixel(outside, state.SweepEndsAt), Is.GreaterThan(-state.BandWidth));
     }
 
     [Test]

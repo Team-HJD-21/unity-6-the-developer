@@ -15,8 +15,10 @@ namespace TeamHJD.Game.Tests.EditMode
     public sealed class GameAudioTests
     {
         private readonly string[] _keys = { GameAudioSettings.MasterKey, GameAudioSettings.MusicKey, GameAudioSettings.EffectsKey, "CBC.UI.HudScale" };
+        private readonly string[] _muteKeys = { GameAudioSettings.MasterMuteKey, GameAudioSettings.MusicMuteKey, GameAudioSettings.EffectsMuteKey };
         private bool[] _had;
         private float[] _old;
+        private int[] _oldMute;
         private SettingsScreenPresenter _presenter;
 
         [TestCase(0, -80)] [TestCase(.5f, -6.0206f)] [TestCase(1, 0)]
@@ -39,7 +41,9 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(config.Cues.Select(c => c.Id).Distinct().Count(), Is.EqualTo(config.Cues.Length));
             foreach (var cue in config.Cues)
             {
-                Assert.That(cue.Class.Output, Is.Not.Null); Assert.That(cue.Class.WorldSpace, Is.True);
+                Assert.That(cue.Class.Output, Is.Not.Null, cue.name);
+                bool isWorldBus = cue.Class.Bus is GameAudioBus.Player or GameAudioBus.Enemy or GameAudioBus.Turret or GameAudioBus.Ambience;
+                Assert.That(cue.Class.WorldSpace, Is.EqualTo(isWorldBus), cue.name);
                 Assert.That(cue.Clips, Has.All.Not.Null); Assert.That(cue.Clips.Length, Is.GreaterThan(0));
             }
             var playerShot = config.Cues.Single(cue => cue.Id == GameSound.PlayerShot);
@@ -199,7 +203,9 @@ namespace TeamHJD.Game.Tests.EditMode
                     nearby.position = player.position - Vector3.right * 4;
                     distant.position = player.position + Vector3.right * 16;
                     replacement.position = player.position + Vector3.right * 8;
-                    yield return null;
+                    float repositionBy = Time.realtimeSinceStartup + 1;
+                    while ((Vector2)output.transform.position != (Vector2)map.position &&
+                        Time.realtimeSinceStartup < repositionBy) yield return null;
                     Assert.That((Vector2)output.transform.position, Is.EqualTo((Vector2)map.position));
                     Assert.That(manager.TryPlay(cue, nearby, nearby.position, out var nearVoice), Is.True);
                     Assert.That(manager.TryPlay(cue, distant, distant.position, out var farVoice), Is.True);
@@ -234,6 +240,7 @@ namespace TeamHJD.Game.Tests.EditMode
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             yield return new EnterPlayMode();
             _had = _keys.Select(PlayerPrefs.HasKey).ToArray(); _old = _keys.Select(k => PlayerPrefs.GetFloat(k)).ToArray();
+            _oldMute = _muteKeys.Select(key => PlayerPrefs.GetInt(key, -1)).ToArray();
             var canvas = Object.Instantiate(Resources.Load<AppScreenStyle>("Core/AppScreenStyle").CanvasPrefab);
             var settings = new GameAudioSettings(false); settings.Set(.8f, .7f, .6f);
             var display = new UiDisplaySettings(false);
@@ -250,18 +257,28 @@ namespace TeamHJD.Game.Tests.EditMode
             view.Back.onClick.Invoke(); Assert.That(settings.Values.Music, Is.EqualTo(.7f));
             Assert.That(settings.Values.Effects, Is.EqualTo(.6f));
             yield return new WaitForSecondsRealtime(.25f); Open(); yield return null;
-            view = canvas.GetComponentInChildren<AppSettingsView>(); view.MasterVolume.value = 45; view.Apply.onClick.Invoke();
-            Assert.That(new GameAudioSettings().Values.Master, Is.EqualTo(.45f));
+            view = canvas.GetComponentInChildren<AppSettingsView>(); view.MasterVolume.value = 45;
+            view.Panel.GetComponentsInChildren<UnityEngine.UI.Button>(true).Single(button => button.name == "Music mute").onClick.Invoke();
+            view.Apply.onClick.Invoke();
+            var fromDisk = new GameAudioSettings().Values;
+            Assert.That(fromDisk.Master, Is.EqualTo(.45f));
+            Assert.That(fromDisk.Music, Is.EqualTo(.7f));
+            Assert.That(fromDisk.MusicMuted, Is.True);
             yield return new WaitForSecondsRealtime(.25f); Open(); yield return null;
             view = canvas.GetComponentInChildren<AppSettingsView>(); view.Defaults.onClick.Invoke();
-            Assert.That(settings.Values.Master, Is.EqualTo(1)); view.Back.onClick.Invoke();
+            Assert.That(settings.Values.Master, Is.EqualTo(1));
+            Assert.That(settings.Values.MusicMuted, Is.False);
+            view.Back.onClick.Invoke();
             Assert.That(settings.Values.Master, Is.EqualTo(.45f)); Object.Destroy(canvas.gameObject);
+            Assert.That(settings.Values.MusicMuted, Is.True);
             RestorePreferences(); yield return new ExitPlayMode();
         }
         private void RestorePreferences()
         {
             if (_had == null) return;
             for (int i = 0; i < _keys.Length; i++) { if (_had[i]) PlayerPrefs.SetFloat(_keys[i], _old[i]); else PlayerPrefs.DeleteKey(_keys[i]); }
+            for (int i = 0; i < _muteKeys.Length; i++)
+                if (_oldMute[i] >= 0) PlayerPrefs.SetInt(_muteKeys[i], _oldMute[i]); else PlayerPrefs.DeleteKey(_muteKeys[i]);
             PlayerPrefs.Save(); _had = null;
         }
         [UnityTearDown]

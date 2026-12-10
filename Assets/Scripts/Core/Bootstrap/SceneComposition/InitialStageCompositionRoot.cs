@@ -30,6 +30,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [Tooltip("IEncounterMatchConsumer 구현체. 기존 Scene 호환을 위해 미지정 시 활성 소비자 하나를 조회합니다.")]
         [SerializeField] private MonoBehaviour _encounterConsumerBehaviour;
         [SerializeField] private InitialStageNetworkBinding _networkBinding;
+        public MatchTeamPings TeamPings => _networkBinding != null ? _networkBinding.TeamPings : null;
 
         private IAppMatchHost _matchHost;
         private MatchSession _matchSession;
@@ -177,6 +178,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         throw new InvalidOperationException("The authority Match requires its composed NGO connection."));
                 _matchTime = new MatchTimeService(session, timestamp,
                     () => HasCurrentMatch && (network == null || network.IsGameplayRunning));
+                if (appMatchHost is AppRoot timeOwner) timeOwner.BindMatchTime(session, _matchTime);
                 _coordinator = new MatchCoordinator(session, controlUnitHealth,
                     () => HasCurrentMatch && (network == null || network.IsGameplayRunning), _matchTime.Clock);
                 _recoveryLedger = new MissionRecoveryLedger();
@@ -255,7 +257,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 var fieldFeatures = GetFieldSimulationConsumers();
                 _fieldScope = new MatchFieldSceneScope(config, _matchTime, _coordinator.GameplayCancellation,
                     () => HasCurrentMatch && session.IsGameplayRunning && (network == null || network.IsGameplayRunning),
-                    fieldFeatures, _playerActors.Actors);
+                    fieldFeatures, regionBinding.ControlUnit.gameObject, _playerActors.Actors);
                 _restoringCheckpoint = true;
                 try { BindGrowthSaves(localPlayerId); }
                 finally { _restoringCheckpoint = false; }
@@ -531,12 +533,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _coordinator?.EvaluateProgress();
             PumpRecovery();
             PumpFinalBossTransition();
-            if (BossBattlePhase == StageBossBattlePhase.Field)
+            // 정지 전에 누적된 임계값으로도 새 보스나 전환이 시작되지 않게 합니다.
+            if (BossBattlePhase == StageBossBattlePhase.Field && _matchTime?.FieldClock.Snapshot.IsPaused != true)
             {
                 if (Recovery?.IsRecoveryPending != true) _stageCheckpoints?.Pump();
                 _coordinator?.StageProgression?.Pump(_matchSession?.Regions?.Snapshot);
             }
-            PumpStageBossBattle();
+            if (_matchTime?.Clock.Snapshot.IsPaused != true) PumpStageBossBattle();
             if (!HasCurrentMatch || _matchSession == null || _playerActors == null || Time.unscaledTime < _nextBattlefieldSampleTime)
                 return;
             if (!_matchSession.IsGameplayRunning) return;

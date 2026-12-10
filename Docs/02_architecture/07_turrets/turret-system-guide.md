@@ -6,7 +6,7 @@
 
 `Stage_1`과 `Initial_Stage`의 제작 기본 전력은 **500**이다. 최대 전력은 `BaseMaximumPower`에 적용 중인 보조 축전기 연구를 반영한 값이다. [성장·월드 복원 동작](../01_core/growth-save-api.md)을 참고한다.
 
-냉각·수동 조작·강화 제한은 main `8d08001a`에 병합된 PR #525를 기준으로 최신화했다.
+냉각과 일반 가동은 PR #525를 참고한다. 12월 10일 변경으로 세부 강화와 레벨 변경은 가동·냉각·자동 활성화 중에도 적용한다.
 미사일 예약 토큰과 시간 기반 발사체 수명 처리는 PR #547로 main에 반영됐다. 문서에 기록한 로컬 테스트와 실제 Stage 인수는 구분한다.
 
 [문서 목차](../../README.md) · [코드·아키텍처 명명 규칙](../00_foundations/naming-and-architecture-conventions.md) · [System Re-architecture Charter](../00_foundations/system-rearchitecture-charter.md) · [Sprint 1 Stage 1 PoC](../../01_planning/SPRINT_1_STAGE_1_POC.md)
@@ -616,7 +616,7 @@ FieldTurretUpgradeResult rollback = turret.DowngradeUpgrade(upgradeDefinition);
 ```mermaid
 flowchart TD
     UI["FieldTurretTestController<br>Spec +1 / -1"] --> Base["FieldTurretBase<br>ApplyUpgrade / DowngradeUpgrade"]
-    Base --> Gate{"자동 활성화 미진행<br>비활성·냉각 완료?"}
+    Base --> Gate{"해금·생존·권위 확인?"}
     Gate -->|아니오| Reject["업그레이드 미적용"]
     Gate -->|예| Check["ID와 호환성 검사<br>선택 경로와 0~5단계 검사"]
     Check --> Power["FieldTurretActivationController<br>TrySetPowerCost()"]
@@ -633,7 +633,7 @@ flowchart TD
 - `DowngradeUpgrade`는 선택 경로를 한 단계 낮춘다. 0단계로 돌아오면 경로 선택을 해제해 반대 경로를 다시 선택할 수 있다.
 - 단계는 0~5로 Clamp한다. 경계에서 추가 요청은 `MinimumLevel` 또는 `MaximumLevel`을 반환하고 상태와 전력을 바꾸지 않는다. 기존 `AlreadyApplied` enum은 호환성을 위해 남겨두지만 이 경로에서는 반환하지 않는다.
 - 단계별 보정은 에셋의 1단계 보정 × 현재 단계로 재계산한다. 누적 덧셈을 되돌리는 방식이 아니므로 반복 왕복 시 사거리 오차가 쌓이지 않는다. `HasAppliedUpgrade(id)`는 현재 선택 경로에 1단계 이상 투자되어 있는지를 뜻한다.
-- 세부 상승·되돌리기는 비활성화 상태이며 냉각이 끝나야 가능하다. 활성 중에는 `RequiresDeactivation`, 꺼진 냉각 중에는 `CoolingDown`, 자동 활성화 중에는 `AutoActivationInProgress`로 거부한다.
+- 세부 상승·되돌리기는 해금·생존·권위와 강화 분기 한도를 확인한다. 가동 중에는 차액만큼 예약을 조정하며, 전력이 모자라면 강화는 적용되고 기존 전력은 회수 대기로 이동한다.
 - 업그레이드는 꺼진 터렛의 요구 전력만 변경하며 즉시 전력을 예약하거나 반환하지 않는다. 절전 경로를 되돌려 요구 전력이 증가한 경우 실제 전력 부족은 다음 활성화 요청에서 검사한다.
 - 최종 Damage와 Power 및 Range는 0 미만으로 내려가지 않는다. Clamp된 최종값에서 보정량을 빼지 않고 원본 수치와 현재 단계로 다시 계산하므로 0단계에서 원래 수치로 복귀한다. 별도 최대 능력치 상한은 아직 없다.
 - 외부 조회에는 `EffectiveDamage`, `EffectivePower`, `EffectiveRange`를 사용한다.
@@ -663,7 +663,7 @@ if (catalog.TryGetPrevious(turret.Definition, out FieldTurretBase previousPrefab
 flowchart TD
     UI["FieldTurretTestController<br>Level Up·Down"] --> Catalog["FieldTurretLevelUpgradeCatalog<br>이전·다음 Prefab 조회"]
     Catalog --> Base["FieldTurretBase<br>RequestLevelChange()"]
-    Base --> Gate{"자동 활성화 미진행<br>비활성·냉각 완료?"}
+    Base --> Gate{"해금·생존·권위 확인?"}
     Gate -->|아니오| Reject["기존 터렛 유지"]
     Gate -->|예| Validate["한 단계 차이·종류 검사"]
     Validate -->|가능| Create["대상 Level Prefab<br>비활성 상태로 생성"]
@@ -676,11 +676,11 @@ flowchart TD
     Active --> Event["Registry<br>LevelUpgraded·LevelDowngraded"]
 ```
 
-레벨 변경은 비활성화되고 냉각이 끝난 터렛만 이전 또는 다음 레벨 프리팹으로 교체한다. 같은 `InstanceId`, 위치, 현재 체력 비율, 세부 업그레이드 보정과 적용 이력 및 사거리 표시 설정을 이전하고 새 터렛도 비활성 상태로 유지한다. 활성 중에는 `RequiresDeactivation`, 꺼진 냉각 중에는 `CoolingDown`, 자동 활성화 중에는 `AutoActivationInProgress`로 거부하며 기존 객체와 전력은 유지된다. 체력 비율을 유지하므로 레벨 변경만으로 전체 회복되지는 않는다. 변경된 요구 전력은 다음 활성화에서 예약하며 전력 부족도 그때 검사한다. 성공하면 방향에 따라 `LevelUpgraded` 또는 `LevelDowngraded` 이벤트가 발생한다. 읽기 전용 소비자는 객체 참조 대신 같은 ID로 스냅샷을 다시 조회한다. 이미 발사된 총알·미사일은 기존 발사체로 남는다.
+레벨 변경은 같은 `InstanceId`, 위치, 체력 비율, 강화 이력, 사거리 표시와 냉각 종료 시각을 새 프리팹으로 넘긴다. 가동 중이었다면 새 비용으로 예약을 조정해 이전하며, 전력이 모자라면 교체 후 OFF 상태가 된다. 성공하면 방향에 따라 `LevelUpgraded` 또는 `LevelDowngraded` 이벤트가 발생한다. 읽기 전용 소비자는 객체 참조 대신 같은 ID로 스냅샷을 다시 조회한다. 이미 발사된 총알·미사일은 기존 발사체로 남는다.
 
 현재 레벨 변경 비용·시간, 멀티플레이 상태 동기화, 파괴된 터렛의 변경 규칙은 확정되지 않았다. 파괴된 터렛의 레벨 변경 요청은 거부한다. 제품 UI에서 변경 버튼을 노출하는 작업은 아직 별도다.
 
-`FieldTurretTest`에서 Canon LV1 하나의 ID와 FieldTurretController 전력을 기록하고 활성화·Damage 후 비활성화한다. 냉각 중에는 세부 변경·승급·강등이 거부되고, 냉각 완료 뒤 세부 업그레이드와 `Level Up`이 가능해야 한다. LV2가 같은 ID와 체력 비율·보정값을 유지하고 꺼진 상태인지 확인한다. 이어 `Level Down`으로 LV1에 돌아와 같은 항목을 재확인한다. Missile도 같은 순서로 확인한다. 요구 전력이 커졌을 때 가용 전력이 부족하면 다음 활성화가 거부되는지 확인한다. 이 Play Mode 검증은 코드 컴파일 검사와 별개다.
+`FieldTurretTest`에서 Canon LV1 하나의 ID와 FieldTurretController 전력을 기록하고 활성화·Damage 후 비활성화한다. 냉각 중에도 세부 변경·승급·강등이 가능하고 냉각 종료 시각을 유지하는지 확인한다. LV2가 같은 ID와 체력 비율·보정값을 유지하고 꺼진 상태인지 확인한다. 이어 `Level Down`으로 LV1에 돌아와 같은 항목을 재확인한다. Missile도 같은 순서로 확인한다. 요구 전력이 커졌을 때 가용 전력이 부족하면 다음 활성화가 거부되는지 확인한다. 이 Play Mode 검증은 코드 컴파일 검사와 별개다.
 
 ### 6.2 잠금과 해금
 
@@ -835,7 +835,7 @@ flowchart TD
 - [ ] 레벨 변경 전후 `InstanceId`, 체력 비율, 세부 업그레이드가 유지되고 새 터렛은 비활성 상태다.
 - [ ] Canon과 Missile의 High Firepower는 Range -10%이고 Low Power는 Range +10%이며 탐지 범위와 표시 원에 즉시 반영된다.
 - [ ] 세부 경로는 한 단계씩 0↔5를 왕복하고 반대 경로는 0단계 복귀 전까지 선택할 수 없다.
-- [ ] 절전 경로 되돌리기는 비활성·냉각 완료 후 가능하고 증가한 전력의 부족 검사는 다음 활성화에서 수행된다.
+- [ ] 가동 중 절전 강화를 되돌를 때 전력 예약 증액 또는 부족으로 인한 정지가 적용된다.
 - [ ] 프리팹 레벨 변경과 파괴/복구 후에도 선택 경로와 세부 단계가 유지된다.
 - [ ] Capture Snapshot의 Before 값은 상태 변경 후에도 유지되고 같은 ID의 현재 스냅샷만 갱신된다.
 - [ ] 활성·냉각·자동 활성화 중 승급·강등과 세부 변경이 거부되며 객체·단계·전력이 유지된다.
@@ -890,7 +890,7 @@ flowchart TD
 
 `FieldTurretController.TryStartAutoActivation()`은 같은 Scene·컨트롤러의 등록된 무기 터렛을 대상으로 한다. 잠금·파괴 후보를 제외하고 버튼 시점의 공격 가능 사거리 내 적 수를 저장한다. Missile 최소 사거리도 반영하고 동일 Rigidbody의 여러 Collider를 중복 집계하지 않는다. enemyMask에는 적 Collider만 포함해야 한다. Rigidbody 없는 적의 여러 Collider는 개별 집계될 수 있다.
 
-적 수 내림차순 → 공격력/전력량 내림차순 → InstanceId 오름차순으로 버튼 시점에 고정한다. 화력 동률 비교는 10월 30일 회의의 공격력 기준이며 `DpsPerPower`와 구분한다. 현재 켜진 소속 터렛을 모두 끈 뒤 순서대로 활성화를 시도한다. 차례가 된 후보가 냉각 중이거나 전력이 반환 중이면 그 후보를 기다린다. 현재 전력과 반환 예정량을 합쳐도 켤 수 없는 후보만 제외하고 다음을 시도해 영구 대기를 막는다. 후보를 모두 처리하면 종료한다. 진행 중 잠금·파괴·제거된 후보는 제외하고 새 후보를 추가하거나 순위를 재계산하지 않는다. 자동 활성화 중에는 `IsManualOperationBlocked`가 true이며 사용자 개별 활성화·세부 업그레이드·레벨 변경은 `AutoActivationInProgress`로 거부한다. 수동 잠금·해금과 복구는 false, 공격력 보너스 변경은 미적용으로 처리하고 Console 로그로 알린다. 기존 `IsManualActivationBlocked`도 같은 값을 반환한다. 종료 후 수동 조작을 다시 허용하되 업그레이드에는 비활성·냉각 완료 조건이 계속 적용된다. UI는 `CanModifyUpgrades`로 세부/레벨 버튼을 제어한다. 자동화 내부 요청, 적의 피격과 이에 따른 파괴·시스템 비활성화, 게임 규칙의 구역 해금은 계속 처리한다. FieldTurretTest의 수동 피해·구역 변경 버튼은 진행 중 차단한다.
+적 수 내림차순 → 공격력/전력량 내림차순 → InstanceId 오름차순으로 버튼 시점에 고정한다. 화력 동률 비교는 10월 30일 회의의 공격력 기준이며 `DpsPerPower`와 구분한다. 현재 켜진 소속 터렛을 모두 끈 뒤 순서대로 활성화를 시도한다. 차례가 된 후보가 냉각 중이거나 전력이 반환 중이면 그 후보를 기다린다. 현재 전력과 반환 예정량을 합쳐도 켤 수 없는 후보만 제외하고 다음을 시도해 영구 대기를 막는다. 후보를 모두 처리하면 종료한다. 진행 중 잠금·파괴·제거된 후보는 제외하고 새 후보를 추가하거나 순위를 재계산하지 않는다. 자동 활성화 중에는 `IsManualOperationBlocked`가 true이며 사용자 개별 활성화는 `AutoActivationInProgress`로 거부한다. 세부 강화와 레벨 변경은 적용하며 대기 중인 후보는 실제 가동 시점에 최신 비용을 다시 읽는다. 수동 잠금·해금과 복구는 false, 공격력 보너스 변경은 미적용으로 처리하고 Console 로그로 알린다. 기존 `IsManualActivationBlocked`도 같은 값을 반환한다. 종료 후 수동 조작 제한을 해제한다. UI는 `CanModifyUpgrades`로 세부/레벨 버튼을 제어한다. 자동화 내부 요청, 적의 피격과 이에 따른 파괴·시스템 비활성화, 게임 규칙의 구역 해금은 계속 처리한다. FieldTurretTest의 수동 피해·구역 변경 버튼은 진행 중 차단한다.
 
 쿨타임은 요청 수락부터 게임 시간 60초이며 일시정지 동안 진행하지 않는다. 진행 중 재요청은 거부한다. 비활성화된 컨트롤러는 작업을 중단한다. `AutoActivationScoreProvider`는 이후 가중치 정책을 주입할 수 있는 경계이며 현재 기본 점수는 적 수다.
 

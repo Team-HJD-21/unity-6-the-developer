@@ -18,6 +18,20 @@ public sealed class CombatHudPresentationTests
     private GameObject _player, _hud, _events, _camera, _appCanvas;
     private Mouse _mouse;
     private readonly List<InputDevice> _mutedPointers = new();
+    private InputSettings _testInputSettings, _originalInputSettings;
+
+    [Test]
+    public void SkillEquipConfirmationUsesTheLocalUiAudioBus()
+    {
+        var config = Resources.Load<GameAudioConfiguration>("Core/GameAudioConfiguration");
+        Assert.That(config, Is.Not.Null);
+        var cue = config.Cues.Single(c => c.Id == GameSound.SkillEquipUi);
+        Assert.That(cue.Class.Bus, Is.EqualTo(GameAudioBus.UI));
+        Assert.That(cue.Class.WorldSpace, Is.False);
+        Assert.That(cue.Class.Output, Is.Not.Null);
+        Assert.That(cue.Clips, Has.Length.EqualTo(1));
+        Assert.That(cue.Clips[0].length, Is.InRange(.05f, .2f));
+    }
 
     [TestCase(200, 201, "99%")]
     [TestCase(255, 256, "99%")]
@@ -48,6 +62,11 @@ public sealed class CombatHudPresentationTests
     public IEnumerator CleanUp()
     {
         if (_mouse != null && _mouse.added) InputSystem.RemoveDevice(_mouse);
+        if (_testInputSettings != null)
+        {
+            InputSystem.settings = _originalInputSettings;
+            Object.DestroyImmediate(_testInputSettings);
+        }
         foreach (var device in _mutedPointers) if (device.added && !device.enabled) InputSystem.EnableDevice(device);
         _mutedPointers.Clear();
         if (_hud != null) Object.DestroyImmediate(_hud);
@@ -188,16 +207,12 @@ public sealed class CombatHudPresentationTests
             Assert.That(slot.GetComponent<CanvasGroup>(), Is.Not.Null);
         }
         var picker = root.GetComponentInChildren<CombatSkillPicker>(true);
-        Assert.That(picker.PickerRect.pivot, Is.EqualTo(new Vector2(.5f, 0)));
-        Assert.That(picker.QNeedle.pivot.y, Is.Zero);
-        Assert.That(picker.ENeedle.parent, Is.SameAs(picker.QNeedle.parent));
-        Assert.That(picker.QNeedleLabel.transform.parent, Is.SameAs(picker.QKeyBadge));
-        Assert.That(picker.ENeedleLabel.transform.parent, Is.SameAs(picker.EKeyBadge));
-        Assert.That(picker.QKeyBadge.GetSiblingIndex(), Is.GreaterThan(picker.ENeedle.GetSiblingIndex()),
-            "Neither crossing stem may draw through the Q/E key faces.");
+        Assert.That(picker.Cards.Length, Is.EqualTo(4));
+        Assert.That(picker.Cards.All(card => card.Face.raycastTarget && !card.Edge.raycastTarget), Is.True);
+        Assert.That(picker.EmptySlotArrows.All(arrow => !arrow.raycastTarget), Is.True);
         foreach (var slot in root.GetComponentsInChildren<CombatSkillSlotFeedback>(true))
         {
-            var mask = slot.transform.Find("Whole Slot Cooldown").GetComponent<Mask>();
+            var mask = slot.GetComponentsInChildren<Mask>(true).Single(m => m.name == "Whole Slot Cooldown");
             var fill = mask.GetComponentsInChildren<Image>(true).Single(i => i.transform != mask.transform);
             Assert.That(mask.showMaskGraphic, Is.False);
             Assert.That(mask.graphic, Is.TypeOf<CombatHudShape>(), "Soft sprite shadows must not expand the cooldown stencil into a rectangle.");
@@ -213,7 +228,7 @@ public sealed class CombatHudPresentationTests
     }
 
     [UnityTest]
-    public IEnumerator AuthoredSectorsHoverPreviewSwapCancelAndControlLossPreserveTheRealLoadout()
+    public IEnumerator SkillDockAndCarouselPreserveWeaponHudAndLoadout()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
@@ -223,6 +238,12 @@ public sealed class CombatHudPresentationTests
 
     private IEnumerator ExercisePresentation()
     {
+        _originalInputSettings = InputSystem.settings;
+        _testInputSettings = Object.Instantiate(_originalInputSettings);
+        // Batch Mode has no focused Game view. Give the test's virtual devices the player input buffer.
+        _testInputSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        _testInputSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        InputSystem.settings = _testInputSettings;
         _mouse = InputSystem.AddDevice<Mouse>();
         // This automated fixture owns one pointer. Desktop activity must not replace it mid-hover.
         foreach (var pointer in InputSystem.devices.OfType<Mouse>().Where(m => m != _mouse && m.enabled).ToArray())
@@ -294,9 +315,39 @@ public sealed class CombatHudPresentationTests
         var binding = _hud.GetComponent<CombatHudScaleBinding>(); float originalScale = binding.CurrentScale;
         var settings = new UiDisplaySettings(false); settings.SetHudScale(1.1f); binding.BindUiDisplaySettings(settings);
         Canvas.ForceUpdateCanvases();
-        Assert.That(ScreenRect(stack.PanelRect).xMax, Is.LessThan(ScreenRect(picker.PickerRect).xMin), "At 110%, the weapon panel must stay left of the selector.");
-        settings.SetHudScale(originalScale);
+        yield return null;
+        var left = ScreenRect(hud.SlotRect(0));
+        var second = ScreenRect(hud.SlotRect(1));
+        Assert.That(left.center.x, Is.EqualTo(second.center.x).Within(1));
+        Assert.That(left.yMin, Is.GreaterThan(second.yMax));
+        Assert.That(second.yMin, Is.GreaterThan(ScreenRect(stack.PanelRect).yMax));
+        settings.SkillDock = SkillDockPosition.Center;
+        yield return Until(() => ScreenRect(hud.SlotRect(0)).xMin > left.xMax);
+        var center = ScreenRect(hud.SlotRect(0));
+        Assert.That(center.center.x, Is.GreaterThan(left.center.x));
+        Assert.That(center.center.y, Is.EqualTo(ScreenRect(hud.SlotRect(1)).center.y).Within(1));
+        settings.SkillDock = SkillDockPosition.Right;
+        yield return Until(() => ScreenRect(hud.SlotRect(0)).xMin > center.xMax);
+        Assert.That(ScreenRect(hud.SlotRect(0)).center.x, Is.GreaterThan(center.center.x));
+        Assert.That(ScreenRect(hud.SlotRect(1)).xMax, Is.LessThan(Screen.width));
         owner.ClearSelection();
+        foreach (var dock in new[] { SkillDockPosition.Right, SkillDockPosition.Center, SkillDockPosition.Left })
+        {
+            settings.SkillDock = dock;
+            var expectedSide = dock == SkillDockPosition.Right ? Vector2.left : dock == SkillDockPosition.Left ? Vector2.right : Vector2.up;
+            yield return Until(() => picker.EmptySlotArrows.All(arrow => arrow.enabled &&
+                arrow.rectTransform.anchorMin == (Vector2.one + expectedSide) * .5f));
+            for (int slot = 0; slot < 2; slot++)
+            {
+                var arrow = picker.EmptySlotArrows[slot];
+                var hint = ScreenRect(arrow.rectTransform);
+                var card = ScreenRect(hud.SlotRect(slot));
+                Assert.That(hint.Overlaps(card) || hint.Overlaps(ScreenRect(hud.SlotRect(1 - slot))), Is.False);
+                Assert.That(Vector2.Dot(hint.center - card.center, expectedSide), Is.GreaterThan(0));
+                Assert.That(Vector2.Dot(arrow.rectTransform.localRotation * Vector2.down, -expectedSide), Is.EqualTo(1).Within(.01f));
+            }
+        }
+        settings.SetHudScale(originalScale);
         int attempts = 0;
         System.Action<int, PlayerSkillId, bool> attempted = (slot, id, accepted) =>
         { Assert.That(slot, Is.Zero); Assert.That(id, Is.EqualTo(PlayerSkillId.None)); Assert.That(accepted, Is.False); attempts++; };
@@ -315,8 +366,7 @@ public sealed class CombatHudPresentationTests
         yield return Until(() => qFeedback.Overlay.color.a < .001f);
         Assert.That(qFeedback.transform.localScale.x, Is.EqualTo(1).Within(.001f));
         alerts.RefreshLayout();
-        Assert.That(ScreenRect((RectTransform)alerts.View.transform).yMin,
-            Is.GreaterThanOrEqualTo(ScreenRect(picker.CompactRect).yMax), "Alert must remain just above the compact skills.");
+        Assert.That(ScreenRect((RectTransform)alerts.View.transform).Overlaps(ScreenRect(picker.CompactRect)), Is.False);
         owner.SlotUseAttempted -= attempted;
         owner.TryEquip(0, PlayerSkillId.Bomb); owner.TryEquip(1, PlayerSkillId.EnergyBarrier);
         yield return null; // indicators follows the weapon owner in its later presentation pass.
@@ -330,97 +380,87 @@ public sealed class CombatHudPresentationTests
         Assert.That(gained.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.WorldSpace));
         yield return Until(() => popups.All(p => !p.gameObject.activeSelf));
 
-        MovePointer(new Vector2(Screen.width * .5f, 8));
-        yield return Until(() => picker.Reveal > .99f);
-        Canvas.ForceUpdateCanvases();
-        // 승인 시안의 네 이미지 중심. 구현의 각도/sector 계산을 기대값으로 재사용하지 않습니다.
-        var points = new[] { new Vector2(-227, 131), new Vector2(-100, 242), new Vector2(90, 246), new Vector2(242, 100) };
-        for (int i = 0; i < points.Length; i++)
-        {
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, picker.PickerRect.TransformPoint(points[i]));
-            Assert.That(TopSector(screen), Is.SameAs(picker.Wedges[i]), "Visual sector must accept its own skill image.");
-        }
-        Vector2 center = RectTransformUtility.WorldToScreenPoint(null, picker.PickerRect.TransformPoint(new Vector2(0, 80)));
-        Assert.That(TopSector(center), Is.Null, "The empty recess must not select a skill.");
-
-        var turret = picker.Wedges.Single(w => w.Skill == PlayerSkillId.PlayerTurret);
-        MovePointer(RectTransformUtility.WorldToScreenPoint(null, picker.PickerRect.TransformPoint(points[1])));
-        // A shared tooltip can already be visible from a different sector before this artwork has lifted.
-        yield return Until(() => picker.TooltipGroup.alpha > .99f && turret.Art.localScale.x > 1.04f);
-        Assert.That(picker.TooltipTitle.text, Is.EqualTo(PlayerSkillDescriptions.Name(PlayerSkillId.PlayerTurret)));
-        Assert.That(turret.Art.localScale.x, Is.GreaterThan(1));
-        Assert.That(turret.Grip.alpha, Is.GreaterThan(0));
-        alerts.RefreshLayout();
-        Assert.That(ScreenRect((RectTransform)alerts.View.transform).Overlaps(ScreenRect(picker.TooltipRect)), Is.False,
-            "The open selector description must not cover a text alert.");
-        Assert.That(_hud.GetComponentInChildren<PlayerSkillTooltipView>(true).gameObject.activeSelf, Is.False);
-
-        int changes = 0;
-        System.Action changed = () => changes++;
-        owner.Loadout.Changed += changed;
-        Vector2 e = new(Screen.width * .75f, Screen.height * .55f);
-        MovePointer(e);
-        Assert.That(picker.BeginDrag(PlayerSkillId.PlayerTurret, e), Is.True);
-        yield return null;
-        Assert.That(turret.Grip.alpha, Is.Zero, "The live drag disk replaces the pickup affordance.");
-        alerts.RefreshLayout();
-        Assert.That(ScreenRect((RectTransform)alerts.View.transform).Overlaps(ScreenRect(picker.DiskBase.rectTransform)), Is.False);
-        Assert.That(ScreenRect((RectTransform)alerts.View.transform).Overlaps(ScreenRect(picker.TooltipRect)), Is.False);
-        Assert.That(picker.Destination, Is.EqualTo(1));
-        Assert.That(picker.DestinationBadge.activeSelf && !picker.CancelBadge.activeSelf, Is.True);
-        Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.EnergyBarrier), "Preview is not a commit.");
-        Assert.That(changes, Is.Zero);
-        Assert.That(picker.Release(e), Is.True);
-        Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb));
-        Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.PlayerTurret));
-        Assert.That(changes, Is.EqualTo(1));
-        Assert.That(picker.DiskGroup.alpha, Is.GreaterThan(0), "The successful disk remains for its confirmation fade.");
-        Assert.That(_player.GetComponent<PlayerInputHandler>().ResolvePrimaryAttack(true), Is.False);
-        yield return Until(() => !hud.IsOpen);
-        Assert.That(picker.CompactGroup.alpha, Is.EqualTo(1).Within(.001f));
-
-        hud.Open();
-        yield return Until(() => picker.Reveal > .99f);
-        Vector2 q = new(Screen.width * .25f, Screen.height * .55f);
-        MovePointer(q);
-        Assert.That(picker.BeginDrag(PlayerSkillId.PlayerTurret, q), Is.True);
-        Assert.That(picker.Release(q), Is.True);
-        Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.PlayerTurret));
-        Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.Bomb));
-        Assert.That(changes, Is.EqualTo(2));
-        yield return Until(() => !hud.IsOpen);
-
-        hud.Open();
-        yield return Until(() => picker.Reveal > .99f);
-        Vector2 outside = new(Screen.width * .5f, Screen.height * .95f);
+        var outside = new Vector2(Screen.width * .5f, Screen.height * .8f);
         MovePointer(outside);
-        Assert.That(picker.BeginDrag(PlayerSkillId.LureBeacon, outside), Is.True);
-        Assert.That(picker.CancelBadge.activeSelf, Is.True);
-        Assert.That(picker.Release(outside), Is.False);
-        Assert.That(changes, Is.EqualTo(2));
-        Assert.That(picker.DropBand.activeSelf, Is.False);
-        Assert.That(picker.DiskGroup.alpha, Is.Zero);
+        yield return null;
+        var q = ScreenRect(hud.SlotRect(0)).center;
+        MovePointer(q);
+        yield return Until(() => picker.EditingSlot == 0 && picker.Reveal > .99f);
+        Assert.That(picker.FocusedSkill, Is.EqualTo(PlayerSkillId.Bomb));
+        Assert.That(picker.PointerHint, Is.EqualTo(CombatSkillPicker.PointerMode.Choose));
+        Assert.That(picker.TooltipRect.Find("Skill Controls")?.gameObject.activeSelf, Is.Not.True);
+        VerifyCarouselGap();
+        SendPointer(q, scroll: -120);
+        yield return Until(() => picker.FocusedSkill == PlayerSkillId.PlayerTurret);
+        Assert.That(picker.TooltipTitle.text, Is.EqualTo(PlayerSkillDescriptions.Name(PlayerSkillId.PlayerTurret)));
+        Assert.That(picker.WheelPulse, Is.GreaterThan(0));
+        yield return new WaitForSecondsRealtime(picker.Style.HoverSeconds + .02f);
+        VerifyCarouselGap();
+        Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb));
+        MovePointer(ScreenRect(picker.TooltipRect).center);
+        yield return Until(() => picker.PointerHint == CombatSkillPicker.PointerMode.Browse);
+        SendPointer(outside, buttons: 1);
+        yield return Until(() => picker.EditingSlot < 0);
+        Assert.That(picker.PointerHint, Is.EqualTo(CombatSkillPicker.PointerMode.None));
+        Assert.That(GameInput.PrimaryPointerWasConsumed, Is.True);
+        Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb));
+        MovePointer(outside);
+        yield return null;
 
-        hud.Open(); MovePointer(e);
-        Assert.That(picker.BeginDrag(PlayerSkillId.EnergyBarrier, e), Is.True);
-        _player.GetComponent<PlayerControlState>().SetInputBlocked(true);
-        yield return Until(() => !hud.IsOpen);
-        Assert.That(picker.IsDragging, Is.False);
-        Assert.That(changes, Is.EqualTo(2));
-        Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.PlayerTurret));
-        Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.Bomb));
-        owner.Loadout.Changed -= changed;
+        settings.SkillInput = SkillPickerInput.ClickThenScroll;
+        MovePointer(q);
+        yield return Until(() => picker.PointerHint == CombatSkillPicker.PointerMode.Open);
+        Assert.That(picker.EditingSlot, Is.EqualTo(-1));
+        SendPointer(q, buttons: 1);
+        yield return Until(() => picker.EditingSlot == 0);
+        Assert.That(owner.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb));
+        MovePointer(q);
+        yield return null;
+        SendPointer(q, scroll: -120);
+        yield return Until(() => picker.FocusedSkill == PlayerSkillId.PlayerTurret);
+        SendPointer(q, buttons: 1);
+        yield return Until(() => owner.Loadout.Q == PlayerSkillId.PlayerTurret);
+        Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.EnergyBarrier));
+        Assert.That(qFeedback.Overlay.color.a, Is.GreaterThan(0));
+        MovePointer(q);
+        yield return null;
+        SendPointer(q, buttons: 2);
+        yield return Until(() => owner.Loadout.Q == PlayerSkillId.None);
+        Assert.That(owner.Loadout.E, Is.EqualTo(PlayerSkillId.EnergyBarrier));
+        Assert.That(picker.EmptySlotArrows[0].enabled, Is.False);
+        Assert.That(owner.TryUseSlot(0), Is.False);
+        yield return Until(() => picker.EmptySlotArrows[0].enabled);
+        Assert.That(ScreenRect(picker.EmptySlotArrows[0].rectTransform).xMin, Is.GreaterThan(ScreenRect(hud.SlotRect(0)).xMax));
+
+        MovePointer(outside);
+        yield return null;
+        using (HudPresentationVisibility.Suppress())
+        {
+            MovePointer(q);
+            yield return Until(() => picker.CompactGroup.alpha == 0);
+            Assert.That(picker.CompactGroup.alpha, Is.Zero);
+        }
+        yield return null;
+        Assert.That(picker.EditingSlot, Is.EqualTo(-1));
         hud.Unbind();
         alerts.RefreshLayout();
         Assert.That(((RectTransform)alerts.View.transform).anchoredPosition.y, Is.EqualTo(alerts.View.DefaultBottom).Within(.001f));
-        Assert.That(picker.DiskGroup.alpha + picker.TooltipGroup.alpha, Is.Zero);
+        Assert.That(picker.PickerGroup.alpha + picker.TooltipGroup.alpha, Is.Zero);
+
+        void VerifyCarouselGap()
+        {
+            var candidates = picker.Cards.Where(card => card.Rect.gameObject.activeSelf).Select(card => ScreenRect(card.Rect)).ToArray();
+            float expected = 12 * hud.GetComponent<Canvas>().scaleFactor;
+            Assert.That(candidates.Min(card => card.xMin) - ScreenRect(hud.SlotRect(0)).xMax, Is.EqualTo(expected).Within(2));
+            Assert.That(ScreenRect(picker.TooltipRect).xMin - candidates.Max(card => card.xMax), Is.EqualTo(expected).Within(2));
+        }
     }
 
-    private void MovePointer(Vector2 point)
+    private void MovePointer(Vector2 point) => SendPointer(point);
+    private void SendPointer(Vector2 point, ushort buttons = 0, float scroll = 0)
     {
         _mouse.MakeCurrent();
-        InputSystem.QueueStateEvent(_mouse, new MouseState { position = point });
-        InputSystem.Update();
+        InputSystem.QueueStateEvent(_mouse, new MouseState { position = point, buttons = buttons, scroll = new Vector2(0, scroll) });
     }
     private static Rect ScreenRect(RectTransform rect)
     {
@@ -428,12 +468,6 @@ public sealed class CombatHudPresentationTests
         Vector2 a = RectTransformUtility.WorldToScreenPoint(null, corners[0]);
         Vector2 b = RectTransformUtility.WorldToScreenPoint(null, corners[2]);
         return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
-    }
-    private static CombatSkillWedge TopSector(Vector2 point)
-    {
-        var hits = new List<RaycastResult>();
-        EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
-        return hits.Count > 0 ? hits[0].gameObject.GetComponentInParent<CombatSkillWedge>() : null;
     }
     private static IEnumerator Until(System.Func<bool> condition, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0, float timeout = 2)
     {
