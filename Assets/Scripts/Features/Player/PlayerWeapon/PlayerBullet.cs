@@ -128,12 +128,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
     /// <summary>총구가 장애물 안이나 뒤에 있어도 발사자 쪽에서 만난 첫 면에 적중시킵니다.</summary>
     internal bool StopAtObstructedMuzzle(Transform shooter)
     {
-        Vector2 origin = shooter.position;
-        Vector2 toMuzzle = _body.position - origin;
-        float distance = toMuzzle.magnitude;
-        if (distance <= .001f) return false;
-
-        gameObject.scene.GetPhysicsScene2D().Raycast(origin, toMuzzle / distance, distance, _hitFilter, _flightHits);
+        if (PlayerBulletFlightFilter.RaycastToMuzzle(shooter, _body.position, _hitFilter, _flightHits) == 0) return false;
         foreach (var hit in _flightHits)
             if (IsWorldObstacle(hit.collider, shooter.gameObject) && TryProcessHit(hit.collider, hit.point))
                 return true;

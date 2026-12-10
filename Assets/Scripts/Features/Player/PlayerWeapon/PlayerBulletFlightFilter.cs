@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>탄환의 실제 충돌 검사와 발사 전 사선 검사에 공통 레이어 규칙을 적용합니다.</summary>
 internal static class PlayerBulletFlightFilter
@@ -27,5 +29,21 @@ internal static class PlayerBulletFlightFilter
                 hitLayers |= ResolveHitboxLayers(hitbox, body);
         }
         return Create(hitLayers);
+    }
+
+    /// <summary>발사자의 몸에서 총구까지 충돌 후보를 조회합니다.</summary>
+    internal static int RaycastToMuzzle(Transform shooter, Vector2 muzzle, ContactFilter2D filter,
+        List<RaycastHit2D> hits)
+    {
+        Vector2 origin = shooter.position;
+        Vector2 offset = muzzle - origin;
+        float distance = offset.magnitude;
+        if (distance <= .001f)
+        {
+            hits.Clear();
+            return 0;
+        }
+
+        return shooter.gameObject.scene.GetPhysicsScene2D().Raycast(origin, offset / distance, distance, filter, hits);
     }
 }

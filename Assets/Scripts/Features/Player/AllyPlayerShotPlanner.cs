@@ -43,14 +43,9 @@ internal sealed class AllyPlayerShotPlanner
         float shotDistance = Vector2.Dot(_input.MouseWorldPosition - muzzle, direction);
         if (shotDistance <= .001f) return false;
 
-        Vector2 origin = _input.transform.position;
-        Vector2 offset = muzzle - origin;
-        float muzzleDistance = offset.magnitude;
-        if (muzzleDistance > .001f)
-        {
-            _input.gameObject.scene.GetPhysicsScene2D().Raycast(origin, offset / muzzleDistance, muzzleDistance, _flightFilter, _hits);
-            if (HasWorldObstacle()) return false;
-        }
+        if (PlayerBulletFlightFilter.RaycastToMuzzle(_input.transform, muzzle, _flightFilter, _hits) > 0 &&
+            HasWorldObstacle()) return false;
+
         return IsFlightClear(muzzle, direction, shotDistance);
     }
 
