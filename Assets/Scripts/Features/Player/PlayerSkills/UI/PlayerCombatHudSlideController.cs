@@ -71,14 +71,15 @@ public sealed class PlayerCombatHudSlideController : MonoBehaviour
     private void Slide(RectTransform rect, Vector2 home, float progress)
     {
         float hiddenY = _visibleEdge - rect.rect.height * rect.localScale.y * (1f - rect.pivot.y);
-        rect.anchoredPosition = Vector2.Lerp(home, new Vector2(home.x, hiddenY), progress);
+        // Q/E 위치 프리셋은 X를 소유하고 패널 접힘은 Y만 움직입니다.
+        rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, Mathf.Lerp(home.y, hiddenY, progress));
     }
 
     private void OnDisable()
     {
         if (!_initialized) return;
-        _weapons.anchoredPosition = _weaponHome;
-        _dash.anchoredPosition = _dashHome;
+        Slide(_weapons, _weaponHome, 0);
+        Slide(_dash, _dashHome, 0);
         _fold = 0f;
         _stageHud = null;
         _statusPanel = null;

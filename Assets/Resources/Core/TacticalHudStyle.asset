@@ -53,6 +53,9 @@ MonoBehaviour:
     y: -120
     width: 276
     height: 240
+  LocalMapRadius: 42
+  LocalMapSize: 270.4
+  LocalMapCursor: {fileID: 2800000, guid: beea786feb8b4388949bdfb5da236b04, type: 3}
   GlyphEnterZoom: 2.5
   GlyphLeaveZoom: 2.2
   GlyphSize: 32
@@ -72,3 +75,10 @@ MonoBehaviour:
   Inactive: {r: 0.62, g: 0.65, b: 0.61, a: 1}
   Territory: {r: 0.72, g: 0.75, b: 0.67, a: 0.55}
   Enemy: {r: 0.84, g: 0.38, b: 0.31, a: 1}
+  CaptureSweepSeconds: 0.92
+  CaptureGlowSeconds: 0.16
+  CaptureSettleSeconds: 0.4
+  CaptureLossSeconds: 0.16
+  CaptureMergeSeconds: 0.18
+  CaptureToastFreshSeconds: 1
+  CaptureGlow: {r: 0.38, g: 0.8, b: 0.64, a: 0.21}

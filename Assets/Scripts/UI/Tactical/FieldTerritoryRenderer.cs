@@ -1,10 +1,10 @@
-// 일반 Field의 점유 경계를 지형 타일 위·다른 월드 객체 아래에 표시합니다.
-// 지도와 같은 RegionBoundaryGeometry를 읽고, 점유 안쪽은 초록·바깥쪽은 적색으로 표현합니다.
+// 일반 Field의 잠금·해금·점유 경계를 지도와 같은 월드 좌표로 지형 위에 표시합니다.
 // 확정 경계와 표시용 거리장을 분리하며 점유·전투·네트워크 상태를 변경하지 않습니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation;
+using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -19,15 +19,48 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     private Mesh _mesh;
     private Material _material;
     private RegionGridSnapshot _snapshot;
-    private float _innerWidth, _outerWidth;
+    private float _innerWidth, _outerWidth, _lockWidth, _availableWidth;
     private Texture2D _expansionTexture;
     private int _textureVersion = -1, _meshVersion = -1;
     private bool _meshExpansion;
     public TerritoryExpansionState Presentation { get; } = new();
+#if UNITY_EDITOR
+    private TerritoryExpansionState _editorPreview;
+    private bool _editorReducedMotion;
+    private float? _editorFadeDistance;
+    private TerritoryExpansionState RenderedPresentation => _editorPreview ?? Presentation;
+    internal bool IsEditorPreviewing => _editorPreview != null;
+
+    internal double SetEditorPreview(RegionGridSnapshot snapshot, bool reduceMotion, float? fadeDistance)
+    {
+        if (_editorPreview == null)
+        {
+            _editorPreview = new TerritoryExpansionState { BandWidth = Presentation.BandWidth };
+            _meshVersion = _textureVersion = -1;
+        }
+        if (snapshot.Change.Kind == RegionChangeKind.Baseline) _editorPreview.Reset(null);
+        _editorReducedMotion = reduceMotion;
+        _editorFadeDistance = fadeDistance;
+        PresentWithStyle(_editorPreview, snapshot, Time.unscaledTimeAsDouble);
+        return _editorPreview.SweepEndsAt;
+    }
+
+    internal void ClearEditorPreview()
+    {
+        if (_editorPreview == null) return;
+        _editorPreview = null;
+        _meshVersion = _textureVersion = -1;
+    }
+#else
+    private TerritoryExpansionState RenderedPresentation => Presentation;
+#endif
+    public RegionGridSnapshot DisplayedSnapshot => RenderedPresentation.Snapshot;
     public Texture2D ExpansionTexture => _expansionTexture;
     public MeshRenderer SurfaceRenderer => _renderer;
     public RegionGridSnapshot Snapshot => _snapshot;
     public IReadOnlyList<RegionBoundarySegment> BoundarySegments { get; private set; } = Array.Empty<RegionBoundarySegment>();
+    public IReadOnlyList<RegionBoundarySegment> AvailableBoundarySegments { get; private set; } = Array.Empty<RegionBoundarySegment>();
+    public IReadOnlyList<RegionBoundarySegment> LockedBoundarySegments { get; private set; } = Array.Empty<RegionBoundarySegment>();
 
     /// <summary>TacticalCommandController.Awake에서 한 번 연결합니다. HUD와 함께 생성·해제됩니다.</summary>
     public static FieldTerritoryRenderer Attach(TacticalCommandController owner)
@@ -40,83 +73,141 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     }
 
     public TerritoryExpansionState.Receipt Present(RegionGridSnapshot snapshot, double now)
+        => PresentWithStyle(Presentation, snapshot, now);
+
+    private TerritoryExpansionState.Receipt PresentWithStyle(TerritoryExpansionState presentation,
+        RegionGridSnapshot snapshot, double now)
     {
         var style = _owner != null ? _owner.Style : null;
         if (style != null)
         {
-            Presentation.SweepSeconds = style.CaptureSweepSeconds; Presentation.HoldSeconds = style.CaptureGlowSeconds;
-            Presentation.SettleSeconds = style.CaptureSettleSeconds; Presentation.LossSeconds = style.CaptureLossSeconds;
-            Presentation.MergeSeconds = style.CaptureMergeSeconds;
+            presentation.SweepSeconds = style.CaptureSweepSeconds; presentation.HoldSeconds = style.CaptureGlowSeconds;
+            presentation.SettleSeconds = style.CaptureSettleSeconds; presentation.LossSeconds = style.CaptureLossSeconds;
+            presentation.MergeSeconds = style.CaptureMergeSeconds;
         }
-        return Presentation.Accept(snapshot, now);
+        return presentation.Accept(snapshot, now);
     }
 
     private void LateUpdate()
     {
         double now = Time.unscaledTimeAsDouble;
-        Presentation.Tick(now);
-        var snapshot = Presentation.Snapshot;
-        bool expanding = Presentation.Animating(now);
-        bool visible = _owner != null && _owner.isActiveAndEnabled && _owner.Source != null &&
-            _owner.Source.HasFieldActor && !_owner.IsMapPresented && !HudPresentationVisibility.IsSuppressed && snapshot != null && (snapshot.CapturedCellCount > 0 || expanding);
+        var presentation = RenderedPresentation;
+        presentation.Tick(now);
+        var snapshot = presentation.Snapshot;
+        bool changing = presentation.Animating(now);
+        bool reduceMotion = _owner != null && _owner.ReduceHudMotion;
+        bool showAccess = _owner != null && _owner.ShowFieldTerritory(false);
+        bool showTerritory = _owner != null && _owner.ShowFieldTerritory(changing);
+#if UNITY_EDITOR
+        if (IsEditorPreviewing)
+        {
+            reduceMotion = _editorReducedMotion;
+            showAccess = showTerritory = true;
+        }
+#endif
         // 숨김/지도 중에도 timeline과 Texture를 갱신하여 복귀 때 과거 점유를 재생하지 않습니다.
-        if (snapshot == null) { if (_renderer != null) _renderer.enabled = false; RefreshExpansionTexture(); return; }
+        if (snapshot == null)
+        {
+            if (_renderer != null) _renderer.enabled = false;
+            _snapshot = null;
+            BoundarySegments = AvailableBoundarySegments = LockedBoundarySegments = Array.Empty<RegionBoundarySegment>();
+            RefreshExpansionTexture(presentation);
+            return;
+        }
         if (_surface == null && !CreateSurface()) return;
-        RefreshExpansionTexture();
+        RefreshExpansionTexture(presentation);
+        bool expanding = changing && !reduceMotion && _expansionTexture != null;
 
         // 작은 셀에서도 안팎 띠가 반대편 경계를 넘지 않도록 폭을 제한합니다.
         var grid = snapshot.Definition.Geometry;
         float limit = (float)Math.Min(grid.CellWidth, grid.CellHeight) * .45f;
         float inner = Mathf.Min(limit, Mathf.Max(.001f, _material.GetFloat("_InnerWidth")));
         float outer = Mathf.Min(limit, Mathf.Max(.001f, _material.GetFloat("_OuterWidth")));
-        Presentation.BandWidth = Mathf.Max(inner, outer);
-        if (_snapshot == null || _snapshot.MatchId != snapshot.MatchId || _snapshot.GridId != snapshot.GridId ||
-            _snapshot.Revision != snapshot.Revision || !ReferenceEquals(_snapshot.Definition, snapshot.Definition) ||
-            !Mathf.Approximately(inner, _innerWidth) || !Mathf.Approximately(outer, _outerWidth) ||
-            _meshExpansion != expanding || _meshVersion != Presentation.Version)
+        float lockWidth = Mathf.Min(limit, Mathf.Max(.001f, _material.GetFloat("_LockWidth")));
+        float availableWidth = Mathf.Min(limit, Mathf.Max(.001f, _material.GetFloat("_AvailableWidth")));
+        presentation.BandWidth = Mathf.Max(inner, outer);
+        bool snapshotChanged = _snapshot == null || _snapshot.MatchId != snapshot.MatchId || _snapshot.GridId != snapshot.GridId ||
+            _snapshot.Revision != snapshot.Revision || !ReferenceEquals(_snapshot.Definition, snapshot.Definition);
+        if (snapshotChanged)
         {
             BoundarySegments = RegionBoundaryGeometry.Build(snapshot);
-            RebuildMesh(BoundarySegments, inner, outer, (float)grid.OriginZ, expanding);
+            (AvailableBoundarySegments, LockedBoundarySegments) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
+        }
+        if (snapshotChanged ||
+            !Mathf.Approximately(inner, _innerWidth) || !Mathf.Approximately(outer, _outerWidth) ||
+            !Mathf.Approximately(lockWidth, _lockWidth) ||
+            !Mathf.Approximately(availableWidth, _availableWidth) ||
+            _meshExpansion != expanding || _meshVersion != presentation.Version)
+        {
+            RebuildMesh(inner, outer, lockWidth, availableWidth, (float)grid.OriginZ, expanding, presentation.Bounds);
             _snapshot = snapshot;
             _innerWidth = inner;
             _outerWidth = outer;
-            _meshVersion = Presentation.Version; _meshExpansion = expanding;
+            _lockWidth = lockWidth;
+            _availableWidth = availableWidth;
+            _meshVersion = presentation.Version; _meshExpansion = expanding;
         }
-        _material.SetFloat("_BoundaryBlend", expanding ? Presentation.Blend(now) : 1);
-        _material.SetFloat("_ExpansionTravel", Presentation.Travel(now));
-        _material.SetFloat("_ExpansionLoss", Presentation.IsLoss ? 1 : 0);
-        _material.SetFloat("_ExpansionGlow", Presentation.Glow(now));
-        _material.SetFloat("_ExpansionCarryFade", Presentation.CarryFade(now));
-        _material.SetFloat("_WaveWidth", Mathf.Max(.001f, Mathf.Min(limit, Mathf.Max(inner, outer))));
-        _material.SetColor("_ExpansionColor", _owner.Style.CaptureGlow);
+        _material.SetFloat("_BoundaryBlend", expanding ? presentation.Blend(now) : 1);
+        _material.SetFloat("_ExpansionTravel", presentation.Travel(now));
+        _material.SetFloat("_ExpansionLoss", presentation.IsLoss ? 1 : 0);
+        _material.SetFloat("_ExpansionGlow", presentation.Glow(now));
+        _material.SetFloat("_ExpansionCarryFade", presentation.CarryFade(now));
+        _material.SetFloat("_PreviousOutline", expanding ? presentation.PreviousOutline(now) : 0);
+        _material.SetFloat("_BoundaryConfirm", expanding ? presentation.BoundaryConfirm(now) : 0);
+        _material.SetFloat("_Motion", reduceMotion ? 0 : 1);
+        _material.SetFloat("_WaveWidth", Mathf.Max(.001f, Mathf.Min((float)Math.Min(grid.CellWidth, grid.CellHeight) * .2f, inner)));
+        _material.SetVector("_BattlefieldCells", new Vector4((float)grid.MinimumX, (float)grid.MinimumY,
+            (float)grid.CellWidth, (float)grid.CellHeight));
+        if (_owner != null && _owner.Style != null)
+        {
+            _material.SetColor("_ExpansionColor", _owner.Style.CaptureGlow);
+            if (_owner.Style.Common != null) _material.SetColor("_LockTint", _owner.Style.Common.Power);
+        }
         if (_expansionTexture != null) _material.SetVector("_ExpansionPixelSize", new Vector4(
-            Presentation.Bounds.width / _expansionTexture.width, Presentation.Bounds.height / _expansionTexture.height, inner, outer));
+            presentation.Bounds.width / _expansionTexture.width, presentation.Bounds.height / _expansionTexture.height, inner, outer));
+        bool visible = _owner != null && _owner.isActiveAndEnabled && _owner.Source != null &&
+            _owner.Source.HasFieldActor && _owner.Source.LocalPlayer != null && _owner.Source.LocalPlayer.curHp > 0 &&
+            !_owner.IsOpen && !_owner.IsTransitioning && CameraManager.Current?.HasOverride != true &&
+            !HudPresentationVisibility.IsSuppressed && showTerritory &&
+            (BoundarySegments.Count > 0 || expanding ||
+             showAccess && (AvailableBoundarySegments.Count > 0 || LockedBoundarySegments.Count > 0));
+        if (visible)
+        {
+            Vector2 position = _owner.PlayerPosition;
+            float far = _owner.LimitBoundarySight(_material.GetFloat("_BoundaryFar"));
+#if UNITY_EDITOR
+            if (IsEditorPreviewing && _editorFadeDistance.HasValue) far = Mathf.Min(far, _editorFadeDistance.Value);
+#endif
+            float near = Mathf.Min(_material.GetFloat("_BoundaryNear"), far * .6f);
+            _material.SetVector("_BoundaryViewer", new Vector4(position.x, position.y, near, far));
+            _material.SetFloat("_ShowAccess", showAccess ? 1 : 0);
+        }
         _renderer.enabled = visible;
     }
 
-    private void RefreshExpansionTexture()
+    private void RefreshExpansionTexture(TerritoryExpansionState presentation)
     {
-        if (_textureVersion == Presentation.Version) return;
-        _textureVersion = Presentation.Version;
-        if (Presentation.Pixels == null)
+        if (_textureVersion == presentation.Version) return;
+        _textureVersion = presentation.Version;
+        if (presentation.Pixels == null)
         {
             if (_expansionTexture != null) Destroy(_expansionTexture);
             _expansionTexture = null;
             if (_material != null) _material.SetTexture("_ExpansionField", Texture2D.blackTexture);
             return;
         }
-        if (_expansionTexture == null || _expansionTexture.width != Presentation.Width || _expansionTexture.height != Presentation.Height)
+        if (_expansionTexture == null || _expansionTexture.width != presentation.Width || _expansionTexture.height != presentation.Height)
         {
             if (_expansionTexture != null) Destroy(_expansionTexture);
             var format = SystemInfo.SupportsTextureFormat(TextureFormat.RGBAFloat) ? TextureFormat.RGBAFloat : TextureFormat.RGBAHalf;
             bool halfOverflow = format == TextureFormat.RGBAHalf &&
-                (Presentation.MaximumArrival > 55000 || (Presentation.Bounds.width + Presentation.Bounds.height) * 2 > 55000);
+                (presentation.MaximumArrival > 55000 || (presentation.Bounds.width + presentation.Bounds.height) * 2 > 55000);
             if (!SystemInfo.SupportsTextureFormat(format) || halfOverflow)
-            { Presentation.Reset(Presentation.Snapshot); _expansionTexture = null; return; }
-            _expansionTexture = new Texture2D(Presentation.Width, Presentation.Height, format, false, true)
+            { presentation.Reset(presentation.Snapshot); _expansionTexture = null; return; }
+            _expansionTexture = new Texture2D(presentation.Width, presentation.Height, format, false, true)
             { name = "Territory display distances (local)", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         }
-        _expansionTexture.SetPixels(Presentation.Pixels); _expansionTexture.Apply(false, false);
+        _expansionTexture.SetPixels(presentation.Pixels); _expansionTexture.Apply(false, false);
         if (_material != null) _material.SetTexture("_ExpansionField", _expansionTexture);
     }
 
@@ -150,11 +241,16 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         return true;
     }
 
-    private void RebuildMesh(IReadOnlyList<RegionBoundarySegment> edges, float inner, float outer, float z, bool expansion)
+    private void RebuildMesh(float inner, float outer, float lockWidth, float availableWidth, float z, bool expansion, Rect expansionBounds)
     {
-        var vertices = new List<Vector3>(edges.Count * 8);
-        var uv = new List<Vector4>(edges.Count * 8);
-        var triangles = new List<int>(edges.Count * 12);
+        var edges = BoundarySegments;
+        int edgeCount = edges.Count + LockedBoundarySegments.Count + AvailableBoundarySegments.Count;
+        var vertices = new List<Vector3>(edgeCount * 8);
+        var uv = new List<Vector4>(edgeCount * 8);
+        var triangles = new List<int>(edgeCount * 12);
+        AddAccessStrips(LockedBoundarySegments, lockWidth, 2);
+        AddAccessStrips(AvailableBoundarySegments, availableWidth, 3);
+
         int first = 0;
         while (first < edges.Count)
         {
@@ -179,15 +275,15 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
                 Vector2 b = CornerOffset(edge.Inward, next.Inward);
                 float endDistance = distance + Vector2.Distance(edge.Start, edge.End);
                 float from = distance / length * repeats, to = endDistance / length * repeats;
-                AddStrip(edge, a * inner, b * inner, 1, from, to);
-                AddStrip(edge, -a * outer, -b * outer, -1, from, to);
+                AddStrip(edge, a * inner, b * inner, 1, from, to, 0);
+                AddStrip(edge, -a * outer, -b * outer, -1, from, to, 0);
                 distance = endDistance;
             }
             first = last + 1;
         }
         if (expansion)
         {
-            var area = Presentation.Bounds; int index = vertices.Count;
+            var area = expansionBounds; int index = vertices.Count;
             vertices.Add(new Vector3(area.xMin, area.yMin, z)); vertices.Add(new Vector3(area.xMax, area.yMin, z));
             vertices.Add(new Vector3(area.xMax, area.yMax, z)); vertices.Add(new Vector3(area.xMin, area.yMax, z));
             uv.Add(new Vector4(0, 0, 1, 0)); uv.Add(new Vector4(1, 0, 1, 0));
@@ -202,15 +298,29 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         _mesh.SetTriangles(triangles, 0);
         _mesh.RecalculateBounds();
 
-        void AddStrip(RegionBoundarySegment edge, Vector2 offsetA, Vector2 offsetB, float side, float from, float to)
+        void AddAccessStrips(IReadOnlyList<RegionBoundarySegment> segments, float width, float mode)
+        {
+            // 같은 경계를 공유해도 잠금과 해금 기호는 각 상태의 셀 안쪽에 표시합니다.
+            foreach (var edge in segments)
+            {
+                bool horizontal = edge.Start.y == edge.End.y;
+                float from = horizontal ? edge.Start.x : edge.Start.y;
+                float to = horizontal ? edge.End.x : edge.End.y;
+                Vector2 offset = edge.Inward * width;
+                AddStrip(edge, offset, offset, 1, from, to, mode, Mathf.Abs(to - from) * .5f);
+            }
+        }
+
+        void AddStrip(RegionBoundarySegment edge, Vector2 offsetA, Vector2 offsetB, float side, float from, float to,
+            float mode, float halfLength = 0)
         {
             int index = vertices.Count;
             vertices.Add(new Vector3(edge.Start.x, edge.Start.y, z));
             vertices.Add(new Vector3(edge.End.x, edge.End.y, z));
             vertices.Add(new Vector3(edge.End.x + offsetB.x, edge.End.y + offsetB.y, z));
             vertices.Add(new Vector3(edge.Start.x + offsetA.x, edge.Start.y + offsetA.y, z));
-            uv.Add(new Vector4(0, from, 0, 0)); uv.Add(new Vector4(0, to, 0, 0));
-            uv.Add(new Vector4(side, to, 0, 0)); uv.Add(new Vector4(side, from, 0, 0));
+            uv.Add(new Vector4(0, from, mode, -halfLength)); uv.Add(new Vector4(0, to, mode, halfLength));
+            uv.Add(new Vector4(side, to, mode, halfLength)); uv.Add(new Vector4(side, from, mode, -halfLength));
             triangles.Add(index); triangles.Add(index + 1); triangles.Add(index + 2);
             triangles.Add(index); triangles.Add(index + 2); triangles.Add(index + 3);
         }

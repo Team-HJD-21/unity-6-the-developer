@@ -1,6 +1,8 @@
 using System;
+using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,16 +37,35 @@ public sealed class StagePlayerVitalsView : MonoBehaviour
     [Header("Approved combat HUD")]
     [SerializeField] private CombatVitalsGroup combatPlayer;
     [SerializeField] private CombatVitalsGroup combatControlUnit;
+    private InitialStagePlayerHUD _stageHud;
+    private AppRoot _app;
+    private bool _battleLayout;
 
     public PlayerInfo Player => _player;
     public bool HasPlayer => _player != null && _player.isActiveAndEnabled;
     public bool HasControlUnit => _controlUnit != null && _controlUnit.isActiveAndEnabled;
     public ControlUnitHealth ControlUnit => _controlUnit;
+    internal int AvailablePower => Mathf.Max(0, _lastPower);
+    internal int MaximumPower => Mathf.Max(0, _lastMaxPower);
+    internal void SetBattleLayout(bool active)
+    {
+        _battleLayout = active;
+        if (combatPlayer != null) combatPlayer.BattleReadout = active;
+    }
+
     private void LateUpdate()
     {
-        bool visible = CombatHudContext.IsFieldActor(_player);
+        if (_stageHud == null) _stageHud = GetComponent<InitialStagePlayerHUD>();
+        bool visible = CombatHudContext.IsFieldActor(_player) && _stageHud?.Tactical?.IsMapPresented != true;
         if (combatPlayer != null) combatPlayer.SetContextVisible(visible);
-        if (combatControlUnit != null) combatControlUnit.SetContextVisible(visible);
+        // 보스룸으로 이동한 참가자는 자기 체력만 유지합니다. CU는 Stage_1에서 관리합니다.
+        bool showControlUnit = visible && !_battleLayout && _player.gameObject.scene == gameObject.scene;
+        if (combatControlUnit != null) combatControlUnit.SetContextVisible(showControlUnit);
+        if (!visible) return;
+        if (_app == null) _app = FindFirstObjectByType<AppRoot>();
+        float scale = _app != null && _app.IsInitialized ? _app.DisplaySettings.HudScale : UiDisplaySettings.DefaultScale;
+        combatPlayer?.PlaceReadout(FieldHudLayout.PlayerVitals, scale);
+        combatControlUnit?.PlaceReadout(FieldHudLayout.ControlUnit, scale);
     }
     public bool IsConfigured => string.IsNullOrEmpty(MissingReferences);
     public string MissingReferences => StageUIReferenceValidation.Missing(
@@ -144,7 +165,11 @@ public sealed class StagePlayerVitalsView : MonoBehaviour
     {
         if (_controller == null)
         {
-            if (combatControlUnit != null) combatControlUnit.SetSecondary(0, 0);
+            if (combatControlUnit != null)
+            {
+                combatControlUnit.SetSecondary(0, 0);
+                combatControlUnit.ShowPendingPower(0);
+            }
             powerFill.fillAmount = 0;
             powerPercentText.text = "—";
             powerDetailsText.text = "Waiting for power source";
@@ -181,7 +206,11 @@ public sealed class StagePlayerVitalsView : MonoBehaviour
         _lastPower = available;
         _lastMaxPower = maximum;
         _lastPendingPower = pending;
-        if (combatControlUnit != null) combatControlUnit.SetSecondary(available, maximum);
+        if (combatControlUnit != null)
+        {
+            combatControlUnit.SetSecondary(available, maximum);
+            combatControlUnit.ShowPendingPower(pending);
+        }
         float ratio = maximum > 0 ? Mathf.Clamp01((float)available / maximum) : 0;
         powerFill.fillAmount = ratio;
         powerPercentText.text = $"{Mathf.RoundToInt(ratio * 100)}%";

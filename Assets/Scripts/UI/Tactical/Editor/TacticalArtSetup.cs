@@ -152,7 +152,14 @@ public static class TacticalArtSetup
             var geometry=binding.CaptureInitialDefinition().Geometry;
             Rect bounds=Rect.MinMaxRect((float)geometry.MinimumX,(float)geometry.MinimumY,(float)geometry.MaximumX,(float)geometry.MaximumY);
             var controller=source.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<TacticalCommandController>(true)).SingleOrDefault();
-            if(controller!=null && controller.TryGetAuthoredCameraBounds(out var authored))bounds=authored;
+            if (controller != null && controller.TryGetAuthoredCameraBounds(out var authored)) bounds = authored;
+            else if (style.TerrainScene == FieldScene && style.TerrainBounds.width > 0 && style.TerrainBounds.height > 0)
+            {
+                // 포인트 그리드가 바뀌어도 이전 지도 지형의 유효 범위를 잘라내지 않습니다.
+                var terrain = style.TerrainBounds;
+                bounds = Rect.MinMaxRect(Mathf.Min(bounds.xMin, terrain.xMin), Mathf.Min(bounds.yMin, terrain.yMin),
+                    Mathf.Max(bounds.xMax, terrain.xMax), Mathf.Max(bounds.yMax, terrain.yMax));
+            }
             Shader shader=Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default")??Shader.Find("Sprites/Default");
             if(shader==null)throw new InvalidOperationException("Unlit sprite shader is missing."); material=new Material(shader);
             foreach(var map in source.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<Tilemap>(true)).Where(m=>m.gameObject.activeInHierarchy))
@@ -169,8 +176,21 @@ public static class TacticalArtSetup
                 {clone.SetTileFlags(cell,TileFlags.None);clone.SetColor(cell,map.GetColor(cell));clone.SetTransformMatrix(cell,map.GetTransformMatrix(cell));}
                 var renderer=layer.GetComponent<TilemapRenderer>();renderer.sortingLayerID=sourceRenderer.sortingLayerID;renderer.sortingOrder=sourceRenderer.sortingOrder;renderer.sharedMaterial=material;
             }
-            int width=512,height=Mathf.Max(1,Mathf.RoundToInt(width*bounds.height/bounds.width));
-            string path=Art+"/Stage_1-overview.png";File.WriteAllBytes(path,Render(preview,bounds,width,height,new Color(.035f,.055f,.06f,1)));style.OverviewTerrain=Import(path,false);
+            const int longEdge = 4096;
+            float scale = longEdge / Mathf.Max(bounds.width, bounds.height);
+            int width = Mathf.Max(1, Mathf.RoundToInt(bounds.width * scale));
+            int height = Mathf.Max(1, Mathf.RoundToInt(bounds.height * scale));
+            string path = Art + "/Stage_1-overview.png";
+            File.WriteAllBytes(path, Render(preview, bounds, width, height, new Color(.035f, .055f, .06f, 1)));
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.maxTextureSize = longEdge;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.filterMode = FilterMode.Point;
+            importer.mipmapEnabled = true;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.SaveAndReimport();
+            style.OverviewTerrain = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             style.TerrainScene=FieldScene;style.TerrainBounds=bounds;
         }
         finally

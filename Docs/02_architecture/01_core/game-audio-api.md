@@ -74,7 +74,9 @@ voice.Stop();
 
 `AppRoot`가 앱 수명에 한 번 관리자를 만들고 종료 때 정리한다. Main/Credits 재생자는 기존 AudioSource를 유지하면서 `RouteMusic`으로 Music에 연결한다. Credits의 FlightAudio와 파트 효과음은 `RouteCinematic`으로 Effects/Cinematic에 연결한다. OST의 시작·전환·복귀 sample 위치와 컷신 시각은 변경하지 않는다. [기존 OST 재생 규칙](../../94_art/frontend-soundtrack.md)을 함께 읽는다.
 
-설정은 전체 / 음악 / 효과음 0~100%다. 슬라이더를 조작하면 즉시 미리듣고 적용 때만 `CBC.Audio.Master`, `CBC.Audio.Music`, `CBC.Audio.Effects`에 저장한다. 취소·Escape·창 해제는 열기 전 값으로 돌아간다. 기본값은 모두 100%다. 0은 등록된 Source를 실제 mute하고 믹서를 -80dB로 설정한다. 음량을 바꿔도 음악 재생 위치를 다시 시작하지 않는다. 설정은 로컬 출력 값이며 Match 저장·네트워크 데이터와 별개다.
+전체 음량·배경 음악·효과음에 0~100% 슬라이더와 개별 음소거 버튼이 있다. 슬라이더와 음소거는 즉시 출력에 적용된다. 음소거를 풀면 슬라이더에 남아 있는 음량으로 돌아간다. 전체 음소거는 음악과 효과음 양쪽에 적용한다. 출력 0은 등록된 Source를 mute하고 믹서를 -80dB로 설정한다. 재생 중인 음악은 같은 재생 위치에서 이어진다.
+
+`SettingsScreenPresenter`는 `GameAudioSettings`에서 음량과 음소거를 같이 저장하거나 복원한다. 적용 시 음량은 `CBC.Audio.Master`, `CBC.Audio.Music`, `CBC.Audio.Effects`, 음소거는 각 이름에 `Muted`를 붙인 키에 기록한다. 취소·Escape·창 해제는 열기 전 값으로 돌아간다. 기본값은 각 100%와 음소거 해제다. 저장된 음소거 값이 없는 설치에는 이 기본값을 적용한다. 해당 값의 범위는 로컬 오디오 출력이다.
 
 ## 11/13 검증과 남은 범위
 
@@ -119,3 +121,7 @@ Source gain은 library.Volume(기본0.55)×fade다. 로컬 Master/Music은 기�
 `GameAudioManager.FadeSceneMusicAsync(gain, seconds, cancellation)`는 Scene 이동 소유자용 API다. `AudioSettings.dspTime`을 사용하므로 게임 정지·배속과 별개로 진행한다. 사용자 Music 설정에 별도의 전환 gain을 곱하며 설정값·clip·timeSamples를 수정하지 않는다. 새 요청은 이전 fade를 취소하고, App 이동 소유자는 실패·취소에도 gain을 복구한다. SFX/Cinematic bus는 이 페이드에 포함하지 않는다.
 
 `GameplayMusicLibrary.Boss`는 `Boss1FirstLineOfDefense.wav`다. Stage1 보스 Intro/Battle/Victory에서 같은 고정 voice로 반복 재생한다. 원본은 Streaming·스테레오·background load이며 Startup preload는 끈다. BossRoom별 AudioSource를 추가하지 않는다. [실제 보스 진행과 검증](../../03_team/00_reviews/boss-battle-flow-20261115.md)을 함께 확인한다.
+
+### 로컬 Pause의 BGM
+
+`AppRoot`가 `ScreenManager.IsMenuOpen`을 읽어 Pause와 그 위의 설정을 같은 감쇠 구간으로 처리한다. `GameAudioManager`는 0.24초에 걸쳐 음악 믹서의 이득을 낮추며, `GameplayMusicPlayer`의 두 BGM Source에 3.2kHz 저역 통과 필터를 적용한다. 계속하기에서는 역으로 복귀한다. 사용자 음악 음량, Scene Fade, 재생 중인 곡과 DSP 재생 위치는 기존 소유자가 관리한다.

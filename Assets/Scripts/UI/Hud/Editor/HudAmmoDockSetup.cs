@@ -28,7 +28,6 @@ public static class HudAmmoDockSetup
         var panel = Rect("Weapon Magazine Panel", stack.transform, 450, 100, new(0, 0), new(0, 0), new(50, 64));
         panel.SetAsFirstSibling(); stack.PanelRect = panel; stack.CardPosition = new Vector2(50, 64); stack.NamePosition = new Vector2(175, 35);
         Frame(panel, "Surface", style.Get("weapon_surface"), Color.white).raycastTarget = true;
-        stack.PanelEdge = Frame(panel, "Edge", style.Get("weapon_edge_idle"), new Color(.57f, .63f, .59f, .7f));
         var divider = Picture(Rect("Magazine Divider", panel, 1, 62, Vector2.zero, new(.5f, .5f), new(256, 50)),
             AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/HudV6/fill_white_solid.asset"));
         divider.color = new Color(.48f, .53f, .49f, .45f);

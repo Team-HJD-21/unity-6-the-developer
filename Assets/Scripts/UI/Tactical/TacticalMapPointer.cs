@@ -14,7 +14,10 @@ public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPo
     { _start = e.position; _dragged = false; if(e.button==PointerEventData.InputButton.Left)GameInput.TryConsumePrimaryPointerPress(); }
     public void OnPointerClick(PointerEventData e)
     {
-        if (!_dragged && View.Owner != null && e.button!=PointerEventData.InputButton.Middle)
+        if (_dragged || View.Owner == null) return;
+        if (e.button == PointerEventData.InputButton.Middle)
+            View.Owner.ShareMapPoint(e.position, IsOverview);
+        else
             View.Owner.PointerClick(e.position, IsOverview, e.button == PointerEventData.InputButton.Right);
     }
     public void OnBeginDrag(PointerEventData e)
