@@ -30,6 +30,7 @@ public partial class FieldTurretMissile : MonoBehaviour
     
     [Header("Combat Settings")]
     [SerializeField] private float explosionRange = 20f;
+    [SerializeField, Range(0f, 1f)] private float fullDamageRadiusRatio = 0.5f;
     private const float EdgeDamageMultiplier = 0.5f;
 
     public LayerMask layerMask;
@@ -226,6 +227,7 @@ public partial class FieldTurretMissile : MonoBehaviour
         {
             Vector2 center = rb.position;
             Collider2D[] monsters = Physics2D.OverlapCircleAll(center, explosionRange, FieldTurretTargetingUtility.EnemyHitBoxMask);
+            float fullDamageRadius = explosionRange * Mathf.Clamp01(fullDamageRadiusRatio);
             var closestHitByEnemy = new Dictionary<EnemyHealth, float>();
             foreach (Collider2D candidate in monsters)
             {
@@ -240,7 +242,7 @@ public partial class FieldTurretMissile : MonoBehaviour
             foreach (var hit in closestHitByEnemy)
             {
                 if (hit.Key == null) continue;
-                float distanceFraction = Mathf.InverseLerp(0f, explosionRange, Mathf.Sqrt(hit.Value));
+                float distanceFraction = Mathf.InverseLerp(fullDamageRadius, explosionRange, Mathf.Sqrt(hit.Value));
                 int damage = Mathf.RoundToInt(_bulletDamage * Mathf.Lerp(1f, EdgeDamageMultiplier, distanceFraction));
                 hit.Key.TryTakeDamage(damage, AttackSourceType.Turret);
             }
