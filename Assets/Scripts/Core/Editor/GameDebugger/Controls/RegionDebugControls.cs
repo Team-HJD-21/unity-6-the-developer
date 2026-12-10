@@ -64,10 +64,13 @@ namespace TeamHJD.Game.Editor
                 }
                 EditorGUILayout.HelpBox(snapshot.Mode == RegionPolicyMode.Dynamic
                     ? "CU 시작 셀에서 상하좌우로 연결된 투영 셀을 점령합니다. OFF/파괴 후에는 CU 시작 셀과 남은 연결만 유지하며 전력/냉각은 그대로 둡니다."
-                    : "CU 거리 구역은 해금만 합니다. 전투 성과·생존 참가자·적 압력으로 확보하며 확보 완료 시 다음 구역이 열립니다. 물/이동 불가 셀은 진행률에서 제외합니다.",
+                    : binding.UsesConnectedCellCapture
+                        ? "CU와 연결된 전선은 인접 셀을 확보합니다. 다음 구역에 닿으면 터렛 사용이 해금됩니다."
+                        : "CU 거리 구역은 해금만 합니다. 전투 성과·생존 참가자·적 압력으로 확보하며 확보 완료 시 다음 구역이 열립니다. 물/이동 불가 셀은 진행률에서 제외합니다.",
                     MessageType.None);
                 DrawValidationProtection(binding);
-                if (snapshot.Mode == RegionPolicyMode.Static) DrawStaticCapture(binding, snapshot);
+                if (binding.UsesConnectedCellCapture) DrawConnectedCapture(binding, snapshot);
+                else if (snapshot.Mode == RegionPolicyMode.Static) DrawStaticCapture(binding, snapshot);
                 DrawCapturedCells = EditorGUILayout.Toggle("Scene 점령 Grid", DrawCapturedCells);
                 DrawInputTriangles = EditorGUILayout.Toggle("임시 판정 삼각형", DrawInputTriangles);
                 if (snapshot.Mode == RegionPolicyMode.Dynamic)
@@ -105,6 +108,32 @@ namespace TeamHJD.Game.Editor
                     }
             }
             if (protectedNow) EditorGUILayout.HelpBox("개발 검증용 피해 보호 중입니다. 피해/승패 검증과 구분하세요. Play 종료 시 해제됩니다.", MessageType.Warning);
+        }
+
+        private static void DrawConnectedCapture(RegionSceneBinding binding, RegionGridSnapshot snapshot)
+        {
+            EditorGUILayout.LabelField("Stage_1 · 인접 셀 확보", EditorStyles.boldLabel);
+            var settings = binding.CaptureSettings;
+            int width = snapshot.Definition.Geometry.CellsX;
+            using (var scroll = new EditorGUILayout.ScrollViewScope(_captureScroll, GUILayout.MaxHeight(220)))
+            {
+                _captureScroll = scroll.scrollPosition;
+                foreach (var cell in binding.CellCaptureProgress)
+                {
+                    Rect bar = GUILayoutUtility.GetRect(0, 18, GUILayout.ExpandWidth(true));
+                    EditorGUI.ProgressBar(bar, (float)(cell.HoldSeconds / settings.HoldSeconds),
+                        $"({cell.Cell % width}, {cell.Cell / width}) · {cell.HoldSeconds:F1} / {settings.HoldSeconds:F0}초 · {(cell.IsContested ? "대치" : "확보 중")}");
+                }
+            }
+            using (new EditorGUI.DisabledGroupScope(!binding.HasWriteAuthority))
+            {
+                EditorGUI.BeginChangeCheck();
+                float hold = EditorGUILayout.FloatField("셀 확보 (게임 초)", (float)settings.HoldSeconds);
+                float loss = EditorGUILayout.FloatField("적 2마리 연속 체류 / 상실 (초)", (float)settings.LossSeconds);
+                if (EditorGUI.EndChangeCheck() && float.IsFinite(hold) && hold > 0 && float.IsFinite(loss) && loss > 0)
+                    binding.ConfigureCapture(new StaticRegionCaptureSettings(hold, settings.AbandonSeconds,
+                        loss, settings.MinimumTeamDamage, settings.EnemiesPerParticipant));
+            }
         }
 
         private static void DrawStaticCapture(RegionSceneBinding binding, RegionGridSnapshot snapshot)

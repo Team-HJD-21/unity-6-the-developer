@@ -6,7 +6,7 @@ using System.Collections.ObjectModel;
 
 namespace TeamHJD.Game.Domain
 {
-    public enum RegionChangeKind { Baseline, StateChanged, StaticSecured, StaticLost, DynamicCapture, Unlock }
+    public enum RegionChangeKind { Baseline, StateChanged, StaticSecured, StaticLost, DynamicCapture, Unlock, AdjacentCapture }
 
     public sealed class RegionGridChange
     {
@@ -16,7 +16,7 @@ namespace TeamHJD.Game.Domain
         public long Revision { get; }
         public IReadOnlyList<int> SecuredRegionIds { get; }
         public bool IsCaptureChange => Kind == RegionChangeKind.StaticSecured ||
-            Kind == RegionChangeKind.StaticLost || Kind == RegionChangeKind.DynamicCapture;
+            Kind == RegionChangeKind.StaticLost || Kind == RegionChangeKind.DynamicCapture || Kind == RegionChangeKind.AdjacentCapture;
 
         public RegionGridChange(RegionChangeKind kind, long previousRevision, long revision,
             IEnumerable<int> securedRegionIds = null)
