@@ -12,6 +12,8 @@ Host의 `MatchPresenceService`가 위치 원본과 판정을 소유한다. `Play
 
 `Time.timeScale=0`으로 허브까지 멈추지 않는다. `MatchTimeService.SetPaused`가 게임 시계를 동결하고, 같은 시계를 받은 Enemy·FieldTurret·Player의 필드 생성물만 진행을 중지한다. 우주선의 Player 이동·UI와 NGO 서버 시각·통신은 계속 실행할 수 있다. Game Debugger의 **Editor Pause**는 Editor 전체 실행 정지이며 이 정책과 다른 기능이다.
 
+싱글의 전술지도와 `I` 상태창은 열린 동안 각각 독립적으로 필드 시간 정지를 요청한다. 상태창 전체를 닫거나 HUD가 해제되면 상태창의 요청이 끝난다. 스킬 트리에서 상태창으로 돌아오는 동작은 상태창을 계속 열어 두므로 필드 정지도 유지된다. 사람 둘이 진행 중인 매치에서는 개인 상태창을 열어도 공용 필드 시간이 흐른다.
+
 ## 실제 호출 흐름
 
 ```mermaid
@@ -52,6 +54,7 @@ sequenceDiagram
 
 - **Enemy**: Encounter consumer가 실제 `EnemySpawnExecutor`에 시계를 전달한다. 기존 적과 이후 생성 적 모두 바인딩한다. 서버 행동/공격과 분대 타깃 갱신을 정지한다. Player 장치가 AI를 임시 제어하는 `PlayerFieldEnemyAdapter`도 같은 필드 정지를 따른다.
 - **FieldTurret**: `FieldTurretController`가 전력 회복·자동 활성화의 진행을 멈춘다. 등록/해제 이벤트를 통해 추가·교체 터렛을 같은 시계에 연결한다. 냉각과 자동 활성화 기한은 Match 게임 초를 사용한다. 과열·활성 상태 자체를 정지 이유로 변경하지 않는다.
+- **CU**: `FieldSimulationSceneScope`가 `RegionSceneBinding.ControlUnit`에 Field 시계를 연결한다. 이 객체의 `ControlUnitHealth.ApplyDamage`와 `ControlUnitDamageFx`가 동일한 시간 원본을 읽는다. Match가 끝나거나 읽기 시계가 해제되면 Scene scope가 이 연결도 정리한다.
 - **투사체**: 캐논·미사일·Player 탄환과 보조 포탑 탄환은 생성 때 같은 시계를 받는다. 이동·충돌 실행·수명·폭발 지연이 필드 정지를 따른다. Match 완료 취소 시 임시 생성물을 정리해 폐기된 시계를 계속 읽지 않는다.
 - **Player 필드 효과**: 폭탄 도화선·폭발, 배리어·비콘·임시 터렛의 진행과 관련 쿨다운을 정지한다. 이미 존재하는 필드 효과는 참가자 개인 위치보다 공유 필드 시계를 따른다. 내부 Player의 필드 공격은 차단하지만 이동·HUD·스킬 선택 UI를 전역 비활성화하지 않는다.
 - **Weather**: 기존에 이관한 scheduler가 동결된 시계를 사용하므로 날씨 예약도 멈춘다. 복귀 시 정지 구간을 밀린 날씨 사건으로 실행하지 않는다.

@@ -3,7 +3,7 @@
 최종 갱신: 2026-10-29
 상태: 현재 Canon / Missile 공개 API. 명령용 호환 API는 컴포넌트 참조를 사용할 수 있다.
 
-이 문서의 최신 냉각·강화 제한 기준은 main `8d08001a`에 병합된 PR #525다.
+2026-12-10 전술지도 강화 규칙을 반영했다. 기존 냉각과 일반 가동 규칙은 PR #525를 참고한다.
 지속 수리 API는 PR #547로 main에 반영됐다. 플레이어 입력·실제 Stage 연결은 별도다.
 
 네임스페이스는 `TeamHJD.Game.FieldTurrets`다. 결과 타입과 터렛 종류는 `TeamHJD.Game.FieldTurrets.Contracts`에 있다. 소비자 asmdef에서 사용하는 어셈블리를 참조해야 한다.
@@ -81,7 +81,7 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | `ApplyUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
 | `DowngradeUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
 
-세부 업그레이드·되돌리기와 레벨 승급·강등은 **비활성화 상태이며 냉각이 끝난 터렛**에만 허용한다. 켜져 있으면 `RequiresDeactivation`, 꺼져 있지만 냉각 중이면 `CoolingDown`, 자동 활성화 진행 중이면 `AutoActivationInProgress`를 반환한다. 거부 시 기존 객체·단계·능력치·전력은 변경하지 않는다. 꺼진 터렛의 업그레이드는 요구 전력만 바꾸며, 실제 예약은 다음 활성화에서 수행한다.
+해금되고 살아 있는 터렛은 가동·냉각·자동 활성화 여부와 관계없이 세부 강화와 레벨 변경을 할 수 있다. 전술지도 정지 중에도 Host가 같은 강화 명령을 처리한다. 가동 중에는 강화 후 비용으로 예약을 조정하고, 추가 전력이 부족하면 강화는 적용하면서 터렛을 OFF로 두고 기존 예약을 회수한다. 새 레벨의 터렛에는 기존 냉각 종료 시각을 넘긴다. 꺼진 터렛은 다음 활성화에서 새 비용을 예약한다. 잠금·파괴·단계 한도와 원격 명령 권한은 기존 규칙을 적용한다.
 
 UI는 `CanModifyUpgrades`로 승급·강등 및 세부 업그레이드 버튼을 활성화하고, 요청 시 API 결과도 확인한다. `IsOperational == false`는 과열 중 켜진 터렛도 포함하므로 업그레이드 허용 조건으로 사용하지 않는다.
 
@@ -141,7 +141,7 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | 속성 | UI 사용 규칙 |
 | --- | --- |
 | `IsCoolingDown` / `CoolingDownRemaining` | 활성 과열 회복과 OFF 후 냉각을 함께 조회한다. 남은 시간은 게임 시간이며 표시 주기로 재조회한다. |
-| `IsManualOperationBlocked` | 자동 활성화 중 모든 수동 조작을 차단한다. |
+| `IsManualOperationBlocked` | 자동 활성화 중에는 수동 가동·정지, 수리·복구와 잠금 변경을 제한한다. 강화 허용 여부는 `CanModifyUpgrades`로 따로 확인한다. |
 | `CanModifyUpgrades` | 세부 강화와 프리팹 레벨 변경의 공통 허용 조건이다. |
 | `CanRepair` | 현재 터렛 상태에서 지속 수리를 받을 수 있는지 확인한다. |
 | `RuntimeState.SelectedUpgradeId` / `UpgradeLevel` | 선택한 강화 분기와 0~5 단계를 읽는다. 외부에서 직접 변경하지 않는다. |

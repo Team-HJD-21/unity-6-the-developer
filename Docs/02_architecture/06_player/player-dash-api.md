@@ -4,7 +4,7 @@
 
 대시는 Q/E 선택 스킬과 분리된 이동 능력이다. Space를 새로 누르면 짧게 빠른 속도로 이동한다. 별도 Animation Clip·대시 자세·무적·공격 피해는 추가하지 않았다. 실제 대시는 기존 몸체·무기 표시를 사용하고 잔상만 짧게 남긴다. HUD에는 아래 별도 아이콘을 사용한다.
 
-2026-11-09 HUD: `Assets/Art/UI/PlayerDashAfterimageIcon.png`는 같은 크기의 플레이어 세 개를 나란히 놓고 뒤의 두 개를 반투명으로 겹친 대시 안내 Sprite다. `PlayerSkillHUD.prefab`의 기존 대시 슬롯에서 중앙 SPACE 문구를 Image로 교체하고 하단 준비 문구를 `SPACE`로 표시한다. 쿨타임에는 기존처럼 남은 초를 표시하며, 같은 아이콘 실루엣 위의 Radial Fill로 남은 쿨타임도 보여 준다. 기존 무기 창과 함께 하단에서 띄워 배치한다. UI 오브젝트를 런타임에 생성하지 않는다.
+현행 HUD는 보스 전투에서 `PlayerSkillHUD.prefab`에 있는 대시 그림과 `SPACE` 키를 표시한다. 하단 미터는 대시 직후 비고, 다시 사용할 수 있을 때까지 차오른다. Field에서도 Space로 같은 대시를 사용할 수 있다.
 
 ## 동작과 수치
 
@@ -52,7 +52,7 @@ Player 프리팹의 충돌 감지만 Continuous로 바꿨다. 질량 50, Collide
 
 잔상은 Player 자식으로 수명을 함께 관리하되, 표시하는 동안에는 복사한 월드 위치를 유지한다. Player의 스케일 0.8도 보정하며 캐릭터와 함께 끌려가지 않는다. SortingGroup의 Sort At Root를 켜서 원래 캐릭터 그룹과 분리해 뒤에 표시한다. 플레이어가 비활성화되거나 조작이 차단되면 표시 중인 잔상도 숨긴다.
 
-화면 표시는 `Assets/Prefabs/UI/PlayerSkillHUD.prefab > Dash Slot`이다. 기존 Canvas 하단 무기 선택창 오른쪽에 Space 키·원형 대기 표시·남은 시간을 배치했다. 크기·위치·색·폰트는 프리팹에서 수정한다. 표시 전용으로 클릭을 받지 않으며 Q/E Loadout이나 선택 카드는 변경하지 않는다.
+화면 표시는 `Assets/Prefabs/UI/PlayerSkillHUD.prefab > Dash Slot`에서 시작한다. `StageBossBattlePresentation`이 보스 HUD를 연결하면 `PlayerDashHud`가 총기판 옆에 낮고 긴 상태 표시를 띄운다. 그림·글꼴은 프리팹, 표시 면과 충전 미터는 `MissionUiArt`와 `MissionMeter`에서 가져온다. 카드에는 클릭 동작이 없다.
 
 ## 검증과 남은 확인
 

@@ -11,8 +11,11 @@ namespace TeamHJD.Game.Presentation
     {
         public GameplayMusicPlayer GameplayMusic { get; private set; }
         private float _sceneMusicGain = 1;
+        private float _pauseMix;
+        private bool _pauseMusic;
         private int _sceneMusicRequest;
         public float SceneMusicGain => _sceneMusicGain;
+        public float PauseMusicMix => _pauseMix;
         private void InitializeMusic()
         {
             if (Configuration.GameplayMusic != null)
@@ -25,6 +28,9 @@ namespace TeamHJD.Game.Presentation
         }
         /// <summary>Main/Credits가 기존 Source를 시작하기 전에 Gameplay 음악만 즉시 비웁니다.</summary>
         public void StopGameplayMusic() => GameplayMusic?.StopImmediately();
+
+        /// <summary>같은 곡을 재생하면서 로컬 Pause 화면 뒤로 물립니다. 하위 설정 화면에서도 상태를 유지합니다.</summary>
+        public void SetPauseMusicMix(bool menuOpen) => _pauseMusic = menuOpen;
         /// <summary>Scene 전환 소유자가 기존 곡을 내리거나 새 Scene의 음악을 올립니다. 설정 음량과 재생 위치는 유지합니다.</summary>
         public async Task FadeSceneMusicAsync(float gain, float seconds, CancellationToken cancellation)
         {
@@ -51,11 +57,20 @@ namespace TeamHJD.Game.Presentation
         private void ApplyMusicBusGain()
         {
             if (Configuration?.Mixer == null || _settings == null) return;
-            float user = GameAudioSettings.Decibels(_settings.Values.Music);
-            float fade = _sceneMusicGain <= 0 ? -80 : 20 * Mathf.Log10(_sceneMusicGain);
+            float user = GameAudioSettings.Decibels(_settings.Values.MusicOutput);
+            float gain = _sceneMusicGain * Mathf.Lerp(1, .48f, _pauseMix);
+            float fade = gain <= 0 ? -80 : 20 * Mathf.Log10(gain);
             Configuration.Mixer.SetFloat(Configuration.MusicParameter, Mathf.Max(-80, user + fade));
         }
-        private void TickMusic(double dspNow) => GameplayMusic?.Tick(dspNow);
+        private void TickMusic(double dspNow)
+        {
+            GameplayMusic?.Tick(dspNow);
+            float next = Mathf.MoveTowards(_pauseMix, _pauseMusic ? 1 : 0, Time.unscaledDeltaTime / .24f);
+            if (Mathf.Approximately(_pauseMix, next)) return;
+            _pauseMix = next;
+            GameplayMusic?.SetPauseFilter(next);
+            ApplyMusicBusGain();
+        }
         private void ShutdownMusic() => GameplayMusic?.Dispose();
     }
 }

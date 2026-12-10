@@ -511,7 +511,7 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         [TestCase(false, true)]
         [TestCase(true, false)]
         [TestCase(true, true)]
-        public void ActiveTurretRejectsBothUpgradeDirectionsWithoutChangingState(bool upgrade, bool overheated)
+        public void ActiveTurretCanChangeBranchWithoutWaitingForCooldown(bool upgrade, bool overheated)
         {
             SetField(_definition, "_level", 2);
             var specification = MakeUpgrade();
@@ -519,25 +519,17 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             var turret = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
                 new FieldTurretInitializationData(_definition, 70, upgrade: specification, upgradeLevel: 1),
                 power, Vector3.zero, Quaternion.identity).gameObject).GetComponent<InitializationProbeFieldTurret>();
-            var targetPrefab = MakeLevelPrefab(upgrade ? 3 : 1);
             Assert.That(turret.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Activated));
             if (overheated) turret.BeginCoolingForTest(1f);
-            int originalDamage = turret.EffectiveDamage;
-            int originalPower = turret.EffectivePower;
             int originalId = turret.InstanceId;
 
-            Assert.That(turret.CanModifyUpgrades, Is.False);
+            Assert.That(turret.CanModifyUpgrades, Is.True);
             Assert.That(upgrade ? turret.ApplyUpgrade(specification) : turret.DowngradeUpgrade(specification),
-                Is.EqualTo(FieldTurretUpgradeResult.RequiresDeactivation));
-            FieldTurretBase replacement;
-            Assert.That(upgrade ? turret.RequestLevelUpgrade(targetPrefab, out replacement)
-                : turret.RequestLevelDowngrade(targetPrefab, out replacement),
-                Is.EqualTo(FieldTurretLevelUpgradeResult.RequiresDeactivation));
+                Is.EqualTo(upgrade ? FieldTurretUpgradeResult.Applied : FieldTurretUpgradeResult.Downgraded));
 
-            Assert.That(replacement, Is.Null);
-            Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-            Assert.That(turret.EffectiveDamage, Is.EqualTo(originalDamage));
-            Assert.That(turret.EffectivePower, Is.EqualTo(originalPower));
+            Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(upgrade ? 2 : 0));
+            Assert.That(turret.IsActivated, Is.True);
+            Assert.That(turret.IsCoolingDown, Is.EqualTo(overheated));
             Assert.That(turret.CurrentHealth, Is.EqualTo(70));
             Assert.That(FieldTurretInstanceRegistry.TryGet(originalId, out var registered), Is.True);
             Assert.That(registered, Is.SameAs(turret));
@@ -546,57 +538,63 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         }
 
         [UnityTest]
-        public IEnumerator CoolingBlocksUpgradeChangesUntilInactiveTurretIsFullyCooled()
+        public IEnumerator LevelChangeDuringCoolingKeepsDeadlineAndPowerState()
         {
             SetField(_definition, "_level", 2);
             var specification = MakeUpgrade();
             var power = new FakePower();
             var originalPrefab = MakeInactiveTurret();
             var nextPrefab = MakeLevelPrefab(3);
-            var previousPrefab = MakeLevelPrefab(1);
             var turret = Track(FieldTurretFactory.Create(originalPrefab,
                 new FieldTurretInitializationData(_definition, 70, upgrade: specification, upgradeLevel: 1),
                 power, Vector3.zero, Quaternion.identity).gameObject).GetComponent<InitializationProbeFieldTurret>();
-            turret.SetCooldownAfterDeactivation(.2f);
+            turret.SetCooldownAfterDeactivation(1f);
             turret.RequestActivation(true);
-            turret.RequestActivation(false);
+            turret.BeginCoolingForTest(1f);
             int originalId = turret.InstanceId;
 
-            Assert.That(turret.IsActivated, Is.False);
-            Assert.That(turret.CanModifyUpgrades, Is.False);
-            Assert.That(turret.ApplyUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.CoolingDown));
-            Assert.That(turret.DowngradeUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.CoolingDown));
-            Assert.That(turret.RequestLevelUpgrade(nextPrefab, out var rejectedUp),
-                Is.EqualTo(FieldTurretLevelUpgradeResult.CoolingDown));
-            Assert.That(turret.RequestLevelDowngrade(previousPrefab, out var rejectedDown),
-                Is.EqualTo(FieldTurretLevelUpgradeResult.CoolingDown));
-            Assert.That(rejectedUp, Is.Null);
-            Assert.That(rejectedDown, Is.Null);
-            Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-
-            yield return new WaitForSeconds(.25f);
-            yield return null;
-
-            Assert.That(turret.CanModifyUpgrades, Is.True);
-            Assert.That(turret.ApplyUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.Applied));
-            Assert.That(turret.DowngradeUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.Downgraded));
+            float remaining = turret.CoolingDownRemaining;
             Assert.That(turret.RequestLevelUpgrade(nextPrefab, out var upgraded),
                 Is.EqualTo(FieldTurretLevelUpgradeResult.Upgraded));
             Track(upgraded.gameObject);
+            Assert.That(upgraded.IsActivated, Is.True);
+            Assert.That(upgraded.IsOperational, Is.False);
+            Assert.That(upgraded.CoolingDownRemaining, Is.EqualTo(remaining).Within(.01f));
             Assert.That(upgraded.RequestLevelDowngrade(originalPrefab, out var downgraded),
                 Is.EqualTo(FieldTurretLevelUpgradeResult.Downgraded));
             Track(downgraded.gameObject);
             Assert.That(downgraded.InstanceId, Is.EqualTo(originalId));
             Assert.That(downgraded.CurrentHealth, Is.EqualTo(70));
             Assert.That(downgraded.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-            Assert.That(downgraded.IsActivated, Is.False);
+            Assert.That(downgraded.IsActivated, Is.True);
             Assert.That(downgraded.HasEverActivated, Is.True);
-            Assert.That(downgraded.IsCoolingDown, Is.False);
-            Assert.That(power.ConsumeCalls, Is.EqualTo(1), "Upgrade changes must not reserve power.");
+            Assert.That(downgraded.IsCoolingDown, Is.True);
+            Assert.That(power.ConsumeCalls, Is.EqualTo(1), "Level replacement transfers the reservation.");
+            Assert.That(power.ReleaseCalls, Is.Zero);
+            yield return null;
         }
 
         [Test]
-        public void AutoActivationBlocksManualMutationsButStillProcessesDamageAndActivation()
+        public void ActiveUpgradeStillAppliesWhenPowerIncreaseRequiresShutdown()
+        {
+            var controller = Track(new GameObject("Power budget")).AddComponent<FieldTurretController>();
+            Assert.That(controller.TrySetMaximumPower(20), Is.True);
+            var upgrade = MakeUpgrade();
+            SetField(upgrade, "_powerModifierRatio", .5f);
+            var turret = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
+                FieldTurretInitializationData.CreateDefault(_definition), controller, Vector3.zero,
+                Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
+            Assert.That(turret.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Activated));
+
+            Assert.That(turret.ApplyUpgrade(upgrade), Is.EqualTo(FieldTurretUpgradeResult.Applied));
+            Assert.That(turret.EffectivePower, Is.EqualTo(30));
+            Assert.That(turret.IsActivated, Is.False);
+            Assert.That(controller.Budget.ReservedPower, Is.Zero);
+            Assert.That(controller.Budget.PendingRecovery, Is.EqualTo(20));
+        }
+
+        [Test]
+        public void AutoActivationLetsUpgradesThroughAndKeepsOtherManualMutationsBlocked()
         {
             SetField(_definition, "_level", 2);
             var controller = Track(new GameObject("Auto Controller")).AddComponent<FieldTurretController>();
@@ -611,8 +609,6 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             var destroyed = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
                 new FieldTurretInitializationData(_definition, 0), controller,
                 Vector3.down, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
-            var nextPrefab = MakeLevelPrefab(3);
-            var previousPrefab = MakeLevelPrefab(1);
             turret.RequestActivation(true);
             Assert.That(controller.TryStartAutoActivation(), Is.True);
             Assert.That(controller.IsAutoActivationRunning, Is.True);
@@ -621,15 +617,9 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             int pendingPower = controller.Budget.PendingRecovery;
 
             Assert.That(turret.IsManualOperationBlocked, Is.True);
-            Assert.That(turret.CanModifyUpgrades, Is.False);
-            Assert.That(turret.ApplyUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.AutoActivationInProgress));
-            Assert.That(turret.DowngradeUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.AutoActivationInProgress));
-            Assert.That(turret.RequestLevelUpgrade(nextPrefab, out var rejectedUp),
-                Is.EqualTo(FieldTurretLevelUpgradeResult.AutoActivationInProgress));
-            Assert.That(turret.RequestLevelDowngrade(previousPrefab, out var rejectedDown),
-                Is.EqualTo(FieldTurretLevelUpgradeResult.AutoActivationInProgress));
-            Assert.That(rejectedUp, Is.Null);
-            Assert.That(rejectedDown, Is.Null);
+            Assert.That(turret.CanModifyUpgrades, Is.True);
+            Assert.That(turret.ApplyUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.Applied));
+            Assert.That(turret.DowngradeUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.Downgraded));
             Assert.That(turret.SetLocked(true), Is.False);
             Assert.That(locked.SetLocked(false), Is.False);
             Assert.That(destroyed.Restore(), Is.False);
@@ -849,19 +839,25 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         }
 
         [Test]
-        public void CoreRegionStatic_UsesCapturedGridAndRejectsIndependentLegacyUnlock()
+        public void CoreRegionStatic_UsesRegionUnlockAndRejectsIndependentLegacyUnlock()
         {
             var controller = Track(new GameObject("Static Region Controller")).AddComponent<FieldTurretController>();
             var turret = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
                 FieldTurretInitializationData.CreateDefault(_definition), controller,
                 Vector3.zero, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
+            var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 16, 16, 16, 16);
+            var regions = new int[geometry.TotalCellCount];
+            regions[136] = 1;
             using var runtime = new TeamHJD.Game.Application.RegionRuntime(new MatchId("static"),
-                new RegionGridDefinition(new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 16, 16, 16, 16)));
+                new RegionGridDefinition(geometry, regions));
             controller.SetRegionAccessPolicy(new TeamHJD.Game.Application.RegionAccessPolicy(runtime));
             try
             {
                 Assert.That(turret.IsLocked, Is.True);
                 runtime.TryApply(runtime.Snapshot, new[] { 136 }, RegionCaptureUpdateMode.Replace);
+                Assert.That(turret.IsLocked, Is.True, "점유와 사용 해금은 독립적입니다.");
+                Assert.That(runtime.TryUnlockThrough(runtime.Snapshot, 1),
+                    Is.EqualTo(TeamHJD.Game.Application.RegionUpdateStatus.Applied));
                 Assert.That(turret.IsLocked, Is.False);
                 Assert.That(turret.IsActivated, Is.False);
                 Assert.That(controller.UnlockThroughZone(4), Is.False);

@@ -1,4 +1,5 @@
 using TMPro;
+using TeamHJD.Game.Presentation;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,6 +26,11 @@ public sealed class PlayerArmoryView : MonoBehaviour
     private void Awake()
     {
         Hide();
+        if (_panel != null) MissionUiArt.UseSprite(_panel.GetComponent<Image>(), MissionUiArt.Shell, Color.white);
+        MissionUiArt.SkinButton(_close);
+        MissionUiArt.SkinButton(_upgrade, MissionUiArt.KeyFace.Brass);
+        MissionUiArt.SkinButton(_equipFirst);
+        MissionUiArt.SkinButton(_equipSecond);
         _close.onClick.AddListener(() => _station?.Close());
         _upgrade.onClick.AddListener(() => { if (_owner != null) _owner.TryUpgrade(_selected); Refresh(); });
         _equipFirst.onClick.AddListener(() => { if (_owner != null) _owner.TryEquip(0, _selected); Refresh(); });
@@ -56,7 +62,7 @@ public sealed class PlayerArmoryView : MonoBehaviour
         {
             var weapon = Guns[i]; string equipped = weapon == WeaponType.Spanner ? "고정 장착" : state.First == weapon ? "총기 1 장착" : state.Second == weapon ? "총기 2 장착" : "미장착";
             _weaponLabels[i].text = $"<line-height=44>{Name(weapon)}\n{state.Level(weapon)}레벨 / {equipped}";
-            _weapons[i].image.color = weapon == _selected ? new Color(.3f, .3f, .23f) : new Color(.1f, .13f, .12f);
+            MissionUiArt.SkinButton(_weapons[i], weapon == _selected ? MissionUiArt.KeyFace.Selected : MissionUiArt.KeyFace.Steel);
         }
         _selectedIcon.sprite = _weaponIcons[System.Array.IndexOf(Guns, _selected)]; _selectedIcon.preserveAspect = true;
         _equipFirst.interactable = state.First != _selected;

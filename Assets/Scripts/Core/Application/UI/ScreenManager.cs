@@ -3,6 +3,7 @@
 // Scene 전환·게임 pause·승패 판단은 이 객체가 담당하지 않습니다.
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 namespace TeamHJD.Game.Application
@@ -22,6 +23,7 @@ namespace TeamHJD.Game.Application
         private long _sequence;
         public int Count => _screens.Count;
         public ScreenState Top => _screens.Count == 0 ? null : _screens[_screens.Count - 1].State;
+        public bool IsMenuOpen => Find(ScreenKind.Menu) != null;
         public MatchId BoundMatchId { get; private set; }
         public MatchCompletion LastCompletion { get; private set; }
         public ScreenManager(IInputBlocker input) => _input = input ?? throw new ArgumentNullException(nameof(input));
@@ -76,7 +78,20 @@ namespace TeamHJD.Game.Application
             return Find(ScreenKind.MissionRecovery) ?? Open(ScreenKind.MissionRecovery);
         }
         public bool Back() { ThrowIfUnavailable(); return Top != null && Top.CanGoBack && Close(Top.Id); }
-        public bool Close(long id)
+        /// <summary>허브에서 한 번만 판단을 받습니다. 취소, 상위 화면 교체, 수명 종료는 모두 false입니다.</summary>
+        public Task<bool> ConfirmDepartureAsync()
+        {
+            ThrowIfUnavailable();
+            if (Top != null || !BoundMatchId.IsEmpty) return Task.FromResult(false);
+            return Open(ScreenKind.DepartureConfirmation).DepartureDecision;
+        }
+
+        public bool AcceptDeparture(long id) => Top?.Kind == ScreenKind.DepartureConfirmation &&
+            Top.Id == id && Close(id, acceptedDeparture: true);
+
+        public bool Close(long id) => Close(id, acceptedDeparture: false);
+
+        private bool Close(long id, bool acceptedDeparture)
         {
             if (_disposed) return false;
             ThrowIfUnavailable();
@@ -90,6 +105,7 @@ namespace TeamHJD.Game.Application
                 _screens.RemoveAt(index);
                 Attempt(entry.Presenter.Dispose, errors); Attempt(entry.Input.Dispose, errors);
                 if (wasTop && Count > 0) Attempt(() => _screens[Count - 1].Presenter.SetFocused(true), errors);
+                entry.State.CompleteDeparture(acceptedDeparture && errors.Count == 0);
             }
             finally { _mutating = false; }
             if (errors.Count > 0) throw new AggregateException("Screen closed; Presenter cleanup failed.", errors);
@@ -119,6 +135,7 @@ namespace TeamHJD.Game.Application
             catch (Exception error)
             {
                 _screens.Remove(entry);
+                state.CompleteDeparture(false);
                 var errors = new List<Exception> { error };
                 if (entry.Presenter != null) Attempt(entry.Presenter.Dispose, errors);
                 if (entry.Input != null) Attempt(entry.Input.Dispose, errors);

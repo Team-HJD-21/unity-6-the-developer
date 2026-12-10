@@ -40,7 +40,8 @@ Host Session의 MatchCompleted와 NetworkMatchCoordinator.Completed를 같은 �
 
 ## 입력과 표시
 
-- Escape는 개인 메뉴 open/Back이다. 공유 Match 시간과 TimeScale을 바꾸지 않는다. 메뉴가 열려도 적은 움직일 수 있다.
+- Escape는 메뉴를 열거나 맨 위 메뉴·설정을 닫는다. 1인 권위 Match에서는 메뉴가 `MatchTimeService` 정지 lease를 보유하며 `PAUSED`가 표시된다. 그 위로 설정을 열어도 전투와 낮밤 시간이 멈춰 있다. 이어하기나 마지막 Back에서 메뉴가 닫히면 그 정지 lease만 해제된다.
+- 협동 Match에는 로컬 입력 차단만 적용된다. 메뉴의 `협동 임무 진행 중` 안내처럼 다른 참가자와 공유 전장이 계속 움직인다. 1인 여부는 네트워크 사용 여부나 Host 상태 대신 현재 Match 참가자 수로 판단한다. Unity `Time.timeScale` 설정은 유지한다.
 - 화면·전환은 각자 입력 token을 소유한다. 닫기로 사망 상태/다른 화면/로딩 잠금을 false로 덮지 않는다.
 - Loading이 결과/메뉴보다 앞에 남는다. Additive만 취소하며 Single commit 뒤에는 기다림을 표시한다.
 - Unity는 실제 진행 비율, NGO 완료 대기는 이동하는 막대로 표시한다. 임의 백분율을 만들지 않는다.
@@ -49,9 +50,13 @@ Host Session의 MatchCompleted와 NetworkMatchCoordinator.Completed를 같은 �
 
 ## 화면 형식
 
-실제 View는 `Assets/Prefabs/UI/Common`의 Canvas·Panel·Button 프리팹이다. `Core/AppScreenStyle`이 참조를 제공하고 `AppPanelView`, `AppSettingsView`, `AppLoadingView`의 직렬화 필드로 연결한다. 1920×1080 기준 Expand, 얇은 무광 프레임과 Gravity/NEXON을 사용한다. 실행 중 코드가 시각 계층을 다시 조립하지 않는다. 필드와 우주선은 같은 개인 메뉴를 사용하며 공유 월드 시간은 계속 흐른다. 필드에서 우주선으로 이동할 때는 출입구를 사용한다. 공용 메뉴 프리팹의 우주선 귀환 버튼은 [복귀 오류 화면](../02_match/match-recovery-api.md#실제-게임-메뉴에서-재시도-이전-ui-검수)에서만 표시한다.
+실제 View는 `Assets/Prefabs/UI/Common`의 Canvas·Panel·Button 프리팹이다. `Core/AppScreenStyle`이 참조를 제공하고 `AppPanelView`, `AppSettingsView`, `AppLoadingView`의 직렬화 필드로 연결한다. 1920×1080 기준 Expand, 얇은 무광 프레임과 Gravity/NEXON을 사용한다. 실행 중 코드가 시각 계층을 다시 조립하지 않는다. 필드와 우주선은 같은 메뉴를 사용하며, 우주선으로 이동할 때는 출입구를 사용한다. 공용 메뉴 프리팹의 우주선 귀환 버튼은 [복귀 오류 화면](../02_match/match-recovery-api.md#실제-게임-메뉴에서-재시도-이전-ui-검수)에서만 표시한다.
 
 AppRoot가 소유하는 `UiDisplaySettings`를 `IUiDisplaySettingsConsumer`에 주입한다. `SettingsScreenPresenter`는 슬라이더 미리보기·적용 저장·취소 복원을 담당한다. 설정 화면을 닫을 때 자신의 input lease만 해제한다. App 수명이 끝난 객체를 읽어야 하는 표현 계층은 `AppRoot.IsInitialized`로 서비스 유효성을 먼저 확인한다.
+
+`SettingsScreen`은 배율 70–125%, Q/E 위치와 교체 입력 방식을 화면에 바로 반영한다. 오른쪽 미리보기는 Stage_1 지형 텍스처와 제작된 HUD 요소를 사용하고, 화면 표시 옵션을 바꾸면 같은 레이아웃으로 갱신한다. 적용에는 기존 로컬 설정 저장소를 쓰고, 취소하면 열린 시점 값으로 복원한다.
+
+솔로 Pause에서는 Host의 Match·Field 시계를 멈춘다. 협동에서 개인 메뉴를 열어도 서버 시계는 계속 흐른다. `ScreenManager.IsMenuOpen`은 설정이 위에 열린 상태를 포함하며, `GameAudioManager`가 이 상태를 읽어 현재 재생 곡을 감쇠한다. 전장 첫 진입에서는 `CombatHudIntro`의 검은 화면이 걷히는 동안에만 입력을 잠근다. 안내와 HUD 스캔의 나머지 구간은 기존 조작·보스 전환 계약을 사용한다.
 
 `AppRoot`는 실제 GameFlow의 Mission/Faulted 여부(독립 Feature 경로는 진행 중 Match 여부)를 메뉴의 복귀 표시 조건으로 전달한다. 복귀가 없는 메뉴는 해당 행·높이·키보드 순환을 함께 줄인다. Presenter는 이전 화면 선택을 생성 시 보관하고, 가려졌다 돌아올 때에는 메뉴 안의 마지막 선택을 복원한다. 설정을 한 번 열었다는 이유로 원래 메인 버튼 선택을 잃지 않는다.
 

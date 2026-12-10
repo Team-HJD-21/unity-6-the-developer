@@ -31,7 +31,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     };
 
     private const string BombEquipInstruction =
-        "화면 아래 가운데에 마우스를 올리고, 시한폭탄을 왼쪽 Q나 오른쪽 E로 드래그하세요.";
+        "Q 또는 E 칸에 커서를 두고, 시한폭탄이 보이면 클릭하세요. 클릭 후 탐색 설정이면 먼저 칸을 클릭하세요.";
 
     // 가운데를 비워 폭탄 한 발의 범위에 슬라임 세 마리를 넣습니다.
     private static readonly Vector2[] BombTargetOffsets = { new(-2.6f, 0f), new(1.8f, 2.1f), new(1.8f, -2.1f) };
@@ -330,7 +330,10 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         if (_guide.enabled && _step == Step.HudOverview && _stageHud.Tactical.IsHudEntryComplete)
             UpdateHudFocus();
         else if (_guide.enabled && _step == Step.Bomb && BombSlot == null && _bombPicker != null && !_bombPicker.IsOpen)
-            _hudFocus.PointAt(_bombPicker.CompactRect, _bombPicker.CompactRect, Vector2.down);
+        {
+            var slot = _bombPicker.Hud.SlotRect(0);
+            _hudFocus.PointAt(slot, slot, Vector2.down);
+        }
         else
             _hudFocus.Clear();
         if (_guide.enabled && _goal != null)

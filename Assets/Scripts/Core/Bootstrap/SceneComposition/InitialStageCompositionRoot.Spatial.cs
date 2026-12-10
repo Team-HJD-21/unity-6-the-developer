@@ -38,17 +38,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void RefreshDynamicInput()
         {
-            var players = new List<PlayerSpatialInput>(_playerActors.Actors.Count);
-            foreach (KeyValuePair<PlayerId, GameObject> actor in _playerActors.Actors)
-            {
-                if (actor.Value == null || actor.Value.scene != gameObject.scene) continue;
-                var participant = actor.Value.GetComponents<MonoBehaviour>().OfType<IPlayerInteractionActor>().FirstOrDefault();
-                if (participant == null || !participant.TryCaptureInteraction(out var status) || !status.IsAlive) continue;
-                Vector3 position = actor.Value.transform.position;
-                players.Add(new PlayerSpatialInput(
-                    new TeamHJD.Game.Domain.EntityId(actor.Key.Value),
-                    new BattlefieldPoint(position.x, position.y)));
-            }
+            var players = _fieldScope.CaptureLivingFieldPlayers(gameObject.scene);
 
             var enemies = new List<EnemySpatialInput>();
             foreach (IBattlefieldEnemyPositionSource source in _enemyPositionSources)

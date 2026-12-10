@@ -22,15 +22,29 @@ public sealed partial class TacticalCommandController
         => TacticalPresentationRules.State(row, AvailablePower, Pending(row));
     private bool TerritoryLocked(TeamHJD.Game.Contracts.TurretPresentationSnapshot row)
         => IsOpen && row != null && Regions != null && !(Regions.TryIsCapturedAt(row.Position,out bool captured) && captured);
+    internal TacticalPresentationRules.TurretState MapStateOf(TeamHJD.Game.Contracts.TurretPresentationSnapshot row)
+        => !row.IsDestroyed && !row.IsActivated && TerritoryLocked(row) ? TacticalPresentationRules.TurretState.Locked : StateOf(row);
+
+    internal Color MapStateColor(TacticalPresentationRules.TurretState state) => state switch
+    {
+        TacticalPresentationRules.TurretState.Active => new Color32(190, 228, 124, 255),
+        TacticalPresentationRules.TurretState.Off => new Color32(164, 207, 232, 255),
+        TacticalPresentationRules.TurretState.Locked => new Color32(243, 194, 107, 255),
+        TacticalPresentationRules.TurretState.Destroyed => new Color32(247, 122, 106, 255),
+        _ => StateColor(state)
+    };
     public TacticalPresentationRules.CellState StateOfCell(int index)
     {
-        _captureProgress.TryGetValue(Regions.Definition.RegionIds[index], out var progress);
-        return TacticalPresentationRules.Cell(Regions, index, progress);
+        var regions = DisplayedRegions;
+        StaticRegionCaptureSnapshot progress = null;
+        if (regions != null && regions.GridId == Regions?.GridId)
+            _captureProgress.TryGetValue(regions.Definition.RegionIds[index], out progress);
+        return TacticalPresentationRules.Cell(regions, index, progress);
     }
     public Color StateColor(TacticalPresentationRules.TurretState state) => state switch
     {
-        TacticalPresentationRules.TurretState.Active => Style.Active,
-        TacticalPresentationRules.TurretState.Off => Style.Inactive,
+        TacticalPresentationRules.TurretState.Active => Color.Lerp(Style.Active, Style.Common.Accent, .32f),
+        TacticalPresentationRules.TurretState.Off => Color.Lerp(Style.Inactive, new Color(.37f, .45f, .48f), .55f),
         TacticalPresentationRules.TurretState.Destroyed => Style.Common.Health,
         TacticalPresentationRules.TurretState.Cooling => Style.Common.Power,
         TacticalPresentationRules.TurretState.NoPower => Style.Common.Power,
@@ -39,10 +53,11 @@ public sealed partial class TacticalCommandController
     };
     private void InitializeMapSettings()
     {
-        ShowAllRanges = PlayerPrefs.GetInt(RangesKey,1) != 0;
+        ShowAllRanges = PlayerPrefs.GetInt(RangesKey,0) != 0;
         ShowScenery = PlayerPrefs.GetInt(SceneryKey,1) != 0;
         View.MapSettings.onClick.AddListener(() => {
             View.SettingsDrawer.gameObject.SetActive(!View.SettingsDrawer.gameObject.activeSelf);
+            RefreshMapSettings();
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
         });
         View.Ranges.onClick.AddListener(() => SetMapVisibility(!ShowAllRanges,ShowScenery));
@@ -59,12 +74,15 @@ public sealed partial class TacticalCommandController
     }
     private void RefreshMapSettings()
     {
-        View.RangeLabel.text="사거리";
+        View.RangeLabel.text = ShowAllRanges ? "사거리   전체" : "사거리   선택만";
         View.RangeState.Set(ShowAllRanges?TacticalSymbolGraphic.Symbol.RangeAll:TacticalSymbolGraphic.Symbol.RangeSelected,ShowAllRanges?Style.Common.Accent:Style.Common.Text);
-        View.SceneryLabel.text="지형지물";
+        string scenery = UsesSharedFieldSight ? "지형 상세" : "지형지물";
+        View.SceneryLabel.text = scenery + (ShowScenery ? "   표시" : "   숨김");
         View.SceneryState.Set(ShowScenery?TacticalSymbolGraphic.Symbol.TerrainVisible:TacticalSymbolGraphic.Symbol.TerrainHidden,ShowScenery?Style.Common.Accent:Style.Common.Text);
         View.RangeLabel.color=ShowAllRanges?Style.Common.Accent:Style.Common.Text;
         View.SceneryLabel.color=ShowScenery?Style.Common.Accent:Style.Common.Text;
+        View.MapSettings.GetComponent<TeamHJD.Game.Presentation.UiButtonFeedback>().Text =
+            View.SettingsDrawer.gameObject.activeSelf ? Style.Common.Accent : Style.Common.Text;
         View.ClearGoal.gameObject.SetActive(_hasGoal);
     }
     private void ApplySceneryVisibility()
@@ -121,6 +139,7 @@ public sealed partial class TacticalCommandController
         }
     }
     private int _fieldCaptureRegion=-1;
+    private int _lastExitedCaptureRegion = -1;
     private float _fieldExitAt=-100,_fieldStatusChanged=-100;
     private TacticalPresentationRules.FieldState _fieldStatus;
     private void RefreshFieldStatus(bool field)
@@ -134,15 +153,28 @@ public sealed partial class TacticalCommandController
         var state=TacticalPresentationRules.FieldState.Hidden;
         StaticRegionCaptureSnapshot statusProgress=null;
         if(_fieldCaptureRegion>=0 && (!_captureProgress.TryGetValue(_fieldCaptureRegion,out var previous) || previous.IsSecured || previous.HoldSeconds<=0 && previous.Reason!=StaticRegionCaptureReason.Holding))_fieldCaptureRegion=-1;
-        if(field && !IsOpen && !IsTransitioning && Regions!=null && !(_app!=null && _app.IsInitialized && _app.LocalInput.IsBlocked))
+        var displayRegions = DisplayedRegions;
+        if(field && !IsOpen && !IsTransitioning && displayRegions!=null && !(_app!=null && _app.IsInitialized && _app.LocalInput.IsBlocked))
         {
             var position=new BattlefieldPoint(PlayerPosition.x,PlayerPosition.y);
-            int region=-1;if(Regions.Definition.TryGetCellIndex(position,out int index))region=Regions.Definition.RegionIds[index];
-            _captureProgress.TryGetValue(region,out var progress);
+            int region=-1;if(displayRegions.Definition.TryGetCellIndex(position,out int index))region=displayRegions.Definition.RegionIds[index];
+            bool usesLiveProgress = displayRegions.GridId == Regions?.GridId;
+            StaticRegionCaptureSnapshot progress = null;
+            if (usesLiveProgress) _captureProgress.TryGetValue(region,out progress);
             statusProgress=progress;
-            if(_fieldCaptureRegion>=0 && region!=_fieldCaptureRegion){_fieldExitAt=Time.unscaledTime;_fieldCaptureRegion=-1;}
+            if (_fieldCaptureRegion >= 0 && region != _fieldCaptureRegion)
+            {
+                _lastExitedCaptureRegion = _fieldCaptureRegion;
+                _fieldExitAt = Time.unscaledTime;
+                _fieldCaptureRegion = -1;
+            }
             if(progress!=null && !progress.IsSecured && progress.Reason==StaticRegionCaptureReason.Holding)_fieldCaptureRegion=region;
-            state=TacticalPresentationRules.Field(Regions,position,progress,Time.unscaledTime-_fieldExitAt<2.4f);
+            bool recentlyLeft = usesLiveProgress && region != _lastExitedCaptureRegion &&
+                Time.unscaledTime - _fieldExitAt < 2.4f &&
+                _captureProgress.TryGetValue(_lastExitedCaptureRegion, out var exited) &&
+                exited.Reason == StaticRegionCaptureReason.NoParticipant && exited.HoldSeconds > 0;
+            if (recentlyLeft) statusProgress = _captureProgress[_lastExitedCaptureRegion];
+            state=TacticalPresentationRules.Field(displayRegions,position,progress,recentlyLeft);
         }
         if(state!=_fieldStatus)
         {
@@ -161,13 +193,16 @@ public sealed partial class TacticalCommandController
             if(View.FieldStatusLabel.text!=caption)
             {
                 View.FieldStatusLabel.text=caption;
-                View.FieldStatusIcon.rectTransform.anchoredPosition=new Vector2(-View.FieldStatusLabel.preferredWidth*.5f-22,0);
+                _fieldMaps?.LayoutRegionStatus();
             }
         }
-        float target=state==TacticalPresentationRules.FieldState.Hidden?0:1;
+        float sinceChange = Time.unscaledTime - _fieldStatusChanged;
+        // 지형 진입은 잠깐 알리고, 확보가 진행되거나 막힌 동안에는 현재 판단을 계속 보여줍니다.
+        bool traversal = state == TacticalPresentationRules.FieldState.Outside || state == TacticalPresentationRules.FieldState.Locked;
+        float target = state == TacticalPresentationRules.FieldState.Hidden || traversal && sinceChange > 2.2f ? 0 : 1;
         View.FieldStatusGroup.alpha=Mathf.MoveTowards(View.FieldStatusGroup.alpha,target,Time.unscaledDeltaTime/.14f);
-        float pulse=Mathf.Sin(Mathf.Clamp01((Time.unscaledTime-_fieldStatusChanged)/.5f)*Mathf.PI);
-        View.FieldStatusContent.localScale=Vector3.one*(1+pulse*.10f);
+        float pulse=Mathf.Sin(Mathf.Clamp01(sinceChange/.5f)*Mathf.PI);
+        View.FieldStatusContent.localScale=Vector3.one*(1+pulse*.045f);
         View.FieldStatusGroup.gameObject.SetActive(target>0 || View.FieldStatusGroup.alpha>.001f);
     }
     public void SetGoal(Vector2 position)

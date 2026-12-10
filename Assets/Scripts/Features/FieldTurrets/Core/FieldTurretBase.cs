@@ -333,7 +333,7 @@ namespace TeamHJD.Game.FieldTurrets
         public bool IsManualActivationBlocked => IsManualOperationBlocked;
 
         public bool CanModifyUpgrades => HasStateAuthority && IsInitialized && isActiveAndEnabled &&
-            !IsManualOperationBlocked && !IsLocked && !IsDestroyed && !IsActivated && !IsCoolingDown;
+            !IsLocked && !IsDestroyed;
 
         public bool CanRepair => IsInitialized && isActiveAndEnabled &&
             !IsManualOperationBlocked && !IsLocked && !IsDestroyed && CurrentHealth > 0 && CurrentHealth < MaxHealth;
@@ -738,16 +738,10 @@ namespace TeamHJD.Game.FieldTurrets
         private FieldTurretUpgradeResult ChangeUpgradeLevel(FieldTurretUpgradeDefinition upgrade, int direction)
         {
             if (!HasStateAuthority) return FieldTurretUpgradeResult.NotAuthoritative;
-            if (RejectManualOperation())
-                return FieldTurretUpgradeResult.AutoActivationInProgress;
             if (IsLocked)
                 return FieldTurretUpgradeResult.Locked;
             if (IsDestroyed)
                 return FieldTurretUpgradeResult.Destroyed;
-            if (IsActivated)
-                return FieldTurretUpgradeResult.RequiresDeactivation;
-            if (IsCoolingDown)
-                return FieldTurretUpgradeResult.CoolingDown;
 
             if (_definition == null || upgrade == null)
             {
@@ -779,12 +773,9 @@ namespace TeamHJD.Game.FieldTurrets
                 return FieldTurretUpgradeResult.NotInitialized;
             }
 
-            // Only an inactive, cooled turret can reach this point. The new cost
-            // takes effect when activation next reserves power.
             int upgradedPower = FieldTurretRuntimeState.CalculateScaledStat(
                 _definition.Power, upgrade.PowerModifierRatio * targetLevel);
-            PowerCostChangeResult powerResult =
-                _activationController.TrySetPowerCost(upgradedPower);
+            PowerCostChangeResult powerResult = SetUpgradePowerCost(upgradedPower);
 
             switch (powerResult)
             {
@@ -827,16 +818,10 @@ namespace TeamHJD.Game.FieldTurrets
         {
             changedTurret = null;
             if (!HasStateAuthority) return FieldTurretLevelUpgradeResult.NotAuthoritative;
-            if (RejectManualOperation())
-                return FieldTurretLevelUpgradeResult.AutoActivationInProgress;
             if (IsLocked)
                 return FieldTurretLevelUpgradeResult.Locked;
             if (IsDestroyed)
                 return FieldTurretLevelUpgradeResult.Destroyed;
-            if (IsActivated)
-                return FieldTurretLevelUpgradeResult.RequiresDeactivation;
-            if (IsCoolingDown)
-                return FieldTurretLevelUpgradeResult.CoolingDown;
             if (_activationController == null || !isActiveAndEnabled)
                 return FieldTurretLevelUpgradeResult.NotInitialized;
             if (targetLevelPrefab == null || targetLevelPrefab.Definition == null ||
@@ -864,7 +849,7 @@ namespace TeamHJD.Game.FieldTurrets
                     : FieldTurretLevelUpgradeResult.InvalidPreviousLevel;
             }
 
-            PowerCostChangeResult powerResult = _activationController.TrySetPowerCost(targetPower);
+            PowerCostChangeResult powerResult = SetUpgradePowerCost(targetPower);
             if (powerResult != PowerCostChangeResult.Changed)
             {
                 Destroy(replacementObject);
@@ -878,7 +863,11 @@ namespace TeamHJD.Game.FieldTurrets
                 replacement._runtimeState, MaxHealth, replacement.MaxHealth);
             replacement._configuredPowerSource = _configuredPowerSource;
             replacement._turretController = _turretController;
+            replacement._coolingEndsAt = _coolingEndsAt;
+            replacement._coolingDuration = _coolingDuration;
+            replacement._coolingInitialHeatRatio = _coolingInitialHeatRatio;
             Transform originalParent = transform.parent;
+            bool transferReservation = IsActivated;
             _activationController.DetachReservationForLevelUpgrade();
             gameObject.SetActive(false);
             replacementObject.transform.SetParent(originalParent, true);
@@ -891,10 +880,17 @@ namespace TeamHJD.Game.FieldTurrets
                 replacementObject.SetActive(false);
                 Destroy(replacementObject);
                 gameObject.SetActive(true);
-                _activationController.TrySetPowerCost(EffectivePower);
+                if (transferReservation) _activationController.AdoptReservationForLevelUpgrade();
+                SetUpgradePowerCost(EffectivePower);
                 return FieldTurretLevelUpgradeResult.ReplacementInitializationFailed;
             }
 
+            if (transferReservation)
+            {
+                replacement._activationController.AdoptReservationForLevelUpgrade();
+                replacement.SetTemporarilySuspended(replacement.IsCoolingDown);
+                replacement.OnActivationChanged(true);
+            }
             replacement.ShowRange = showRange;
             replacement.RefreshRangeVisual();
             changedTurret = replacement;
@@ -906,6 +902,15 @@ namespace TeamHJD.Game.FieldTurrets
             return levelDelta > 0
                 ? FieldTurretLevelUpgradeResult.Upgraded
                 : FieldTurretLevelUpgradeResult.Downgraded;
+        }
+
+        // 예약을 늘릴 수 없으면 기존 전력을 반환하고 강화된 터렛은 OFF로 둡니다.
+        private PowerCostChangeResult SetUpgradePowerCost(int cost)
+        {
+            var result = _activationController.TrySetPowerCost(cost);
+            if (result != PowerCostChangeResult.InsufficientPower) return result;
+            RequestSystemActivation(false);
+            return _activationController.TrySetPowerCost(cost);
         }
 
         public bool ApplyDamage(int damage)

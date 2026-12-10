@@ -230,19 +230,13 @@ public sealed class PlayerSkillTreeRuntimeTests
         _skillsHud=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/PlayerSkillHUD.prefab"));SceneManager.MoveGameObjectToScene(_skillsHud,_scene);
         _skillsHud.GetComponent<PlayerSkillHudSceneBinding>().enabled=false;
         var hud=_skillsHud.GetComponent<PlayerSkillHud>();Assert.That(_controller.BindHud(hud),Is.True);
-        var wedge=hud.CombatPicker.Wedges.Single(w=>w.Index==3);
-        Assert.That(wedge.Skill,Is.EqualTo(PlayerSkillId.DualWield));
-        Assert.That(wedge.Name.text,Is.EqualTo(PlayerSkillDescriptions.Name(PlayerSkillId.DualWield)));
-        Assert.That(wedge.Name.font.HasCharacters(wedge.Name.text),Is.True);
         Assert.That(_controller.Loadout.Q,Is.EqualTo(PlayerSkillId.None));Assert.That(_controller.Loadout.E,Is.EqualTo(PlayerSkillId.None));
         var statusCanvas=_hud.GetComponent<Canvas>();int order=statusCanvas.sortingOrder;
         statusCanvas.sortingOrder=30000;
         Canvas.ForceUpdateCanvases();ScreenCapture.CaptureScreenshot("Docs/Local/PlayerArmory/skill-tree.png");yield return null;yield return null;
         statusCanvas.sortingOrder=order;
-        tree.Close();status.Close();hub.Dispose();hud.CombatPicker.Open();yield return null;
-        var destination=new Vector2(Screen.width*.25f,Screen.height*.55f);
-        Assert.That(hud.CombatPicker.BeginDrag(PlayerSkillId.DualWield,Vector2.zero),Is.True);
-        Assert.That(hud.CombatPicker.Release(destination),Is.True);
+        tree.Close();status.Close();hub.Dispose();yield return null;
+        Assert.That(_controller.TryEquip(0, PlayerSkillId.DualWield), Is.True);
         Assert.That(_controller.Loadout.Q,Is.EqualTo(PlayerSkillId.DualWield));
     }
 
