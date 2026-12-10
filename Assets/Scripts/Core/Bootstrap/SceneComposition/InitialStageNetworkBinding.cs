@@ -26,6 +26,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private NetworkFieldPlayerScope _fieldPlayers;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
+        public MatchTeamPings TeamPings { get; private set; }
 
         /// <summary>Player/UI의 서버 spawn·교체 경로가 현재 Match의 실제 Host 측 actor를 등록합니다.</summary>
         /// <returns>호출자가 교체·despawn·Match 해제 시 Dispose할 등록 lease입니다. GameObject의 수명을 소유하지 않습니다.</returns>
@@ -387,6 +388,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_environments.Source != null)
                     OnEnvironmentSource(_environments.Source);
                 _timeReplication = new MatchTimeSceneReplication(_manager, descriptor, _scene, _anchor);
+                if (descriptor.Participants.Count > 1)
+                    TeamPings = new MatchTeamPings(_manager, descriptor);
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }
@@ -427,10 +430,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private void ReleaseAnchor()
         {
             var time = _timeReplication;
+            var pings = TeamPings;
             _timeReplication = null;
+            TeamPings = null;
             try
             {
-                time?.Dispose();
+                try { pings?.Dispose(); }
+                finally { time?.Dispose(); }
             }
             finally
             {
@@ -507,6 +513,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _timeReplication?.Pump();
                 _fieldPlayers?.Pump();
                 _turretCommands?.Pump();
+                TeamPings?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
             if (!_entryPending || _disposed || _app == null)

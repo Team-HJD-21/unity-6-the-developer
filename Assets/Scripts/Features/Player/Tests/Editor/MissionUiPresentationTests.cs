@@ -36,6 +36,31 @@ public sealed class MissionUiPresentationTests
     }
 
     [Test]
+    public void DepartureCompletesOnlyTopRequestAndReleasesInputBeforeLaunch()
+    {
+        using var input = new InputLockService();
+        using var screens = new ScreenManager(input);
+        screens.SetPresenterFactory(_ => new Empty());
+        var decision = screens.ConfirmDepartureAsync();
+        var shown = screens.Top;
+        Assert.That(shown.Kind, Is.EqualTo(ScreenKind.DepartureConfirmation));
+        Assert.That(screens.ConfirmDepartureAsync().Result, Is.False);
+        Assert.That(screens.AcceptDeparture(shown.Id + 1), Is.False);
+        Assert.That(screens.Back(), Is.True);
+        Assert.That(decision.Result || input.IsBlocked, Is.False);
+
+        decision = screens.ConfirmDepartureAsync();
+        Assert.That(screens.AcceptDeparture(screens.Top.Id), Is.True);
+        Assert.That(decision.Result, Is.True);
+        Assert.That(input.IsBlocked, Is.False);
+
+        decision = screens.ConfirmDepartureAsync();
+        screens.BindMatch(new MatchId("mission"));
+        Assert.That(decision.Result || input.IsBlocked, Is.False);
+        Assert.That(screens.ConfirmDepartureAsync().Result, Is.False);
+    }
+
+    [Test]
     public void AuthoredMissionScreensFitTheirTextAndKeepExistingUiAssets()
     {
         var style = Resources.Load<AppScreenStyle>("Core/AppScreenStyle");

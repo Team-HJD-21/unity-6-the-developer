@@ -5,7 +5,33 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class TacticalSymbolGraphic : MaskableGraphic
 {
-    public enum Symbol { Map, Settings, Captured, Available, Capturing, Unoccupied, Frontline, Previous, Close, ClearGoal, RangeAll, RangeSelected, TerrainVisible, TerrainHidden, Active, Off, Locked, Cooling, NoPower, Destroyed, Busy, Threat, Impact, OutsideTerritory, RegionExit }
+    public enum Symbol { Map, Settings, Captured, Available, Capturing, Unoccupied, Frontline, Previous, Close, ClearGoal, RangeAll, RangeSelected, TerrainVisible, TerrainHidden, Active, Off, Locked, Cooling, NoPower, Destroyed, Busy, Threat, Impact, OutsideTerritory, RegionExit, Critical }
+    private static readonly Vector4[] ImpactStrokes =
+    {
+        new(-8,2,-3,2), new(-3,2,0,-7), new(0,-7,3,8), new(3,8,5,2), new(5,2,9,2)
+    };
+    private static readonly Vector4[] CriticalStrokes =
+    {
+        new(-7,-7,-9,-1), new(-9,-1,-5,6), new(-5,6,-3,2), new(-3,2,2,10),
+        new(2,10,3,2), new(3,2,7,5), new(7,5,9,-2), new(9,-2,6,-7), new(6,-7,-7,-7)
+    };
+    private static readonly Vector4[] DestroyedStrokes = { new(-7,-7,7,7), new(-7,7,7,-7) };
+    private static readonly Vector4[] RegionExitStrokes =
+    {
+        new(-9,8,-4,8), new(1,8,5,8), new(-9,-8,-4,-8), new(1,-8,5,-8),
+        new(-9,8,-9,3), new(-9,-3,-9,-8), new(5,8,5,4), new(5,-4,5,-8),
+        new(-2,0,11,0), new(7,4,11,0), new(7,-4,11,0)
+    };
+
+    // 같은 시설 상태는 가장자리와 두 지도에서 같은 선으로 표현합니다.
+    internal static System.ReadOnlySpan<Vector4> WarningStrokes(Symbol shape) => shape switch
+    {
+        Symbol.Critical => CriticalStrokes,
+        Symbol.Destroyed => DestroyedStrokes,
+        Symbol.RegionExit => RegionExitStrokes,
+        _ => ImpactStrokes
+    };
+
     public Symbol Shape;
     public void Set(Symbol shape,Color tone){Shape=shape;color=tone;SetVerticesDirty();}
     public static Symbol ForState(TacticalPresentationRules.TurretState state)=>state switch
@@ -34,9 +60,12 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
                 Line(-8,8,-3,8);Line(3,8,8,8);Line(-8,-8,-3,-8);Line(3,-8,8,-8);
                 Line(-8,8,-8,3);Line(-8,-3,-8,-8);Line(8,8,8,3);Line(8,-3,8,-8);break;
             case Symbol.RegionExit:
-                Line(-9,8,-4,8);Line(1,8,5,8);Line(-9,-8,-4,-8);Line(1,-8,5,-8);
-                Line(-9,8,-9,3);Line(-9,-3,-9,-8);Line(5,8,5,4);Line(5,-4,5,-8);
-                Line(-2,0,11,0,2);Line(7,4,11,0,2);Line(7,-4,11,0,2);break;
+            case Symbol.Destroyed:
+            case Symbol.Impact:
+            case Symbol.Critical:
+                foreach (var stroke in WarningStrokes(Shape))
+                    Line(stroke.x, stroke.y, stroke.z, stroke.w, 2);
+                break;
             case Symbol.Capturing: Circle(8,25,325);Line(0,-3,0,3,2);break;
             case Symbol.Previous:
                 Line(7,6,-6,6);Line(-6,6,-6,-6);Line(-6,-6,7,-6);Line(-6,6,-1,11);Line(-6,6,-11,1);break;
@@ -53,10 +82,8 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
             case Symbol.Locked: Box(-6,-8,6,1);Line(-4,1,-4,6);Line(-4,6,4,6);Line(4,6,4,1);Line(0,-2,0,-5);break;
             case Symbol.Cooling: Circle(8);Line(0,0,0,5);Line(0,0,4,-2);break;
             case Symbol.NoPower: Line(2,9,-4,0,2);Line(-4,0,4,0,2);Line(4,0,-2,-9,2);break;
-            case Symbol.Destroyed: Line(-7,-7,7,7,2);Line(-7,7,7,-7,2);break;
             case Symbol.Busy: Line(-3,-6,-3,6,3);Line(3,-6,3,6,3);break;
             case Symbol.Threat: Circle(7);Line(-10,0,-4,0);Line(4,0,10,0);Line(0,-10,0,-4);Line(0,4,0,10);break;
-            case Symbol.Impact: Line(-8,2,-3,2,2);Line(-3,2,0,-7,2);Line(0,-7,3,8,2);Line(3,8,5,2,2);Line(5,2,9,2,2);break;
             case Symbol.Map:
                 Line(-10,-7,-10,8);Line(-10,8,-3,5);Line(-3,5,4,8);Line(4,8,10,5);Line(10,5,10,-9);
                 Line(10,-9,4,-6);Line(4,-6,-3,-9);Line(-3,-9,-10,-7);Line(-3,-9,-3,5);Line(4,-6,4,8);

@@ -20,6 +20,7 @@ public sealed partial class PlayerControlState : MonoBehaviour, IPlayerMatchBind
     private IInputBlocker _inputLocks;
     private PlayerMatchPresence _presence;
     private int _tacticalViews;
+    private System.Func<bool> _canPlanDuringFieldPause;
     private int _tacticalExitFrame = -1;
     public bool IsInTacticalView => _tacticalViews > 0;
     private bool TacticalInputBlocked => IsInTacticalView || _tacticalExitFrame == Time.frameCount;
@@ -44,9 +45,11 @@ public sealed partial class PlayerControlState : MonoBehaviour, IPlayerMatchBind
     public bool CanAct => !_remoteFieldAuthority && !TacticalInputBlocked && CanIssueTurretCommands;
     /// <summary>전술 카메라의 이동/공격 제한만 제외합니다. 메뉴·사망·전환·필드 시간 잠금은 그대로 검사합니다.</summary>
     public bool CanIssueTurretCommands => !_hubOnly && !IsBlocked && (!_wasBound || IsRunning || (_allowActionsDuringPreparation && IsPreparing)) &&
-        (Presence == null || Presence.CanSimulateField);
-    public System.IDisposable EnterTacticalView()
+        (Presence == null || Presence.CanSimulateField || (IsInTacticalView && Presence.Location == MatchPlayerLocation.Field &&
+            !Presence.GameplayCancellation.IsCancellationRequested && _canPlanDuringFieldPause?.Invoke() == true));
+    public System.IDisposable EnterTacticalView(System.Func<bool> canPlanDuringFieldPause = null)
     {
+        if (_tacticalViews == 0) _canPlanDuringFieldPause = canPlanDuringFieldPause;
         _tacticalViews++;
         return new TacticalLease(this);
     }
@@ -59,6 +62,7 @@ public sealed partial class PlayerControlState : MonoBehaviour, IPlayerMatchBind
             var owner = _owner; _owner = null;
             if (owner == null) return;
             owner._tacticalViews = Mathf.Max(0, owner._tacticalViews - 1);
+            if (owner._tacticalViews == 0) owner._canPlanDuringFieldPause = null;
             owner._tacticalExitFrame = Time.frameCount;
         }
     }

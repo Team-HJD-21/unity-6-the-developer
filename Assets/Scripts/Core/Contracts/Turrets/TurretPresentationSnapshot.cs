@@ -27,7 +27,7 @@ namespace TeamHJD.Game.Contracts
         public bool IsLocked => Has(TurretPresentationFlags.Locked);
         public bool IsManualOperationBlocked => Has(TurretPresentationFlags.ManualOperationBlocked);
         public bool IsCoolingDown => CoolingRemaining > 0;
-        public bool CanModifyUpgrades => IsInitialized && !IsActivated && !IsDestroyed && !IsLocked && !IsManualOperationBlocked && !IsCoolingDown;
+        public bool CanModifyUpgrades => IsInitialized && !IsDestroyed && !IsLocked;
         public TurretPresentationSnapshot(EntityId entityId, DefinitionId definitionId, string displayName,
             BattlefieldPoint position, int level, int currentHealth, int maxHealth, int damage, int power,
             double range, double coolingRemaining, DefinitionId selectedUpgradeId, int upgradeLevel, TurretPresentationFlags flags)

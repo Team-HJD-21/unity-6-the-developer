@@ -47,6 +47,7 @@ public static class GameAudioSetup
             Cue(GameSound.Explosion, turret, "MissileExplosion", .4f),
             Cue(GameSound.TurretOn, turret, "TurretOn", .35f),
             Cue(GameSound.TurretOff, turret, "TurretOff", .35f),
+            Cue(GameSound.SkillEquipUi, ui, "SkillEquipSwitch", .37f),
             wolfAttack,
             Cue(GameSound.WolfComing, ui, "WolfComing", .5f, maximumInstances: 1)
         };

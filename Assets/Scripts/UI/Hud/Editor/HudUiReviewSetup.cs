@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using TeamHJD.Game.Presentation;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -21,7 +22,12 @@ public static class HudUiReviewSetup
     private static void Patch(string path, Action<GameObject> apply)
     {
         var root = PrefabUtility.LoadPrefabContents(path);
-        try { apply(root); PrefabUtility.SaveAsPrefabAsset(root, path); }
+        try
+        {
+            apply(root);
+            PrefabUtility.SaveAsPrefabAsset(root, path, out bool saved);
+            if (!saved) throw new InvalidOperationException("Could not save prefab: " + path);
+        }
         finally { PrefabUtility.UnloadPrefabContents(root); }
     }
     public static void ApplySkill(GameObject root, CombatHudStyle style)
@@ -85,13 +91,11 @@ public static class HudUiReviewSetup
         foreach (var group in root.GetComponentsInChildren<CombatVitalsGroup>(true))
         {
             group.StartPinned = true;
-            var pin = (RectTransform)group.Pin.transform;
-            pin.anchorMin = pin.anchorMax = new Vector2(group.RightEdge ? 1 : 0, 1);
-            pin.anchoredPosition = new Vector2(group.RightEdge ? -84 : 75, -50);
             Symbol((RectTransform)group.Pin.transform, CombatHudSymbol.Shape.Lock, style.Text, 1.6f);
         }
         ApplyIntro(root, style, null, root.GetComponent<InitialStagePlayerHUD>());
         HudFeedbackReviewSetup.ApplyVitals(root, style);
+        ApplyFieldVitalsLayout(root);
         var turret = root.GetComponentInChildren<StageTurretControlView>(true);
         if(turret==null)return;
         var serialized = new SerializedObject(turret);
@@ -107,6 +111,59 @@ public static class HudUiReviewSetup
                 Place((RectTransform)turret.transform.Find(branch + action), 40, 40, action == "Minus" ? 293 : 341, branch == "LowPower" ? 24 : -24);
         }
     }
+    private static void ApplyFieldVitalsLayout(GameObject root)
+    {
+        var scale = root.GetComponent<CombatHudScaleBinding>();
+        foreach (var group in root.GetComponentsInChildren<CombatVitalsGroup>(true))
+        {
+            bool cu = group.RightEdge;
+            var layout = (RectTransform)group.transform;
+            Vector2 corner = cu ? Vector2.one : Vector2.zero;
+            Vector2 home = cu ? new Vector2(-58, -286) : new Vector2(48, 137);
+            layout.anchorMin = layout.anchorMax = layout.pivot = corner;
+            layout.anchoredPosition = home;
+            layout.sizeDelta = new Vector2(280, cu ? 66 : 52);
+
+            group.Slide.anchorMin = group.Slide.anchorMax = group.Slide.pivot = Vector2.up;
+            group.Slide.anchoredPosition = Vector2.zero;
+            group.Slide.sizeDelta = layout.sizeDelta;
+            PlaceVitalPart((RectTransform)group.Slide.Find("Owner"), new Vector2(20, -25), new Vector2(39, 39));
+            PlaceVitalPart(group.Details.rectTransform, new Vector2(145, cu ? -75 : 12), new Vector2(198, 29));
+            PlaceVitalPart((RectTransform)group.Pin.transform, new Vector2(34, -43), new Vector2(15, 15));
+            PlaceVitalBar(group.Primary, cu ? -18 : -26);
+            if (cu) PlaceVitalBar(group.Secondary, -44);
+
+            if (scale == null) continue;
+            for (int i = 0; i < scale.Elements.Length; i++)
+                if (scale.Elements[i].Target == layout) scale.Elements[i].BaseOffset = home;
+        }
+    }
+
+    private static void PlaceVitalBar(CombatVitalsBar bar, float y)
+    {
+        var meter = (RectTransform)bar.transform;
+        // 세로 스프라이트와 충전 방향을 함께 회전해 기존 HP·실드·피격 잔상을 재사용합니다.
+        PlaceVitalPart(meter, new Vector2(53, y), new Vector2(20, 212));
+        meter.pivot = new Vector2(.5f, 0);
+        meter.localRotation = Quaternion.Euler(0, 0, -90);
+        foreach (var image in new[] { bar.Fill, bar.DamageTrail, bar.ShieldFill })
+        {
+            if (image == null) continue;
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(10, 202);
+        }
+    }
+
+    private static void PlaceVitalPart(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = Vector2.up;
+        rect.pivot = Vector2.one * .5f;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+
     private static void ApplyIntro(GameObject root, CombatHudStyle style, PlayerSkillHud skill, InitialStagePlayerHUD stage)
     {
         const string path = "Assets/Art/UI/HudV6/HudBootReveal.mat";
@@ -131,33 +188,188 @@ public static class HudUiReviewSetup
     }
     public static void ApplySettingsPreview(GameObject root, CombatHudStyle style)
     {
-        var preview = root.GetComponent<TeamHJD.Game.Presentation.AppSettingsView>().Preview;
-        var weapon = preview.Find("Weapon");
-        ((RectTransform)weapon).sizeDelta = new Vector2(270,70);
-        var oldKey = weapon.Find("Key"); if (oldKey != null) oldKey.gameObject.SetActive(false);
-        var gun=weapon.Find("Original Weapon").GetComponent<RectTransform>();
-        gun.anchoredPosition = new Vector2(-33,0); gun.sizeDelta=new Vector2(170,58);
-        var authoredPlayer=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
-        int capacity=authoredPlayer.GetComponent<PlayerWeaponAmmo>().GetCapacity(WeaponType.DefaultGun);
-        var current=Get<TextMeshProUGUI>(Rect("Ammo Current",weapon,62,32));
-        current.rectTransform.anchoredPosition=new Vector2(91,7);current.font=style.LabelFont;current.text=Mathf.Max(0,capacity-3).ToString();current.fontSize=25;current.color=style.Text;current.alignment=TextAlignmentOptions.Center;current.raycastTarget=false;
-        current.textWrappingMode=TextWrappingModes.NoWrap;current.overflowMode=TextOverflowModes.Overflow;current.enableAutoSizing=false;
-        var reserve=Get<TextMeshProUGUI>(Rect("Ammo Maximum",weapon,62,20));
-        reserve.rectTransform.anchoredPosition=new Vector2(91,-19);reserve.font=style.LabelFont;reserve.text="/ "+capacity;reserve.fontSize=13;reserve.color=new Color(style.Text.r,style.Text.g,style.Text.b,.55f);reserve.alignment=TextAlignmentOptions.Center;reserve.raycastTarget=false;
-        reserve.textWrappingMode=TextWrappingModes.NoWrap;reserve.overflowMode=TextOverflowModes.Overflow;reserve.enableAutoSizing=false;
-        for (int i = 0; i < 4; i++)
+        var view = root.GetComponent<AppSettingsView>();
+        view.HudScale.minValue = UiDisplaySettings.MinimumScale * 100;
+        view.HudScale.maxValue = UiDisplaySettings.MaximumScale * 100;
+        var preview = view.Preview;
+        var skills = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/PlayerSkillHUD.prefab");
+        var vitals = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/InitialStagePlayerHUD.prefab");
+        var mapStyle = AssetDatabase.LoadAssetAtPath<TacticalHudStyle>("Assets/Resources/Core/TacticalHudStyle.asset");
+        if (skills == null || vitals == null || mapStyle == null)
+            throw new InvalidOperationException("Build the field HUD and tactical view before authoring the settings preview.");
+
+        // 미리보기 영역만 교체합니다. 메뉴 버튼, 설정 직렬화와 프리팹 GUID는 그대로 유지합니다.
+        foreach (Transform child in preview.Cast<Transform>().ToArray())
+            UnityEngine.Object.DestroyImmediate(child.gameObject);
+
+        var terrain = Get<RawImage>(Rect("Stage terrain", preview, 1920, 1080));
+        terrain.texture = mapStyle.OverviewTerrain;
+        terrain.uvRect = new Rect(.24f, .32f, .44f, .25f);
+        terrain.color = new Color(.56f, .62f, .60f);
+        terrain.raycastTarget = false;
+        terrain.transform.SetAsFirstSibling();
+
+        var skillHud = skills.GetComponent<PlayerSkillHud>();
+        for (int i = 0; i < 2; i++)
         {
-            var rect = Rect("Weapon Number " + (i + 1), preview, 24, 22);
-            rect.anchoredPosition = ((RectTransform)weapon).anchoredPosition + new Vector2(-154,30 - 20 * i);
-            var label = Get<TextMeshProUGUI>(rect); label.text = (i + 1).ToString(); label.font = style.LabelFont;
-            label.fontSize = i == 1 ? 20 : 13; label.color = i == 1 ? style.Accent : new Color(.46f, .49f, .46f, 1);
-            label.alignment = TextAlignmentOptions.Center; label.raycastTarget = false;
+            var slot = CopyPart(skillHud.SlotRect(i), preview, "Skill " + i);
+            var face = (RectTransform)slot.Find("Skill Card Face");
+            face.GetComponentInChildren<CombatHudArt>(true).Show(i == 0 ? PlayerSkillId.Bomb : PlayerSkillId.LureBeacon);
+            face.Find("V6 Empty").gameObject.SetActive(false);
+            var slotData = new SerializedObject(slot.GetComponent<PlayerSkillSlotView>());
+            if (slotData.FindProperty("_cooldown").objectReferenceValue is Image cooldown) cooldown.enabled = false;
+            face.Find("V6 Count").GetComponent<TMP_Text>().text = i == 0 ? "1" : "2";
+            var available = slot.Find("Available Skill");
+            if (available != null) available.gameObject.SetActive(false);
+            StripControls(slot);
         }
-        var space = preview.Find("Skill 2");
-        var art = Get<Image>(Rect("Dash", space, 64, 40)); art.rectTransform.anchoredPosition = new Vector2(0, 16);
-        art.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/PlayerDashAfterimageIcon.png"); art.preserveAspect = true; art.raycastTarget = false;
-        space.Find("Key").GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -24);
+
+        var weapon = Rect("Weapon", preview, 490, 100);
+        var stack = skills.GetComponentInChildren<CombatWeaponStack>(true);
+        var backing = CopyPart(stack.PanelRect, weapon, "Magazine");
+        backing.anchoredPosition = new Vector2(40, 0);
+        var equipped = stack.Slots.Single(slot => slot.Weapon == WeaponType.DefaultGun);
+        var gun = CopyPart(equipped.transform, weapon, "Equipped weapon");
+        gun.anchoredPosition = backing.anchoredPosition;
+        gun.GetComponent<CanvasGroup>().alpha = 1;
+        var numbers = CopyPart(stack.NumberButtons[0].transform.parent, weapon, "Weapon numbers");
+        numbers.anchoredPosition = new Vector2(0, 6);
+        var ammo = backing.Find("Magazine Dock/Magazine Content/Round Count")?.GetComponent<TMP_Text>() ??
+            backing.GetComponentsInChildren<TMP_Text>(true).FirstOrDefault(label => label.name == "Round Count");
+        if (ammo != null) ammo.text = "12<size=65%><color=#9AA39B> / 15</color></size>";
+        StripControls(weapon);
+
+        foreach (var sourceGroup in vitals.GetComponentsInChildren<CombatVitalsGroup>(true))
+        {
+            bool control = sourceGroup.RightEdge;
+            var part = CopyPart(sourceGroup.transform, preview, control ? "Control Unit" : "Player Health");
+            part.GetComponent<CombatVitalsGroup>().RenderPreview(control ? 1236 : 312,
+                control ? 1500 : 400, 360, 500);
+            StripControls(part);
+        }
+
+        var clock = CopyPart(skills.GetComponentInChildren<CombatHudHeader>(true).transform, preview, "Clock");
+        var header = clock.GetComponent<CombatHudHeader>();
+        header.ClockLabel.text = "DAY 04:25";
+        header.SetConfirmedOccupancy(28, 100);
+        StripControls(clock);
+
+        view.PreviewMinimapSize = mapStyle.LocalMapSize;
+        var map = Rect("Minimap", preview, view.PreviewMinimapSize, view.PreviewMinimapSize);
+        PreviewMinimap(map, mapStyle.OverviewTerrain);
+        var shortcut = CopyPart(mapStyle.ViewPrefab.ToggleMap.transform, preview, "Map shortcut");
+        shortcut.sizeDelta = Vector2.one * FieldHudLayout.MapButtonSize;
+        StripControls(shortcut);
+        view.ShowHudPreview(new UiDisplaySettings(false));
     }
+
+    private static RectTransform CopyPart(Transform source, Transform parent, string name)
+    {
+        var clone = (RectTransform)UnityEngine.Object.Instantiate(source.gameObject, parent, false).transform;
+        clone.name = name;
+        clone.gameObject.SetActive(true);
+        clone.localScale = Vector3.one;
+        clone.localRotation = Quaternion.identity;
+        return clone;
+    }
+
+    private static void StripControls(RectTransform part)
+    {
+        foreach (var behaviour in part.GetComponentsInChildren<MonoBehaviour>(true))
+            if (behaviour != null && behaviour is not Graphic && behaviour is not Mask && behaviour is not RectMask2D &&
+                behaviour is not Selectable)
+                UnityEngine.Object.DestroyImmediate(behaviour);
+        foreach (var control in part.GetComponentsInChildren<Selectable>(true))
+            UnityEngine.Object.DestroyImmediate(control);
+        foreach (var graphic in part.GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
+        foreach (var group in part.GetComponentsInChildren<CanvasGroup>(true))
+            group.interactable = group.blocksRaycasts = false;
+        foreach (var child in part.GetComponentsInChildren<RectTransform>(true).Reverse())
+        {
+            if (child == part) continue;
+            if (!child.gameObject.activeSelf || (child.childCount == 0 && !child.GetComponents<Graphic>().Any(g => g.enabled)))
+                UnityEngine.Object.DestroyImmediate(child.gameObject);
+        }
+    }
+
+    public static void UpdateSettingsPreview()
+    {
+        var style = AssetDatabase.LoadAssetAtPath<CombatHudStyle>(HudV6AssetImport.StylePath);
+        Patch("Assets/Prefabs/UI/Common/SettingsScreen.prefab", root => ApplySettingsPreview(root, style));
+        AssetDatabase.SaveAssets();
+    }
+
+    [MenuItem("Tools/TeamHJD/The Developer/HUD v6/Update skill controls and settings preview")]
+    public static void UpdateFieldInteraction()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Use Edit Mode.");
+        HudV6PrefabSetup.UpdateSkillControls();
+        UpdateSettingsPreview();
+        CommonUiPrefabSetup.UpdateEntryBackdrop();
+    }
+
+    [MenuItem("Tools/TeamHJD/The Developer/HUD v6/Add hub status shortcut")]
+    public static void UpdateHubStatusShortcut()
+    {
+        const string path = "Assets/Prefabs/UI/PlayerHubStatusHUD.prefab";
+        var style = AssetDatabase.LoadAssetAtPath<CombatHudStyle>(HudV6AssetImport.StylePath);
+        var common = AssetDatabase.LoadAssetAtPath<TeamHJD.Game.Presentation.AppScreenStyle>("Assets/Resources/Core/AppScreenStyle.asset");
+        Patch(path, root =>
+        {
+            var existing = root.transform.Find("Hub status shortcut");
+            var button = existing != null ? existing.GetComponent<Button>() :
+                UnityEngine.Object.Instantiate(common.SettingsPrefab.Back, root.transform, false);
+            button.name = "Hub status shortcut";
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+            rect.sizeDelta = new Vector2(168, 49);
+            rect.anchoredPosition = new Vector2(42, 36);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            var feedback = button.GetComponent<TeamHJD.Game.Presentation.UiButtonFeedback>();
+            feedback.Label.text = "<space=39>상태";
+            feedback.Label.fontSize = 23;
+            var key = Get<TextMeshProUGUI>(Rect("Status key", button.transform, 34, 37));
+            key.rectTransform.anchorMin = key.rectTransform.anchorMax = new Vector2(0, .5f);
+            key.rectTransform.anchoredPosition = new Vector2(38, 0);
+            key.font = style.LabelFont;
+            key.text = "I";
+            key.fontSize = 25;
+            key.color = style.Accent;
+            key.alignment = TextAlignmentOptions.Center;
+            key.raycastTarget = false;
+            var group = Get<CanvasGroup>(button);
+            group.alpha = 0;
+            group.blocksRaycasts = group.interactable = false;
+            Get<PlayerHubStatusShortcut>(button).Panel = root.GetComponent<PlayerStatusPanel>();
+        });
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void PreviewMinimap(RectTransform map, Texture2D terrain)
+    {
+        if (map.TryGetComponent<Mask>(out var oldMask)) UnityEngine.Object.DestroyImmediate(oldMask);
+        if (map.TryGetComponent<Image>(out var oldFace)) UnityEngine.Object.DestroyImmediate(oldFace);
+        var outer = Get<CombatHudShape>(map);
+        outer.Shape = CombatHudShape.Form.KeyBadge;
+        outer.Face = Color.black;
+        outer.color = new Color(.35f, .43f, .40f);
+        outer.raycastTarget = false;
+        float diameter = map.sizeDelta.x;
+        var clip = Rect("Circle clip", map, diameter - 10, diameter - 10);
+        var previousTerrain = map.Find("Terrain");
+        if (previousTerrain != null) previousTerrain.SetParent(clip, false);
+        var fill = Get<CombatHudShape>(clip);
+        fill.Shape = CombatHudShape.Form.KeyBadge;
+        fill.Face = Color.white;
+        fill.raycastTarget = false;
+        Get<Mask>(clip).showMaskGraphic = false;
+        var circle = Get<RawImage>(Rect("Terrain", clip, diameter - 6, diameter - 6));
+        circle.texture = terrain;
+        circle.raycastTarget = false;
+        circle.uvRect = new Rect(.38f, .38f, .24f, .24f);
+    }
+
     private static void Symbol(RectTransform root, CombatHudSymbol.Shape shape, Color color, float stroke)
     {
         var old = root.GetComponent<Image>(); if (old != null) old.enabled = false;

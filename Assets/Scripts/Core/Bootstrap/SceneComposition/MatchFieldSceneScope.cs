@@ -21,13 +21,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly CancellationToken _gameplay;
         public MatchPresenceService Presence { get; }
         public MatchFieldSceneScope(MatchConfig config, MatchTimeService time, CancellationToken gameplay, Func<bool> authority,
-            IEnumerable<IFieldSimulationConsumer> features, IReadOnlyDictionary<PlayerId, GameObject> actors)
+            IEnumerable<IFieldSimulationConsumer> features, GameObject controlUnit,
+            IReadOnlyDictionary<PlayerId, GameObject> actors)
         {
             _time = time.Clock; _gameplay = gameplay;
             Presence = new MatchPresenceService(config, authority, time.SetPaused);
             try
             {
-                _features = new FieldSimulationSceneScope(features, time.FieldClock, gameplay);
+                _features = new FieldSimulationSceneScope(features, controlUnit, time.FieldClock, gameplay);
                 foreach (var actor in actors) RegisterActor(actor.Key, actor.Value);
             }
             catch (Exception error)

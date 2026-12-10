@@ -52,7 +52,7 @@ public sealed class EnemyDamageNumbers : MonoBehaviour
     internal static void Show(Component enemy, ulong enemyId, int damage)
     {
         Scene scene = enemy.gameObject.scene;
-        if (damage <= 0 || !scene.isLoaded || HudPresentationVisibility.IsSuppressed)
+        if (damage <= 0 || !scene.isLoaded || HudPresentationVisibility.IsWorldFeedbackSuppressed)
             return;
 
         Camera camera = GetOutputCamera();
@@ -151,7 +151,7 @@ public sealed class EnemyDamageNumbers : MonoBehaviour
     private void LateUpdate()
     {
         Camera camera = GetOutputCamera();
-        bool show = camera != null && !HudPresentationVisibility.IsSuppressed;
+        bool show = camera != null && !HudPresentationVisibility.IsWorldFeedbackSuppressed;
         _canvas.enabled = show;
         if (show)
             _canvas.targetDisplay = camera.targetDisplay;

@@ -94,6 +94,12 @@ public sealed class StageBossBattlePresentationTests
         Assert.That(_skills.Owner.gameObject, Is.SameAs(_actor));
         Assert.That(_skills.gameObject.scene, Is.EqualTo(_stageScene));
         Assert.That(_actor.scene, Is.EqualTo(_bossScene));
+        var vitals = _stage.GetComponentsInChildren<CombatVitalsGroup>(true);
+        foreach (var group in vitals) group.SetPrimary(50, 100);
+        yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(System.Linq.Enumerable.Single(vitals, group => !group.RightEdge).Group.alpha, Is.GreaterThan(.9f));
+        Assert.That(System.Linq.Enumerable.Single(vitals, group => group.RightEdge).Group.alpha, Is.Zero,
+            "Only the player's health is relevant in the additive boss room.");
         Assert.That(bar.Source, Is.SameAs(health)); Assert.That(bar.Name.text, Is.EqualTo(bossName));
         Assert.That(bar.Name.font, Is.SameAs(bar.Style.BodyFont));
         Assert.That(bar.Name.fontSharedMaterial, Is.SameAs(bar.Style.BodyFont.material));
@@ -109,6 +115,7 @@ public sealed class StageBossBattlePresentationTests
         Assert.That(announcement.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("보스를 처치하세요"));
         var header = _skills.GetComponentInChildren<CombatHudHeader>(true); header.SetConfirmedOccupancy(100, 100);
         Assert.That(header.OccupancyLabel.gameObject.activeSelf, Is.False);
+        Assert.That(header.ClockLabel.gameObject.activeSelf, Is.False);
         Assert.That(_skills.GetComponent<PlayerSkillHudSceneBinding>().enabled, Is.False);
         _presentation.ResetBattle();
         Assert.That(_input.Count, Is.EqualTo(1)); Assert.That(bar.Source, Is.Null);
@@ -130,6 +137,8 @@ public sealed class StageBossBattlePresentationTests
         var label = message.GetComponentInChildren<TMP_Text>(); label.ForceMeshUpdate(true, true);
         Assert.That(message.Group.alpha, Is.EqualTo(1)); Assert.That(label.isTextTruncated, Is.False);
         Assert.That(label.isTextOverflowing, Is.False); Assert.That(label.textInfo.lineCount, Is.EqualTo(1));
+        Assert.That(message.MaskGraphic.gameObject.activeSelf, Is.False);
+        Assert.That(message.GetComponentInChildren<MissionMeter>().isActiveAndEnabled, Is.True);
         _presentation.ResetBattle();
         Assert.That(_input.Count, Is.EqualTo(1)); Assert.That(CameraManager.Current.HasOverride, Is.False);
         Assert.That(HudPresentationVisibility.IsSuppressed, Is.False); Assert.That(message.Group.alpha, Is.Zero);

@@ -28,6 +28,8 @@ namespace TeamHJD.Game.Presentation
         private readonly Func<Task> _retryRecovery;
         private readonly Func<Task> _useSafety;
         private readonly Func<MatchRecovery> _missionRecovery;
+        private readonly Func<IDisposable> _pauseSoloMatch;
+        private readonly Func<bool> _isSharedMatchRunning;
         private readonly Dictionary<long, IScreenPresenter> _views = new();
         private readonly AppScreenCanvasView _canvas;
         private readonly AppScreenStyle _style;
@@ -48,7 +50,8 @@ namespace TeamHJD.Game.Presentation
             Func<bool> isGameFlowTransitioning = null,
             UiDisplaySettings display = null, Func<bool> canReturnToHub = null, AlertService alerts = null, GameAudioSettings audio = null,
             Func<string> recoveryError = null, Func<Task> retryRecovery = null,
-            Func<MatchRecovery> missionRecovery = null, Func<Task> useSafety = null)
+            Func<MatchRecovery> missionRecovery = null, Func<Task> useSafety = null,
+            Func<IDisposable> pauseSoloMatch = null, Func<bool> isSharedMatchRunning = null)
         {
             _screens = screens ?? throw new ArgumentNullException(nameof(screens));
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
@@ -62,6 +65,8 @@ namespace TeamHJD.Game.Presentation
             _retryRecovery = retryRecovery;
             _useSafety = useSafety;
             _missionRecovery = missionRecovery;
+            _pauseSoloMatch = pauseSoloMatch;
+            _isSharedMatchRunning = isSharedMatchRunning;
             _display = display ?? new UiDisplaySettings();
             _audio = audio ?? new GameAudioSettings();
             _style = Resources.Load<AppScreenStyle>("Core/AppScreenStyle");
@@ -206,6 +211,7 @@ namespace TeamHJD.Game.Presentation
             private GameObject _lastSelection;
             private readonly string _menuTitle, _menuPrimary;
             private readonly TMPro.TMP_Text _primaryLabel;
+            private readonly IDisposable _matchPause;
             private bool _disposed;
             public View(AppScreenPresenter owner, ScreenState state)
             {
@@ -215,7 +221,15 @@ namespace TeamHJD.Game.Presentation
                 bool recovery = state.Kind == ScreenKind.MissionRecovery;
                 _view = UnityEngine.Object.Instantiate(menu ? owner._style.MenuPrefab : recovery ? owner._style.RecoveryPrefab : owner._style.ResultPrefab, owner._canvas.Screens, false);
                 _view.name = "Screen:" + state.Kind;
+                var illustration = state.Completion?.Result.EndReason == TeamHJD.Game.Domain.MatchEndReason.ControlUnitDestroyed
+                    ? owner._style.ControlUnitIllustration : null;
+                _view.ApplyMissionLayout(state.Kind, illustration);
                 _primaryLabel = _view.Primary.GetComponentInChildren<TMPro.TMP_Text>(true);
+                if (state.Kind == ScreenKind.DepartureConfirmation)
+                {
+                    ConfigureDeparture();
+                    return;
+                }
                 if (menu)
                 {
                     _menuTitle = _view.Title.text;
@@ -235,8 +249,38 @@ namespace TeamHJD.Game.Presentation
                     _view.Secondary.onClick.AddListener(ReturnToHub);
                 }
                 if (_view.MainMenu != null) _view.MainMenu.onClick.AddListener(ReturnToMain);
+                // 설정 탭을 열어도 메뉴를 닫을 때까지 정지 수명을 유지합니다.
+                if (menu) _matchPause = owner._pauseSoloMatch?.Invoke();
                 Refresh();
             }
+
+            private void ConfigureDeparture()
+            {
+                _view.Title.text = "임무 출격";
+                _view.Body.text = "출격할까요? 준비를 마친 뒤 진행하세요.";
+                _primaryLabel.text = "출격";
+                _view.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true).text = "취소";
+                _view.SetSecondaryVisible(true);
+                if (_view.Status != null) _view.Status.gameObject.SetActive(false);
+                if (_view.MainMenu != null) _view.MainMenu.gameObject.SetActive(false);
+                if (_view.Settings != null) _view.Settings.gameObject.SetActive(false);
+                SetNeighbor(_view.Primary, _view.Secondary);
+                SetNeighbor(_view.Secondary, _view.Primary);
+                _view.Primary.onClick.AddListener(AcceptDeparture);
+                _view.Secondary.onClick.AddListener(CancelDeparture);
+
+                static void SetNeighbor(UnityEngine.UI.Button button, UnityEngine.UI.Button neighbor)
+                {
+                    button.navigation = new UnityEngine.UI.Navigation
+                    {
+                        mode = UnityEngine.UI.Navigation.Mode.Explicit,
+                        selectOnLeft = neighbor, selectOnRight = neighbor,
+                        selectOnUp = neighbor, selectOnDown = neighbor
+                    };
+                }
+            }
+            private void AcceptDeparture() => _owner._screens.AcceptDeparture(_state.Id);
+            private void CancelDeparture() => _owner._screens.Close(_state.Id);
             private void Resume()
             {
                 if (_owner.HasRecoveryFailure) _owner.RetryRecovery(_state.Id);
@@ -253,19 +297,20 @@ namespace TeamHJD.Game.Presentation
             private void UseSafety() => _owner.RetryRecovery(_state.Id);
             public void Refresh()
             {
-                if (_disposed) return;
+                if (_disposed || _state.Kind == ScreenKind.DepartureConfirmation) return;
                 string restriction = _owner._travelRestriction();
                 if (_view.MainMenu != null) _view.MainMenu.interactable = !_owner._actionPending && string.IsNullOrEmpty(restriction);
                 if (_state.Kind == ScreenKind.Menu)
                 {
                     bool recovering = _owner.HasRecoveryFailure;
-                    _view.Title.text = recovering ? "복귀 오류" : _menuTitle;
+                    _view.Title.text = recovering ? "복귀 오류" : _matchPause != null ? "일시정지" : _menuTitle;
                     _primaryLabel.text = recovering ? "같은 복귀 재시도" : _menuPrimary;
                     _view.Primary.interactable = !_owner._actionPending && (!recovering || _owner._retryRecovery != null);
                     bool showHubReturn = _owner.CanReturnToHubFromRecovery;
                     _view.SetSecondaryVisible(showHubReturn);
                     _view.Secondary.interactable = showHubReturn && !_owner._actionPending && string.IsNullOrEmpty(restriction);
-                    _view.Status.text = _owner._actionFailure ?? (recovering ? "복귀하지 못했습니다.\n재시도 시 안전장치 추가 차감 없음" : "");
+                    _view.Status.text = _owner._actionFailure ?? (recovering ? "복귀하지 못했습니다.\n재시도 시 안전장치 추가 차감 없음" :
+                        _owner._isSharedMatchRunning?.Invoke() == true ? "협동 임무 진행 중" : "");
                     _view.Status.gameObject.SetActive(_view.Status.text.Length > 0);
                     return;
                 }
@@ -287,7 +332,7 @@ namespace TeamHJD.Game.Presentation
                 _view.Title.text = result.Outcome switch
                 {
                     TeamHJD.Game.Domain.MatchOutcome.Victory => "승리",
-                    TeamHJD.Game.Domain.MatchOutcome.Defeat => "패배",
+                    TeamHJD.Game.Domain.MatchOutcome.Defeat => "임무 실패",
                     _ => "임무 종료"
                 };
                 _view.Body.text = result.Outcome switch
@@ -295,14 +340,15 @@ namespace TeamHJD.Game.Presentation
                     TeamHJD.Game.Domain.MatchOutcome.Victory => "임무를 완수했습니다.",
                     TeamHJD.Game.Domain.MatchOutcome.Defeat => result.EndReason switch
                     {
-                        TeamHJD.Game.Domain.MatchEndReason.ControlUnitDestroyed => "CU가 파괴되었습니다.",
+                        TeamHJD.Game.Domain.MatchEndReason.ControlUnitDestroyed => "제어장치가 파괴되었습니다.",
                         TeamHJD.Game.Domain.MatchEndReason.AllPlayersDown => "모든 대원이 쓰러졌습니다.\n안전장치를 모두 사용했습니다.",
                         TeamHJD.Game.Domain.MatchEndReason.RescueBudgetExhausted => "구조 시간이 소진되었습니다.\n안전장치를 모두 사용했습니다.",
                         _ => "임무를 계속할 수 없습니다."
                     },
                     _ => "임무가 종료되었습니다."
                 };
-                if (_view.OutcomeAccent != null) _view.OutcomeAccent.color = result.Outcome == TeamHJD.Game.Domain.MatchOutcome.Victory ? _view.VictoryColor : _view.DefeatColor;
+                _view.Title.color = result.Outcome == TeamHJD.Game.Domain.MatchOutcome.Defeat
+                    ? new Color32(240, 128, 101, 255) : MissionUiArt.Paper;
                 if(result.CompletedWave>0)_view.Body.text += $"\n완료 웨이브  {result.CompletedWave}";
                 _view.Primary.interactable = _view.Secondary.interactable = !_owner._actionPending && string.IsNullOrEmpty(restriction);
                 _view.Status.text = _owner._actionFailure ?? (!string.IsNullOrEmpty(restriction) ? "결과를 확인하고 있습니다." : "");
@@ -328,7 +374,8 @@ namespace TeamHJD.Game.Presentation
                     EnsureEventSystem();
                     var selectable = _lastSelection != null ? _lastSelection.GetComponent<UnityEngine.UI.Selectable>() : null;
                     EventSystem.current.SetSelectedGameObject(selectable != null && selectable.IsActive() && selectable.IsInteractable()
-                        ? _lastSelection : _view.Primary.interactable ? _view.Primary.gameObject : null);
+                        ? _lastSelection : _state.Kind == ScreenKind.DepartureConfirmation ? _view.Secondary.gameObject :
+                        _view.Primary.interactable ? _view.Primary.gameObject : null);
                 }
                 else ClearSelection(false);
             }
@@ -341,13 +388,21 @@ namespace TeamHJD.Game.Presentation
             public void Dispose()
             {
                 if (_disposed) return; _disposed = true;
-                _view.Primary.onClick.RemoveListener(Resume); _view.Primary.onClick.RemoveListener(Restart);
-                _view.Primary.onClick.RemoveListener(UseSafety);
-                if (_view.Secondary != null) _view.Secondary.onClick.RemoveListener(ReturnToHub);
-                if (_view.Secondary != null) _view.Secondary.onClick.RemoveListener(Restart);
-                if (_view.MainMenu != null) _view.MainMenu.onClick.RemoveListener(ReturnToMain);
-                if (_view.Settings != null) _view.Settings.onClick.RemoveListener(Settings);
-                ClearSelection(true); _owner._views.Remove(_state.Id); _view.CloseAndDestroy();
+                try
+                {
+                    _view.Primary.onClick.RemoveListener(Resume); _view.Primary.onClick.RemoveListener(Restart);
+                    _view.Primary.onClick.RemoveListener(UseSafety); _view.Primary.onClick.RemoveListener(AcceptDeparture);
+                    if (_view.Secondary != null)
+                    {
+                        _view.Secondary.onClick.RemoveListener(ReturnToHub);
+                        _view.Secondary.onClick.RemoveListener(Restart);
+                        _view.Secondary.onClick.RemoveListener(CancelDeparture);
+                    }
+                    if (_view.MainMenu != null) _view.MainMenu.onClick.RemoveListener(ReturnToMain);
+                    if (_view.Settings != null) _view.Settings.onClick.RemoveListener(Settings);
+                    ClearSelection(true); _owner._views.Remove(_state.Id); _view.CloseAndDestroy();
+                }
+                finally { _matchPause?.Dispose(); }
             }
         }
     }

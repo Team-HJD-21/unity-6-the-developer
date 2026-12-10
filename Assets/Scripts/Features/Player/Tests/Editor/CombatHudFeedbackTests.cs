@@ -12,7 +12,7 @@ public sealed class CombatHudFeedbackTests
 {
     private GameObject _root;
     [Test]
-    public void ReapplyingPrefabFeedbackKeepsTrailsAndShadowsBehindTheirSources()
+    public void ReapplyingPrefabFeedbackKeepsTrailsAndSlotMasksInOrder()
     {
         var style = AssetDatabase.LoadAssetAtPath<CombatHudStyle>(HudV6AssetImport.StylePath);
         var vitals = PrefabUtility.LoadPrefabContents("Assets/Prefabs/UI/InitialStagePlayerHUD.prefab");
@@ -28,8 +28,11 @@ public sealed class CombatHudFeedbackTests
         try
         {
             HudFeedbackReviewSetup.ApplySkill(skill, style); HudFeedbackReviewSetup.ApplySkill(skill, style);
-            foreach (var wedge in skill.GetComponentInChildren<CombatSkillPicker>(true).Wedges)
-                Assert.That(wedge.LiftShadow.transform.GetSiblingIndex(), Is.LessThan(wedge.Art.GetSiblingIndex()));
+            foreach (var slot in skill.GetComponentsInChildren<CombatSkillSlotFeedback>(true))
+            {
+                var mask = slot.GetComponentsInChildren<UnityEngine.UI.Mask>(true).Single(m => m.name == "Whole Slot Cooldown");
+                Assert.That(mask.transform.GetSiblingIndex(), Is.LessThan(slot.Overlay.transform.GetSiblingIndex()));
+            }
         }
         finally { PrefabUtility.UnloadPrefabContents(skill); }
     }

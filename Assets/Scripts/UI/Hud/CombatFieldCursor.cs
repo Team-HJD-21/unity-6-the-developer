@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>필드 공격 문맥만 조준선으로 표시합니다. 조작 권한이나 사격 판정은 변경하지 않습니다.</summary>
+/// <summary>필드에서는 조준선, 스킬 선택 영역에서는 가능한 포인터 조작을 표시합니다.</summary>
 [DefaultExecutionOrder(950)]
 public sealed class CombatFieldCursor : MonoBehaviour
 {
@@ -19,6 +19,9 @@ public sealed class CombatFieldCursor : MonoBehaviour
     public CombatCursorView View => _view;
     private CombatCursorView _view;
     private PlayerAttack _attack;
+    private PlayerWeaponSelection _weaponSelection;
+    private float _nextRepairProbe;
+    private bool _repairHint;
     private AppRoot _app;
     private AppScreenCanvasView _screens;
     private bool _ownsCursor, _nearUi;
@@ -42,6 +45,9 @@ public sealed class CombatFieldCursor : MonoBehaviour
         {
             if (_attack != null) _attack.ShotFired -= OnShot;
             _attack = attack;
+            _weaponSelection = Hud.Owner != null ? Hud.Owner.GetComponent<PlayerWeaponSelection>() : null;
+            _repairHint = false;
+            _nextRepairProbe = 0;
             if (_attack != null) _attack.ShotFired += OnShot;
         }
         if (_app == null) _app = FindFirstObjectByType<AppRoot>();
@@ -52,20 +58,33 @@ public sealed class CombatFieldCursor : MonoBehaviour
         var window = UnityEditor.EditorWindow.mouseOverWindow;
         focused &= window != null && window.GetType().Name == "GameView";
 #endif
-        bool field = !HudPresentationVisibility.IsSuppressed && focused && inside && Hud.IsFieldVisible && Hud.Owner != null && Hud.Owner.CanUse &&
-            !Hud.Owner.IsPlacingSkill && !Hud.IsOpen && (_app == null || !_app.LocalInput.IsBlocked) && !HasOverlay();
+        bool fieldPointer = !HudPresentationVisibility.IsSuppressed && focused && inside && Hud.IsFieldVisible && Hud.Owner != null &&
+            (_app == null || !_app.LocalInput.IsBlocked) && !HasOverlay();
+        var picker = Hud.CombatPicker;
+        var skillHint = fieldPointer ? picker?.PointerHint ?? CombatSkillPicker.PointerMode.None : CombatSkillPicker.PointerMode.None;
+        bool usingSkillPointer = skillHint != CombatSkillPicker.PointerMode.None;
+        bool field = fieldPointer && !usingSkillPointer && Hud.Owner.CanUse && !Hud.Owner.IsPlacingSkill && !Hud.AcceptsSelectionInput;
         if (field && (Time.unscaledTime >= _nextUiCheck || position != _lastPointer))
         {
             _nearUi = NearUi(position); _nextUiCheck = Time.unscaledTime + .05f; _lastPointer = position;
         }
         IsAiming = field && !_nearUi;
-        if (IsAiming) { Cursor.visible = false; _ownsCursor = true; }
+        bool repairContext = IsAiming && _weaponSelection != null && _weaponSelection.CurrentWeapon == WeaponType.Spanner;
+        if (!repairContext) _repairHint = false;
+        else if (Time.unscaledTime >= _nextRepairProbe)
+        {
+            _nextRepairProbe = Time.unscaledTime + .09f;
+            _repairHint = _weaponSelection.Spanner != null && _weaponSelection.Spanner.HasRepairCue();
+        }
+        if (IsAiming || usingSkillPointer) { Cursor.visible = false; _ownsCursor = true; }
         else RestoreCursor();
         int rounds = field ? Hud.Owner.PrecisionRounds : 0;
         var camera = CameraManager.Current != null ? CameraManager.Current.OutputCamera : Camera.main;
         float pixelsPerUnit = camera != null && camera.orthographic ? camera.pixelHeight / (2f * camera.orthographicSize) : 0f;
         _view.Present(position, IsAiming, rounds, CombatPrecisionScope.WorldDiameter * pixelsPerUnit,
-            allowFinishingPulse: field);
+            allowFinishingPulse: field, skillHint: skillHint, wheelPulse: usingSkillPointer ? picker.WheelPulse : 0,
+            repairIcon: _repairHint ? picker?.Style?.Get("weapon_spanner") : null,
+            reduceMotion: _app?.DisplaySettings?.ReduceHudMotion == true);
     }
     private bool NearUi(Vector2 position)
     {
@@ -84,7 +103,13 @@ public sealed class CombatFieldCursor : MonoBehaviour
         {
             Vector2 offset = i == 0 ? Vector2.zero : new Vector2(i < 3 ? -UiClearance : UiClearance, i % 2 == 0 ? -UiClearance : UiClearance);
             _pointer.position = position + offset; _hits.Clear(); _eventSystem.RaycastAll(_pointer, _hits);
-            foreach (var hit in _hits) if (hit.module is GraphicRaycaster) return true;
+            foreach (var hit in _hits)
+            {
+                if (hit.module is not GraphicRaycaster) continue;
+                // 미니맵 주변에는 여유 영역을 더하지 않습니다. 지도 휠과 클릭도 원 안에서만 받습니다.
+                if (i != 0 && hit.gameObject.TryGetComponent<LocalMinimapGraphic>(out _)) continue;
+                return true;
+            }
         }
         return false;
     }

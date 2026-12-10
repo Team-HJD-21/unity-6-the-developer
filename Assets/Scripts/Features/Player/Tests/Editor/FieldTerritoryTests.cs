@@ -69,7 +69,7 @@ public sealed class FieldTerritoryTests
     }
 
     [Test]
-    public void MapUnlockBoundarySeparatesEligibleUncapturedLandOnly()
+    public void AccessBoundariesPointIntoTheirOwnLandAndSkipNonCapturableCells()
     {
         var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(100, -20), 0, 60, 20, 3, 2);
         var definition = new RegionGridDefinition(geometry, new[] { 1, 2, 2, 2, 2, 1 },
@@ -77,16 +77,22 @@ public sealed class FieldTerritoryTests
         var snapshot = RegionGridSnapshot.FromCapturedCells(new MatchId("unlock-boundary"), Guid.NewGuid(), 1,
             RegionPolicyMode.Static, definition, new[] { 5 }, new[] { 1 });
 
-        var edges = RegionBoundaryGeometry.BuildUnlockBoundary(snapshot);
-        Assert.That(edges.Select(edge => (edge.Start, edge.End)), Is.EquivalentTo(new[]
+        var (available, locked) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
+        Assert.That(available.Select(edge => (edge.Start, edge.End)), Is.EquivalentTo(new[]
         {
             (new Vector2(90, -30), new Vector2(90, -20)),
-            (new Vector2(70, -20), new Vector2(90, -20))
+            (new Vector2(90, -20), new Vector2(70, -20))
+        }));
+        Assert.That(locked.Select(edge => (edge.Start, edge.End)), Is.EquivalentTo(new[]
+        {
+            (new Vector2(90, -20), new Vector2(90, -30)),
+            (new Vector2(70, -20), new Vector2(90, -20)),
+            (new Vector2(110, -20), new Vector2(110, -10))
         }));
     }
 
     [Test]
-    public void MapShowsSeparateLinesForCapturedAndUnlockedLand()
+    public void CapturedSolidEdgeAndAvailableGuideShareCoordinatesButFaceOppositeSides()
     {
         var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 30, 10, 3, 1);
         var definition = new RegionGridDefinition(geometry, new[] { 1, 1, 2 }, new[] { true, true, true });
@@ -94,10 +100,16 @@ public sealed class FieldTerritoryTests
             RegionPolicyMode.Static, definition, new[] { 0 }, new[] { 1 });
 
         var captured = RegionBoundaryGeometry.Build(snapshot).Select(edge => (edge.Start, edge.End));
-        var unlocked = RegionBoundaryGeometry.BuildUnlockBoundary(snapshot).Select(edge => (edge.Start, edge.End));
+        var (available, locked) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
 
         Assert.That(captured, Does.Contain((new Vector2(-5, -5), new Vector2(-5, 5))));
-        Assert.That(unlocked, Is.EqualTo(new[] { (new Vector2(5, -5), new Vector2(5, 5)) }));
+        Assert.That(available.Select(edge => (edge.Start, edge.End)), Is.EqualTo(new[]
+        {
+            (new Vector2(-5, 5), new Vector2(-5, -5)),
+            (new Vector2(5, -5), new Vector2(5, 5))
+        }));
+        Assert.That(locked.Select(edge => (edge.Start, edge.End)),
+            Is.EqualTo(new[] { (new Vector2(5, 5), new Vector2(5, -5)) }));
     }
 
     [Test]
@@ -110,10 +122,19 @@ public sealed class FieldTerritoryTests
         Assert.That(layer, Is.LessThan(SortingLayer.GetLayerValueFromName("Entities")));
         var material = Resources.Load<Material>("Core/FieldTerritory");
         Assert.That(material, Is.Not.Null);
-        Assert.That(ShaderUtil.ShaderHasError(material.shader), Is.False);
+        var shaderMessages = ShaderUtil.GetShaderMessages(material.shader);
+        Assert.That(ShaderUtil.ShaderHasError(material.shader), Is.False,
+            string.Join("\n", shaderMessages.Select(message => $"{message.platform}:{message.line} {message.message}")));
         Assert.That(material.HasProperty("_ExpansionField"), Is.True);
         Assert.That(material.HasProperty("_BoundaryBlend"), Is.True);
         Assert.That(material.HasProperty("_ExpansionColor"), Is.True);
+        Assert.That(material.HasProperty("_BoundaryViewer"), Is.True);
+        Assert.That(material.HasProperty("_ShowAccess"), Is.True);
+        Assert.That(material.HasProperty("_PreviousOutline"), Is.True);
+        Assert.That(material.GetFloat("_BoundaryNear"), Is.GreaterThan(0));
+        Assert.That(material.GetFloat("_BoundaryFar"), Is.GreaterThan(material.GetFloat("_BoundaryNear")));
+        Assert.That(material.GetFloat("_LockWidth"), Is.LessThan(material.GetFloat("_InnerWidth")));
+        Assert.That(material.GetFloat("_AvailableWidth"), Is.LessThan(material.GetFloat("_InnerWidth")));
         var inside = material.GetColor("_InsideColor");
         var outside = material.GetColor("_OutsideColor");
         Assert.That(inside.g, Is.GreaterThan(inside.r));
