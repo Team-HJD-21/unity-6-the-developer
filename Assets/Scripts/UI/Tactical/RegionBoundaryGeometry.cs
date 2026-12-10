@@ -1,4 +1,4 @@
-// 지도와 Field가 함께 사용하는 확정 점유 셀의 월드 XY 외곽선입니다.
+// 지도와 Field가 함께 사용하는 점유·해금·잠금의 월드 XY 경계입니다.
 // 맞닿은 셀의 공유 변은 제거하며, 구멍과 분리된 점유지도 각각 닫힌 경계로 반환합니다.
 // 점유 판단이나 터렛 전선은 변경하지 않고 RegionGridSnapshot만 읽습니다.
 using System;
@@ -10,7 +10,7 @@ public readonly struct RegionBoundarySegment
 {
     public Vector2 Start { get; }
     public Vector2 End { get; }
-    /// <summary>선을 Start→End로 따라갈 때 점유 측인 왼쪽을 가리킵니다.</summary>
+    /// <summary>선을 Start→End로 따라갈 때 이 표시가 속한 쪽인 왼쪽을 가리킵니다.</summary>
     public Vector2 Inward { get; }
 
     public RegionBoundarySegment(Vector2 start, Vector2 end)
@@ -30,36 +30,49 @@ public static class RegionBoundaryGeometry
         public GridEdge(Vector2Int start, Vector2Int end) { Start = start; End = end; }
     }
 
-    /// <summary>지도에서 미점유 유효 지형의 점유 가능/잠김 경계만 표시합니다.</summary>
-    public static IReadOnlyList<RegionBoundarySegment> BuildUnlockBoundary(RegionGridSnapshot snapshot)
+    /// <summary>서로 다른 상태의 유효 지형이 맞닿은 변에서 표시할 쪽을 각각 구합니다.</summary>
+    public static (IReadOnlyList<RegionBoundarySegment> Available, IReadOnlyList<RegionBoundarySegment> Locked)
+        BuildAccessBoundaries(RegionGridSnapshot snapshot)
     {
         if (snapshot == null || snapshot.Mode != RegionPolicyMode.Static)
-            return Array.Empty<RegionBoundarySegment>();
+            return (Array.Empty<RegionBoundarySegment>(), Array.Empty<RegionBoundarySegment>());
         var definition = snapshot.Definition;
-        var geometry = definition.Geometry;
-        var edges = new List<RegionBoundarySegment>();
+        var grid = definition.Geometry;
+        var available = new List<RegionBoundarySegment>();
+        var locked = new List<RegionBoundarySegment>();
+        var states = new TacticalPresentationRules.CellState[grid.TotalCellCount];
+        for (int i = 0; i < states.Length; i++)
+            states[i] = TacticalPresentationRules.Cell(snapshot, i, null);
 
-        bool IsUnlockEdge(int first, int second)
-        {
-            // 점유 진행 표시는 빼고 채움과 같은 기본 셀 분류로 해금 경계를 찾습니다.
-            var a = TacticalPresentationRules.Cell(snapshot, first, null);
-            var b = TacticalPresentationRules.Cell(snapshot, second, null);
-            return (a == TacticalPresentationRules.CellState.Available && b == TacticalPresentationRules.CellState.Locked) ||
-                   (b == TacticalPresentationRules.CellState.Available && a == TacticalPresentationRules.CellState.Locked);
-        }
-
-        for (int y = 0; y < geometry.CellsY; y++)
-        for (int x = 0; x < geometry.CellsX; x++)
+        for (int y = 0; y < grid.CellsY; y++)
+        for (int x = 0; x < grid.CellsX; x++)
         {
             int index = definition.GetCellIndex(x, y);
-            if (x + 1 < geometry.CellsX && IsUnlockEdge(index, definition.GetCellIndex(x + 1, y)))
-                edges.Add(new RegionBoundarySegment(ToWorld(geometry, new Vector2Int(x + 1, y)),
-                    ToWorld(geometry, new Vector2Int(x + 1, y + 1))));
-            if (y + 1 < geometry.CellsY && IsUnlockEdge(index, definition.GetCellIndex(x, y + 1)))
-                edges.Add(new RegionBoundarySegment(ToWorld(geometry, new Vector2Int(x, y + 1)),
-                    ToWorld(geometry, new Vector2Int(x + 1, y + 1))));
+            if (x + 1 < grid.CellsX)
+                AddSeam(states[index], states[index + 1], new(x + 1, y), new(x + 1, y + 1));
+            if (y + 1 < grid.CellsY)
+                AddSeam(states[index], states[index + grid.CellsX], new(x + 1, y + 1), new(x, y + 1));
         }
-        return edges.AsReadOnly();
+        return (available.AsReadOnly(), locked.AsReadOnly());
+
+        void AddSeam(TacticalPresentationRules.CellState left, TacticalPresentationRules.CellState right,
+            Vector2Int start, Vector2Int end)
+        {
+            // 양쪽 플레이 가능 셀에서만 접근 표시를 냅니다. 바다·유효하지 않은 셀은 잠금 구역이 아닙니다.
+            if (left == right || left == TacticalPresentationRules.CellState.Unoccupied ||
+                right == TacticalPresentationRules.CellState.Unoccupied) return;
+
+            Vector2 worldStart = ToWorld(grid, start);
+            Vector2 worldEnd = ToWorld(grid, end);
+            AddSide(left, new RegionBoundarySegment(worldStart, worldEnd));
+            AddSide(right, new RegionBoundarySegment(worldEnd, worldStart));
+        }
+
+        void AddSide(TacticalPresentationRules.CellState state, RegionBoundarySegment segment)
+        {
+            if (state == TacticalPresentationRules.CellState.Available) available.Add(segment);
+            else if (state == TacticalPresentationRules.CellState.Locked) locked.Add(segment);
+        }
     }
 
     /// <summary>지도/바닥 표시가 같은 Snapshot에서 호출합니다. 각 닫힌 경계는 연속된 선분으로 반환됩니다.</summary>

@@ -161,6 +161,12 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(app?.GameFlow?.Phase, Is.EqualTo(GameFlowPhase.MainMenu));
             var hubTravel = app.GameFlow.EnterSpaceshipAsync();
             yield return WaitForTravel(hubTravel);
+            // GameFlow의 씬 설치 이후에도 공용 Loading 화면이 남을 수 있습니다.
+            until = EditorApplication.timeSinceStartup + 10;
+            while ((app.LocalInput.IsBlocked || app.Screens.Top != null) && EditorApplication.timeSinceStartup < until)
+                yield return null;
+            Assert.That(app.LocalInput.IsBlocked, Is.False);
+            Assert.That(app.Screens.Top, Is.Null);
             var hubScene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(AppRoot.DefaultHubScene);
             var objects = hubScene.GetRootGameObjects();
             var hub = objects.SelectMany(o => o.GetComponentsInChildren<SpaceshipHubCompositionRoot>()).Single();
@@ -170,7 +176,19 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(destination, Is.EqualTo(AppRoot.DefaultStage1Scene));
             var playerCollider = hub.Player.GetComponentsInChildren<Collider2D>()
                 .First(c => c.GetComponentInParent<PlayerActorIdentity>() != null);
+            var cancelTravel = (Task)exit.GetType().GetMethod("ExitAsync").Invoke(exit, new object[] { playerCollider });
+            Assert.That(app.Screens.Top?.Kind, Is.EqualTo(TeamHJD.Game.Application.ScreenKind.DepartureConfirmation));
+            Assert.That(app.LocalInput.IsBlocked, Is.True);
+            Assert.That(app.Screens.Back(), Is.True);
+            yield return WaitForTravel(cancelTravel);
+            Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Spaceship));
+            Assert.That(app.LocalInput.IsBlocked, Is.False);
+
             var exitTravel = (Task)exit.GetType().GetMethod("ExitAsync").Invoke(exit, new object[] { playerCollider });
+            Assert.That(app.Screens.Top?.Kind, Is.EqualTo(TeamHJD.Game.Application.ScreenKind.DepartureConfirmation));
+            var confirmation = UnityEngine.Object.FindObjectsByType<TeamHJD.Game.Presentation.AppPanelView>(FindObjectsSortMode.None)
+                .Single(view => view.name == "Screen:DepartureConfirmation" && view.Group.interactable);
+            confirmation.Primary.onClick.Invoke();
             yield return WaitForTravel(exitTravel);
             Assert.That(app.GameFlow.CurrentSceneKey, Is.EqualTo(AppRoot.DefaultStage1Scene));
             Assert.That(UnityEngine.SceneManagement.SceneManager.GetSceneByPath("Assets/Scenes/Gameplay/Initial_Stage.unity").isLoaded, Is.False);
@@ -178,7 +196,11 @@ namespace TeamHJD.Game.Tests.EditMode
             var controller = stage.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<TeamHJD.Game.FieldTurrets.FieldTurretController>()).Single();
             Assert.That(controller.MaximumPower, Is.EqualTo(500));
             Assert.That(app.CurrentMatchId.IsEmpty, Is.False);
+            var regions = stage.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<RegionSceneBinding>()).Single();
+            Assert.That(regions.Source.Snapshot.CapturedCellCount, Is.EqualTo(1));
+            Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Mission));
             Debug.Log("PLAYMODE_STORAGE_ROUTE Stage_1 / maximumPower=500 / Match ready");
+            yield return new ExitPlayMode();
         }
 
         private static IEnumerator WaitForTravel(Task travel)

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using TeamHJD.Game.Presentation;
 
 /// <summary>제작된 트리에서 원본 해금 요청과 하단 후보 네 칸 배치를 연결합니다.</summary>
 [DisallowMultipleComponent]
@@ -56,6 +57,12 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
     {
         Close();
         AddPrecisionCard();
+        if (_windowBackground != null)
+            MissionUiArt.UseSprite(_windowBackground.GetComponent<Image>(), MissionUiArt.Shell, Color.white);
+        MissionUiArt.SkinButton(_openButton);
+        MissionUiArt.SkinButton(_backButton);
+        MissionUiArt.SkinButton(_unlock, MissionUiArt.KeyFace.Brass);
+        MissionUiArt.SkinButton(_upgrade);
         if (_openButton != null) _openButton.onClick.AddListener(Open);
         if (_backButton != null) _backButton.onClick.AddListener(Close);
         if (_unlock != null) _unlock.onClick.AddListener(Unlock);
@@ -186,7 +193,7 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
             bool selected = card.Skill == _selected;
             card.State.text = (!configured ? "준비 중" : unlocked ? $"{research.Level(card.Skill)}레벨 / {PlayerSkillResearch.MaximumLevel}" :
                 research.IsUnlocked(PlayerSkillResearch.Prerequisite(card.Skill)) ? "해금 가능 · 토큰 1개" : "잠김 · 선행 스킬 필요") + (selected ? "  ·  선택됨" : "");
-            card.Button.image.color = selected ? new Color(.25f,.24f,.15f) : unlocked ? new Color(.10f,.20f,.22f) : new Color(.07f,.10f,.12f);
+            MissionUiArt.SkinButton(card.Button, selected ? MissionUiArt.KeyFace.Selected : MissionUiArt.KeyFace.Steel);
             card.Title.color = unlocked || selected ? new Color(.95f,.94f,.87f) : new Color(.60f,.65f,.67f);
             card.Summary.color = unlocked || selected ? new Color(.82f,.86f,.85f) : new Color(.48f,.55f,.57f);
             card.State.color = selected ? new Color(.96f,.84f,.49f) : unlocked ? new Color(.47f,.81f,.78f) : new Color(.67f,.66f,.58f);
@@ -214,7 +221,7 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
             _candidateIcons[i].enabled = assigned && _candidateIcons[i].sprite != null;
             _candidateStates[i].text = !inSpaceship ? "우주선에서 변경" : selected ? "배치됨" : !canAssign ? "해금한 스킬을 선택" : assigned ? "클릭하여 교체" : "클릭하여 배치";
             _candidateButtons[i].interactable = canAssign && !selected;
-            _candidateButtons[i].image.color = selected ? new Color(.25f,.24f,.15f) : assigned ? new Color(.10f,.20f,.22f) : new Color(.065f,.09f,.115f);
+            MissionUiArt.SkinButton(_candidateButtons[i], selected ? MissionUiArt.KeyFace.Selected : MissionUiArt.KeyFace.Steel);
             if (_candidateButtons[i].TryGetComponent<Outline>(out var border)) border.effectColor = selected ? new Color(.92f,.79f,.43f) : canAssign ? new Color(.40f,.64f,.64f) : new Color(.24f,.29f,.31f);
         }
     }

@@ -63,17 +63,18 @@ namespace TeamHJD.Game.Tests
         }
 
         [Test]
-        public void EmptySecuredRegionStaysSecuredButThirtySecondsOfSuperiorityLosesIt()
+        public void LeavingSecuredRegionDoesNotTurnTheSameEnemiesIntoAnOccupationLoss()
         {
             var state = new StaticRegionCapture(1);
             state.Restore(30, 20, 0, 0, true);
-            state.Tick(0, true, 0, 0, Settings);
-            state.Tick(200, true, 0, 0, Settings);
-            Assert.That(state.IsSecured, Is.True);
+            state.Tick(0, true, 1, 1, Settings);
+            state.Tick(1, true, 0, 1, Settings);
             state.Tick(200, true, 0, 1, Settings);
-            state.Tick(229, true, 0, 1, Settings);
             Assert.That(state.IsSecured, Is.True);
-            Assert.That(state.Tick(230, true, 0, 1, Settings), Is.True);
+            state.Tick(200, true, 0, Settings.EnemiesPerParticipant + 1, Settings);
+            state.Tick(229, true, 0, Settings.EnemiesPerParticipant + 1, Settings);
+            Assert.That(state.IsSecured, Is.True);
+            Assert.That(state.Tick(230, true, 0, Settings.EnemiesPerParticipant + 1, Settings), Is.True);
             Assert.That(state.IsSecured, Is.False);
         }
 

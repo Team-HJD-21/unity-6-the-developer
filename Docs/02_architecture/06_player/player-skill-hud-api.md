@@ -1,27 +1,29 @@
 # Player Skill HUD 씬 연결
 
-갱신: 2026-11-12. HUD v6 적용과 Editor의 실제 Scene·단계별 입력·애니메이션 관찰을 완료했다. 범위와 제한은 [검증 기록](../../94_art/ui-validation-2026-11-12.md)을 따른다.
+2026-12-08 갱신. Field에서 Q/E에 커서를 올려 스킬을 교체한다. 우주선에서는 기존 상태창과 연구 화면에서 후보를 준비한다. HUD v6의 초기 검증 기록도 확인할 수 있다. [HUD v6 검증 기록](../../94_art/ui-validation-2026-11-12.md)
 
 ## HUD v6 표시와 장착
 
-공통 외형·상태 규칙은 [공통 UI 규칙](../../94_art/common-ui-rules.md)을 따른다. 기존 씬 바인더와 로컬 소유자 판정을 유지하며 `PlayerSkillHUD.prefab`의 선택 표시를 `CombatSkillPicker`에 연결했다. 아래의 기존 카드·패널은 호환용 참조로 남지만 v6에서는 반원 선택창을 사용한다. 이전 배치·청록색 강조·남은 초 표시에 대한 설명보다 이 절의 규칙이 우선한다.
+공통 외형·상태 규칙은 [공통 UI 규칙](../../94_art/common-ui-rules.md)을 따른다. `PlayerSkillHUD.prefab`의 `CombatSkillPicker`가 로컬 Player의 장착 UI를 담당한다.
 
-- 하단 Q/E/SPACE에 접근하면 화면 아래에 붙은 네 구획 반원이 나온다. 드래그 전 호버는 위에 설명 하나, 드래그 중에는 큰 디스크 아래에 설명 하나를 표시한다.
+- Q 또는 E 위에 커서를 두면 실제 후보 카드와 설명이 슬롯 바로 옆에 펼쳐진다. 가운데 슬롯에서는 위에 표시한다. 휠 한 칸으로 초점을 옮기며 먼 후보는 옅어지고 작아진다. 슬롯을 좌클릭하면 초점 후보를, 후보 카드를 좌클릭하면 그 카드의 스킬을 장착한다. 클릭과 휠을 받을 수 있는 영역에서는 커서에 해당 마우스 조작이 표시된다. 설정에서 첫 클릭으로 후보를 여는 방식도 고를 수 있다.
+- 화면 설정에서 Field의 Q/E를 왼쪽, 가운데, 오른쪽에 둔다. 가운데는 가로 배열과 하단 키, 좌우는 세로 배열과 바깥쪽 중앙 키를 사용한다. 기본값은 왼쪽과 바로 휠이다. `SkillDockLayout`, `FieldHudLayout`은 같은 위치 규칙을 화면 설정의 미리보기에도 제공한다. 보스 전투에서는 Q/E를 오른쪽 아래에 나란히 둔다. 남은 횟수는 키보다 작고 다른 서체를 사용한다.
+- 장착된 슬롯 위에서 우클릭하면 그 슬롯만 비운다. 설치 중에는 설치 취소가 우선한다. 스킬 보유량과 재사용 시간은 스킬이 계속 소유한다. 후보가 있는 빈 칸은 왼쪽 배치에서 오른쪽, 가운데에서 위, 오른쪽에서 왼쪽에 작은 화살표로 표시한다. 직접 비운 칸은 키를 눌렀을 때 잠깐 안내한다.
 - `PlayerSkillController.TryEquip(int slot, PlayerSkillId skill)`은 0=Q, 1=E에 장착한다. 새 스킬은 대상 슬롯만 교체하며, 반대 슬롯의 스킬을 가져오면 두 슬롯을 교환한다. 같은 슬롯·잘못된 슬롯/ID·준비 불가 상태는 `false`이며 변경 이벤트와 성공 표시가 없다. Space는 대상이 아니다.
 - `PlayerSkillLoadout.TryEquip`은 위 교체 규칙과 중복 방지를 담당한다. `Restore`는 E만 있는 정상 상태도 복원하며 같은 스킬의 Q/E 중복은 거부한다. 체크포인트 바이너리 형식은 바꾸지 않았다.
 - `PlayerSkillController.TryUseSlot(int slot)`은 실제 Q/E 입력 진입점이다. 잘못된 슬롯·입력 잠금·선택창 열림은 시도 이벤트 없이 거부한다. 허용된 입력만 `TryUse` 후 `SlotUseAttempted(slot, skill, accepted)`를 한 번 송출한다. 기존 `TryUse(PlayerSkillId)` 직접 호출의 동작은 유지한다.
-- 슬롯 View는 위 이벤트로 짧은 눌림을 표시한다. `PlayerSkillHud`는 미배정 슬롯일 때만 [공통 Alert](../03_scene-flow/common-alert-api.md)에 `skill/unassigned/0`, `skill/unassigned/1`을 보낸다. 소유자 교체·해제 때 구독을 정리한다. 알림은 App의 표시 서비스에 연결되며, App 초기화 전이나 종료 후에는 임시 Canvas를 만들지 않는다.
+- 슬롯 View는 위 이벤트로 짧은 눌림을 표시한다. 빈 슬롯은 아이콘 위치에 픽토그램을 표시하고, 장착할 수 있는 후보가 있으면 `CombatSkillPicker`가 해당 슬롯 옆 화살표를 밝힌다. 선택기가 없는 구형 연결에서는 공통 Alert로 빈 슬롯을 안내한다. 소유자 교체·해제 때 구독을 정리한다.
 - 설치형 스킬과 PlayerTurret은 실제 `TryConfirmPlacement` 거부 때 `PlacementRejected`를 송출한다. 미리보기의 실패 상태 갱신은 알림을 보내지 않는다. 이전 `_placementFailure` 라벨은 참조 호환용으로 남기고 숨긴다. 확정 실패는 `skill/placement-rejected` 하나로 중복 억제한다.
-- v6의 긴 설치 조작 안내도 숨긴다. 월드 미리보기와 범위는 유지한다. `CombatHudAlertLayout`이 기본 슬롯/반원의 실제 화면 높이를 `AlertStripView.SetScreenBottomClearance`에 전달하며, 텍스트 알림과 설명/디스크가 실제로 겹칠 때만 추가 여유를 확보한다. HUD 해제/우주선 방문 때 이 임시 경계를 해제한다.
-- Q/E/SPACE의 쿨타임은 카드 전체 크기의 Filled 이미지와 카드 윤곽 Mask를 사용한다. 입력 피드백은 실제 사용 시도에만 반응하며, 슬롯을 클릭해 선택창을 여는 행동을 스킬 발동으로 표시하지 않는다. SPACE는 실제 Dash 입력 결과를 별도 이벤트로 읽는다.
-- 드롭 영역은 화면 중앙을 기준으로 가로 거리에 따라 양끝으로 옅어진다. 대상 호버 시 장착 예고, 영역 밖에서는 취소 배지를 표시한다. 실제 장착 API가 성공한 뒤에만 디스크 확인 효과와 닫힘을 실행한다. 취소는 기존 장착을 보존한다.
-- `CombatSkillPicker.IsOpen`에는 닫힘 애니메이션이 끝나기 전 구간도 포함된다. 이 동안 기존 전투 입력 제한을 유지한다. ESC는 선택창이 먼저 소비하며 포커스/일시정지 전환은 드래그를 취소한다.
+- `CombatHudAlertLayout`은 스킬 후보와 설명, 설치 도움말이 실제 알림과 겹칠 때 표시 공간을 확보한다. HUD가 해제되거나 우주선에 들어가면 임시 경계를 해제한다.
+- Q/E 쿨타임은 카드의 Filled 이미지로 읽는다. 보스전의 SPACE 카드는 재충전 정도를 가로 미터로 표시한다. 입력 피드백은 실제 스킬 사용 및 대시 시도에 반응한다.
+- 장착에 성공하면 기존 Loadout의 슬롯이 바뀌고 해당 슬롯에 확인 연출과 기존 UI 효과음이 나온다. 후보 밖 클릭과 Esc는 기존 장착을 보존하며, 취소에 쓴 클릭은 공격으로 전달되지 않는다.
+- `IsOpen`은 닫힘 연출까지, `AcceptsSelectionInput`은 실제 선택을 시작한 구간만 표현한다. Q/E 키는 후보를 닫고 원래 스킬 실행으로 전달한다. 월드 설치와 조준 중에는 후보를 접는다.
 - `CombatWeaponStack`은 기존 네 버튼 전체의 CanvasGroup 알파와 위치·회전을 갱신한다. 선택 슬롯을 마지막 sibling으로 옮기므로 런타임 자식 순서는 슬롯 번호가 아니다. `PlayerWeaponHud._slots`의 직렬화 순서와 각 `SlotNumber`는 1~4를 유지한다.
-- 대시는 고정 `SPACE`와 Filled 쿨타임으로 표시한다. 남은 초는 표시하지 않는다. `CombatPlayerIndicators`는 기존 owner의 실제 탄약·조준·재장전 상태를 읽으며, XP는 `PlayerExperience.ExperienceGranted` 이벤트에만 반응한다. 저장 복원은 획득 팝업을 발생시키지 않는다.
+- `CombatPlayerIndicators`는 기존 owner의 실제 탄약·조준·재장전 상태를 읽으며, XP는 `PlayerExperience.ExperienceGranted` 이벤트에만 반응한다. 저장 복원은 획득 팝업을 발생시키지 않는다.
 
 v6 UI 계층은 Editor에서 제작한다. XP 팝업은 별도 World Space 프리팹 네 인스턴스를 풀링하며 Player HUD 내부 Canvas를 늘리지 않는다. 원본 무기/스킬 이미지와 기존 프리팹 GUID를 보존하고 본문 SDF만 HUD 전용으로 분리했다.
 
-우주선 내부에서는 `IsFieldVisible`이 `false`이며 Canvas/GraphicRaycaster를 숨긴다. actor는 해제하지 않는다. 드래그·선택 설명·월드 XP 팝업도 정리하고, Field 복귀 후 같은 owner의 최신 상태를 다시 표시한다. 판정은 `PlayerMatchPresence.Location`을 읽는 `CombatHudContext`이며 이동 권한이나 위치 원본을 변경하지 않는다.
+우주선 내부에서는 `CombatHudContext`가 `PlayerMatchPresence.Location`을 읽어 전투 HUD를 숨긴다. Field로 돌아오면 같은 owner의 최신 상태를 다시 표시한다. 시작 우주선에서는 `PlayerHubStatusShortcut`이 기존 `PlayerStatusPanel.TryOpen`에 연결된다.
 
 ## 배치와 편집
 
@@ -48,7 +50,7 @@ Unity에서 씬의 `Player Skill HUD`를 선택하거나 Prefab Mode로 열어
 
 ### 무기 선택창 편집
 
-2026-10-27 #565 대시 표시는 같은 Canvas의 `Dash Slot`에 배치했다. 하단 무기 선택창 오른쪽이며 Q/E 선택 카드에 포함하지 않는다. `PlayerDashHud`는 기존 로컬 HUD 소유자의 PlayerDash를 참조해 준비 상태·원형 쿨타임·남은 시간을 갱신한다. 위치·크기·키 글씨·배경·색은 프리팹에서 편집한다. 입력을 받는 버튼은 없고 Raycast Target은 꺼져 있다. [대시 API](player-dash-api.md)
+대시 표시는 같은 Canvas의 `Dash Slot`에 배치한다. 보스 HUD가 활성화되면 `PlayerDashHud`가 총기판의 오른쪽에 원본 아이콘과 재충전 미터를 배치하고, 로컬 HUD 소유자의 `PlayerDash`에서 준비 상태를 읽는다. [대시 API](player-dash-api.md)
 
 `Player Skill HUD > Weapon Hotbar`를 선택해 하단 위치·크기를 조절한다. 자식 `1 Spanner`, `2 DefaultGun`, `3 CryoBlaster`, `4 Sniper`에는 Button, 배경, 아이콘, 무기 이름, 숫자 배지와 선택 표시가 이미 들어 있다. 각 RectTransform과 Image/TMP 속성을 직접 편집한다. 아이콘 원본은 `Assets/Art/UI/PlayerWeapons/`다. 별도 Canvas는 추가하지 않았다.
 

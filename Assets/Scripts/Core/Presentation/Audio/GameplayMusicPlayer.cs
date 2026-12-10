@@ -35,6 +35,7 @@ namespace TeamHJD.Game.Presentation
         private readonly IGameplayMusicData _data;
         private readonly Slot[] _slots = new Slot[2];
         private readonly AudioSource[] _sources;
+        private readonly AudioLowPassFilter[] _pauseFilters = new AudioLowPassFilter[2];
         private readonly MusicShuffleBag<AudioClip> _day, _night;
         private readonly System.Collections.Generic.HashSet<AudioClip> _failed = new();
         private GameplayMusicContext _context;
@@ -70,7 +71,23 @@ namespace TeamHJD.Game.Presentation
                 source.Stop(); source.clip = null; source.playOnAwake = false; source.loop = false;
                 source.pitch = 1; source.volume = 0; source.spatialBlend = 0; source.dopplerLevel = 0; source.priority = 0;
                 GameAudioManager.RouteMusic(source);
+                var filter = source.GetComponent<AudioLowPassFilter>();
+                if (filter == null) filter = source.gameObject.AddComponent<AudioLowPassFilter>();
+                filter.lowpassResonanceQ = 1;
+                filter.enabled = false;
+                _pauseFilters[i] = filter;
                 _slots[i] = new Slot { Source = source }; _sources[i] = source;
+            }
+        }
+
+        internal void SetPauseFilter(float weight)
+        {
+            float cutoff = Mathf.Lerp(22000, 3200, Mathf.SmoothStep(0, 1, weight));
+            foreach (var filter in _pauseFilters)
+            {
+                if (filter == null) continue;
+                filter.cutoffFrequency = cutoff;
+                filter.enabled = weight > .001f;
             }
         }
 
