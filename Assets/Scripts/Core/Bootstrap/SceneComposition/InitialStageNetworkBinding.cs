@@ -23,6 +23,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField] private InitialStageNetworkEntry _entry = InitialStageNetworkEntry.Manual;
         [SerializeField, Min(0.1f)] private float _turretInteractionDistance = 10f;
         private TurretCommandSceneScope _turretCommands;
+        private NetworkFieldPlayerScope _fieldPlayers;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
         public MatchTeamPings TeamPings { get; private set; }
@@ -35,7 +36,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_turretCommands == null || _turretCommands.MatchId != matchId)
                 throw new InvalidOperationException("Register the actor against the current Match command scope.");
             var config = _matches?.Descriptor?.Config;
-            if (actor == null || config == null || config.MatchId != matchId)
+            if (actor == null || actor.scene != gameObject.scene || config == null || config.MatchId != matchId)
                 throw new InvalidOperationException("Register the actual actor in its prepared Match.");
             int slot = -1;
             for (int index = 0; index < config.Players.Count; index++)
@@ -49,17 +50,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var identity = actor.GetComponent<PlayerActorIdentity>();
             if (identity != null && !identity.PlayerId.IsEmpty && identity.PlayerId != playerId)
                 throw new InvalidOperationException("The actor belongs to another logical Player.");
+            if (identity == null)
+                identity = actor.AddComponent<PlayerActorIdentity>();
+            if (identity.PlayerId.IsEmpty)
+                identity.Bind(playerId, slot);
+            else
+                identity.BindCheckpointSlot(slot);
+
             var commands = _turretCommands.RegisterAuthorityActor(playerId, actor);
-            try
-            {
-                if (identity == null)
-                    identity = actor.AddComponent<PlayerActorIdentity>();
-                if (identity.PlayerId.IsEmpty)
-                    identity.Bind(playerId, slot);
-                else
-                    identity.BindCheckpointSlot(slot);
-                return new AuthorityActorLease(commands, _scene.RegisterAuthorityPresence(playerId, actor));
-            }
+            try { return new AuthorityActorLease(commands, _scene.RegisterAuthorityPresence(playerId, actor)); }
             catch { commands.Dispose(); throw; }
         }
         private sealed class AuthorityActorLease : IDisposable
@@ -378,6 +377,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _turretCommands = new TurretCommandSceneScope(_matches, _session, _app.NetworkTurretCommands, _app.NetworkTurretPresentation,
                     _scene.GetComponent<TurretMatchBinding>(), _scene.RegionBinding.ControlUnit,
                     _scene.LocalPlayerActors, _turretInteractionDistance);
+                if (descriptor.Participants.Count > 1)
+                    _fieldPlayers = new NetworkFieldPlayerScope(_manager, _scene, this);
                 if (_session.IsServer)
                 {
                     _regions.BindHostSource(_scene.RegionBinding.Source);
@@ -460,10 +461,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
         private void ReleaseCommandScope()
         {
-            TurretCommandSceneScope scope = _turretCommands;
+            var players = _fieldPlayers;
+            var commands = _turretCommands;
+            _fieldPlayers = null;
             _turretCommands = null;
-            scope?.Dispose();
+            try { players?.Dispose(); }
+            finally { commands?.Dispose(); }
         }
+
+        internal bool TryGetRemoteAuthorityActor(ulong connection, out GameObject actor)
+        {
+            actor = null;
+            return _fieldPlayers != null && _fieldPlayers.TryGetAuthorityActor(connection, out actor);
+        }
+
         private void OnRegionSource(IRegionGridSource source)
         {
             if (!_session.IsServer && _scene != null)
@@ -500,6 +511,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             try
             {
                 _timeReplication?.Pump();
+                _fieldPlayers?.Pump();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
             }
