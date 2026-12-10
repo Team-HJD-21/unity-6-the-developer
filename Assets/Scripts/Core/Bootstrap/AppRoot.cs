@@ -42,6 +42,7 @@ namespace TeamHJD.Game.Bootstrap
             get; private set;
         }
         internal bool IsCurrentMatchRunning => _currentMatch != null && !_currentMatch.IsDisposed && _currentMatch.IsGameplayRunning;
+        public MatchConfig CurrentMatchConfig => _currentMatch?.Config;
         internal string GameFlowTravelRestriction => GetSceneTravelRestriction();
         internal bool TryGetCompositionFailure(string sceneKey, out Exception error) => _compositionFailures.TryGetValue(sceneKey, out error);
         // Scene 준비/시작의 비동기 실패도 입장 대기자에게 즉시 전달합니다.
@@ -188,7 +189,6 @@ namespace TeamHJD.Game.Bootstrap
 #if UNITY_EDITOR
         public event Action<BattlefieldSpatialSnapshot> BattlefieldSnapshotChanged;
         public BattlefieldSpatialSnapshot CurrentBattlefieldSnapshot => _currentMatch?.Battlefield;
-        public MatchConfig CurrentMatchConfig => _currentMatch?.Config;
 #endif
 
         public UiDisplaySettings DisplaySettings { get; private set; }
