@@ -4,6 +4,14 @@
 
 최종 갱신: 2026-11-14. 전술 화면의 구현과 URP 재검수 범위는 다음 절을 따른다. 기존 HUD v6 인수와 새 전술 UI 인수는 구분한다.
 
+## 2026-12-10 협동 팀 핑
+
+[PR #795](https://github.com/Team-HJD-21/unity-6-the-developer/pull/795) · 병합된 [PR #783](https://github.com/Team-HJD-21/unity-6-the-developer/pull/783) 후속.
+
+Field·미니맵·전술지도 본체와 전체도에서 Alt+좌클릭으로 찍은 위치를 Host가 확인한다. 같은 Match의 두 참가자에게 같은 월드 위치를 표시한다. 일반 미니맵 클릭은 배율 초기화, 더블클릭은 지도 열기, 전술지도 우클릭은 개인 목표다. 핑 표시는 실시간 7초 동안 유지되고 전송은 1초 간격이다.
+
+Windows 개발 빌드의 Stage_1에서 로컬 Host·Client 두 프로세스로 세 화면 각각 양방향을 확인했다. 좌표 6건이 일치했고 입력 중 기본 공격은 0회였다. 검증 빌드에는 [PR #786](https://github.com/Team-HJD-21/unity-6-the-developer/pull/786)의 원격 플레이어 연결을 포함했다.
+
 ## 2026-11-13 전술 화면
 
 `InitialStagePlayerHUD.prefab`의 기존 `StageTurretControlView`를 제거하고 `TacticalCommandController`로 연결했다. 아래 과거 기록의 일반 클릭 선택·상세 패널보다 이 절을 우선한다. 실제 검증 결과와 제한은 [전술 화면 구현 기록](../../01_planning/02_implementation-records/2026/11/2026-11-13-tactical-command-view.md)을 확인한다.
