@@ -10,6 +10,8 @@ using UnityEngine;
 /// <summary>Stage 1 테스트 사본에만 기존 Match와 함께 움직이는 AI를 추가합니다.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(InitialStageCompositionRoot))]
+// 전술 HUD가 지도 설정을 읽기 전에 테스트 씬용 스타일을 연결합니다.
+[DefaultExecutionOrder(-251)]
 public sealed class AllyPlayerStageTest : MonoBehaviour
 {
     [SerializeField] private AllyPlayerBrain _allyPrefab;
@@ -18,6 +20,23 @@ public sealed class AllyPlayerStageTest : MonoBehaviour
     private AllyPlayerBrain _ally;
     private IRandomSource _combatRandom;
     private System.IDisposable _combatRandomBinding;
+    private TacticalHudStyle _testHudStyle;
+
+    private void Awake()
+    {
+        var scene = gameObject.scene;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            var tactical = root.GetComponentInChildren<TacticalCommandController>(true);
+            if (tactical == null || tactical.Style == null) continue;
+
+            // Stage 1의 최신 지도 텍스처와 좌표는 공유하고 씬 경로만 테스트 사본에 맞춥니다.
+            _testHudStyle = Instantiate(tactical.Style);
+            _testHudStyle.TerrainScene = scene.path;
+            tactical.Style = _testHudStyle;
+            break;
+        }
+    }
 
     private IEnumerator Start()
     {
@@ -48,7 +67,7 @@ public sealed class AllyPlayerStageTest : MonoBehaviour
     private void OnGUI()
     {
         if (_ally == null) return;
-        GUI.Box(new Rect(Screen.width - 232, 72, 220, 28), $"ALLY AI  /  {_ally.CurrentGoal}");
+        GUI.Box(new Rect(12, 12, 220, 28), $"ALLY AI  /  {_ally.CurrentGoal}");
         var camera = CameraManager.Current?.OutputCamera ?? Camera.main;
         if (camera == null) return;
         Vector3 position = camera.WorldToScreenPoint(_ally.transform.position + Vector3.up * 1.45f);
@@ -60,5 +79,6 @@ public sealed class AllyPlayerStageTest : MonoBehaviour
     {
         _combatRandomBinding?.Dispose();
         _spawner?.Dispose();
+        if (_testHudStyle != null) Destroy(_testHudStyle);
     }
 }

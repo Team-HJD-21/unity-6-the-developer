@@ -1750476,7 +1750476,7 @@ Transform:
   m_GameObject: {fileID: 765547576}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 122.92114, y: -45.84768, z: 0}
+  m_LocalPosition: {x: 17.321148, y: -57.147682, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1753852,6 +1753852,7 @@ GameObject:
   - component: {fileID: 1058705462}
   - component: {fileID: 1058705464}
   - component: {fileID: 1058705465}
+  - component: {fileID: 1058705466}
   - component: {fileID: 1058705467}
   m_Layer: 14
   m_Name: Spaceship
@@ -1754033,6 +1754034,18 @@ PolygonCollider2D:
       - {x: -2.27, y: -5.1549997}
       - {x: -1.09, y: -5.1549997}
   m_UseDelaunayMesh: 1
+--- !u!114 &1058705466
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1058705461}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fbc2c3a074b4b84a722e402951c6038, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PoC.Spaceship.Scripts.MutiScene.SpaceshipAnimationEventAdapter
 --- !u!114 &1058705467
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1754883,6 +1754896,7 @@ GameObject:
   - component: {fileID: 1250254887}
   - component: {fileID: 1250254886}
   - component: {fileID: 1250254888}
+  - component: {fileID: 1250254889}
   m_Layer: 0
   m_Name: WeatherManager
   m_TagString: Untagged
@@ -1754951,6 +1754965,18 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::CountTick
   weatherChangeTime: 5
+--- !u!114 &1250254889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1250254885}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d681a957a844bdea893b762e4b011cf, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Map.WeatherChangeEvent
 --- !u!1 &1278898356
 GameObject:
   m_ObjectHideFlags: 0

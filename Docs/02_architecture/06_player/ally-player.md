@@ -8,16 +8,18 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 
 | 씬 | 확인할 동작 |
 | --- | --- |
-| [Stage_1_AllyPlayerTest.unity](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity) | 실제 Stage 1 지형, NavMesh, 적 스폰, 필드 포탑과 점유 상태를 사용한다. 사람 플레이어 근처에 AI가 스폰되고 화면 오른쪽 위의 `ALLY AI` 표시에서 현재 목표를 볼 수 있다. 점유율이 100%에 도달하면 기존 컷씬과 보스방 전환을 실행한다. |
+| [Stage_1_AllyPlayerTest.unity](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity) | 실제 Stage 1 지형, NavMesh, 적 스폰, 필드 포탑과 점유 상태를 사용한다. AI는 원본 씬의 두 번째 시작 지점에 스폰되고 화면 왼쪽 위의 `ALLY AI` 표시에서 현재 목표를 볼 수 있다. 점유율이 100%에 도달하면 기존 컷씬과 보스방 전환을 실행한다. |
 | [AllyPlayerTest.unity](../../../Assets/Scenes/Tests/AllyPlayerTest.unity) | 열린 지형에서 제어장치 근처의 연습용 적을 공격하고 손상된 포탑을 수리한 뒤 경계 지점으로 복귀한다. 화면의 `YOU`와 `ALLY AI`로 캐릭터를 구분하며 왼쪽 위에 AI 목표와 포탑 체력이 표시된다. |
 
 `Stage_1_AllyPlayerTest`는 NGO 씬 관리로 `Stage_1_BossRoom`을 로드한다. Build Profiles의 씬 목록에는 테스트 씬과 보스방을 모두 활성화한다.
+
+테스트 씬의 미니맵과 전술지도는 Stage 1의 지형 텍스처와 월드 범위를 사용한다. `AllyPlayerStageTest`가 실행 중 HUD 스타일을 복제하고 지형을 표시할 씬 경로를 테스트 씬에 맞춘다.
 
 프로젝트 창에서 `AllyPlayerBehavior.asset`을 더블클릭하면 그래프를 연다. Play 중 Hierarchy에서 생성된 `Ally Player`의 Behavior Agent를 선택하고 그래프의 디버그 대상으로 잡으면 실행 중인 분기를 볼 수 있다. 우선순위를 조정할 때는 `Try In Order` 아래 노드를 좌우로 옮긴 뒤 그래프를 저장한다. 가장 왼쪽 행동부터 검사한다. [아군 Behavior 그래프](../../../Assets/Data/Player/AllyPlayerBehavior.asset)
 
 ## Stage 1 동기화
 
-`git pull` 전후로 원본 `Stage_1.unity`의 변경을 확인한다. 원본 씬에 변경이 들어오면 추가·수정·삭제된 내용을 `Stage_1_AllyPlayerTest.unity`에도 반영한다. 테스트용 `AllyPlayerStageTest` 컴포넌트와 아군 시작 위치, 보스방 전환에 필요한 씬 등록을 유지한다. 원본에서 아군 시작 지점을 옮기거나 삭제한 경우에는 해당 변경을 반영한 뒤 아군 스폰 참조를 다시 연결한다. [Stage 1 원본](../../../Assets/Scenes/Gameplay/Stage_1.unity) · [아군 테스트 씬](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
+`git pull` 전후로 원본 `Stage_1.unity`의 변경을 확인한다. 테스트 씬은 원본의 씬 데이터를 사용하고 `InitialStageCompositionRoot`에 테스트용 `AllyPlayerStageTest` 컴포넌트만 추가한다. 이 컴포넌트의 시작 지점은 원본의 `slotIndex: 1`인 `PlayerStart`를 참조한다. 테스트 씬과 보스방은 Build Profiles에 등록한다. [Stage 1 원본](../../../Assets/Scenes/Gameplay/Stage_1.unity) · [아군 테스트 씬](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
 
 ## 스크립트별 역할
 
