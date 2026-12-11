@@ -25,12 +25,12 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 
 | 스크립트 | 진입점과 책임 |
 | --- | --- |
-| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `BindStage()`로 Stage의 지역 상태를 연결하고, `Bind()`로 작은 테스트 씬의 연습용 대상을 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격을 결정한다. |
-| [AllyPlayerInputController.cs](../../../Assets/Scripts/Features/Player/AllyPlayerInputController.cs) | Brain이 정한 행동을 캐릭터의 공통 입력에 전달하고 조작권을 가진 동안 사격 제약을 연결한다. |
-| [AllyPlayerShotPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayerShotPlanner.cs) · [AllyPlayerRepairPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayerRepairPlanner.cs) | 후보 사격 위치·실제 총구 사선과 포탑 수리 접근점을 검사한다. |
-| [AllyPlayerBehaviorActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayerBehaviorActions.cs) | 그래프의 타깃 탐색·교전·수리 노드를 기존 아군 행동에 연결한다. 실행 조건을 충족한 노드는 성공을 반환하고, 다음 프레임에는 그래프가 우선순위를 다시 평가한다. |
-| [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 `FieldSimulationActor`에 같은 필드 시계와 매치 종료 신호를 연결한다. 제어장치 Transform과 순찰용 지역 상태를 프리팹에 붙은 Brain에 전달한다. |
-| [AllyPlayerTestScenario.cs](../../../Assets/Scripts/Features/Player/AllyPlayerTestScenario.cs) | `Start()`에서 작은 씬의 사람·AI 플레이어를 생성한다. 포탑을 최대 체력의 70%로 초기화하고 연습용 적 목록, 수리 접근점, 경계 복귀점을 Brain에 연결한다. |
+| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `BindStage()`로 Stage의 지역 상태를 연결하고, `Bind()`로 작은 테스트 씬의 연습용 대상을 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격을 결정한다. |
+| [AllyPlayerInputController.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerInputController.cs) | Brain이 정한 행동을 캐릭터의 공통 입력에 전달하고 조작권을 가진 동안 사격 제약을 연결한다. |
+| [AllyPlayerShotPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerShotPlanner.cs) · [AllyPlayerRepairPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerRepairPlanner.cs) | 후보 사격 위치·실제 총구 사선과 포탑 수리 접근점을 검사한다. |
+| [AllyPlayerBehaviorActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBehaviorActions.cs) | 그래프의 타깃 탐색·교전·수리 노드를 기존 아군 행동에 연결한다. 실행 조건을 충족한 노드는 성공을 반환하고, 다음 프레임에는 그래프가 우선순위를 다시 평가한다. |
+| [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 `FieldSimulationActor`에 같은 필드 시계와 매치 종료 신호를 연결한다. 제어장치 Transform과 순찰용 지역 상태를 프리팹에 붙은 Brain에 전달한다. |
+| [AllyPlayerTestScenario.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerTestScenario.cs) | `Start()`에서 작은 씬의 사람·AI 플레이어를 생성한다. 포탑을 최대 체력의 70%로 초기화하고 연습용 적 목록, 수리 접근점, 경계 복귀점을 Brain에 연결한다. |
 
 ## 행동 우선순위
 
@@ -79,12 +79,12 @@ Stage에서 새 적을 고르면 전장 시간으로 0.5초 동안 조준한 뒤
 
 ## 아군 AI 스킬 사용 인수인계
 
-현재 아군 컨트롤러의 `SetIntent()`는 이동 방향, 조준 좌표, 기본 공격 유지 여부를 전달한다. AI 스킬 발동은 후속 연동 항목이다. AI가 스킬 슬롯과 필요한 표적이나 월드 좌표를 전달하면 `PlayerSkillController`와 각 스킬 컴포넌트가 사용 조건과 실제 효과를 처리하는 구조로 연결할 수 있다. [AI 판단 코드](../../../Assets/Scripts/Features/Player/AllyPlayerBrain.cs) · [스킬 컨트롤러](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.cs)
+현재 아군 컨트롤러의 `SetIntent()`는 이동 방향, 조준 좌표, 기본 공격 유지 여부를 전달한다. AI 스킬 발동은 후속 연동 항목이다. AI가 스킬 슬롯과 필요한 표적이나 월드 좌표를 전달하면 `PlayerSkillController`와 각 스킬 컴포넌트가 사용 조건과 실제 효과를 처리하는 구조로 연결할 수 있다. [AI 판단 코드](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) · [스킬 컨트롤러](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.cs)
 
 ### 스폰할 때 프리셋 연결
 
 - AI 레벨, 스킬 해금·강화 레벨, 전투 후보 네 칸, 실제 Q/E 장착은 스폰 시 AI actor의 프리셋으로 준비한다. 테스트 연결 지점은 `AllyPlayerStageTest.Start()`에서 actor를 생성하고 `FieldSimulationActor.Attach()`를 호출한 뒤다. 후보에 들어간 스킬 중 Q/E에 장착한 스킬만 사용할 수 있다. 테스트에서는 기본 해금·후보 상태인 **시한폭탄**을 Q에 장착하는 것부터 확인한다. `TryEquip(0, PlayerSkillId.Bomb)`은 준비 가능 상태와 해금·후보·스킬 설정을 검사한다. [스킬 해금·후보·장착 규칙](player-skill-tree-api.md)
-- 다른 스킬의 프리셋이 필요해지면 Player 쪽에 스폰 초기화 진입점을 두고 기존 해금·후보·레벨의 유효성 규칙을 적용한다. 사람 플레이어는 `UpgradeTable`이나 `I → 스킬 트리`에서 자기 연구를 관리한다. `TrySetCandidate()`는 우주선 위치를 요구하고, `BindInputBlocker()`는 입력 scope를 키로 연구와 장착을 전달하므로, AI의 프리셋에는 별도의 actor 소유 상태가 필요하다. [AI 스폰 위치](../../../Assets/Scripts/Features/Player/AllyPlayerStageTest.cs) · [사람 플레이어의 세션 상태 전달](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.Session.cs)
+- 다른 스킬의 프리셋이 필요해지면 Player 쪽에 스폰 초기화 진입점을 두고 기존 해금·후보·레벨의 유효성 규칙을 적용한다. 사람 플레이어는 `UpgradeTable`이나 `I → 스킬 트리`에서 자기 연구를 관리한다. `TrySetCandidate()`는 우주선 위치를 요구하고, `BindInputBlocker()`는 입력 scope를 키로 연구와 장착을 전달하므로, AI의 프리셋에는 별도의 actor 소유 상태가 필요하다. [AI 스폰 위치](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) · [사람 플레이어의 세션 상태 전달](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.Session.cs)
 
 ### 기존 스킬 실행 경로 재사용
 
@@ -101,7 +101,7 @@ Stage에서 새 적을 고르면 전장 시간으로 0.5초 동안 조준한 뒤
 
 ## 검증 결과
 
-Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 두 테스트 씬을 플레이했다. `AllyPlayerTest`에서는 적을 교전 대상으로 먼저 고르고, 적을 제거하면 스패너로 포탑 체력을 회복했으며, Behavior Agent를 끄면 이동·공격 입력이 해제됐다. `Stage_1_AllyPlayerTest`에서는 아군이 실제로 이동했고, 체력을 낮추면 후퇴를 선택하고 회복되면 다른 행동을 골랐다. [그래프 회귀 테스트](../../../Assets/Scripts/Features/Player/Tests/Editor/AllyPlayerBehaviorTests.cs)
+Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 두 테스트 씬을 플레이했다. `AllyPlayerTest`에서는 적을 교전 대상으로 먼저 고르고, 적을 제거하면 스패너로 포탑 체력을 회복했으며, Behavior Agent를 끄면 이동·공격 입력이 해제됐다. `Stage_1_AllyPlayerTest`에서는 아군이 실제로 이동했고, 체력을 낮추면 후퇴를 선택하고 회복되면 다른 행동을 골랐다. [그래프 회귀 테스트](../../../Assets/Scripts/Features/Player/AllyPlayer/Tests/Editor/AllyPlayerBehaviorTests.cs)
 
 보스 전환 검증에서는 `Stage_1_AllyPlayerTest`의 점유 가능 셀을 모두 점유 상태로 설정했다. 기존 컷씬 후 실제 `Stage_1_BossRoom`이 로드되고, 참가 플레이어가 이동해 보스 전투 단계에 진입했다.
 
