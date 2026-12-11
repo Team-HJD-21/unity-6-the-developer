@@ -1,0 +1,117 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { collectCandidates, resolveVerifiedFindings } = require('./pr-review-resolve.cjs');
+
+const original = 'a'.repeat(40);
+const head = 'b'.repeat(40);
+const path = 'Assets/Scripts/Example.cs';
+const commentId = 3_000_000_001;
+const marker = '<!-- the-developer-finding:' + '4'.repeat(64) + ':' + '5'.repeat(64) + ' -->\n';
+const fix = { commentId, line: 1, code: 'if (target == null) return;', reason: 'Guards the null dereference.' };
+
+function setup(options = {}) {
+  const pull = { number: 791, state: 'open', draft: false,
+    head: { sha: head, repo: { id: 1 } }, base: { sha: 'base', ref: 'main' } };
+  const context = { repo: { owner: 'team', repo: 'game' },
+    payload: { action: 'synchronize', pull_request: pull, repository: { id: 1 } } };
+  const comment = { id: commentId, node_id: 'comment', path, body: marker + 'Null target crashes.',
+    user: { login: 'github-actions[bot]' }, original_commit_id: original, ...options.comment };
+  const thread = { id: 'thread', path, isResolved: false, viewerCanResolve: true,
+    comments: { nodes: [{ id: 'comment' }] }, ...options.thread };
+  const before = options.before ?? 'target.Fire();';
+  const after = options.after ?? fix.code + '\ntarget.Fire();';
+  const mutations = [];
+  let pullReads = 0;
+  const github = {
+    paginate: async () => [comment],
+    rest: {
+      pulls: {
+        listReviewComments() {},
+        get: async () => ({ data: ++pullReads > 1 && options.stale
+          ? { ...pull, head: { ...pull.head, sha: 'new' } } : pull }),
+      },
+      repos: {
+        compareCommitsWithBasehead: async () => ({ data: {
+          status: 'ahead', merge_base_commit: { sha: original },
+          files: [{ filename: path, status: 'modified', additions: 1, deletions: 0,
+            patch: '@@ -1 +1,2 @@\n+' + after.split('\n')[0] + '\n target.Fire();', ...options.file }],
+        } }),
+        getContent: async ({ ref }) => {
+          const bytes = Buffer.from(ref === original ? before : after);
+          return { data: { type: 'file', encoding: 'base64', path, size: bytes.length,
+            content: bytes.toString('base64') } };
+        },
+      },
+    },
+    graphql: async (query, { id }) => {
+      if (query.startsWith('query ReviewThreads')) return { repository: { pullRequest: {
+        reviewThreads: { nodes: [thread], pageInfo: { hasNextPage: false } },
+      } } };
+      if (query.startsWith('query ReviewThreadForResolution')) return { node: thread };
+      mutations.push(id);
+      return { resolveReviewThread: { thread: { id, isResolved: true } } };
+    },
+  };
+  const core = { info() {}, warning() {} };
+  return { mutations, candidates: () => collectCandidates(github, context),
+    resolve: (fixes = [fix]) => resolveVerifiedFindings(github, context, core, { fixes }) };
+}
+
+test('resolves a verified fix on an older bot finding', async () => {
+  const run = setup();
+  await run.resolve();
+  assert.deepEqual(run.mutations, ['thread']);
+});
+
+test('excludes human threads, replies and unrelated bot messages', async () => {
+  for (const comment of [
+    { user: { login: 'someone' } },
+    { in_reply_to_id: 123 },
+    { body: 'Bot reply without a finding marker.' },
+  ]) {
+    const run = setup({ comment });
+    assert.deepEqual(await run.candidates(), []);
+    await run.resolve();
+    assert.deepEqual(run.mutations, []);
+  }
+});
+
+test('keeps uncertain findings and unmatched evidence open', async () => {
+  for (const fixes of [[], [{ ...fix, line: 2 }], [{ ...fix, code: 'made up' }], [fix, fix]]) {
+    const run = setup();
+    await run.resolve(fixes);
+    assert.deepEqual(run.mutations, []);
+  }
+});
+
+test('does not resolve using whitespace-only or comment-only changes', async () => {
+  const whitespace = setup({ before: 'if(target==null) return;\ntarget.Fire();' });
+  await whitespace.resolve();
+  assert.deepEqual(whitespace.mutations, []);
+  const code = '// if (target == null) return;';
+  const comment = setup({ after: code + '\ntarget.Fire();' });
+  await comment.resolve([{ ...fix, code }]);
+  assert.deepEqual(comment.mutations, []);
+});
+
+test('leaves missing or incomplete code evidence open', async () => {
+  for (const file of [{ status: 'renamed' }, { additions: 4 }, { patch: undefined }]) {
+    const run = setup({ file });
+    await run.resolve();
+    assert.deepEqual(run.mutations, []);
+  }
+});
+
+test('skips an already resolved thread or a thread GitHub will not let the bot resolve', async () => {
+  for (const thread of [{ isResolved: true }, { viewerCanResolve: false }]) {
+    const run = setup({ thread });
+    await run.resolve();
+    assert.deepEqual(run.mutations, []);
+  }
+});
+
+test('checks the current PR head again before the mutation', async () => {
+  const run = setup({ stale: true });
+  await run.resolve();
+  assert.deepEqual(run.mutations, []);
+});
