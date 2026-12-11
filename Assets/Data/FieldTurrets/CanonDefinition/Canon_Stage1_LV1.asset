@@ -17,10 +17,10 @@ MonoBehaviour:
   _role: 0
   _level: 1
   _damage: 6
-  _range: 40
+  _range: 30
   _rotationSpeed: 500
   _targetingAngle: 10
-  _fireRate: 8
+  _fireRate: 7
   _maxHealth: 500
   _power: 20
   _overHeatTime: 10
