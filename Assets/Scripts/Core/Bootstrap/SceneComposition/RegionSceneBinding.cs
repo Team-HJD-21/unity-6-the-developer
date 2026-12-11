@@ -85,6 +85,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             FieldTurretInstanceRegistry.SnapshotChanged -= OnTurretChanged;
             ReleaseCombatSources();
             _staticCapture.Clear();
+            _cellCapture = null;
             _session = null;
             _source = null;
             _lastInputs = null;
