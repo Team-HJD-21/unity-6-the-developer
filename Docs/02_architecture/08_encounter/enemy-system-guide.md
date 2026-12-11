@@ -151,7 +151,7 @@ Troll, BattleTroll, Treant, GreenGolem, MushroomTreant와 InfectiousMushroom은 
 
 ### NavMesh 목표 투영과 체크포인트
 
-`EnemyMovement.GetTargetProjectionDistance()`가 런타임 추적과 EnemyTest 분산 스폰의 목표 투영 거리를 정한다. 기본 거리는 4이고, 대형 Agent는 소형과의 반지름 차이만큼 탐색 거리를 늘린다. 현재 대형 거리는 5.3이다. Stage1 미사일 터렛 (7)은 시설 중심에서 대형 보행면까지 약 4.55가 떨어져 있어 거리 4로는 투영이 실패했다. `PathComplete` 경로를 따라 이동하며, 시설 타깃의 경로가 없으면 경로 갱신 타이머에서 다시 시도한다.
+`EnemyMovement.TryProjectTarget()`은 런타임 추적과 EnemyTest 분산 스폰에서 같은 기준으로 목표 피벗 주변의 보행 지점을 찾는다. 첫 탐색 거리는 4이고, 대형 Agent는 소형과의 반지름 차이만큼 늘어난다. 현재 대형 거리는 5.3이다. 첫 탐색이 실패하고 대상에 `ControlUnitHealth`가 있으면 반경 10으로 한 번 더 검색한다. CU를 장애물로 구운 Stage_1에서 CU 중심부터 보행면까지 약 6.87(소형), 9.50(대형)이어서 기존 거리로는 목적지를 찾지 못했다. Enemy는 `PathComplete` 경로를 따라 이동하며, 시설 타깃의 경로가 없으면 갱신 타이머에서 다시 시도한다. 공격 사거리는 기존대로 콜라이더 간격으로 판정한다.
 
 체크포인트는 감속 효과와 남은 시간을 저장하고, 복원 위치와 타깃에서 Agent 경로를 다시 계산한다. 이전 저장 파일의 경유점과 정지 플래그 필드는 형식 호환을 위해 읽어서 소비한다.
 

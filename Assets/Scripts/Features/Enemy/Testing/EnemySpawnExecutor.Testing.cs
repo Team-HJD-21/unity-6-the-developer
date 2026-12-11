@@ -23,8 +23,6 @@ public partial class EnemySpawnExecutor
         if (!NavMesh.SamplePosition(origin, out NavMeshHit start, point.SpawnRadius + 0.001f, filter))
             return null;
 
-        float projectionDistance = EnemyMovement.GetTargetProjectionDistance(filter.agentTypeID);
-
         var path = new NavMeshPath();
         TargetableComponent best = null;
         bool bestIsTestTarget = false;
@@ -47,7 +45,7 @@ public partial class EnemySpawnExecutor
             float distance = (start.position - goal).sqrMagnitude;
             if (isTestTarget == bestIsTestTarget && distance >= bestDistance)
                 continue;
-            if (!NavMesh.SamplePosition(goal, out NavMeshHit destination, projectionDistance, filter) ||
+            if (!EnemyMovement.TryProjectTarget(target.TargetTransform, filter, out NavMeshHit destination) ||
                 !NavMesh.CalculatePath(start.position, destination.position, filter, path) ||
                 path.status != NavMeshPathStatus.PathComplete)
                 continue;
