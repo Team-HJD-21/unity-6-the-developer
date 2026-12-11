@@ -124,9 +124,9 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(_skill.GetSlot(2).HealthRatio, Is.EqualTo(.5f));
         deployed.Health.ApplyDamage(40); panel.Refresh();
         string Text(int i) => ((TMPro.TMP_Text)data.FindProperty("_statuses").GetArrayElementAtIndex(i).objectReferenceValue).text;
-        Assert.That(Text(0), Does.Contain("DEPLOYED").And.Contain("60%"));
-        Assert.That(Text(1), Does.Contain("REBUILD"));
-        Assert.That(Text(2), Does.Contain("READY").And.Contain("50%"));
+        Assert.That(Text(0), Does.Contain("설치됨").And.Contain("60%"));
+        Assert.That(Text(1), Does.Contain("복구 중"));
+        Assert.That(Text(2), Does.Contain("설치 가능").And.Contain("50%"));
         yield return null;
         Assert.That(panel.Select(2), Is.True);
         Assert.That(_skill.TryConfirmPlacement(Origin + Vector3.right * 4), Is.True);
@@ -277,7 +277,8 @@ public sealed class PlayerTurretSlotRuntimeTests
         var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", Private).GetValue(view);
         Assert.That(numbers.isActiveAndEnabled && numbers.font.HasCharacters(numbers.text), Is.True);
         var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", Private).GetValue(view);
-        Assert.That(panel.GetComponent<Image>().isActiveAndEnabled, Is.True);
+        Assert.That(panel.GetComponentInChildren<TeamHJD.Game.Presentation.MissionMeter>().isActiveAndEnabled, Is.True);
+        Assert.That(panel.GetComponent<Image>().isActiveAndEnabled, Is.False, "Restoration is attached directly to the turret.");
         Assert.That(panel.localScale, Is.EqualTo(Vector3.one));
 
         Assert.That(PlayerTurretRestoreProgress.TryAdvance(turret, .1f, 9f), Is.True);

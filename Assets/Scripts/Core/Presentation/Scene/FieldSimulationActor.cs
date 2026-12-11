@@ -98,7 +98,10 @@ namespace TeamHJD.Game.Presentation.Scene
             foreach (var item in _bodies)
                 if (item.body != null)
                 {
-                    item.body.simulated = item.simulated; item.body.linearVelocity = item.velocity; item.body.angularVelocity = item.angular;
+                    item.body.simulated = item.simulated;
+                    if (item.body.bodyType == RigidbodyType2D.Static) continue;
+                    item.body.linearVelocity = item.velocity;
+                    item.body.angularVelocity = item.angular;
                     if (item.sleeping) item.body.Sleep(); else item.body.WakeUp();
                 }
             foreach (var item in _animators) if (item.animator != null) item.animator.speed = item.speed;
@@ -136,7 +139,11 @@ namespace TeamHJD.Game.Presentation.Scene
             if (found >= 0) _bodies[found] = entry;
             else _bodies.Add(entry);
             state.ApplyPose(body);
-            body.linearVelocity = state.Velocity; body.angularVelocity = state.AngularVelocity;
+        if (body.bodyType != RigidbodyType2D.Static)
+        {
+            body.linearVelocity = state.Velocity;
+            body.angularVelocity = state.AngularVelocity;
+        }
             body.simulated = false;
         }
 

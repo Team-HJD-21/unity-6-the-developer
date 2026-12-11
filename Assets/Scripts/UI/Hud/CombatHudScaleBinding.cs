@@ -21,6 +21,7 @@ public sealed class CombatHudScaleBinding : MonoBehaviour, IUiDisplaySettingsCon
     private Canvas _canvas;
     private float _screenFloor;
     private float _screenUnit;
+    public UiDisplaySettings Settings => _settings;
     public float CurrentScale => _settings != null ? _settings.HudScale : UiDisplaySettings.DefaultScale;
     public void BindUiDisplaySettings(UiDisplaySettings settings)
     {

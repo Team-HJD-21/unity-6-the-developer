@@ -38,6 +38,10 @@ public class PlayerInputHandler : MonoBehaviour
     public int RequestedWeaponSlot { get; private set; }
     public int WeaponScrollStep { get; private set; }
 
+    private bool _useRemoteMovement;
+    private Vector2 _remoteDirection;
+    private bool _remoteDash;
+
     private Camera _mainCamera;
     private PlayerSkillController _skills;
     private readonly PlayerAttackInputState _attackGesture = new();
@@ -89,8 +93,25 @@ public class PlayerInputHandler : MonoBehaviour
         return HasAimTarget;
     }
 
+    internal void UseRemoteMovement() => _useRemoteMovement = true;
+
+    internal void SetRemoteMovement(Vector2 direction, bool dashPressed)
+    {
+        _remoteDirection = direction;
+        _remoteDash |= dashPressed;
+    }
+
     private void Update()
     {
+        if (_useRemoteMovement)
+        {
+            MoveInput = _remoteDirection;
+            WasDashPressed = _remoteDash;
+            _remoteDash = false;
+            if (MoveInput.sqrMagnitude > .001f) AimDirection = MoveInput.normalized;
+            return;
+        }
+
         // 1. 이동 방향 (WASD 및 화살표)
         MoveInput = GameInput.Move;
 
@@ -139,7 +160,7 @@ public class PlayerInputHandler : MonoBehaviour
 
     public bool ResolvePrimaryAttack(bool canAttack)
     {
-        bool blocked = !isActiveAndEnabled || !canAttack || GameInput.PrimaryPointerWasConsumed ||
+        bool blocked = _useRemoteMovement || !isActiveAndEnabled || !canAttack || GameInput.PrimaryPointerWasConsumed ||
             GameInput.PrimaryPointerReservedForPlacement ||
             (GameInput.PrimaryPointerIsPressed && GameInput.IsPointerOverUi());
         IsAttackPressed = _attackGesture.Read(GameInput.PrimaryPointerIsPressed,

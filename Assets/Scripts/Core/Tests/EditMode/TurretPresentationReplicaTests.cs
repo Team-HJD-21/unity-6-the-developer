@@ -49,7 +49,7 @@ namespace TeamHJD.Game.Tests.EditMode
             var row = Row(); Assert.That(row.CanModifyUpgrades, Is.True);
             var active = new TurretPresentationSnapshot(row.EntityId, row.DefinitionId, row.DisplayName, row.Position, row.Level,
                 row.CurrentHealth, row.MaxHealth, row.Damage, row.Power, row.Range, 0, default, 0, row.Flags | TurretPresentationFlags.Activated);
-            Assert.That(active.CanModifyUpgrades, Is.False);
+            Assert.That(active.CanModifyUpgrades, Is.True);
         }
     }
 }

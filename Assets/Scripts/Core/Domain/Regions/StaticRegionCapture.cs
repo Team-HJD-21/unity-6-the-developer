@@ -50,7 +50,9 @@ namespace TeamHJD.Game.Domain
             double holdDelta = _wasHolding ? delta : 0;
             double absenceDelta = _wasAbsent ? delta : 0;
             double pressureDelta = _wasUnderPressure ? delta : 0;
-            bool pressure = livingEnemies > (long)settings.EnemiesPerParticipant * livingParticipants;
+            // 확보된 방어선에는 최소 한 명 몫의 허용 압력을 유지합니다. 이탈만으로 같은 적이 우세로 바뀌지 않습니다.
+            int defenders = IsSecured ? Math.Max(1, livingParticipants) : livingParticipants;
+            bool pressure = livingEnemies > (long)settings.EnemiesPerParticipant * defenders;
             _wasHolding = unlocked && livingParticipants > 0 && TeamDamage >= settings.MinimumTeamDamage && !pressure;
             _wasAbsent = livingParticipants == 0;
             _wasUnderPressure = pressure;

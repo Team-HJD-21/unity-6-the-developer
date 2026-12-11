@@ -45,15 +45,6 @@ public static class UiReadabilitySetup
     public static void ApplyHud(GameObject root, CombatHudStyle style)
     {
         var picker = root.GetComponentInChildren<CombatSkillPicker>(true);
-        if (picker != null)
-        {
-            picker.TooltipRect.sizeDelta = new Vector2(368, 148);
-            picker.TooltipTitle.rectTransform.sizeDelta = new Vector2(332, 32);
-            picker.TooltipTitle.rectTransform.anchoredPosition = new Vector2(0, 48);
-            picker.TooltipBody.rectTransform.sizeDelta = new Vector2(332, 88);
-            picker.TooltipBody.rectTransform.anchoredPosition = new Vector2(0, -18);
-            picker.TooltipBody.textWrappingMode = TextWrappingModes.Normal;
-        }
         var detail = root.GetComponentInChildren<PlayerSkillTooltipView>(true);
         if (detail != null)
         {

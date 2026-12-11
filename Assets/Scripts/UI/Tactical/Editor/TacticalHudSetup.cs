@@ -65,6 +65,7 @@ public static class TacticalHudSetup
         var style = AssetDatabase.LoadAssetAtPath<TacticalHudStyle>(StylePath);
         if (style == null) { style = ScriptableObject.CreateInstance<TacticalHudStyle>(); AssetDatabase.CreateAsset(style, StylePath); }
         style.Common = _common;
+        style.LocalMapCursor = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/Cursors/minimap_zoom.png");
         const string modePath="Assets/Art/UI/Tactical/TacticalModeFrame.mat";
         var modeMaterial=AssetDatabase.LoadAssetAtPath<Material>(modePath);
         var modeShader=Shader.Find("The Developer/UI/TacticalModeFrame");
@@ -170,7 +171,6 @@ public static class TacticalHudSetup
             var pointer=v.Overview.gameObject.AddComponent<TacticalMapPointer>(); pointer.View=v; pointer.IsOverview=true;
             v.FocusPlayer=IconButton("Focus player",nav,new Vector2(12,-8),new Vector2(38,34),"플레이어",_common.Get("owner_player"));
             v.FocusCU=IconButton("Focus CU",nav,new Vector2(58,-8),new Vector2(38,34),"CU",_common.Get("owner_cu"));
-            v.Back=IconButton("Previous view",nav,new Vector2(104,-8),new Vector2(38,34),"이전 시야",null,TacticalSymbolGraphic.Symbol.Previous);
             v.ClearGoal=IconButton("Clear waypoint",nav,new Vector2(240,-8),new Vector2(38,34),"목표 해제",null,TacticalSymbolGraphic.Symbol.ClearGoal);
             v.AutoActivate=IconButton("Auto activation",command,new Vector2(-98,268),new Vector2(48,40),"자동 활성화",style.AutomaticGlyph,anchor:new Vector2(1,0));
             v.BatchActivate=IconButton("Batch activation",command,new Vector2(-154,268),new Vector2(48,40),"선택 켜기",null,TacticalSymbolGraphic.Symbol.Active,new Vector2(1,0));
@@ -178,8 +178,8 @@ public static class TacticalHudSetup
             v.SelectMultiple=IconButton("Multiple selection",command,new Vector2(-266,268),new Vector2(48,40),"다중 선택",style.SelectionGlyph,anchor:new Vector2(1,0));
             v.SelectionLabel=v.SelectMultiple.GetComponent<UiButtonFeedback>().Label;v.SelectMultiple.GetComponent<UiButtonFeedback>().PreserveLabelColor=true;
             v.Close=IconButton("Close command",command,new Vector2(-24,24),new Vector2(48,40),"지도 닫기",null,TacticalSymbolGraphic.Symbol.Close,new Vector2(1,0));
-            v.ToggleMap=Button("Open command",root,new Vector2(-24,24),new Vector2(192,42),"전술 지도",out _,new Vector2(1,0));
-            SymbolButton(v.ToggleMap,TacticalSymbolGraphic.Symbol.Map);
+            v.ToggleMap=Button("Open command",root,new Vector2(-24,24),Vector2.one * FieldHudLayout.MapButtonSize,"",out _,new Vector2(1,0));
+            MissionUiArt.SkinMapShortcut((RectTransform)v.ToggleMap.transform);
             v.MapSettings=IconButton("Map settings",command,new Vector2(-24,78),new Vector2(48,40),"지도 설정",null,TacticalSymbolGraphic.Symbol.Settings,new Vector2(1,0));
             v.SettingsDrawer=Rect("Map settings drawer",nav,new Vector2(270,164),new Vector2(10,-56),new Vector2(0,1));
             Img(v.SettingsDrawer,null,new Color(.045f,.055f,.05f,.98f)).raycastTarget=true;
@@ -273,13 +273,6 @@ public static class TacticalHudSetup
         else{var image=Img(rect,null,_common.Text);image.sprite=sprite;image.preserveAspect=true;icon=image;}
         var feedback=button.GetComponent<UiButtonFeedback>(); feedback.Icon=icon;
         var label=feedback.Label; label.rectTransform.sizeDelta=new Vector2(r.sizeDelta.x-30,r.sizeDelta.y); label.rectTransform.anchoredPosition=new Vector2(12,0);
-    }
-    private static void SymbolButton(Button button,TacticalSymbolGraphic.Symbol shape)
-    {
-        var r=Rect("Map symbol",button.transform,new Vector2(26,26),new Vector2(-66,0),new Vector2(.5f,.5f));
-        var g=r.gameObject.AddComponent<TacticalSymbolGraphic>();g.Shape=shape;g.color=_common.Text;g.raycastTarget=false;
-        var f=button.GetComponent<UiButtonFeedback>();f.Icon=g;f.Label.fontSize=18;
-        f.Label.rectTransform.anchoredPosition=new Vector2(14,0);f.Label.rectTransform.sizeDelta=new Vector2(142,42);
     }
     private static RectTransform Rect(string name,Transform parent,Vector2 size,Vector2 pos,Vector2 anchor)
     {

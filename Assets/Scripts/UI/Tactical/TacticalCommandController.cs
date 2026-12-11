@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Bootstrap;
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.FieldTurrets.Contracts;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
@@ -38,14 +40,19 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     public Rect CurrentCameraRect => OutputCamera != null ? TacticalMapMath.CameraRect(OutputCamera.transform.position, OutputCamera.orthographicSize, OutputCamera.aspect) : new Rect();
     public EntityId SelectedId => _selected;
     public int SelectionCount => _batch.Count;
-    public TurretPresentationSnapshot Hovered => _byId.TryGetValue(_hovered, out var hovered) ? hovered : null;
+    public TurretPresentationSnapshot Hovered =>
+        _byId.TryGetValue(_hovered, out var hovered) && (IsOpen ? KnowsTurret(hovered) : CanPresentFieldPoint(Point(hovered))) ? hovered : null;
     public bool HasGoal => _hasGoal;
     public bool MultipleSelection { get; private set; }
     public Vector2 GoalPosition => _goal;
+    internal MatchTeamPings TeamPings => _fieldStage?.TeamPings;
+    internal static readonly Color TeamPingColor = new(.43f, .88f, .92f);
     private PlayerInfo _player;
     private PlayerControlState _control;
     private PlayerAttack _attack;
     private AppRoot _app;
+    private IDisposable _mapPause;
+    private IDisposable _mapWorldFeedback;
     private CombatHudIntro _hudIntro;
     private CameraManager _camera;
     private Transform _rig;
@@ -53,8 +60,8 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private float _baseSize, _size, _nextSample, _lastShot = -100, _hoverSince;
     private EntityId _selected, _hovered;
     private readonly HashSet<EntityId> _batch = new();
-    private Vector2 _previousView, _goal;
-    private bool _hasPreviousView, _hasGoal, _boxSelecting;
+    private Vector2 _goal;
+    private bool _hasGoal, _boxSelecting;
     private bool _mapPointerInside;
     public void SetMapPointerInside(bool inside) { _mapPointerInside=inside; if(!inside && IsOpen)_hovered=default; }
     private bool _showGlyphs;
@@ -66,6 +73,9 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private float _viewAspect;
     private TacticalMapMath.CameraFrame Frame => TacticalMapMath.FrameCamera(WorldBounds, _size, FullAspect, _defaultViewport);
     private float FullAspect => Screen.width / (float)Mathf.Max(1, Screen.height) * _defaultViewport.width / Mathf.Max(.001f, _defaultViewport.height);
+    private float FullMapSize => TacticalMapMath.ClampViewSize(float.MaxValue, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
+    internal float MapTerrainBlur => Mathf.InverseLerp(1.25f, 4, _size / Mathf.Max(.01f, _baseSize));
+    private float TurretDetailBlend => 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.95f, 1.65f, _size / Mathf.Max(.01f, _baseSize)));
     public bool IsInMapViewport(Vector2 screen) => OutputCamera != null && OutputCamera.pixelRect.Contains(screen);
     private MatchId _match;
     private void Awake()
@@ -74,10 +84,12 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (Source == null || Style == null || Style.ViewPrefab == null) { enabled = false; return; }
         _hudIntro = Source.GetComponent<CombatHudIntro>();
         View = Instantiate(Style.ViewPrefab, transform, false); View.name = "Tactical HUD (Local)"; View.Bind(this);
+        View.BindVitals(Style);
         var viewRect = (RectTransform)View.transform;
         viewRect.pivot = new Vector2(.5f, .5f);
         viewRect.anchorMin = Vector2.zero; viewRect.anchorMax = Vector2.one;
         viewRect.offsetMin = viewRect.offsetMax = Vector2.zero; viewRect.localScale = Vector3.one;
+        ConfigureFieldTooltip();
         View.ShowCommand(false); View.Tooltip.gameObject.SetActive(false); View.Prompt.gameObject.SetActive(false); View.Goal.gameObject.SetActive(false);
         // 카메라 월드 marker는 Canvas 배율/해상도 변화에 영향을 받지 않습니다.
         _rig = new GameObject("Tactical camera target").transform;
@@ -92,7 +104,6 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.SelectMultiple.onClick.AddListener(() => { MultipleSelection = !MultipleSelection; RefreshDock(); EventSystem.current?.SetSelectedGameObject(null); });
         View.FocusPlayer.onClick.AddListener(() => Focus(PlayerPosition));
         View.FocusCU.onClick.AddListener(() => { if (TryControlPosition(out var p)) Focus(p); });
-        View.Back.onClick.AddListener(PreviousView);
         for (int i = 0; i < View.Incidents.Length; i++) { int index = i; View.Incidents[i].onClick.AddListener(() => FocusIncident(index)); }
         Source.TurretCommandCompleted += OnCommandResult;
         InitializeMapSettings();
@@ -106,7 +117,12 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (_player != player || _match != Source.BoundMatchId)
         {
             StopTerritoryFeedback();
+            ResetFieldTurretWarnings();
+            ClearPowerPopups();
+            _fieldTurretArt.Clear();
             CloseImmediate(); if (_attack != null) _attack.AttackPerformed -= OnAttack;
+            if (_fieldRepairHud != null) _fieldRepairHud.UsesUnifiedFieldCard = false;
+            _fieldRepairHud = player != null ? player.GetComponent<PlayerInstallationHealthHud>() : null;
             _player = player; _match = Source.BoundMatchId; _control = player != null ? player.GetComponent<PlayerControlState>() : null;
             _attack = player != null ? player.GetComponent<PlayerAttack>() : null; if (_attack != null) _attack.AttackPerformed += OnAttack;
             _selected = default; _hasGoal = false; _damage.Clear(); _fieldCaptureRegion=-1; _fieldExitAt=-100; _playerVitality=new(); _cuVitality=new(); _nextSample = 0;
@@ -115,7 +131,9 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         bool field = Source.HasFieldActor && _player != null && _player.curHp > 0;
         bool available = IsHudEntryComplete && field && _control != null && _control.CanIssueTurretCommands &&
             !(_app != null && _app.IsInitialized && _app.LocalInput.IsBlocked);
-        View.ToggleMap.gameObject.SetActive(available && !IsOpen && !IsTransitioning);
+        var display = _app != null && _app.IsInitialized ? _app.DisplaySettings : null;
+        float hudScale = display?.HudScale ?? UiDisplaySettings.DefaultScale;
+        View.ToggleMap.gameObject.SetActive(false);
         if (IsOpen && (!available || _camera == null || (!IsTransitioning && _camera.ActiveTarget != _rig))) CloseImmediate();
         if (available && GameInput.WasPressedThisFrame(GameKey.M)) Toggle();
         if (IsOpen && UIEscapeInput.TryConsume()) Close();
@@ -123,6 +141,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         {
             _nextSample = Time.unscaledTime + .15f; CaptureData(); RefreshDock();
         }
+        View.RefreshVitals(PlayerVitality, ControlVitality, _sampledPower, _sampledMaxPower, hudScale);
         if (IsOpen && !IsTransitioning)
         {
             var hovered=_mapPointerInside && IsInMapViewport(GameInput.PointerPosition)?Pick(GameInput.PointerPosition,34):null;
@@ -138,10 +157,11 @@ public sealed partial class TacticalCommandController : MonoBehaviour
             if (GameInput.WasPressedThisFrame(GameKey.Return) && EventSystem.current?.currentSelectedGameObject == null) ToggleSelected();
             if (GameInput.WasPressedThisFrame(GameKey.U)) ToggleUpgrade();
             if (GameInput.WasPressedThisFrame(GameKey.Home)) Focus(PlayerPosition);
-            View.Tooltip.gameObject.SetActive(false); View.Prompt.gameObject.SetActive(false);
+            HideFieldHover(); View.Prompt.gameObject.SetActive(false);
         }
         else if (available && !IsOpen && !IsTransitioning) RefreshHover();
-        else { View.Tooltip.gameObject.SetActive(false); View.Prompt.gameObject.SetActive(false); }
+        else { HideFieldHover(); View.Prompt.gameObject.SetActive(false); }
+        RenderPowerPopups(display?.ReduceHudMotion == true);
         RefreshGoal(field);
         RefreshFieldStatus(field);
     }
@@ -161,16 +181,17 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (!CaptureData()) UpdateBounds();
         _baseSize = _camera.OutputCamera.orthographicSize;
         _defaultViewport = _camera.OutputCamera.rect;
-        _size = Mathf.Clamp(TacticalMapMath.FitAround(PlayerPosition, OccupiedBounds(), _camera.OutputCamera.aspect, _baseSize * Style.EntryZoom) * 1.08f,
-            _baseSize * Style.MinimumZoom, _baseSize * Style.MaximumZoom);
+        // 점유지가 커져도 처음에는 플레이어 주변을 같은 크기로 확인합니다.
+        _size = Mathf.Clamp(_baseSize * Style.EntryZoom, _baseSize * Style.MinimumZoom, _baseSize * Style.MaximumZoom);
         _size = TacticalMapMath.ClampViewSize(_size, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
         var frame = Frame; _viewAspect = frame.Aspect;
         _rig.position = TacticalMapMath.ClampViewCenter(PlayerPosition, WorldBounds, frame.Size, frame.Aspect); _rig.rotation = Quaternion.identity;
         ResetCameraMotion();
-        _controlLease = _control.EnterTacticalView();
+        _controlLease = _control.EnterTacticalView(() => _app?.CanPlanDuringTacticalPause() == true);
+        _mapWorldFeedback = HudPresentationVisibility.SuppressWorldFeedback();
         _player.GetComponent<PlayerMovement>()?.StopImmediately(); _player.GetComponent<PlayerInputHandler>()?.CancelAttackGesture();
         IsOpen=true;MultipleSelection=false;
-        View.Tooltip.gameObject.SetActive(false);View.Prompt.gameObject.SetActive(false);
+        HideFieldHover();View.Prompt.gameObject.SetActive(false);
         View.ModeEffect.SetOpen(true,CommitMapView,FinishMapOpen);
         Cursor.visible=true;EventSystem.current?.SetSelectedGameObject(null);return true;
     }
@@ -183,7 +204,14 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ShowCommand(true);View.CommandGroup.alpha=0;
         ApplySceneryVisibility();RefreshMapSettings();RefreshDock();
     }
-    private void FinishMapOpen(){if(!IsOpen)return;IsMapPresented=true;View.ShowCommand(true);RefreshDock();}
+    private void FinishMapOpen()
+    {
+        if (!IsOpen) return;
+        IsMapPresented = true;
+        _mapPause ??= _app?.TryPauseMatchFromTacticalMap();
+        View.ShowCommand(true);
+        RefreshDock();
+    }
     public void Close()
     {
         if(!IsOpen)return;
@@ -192,11 +220,14 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     }
     private void ReleaseMapCamera()
     {
+        _mapPause?.Dispose();
+        _mapPause = null;
         _cameraLease?.Dispose();_cameraLease=null;RestoreScenery();
         if(View!=null){View.ShowCommand(false);View.SelectionBox.gameObject.SetActive(false);}
     }
     private void FinishMapClose()
     {
+        _mapWorldFeedback?.Dispose(); _mapWorldFeedback = null;
         IsOpen=false;IsMapPresented=false;_controlLease?.Dispose();_controlLease=null;
         _batch.Clear();_boxSelecting=false;MultipleSelection=false;_mapPointerInside=false;_hovered=default;_axisPanning=false;
         EventSystem.current?.SetSelectedGameObject(null);
@@ -209,8 +240,9 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     {
         if (!IsOpen || IsTransitioning || Mathf.Approximately(wheel, 0)) return;
         _zoomFrom = _size; _zoomAt = Time.unscaledTime;
+        float ceiling = UsesSharedFieldSight ? FullMapSize : _baseSize * Style.MaximumZoom;
         _zoomGoal = TacticalMapMath.ClampViewSize(Mathf.Clamp(_zoomGoal / Mathf.Pow(Style.ZoomStep, Mathf.Sign(wheel)),
-            _baseSize * Style.MinimumZoom, _baseSize * Style.MaximumZoom), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
+            _baseSize * Style.MinimumZoom, ceiling), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
         // 가장자리에서 zoom-out하면 필요한 중심도 바뀝니다. 그 중심을 즉시 바꾸지 않고 실제 현재 위치에서 함께 보간합니다.
         _cameraFrom = CameraPosition; _cameraGoal = ClampCameraGoal(_cameraGoal); _cameraMoveAt = Time.unscaledTime;
     }
@@ -236,14 +268,16 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     private void Focus(Vector2 position)
     {
         if (!IsOpen) return;
-        _previousView = CameraPosition; _hasPreviousView = true; MoveCameraTo(position);
+        if (UsesSharedFieldSight && _size >= FullMapSize - .01f)
+            FocusZoom(_baseSize * Style.EntryZoom);
+        MoveCameraTo(position);
         EventSystem.current?.SetSelectedGameObject(null);
     }
-    private void PreviousView()
+    private void FocusZoom(float size)
     {
-        if (!_hasPreviousView) return;
-        var previous = _previousView; _previousView = CameraPosition; MoveCameraTo(previous);
-        EventSystem.current?.SetSelectedGameObject(null);
+        _zoomFrom = _size;
+        _zoomGoal = TacticalMapMath.ClampViewSize(size, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
+        _zoomAt = Time.unscaledTime;
     }
     public void PointerClick(Vector2 screen, bool overview, bool secondary)
     {
@@ -255,6 +289,12 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         var target = Pick(screen, 34);
         if (target == null) { _selected = default; _batch.Clear(); RefreshDock(); return; }
         Select(target.EntityId);
+    }
+
+    public void ShareMapPoint(Vector2 screen, bool overview)
+    {
+        if (!IsOpen || IsTransitioning || TeamPings == null || (!overview && !IsInMapViewport(screen))) return;
+        TeamPings.TrySend(overview ? OverviewToWorld(screen) : ScreenToWorld(screen));
     }
     public void PointerDrag(Vector2 start, Vector2 screen, Vector2 delta, bool overview, bool left)
     {
@@ -295,7 +335,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     { Rect r = OutputCamera.pixelRect; return new Vector2(Mathf.Clamp(p.x,r.xMin,r.xMax),Mathf.Clamp(p.y,r.yMin,r.yMax)); }
     public bool Select(EntityId id)
     {
-        if (!IsOpen || !_byId.ContainsKey(id)) return false;
+        if (!IsOpen || !_byId.TryGetValue(id, out var row) || !KnowsTurret(row)) return false;
         if (Source.IsAtControlUnit && (MultipleSelection || GameInput.IsPressed(GameKey.LeftShift) || GameInput.IsPressed(GameKey.RightShift)))
         {
             if (_batch.Add(id)) _selected = id;
@@ -323,19 +363,43 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     { RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)View.transform, screen, null, out var point); return point; }
     public Vector2 WorldCanvasPoint(Vector2 screen)
     { RectTransformUtility.ScreenPointToLocalPointInRectangle(View.WorldClip, screen, null, out var point); return point; }
-    private void OnAttack() { _lastShot = Time.unscaledTime; if (View != null) View.Tooltip.gameObject.SetActive(false); }
+    private void OnAttack() { _lastShot = Time.unscaledTime; if (View != null) HideFieldHover(); }
     private void OnCommandResult(TurretCommandResult result)
     {
+        if (IsOpen && result.Kind == TurretCommandKind.SetActivation && result.Status == TurretCommandStatus.Applied &&
+            result.FeatureCode == nameof(FieldTurretActivationResult.Deactivated) &&
+            Source.Commands?.Presentation.Snapshot is { } returned &&
+            returned.MatchId == result.MatchId && returned.TryGet(result.TargetId, out var stopped) && !stopped.IsActivated)
+            ShowPowerPopup(stopped, returning: true);
+        if (result.Kind == TurretCommandKind.SetActivation && result.Status == TurretCommandStatus.Applied &&
+            result.FeatureCode == nameof(FieldTurretActivationResult.Activated))
+        {
+            var frame = Source.Commands?.Presentation.Snapshot;
+            if (frame != null && frame.MatchId == result.MatchId && frame.TryGet(result.TargetId, out var row) && row.IsActivated)
+            {
+                ShowPowerPopup(row);
+                // 필드의 가동 위치에는 전력 팝업이 이미 결과를 알려 줍니다.
+                if (!IsOpen && row.Power > 0 && OutputCamera is Camera output && IsInMapViewport(output.WorldToScreenPoint(Point(row))))
+                {
+                    _nextSample = 0;
+                    return;
+                }
+            }
+        }
         StageTurretAlertFeedback.Show(StageTurretUIText.Command(result)); _nextSample = 0;
     }
     private void OnDisable()
     {
+        if (_fieldRepairHud != null) _fieldRepairHud.UsesUnifiedFieldCard = false;
         StopTerritoryFeedback();
+        ResetFieldTurretWarnings();
+        ClearPowerPopups();
         CloseImmediate(); if (View != null) View.gameObject.SetActive(false);
     }
     private void OnEnable() { if (View != null) View.gameObject.SetActive(true); }
     private void OnDestroy()
     {
+        ReleaseSharedFieldSight();
         StopTerritoryFeedback();
         RestoreScenery();
         CloseImmediate(); if (_attack != null) _attack.AttackPerformed -= OnAttack;

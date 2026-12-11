@@ -42,6 +42,8 @@ namespace TeamHJD.Game.Presentation.Scene
         /// <summary>로컬 출력 자체가 바뀔 때만 알립니다. 외부 구독자는 자신의 Scene 수명에서 해제합니다.</summary>
         public static event Action<Camera> OutputChanged;
         public Camera OutputCamera => _camera;
+        public float FieldOrthographicSize => _defaultSize;
+        public Rect FieldViewport => _defaultViewport;
         public Transform ActiveTarget => _views.Count > 0 ? _views[_views.Count - 1].Target : _follow?.Target;
         public bool HasOverride => _views.Count > 0;
         public bool IsBlending => _blending;

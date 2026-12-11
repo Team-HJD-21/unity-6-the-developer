@@ -125,7 +125,11 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
             if (_battleOwner == null || !_battleOwner.BindBattleHud(SkillHud)) throw new InvalidOperationException("Cannot bind the existing local skill HUD to the additive battle actor.");
             if (!StageHud.HasFieldActor || !SkillHud.IsFieldVisible) throw new InvalidOperationException("The boss actor must retain its field presentation context.");
             HoldInputAndHud();
-            _header.SetBattleMode(true); _bossView.BindBattle(health, displayName); _battleBound = true;
+            _battleBound = true;
+            _header.SetBattleMode(true);
+            SkillHud.SetBattleLayout(true);
+            StageHud.SetBattleLayout(true);
+            _bossView.BindBattle(health, displayName);
             var skills = SkillHud.GetComponent<CombatHudIntro>(); var vitals = StageHud.GetComponent<CombatHudIntro>();
             if (skills == null || vitals == null) throw new InvalidOperationException("Both authored combat HUD scans are required.");
             _replayOwned = true; skills.ReplayForBattle("보스를 처치하세요"); vitals.ReplayForBattle("보스를 처치하세요");
@@ -158,7 +162,9 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
                 _victory = Instantiate(AnnouncementPrefab);
                 SceneManager.MoveGameObjectToScene(_victory.gameObject, gameObject.scene);
             }
-            _victory.SetMessage(message); _victory.Render(0, VictoryFadeSeconds, holdSeconds, .45f);
+            _victory.SetVictoryMessage(message);
+            _victory.ShowReturnTime(holdSeconds, holdSeconds);
+            _victory.Render(0, VictoryFadeSeconds, holdSeconds, .45f);
             var manager = CameraManager.Current;
             _cameraLease = manager.PushView(actor.transform, VictoryZoomSeconds,
                 Mathf.Max(.5f, manager.OutputCamera.orthographicSize * VictoryZoomRatio));
@@ -168,10 +174,13 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
                 operation.Token.ThrowIfCancellationRequested();
                 if (actor == null || actor.IsDestroyed || CameraManager.Current != manager)
                     throw new OperationCanceledException("The victory actor or camera was released.", operation.Token);
-                _victory.Render(Time.unscaledTime - started, VictoryFadeSeconds, holdSeconds, .45f);
+                float elapsed = Time.unscaledTime - started;
+                _victory.Render(elapsed, VictoryFadeSeconds, holdSeconds, .45f);
+                _victory.ShowReturnTime(Mathf.Clamp(VictoryFadeSeconds + holdSeconds - elapsed, 0, holdSeconds), holdSeconds);
                 await Task.Yield();
             }
             operation.Token.ThrowIfCancellationRequested();
+            _victory.ShowReturnTime(0, holdSeconds);
             // 문구·확대·숨김을 유지해 Core Fade 직전에 HUD나 넓은 시점이 번쩍이지 않습니다.
         }
         catch { ResetBattle(); throw; }
@@ -190,8 +199,13 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
         if (_victory != null) _victory.Group.alpha = 0;
         _cameraLease?.Dispose(); _cameraLease = null;
         ReleaseHud(); ReleaseInput();
-        if (_battleBound && _bossView != null) _bossView.Bind(null, "");
-        if (_battleBound && _header != null) _header.SetBattleMode(false);
+        if (_battleBound)
+        {
+            if (_bossView != null) _bossView.Bind(null, "");
+            if (_header != null) _header.SetBattleMode(false);
+            if (SkillHud != null) SkillHud.SetBattleLayout(false);
+            if (StageHud != null) StageHud.SetBattleLayout(false);
+        }
         _battleBound = false;
         if (_battleOwner != null && SkillHud != null && SkillHud.Owner == _battleOwner && _battleOwner.gameObject.scene != SkillHud.gameObject.scene)
             SkillHud.Unbind();

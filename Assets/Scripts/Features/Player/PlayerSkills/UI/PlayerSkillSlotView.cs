@@ -1,3 +1,4 @@
+using TeamHJD.Game.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -26,6 +27,7 @@ public sealed class PlayerSkillSlotView : MonoBehaviour, IPointerEnterHandler, I
     [SerializeField, Range(0, 1)] private float _partialChargeAlpha = .35f;
     private PlayerSkillHud _hud;
     private PlayerSkillController _inputOwner;
+    private Image _cardFace, _countWell;
     private PlayerSkillId _displayedSkill;
     private int _displayedCount = -1;
     public bool IsConfigured => _button != null && _border != null && _icon != null
@@ -37,10 +39,11 @@ public sealed class PlayerSkillSlotView : MonoBehaviour, IPointerEnterHandler, I
     {
         Unbind();
         _hud = hud;
+        if (_hud.CombatPicker != null) ApplyCombatCard();
         _displayedCount = -1;
         _inputOwner = _hud.Owner;
         if (_inputOwner != null) _inputOwner.SlotUseAttempted += OnUseAttempted;
-        if (_opensSelection) _button.onClick.AddListener(OpenSelection);
+        if (_opensSelection && _hud.CombatPicker == null) _button.onClick.AddListener(OpenSelection);
     }
     public void Unbind()
     {
@@ -51,8 +54,30 @@ public sealed class PlayerSkillSlotView : MonoBehaviour, IPointerEnterHandler, I
         _hud = null;
     }
     private void OpenSelection() => _hud?.Open();
+
+    private void ApplyCombatCard()
+    {
+        if (transform.Find("Skill Card Face") is not RectTransform face) return;
+        _cardFace = MissionUiArt.SkinEquipmentPanel(face, "V6 Surface", "V6 Panel Edge");
+        if (_cardFace == null) return;
+        face.sizeDelta = SkillDockLayout.SlotSize;
+        face.localScale = Vector3.one;
+        // The existing button graphic still owns the pointer hit area.
+        _cardFace.raycastTarget = false;
+        _border.color = Color.clear;
+        MissionUiArt.UseEmptySkillMark((RectTransform)_empty.transform);
+        _countWell = MissionUiArt.SkinSkillCount(_status, _hud.CombatPicker.Style?.BodyFont);
+        if (_inputFeedback?.Overlay is Image overlay)
+        {
+            MissionUiArt.UseSprite(overlay, MissionUiArt.Shell, Color.clear);
+            overlay.raycastTarget = false;
+        }
+    }
     private void OnUseAttempted(int slot, PlayerSkillId skill, bool accepted)
     { if (slot == _slotIndex && _inputFeedback != null) _inputFeedback.Press(accepted); }
+
+    internal void ShowPickerFocus(bool focused) => _inputFeedback?.SetHovered(focused);
+    internal void ShowEquipConfirmation() => _inputFeedback?.Press(true);
 
     public void Refresh()
     {
@@ -68,7 +93,11 @@ public sealed class PlayerSkillSlotView : MonoBehaviour, IPointerEnterHandler, I
             _icon.sprite = _hud.Icon(skill);
             _icon.enabled = assigned && _icon.sprite != null;
         }
-        _border.color = !assigned ? _emptyColor : owner.IsSkillReady(skill) ? _readyColor : _unreadyColor;
+        bool ready = assigned && owner.IsSkillReady(skill);
+        if (_cardFace != null)
+            _cardFace.color = ready ? Color.white : new Color(.83f, .88f, .89f, .94f);
+        else
+            _border.color = !assigned ? _emptyColor : ready ? _readyColor : _unreadyColor;
         _icon.color = count > 0 ? Color.white : _depletedIconColor;
         _cooldown.enabled = assigned && owner.RemainingCooldown(skill) > 0;
         var color = _cooldownColor;
@@ -85,9 +114,14 @@ public sealed class PlayerSkillSlotView : MonoBehaviour, IPointerEnterHandler, I
         if (_displayedSkill == skill && _displayedCount == count) return;
         _displayedSkill = skill;
         _displayedCount = count;
-        _status.text = skill != PlayerSkillId.None ? count.ToString() : "";
+        bool assigned = skill != PlayerSkillId.None;
+        _status.text = assigned ? count.ToString() : "";
+        if (_countWell != null) _countWell.enabled = assigned;
     }
-    public void OnPointerEnter(PointerEventData eventData) => _hud?.ShowTooltip(this, Skill);
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (_hud != null && _hud.CombatPicker == null) _hud.ShowTooltip(this, Skill);
+    }
     public void OnPointerExit(PointerEventData eventData) => _hud?.HideTooltip(this);
     private void OnDisable() { if (_hud != null) _hud.HideTooltip(this); }
 }

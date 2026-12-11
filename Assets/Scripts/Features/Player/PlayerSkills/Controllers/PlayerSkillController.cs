@@ -82,7 +82,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     internal void NotifyCastPerformed(PlayerSkillId id, Vector3 target) => CastPerformed?.Invoke(id, target);
     internal void NotifyPlacementRejected(string reason)
     { PlacementRejected?.Invoke(string.IsNullOrEmpty(reason) ? "이 위치에 설치할 수 없습니다." : reason); }
-    public bool IsSelectionOpen => _hud != null && _hud.IsOpen;
+    public bool IsSelectionOpen => _hud != null && _hud.AcceptsSelectionInput;
     public bool CanPrepare => isActiveAndEnabled && (_control == null || _control.CanPrepare) && (_control != null && _control.HasMatchBinding || _canPrepare == null || _canPrepare());
     public bool CanUse => isActiveAndEnabled && !IsSelectionOpen && (_control == null || _control.CanAct) && (_control != null && _control.HasMatchBinding || _canUse == null || _canUse());
     public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && !IsPrecisionAiming && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
@@ -144,7 +144,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public void CloseSelection() { if (_hud != null) _hud.Close(); }
 
     public bool TrySelect(PlayerSkillId skill) => CanPrepare && IsAvailable(skill) && IsCandidate(skill) && Loadout.TrySelect(skill);
-    /// <summary>HUD 드롭 확정 경로입니다. 원본 준비 권한과 설정을 검사하고 기존 설치 의도를 정리한 뒤 장착합니다.</summary>
+    /// <summary>HUD의 슬롯 확정 요청을 검증하고 장착합니다. 다른 칸에 있던 스킬은 서로 교환합니다.</summary>
     public bool TryEquip(int slot, PlayerSkillId skill)
     {
         if (!CanPrepare || !IsAvailable(skill) || !IsCandidate(skill) || slot < 0 || slot > 1 ||
@@ -152,6 +152,11 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         CancelPlacements();
         return Loadout.TryEquip(slot, skill);
     }
+
+    /// <summary>설치·정밀 조준 중인 우클릭은 해당 스킬이 처리하도록 먼저 양보합니다.</summary>
+    public bool TryUnequip(int slot) =>
+        CanPrepare && !IsPlacingSkill && !IsPrecisionAiming && Loadout.TryUnequip(slot);
+
     public void ClearSelection()
     {
         if (!CanPrepare) return;
@@ -245,6 +250,14 @@ public sealed partial class PlayerSkillController : MonoBehaviour
             if (skill.Id != except && skill is PlayerPlacementSkillBase placement) placement.CancelPlacement();
     }
 
+    /// <summary>설치 UI에서 취소한 프레임에는 같은 클릭이나 스킬 키로 새 행동을 시작하지 않습니다.</summary>
+    internal void CancelPlacementFromHud()
+    {
+        CancelPlacements();
+        GameInput.ReservePrimaryPointerForPlacement();
+        GameInput.ConsumeSkillSlotPresses();
+    }
+
     private void Update()
     {
         if (_input == null) return;
@@ -256,7 +269,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
             if (!accepted) NotifyPlacementRejected(_portal.InteractionFailure);
         }
         else if (_input.WasRecoverPressed && CanRecover) TryRecoverNearest();
-        if (!CanUse) return;
+        if (!CanUse || GameInput.SkillSlotPressesWereConsumed) return;
         if (_input.WasSkillQPressed) TryUseSlot(0);
         if (_input.WasBombPressed) TryUseSlot(1);
     }

@@ -18,6 +18,17 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     private double _repairVisibleUntil;
     private bool _completedRestoration;
     public PlayerInstallationHealthView View => _view;
+    internal bool UsesUnifiedFieldCard { get; set; }
+
+    internal bool TryGetFieldRepair(out FieldTurretBase turret, out float? restoration)
+    {
+        turret = null;
+        restoration = null;
+        if (!HasRepairTarget() || !_repairTarget.TryGetComponent(out turret)) return false;
+        if (_completedRestoration) restoration = 1;
+        else if (turret.IsDestroyed) restoration = Mathf.Min(PlayerTurretRestoreProgress.GetProgress(turret), .999f);
+        return !restoration.HasValue || restoration.Value > 0;
+    }
     private void Awake() { _controls = GetComponent<PlayerControlState>(); _health = GetComponent<PlayerInfo>(); }
     public void BindInputBlocker(IInputBlocker input) { _input = input; EnsureView(); }
     private void EnsureView()
@@ -84,8 +95,9 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
     }
     private bool TryShowRepair(Camera camera)
     {
-        if (_repairTarget == null || !_repairTarget.gameObject.activeInHierarchy ||
-            _repairTarget.gameObject.scene != gameObject.scene || FieldSimulationTime.Seconds(this) >= _repairVisibleUntil) return false;
+        if (!HasRepairTarget()) return false;
+        var field = _repairTarget.GetComponent<FieldTurretBase>();
+        if (field != null && UsesUnifiedFieldCard) { _view.Hide(); return true; }
         // 포신이 돌아도 카드가 움직이지 않도록 고정 본체의 윗변을 기준으로 삼습니다.
         Vector3 anchor = _repairTarget.position;
         if (_repairBase != null && _repairBase.sprite != null)
@@ -93,7 +105,6 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
             Bounds bounds = _repairBase.bounds;
             anchor = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
         }
-        var field = _repairTarget.GetComponent<FieldTurretBase>();
         if (field != null && (field.IsDestroyed || _completedRestoration))
         {
             float progress = field.IsDestroyed ? PlayerTurretRestoreProgress.GetProgress(field) : 1f;
@@ -108,4 +119,7 @@ public sealed class PlayerInstallationHealthHud : MonoBehaviour, ILocalInputCons
         _view.ShowRepair(camera, anchor, health, maximum);
         return true;
     }
+
+    private bool HasRepairTarget() => _repairTarget != null && _repairTarget.gameObject.activeInHierarchy &&
+        _repairTarget.gameObject.scene == gameObject.scene && FieldSimulationTime.Seconds(this) < _repairVisibleUntil;
 }

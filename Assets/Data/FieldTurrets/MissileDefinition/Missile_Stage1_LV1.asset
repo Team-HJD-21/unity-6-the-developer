@@ -16,8 +16,8 @@ MonoBehaviour:
   _displayName: Missile Turret LV.1
   _role: 0
   _level: 1
-  _damage: 10
-  _range: 70
+  _damage: 18
+  _range: 45
   _rotationSpeed: 250
   _targetingAngle: 360
   _fireRate: 0.3

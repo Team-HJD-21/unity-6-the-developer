@@ -3,13 +3,14 @@ using TeamHJD.Game.Content;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.FieldTurrets;
+using TeamHJD.Game.FieldTurrets.Contracts;
 using TeamHJD.Game.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 public sealed partial class TacticalCommandController
 {
-    private int AvailablePower => Source.RequiresCommands ? Source.Commands?.Presentation.Snapshot?.Controller.AvailablePower ?? 0 : Source.Turrets?.GetSnapshot().AvailablePower ?? 0;
+    private int AvailablePower => _sampledPower;
     private bool Pending(TurretPresentationSnapshot row) => row != null && Source.Commands?.HasPending(row.EntityId) == true;
     private FieldTurretUpgradeDefinition Branch(bool low, TurretPresentationSnapshot row)
         => (low ? Style.LowPower : Style.Firepower)?.FirstOrDefault(d => d != null && row != null && d.IsCompatibleWith(row.DefinitionId.Value));
@@ -40,11 +41,19 @@ public sealed partial class TacticalCommandController
         View.BatchDeactivate.interactable = atCU && _batch.Any(id => _byId.TryGetValue(id, out var r) && CanOperate(r) && r.IsActivated && StageTurretInteractionRules.CanToggle(r) && !Pending(r));
         if (row == null) { View.UpgradeDrawer.gameObject.SetActive(false); return; }
         bool can = CanOperate(row), pending = Pending(row);
-        View.Title.text = _batch.Count > 1 ? $"선택 {_batch.Count}" : Caption(row);
+        View.Title.text = _batch.Count > 1 ? $"선택 {_batch.Count}" : TurretName(row);
+        View.Stats.gameObject.SetActive(_batch.Count <= 1);
+        View.Stats.text = $"{row.CurrentHealth} / {row.MaxHealth}";
         int count = EnemyCount(row);
-        View.PowerValue.text=row.Power.ToString();View.ThreatValue.text=count.ToString();
+        // 정지하면 지금 예약한 비용만큼 회수 대기열에 들어갑니다. 즉시 가용 전력이 되지는 않습니다.
+        View.PowerValue.text = row.IsActivated && !row.IsDestroyed ? $"+{row.Power} 회수" : row.Power.ToString();
+        View.PowerValue.color = row.IsActivated && !row.IsDestroyed ? FieldVitalsFace.PowerReturn : MissionUiArt.Power;
+        View.ThreatValue.text=count.ToString();
         View.ThreatIcon.gameObject.SetActive(count>0);View.ThreatValue.gameObject.SetActive(count>0);
-        View.DockState.Set(TacticalSymbolGraphic.ForState(StateOf(row)),StateColor(StateOf(row)));
+        var state = MapStateOf(row);
+        bool hit = !row.IsDestroyed && WasHit(row.EntityId);
+        View.DockState.Set(hit ? TacticalSymbolGraphic.Symbol.Impact : TacticalSymbolGraphic.ForState(state),
+            hit ? Style.Enemy : MapStateColor(state));
         SetHealth(View.DockHealth,row);
         Sprite sprite = SpriteFor(row); View.TurretIcon.sprite = sprite; View.TurretIcon.enabled = sprite != null;
         bool territoryLocked=TerritoryLocked(row);
@@ -58,8 +67,9 @@ public sealed partial class TacticalCommandController
         View.Restriction.text = pending ? "처리 중" : row.IsDestroyed ? "파괴됨" : row.IsLocked || territoryLocked ? "잠김" : !can ? "상태 확인 중" : row.IsManualOperationBlocked ? "자동 활성화 중" :
             row.IsCoolingDown ? $"냉각 {row.CoolingRemaining:0.0}s" :
             !row.IsActivated && AvailablePower < row.Power ? "전력 부족" : "";
-        View.Restriction.color=StateColor(StateOf(row));
-        View.Restriction.gameObject.SetActive(false);
+        View.Restriction.color = MissionUiArt.Paper;
+        View.Restriction.gameObject.SetActive(!View.Upgrade.interactable && !string.IsNullOrEmpty(View.Restriction.text) &&
+            _batch.Count <= 1 && !row.IsDestroyed && state != TacticalPresentationRules.TurretState.Locked);
         View.DockStateHint.Caption=territoryLocked && !row.IsLocked && !row.IsDestroyed?TacticalPresentationRules.Caption(StateOf(row))+" · 미점유/원격 잠김":string.IsNullOrEmpty(View.Restriction.text)?TacticalPresentationRules.Caption(StateOf(row)):View.Restriction.text;
         bool modify = can && !pending && row.CanModifyUpgrades;
         View.LevelUp.interactable = modify && LevelTarget(row, true, out _); View.LevelDown.interactable = modify && LevelTarget(row, false, out _);
@@ -79,9 +89,10 @@ public sealed partial class TacticalCommandController
         {
             var rows = _batch.Where(id => _byId.ContainsKey(id)).Select(id => _byId[id]).ToArray();
             int active = rows.Count(r => r.IsActivated), eligible = rows.Count(r => CanOperate(r) && StageTurretInteractionRules.CanToggle(r));
-            View.PowerValue.text=rows.Where(r=>r.IsActivated).Sum(r=>r.Power).ToString();
+            View.PowerValue.text = $"+{rows.Where(r => r.IsActivated).Sum(r => r.Power)} 회수";
+            View.PowerValue.color = FieldVitalsFace.PowerReturn;
             float fraction=rows.Sum(r=>r.CurrentHealth)/(float)System.Math.Max(1,rows.Sum(r=>(long)r.MaxHealth));
-            View.DockHealth.Set(fraction,fraction,HealthColor(fraction));
+            View.DockHealth.Set(fraction,fraction,MissionUiArt.Health);
             int threats=_enemies.Count(e=>rows.Any(r=>(e-Point(r)).sqrMagnitude<=r.Range*r.Range));
             View.ThreatIcon.gameObject.SetActive(threats>0);View.ThreatValue.gameObject.SetActive(threats>0);View.ThreatValue.text=threats.ToString();
             View.DockState.Set(active==rows.Length?TacticalSymbolGraphic.Symbol.Active:TacticalSymbolGraphic.Symbol.Busy,Style.Common.Text);
@@ -142,7 +153,13 @@ public sealed partial class TacticalCommandController
         else if (_locals.TryGetValue(row.EntityId, out var turret) && turret != null)
         {
             string feedback;
-            if (kind == TurretCommandKind.SetActivation) feedback = StageTurretUIText.Activation(Source.Turrets.RequestActivation(turret.InstanceId, activate));
+            if (kind == TurretCommandKind.SetActivation)
+            {
+                var result = Source.Turrets.RequestActivation(turret.InstanceId, activate);
+                if (result == FieldTurretActivationResult.Activated) ShowPowerPopup(row);
+                else if (IsOpen && result == FieldTurretActivationResult.Deactivated) ShowPowerPopup(row, returning: true);
+                feedback = StageTurretUIText.Activation(result);
+            }
             else if (kind == TurretCommandKind.ApplyUpgrade || kind == TurretCommandKind.DowngradeUpgrade)
                 feedback = StageTurretUIText.Upgrade(kind == TurretCommandKind.ApplyUpgrade ? turret.ApplyUpgrade(upgrade) : turret.DowngradeUpgrade(upgrade));
             else if (LevelTarget(row, kind == TurretCommandKind.UpgradeLevel, out var prefab))
@@ -161,7 +178,8 @@ public sealed partial class TacticalCommandController
     {
         if (!IsOpen || !Source.IsAtControlUnit) return;
         foreach (var id in _batch.ToArray())
-            if (_byId.TryGetValue(id, out var row) && row.IsActivated != activate && !Pending(row) && StageTurretInteractionRules.CanToggle(row))
+            if (_byId.TryGetValue(id, out var row) && CanOperate(row) && row.IsActivated != activate &&
+                !Pending(row) && StageTurretInteractionRules.CanToggle(row))
                 Submit(row, TurretCommandKind.SetActivation, activate);
     }
 }

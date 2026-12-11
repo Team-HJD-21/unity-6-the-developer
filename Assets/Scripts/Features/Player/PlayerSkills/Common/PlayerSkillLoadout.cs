@@ -41,6 +41,16 @@ public sealed class PlayerSkillLoadout
         return true;
     }
 
+    /// <summary>선택한 칸만 비웁니다. 보유량과 재사용 시간은 해당 스킬이 관리합니다.</summary>
+    public bool TryUnequip(int slot)
+    {
+        if (slot == 0 && Q != PlayerSkillId.None) Q = PlayerSkillId.None;
+        else if (slot == 1 && E != PlayerSkillId.None) E = PlayerSkillId.None;
+        else return false;
+        Changed?.Invoke();
+        return true;
+    }
+
     public void Clear()
     {
         if (Q == PlayerSkillId.None && E == PlayerSkillId.None) return;

@@ -24,6 +24,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 16036d302a081aa4cb3891c868a644b8, type: 2}
   - {fileID: 11400000, guid: 46fd7db9a66dd894eb69927fbabd14bc, type: 2}
   - {fileID: 11400000, guid: 7bd3e45d7d716cf41bb58ae23c4ef44c, type: 2}
+  - {fileID: 11400000, guid: 8eb0b616558941ebb486f5c8b87a7ebd, type: 2}
   - {fileID: 11400000, guid: 9f871ce56599bc64fbd32967a4d6d278, type: 2}
   - {fileID: 11400000, guid: 9f8e390f154a41388e5908bc5d206eb9, type: 2}
   PoolSize: 24
