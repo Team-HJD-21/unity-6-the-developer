@@ -82,6 +82,14 @@ Actions는 push/PR 이벤트를 받은 **뒤에** 실행된다. 작업 브랜치
 
 공식 안내: [보호 브랜치와 필수 상태 검사](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 
+## AI 자동 PR 리뷰 가이드
+
+[PR Review Guide](workflows/pr-review-guide.yml)는 같은 저장소의 `main` 대상 PR에서 Draft 해제, 생성, 재개, 커밋 갱신이 일어날 때 실행된다. 리뷰 대상은 정식 PR이며, 코드 문맥과 프롬프트는 대상 브랜치의 기준 커밋에서 가져온다. PR의 변경분은 검토 데이터로 전달한다.
+
+공개 저장소의 기본 정책은 `pull_request_target`을 차단한다. 저장소의 `Settings → Actions → Policies`에서 `Allow PR Review Guide trigger` 정책을 활성화하고 `.github/workflows/pr-review-guide.yml` 한 파일에 `pull_request_target`만 허용한다. [GitHub 이벤트 정책 안내](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+
+리뷰 실행이 `startup_failure`로 끝나고 작업이 0개이면 먼저 이벤트 정책을 확인한다. 시작 전에 차단된 실행을 재시도할 수 없으면 새 정식 PR 이벤트를 확인한다. `generate`와 `publish`가 성공하고 PR 댓글의 기준 커밋이 최신 커밋과 일치하면 복구를 확인한 것이다.
+
 ## AI 인라인 리뷰 답글
 
 같은 저장소에서 `main`을 대상으로 연 PR의 AI 지적에 저장소 쓰기 권한이 있는 팀원이 답글을 달면, [PR Review Reply](workflows/pr-review-reply.yml)가 같은 스레드에 한국어로 응답한다. 이미 제출한 답글을 수정하면 새 응답은 생성되지 않는다.
