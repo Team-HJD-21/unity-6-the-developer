@@ -16,7 +16,7 @@ using UnityEngine.Tilemaps;
 [RequireComponent(typeof(BehaviorGraphAgent))]
 public sealed class AllyPlayerBrain : MonoBehaviour
 {
-    public enum Goal { Guard, DefendControlUnit, RepairTurret, Patrol, Retreat, HuntEnemy, Retaliate }
+    public enum Goal { Guard, RepairTurret, Patrol, Retreat, HuntEnemy, Retaliate }
 
     private struct AttackCandidate
     {
@@ -25,7 +25,6 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         public Vector2 FiringPosition;
     }
 
-    private const float DefenseRadius = 12f;
     private const float FireDistance = 6f;
     private const float ArrivalDistance = .18f;
     private const float EngagementDistance = 18f;
@@ -57,11 +56,8 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     private readonly ContactPoint2D[] _movementContacts = new ContactPoint2D[12];
     private Vector2 _slideDirection;
     private float _slideUntil;
-    private ControlUnitHealth _arenaControlUnit;
     private Transform _stageControlUnit;
-    private EnemyHealth[] _arenaThreats;
     private FieldTurretBase _turret;
-    private Transform _repairPosition;
     private Transform _guardPosition;
     private NavMeshPath _stagePath;
     private IRegionGridSource _regions;
@@ -113,29 +109,13 @@ public sealed class AllyPlayerBrain : MonoBehaviour
         input.Possess(_inputController);
     }
 
-    // 작은 테스트 씬에서는 미리 배치한 적과 수리·경계 지점을 사용합니다.
-    internal void Bind(ControlUnitHealth controlUnit, EnemyHealth[] threats, FieldTurretBase turret,
-        Transform repairPosition, Transform guardPosition)
-    {
-        BindPlayer(guardPosition);
-        _arenaControlUnit = controlUnit;
-        _arenaThreats = threats;
-        _turret = turret;
-        _repairPosition = repairPosition;
-    }
-
-    private void BindPlayer(Transform guardPosition)
+    internal void BindStage(IRegionGridSource regions, Transform controlUnit, Transform guardPosition, IRandomSource combatRandom)
     {
         if (_health != null) _health.DamagedByEnemy -= OnStageDamaged;
         _controls = GetComponent<PlayerControlState>();
         _health = GetComponent<PlayerInfo>();
         _colliders = GetComponent<PlayerDirectionalColliders>();
         _guardPosition = guardPosition;
-    }
-
-    internal void BindStage(IRegionGridSource regions, Transform controlUnit, Transform guardPosition, IRandomSource combatRandom)
-    {
-        BindPlayer(guardPosition);
         _regions = regions;
         _stageControlUnit = controlUnit;
         _combatRandom = combatRandom;
@@ -154,7 +134,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     // 행동 우선순위는 그래프의 Try In Order에서 왼쪽부터 정합니다.
     internal bool TryBeginDecision()
     {
-        if (!isActiveAndEnabled || _controls == null) return false;
+        if (!isActiveAndEnabled || _controls == null || _stagePath == null) return false;
         if (!_controls.CanAct || !FieldSimulationTime.CanAdvance(this))
         {
             if (_health != null && _health.IsDestroyed) _retaliationTarget = null;
@@ -162,7 +142,6 @@ public sealed class AllyPlayerBrain : MonoBehaviour
             return false;
         }
 
-        if (_stagePath == null) return true;
         RefreshPatrolRegions();
         if (Time.time >= _refreshTargetsAt || (_stageThreat != null && !IsStageThreat(_stageThreat)))
         {
@@ -191,7 +170,6 @@ public sealed class AllyPlayerBrain : MonoBehaviour
 
     internal bool TryRetaliate()
     {
-        if (_stagePath == null) return false;
         if (!_retaliationCandidate.Evaluated)
         {
             _retaliationCandidate.Evaluated = true;
@@ -204,84 +182,41 @@ public sealed class AllyPlayerBrain : MonoBehaviour
 
     internal bool TryEngageEnemy(bool withinFireRange)
     {
-        if (_stagePath != null)
+        ref AttackCandidate candidate = ref (withinFireRange ? ref _nearCandidate : ref _distantCandidate);
+        if (!candidate.Evaluated)
         {
-            ref AttackCandidate candidate = ref (withinFireRange ? ref _nearCandidate : ref _distantCandidate);
-            if (!candidate.Evaluated)
-            {
-                // 선택기가 이 분기에 도달한 경우에만 탐색하고, 두 거리 분기가 같은 적 목록을 사용합니다.
-                _stageEnemies ??= FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
-                candidate.Enemy = FindStageThreat(_stageEnemies, withinFireRange, out candidate.FiringPosition);
-                candidate.Evaluated = true;
-            }
-            return TryFightStageTarget(candidate, Goal.HuntEnemy);
+            // 선택기가 이 분기에 도달한 경우에만 탐색하고, 두 거리 분기가 같은 적 목록을 사용합니다.
+            _stageEnemies ??= FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
+            candidate.Enemy = FindStageThreat(_stageEnemies, withinFireRange, out candidate.FiringPosition);
+            candidate.Evaluated = true;
         }
-
-        if (!withinFireRange) return false;
-        var enemy = FindArenaThreat();
-        if (enemy == null) return false;
-        CurrentGoal = Goal.DefendControlUnit;
-        Vector2 aim = enemy.transform.position;
-        Vector2 toEnemy = aim - (Vector2)transform.position;
-        bool inRange = toEnemy.sqrMagnitude <= FireDistance * FireDistance;
-        bool armed = _weapons.TrySelectWeapon(WeaponType.DefaultGun);
-        ApplyIntent(inRange ? Vector2.zero : MoveToward(aim), aim, inRange && armed);
-        return true;
+        return TryFightStageTarget(candidate, Goal.HuntEnemy);
     }
 
     internal bool TryRepairTurret()
     {
-        bool inStage = _stagePath != null;
-        if (inStage && !_evaluatedRepair)
+        if (!_evaluatedRepair)
         {
             RefreshStageRepairTarget();
             _evaluatedRepair = true;
         }
-        if (!(inStage ? CanServiceStageTurret(_turret) : _turret != null && _turret.CanRepair)) return false;
+        if (!CanServiceStageTurret(_turret)) return false;
 
         SetStageThreat(null);
         CurrentGoal = Goal.RepairTurret;
-        Vector2 repairPoint = inStage ? _stageRepairPoint : _repairPosition.position;
         bool armed = _weapons.TrySelectWeapon(WeaponType.Spanner);
         Vector2 aim = _turret.transform.position;
-        bool inReach = inStage ? armed && AllyPlayerRepairPlanner.CanRepairWithNextSwing(_weapons.Spanner, _turret.transform, aim) :
-            (repairPoint - (Vector2)transform.position).sqrMagnitude <= ArrivalDistance * ArrivalDistance;
+        bool inReach = armed && AllyPlayerRepairPlanner.CanRepairWithNextSwing(_weapons.Spanner, _turret.transform, aim);
         // 접근 중에는 포탑을 조준하고, 스패너가 닿으면 기본 공격 입력으로 수리합니다.
-        ApplyIntent(inReach ? Vector2.zero : MoveToward(repairPoint), aim, inReach && armed);
+        ApplyIntent(inReach ? Vector2.zero : MoveToward(_stageRepairPoint), aim, inReach);
         return true;
     }
 
     internal bool PatrolOrGuard()
     {
         SetStageThreat(null);
-        if (_stagePath != null)
-        {
-            PatrolStageArea(_lastRegionSnapshot);
-            return true;
-        }
-        CurrentGoal = Goal.Guard;
-        _weapons.TrySelectWeapon(WeaponType.DefaultGun);
-        Vector2 guard = _guardPosition.position;
-        ApplyIntent(MoveToward(guard), _arenaControlUnit != null ? _arenaControlUnit.transform.position : guard, false);
+        PatrolStageArea(_lastRegionSnapshot);
         return true;
-    }
-
-    private EnemyHealth FindArenaThreat()
-    {
-        if (_arenaControlUnit == null || _arenaControlUnit.IsDestroyed) return null;
-        Vector2 defendedPosition = _arenaControlUnit.transform.position;
-        float closestDistance = DefenseRadius * DefenseRadius;
-        EnemyHealth closest = null;
-        foreach (EnemyHealth threat in _arenaThreats)
-        {
-            if (threat == null || threat.gameObject.scene != gameObject.scene || !threat.isActiveAndEnabled || threat.IsDead)
-                continue;
-            float distance = ((Vector2)threat.transform.position - defendedPosition).sqrMagnitude;
-            if (distance >= closestDistance) continue;
-            closest = threat;
-            closestDistance = distance;
-        }
-        return closest;
     }
 
     private void OnStageDamaged(EnemyHealth attacker)
@@ -518,7 +453,7 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     // 체력이 28% 이하가 되면 후퇴하고, 40%를 넘기면 다시 다른 행동을 고릅니다.
     internal bool TryRetreat()
     {
-        if (_stagePath == null || _health == null || _health.MaxHealth <= 0) return false;
+        if (_health == null || _health.MaxHealth <= 0) return false;
         float health = (float)_health.CurrentHealth / _health.MaxHealth;
         if (health > (_retreating ? .40f : .28f))
         {
@@ -717,7 +652,6 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     private Vector2 MoveToward(Vector2 destination)
     {
         Vector2 position = transform.position;
-        if (_stagePath == null) return Walk(destination - position);
         if ((destination - position).sqrMagnitude <= ArrivalDistance * ArrivalDistance) return Vector2.zero;
 
         // NavMesh는 경로만 계산하고 Rigidbody2D 이동은 기존 PlayerMovement가 담당합니다.

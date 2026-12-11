@@ -1,15 +1,10 @@
 # Ally Player
 
-Ally Player는 `Player.prefab`을 상속하는 테스트용 자율 아군이다. 루트의 `BehaviorGraphAgent`가 Unity Behavior 그래프를 실행한다. `AllyPlayerBrain`은 그래프의 각 행동에서 표적을 찾고, 상속한 플레이어 이동·사격·스패너에 입력을 전달한다. 두 테스트 씬에서 사람 플레이어는 기본 프리팹으로 생성한다. [AllyPlayer.prefab](../../../Assets/Prefabs/Player/AllyPlayer.prefab) · [Player.prefab](../../../Assets/Prefabs/Player/Player.prefab)
+Ally Player는 `Player.prefab`을 상속하는 테스트용 자율 아군이다. 루트의 `BehaviorGraphAgent`가 Unity Behavior 그래프를 실행한다. `AllyPlayerBrain`은 그래프의 각 행동에서 표적을 찾고, 상속한 플레이어 이동·사격·스패너에 입력을 전달한다. 사람 플레이어는 기본 프리팹으로 생성한다. [AllyPlayer.prefab](../../../Assets/Prefabs/Player/AllyPlayer.prefab) · [Player.prefab](../../../Assets/Prefabs/Player/Player.prefab)
 
 ## Unity에서 실행
 
-Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI는 별도 조작 없이 움직인다.
-
-| 씬 | 확인할 동작 |
-| --- | --- |
-| [Stage_1_AllyPlayerTest.unity](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity) | 실제 Stage 1 지형, NavMesh, 적 스폰, 필드 포탑과 점유 상태를 사용한다. AI는 원본 씬의 두 번째 시작 지점에 스폰되고 화면 왼쪽 위의 `ALLY AI` 표시에서 현재 목표를 볼 수 있다. 점유율이 100%에 도달하면 기존 컷씬과 보스방 전환을 실행한다. |
-| [AllyPlayerTest.unity](../../../Assets/Scenes/Tests/AllyPlayerTest.unity) | 열린 지형에서 제어장치 근처의 연습용 적을 공격하고 손상된 포탑을 수리한 뒤 경계 지점으로 복귀한다. 화면의 `YOU`와 `ALLY AI`로 캐릭터를 구분하며 왼쪽 위에 AI 목표와 포탑 체력이 표시된다. |
+Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제 Stage 1 지형, NavMesh, 적 스폰, 필드 포탑과 점유 상태를 사용한다. AI는 원본 씬의 두 번째 시작 지점에 스폰되고 화면 왼쪽 위의 `ALLY AI` 표시에서 현재 목표를 볼 수 있다. 점유율이 100%에 도달하면 기존 컷씬과 보스방 전환을 실행한다. [Stage_1_AllyPlayerTest.unity](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
 
 `Stage_1_AllyPlayerTest`는 NGO 씬 관리로 `Stage_1_BossRoom`을 로드한다. Build Profiles의 씬 목록에는 테스트 씬과 보스방을 모두 활성화한다.
 
@@ -25,12 +20,11 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 
 | 스크립트 | 진입점과 책임 |
 | --- | --- |
-| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `BindStage()`로 Stage의 지역 상태를 연결하고, `Bind()`로 작은 테스트 씬의 연습용 대상을 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격을 결정한다. |
+| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `BindStage()`로 Stage의 지역 상태를 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격을 결정한다. |
 | [AllyPlayerInputController.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerInputController.cs) | Brain이 정한 행동을 캐릭터의 공통 입력에 전달하고 조작권을 가진 동안 사격 제약을 연결한다. |
 | [AllyPlayerShotPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerShotPlanner.cs) · [AllyPlayerRepairPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerRepairPlanner.cs) | 후보 사격 위치·실제 총구 사선과 포탑 수리 접근점을 검사한다. |
 | [AllyPlayerBehaviorActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBehaviorActions.cs) | 그래프의 타깃 탐색·교전·수리 노드를 기존 아군 행동에 연결한다. 실행 조건을 충족한 노드는 성공을 반환하고, 다음 프레임에는 그래프가 우선순위를 다시 평가한다. |
 | [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 `FieldSimulationActor`에 같은 필드 시계와 매치 종료 신호를 연결한다. 제어장치 Transform과 순찰용 지역 상태를 프리팹에 붙은 Brain에 전달한다. |
-| [AllyPlayerTestScenario.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerTestScenario.cs) | `Start()`에서 작은 씬의 사람·AI 플레이어를 생성한다. 포탑을 최대 체력의 70%로 초기화하고 연습용 적 목록, 수리 접근점, 경계 복귀점을 Brain에 연결한다. |
 
 ## 행동 우선순위
 
@@ -53,8 +47,6 @@ Unity에서 아래 씬을 직접 열고 **Play**를 누른다. 두 씬 모두 AI
 검은 늑대처럼 감지가 필요한 적은 기존 플레이어 감지 Trigger에서 탐지한다. `PlayerEnemyDetector`가 아군의 `FieldSimulationActor`에서 Match 시계를 읽고, 같은 Match에서 감지 범위 안에 들어온 적을 등록한다. 탐지된 적은 기존 공격 허용 조건에 따라 교전 후보가 된다. [암살자 감지 Trigger](player-weapon-api.md#2026-11-12-암살자-감지-trigger)
 
 몬스터의 근접·접촉·범위 공격과 투사체는 `EnemyDamage.TryApply()`에 공격자를 전달한다. `PlayerInfo.DamagedByEnemy`가 실제 체력 피해를 알리면 Brain이 해당 몬스터를 반격 대상으로 기억한다. [플레이어 체력과 피격](player-health-api.md#피격-후-3초-보호)
-
-작은 테스트 씬은 `DefendControlUnit` → `RepairTurret` → `Guard` 순서로 동작한다. 씬이 지정한 적과 손상된 포탑을 사용하므로 기본 사격과 수리 동작을 짧게 확인하기 좋다.
 
 ## 입력 전달과 길찾기
 
@@ -101,7 +93,7 @@ Stage에서 새 적을 고르면 전장 시간으로 0.5초 동안 조준한 뒤
 
 ## 검증 결과
 
-Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 두 테스트 씬을 플레이했다. `AllyPlayerTest`에서는 적을 교전 대상으로 먼저 고르고, 적을 제거하면 스패너로 포탑 체력을 회복했으며, Behavior Agent를 끄면 이동·공격 입력이 해제됐다. `Stage_1_AllyPlayerTest`에서는 아군이 실제로 이동했고, 체력을 낮추면 후퇴를 선택하고 회복되면 다른 행동을 골랐다. [그래프 회귀 테스트](../../../Assets/Scripts/Features/Player/AllyPlayer/Tests/Editor/AllyPlayerBehaviorTests.cs)
+Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 `Stage_1_AllyPlayerTest`를 플레이했다. 아군이 실제로 이동했고, 체력을 낮추면 후퇴를 선택하고 회복되면 다른 행동을 골랐다.
 
 보스 전환 검증에서는 `Stage_1_AllyPlayerTest`의 점유 가능 셀을 모두 점유 상태로 설정했다. 기존 컷씬 후 실제 `Stage_1_BossRoom`이 로드되고, 참가 플레이어가 이동해 보스 전투 단계에 진입했다.
 
@@ -109,7 +101,7 @@ Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 두 테�
 
 | 검사 | 확인 결과 |
 | --- | --- |
-| 아군 프리팹 분리 | Unity에서 `AllyPlayer.prefab`이 `Player.prefab`의 Variant로 로드되고, 아군만 생성 직후 AI 입력을 사용했다. 두 테스트 씬의 프리팹 연결과 Play 중 스폰을 확인했다. |
+| 아군 프리팹 분리 | Unity에서 `AllyPlayer.prefab`이 `Player.prefab`의 Variant로 로드되고, 아군만 생성 직후 AI 입력을 사용했다. Play 중 아군 스폰을 확인했다. |
 | 시작 이동과 장애물 회피 | 제어장치에 끼던 상황을 재현한 뒤, 수정된 씬에서 별도 입력 없이 처음 10초 동안 장시간 정체 없이 움직였다. |
 | 순찰 범위 확대 | 처음 열린 1구역에 진입했다. 1구역 확보와 2구역 해금 상태를 적용한 뒤 AI가 실제로 2구역에 진입했다. |
 | 제어장치 기준 교전 | 자연 스폰된 적을 향해 이동해 사격했다. 적 둘을 배치한 시험에서는 AI에 더 가까운 적이 곁에 있는 상황에서 제어장치에 더 가까운 미점유 지역의 적을 선택해 피해를 주고, 그 표적이 비활성화되자 남은 적으로 전환했다. |
