@@ -370,13 +370,13 @@ public sealed class PlayerTurretSlotRuntimeTests
         var camera = cameraObject.AddComponent<Camera>();
         _pointerCamera = camera;
         camera.orthographic = true; camera.orthographicSize = 6;
-        typeof(PlayerInputHandler).GetField("_mainCamera", Private)
-            .SetValue(_player.GetComponent<PlayerInputHandler>(), camera);
+        var input = _player.GetComponent<PlayerInputHandler>();
+        var inputController = typeof(PlayerInputHandler).GetField("_controller", Private).GetValue(input);
+        inputController.GetType().GetField("_mainCamera", Private).SetValue(inputController, camera);
         _mouse.MakeCurrent();
         Vector2 point = camera.WorldToScreenPoint(target);
         InputSystem.Update();
         InputState.Change(_mouse, new MouseState { position = point }, InputState.currentUpdateType);
-        var input = _player.GetComponent<PlayerInputHandler>();
         typeof(PlayerInputHandler).GetMethod("Update", Private).Invoke(input, null);
         yield return null;
         Assert.That(GameInput.IsPointerOverUi(), Is.False, "The pointer must be on the turret, outside the HUD.");
