@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.Events;
 
 [DisallowMultipleComponent]
-public sealed partial class ControlUnitHealth : MonoBehaviour, IDamageableTarget, IControlUnitInteractionTarget, IControlUnitVitals, ITurretCommandConsumer
+public sealed partial class ControlUnitHealth : MonoBehaviour, IDamageableTarget, IControlUnitInteractionTarget, IControlUnitVitals, ITurretCommandConsumer, IFieldTurretResearchControlUnit
 {
     [Header("Definition")]
     [SerializeField] private FieldTurretDefinition _definition;
@@ -24,6 +24,8 @@ public sealed partial class ControlUnitHealth : MonoBehaviour, IDamageableTarget
     public event Action Destroyed;
 
     private int _currentHealth;
+    private int? _researchMaximumHealth;
+    private float _healthRatioBeforeResearch;
     private ControlUnitDamageFx _damageFx;
     private MatchId _damagePresentationMatch;
     private ITurretPresentationSource _damagePresentation;
@@ -31,7 +33,8 @@ public sealed partial class ControlUnitHealth : MonoBehaviour, IDamageableTarget
 
     public FieldTurretDefinition Definition => _definition;
     public int CurrentHealth => _currentHealth;
-    public int MaxHealth => _definition != null ? _definition.MaxHealth : 0;
+    public int MaxHealth => _definition == null ? 0 : _researchMaximumHealth ?? _definition.MaxHealth;
+    int IFieldTurretResearchControlUnit.BaseResearchHealth => _definition != null ? _definition.MaxHealth : 0;
     public bool IsDestroyed => _currentHealth <= 0;
     public bool TryCaptureInteractionPosition(out BattlefieldPoint position)
     {
@@ -104,6 +107,23 @@ public sealed partial class ControlUnitHealth : MonoBehaviour, IDamageableTarget
     }
 
     private void OnDisable() => _damageFx?.Clear();
+
+    bool IFieldTurretResearchControlUnit.ApplyResearchHealth(int maximumHealth)
+    {
+        int previousMaximum = MaxHealth;
+        _researchMaximumHealth = maximumHealth;
+        if (previousMaximum == MaxHealth) return false;
+
+        _healthRatioBeforeResearch = previousMaximum > 0 ? _currentHealth / (float)previousMaximum : 0f;
+        _currentHealth = FieldTurretController.RestoreHealthRatio(_currentHealth, previousMaximum, MaxHealth, IsDestroyed);
+        return true;
+    }
+
+    void IFieldTurretResearchControlUnit.PublishResearchHealth()
+    {
+        onCUHpChange.Invoke(CurrentHealth, MaxHealth, _healthRatioBeforeResearch);
+        HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+    }
 
     public bool ApplyDamage(int damage)
     {

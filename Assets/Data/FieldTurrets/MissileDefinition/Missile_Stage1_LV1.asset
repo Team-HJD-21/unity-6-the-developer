@@ -22,7 +22,7 @@ MonoBehaviour:
   _targetingAngle: 360
   _fireRate: 0.3
   _maxHealth: 1000
-  _power: 50
+  _power: 70
   _overHeatTime: 0
   _overHeatMissileCount: 9
   _coolTime: 7

@@ -95,9 +95,9 @@ public abstract class DefaultFieldLaserTurret : FieldTurretBase, IActivateTower
         TimeTilFire += deltaTime;
         if (beamReady && TimeTilFire >= 1f / FireRate)
         {
-            Target = null;
             TimeTilFire = 0f;
             Shoot();
+            Target = null;
         }
     }
 

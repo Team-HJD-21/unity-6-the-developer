@@ -43,7 +43,9 @@ FieldTurret Factory의 동적 생성 개체는 주입받은 `ITurretEntityRegist
 | --- | --- |
 | `RequestActivation(int instanceId, bool shouldActivate)` | `FieldTurretActivationResult`. 해당 컨트롤러 소속 터렛에 요청 |
 | `GetSnapshot()` | 컨트롤러 전력과 터렛 집계 복사본 |
-| `TrySetMaximumPower(int)` | `bool`. 사용 중인 예약을 보존하며 용량 변경 |
+| `TrySetMaximumPower(int)` | `bool`. 사용 중인 예약을 보존하며 연구 보정 전 기본 용량 변경 |
+| `BaseMaximumPower` | 연구 보정 전 공용 기본 전력 |
+| `TryApplyResearch(FieldTurretResearchProgress, IFieldTurretResearchControlUnit)` | `bool`. Host가 연구 스냅샷을 적용하고 살아 있는 터렛의 활성 예약을 일괄 재계산 |
 | `DestructionPowerReturnPercent` | 파괴 시 반환 비율(0~100), 기본 50 |
 | `TrySetDestructionPowerReturnPercent(float)` | `bool`. 유효한 반환 비율만 적용. 이미 파괴된 터렛은 재정산하지 않음 |
 
@@ -160,3 +162,13 @@ ON은 꺼진 터렛의 냉각·잠금·파괴 또는
 `SnapshotChanged`에서 받은 ID를 다시 조회한다. 등록 해제된 ID라면 `TryGetSnapshot`은 false이므로 소비자의 캐시에서도 제거한다. 이벤트 하나를 게임 규칙상의 변경 한 번과 동일하게 취급하지 않는다. 같은 요청에서 여러 번 통지될 수 있다.
 
 Unity 메인 스레드에서 조회한다. 구독한 소비자는 종료 시 구독을 해제한다.
+
+## 터렛 연구 연동과 테스트
+
+연구 규칙은 Assets/Data/FieldTurrets/Research/Nodes의 노드별 ScriptableObject에 둔다. 한 노드 에셋에 고정 ID, 선행 노드와 필요 단계, 구매 단계별 개방 Stage·비용·효과를 담는다. FieldTurretResearchCatalog는 전체 26개 노드를 제공한다. FieldTurretTest에서 Stage 완료를 눌러 Stage 8까지 진행하고 108 테스트 토큰으로 CU·공통·캐논·미사일·레이저 연구를 구매할 수 있다. Stage 7의 테슬라 4개 노드는 확인만 할 수 있다. 현재 레이저 집중은 빔 사격 중 유지하며 체크포인트 복원 시 초기화된다.
+
+`FieldTurretResearchProgress.Empty.TryPurchase(node, stage1Cleared, tokens, out next, out remainingTokens)`는 연구 결과와 차감 후 잔액을 반환한다. 호출자가 두 값을 같이 확정한다. 실패하면 입력 단계와 잔액을 돌려준다. 저장에서 읽은 노드 단계는 생성자와 `IsEligibleForStage`로 검증한다.
+
+`TryApplyResearch`에는 권한을 가진 Host가 캠페인의 연구 스냅샷과 같은 씬의 CU를 넘긴다. 빈 스냅샷은 연구 모드를 시작하며, 기존 Low Power/High Firepower 보정은 연구 모드가 적용된 동안 중첩하지 않는다. 기존 강화 기록을 보존하고 `null` 적용으로 기존 모드로 돌아갈 수 있다. 최대 체력 변경은 현재 HP 비율을 보존한다. 전력 변경 시 활성 예약과 반환 대기를 검증하며, 새 용량이 예약을 감당하지 못하면 전체 적용을 거절한다.
+
+이 API를 호출하는 첫 클리어 기록, 토큰 잔액, 캠페인 저장, 우주선 UI 연결은 후속 통합 범위다. 연구 적용 후 월드 체크포인트를 준비해야 최신 보정을 유지한 채 과거 전투를 복원할 수 있다. 노드별 효과와 가격은 [선행 조건 표](../../01_planning/00_turrets/00_skill-tree/turret-cu-skill-tree-prerequisites.md#노드-명세)를 따른다.
