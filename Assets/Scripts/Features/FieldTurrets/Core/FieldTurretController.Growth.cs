@@ -203,7 +203,11 @@ namespace TeamHJD.Game.FieldTurrets
                         throw new InvalidDataException("Turret identity was reused for a different definition family: " + pair.Key);
                     current[pair.Key] = pair.Value;
                 }
-                int capacity = _owner.ResearchPowerCapacity(saved.capacity);
+                // The Stage 1 campaign slot predates the scene-authored power baseline.
+                int baseCapacity = context.Current.Config.StageId.Value == "initial-stage"
+                    ? Math.Max(0, _owner.maximumPower)
+                    : saved.capacity;
+                int capacity = _owner.ResearchPowerCapacity(baseCapacity);
                 var target = _owner.MergeGrowth(backup, current, capacity, out var powerWarnings);
                 _owner.ValidateWorld(target, codec);
                 var warnings = new List<string>(powerWarnings);
@@ -215,10 +219,10 @@ namespace TeamHJD.Game.FieldTurrets
                 int previousCapacity = _capacity;
                 return new CheckpointRestoreStep(() =>
                 {
-                    _owner._baseMaximumPower = saved.capacity;
+                    _owner._baseMaximumPower = baseCapacity;
                     _owner.ApplyWorld(target, codec); _owner.ResolveWorldReferences();
                     _unmapped = retained;
-                    _owner._growthRestoreWarnings = warnings.ToArray(); _capacity = saved.capacity;
+                    _owner._growthRestoreWarnings = warnings.ToArray(); _capacity = baseCapacity;
                 }, () =>
                 {
                     _owner._baseMaximumPower = previousBase;

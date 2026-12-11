@@ -172,7 +172,9 @@ public sealed class FieldTurretRestoreVisualTests
         var oldGrowth = growth.Capture(fixture.Context, codec);
         var oldWorld = world.Capture(fixture.Context, codec);
         var controlUnit = fixture.CreateControlUnit();
-        Assert.That(controlUnit.ApplyDamage(750), Is.True);
+        int baseHealth = controlUnit.MaxHealth;
+        int damage = baseHealth / 2;
+        Assert.That(controlUnit.ApplyDamage(damage), Is.True);
         var rotation = typeof(FieldTurretBase).GetProperty("RotationSpeed", Fields);
         var missile = actors.Single(a => a.Definition.Id.StartsWith("missile_"));
         var research = new FieldTurretResearchProgress(new Dictionary<FieldTurretResearchNode, int>
@@ -186,8 +188,10 @@ public sealed class FieldTurretRestoreVisualTests
             [FieldTurretResearchNode.CommonFrame] = 2
         });
         Assert.That(fixture.Controller.TryApplyResearch(research, controlUnit), Is.True);
-        Assert.That(controlUnit.MaxHealth, Is.EqualTo(1650));
-        Assert.That(controlUnit.CurrentHealth, Is.EqualTo(825));
+        int expectedUnitHealth = (int)Math.Ceiling(baseHealth * 110d / 100d);
+        int expectedCurrentHealth = Mathf.RoundToInt((baseHealth - damage) / (float)baseHealth * expectedUnitHealth);
+        Assert.That(controlUnit.MaxHealth, Is.EqualTo(expectedUnitHealth));
+        Assert.That(controlUnit.CurrentHealth, Is.EqualTo(expectedCurrentHealth));
         Assert.That((float)rotation.GetValue(cannon), Is.EqualTo(600f).Within(0.01f));
         Assert.That((float)rotation.GetValue(missile), Is.EqualTo(275f).Within(0.01f));
         Assert.That(fixture.Controller.BaseMaximumPower, Is.EqualTo(500));
@@ -242,6 +246,65 @@ public sealed class FieldTurretRestoreVisualTests
             using var step = growth.PrepareRestore(fixture.Restore(old), old, codec);
             step.Apply();
             Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(capacity));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator StageOneLegacyGrowthKeepsTurretUpgradesAndUsesAuthoredPower()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture(baseCapacity: 500, stageId: "initial-stage");
+        var cannon = fixture.CreateActors(false).Single(actor => actor.Definition.Id == "canon_stage1_lv1");
+        string cannonId = cannon.CaptureActorState().EntityId.Value;
+        var upgrade = AssetDatabase.LoadAssetAtPath<FieldTurretUpgradeDefinition>(
+            "Assets/Data/FieldTurrets/UpgradeDefinitions/Canon_HighFirepower.asset");
+        var catalog = AssetDatabase.LoadAssetAtPath<FieldTurretLevelUpgradeCatalog>(
+            "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset");
+        fixture.Controller.ConfigureCheckpointContent(catalog, new[] { upgrade });
+        yield return null;
+
+        var codec = new BinaryCheckpointPayloadCodec();
+        var growth = fixture.Controller.CreateGrowthParticipant();
+        var capacitor = new FieldTurretResearchProgress(new Dictionary<FieldTurretResearchNode, int>
+        {
+            [FieldTurretResearchNode.AuxiliaryCapacitor] = 1
+        });
+
+        foreach (int oldCapacity in new[] { 100, 1000 })
+        {
+            var legacy = codec.Write(growth.Key, 1, growth.Kind, writer =>
+            {
+                writer.Write(oldCapacity);
+                writer.Write(1);
+                codec.WriteText(writer, cannonId);
+                codec.WriteText(writer, "canon_stage1_lv2");
+                codec.WriteText(writer, upgrade.Id);
+                writer.Write(1);
+                writer.Write(17);
+            });
+            foreach (var research in new[] { null, capacitor })
+            {
+                Assert.That(fixture.Controller.TryApplyResearch(research), Is.True);
+                Assert.That(fixture.Controller.TrySetMaximumPower(600), Is.True);
+                using var step = growth.PrepareRestore(fixture.Restore(legacy), legacy, codec);
+                step.Apply();
+
+                Assert.That(fixture.Controller.BaseMaximumPower, Is.EqualTo(500));
+                Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(research == null ? 500 : 550));
+                var runtime = fixture.Actors.Single(actor => actor.Definition.Id == "canon_stage1_lv2").CaptureActorState().Runtime;
+                Assert.That(runtime.UpgradeId, Is.EqualTo(upgrade.Id));
+                Assert.That(runtime.UpgradeLevel, Is.EqualTo(1));
+                Assert.That(runtime.DamageBonus, Is.EqualTo(17));
+                var recaptured = growth.Capture(fixture.Context, codec);
+                Assert.That(codec.Read(recaptured, 1, reader =>
+                {
+                    int basePower = reader.ReadInt32();
+                    reader.BaseStream.Position = reader.BaseStream.Length;
+                    return basePower;
+                }), Is.EqualTo(500));
+                yield return null;
+            }
         }
     }
 
@@ -578,7 +641,7 @@ public sealed class FieldTurretRestoreVisualTests
         private readonly IDisposable _scope, _simulation;
         public FieldTurretBase[] Actors => FieldTurretInstanceRegistry.GetAll().Where(Controller.OwnsTurret).ToArray();
 
-        public Fixture(int baseCapacity = 250)
+        public Fixture(int baseCapacity = 250, string stageId = "visual-test")
         {
             var owner = new GameObject("Turret restore visual owner");
             owner.SetActive(false);
@@ -590,7 +653,7 @@ public sealed class FieldTurretRestoreVisualTests
                 "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset"), null);
             Clock = new FieldClock(_match);
             _simulation = Controller.BindFieldSimulation(Clock, default);
-            var config = new MatchConfig(_match, MatchMode.Story, new StageId("visual-test"), new DefinitionId("test"),
+            var config = new MatchConfig(_match, MatchMode.Story, new StageId(stageId), new DefinitionId("test"),
                 "test", 1, Array.Empty<PlayerLoadoutSnapshot>());
             Context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
         }
