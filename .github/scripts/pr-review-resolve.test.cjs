@@ -16,7 +16,7 @@ function setup(options = {}) {
     payload: { action: 'synchronize', pull_request: pull, repository: { id: 1 } } };
   const comment = { id: commentId, node_id: 'comment', path, body: marker + 'Null target crashes.',
     user: { login: 'github-actions[bot]' }, original_commit_id: original, ...options.comment };
-  const thread = { id: 'thread', path, isResolved: false, viewerCanResolve: true,
+  const thread = { id: 'thread', path, isResolved: false, viewerCanResolve: false,
     comments: { nodes: [{ id: 'comment' }] }, ...options.thread };
   const before = options.before ?? 'target.Fire();';
   const after = options.after ?? fix.code + '\ntarget.Fire();';
@@ -49,6 +49,7 @@ function setup(options = {}) {
       } } };
       if (query.startsWith('query ReviewThreadForResolution')) return { node: thread };
       mutations.push(id);
+      if (options.mutationError) throw options.mutationError;
       return { resolveReviewThread: { thread: { id, isResolved: true } } };
     },
   };
@@ -102,12 +103,16 @@ test('leaves missing or incomplete code evidence open', async () => {
   }
 });
 
-test('skips an already resolved thread or a thread GitHub will not let the bot resolve', async () => {
-  for (const thread of [{ isResolved: true }, { viewerCanResolve: false }]) {
-    const run = setup({ thread });
-    await run.resolve();
-    assert.deepEqual(run.mutations, []);
-  }
+test('skips an already resolved thread', async () => {
+  const run = setup({ thread: { isResolved: true } });
+  await run.resolve();
+  assert.deepEqual(run.mutations, []);
+});
+
+test('reports a GitHub mutation rejection instead of silently skipping', async () => {
+  const run = setup({ mutationError: new Error('Resource not accessible by integration') });
+  await assert.rejects(run.resolve(), /Resource not accessible by integration/);
+  assert.deepEqual(run.mutations, ['thread']);
 });
 
 test('checks the current PR head again before the mutation', async () => {
