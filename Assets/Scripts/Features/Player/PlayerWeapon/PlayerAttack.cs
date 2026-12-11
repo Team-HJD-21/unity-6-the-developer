@@ -1,4 +1,5 @@
 // 현재 무기의 입력·발사 대기와 실제 소유 탄환을 관리합니다.
+using System;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -52,6 +53,7 @@ public partial class PlayerAttack : MonoBehaviour
     private double GameSeconds => FieldSimulationTime.Seconds(this);
     private PlayerMatchPresence Presence => GetComponent<PlayerMatchPresence>();
     private bool _reportedConfigurationError;
+    private Func<WeaponType, Vector2, Vector2, bool> _primaryShotConstraint;
     /// <summary>탄환 발사 또는 냉기 피해 틱에 성공하면 발생합니다. 막힌 입력에는 발생하지 않습니다.</summary>
     public event System.Action<WeaponType> ShotFired;
     /// <summary>실제 발사 또는 근접 휘두르기에 성공했을 때 발생합니다. 비전투 Hover 표시의 기준입니다.</summary>
@@ -101,9 +103,7 @@ public partial class PlayerAttack : MonoBehaviour
     internal void UpdatePrecisionAim()
     {
         if (!isActiveAndEnabled || _input == null || !_input.isActiveAndEnabled) return;
-        if (GameInput.PrimaryPointerWasPressedThisFrame && !GameInput.IsPointerOverUi() &&
-            _input.TryGetPrecisionTarget(out var target) && GameInput.TryConsumePrimaryPointerPress() &&
-            _precision.TryShoot(target)) return;
+        if (_input.TryConsumePrimaryAttackPress(out var target) && _precision.TryShoot(target)) return;
         _visual?.Refresh();
     }
 
@@ -120,7 +120,8 @@ public partial class PlayerAttack : MonoBehaviour
         // 재장전은 실제 발사만 막습니다. LMB 유지 입력은 보존해 완료 뒤 사격을 이어갑니다.
         if (_ammo != null && !_ammo.CanFire(_selection.CurrentWeapon)) return false;
         if (_selection.CurrentWeapon == WeaponType.Spanner) return TrySwingSpanner();
-        if (!TryGetMuzzle(out Transform muzzle) || !TryGetAimDirection(out Vector2 direction)) return false;
+        if (!TryGetPrimaryShot(out var muzzle, out var direction)) return false;
+        if (_primaryShotConstraint?.Invoke(_selection.CurrentWeapon, muzzle.position, direction) == false) return false;
 
         var shot = GetShotSettings();
         if (_visual != null && _visual.IsDualWieldVisible)
@@ -234,6 +235,22 @@ public partial class PlayerAttack : MonoBehaviour
         if (!PlayerAimUtility.IsValidDirection(direction)) return false;
         direction.Normalize();
         return true;
+    }
+
+    // 조작 컨트롤러도 실제 발사 경로와 같은 총구·조준 정보를 조회합니다.
+    internal bool TryGetPrimaryShot(out Transform muzzle, out Vector2 direction)
+    {
+        direction = default;
+        return TryGetMuzzle(out muzzle) && TryGetAimDirection(out direction);
+    }
+
+    // 실제 탄환 생성 및 탄약 소비 직전에 현재 발사 조건을 검사합니다.
+    internal void SetPrimaryShotConstraint(Func<WeaponType, Vector2, Vector2, bool> constraint)
+        => _primaryShotConstraint = constraint;
+
+    internal void ClearPrimaryShotConstraint(Func<WeaponType, Vector2, Vector2, bool> constraint)
+    {
+        if (_primaryShotConstraint == constraint) _primaryShotConstraint = null;
     }
 
     private bool FireProjectile(Vector3 spawnPosition, Vector2 direction, Color color, float damage, bool cryogenic)

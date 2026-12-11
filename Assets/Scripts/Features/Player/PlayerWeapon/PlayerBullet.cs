@@ -83,12 +83,9 @@ public sealed partial class PlayerBullet : MonoBehaviour
             if (hitbox.attachedRigidbody != _body) continue;
             hitbox.isTrigger = true;
             _hitboxes.Add(hitbox);
-            int included = Physics2D.GetLayerCollisionMask(hitbox.gameObject.layer) |
-                hitbox.includeLayers.value | _body.includeLayers.value;
-            hitLayers |= included & ~(hitbox.excludeLayers.value | _body.excludeLayers.value);
+            hitLayers |= PlayerBulletFlightFilter.ResolveHitboxLayers(hitbox, _body);
         }
-        _hitFilter = new ContactFilter2D { useTriggers = true };
-        _hitFilter.SetLayerMask(hitLayers);
+        _hitFilter = PlayerBulletFlightFilter.Create(hitLayers);
     }
 
     /// <summary>색상·피해량·월드 방향으로 초기화합니다. 발사자의 이동속도는 전달받지 않습니다.</summary>
@@ -131,12 +128,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
     /// <summary>총구가 장애물 안이나 뒤에 있어도 발사자 쪽에서 만난 첫 면에 적중시킵니다.</summary>
     internal bool StopAtObstructedMuzzle(Transform shooter)
     {
-        Vector2 origin = shooter.position;
-        Vector2 toMuzzle = _body.position - origin;
-        float distance = toMuzzle.magnitude;
-        if (distance <= .001f) return false;
-
-        gameObject.scene.GetPhysicsScene2D().Raycast(origin, toMuzzle / distance, distance, _hitFilter, _flightHits);
+        if (PlayerBulletFlightFilter.RaycastToMuzzle(shooter, _body.position, _hitFilter, _flightHits) == 0) return false;
         foreach (var hit in _flightHits)
             if (IsWorldObstacle(hit.collider, shooter.gameObject) && TryProcessHit(hit.collider, hit.point))
                 return true;

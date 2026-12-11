@@ -51,6 +51,7 @@
 
 ## 플레이어와 HUD
 
+- [ally-player](06_player/ally-player.md)
 - [player-class-responsibilities](06_player/player-class-responsibilities.md)
 - [player-combat-api](06_player/player-combat-api.md)
 - [player-dash-api](06_player/player-dash-api.md)
