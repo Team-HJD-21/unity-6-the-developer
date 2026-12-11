@@ -47,6 +47,9 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     public int AttackDamage => Mathf.Max(0, _damage);
     public float AttackArc => Mathf.Clamp(_arc, 1f, 180f);
     public float AttackRange { get { GetStrikeGeometry(_swingDirection, out _, out var range, out _); return range; } }
+    internal Transform Owner => _owner;
+    internal PlayerSpannerRepair Repair => _repair;
+    internal PlayerWeaponVisual WeaponVisual => _weaponVisual;
 
     internal bool HasRepairCue()
     {
@@ -75,7 +78,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
                 (_motion != null && _motion.IsPlayingToolAction && !_motion.IsHoldingRepair));
     }
 
-    private void GetStrikeGeometry(Vector2 direction, out Vector2 origin, out float range, out float minimumForward)
+    internal void GetStrikeGeometry(Vector2 direction, out Vector2 origin, out float range, out float minimumForward)
     {
         if (!PlayerAimUtility.IsValidDirection(direction)) direction = Vector2.right;
         if (_weaponVisual != null && _weaponVisual.TryGetSpannerStrikeGeometry(direction, out origin, out range, out minimumForward)) return;

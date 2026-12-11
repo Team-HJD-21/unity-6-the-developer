@@ -1,5 +1,9 @@
+using System.Linq;
 using NUnit.Framework;
+using TeamHJD.Game.Bootstrap.SceneComposition;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 public sealed class PlayerGroundMovementTests
@@ -84,5 +88,34 @@ public sealed class PlayerGroundMovementTests
     {
         Assert.That(PlayerGroundMovement.ConstrainVelocity(null, new Bounds(), new Vector2(4, 2), .02f),
             Is.EqualTo(new Vector2(4, 2)));
+    }
+
+    [Test]
+    public void BossRoomUsesTheFloorAndAllowsMovementFromBothArrivalPoints()
+    {
+        const string path = "Assets/Scenes/Gameplay/BossRoom/Stage_1_BossRoom.unity";
+        var scene = SceneManager.GetSceneByPath(path);
+        bool openedHere = !scene.isLoaded;
+        if (openedHere) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+        try
+        {
+            var ground = PlayerTurretPlacementRules.FindGround(scene);
+            Assert.That(ground, Is.Not.Null);
+            Assert.That(ground.name, Is.EqualTo("BossRoom_Base"));
+            var layout = scene.GetRootGameObjects().Select(root => root.GetComponent<FinalBattleSceneLayout>())
+                .Single(component => component != null);
+            Assert.That(layout.playerStarts.Length, Is.EqualTo(2));
+            foreach (var start in layout.playerStarts)
+            {
+                var feet = new Bounds(start.position, new Vector3(.4f, .4f));
+                Assert.That(PlayerTurretPlacementRules.IsOnGround(ground, feet), Is.True);
+                Assert.That(PlayerGroundMovement.ConstrainVelocity(ground, feet, Vector2.right, .1f),
+                    Is.EqualTo(Vector2.right));
+            }
+        }
+        finally
+        {
+            if (openedHere) EditorSceneManager.CloseScene(scene, true);
+        }
     }
 }

@@ -1,19 +1,10 @@
+using System;
 using UnityEngine;
-using TeamHJD.Game.Presentation.Scene;
 
-/// <summary>
-/// 플레이어 조작 입력(WASD, 조준, 공격, 폭탄, 스킬, 무기 교체 등) 수집 전담 컴포넌트
-/// 
-/// [채택 이유 및 대안 비교]
-/// 1. 단일 책임 입력 수집 허브:
-///    - 대안: 각 스크립트에서 Input.GetKeyDown을 직접 수집.
-///    - 채택 이유: 입력 창구를 한곳으로 모아 일시정지, 대화 등의 상황에서 일괄 제어가 가능하며,
-///      스킬 키 바인딩 변경 시 PlayerInputHandler만 수정하면 됩니다.
-/// </summary>
+/// <summary>현재 조작권을 가진 컨트롤러의 입력을 이동·무기·스킬에 전달합니다.</summary>
 [DefaultExecutionOrder(-200)]
 public class PlayerInputHandler : MonoBehaviour
 {
-
     // [이동 및 조준]
     public Vector2 MoveInput { get; private set; }
     public Vector2 AimDirection { get; private set; } = Vector2.down;
@@ -38,148 +29,116 @@ public class PlayerInputHandler : MonoBehaviour
     public int RequestedWeaponSlot { get; private set; }
     public int WeaponScrollStep { get; private set; }
 
-    private bool _useRemoteMovement;
-    private Vector2 _remoteDirection;
-    private bool _remoteDash;
+    private PlayerInputController _controller;
+    private bool _controllerActive;
 
-    private Camera _mainCamera;
-    private PlayerSkillController _skills;
-    private readonly PlayerAttackInputState _attackGesture = new();
+    private PlayerInputController Controller => _controller ??= new LocalPlayerInputController(this);
 
-    private void Awake()
-    {
-        _mainCamera = FindAimCamera();
-        _skills = GetComponent<PlayerSkillController>();
-        MouseWorldPosition = transform.position;
-    }
+    private void Awake() => MouseWorldPosition = transform.position;
 
     private void OnEnable()
     {
-        CameraManager.OutputChanged += OnCameraOutputChanged;
-        _mainCamera = FindAimCamera();
+        _controllerActive = true;
+        Controller.Activate();
     }
 
-    private static Camera FindAimCamera()
+    // 호스트의 원격 캐릭터에 네트워크 입력 조작권을 연결합니다.
+    internal void UseRemoteMovement()
     {
-        var output = CameraManager.Current != null ? CameraManager.Current.OutputCamera : null;
-        return output != null && output.isActiveAndEnabled ? output : Camera.main;
+        if (_controller is not RemotePlayerInputController)
+            Possess(new RemotePlayerInputController(this));
     }
-
-    private void OnCameraOutputChanged(Camera camera)
-    {
-        _mainCamera = camera;
-        HasAimTarget = false;
-    }
-
-    private bool TryProjectPointer(out Vector2 target)
-    {
-        target = default;
-        // 우주선 전환 후에도 살아 있는 이전 카메라로 커서 좌표를 투영하지 않습니다.
-        if (_mainCamera == null || !_mainCamera.isActiveAndEnabled || !_mainCamera.CompareTag("MainCamera"))
-            _mainCamera = FindAimCamera();
-        if (_mainCamera == null || !_mainCamera.isActiveAndEnabled) return false;
-        var aimPlane = new Plane(Vector3.forward, transform.position);
-        Ray pointerRay = _mainCamera.ScreenPointToRay(GameInput.PointerPosition);
-        if (!aimPlane.Raycast(pointerRay, out float distance)) return false;
-        target = pointerRay.GetPoint(distance);
-        return true;
-    }
-
-    // 정밀 조준 중에는 카메라가 이동한 프레임에도 총구와 발사가 같은 커서 투영을 사용합니다.
-    internal bool TryGetPrecisionTarget(out Vector2 target)
-    {
-        if (isActiveAndEnabled) return TryProjectPointer(out target);
-        target = MouseWorldPosition;
-        return HasAimTarget;
-    }
-
-    internal void UseRemoteMovement() => _useRemoteMovement = true;
 
     internal void SetRemoteMovement(Vector2 direction, bool dashPressed)
     {
-        _remoteDirection = direction;
-        _remoteDash |= dashPressed;
+        if (_controller is RemotePlayerInputController remote)
+            remote.SetMovement(direction, dashPressed);
     }
 
     private void Update()
     {
-        if (_useRemoteMovement)
-        {
-            MoveInput = _remoteDirection;
-            WasDashPressed = _remoteDash;
-            _remoteDash = false;
-            if (MoveInput.sqrMagnitude > .001f) AimDirection = MoveInput.normalized;
-            return;
-        }
+        IsAttackPressed = false;
+        Controller.SampleFrame();
+    }
 
-        // 1. 이동 방향 (WASD 및 화살표)
-        MoveInput = GameInput.Move;
+    internal void Possess(PlayerInputController controller)
+    {
+        if (controller == null) throw new ArgumentNullException(nameof(controller));
+        if (controller.Target != this) throw new ArgumentException("Controller belongs to a different player.", nameof(controller));
+        if (ReferenceEquals(_controller, controller)) return;
 
-        // 2. 마우스 조준 방향 및 월드 좌표
-        HasAimTarget = TryProjectPointer(out var target);
+        if (_controllerActive) _controller?.Deactivate();
+        ClearFrame();
+        _controller = controller;
+        _controller.CancelAttackGesture();
+        if (_controllerActive) _controller.Activate();
+    }
+
+    internal bool PublishFrame(PlayerInputController controller, in PlayerInputFrame frame)
+    {
+        if (!isActiveAndEnabled || !ReferenceEquals(_controller, controller)) return false;
+        MoveInput = frame.Move;
+        HasAimTarget = frame.HasAimTarget;
         if (HasAimTarget)
         {
-            MouseWorldPosition = target;
-            Vector2 direction = target - (Vector2)transform.position;
+            MouseWorldPosition = frame.AimPoint;
+            Vector2 direction = frame.AimPoint - (Vector2)transform.position;
             if (PlayerAimUtility.IsValidDirection(direction)) AimDirection = direction.normalized;
         }
-
-        // UI가 클릭으로 닫히거나 설치가 취소되기 전의 입력 문맥을 보존합니다.
-        IsAttackPressed = false;
-        if (GameInput.PrimaryPointerWasPressedThisFrame && GameInput.IsPointerOverUi())
-            GameInput.TryConsumePrimaryPointerPress();
-        if (_skills != null && (_skills.IsPlacingSkill || _skills.IsPrecisionAiming))
-            GameInput.ReservePrimaryPointerForPlacement();
-
-        // 4. E 슬롯 입력 (단발)
-        WasBombPressed = GameInput.WasPressedThisFrame(GameKey.E);
-
-        // 5. Q 슬롯 입력 (단발)
-        WasSkillQPressed = GameInput.WasPressedThisFrame(GameKey.Q);
-        WasRecoverPressed = GameInput.WasPressedThisFrame(GameKey.F);
-        WasDashPressed = GameInput.WasPressedThisFrame(GameKey.Space);
-        WasReloadPressed = GameInput.WasPressedThisFrame(GameKey.R);
-
-        // 6. 무기 교체 입력 (Tab 키 감지)
-        WasWeaponSwitchPressed = GameInput.WasPressedThisFrame(GameKey.Tab);
-        ReadWeaponSelection();
+        else if (frame.FaceMovement && frame.Move.sqrMagnitude > .001f)
+            AimDirection = frame.Move.normalized;
+        WasBombPressed = frame.SkillE;
+        WasSkillQPressed = frame.SkillQ;
+        WasRecoverPressed = frame.Recover;
+        WasDashPressed = frame.Dash;
+        WasReloadPressed = frame.Reload;
+        WasWeaponSwitchPressed = frame.SwitchWeapon;
+        RequestedWeaponSlot = frame.WeaponSlot;
+        WeaponScrollStep = frame.WeaponScrollStep;
+        return true;
     }
 
-    private void ReadWeaponSelection()
+    internal void InvalidateAim(PlayerInputController controller)
     {
-        RequestedWeaponSlot = 0;
-        if (GameInput.WasPressedThisFrame(GameKey.Digit1) || GameInput.WasPressedThisFrame(GameKey.Numpad1)) RequestedWeaponSlot = 1;
-        else if (GameInput.WasPressedThisFrame(GameKey.Digit2) || GameInput.WasPressedThisFrame(GameKey.Numpad2)) RequestedWeaponSlot = 2;
-        else if (GameInput.WasPressedThisFrame(GameKey.Digit3) || GameInput.WasPressedThisFrame(GameKey.Numpad3)) RequestedWeaponSlot = 3;
-        else if (GameInput.WasPressedThisFrame(GameKey.Digit4) || GameInput.WasPressedThisFrame(GameKey.Numpad4)) RequestedWeaponSlot = 4;
-
-        bool usesDebugCamera = GameInput.IsPressed(GameKey.LeftShift) || GameInput.IsPressed(GameKey.RightShift);
-        bool overUi = GameInput.ScrollY != 0 && GameInput.IsPointerOverUi();
-        WeaponScrollStep = usesDebugCamera || overUi ? 0 : -(int)GameInput.ScrollY;
+        if (ReferenceEquals(_controller, controller)) HasAimTarget = false;
     }
 
-    public bool ResolvePrimaryAttack(bool canAttack)
+    internal bool TryGetPrecisionTarget(out Vector2 target)
     {
-        bool blocked = _useRemoteMovement || !isActiveAndEnabled || !canAttack || GameInput.PrimaryPointerWasConsumed ||
-            GameInput.PrimaryPointerReservedForPlacement ||
-            (GameInput.PrimaryPointerIsPressed && GameInput.IsPointerOverUi());
-        IsAttackPressed = _attackGesture.Read(GameInput.PrimaryPointerIsPressed,
-            GameInput.PrimaryPointerWasPressedThisFrame, blocked);
-        return IsAttackPressed;
+        if (isActiveAndEnabled) return Controller.TryGetPrecisionTarget(out target);
+        target = MouseWorldPosition;
+        return HasAimTarget;
     }
+
+    internal bool TryConsumePrimaryAttackPress(out Vector2 target)
+    {
+        target = default;
+        return isActiveAndEnabled && Controller.TryConsumePrimaryAttackPress(out target);
+    }
+
+    public bool ResolvePrimaryAttack(bool canAttack) =>
+        IsAttackPressed = Controller.ResolvePrimaryAttack(isActiveAndEnabled && canAttack);
 
     public void CancelAttackGesture()
     {
-        _attackGesture.Reset();
+        _controller?.CancelAttackGesture();
         IsAttackPressed = false;
     }
 
     private void OnDisable()
     {
-        CameraManager.OutputChanged -= OnCameraOutputChanged;
-        _mainCamera = null;
-        HasAimTarget = false;
+        _controllerActive = false;
+        _controller?.Deactivate();
+        ClearFrame();
+    }
+
+    private void ClearFrame()
+    {
         CancelAttackGesture();
-        WasReloadPressed = false;
+        MoveInput = Vector2.zero;
+        HasAimTarget = false;
+        WasBombPressed = WasSkillQPressed = WasRecoverPressed = WasDashPressed = WasReloadPressed = false;
+        WasWeaponSwitchPressed = false;
+        RequestedWeaponSlot = WeaponScrollStep = 0;
     }
 }

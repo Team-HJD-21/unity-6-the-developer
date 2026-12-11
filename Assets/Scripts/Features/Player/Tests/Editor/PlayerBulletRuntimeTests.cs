@@ -316,7 +316,17 @@ public sealed class PlayerBulletRuntimeTests
         var clock = new WeaponTestClock { ElapsedSeconds = Time.timeAsDouble + 10 };
         TeamHJD.Game.Presentation.Scene.FieldSimulationActor.Attach(_shooter, clock);
         var ammo = _shooter.AddComponent<PlayerWeaponAmmo>();
-        typeof(PlayerAttack).GetField("_ammo", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_attack, ammo);
+        const BindingFlags instanceMembers = BindingFlags.NonPublic | BindingFlags.Instance;
+        typeof(PlayerAttack).GetField("_ammo", instanceMembers).SetValue(_attack, ammo);
+        var input = _shooter.GetComponent<PlayerInputHandler>();
+        typeof(PlayerInputHandler).GetProperty("HasAimTarget").SetValue(input, true);
+        typeof(PlayerInputHandler).GetProperty("MouseWorldPosition").SetValue(input, (Vector2)_shooter.transform.position + Vector2.down * 5f);
+        var plannerType = typeof(PlayerAttack).Assembly.GetType("AllyPlayerShotPlanner", throwOnError: true);
+        var planner = System.Activator.CreateInstance(plannerType, instanceMembers, null, new object[] { _attack, _selection, input }, null);
+        var constraint = (System.Func<WeaponType, Vector2, Vector2, bool>)plannerType.GetMethod("AllowsPrimaryShot", instanceMembers)
+            .CreateDelegate(typeof(System.Func<WeaponType, Vector2, Vector2, bool>), planner);
+        var shotConstraint = typeof(PlayerAttack).GetField("_primaryShotConstraint", instanceMembers);
+        Assert.That(constraint(WeaponType.DefaultGun, _muzzle.position, Vector2.down), Is.True);
 
         foreach (bool muzzleInside in new[] { false, true })
         {
@@ -330,6 +340,12 @@ public sealed class PlayerBulletRuntimeTests
             Assert.That(collider.OverlapPoint(_muzzle.position), Is.EqualTo(muzzleInside));
 
             int before = ammo.CurrentRounds;
+            shotConstraint.SetValue(_attack, constraint);
+            Assert.That(_attack.TryFire(), Is.False, "The ally should hold fire when the muzzle path is blocked.");
+            Assert.That(ammo.CurrentRounds, Is.EqualTo(before));
+            Assert.That(FindImpactEffects(), Is.Empty);
+
+            shotConstraint.SetValue(_attack, null);
             Assert.That(_attack.TryFire(), Is.True);
             Assert.That(ammo.CurrentRounds, Is.EqualTo(before - 1));
             var impacts = FindImpactEffects();

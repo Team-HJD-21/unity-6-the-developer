@@ -19,6 +19,7 @@ public partial class EnemyDamageProjectile
     public override void BindOwner(Component owner, bool destroyOnCompletion = false)
     {
         base.BindOwner(owner, destroyOnCompletion);
+        _attacker = owner != null ? owner.GetComponentInParent<EnemyHealth>() : null;
         var enemy = owner != null ? owner.GetComponentInParent<EnemyNetworkController>() : null;
         if (enemy != null)
         {
@@ -33,6 +34,8 @@ public partial class EnemyDamageProjectile
 
     internal void RestoreCheckpoint(State state, EnemySpawnExecutor executor, string enemyType)
     {
+        // 기존 저장에는 발사한 개체 ID가 없어 복원한 탄환은 출처 없이 피해를 줍니다.
+        _attacker = null;
         _simulation = executor.BindCheckpointProjectile(gameObject);
         _ownerId.Value = executor.NetworkObjectId;
         _checkpointExecutorId = executor.NetworkObjectId; _checkpointEnemyType = enemyType;

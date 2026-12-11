@@ -65,6 +65,8 @@ UI 위의 휠과 Shift+휠은 무기 전환에서 제외합니다. 테스트 카
 
 네트워크 Client와 보고권 없는 Player replica는 탐지 원본을 쓰지 않습니다. 서버의 적 상태는 기존 `EnemyNetworkDetection`이 복제합니다. 같은 Scene/Match만 감지하고 Match 정지 중에는 기존 감지를 유지합니다. 입력 메뉴 잠금은 수동 감지 해제 조건으로 사용하지 않습니다. 독립 로컬 시험은 Player/Enemy가 모두 Match 밖인 경우에 허용합니다. 실제 Host/Client 전송 검증과 감지 반경의 밸런스 확정은 별도입니다. Enemy 측의 탐지·피격 계약은 [Enemy 시스템 가이드](../08_encounter/enemy-system-guide.md)를 참고합니다.
 
+Stage 테스트의 아군 AI는 `FieldSimulationActor`의 시계로 같은 Match인지 비교합니다. 등록된 플레이어는 `PlayerMatchPresence`의 시계와 권한을 우선 사용합니다. 아군 AI도 Match 취소 시 자신의 감지 등록을 해제합니다. [아군 AI](ally-player.md)
+
 검증은 `PlayerEnemyDetectorTests`에서 실제 BlackWolf의 Trigger 감지·은신 표시 목표값·범위 이탈·복수 감지자·센서 제외·권한을 확인합니다. `PlayerAssassinAttackRuntimeTests`는 Play Mode에 BlackWolf와 `EnemySquadTester`를 임시 생성하고 기본/냉각 탄환·스패너·폭탄의 피해 및 터렛 피해 거부를 확인합니다. 고정된 시험 배치이며 사람의 실제 조작과 Host/Client 통신 검증을 대신하지 않습니다.
 
 2026-11-15: 실제 Player 생성 경로에서는 `Awake` 이후 `PlayerMatchPresence`가 추가될 수 있습니다. 감지기는 초기 참조가 비어 있으면 소유자에서 다시 조회하여 같은 Match 여부와 보고권·우주선 이동 상태를 검사합니다. 초기 `null`을 계속 사용해 같은 Match의 암살자를 제외하던 경우를 수정했으며, 늦게 연결되는 Host/Client presence 회귀 테스트를 추가했습니다.
