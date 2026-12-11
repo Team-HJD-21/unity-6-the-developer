@@ -90,6 +90,8 @@ Actions는 push/PR 이벤트를 받은 **뒤에** 실행된다. 작업 브랜치
 
 리뷰 실행이 `startup_failure`로 끝나고 작업이 0개이면 먼저 이벤트 정책을 확인한다. 시작 전에 차단된 실행을 재시도할 수 없으면 새 정식 PR 이벤트를 확인한다. `generate`와 `publish`가 성공하고 PR 댓글의 기준 커밋이 최신 커밋과 일치하면 복구를 확인한 것이다.
 
+새 커밋이 올라오면 PR Review Guide가 봇이 작성한 열린 인라인 지적을 다시 검토한다. 지적이 달린 코드와 최신 코드를 대조하고, 신규 코드 줄이 재현 조건을 막는다고 확인했을 때만 GitHub에서 Resolve한다. 변경 근거를 확보할 수 없는 스레드는 열린 상태로 남는다. 검토는 읽기 전용으로 실행하며 Resolve 작업에만 `contents: write`와 `pull-requests: write`를 부여한다.
+
 ## AI 인라인 리뷰 답글
 
 같은 저장소에서 `main`을 대상으로 연 PR의 AI 지적에 저장소 쓰기 권한이 있는 팀원이 답글을 달면, [PR Review Reply](workflows/pr-review-reply.yml)가 같은 스레드에 한국어로 응답한다. 이미 제출한 답글을 수정하면 새 응답은 생성되지 않는다.
