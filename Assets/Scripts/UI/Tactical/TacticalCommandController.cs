@@ -46,6 +46,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     public bool MultipleSelection { get; private set; }
     public Vector2 GoalPosition => _goal;
     internal MatchTeamPings TeamPings => _fieldStage?.TeamPings;
+    internal bool ReduceMapMotion => _app?.DisplaySettings?.ReduceHudMotion == true;
     internal static readonly Color TeamPingColor = new(.43f, .88f, .92f);
     private PlayerInfo _player;
     private PlayerControlState _control;
@@ -136,6 +137,14 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ToggleMap.gameObject.SetActive(false);
         if (IsOpen && (!available || _camera == null || (!IsTransitioning && _camera.ActiveTarget != _rig))) CloseImmediate();
         if (available && GameInput.WasPressedThisFrame(GameKey.M)) Toggle();
+        if (available && !IsOpen && CanRenderFacilityWarnings && TeamPings is { CanShare: true } pings &&
+            GameInput.TeamPingModifierPressed && GameInput.PrimaryPointerWasPressedThisFrame &&
+            IsInMapViewport(GameInput.PointerPosition) && !GameInput.IsPointerOverUi() &&
+            GameInput.TryConsumePrimaryPointerPress())
+        {
+            // 월드 상호작용보다 먼저 받아 같은 클릭이 사격이나 설치로 이어지지 않게 합니다.
+            pings.TrySend(ScreenToWorld(GameInput.PointerPosition));
+        }
         if (IsOpen && UIEscapeInput.TryConsume()) Close();
         if (Time.unscaledTime >= _nextSample)
         {
@@ -291,10 +300,16 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         Select(target.EntityId);
     }
 
-    public void ShareMapPoint(Vector2 screen, bool overview)
+    internal void ShareMapPoint(Vector2 screen, bool overview)
     {
-        if (!IsOpen || IsTransitioning || TeamPings == null || (!overview && !IsInMapViewport(screen))) return;
-        TeamPings.TrySend(overview ? OverviewToWorld(screen) : ScreenToWorld(screen));
+        if (!IsOpen || !CanRenderFacilityWarnings || (!overview && !IsInMapViewport(screen))) return;
+        TeamPings?.TrySend(overview ? OverviewToWorld(screen) : ScreenToWorld(screen));
+    }
+
+    internal void ShareMinimapPoint(Vector2 offset)
+    {
+        if (!IsOpen && CanRenderFacilityWarnings)
+            TeamPings?.TrySend(PlayerPosition + offset);
     }
     public void PointerDrag(Vector2 start, Vector2 screen, Vector2 delta, bool overview, bool left)
     {

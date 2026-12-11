@@ -5,7 +5,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class TacticalSymbolGraphic : MaskableGraphic
 {
-    public enum Symbol { Map, Settings, Captured, Available, Capturing, Unoccupied, Frontline, Previous, Close, ClearGoal, RangeAll, RangeSelected, TerrainVisible, TerrainHidden, Active, Off, Locked, Cooling, NoPower, Destroyed, Busy, Threat, Impact, OutsideTerritory, RegionExit, Critical }
+    public enum Symbol { Map, Settings, Captured, Available, Capturing, Unoccupied, Frontline, Previous, Close, ClearGoal, RangeAll, RangeSelected, TerrainVisible, TerrainHidden, Active, Off, Locked, Cooling, NoPower, Destroyed, Busy, Threat, Impact, OutsideTerritory, RegionExit, Critical, TeamPing }
     private static readonly Vector4[] ImpactStrokes =
     {
         new(-8,2,-3,2), new(-3,2,0,-7), new(0,-7,3,8), new(3,8,5,2), new(5,2,9,2)
@@ -67,6 +67,10 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
                     Line(stroke.x, stroke.y, stroke.z, stroke.w, 2);
                 break;
             case Symbol.Capturing: Circle(8,25,325);Line(0,-3,0,3,2);break;
+            case Symbol.TeamPing:
+                Line(0,9,9,0,2); Line(9,0,0,-9,2); Line(0,-9,-9,0,2); Line(-9,0,0,9,2);
+                Line(-2,0,2,0,2); Line(0,-2,0,2,2);
+                break;
             case Symbol.Previous:
                 Line(7,6,-6,6);Line(-6,6,-6,-6);Line(-6,-6,7,-6);Line(-6,6,-1,11);Line(-6,6,-11,1);break;
             case Symbol.Close: Line(-6,-6,6,6,2);Line(-6,6,6,-6,2);break;
