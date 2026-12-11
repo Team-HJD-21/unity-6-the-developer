@@ -141,12 +141,8 @@ async function resolveVerifiedFindings(github, context, core, decisions) {
     if (fixes.length !== 1 || !hasChangedCode(candidate, fixes[0])) continue;
     const { node: thread } = await github.graphql(
       'query ReviewThreadForResolution($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { '
-      + fields + ' viewerCanResolve } } }', { id: candidate.threadId });
+      + fields + ' } } }', { id: candidate.threadId });
     if (thread?.isResolved !== false || thread.comments.nodes[0]?.id !== candidate.commentNodeId) continue;
-    if (!thread.viewerCanResolve) {
-      core.warning('GitHub denied permission to resolve bot comment ' + candidate.commentId);
-      continue;
-    }
     if (!await currentPull(github, context)) return;
     const { resolveReviewThread } = await github.graphql(
       'mutation ResolveVerifiedReviewThread($id: ID!) {'
