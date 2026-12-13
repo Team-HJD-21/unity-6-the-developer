@@ -23,7 +23,7 @@ public sealed partial class PlayerDash : MonoBehaviour
     public event System.Action<bool> DashInputAttempted;
 
     public bool IsDashing => _state.IsDashing;
-    public bool CanUseInput => isActiveAndEnabled && _movement != null && _movement.CanAcceptInput;
+    public bool CanUseInput => isActiveAndEnabled && _movement != null && _movement.CanDriveMovement;
     public bool IsReady => CanUseInput && _state.IsReady;
     public float CooldownRemaining => _state.CooldownRemaining;
     public float CooldownProgress => _state.CooldownDuration > 0

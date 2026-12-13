@@ -50,6 +50,9 @@ public class PlayerMovement : MonoBehaviour
         inputHandler != null && inputHandler.isActiveAndEnabled &&
         (_controls == null || _controls.CanMove);
 
+    // 포털 이동은 CanAcceptInput을 사용합니다. 속박은 걷기와 대시 입력에만 적용합니다.
+    internal bool CanDriveMovement => CanAcceptInput && _slowEffects?.IsRooted != true;
+
     // 대화 중이거나 사망 시 외부(매니저, UI, 컷씬 등)에서 이동을 멈출 수 있는 스위치
     public bool CanMove { get; set; } = true;
 
@@ -85,7 +88,9 @@ public class PlayerMovement : MonoBehaviour
     // 일시정지 중에는 FixedUpdate가 멈추므로 Update에서도 중단 상태를 정리합니다.
     private void Update()
     {
-        if (!CanAcceptInput)
+        if (_slowEffects.IsRooted)
+            StopImmediately();
+        else if (!CanAcceptInput)
             HoldOrStop();
     }
 
@@ -95,12 +100,17 @@ public class PlayerMovement : MonoBehaviour
         if (_followsAuthority)
         {
             // Client의 대시 표시는 기존 타이머를 사용합니다. 실제 이동은 Host가 계산합니다.
-            if (_dash != null && CanAcceptInput)
+            if (_dash != null && CanDriveMovement)
                 _dash.TryGetVelocity(FieldSimulationTime.FixedDeltaTime(this), out _);
             return;
         }
 
         ConstrainPhysicalPosition();
+        if (_slowEffects.IsRooted)
+        {
+            StopImmediately();
+            return;
+        }
         if (!CanAcceptInput)
         {
             HoldOrStop();

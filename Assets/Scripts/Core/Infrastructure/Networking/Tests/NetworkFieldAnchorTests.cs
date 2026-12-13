@@ -65,6 +65,48 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(received.FieldTimeState.Revision, Is.EqualTo(15)); Assert.That(received.TimeState.Revision, Is.EqualTo(10));
             Assert.That(received.FieldTimeState.Paused, Is.False);
         }
+
+        [UnityTest]
+        public IEnumerator FieldPlayerPacketCarriesMovementEffectsAlongsidePositionAndHealth()
+        {
+            ushort port;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/NetworkMatchAnchor.prefab");
+            _host = Create("Field effects Host", port, prefab);
+            _client = Create("Field effects Client", port, prefab);
+            _hostSession = new NgoNetworkSession(_host);
+            _clientSession = new NgoNetworkSession(_client);
+            Assert.That(_hostSession.TryStartHost(), Is.True);
+            Assert.That(_clientSession.TryStartClient(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 8;
+            while (!_client.IsConnectedClient && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(_client.IsConnectedClient, Is.True);
+
+            var descriptor = Guid.NewGuid();
+            using var send = new NgoFieldPlayerTransport(_host, descriptor);
+            using var receive = new NgoFieldPlayerTransport(_client, descriptor);
+            (Vector2 Position, int Health, int MaxHealth, float Speed, bool Rooted)? state = null;
+            receive.StateReceived += (_, position, health, maxHealth, speed, rooted) =>
+                state = (position, health, maxHealth, speed, rooted);
+            var point = new Vector2(4, -2);
+            deadline = Time.realtimeSinceStartup + 4;
+            while (!state.HasValue && Time.realtimeSinceStartup < deadline)
+            {
+                send.SendState(_client.LocalClientId, 1, point, 240, 400, .85f, true);
+                yield return null;
+            }
+            Assert.That(state, Is.Not.Null);
+            Assert.That(state.Value, Is.EqualTo((point, 240, 400, .85f, true)));
+
+            deadline = Time.realtimeSinceStartup + 4;
+            while (state.Value.Rooted && Time.realtimeSinceStartup < deadline)
+            {
+                send.SendState(_client.LocalClientId, 2, point, 240, 400, 1f, false);
+                yield return null;
+            }
+            Assert.That(state.Value, Is.EqualTo((point, 240, 400, 1f, false)));
+        }
+
         private static NetworkManager Create(string name, ushort port, GameObject prefab)
         {
             var go = new GameObject(name); var manager = go.AddComponent<NetworkManager>(); var transport = go.AddComponent<UnityTransport>();

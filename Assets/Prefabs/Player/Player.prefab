@@ -1239,6 +1239,7 @@ GameObject:
   - component: {fileID: 5056751640073242690}
   - component: {fileID: 5945819956939572981}
   - component: {fileID: 5651645499396414355}
+  - component: {fileID: 6089194171239258891}
   m_Layer: 18
   m_Name: Player
   m_TagString: Player
@@ -1762,6 +1763,19 @@ MonoBehaviour:
   _cryoBlaster: {fileID: 11400000, guid: 73d5ab0ca7fe4e80863234b530e6f69b, type: 2}
   _spanner: {fileID: 11400000, guid: efb31222a48244cd85245588e5d6d881, type: 2}
   _sniper: {fileID: 11400000, guid: f162a5456209533e8130feca1b8955f6, type: 2}
+--- !u!114 &6089194171239258891
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5369298898549314971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04b918239d86474b9c31346203141872, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerMovementEffectsView
+  _slowRingPrefab: {fileID: 3661789216087127358, guid: 1c35e27993f6fb84fa8f97e3e017cdb7, type: 3}
 --- !u!210 &920554210
 SortingGroup:
   m_ObjectHideFlags: 0
