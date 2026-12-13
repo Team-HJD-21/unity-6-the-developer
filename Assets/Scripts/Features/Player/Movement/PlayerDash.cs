@@ -80,6 +80,7 @@ public sealed partial class PlayerDash : MonoBehaviour
     }
 
     public void CancelDash() => _state.Cancel();
+    internal void ResetPracticeCooldown() => _state.TickCooldown(_state.CooldownRemaining);
 
     private void OnCollisionEnter2D(Collision2D collision) => StopAtObstacle(collision);
     private void OnCollisionStay2D(Collision2D collision) => StopAtObstacle(collision);

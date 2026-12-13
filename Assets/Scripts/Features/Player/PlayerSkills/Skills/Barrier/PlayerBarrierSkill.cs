@@ -24,6 +24,7 @@ public sealed partial class PlayerBarrierSkill : PlayerPlacementSkillBase
     public override bool HasPrefab => _prefab != null && HasPlacementPreview;
     public override PlayerSkillId Id => PlayerSkillId.EnergyBarrier;
     public override int AvailableCount => Charges;
+    internal override void ResetPracticeCooldown() => _charges?.Refill();
     public override float RemainingCooldown => RechargeRemaining;
     public override float CooldownDuration => RechargeSeconds;
     public override bool IsReady => HasPrefab && Charges > 0;

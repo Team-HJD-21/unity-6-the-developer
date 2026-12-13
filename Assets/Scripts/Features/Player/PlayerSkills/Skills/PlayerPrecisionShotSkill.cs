@@ -184,6 +184,8 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
             _viewLease = camera.PushView(transform, .2f, camera.OutputCamera.orthographicSize * 1.12f);
     }
 
+    internal override void ResetPracticeCooldown() => RestoreCooldown(0f);
+
     internal void RestoreCooldown(float cooldown)
     {
         Cancel();

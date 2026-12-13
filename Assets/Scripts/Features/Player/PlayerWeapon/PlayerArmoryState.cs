@@ -37,7 +37,15 @@ public sealed class PlayerArmoryState
     public bool Upgrade(WeaponType weapon)
     {
         if (!CanUpgrade(weapon)) return false;
-        _weaponUpgradeLevels[Index(weapon)]++; Tokens--; return true;
+        if (!UpgradeForPractice(weapon)) return false;
+        Tokens--;
+        return true;
+    }
+    internal bool UpgradeForPractice(WeaponType weapon)
+    {
+        if (!IsUpgradeable(weapon) || Level(weapon) >= PlayerArmorySettings.MaximumLevel) return false;
+        _weaponUpgradeLevels[Index(weapon)]++;
+        return true;
     }
     internal void Write(BinaryWriter writer)
     {

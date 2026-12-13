@@ -110,6 +110,21 @@ public sealed partial class PlayerArmory : MonoBehaviour, ILocalInputConsumer, I
         if (!CanUpgrade(weapon) || !_state.Upgrade(weapon)) return false;
         SaveSession(); Changed?.Invoke(); return true;
     }
+    // 매치에 연결되지 않은 연습 씬에서만 전투 중 무기 설정을 편집합니다.
+    internal bool TryConfigureForPractice(WeaponType weapon, int slot, bool upgrade)
+    {
+        if (_controls == null || _controls.HasMatchBinding || !_controls.CanAct || !IsConfigured ||
+            !IsAlive || IsRemoteClient || !_selection.IsWeaponAuthored(weapon)) return false;
+        if (upgrade)
+        {
+            if (!_state.UpgradeForPractice(weapon)) return false;
+            Changed?.Invoke();
+            return true;
+        }
+        if (!_state.Equip(slot, weapon)) return false;
+        NotifyLoadout();
+        return true;
+    }
     public int Level(WeaponType weapon) => _state.Level(weapon);
     public float DamageMultiplier(WeaponType weapon, int level = 0) => IsConfigured && PlayerArmoryState.IsUpgradeable(weapon)
         ? _settings.DamageMultiplier(level > 0 ? level : Level(weapon)) : 1;

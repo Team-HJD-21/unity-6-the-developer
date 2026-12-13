@@ -17,6 +17,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     public override int AvailableCount => (_endpoints[0] == null ? 1 : 0) + (_endpoints[1] == null ? 1 : 0);
     public override float CooldownDuration => 0;
     public override float RemainingCooldown => 0;
+    internal override void ResetPracticeCooldown() { _travelReadyAt = 0; _shieldReadyAt = 0; }
     public override bool IsReady => base.IsReady && CanMutate;
     public bool IsLinked => IsEndpointActive(0) && IsEndpointActive(1);
     public float TravelRemaining => (float)System.Math.Max(0, _travelReadyAt - FieldSimulationTime.Seconds(this));
