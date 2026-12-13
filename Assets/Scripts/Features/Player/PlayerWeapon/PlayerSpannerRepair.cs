@@ -49,6 +49,8 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
         // 기존 초당 회복량을 실제 휘두르기 간격만큼 적용합니다. 이동/밀림은 타격을 취소하지 않습니다.
         float fraction = repair != null ? repair.RepairFractionPerSecond : .1f;
         float multiplier = owner.GetComponent<PlayerArmory>()?.RepairMultiplier() ?? 1f;
+        if (owner.TryGetComponent<PlayerSkillResearch>(out var research))
+            multiplier *= 1 + research.SpannerRepairBonusAtRank(research.PassiveRank(PlayerPassiveSkill.SpannerRepair));
         fraction *= multiplier;
         float rate = repair != null ? target.MaxHealth * fraction : _repairAmount / attackInterval * multiplier;
         bool repaired;
@@ -62,7 +64,11 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
             var result = target.Repair(rate, attackInterval);
             repaired = result is FieldTurretRepairResult.Repaired or FieldTurretRepairResult.Accumulating;
         }
-        if (repaired) repairedTarget = target.Transform;
+        if (repaired)
+        {
+            repairedTarget = target.Transform;
+            if (target.Field != null) research?.GrantRepairShield();
+        }
         return repaired;
     }
 

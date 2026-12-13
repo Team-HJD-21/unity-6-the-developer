@@ -13,6 +13,8 @@ using TeamHJD.Game.Infrastructure;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.Tilemaps;
@@ -81,25 +83,25 @@ public sealed class PlayerSkillTreeRuntimeTests
         // 허브는 전투 준비 대신 연구 화면만 허용하므로 사용 슬롯은 복원 진입점으로 기존 장착을 준비합니다.
         _controller.Loadout.Restore(PlayerSkillId.PlayerTurret,PlayerSkillId.Bomb);
         Assert.That(_research.Tokens,Is.EqualTo(3));
-        var field=SpawnResearchReplacement(scope,false,3900);var fieldResearch=field.Research;
+        var field=SpawnResearchReplacement(scope,false,600);var fieldResearch=field.Research;
         Assert.That(fieldResearch.Level(PlayerSkillId.Bomb),Is.EqualTo(2));
         Assert.That(fieldResearch.Level(PlayerSkillId.PlayerTurret),Is.EqualTo(2));
         Assert.That(fieldResearch.Candidate(1),Is.EqualTo(PlayerSkillId.PlayerTurret));
         Assert.That(field.Loadout.Q,Is.EqualTo(PlayerSkillId.PlayerTurret));Assert.That(field.Loadout.E,Is.EqualTo(PlayerSkillId.Bomb));
         Assert.That(fieldResearch.Tokens,Is.EqualTo(3));
         field.BindInputBlocker(scope);Assert.That(fieldResearch.Tokens,Is.EqualTo(3));
-        field.GetComponent<PlayerExperience>().AddExperience(1000); field.GetComponent<PlayerBaseStats>().TryClaimAllRewards();
+        field.GetComponent<PlayerExperience>().AddExperience(100); field.GetComponent<PlayerBaseStats>().TryClaimAllRewards();
         Assert.That(fieldResearch.Tokens,Is.EqualTo(4));Assert.That(fieldResearch.TryUpgrade(PlayerSkillId.Bomb),Is.True);
         // 이전 허브가 새 필드보다 늦게 정리돼도 예전 강화와 잔액을 저장하지 않아야 합니다.
         _player.SetActive(false);
-        var returned=SpawnResearchReplacement(scope,true,4900);
+        var returned=SpawnResearchReplacement(scope,true,700);
         Assert.That(returned.Research.Level(PlayerSkillId.Bomb),Is.EqualTo(3));Assert.That(returned.Research.Level(PlayerSkillId.PlayerTurret),Is.EqualTo(2));
         Assert.That(returned.Research.Tokens,Is.EqualTo(3));Assert.That(returned.Loadout.Q,Is.EqualTo(PlayerSkillId.PlayerTurret));
         Assert.That(returned.Research.TryUpgrade(PlayerSkillId.PlayerTurret),Is.True);
         field.gameObject.SetActive(false);
         returned.BindHub(scope);Assert.That(returned.Research.Tokens,Is.EqualTo(2));
         returned.UnbindHub();returned.gameObject.SetActive(false);
-        var next=SpawnResearchReplacement(scope,false,4900);
+        var next=SpawnResearchReplacement(scope,false,700);
         Assert.That(next.Research.Level(PlayerSkillId.Bomb),Is.EqualTo(3));Assert.That(next.Research.Level(PlayerSkillId.PlayerTurret),Is.EqualTo(3));
         Assert.That(next.Research.Tokens,Is.EqualTo(2));Assert.That(next.Loadout.E,Is.EqualTo(PlayerSkillId.Bomb));
         yield return null;
@@ -149,6 +151,30 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(_research.Tokens,Is.EqualTo(4));
         Assert.That(_research.TryUnlock(PlayerSkillId.EnergyBarrier),Is.True);
         Assert.That(_research.TryUnlock(PlayerSkillId.Portal),Is.False,"Portal still requires the beacon prerequisite.");
+        Assert.That(_research.CanUnlock(PlayerSkillId.CryoBurst), Is.False);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Assert.That(_research.CanUnlock(PlayerSkillId.PrecisionShot), Is.False);
+        Assert.That(_research.CanUnlock(PlayerSkillId.FocusedBarrage), Is.False);
+        Assert.That(_research.CanUnlock(PlayerSkillId.CryoBurst), Is.False);
+        PlayerSkillResearchTestHub.GrantTokens(_research, 2);
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        int baseCapacity = ammo.GetCapacity(WeaponType.DefaultGun);
+        int baseRounds = ammo.GetRounds(WeaponType.DefaultGun);
+        float sniperReload = ammo.GetReloadDuration(WeaponType.Sniper);
+        var spray = _player.GetComponent<PlayerCryoSpray>();
+        float baseDuration = spray.SlowDuration;
+        float baseRange = spray.Range;
+        foreach (var trait in new[] { PlayerPassiveSkill.DefaultGunTrait, PlayerPassiveSkill.SniperTrait, PlayerPassiveSkill.CryoTrait })
+            Assert.That(_research.TryUpgradePassive(trait), Is.True);
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(baseCapacity + 5));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(baseRounds));
+        Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(sniperReload * .8f).Within(.001f));
+        Assert.That(spray.SlowDuration, Is.EqualTo(baseDuration + .5f).Within(.001f));
+        foreach (var hand in _player.GetComponentsInChildren<PlayerCryoSpray>(true))
+            Assert.That(hand.Range, Is.EqualTo(baseRange * 1.2f).Within(.001f));
+        Assert.That(_research.CanUnlock(PlayerSkillId.PrecisionShot), Is.True);
+        Assert.That(_research.CanUnlock(PlayerSkillId.FocusedBarrage), Is.True);
+        Assert.That(_research.CanUnlock(PlayerSkillId.CryoBurst), Is.True);
         yield break;
     }
 
@@ -514,11 +540,208 @@ public sealed class PlayerSkillTreeRuntimeTests
         Reward();
         Assert.That(_research.TryUnlock(PlayerSkillId.PrecisionShot), Is.False);
         Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
-        Assert.That(_research.TryUnlock(PlayerSkillId.PrecisionShot), Is.True);
+        UnlockWeaponSkill(PlayerSkillId.PrecisionShot, PlayerPassiveSkill.SniperTrait);
         if (upgrade) Assert.That(_research.TryUpgrade(PlayerSkillId.PrecisionShot), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.PrecisionShot), Is.True);
         Assert.That(_controller.TryEquip(0, PlayerSkillId.PrecisionShot), Is.True);
         return _player.GetComponent<PlayerPrecisionShotSkill>();
+    }
+
+    private void UnlockWeaponSkill(PlayerSkillId skill, PlayerPassiveSkill trait)
+    {
+        Assert.That(_research.TryUpgradePassive(trait), Is.True);
+        Assert.That(_research.TryUnlock(skill), Is.True);
+    }
+
+    [UnityTest]
+    public IEnumerator CryoBurstUsesTheHeldSlotAndCapsDamageSlowAndRadiusAtFiveSeconds()
+    {
+        EquipPrecision(upgrade: false);
+        PlayerSkillResearchTestHub.GrantTokens(_research, 2);
+        UnlockWeaponSkill(PlayerSkillId.FocusedBarrage, PlayerPassiveSkill.DefaultGunTrait);
+        UnlockWeaponSkill(PlayerSkillId.CryoBurst, PlayerPassiveSkill.CryoTrait);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 2, PlayerSkillId.CryoBurst), Is.True);
+        Assert.That(_controller.TryEquip(1, PlayerSkillId.CryoBurst), Is.True);
+        var near = PrecisionTarget(Vector2.right * 2);
+        var halfwayTarget = PrecisionTarget(Vector2.left * 7);
+        var further = PrecisionTarget(Vector2.left * 14);
+        var outside = PrecisionTarget(Vector2.right * 18);
+        near.gameObject.AddComponent<CircleCollider2D>().isTrigger = true;
+        var slow = near.gameObject.AddComponent<PlayerCryoSprayTests.SlowProbe>();
+        var input = _player.GetComponent<PlayerInputHandler>();
+        var selection = _player.GetComponent<PlayerWeaponSelection>();
+        Assert.That(selection.TrySelectWeapon(WeaponType.Spanner), Is.True);
+        input.enabled = true;
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        var settings = InputSystem.settings;
+        var previousBackground = settings.backgroundBehavior;
+        var previousEditor = settings.editorInputBehaviorInPlayMode;
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        try
+        {
+            Sample(Key.E);
+            Assert.That(DisplayedWeapon(selection), Is.EqualTo(WeaponType.CryoBlaster));
+            Assert.That(selection.CurrentWeapon, Is.EqualTo(WeaponType.Spanner));
+            _clock.Now = 2.5;
+            Sample(Key.E);
+            Assert.That(near.CurrentHealth, Is.EqualTo(500));
+            var cryo = _player.GetComponent<PlayerCryoBurstSkill>();
+            typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
+            var groundIce = (SpriteRenderer)typeof(PlayerCryoBurstSkill).GetField("_groundIce", Private).GetValue(cryo);
+            Assert.That(groundIce.sprite, Is.Not.Null);
+            Assert.That(groundIce.transform.parent, Is.Null);
+            Assert.That(groundIce.sortingLayerName, Is.EqualTo("Territory"));
+            Assert.That(groundIce.sharedMaterial.shader.name, Does.Contain("Unlit").Or.EqualTo("Sprites/Default"));
+            var halfIce = groundIce.sprite;
+            Sample();
+            Assert.That(DisplayedWeapon(selection), Is.EqualTo(WeaponType.Spanner));
+            Assert.That(near.CurrentHealth, Is.EqualTo(455));
+            Assert.That(slow.Calls, Is.EqualTo(1));
+            Assert.That(slow.Multiplier, Is.EqualTo(.7f).Within(.001f));
+            Assert.That(halfwayTarget.CurrentHealth, Is.EqualTo(455));
+            Assert.That(further.CurrentHealth, Is.EqualTo(500));
+            var burstRadius = typeof(PlayerCryoBurstSkill).GetField("_burstRadius", Private);
+            Assert.That((float)burstRadius.GetValue(cryo), Is.EqualTo(8.75f).Within(.001f));
+            Assert.That(_controller.RemainingCooldown(PlayerSkillId.CryoBurst), Is.EqualTo(35f).Within(.001f));
+            Assert.That(_player.transform.Find("Cryo Burst Shards").GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+
+            Assert.That(_controller.TryEquip(0, PlayerSkillId.CryoBurst), Is.True);
+            _clock.Now = 40;
+            Sample(Key.Q);
+            _clock.Now = 47;
+            Sample(Key.Q);
+            Assert.That(near.CurrentHealth, Is.EqualTo(455), "Full charge waits for key release.");
+            typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
+            Assert.That(groundIce.sprite, Is.Not.EqualTo(halfIce));
+            Sample();
+            Assert.That(near.CurrentHealth, Is.EqualTo(365));
+            Assert.That(slow.Multiplier, Is.EqualTo(.4f).Within(.001f));
+            Assert.That((float)burstRadius.GetValue(cryo), Is.EqualTo(16f).Within(.001f));
+            Assert.That(further.CurrentHealth, Is.EqualTo(410));
+            Assert.That(outside.CurrentHealth, Is.EqualTo(500));
+            _clock.Now += .25;
+            typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
+            Assert.That(_player.transform.Find("Cryo Ice Crystal 5").GetComponent<SpriteRenderer>().enabled, Is.True);
+        }
+        finally
+        {
+            settings.backgroundBehavior = previousBackground;
+            settings.editorInputBehaviorInPlayMode = previousEditor;
+            InputSystem.RemoveDevice(keyboard);
+        }
+
+        void Sample(params Key[] keys)
+        {
+            keyboard.MakeCurrent();
+            InputSystem.Update();
+            InputState.Change(keyboard, new KeyboardState(keys), InputState.currentUpdateType);
+            typeof(PlayerInputHandler).GetMethod("Update", Private).Invoke(input, null);
+            typeof(PlayerSkillController).GetMethod("Update", Private).Invoke(_controller, null);
+        }
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator FocusedBarrageLocksTheStartingAimFiresTwelveShotsAndRestoresItsCooldown()
+    {
+        EquipPrecision(upgrade: false);
+        PlayerSkillResearchTestHub.GrantTokens(_research, 1);
+        UnlockWeaponSkill(PlayerSkillId.FocusedBarrage, PlayerPassiveSkill.DefaultGunTrait);
+        Assert.That(_research.TryUpgrade(PlayerSkillId.FocusedBarrage), Is.True);
+        Assert.That(_controller.UpgradeStatValue(PlayerSkillId.FocusedBarrage), Is.EqualTo(20.7f).Within(.01f));
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 2, PlayerSkillId.FocusedBarrage), Is.True);
+        Assert.That(_controller.TryEquip(1, PlayerSkillId.FocusedBarrage), Is.True);
+        var attack = _player.GetComponent<PlayerAttack>();
+        var selection = _player.GetComponent<PlayerWeaponSelection>();
+        Assert.That(selection.TrySelectWeapon(WeaponType.Spanner), Is.True);
+        int shots = 0;
+        attack.ShotFired += _ => shots++;
+        Aim(Vector2.right * 8);
+        Assert.That(_controller.TryUseSlot(1), Is.True);
+        Assert.That(DisplayedWeapon(selection), Is.EqualTo(WeaponType.DefaultGun));
+        var first = Bullets();
+        Assert.That(first.Length, Is.EqualTo(1));
+        Assert.That(Mathf.Abs(Mathf.DeltaAngle(first[0].transform.eulerAngles.z, 0)), Is.LessThan(.1f));
+        var flash = _player.transform.Find("Focused Barrage Flash").GetComponent<SpriteRenderer>();
+        Assert.That(flash.sprite, Is.Not.Null);
+        Assert.That(_controller.TryUseSlot(0), Is.False);
+        Assert.That(attack.TryFire(), Is.False);
+
+        Aim(Vector2.up * 8);
+        _clock.Now += .13;
+        yield return null;
+        var next = Bullets().Except(first).ToArray();
+        Assert.That(next.Length, Is.EqualTo(1));
+        Assert.That(Mathf.Abs(Mathf.DeltaAngle(next[0].transform.eulerAngles.z, 0)), Is.LessThan(.1f));
+
+        var (writer, context, codec) = LoadoutCheckpoint();
+        var saved = writer.Capture(context, codec);
+        using var step = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, saved), CheckpointRestorePolicy.Default), saved, codec);
+        for (int i = 2; i < 12; i++)
+        {
+            _clock.Now += .13;
+            yield return null;
+        }
+        Assert.That(shots, Is.EqualTo(12));
+        Assert.That(flash.sprite.name, Does.StartWith("FocusedBarrageFinal"));
+        _clock.Now += .2;
+        yield return null;
+        Assert.That(DisplayedWeapon(selection), Is.EqualTo(WeaponType.Spanner));
+        step.Apply();
+        Assert.That(_controller.Loadout.E, Is.EqualTo(PlayerSkillId.FocusedBarrage));
+        Assert.That(_controller.RemainingCooldown(PlayerSkillId.FocusedBarrage), Is.EqualTo(29.87f).Within(.01f));
+        Assert.That(_research.Level(PlayerSkillId.FocusedBarrage), Is.EqualTo(2));
+        Assert.That(_controller.TryUseSlot(0), Is.True, "A checkpoint restore ends the running barrage.");
+
+        PlayerBullet[] Bullets() => _scene.GetRootGameObjects().Select(root => root.GetComponent<PlayerBullet>())
+            .Where(bullet => bullet != null).ToArray();
+    }
+
+    [UnityTest]
+    public IEnumerator FocusedBarrageBulletStopsAtTheFirstWall()
+    {
+        EquipPrecision(upgrade: false);
+        UnlockWeaponSkill(PlayerSkillId.FocusedBarrage, PlayerPassiveSkill.DefaultGunTrait);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 2, PlayerSkillId.FocusedBarrage), Is.True);
+        Assert.That(_controller.TryEquip(1, PlayerSkillId.FocusedBarrage), Is.True);
+        var wall = new GameObject("Focused barrage wall");
+        SceneManager.MoveGameObjectToScene(wall, _scene);
+        wall.transform.position = _player.transform.position + new Vector3(2.4f, .18f, 0);
+        wall.AddComponent<BoxCollider2D>().size = new Vector2(.1f, 2.4f);
+        Physics2D.SyncTransforms();
+        Aim(Vector2.right * 8);
+        Assert.That(_controller.TryUseSlot(1), Is.True);
+        PlayerBullet blocked = _scene.GetRootGameObjects().Select(root => root.GetComponent<PlayerBullet>())
+            .Single(bullet => bullet != null && Mathf.Abs(Mathf.DeltaAngle(bullet.transform.eulerAngles.z, 0)) < .1f);
+        for (int i = 0; i < 4 && blocked != null; i++) yield return new WaitForFixedUpdate();
+        Assert.That(blocked == null, Is.True, "The rightward bullet must retire at the wall while game time is held before lifetime expiry.");
+    }
+
+    [UnityTest]
+    public IEnumerator VersionSevenLoadoutRestoresPrecisionAndLeavesFocusedBarrageLocked()
+    {
+        var (writer, context, codec) = LoadoutCheckpoint();
+        var saved = codec.Write(writer.Key, 7, CheckpointSectionKind.World, w =>
+        {
+            codec.WriteText(w, "tree-player");
+            w.Write((int)PlayerSkillId.PrecisionShot);
+            w.Write((int)PlayerSkillId.None);
+            w.Write(true);
+            w.Write(1); w.Write(20); w.Write((1 << 1) | (1 << 6) | (1 << 7));
+            foreach (int candidate in new[] { 1, 7, 0, 0 }) w.Write(candidate);
+            foreach (int upgrade in new[] { 0, 0, 0, 0, 0, 0, 0, 1 }) w.Write(upgrade);
+            w.Write(0);
+            w.Write(20); w.Write(4); w.Write(0);
+            w.Write(12f);
+        });
+        using var step = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, saved), CheckpointRestorePolicy.Default), saved, codec);
+        step.Apply();
+        Assert.That(_controller.Loadout.Q, Is.EqualTo(PlayerSkillId.PrecisionShot));
+        Assert.That(_controller.RemainingCooldown(PlayerSkillId.PrecisionShot), Is.EqualTo(12f).Within(.001f));
+        Assert.That(_research.Level(PlayerSkillId.PrecisionShot), Is.EqualTo(2));
+        Assert.That(_research.IsUnlocked(PlayerSkillId.FocusedBarrage), Is.False);
+        yield break;
     }
 
     private static WeaponType DisplayedWeapon(PlayerWeaponSelection selection) =>
@@ -692,16 +915,21 @@ public sealed class PlayerSkillTreeRuntimeTests
         var config=new MatchConfig(new MatchId("skill-tree-test"),MatchMode.Story,new StageId("stage"),new DefinitionId("normal"),"test",1,
             new[]{new PlayerLoadoutSnapshot(new PlayerId("tree-player"),null)});
         Assert.That(_research.TryUpgrade(PlayerSkillId.DualWield),Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.True);
         var context=new CheckpointCaptureContext(config,0,Guid.NewGuid());var codec=new BinaryCheckpointPayloadCodec();
         var writer=(ICheckpointParticipant)_controller;var section=writer.Capture(context,codec);
         Assert.That(_research.TryUnlock(PlayerSkillId.PlayerTurret),Is.True);Assert.That(PlayerSkillResearchTestHub.Assign(_research,1,PlayerSkillId.PlayerTurret),Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.SpannerRepair), Is.True);
         var target=new CheckpointData(Guid.NewGuid(),DateTimeOffset.UtcNow,config.MatchId,config.StageId,config.DifficultyProfileId,config.Mode,config.RandomSeed,config.ContentVersion,0,1,new[]{section});
         using(var step=writer.PrepareRestore(new CheckpointRestoreContext(context,target,CheckpointRestorePolicy.Default),section,codec))
         {
-            step.Apply();Assert.That(_research.IsUnlocked(PlayerSkillId.PlayerTurret),Is.False);Assert.That(_research.Tokens,Is.EqualTo(3));
+            step.Apply();Assert.That(_research.IsUnlocked(PlayerSkillId.PlayerTurret),Is.False);Assert.That(_research.Tokens,Is.EqualTo(2));
+            Assert.That(_research.PassiveRank(PlayerPassiveSkill.Attack), Is.EqualTo(1));
+            Assert.That(_research.PassiveRank(PlayerPassiveSkill.SpannerRepair), Is.Zero);
             Assert.That(_research.Level(PlayerSkillId.DualWield),Is.EqualTo(2));
             Assert.That(_research.Candidate(1),Is.EqualTo(PlayerSkillId.DualWield));Assert.That(_controller.Loadout.Q,Is.EqualTo(PlayerSkillId.DualWield));
             step.Rollback();Assert.That(_research.IsUnlocked(PlayerSkillId.PlayerTurret),Is.True);Assert.That(_research.Candidate(1),Is.EqualTo(PlayerSkillId.PlayerTurret));
+            Assert.That(_research.PassiveRank(PlayerPassiveSkill.SpannerRepair), Is.EqualTo(1));
             Assert.That(_controller.Loadout.Q,Is.EqualTo(PlayerSkillId.None));
         }
         yield break;
@@ -719,6 +947,226 @@ public sealed class PlayerSkillTreeRuntimeTests
         var config=context.Config;
         return new CheckpointData(Guid.NewGuid(),DateTimeOffset.UtcNow,config.MatchId,config.StageId,config.DifficultyProfileId,
             config.Mode,config.RandomSeed,config.ContentVersion,0,1,sections);
+    }
+
+    [UnityTest]
+    public IEnumerator EveryPassiveNodeCanReachFiveButCannotConsumeATokenForLevelSix()
+    {
+        var passives = (PlayerPassiveSkill[])Enum.GetValues(typeof(PlayerPassiveSkill));
+        PlayerSkillResearchTestHub.GrantTokens(_research, passives.Length * 5 + 2);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        float initialReload = ammo.GetReloadDuration(WeaponType.Sniper);
+        var upgradeNode = typeof(PlayerSkillResearch).GetMethod("TryUpgradePassiveNode", Private);
+
+        // 냉기 파쇄는 냉각총 특성 구매 후 열립니다.
+        foreach (var passive in passives.Where(passive => passive != PlayerPassiveSkill.CryoShatter)
+                     .Append(PlayerPassiveSkill.CryoShatter))
+        {
+            for (int level = 1; level <= 5; level++)
+            {
+                Assert.That(upgradeNode.Invoke(_research, new object[] { passive, 1 }), Is.EqualTo(true), $"{passive} 1단계 {level}레벨");
+                Assert.That(_research.PassiveRank(passive), Is.EqualTo(level));
+            }
+            Assert.That(upgradeNode.Invoke(_research, new object[] { passive, 1 }), Is.EqualTo(false), $"{passive} 1단계 6레벨");
+        }
+        Assert.That(_research.Tokens, Is.EqualTo(1));
+        Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(initialReload * .6f).Within(.001f));
+        var (writer, context, codec) = LoadoutCheckpoint();
+        var before = writer.Capture(context, codec);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.True);
+        var saved = writer.Capture(context, codec);
+        var nodeLevel = typeof(PlayerSkillResearch).GetMethod("PassiveNodeLevel", Private);
+        // v13에는 같은 총 투자량만 저장되었습니다. 이 fixture는 1단계 배열이 합산 랭크와 같습니다.
+        var previousPayload = before.CopyPayload();
+        int trailerBytes = 5 * sizeof(float) + sizeof(int);
+        var previous = new CheckpointSection(before.Key, 13, before.Kind,
+            previousPayload[..^(trailerBytes + 14 * sizeof(int))].Concat(previousPayload[^trailerBytes..]).ToArray());
+        using var legacy = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, previous), CheckpointRestorePolicy.Default), previous, codec);
+        legacy.Apply();
+        Assert.That(nodeLevel.Invoke(_research, new object[] { PlayerPassiveSkill.Attack, 1 }), Is.EqualTo(1));
+        Assert.That(nodeLevel.Invoke(_research, new object[] { PlayerPassiveSkill.Attack, 2 }), Is.EqualTo(1));
+        Assert.That(nodeLevel.Invoke(_research, new object[] { PlayerPassiveSkill.Attack, 3 }), Is.EqualTo(3));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.Attack), Is.EqualTo(5));
+        Assert.That(_research.Tokens, Is.EqualTo(1));
+        using var restore = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, saved), CheckpointRestorePolicy.Default), saved, codec);
+        restore.Apply();
+        Assert.That(nodeLevel.Invoke(_research, new object[] { PlayerPassiveSkill.Attack, 1 }), Is.EqualTo(5));
+        Assert.That(nodeLevel.Invoke(_research, new object[] { PlayerPassiveSkill.Attack, 2 }), Is.EqualTo(1));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.Attack), Is.EqualTo(6));
+        Assert.That(_research.Tokens, Is.Zero);
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator ExpandedMagazineRestoresAgainstTheSavedTraitBeforeResearchIsApplied()
+    {
+        var (loadoutWriter, context, codec) = LoadoutCheckpoint();
+        var weaponWriter = (ICheckpointParticipant)_player.GetComponent<PlayerAttack>();
+        var baseWeapon = weaponWriter.Capture(context, codec);
+        var baseLoadout = loadoutWriter.Capture(context, codec);
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        int normal = ammo.GetCapacity(WeaponType.DefaultGun);
+
+        PlayerSkillResearchTestHub.GrantTokens(_research, 6);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        for (int rank = 1; rank <= 5; rank++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        var ammoState = (PlayerWeaponAmmoState)typeof(PlayerWeaponAmmo).GetField("_state", Private).GetValue(ammo);
+        float reload = ammo.GetReloadDuration(WeaponType.DefaultGun);
+        Assert.That(ammoState.TryStartReload(WeaponType.DefaultGun, reload), Is.True);
+        ammoState.AdvanceReload(reload);
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 9));
+
+        var expandedWeapon = weaponWriter.Capture(context, codec);
+        var expandedLoadout = loadoutWriter.Capture(context, codec);
+        var baseContext = new CheckpointRestoreContext(context, LoadoutData(context, baseWeapon, baseLoadout), CheckpointRestorePolicy.Default);
+        using (var weapon = weaponWriter.PrepareRestore(baseContext, baseWeapon, codec))
+        using (var loadout = loadoutWriter.PrepareRestore(baseContext, baseLoadout, codec))
+        {
+            weapon.Apply();
+            loadout.Apply();
+        }
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal));
+
+        var invalidContext = new CheckpointRestoreContext(context, LoadoutData(context, expandedWeapon, baseLoadout), CheckpointRestorePolicy.Default);
+        Assert.Throws<InvalidDataException>(() => weaponWriter.PrepareRestore(invalidContext, expandedWeapon, codec));
+
+        var expandedContext = new CheckpointRestoreContext(context, LoadoutData(context, expandedWeapon, expandedLoadout), CheckpointRestorePolicy.Default);
+        using var expandedWeaponStep = weaponWriter.PrepareRestore(expandedContext, expandedWeapon, codec);
+        using var expandedLoadoutStep = loadoutWriter.PrepareRestore(expandedContext, expandedLoadout, codec);
+        expandedWeaponStep.Apply();
+        expandedLoadoutStep.Apply();
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal + 9));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 9));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(5));
+        expandedLoadoutStep.Rollback();
+        expandedWeaponStep.Rollback();
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal));
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator CombatPassivesRespectPrerequisitesAndRestoreAlongsideLegacyRanks()
+    {
+        var (writer, context, codec) = LoadoutCheckpoint();
+        PlayerSkillResearchTestHub.GrantTokens(_research, 8);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.CryoShatter), Is.False);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.EmergencyRepair), Is.False);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.SpannerRepair), Is.True);
+
+        // v10에는 네 패시브 랭크와 세 재사용 대기 시간까지만 있습니다.
+        var current = writer.Capture(context, codec);
+        var payload = current.CopyPayload();
+        int cooldownBytes = 3 * sizeof(float);
+        int extraRankBytes = 20 * sizeof(int);
+        int shieldBytes = sizeof(int) + 2 * sizeof(float);
+        var legacy = new CheckpointSection(current.Key, 10, current.Kind,
+            payload[..^(cooldownBytes + extraRankBytes + shieldBytes)]
+                .Concat(payload[^(cooldownBytes + shieldBytes)..^shieldBytes]).ToArray());
+
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        UnlockWeaponSkill(PlayerSkillId.CryoBurst, PlayerPassiveSkill.CryoTrait);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.CryoShatter), Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.EmergencyRepair), Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.ChainDetonation), Is.True);
+        Assert.That(_research.Tokens, Is.EqualTo(1));
+        var grantShield = typeof(PlayerSkillResearch).GetMethod("GrantRepairShield", Private);
+        grantShield.Invoke(_research, null);
+        var health = _player.GetComponent<PlayerInfo>();
+        int initialHealth = health.curHp;
+        Assert.That(health.ApplyDamage(6), Is.True);
+        Assert.That(health.curHp, Is.EqualTo(initialHealth));
+        Assert.That(health.ShieldHealth, Is.EqualTo(14));
+        var saved = writer.Capture(context, codec);
+        Assert.That(saved.Version, Is.EqualTo(14));
+
+        using var older = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, legacy), CheckpointRestorePolicy.Default), legacy, codec);
+        older.Apply();
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.SpannerRepair), Is.EqualTo(1));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.ChainDetonation), Is.Zero);
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.CryoShatter), Is.Zero);
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.EmergencyRepair), Is.Zero);
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.CryoTrait), Is.Zero);
+        Assert.That(_research.Tokens, Is.EqualTo(7));
+        Assert.That(health.ShieldHealth, Is.Zero);
+
+        // v12는 패시브 열 개의 합산 랭크를 기록하며, 이 fixture의 랭크는 모두 0 또는 1입니다.
+        var savedPayload = saved.CopyPayload();
+        int trailerBytes = cooldownBytes + shieldBytes;
+        var previousVersion = new CheckpointSection(saved.Key, 12, saved.Kind,
+            savedPayload[..^(trailerBytes + 14 * sizeof(int))].Concat(savedPayload[^trailerBytes..]).ToArray());
+        using var newer = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, previousVersion), CheckpointRestorePolicy.Default), previousVersion, codec);
+        newer.Apply();
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.ChainDetonation), Is.EqualTo(1));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.CryoShatter), Is.EqualTo(1));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.EmergencyRepair), Is.EqualTo(1));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.CryoTrait), Is.EqualTo(1));
+        Assert.That(_research.Tokens, Is.EqualTo(1));
+        grantShield.Invoke(_research, null);
+        Assert.That(health.ShieldHealth, Is.EqualTo(14), "복원한 쿨다운이 보호막 재생성을 막아야 합니다.");
+        newer.Rollback();
+        Assert.That(health.ShieldHealth, Is.Zero);
+        older.Rollback();
+        Assert.That(health.ShieldHealth, Is.EqualTo(14));
+
+        PlayerSkillResearchTestHub.GrantTokens(_research, 5);
+        for (int rank = 2; rank <= 6; rank++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.EmergencyRepair), Is.True);
+        _clock.Now += 21;
+        grantShield.Invoke(_research, null);
+        Assert.That(health.ShieldHealth, Is.EqualTo(45));
+        var upgraded = writer.Capture(context, codec);
+        _clock.Now += 21;
+        Assert.That(health.ShieldHealth, Is.Zero);
+        using var upgradedStep = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, upgraded), CheckpointRestorePolicy.Default), upgraded, codec);
+        upgradedStep.Apply();
+        Assert.That(health.ShieldHealth, Is.EqualTo(45));
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator CombatPassivesAccelerateOnlyTheNextChargeAndShatterOncePerSlow()
+    {
+        PlayerSkillResearchTestHub.GrantTokens(_research, 5);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        UnlockWeaponSkill(PlayerSkillId.CryoBurst, PlayerPassiveSkill.CryoTrait);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.CryoShatter), Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.ChainDetonation), Is.True);
+
+        EnemyHealth target = PrecisionTarget(new Vector2(2, 0));
+        var mark = typeof(PlayerSkillResearch).GetMethod("MarkCryoShatter", Private);
+        var multiplier = typeof(PlayerSkillResearch).GetMethod("CryoShatterMultiplier", Private);
+        var markArgs = new object[] { target, 1.5f };
+        var targetArgs = new object[] { target };
+        mark.Invoke(_research, markArgs);
+        Assert.That(multiplier.Invoke(_research, targetArgs), Is.EqualTo(1.2f).Within(.001f));
+        typeof(PlayerSkillResearch).GetMethod("ConsumeCryoShatter", Private).Invoke(_research, targetArgs);
+        _clock.Now = 1;
+        mark.Invoke(_research, markArgs);
+        Assert.That(multiplier.Invoke(_research, targetArgs), Is.EqualTo(1f));
+        _clock.Now = 2.51;
+        mark.Invoke(_research, markArgs);
+        Assert.That(multiplier.Invoke(_research, targetArgs), Is.EqualTo(1.2f).Within(.001f));
+
+        PrecisionTarget(new Vector2(2, 1));
+        PrecisionTarget(new Vector2(2, -1));
+        var skill = _player.GetComponent<PlayerBomb>();
+        var charges = (PlayerSkillCharges)typeof(PlayerBomb).GetProperty("Charges", Private).GetValue(skill);
+        Assert.That(charges.TryConsume() && charges.TryConsume(), Is.True);
+        float cycle = charges.Remaining;
+        charges.Tick(cycle - 1);
+        var bomb = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/bomb.prefab"),
+            _player.transform.position, Quaternion.identity);
+        SceneManager.MoveGameObjectToScene(bomb, _scene);
+        var explosion = bomb.GetComponent<PlayerBombExplosion>();
+        explosion.BindOwner(_player.transform);
+        explosion.Explode();
+        Assert.That(charges.Current, Is.EqualTo(skill.MaxBombCount - 1));
+        Assert.That(charges.Remaining, Is.EqualTo(cycle).Within(.001f));
+        yield break;
     }
 
     [UnityTest]
@@ -747,7 +1195,7 @@ public sealed class PlayerSkillTreeRuntimeTests
                 if(q!=0){Assert.That(candidates,Does.Contain((PlayerSkillId)q));Assert.That(_controller.IsAvailable((PlayerSkillId)q),Is.True);}
                 if(e!=0){Assert.That(candidates,Does.Contain((PlayerSkillId)e));Assert.That(_controller.IsAvailable((PlayerSkillId)e),Is.True);}
                 Assert.That(_research.IsUnlocked(PlayerSkillId.Portal),Is.False);Assert.That(_research.IsUnlocked(PlayerSkillId.DualWield),Is.False);
-                var migrated=writer.Capture(context,codec);Assert.That(migrated.Version,Is.EqualTo(7));
+                var migrated=writer.Capture(context,codec);Assert.That(migrated.Version,Is.EqualTo(14));
                 using(var resaved=writer.PrepareRestore(new CheckpointRestoreContext(context,LoadoutData(context,migrated),CheckpointRestorePolicy.Default),migrated,codec))
                     resaved.Apply();
                 Assert.That(_research.Tokens,Is.Zero);Assert.That(_controller.Loadout.Q,Is.EqualTo((PlayerSkillId)q));
@@ -765,14 +1213,15 @@ public sealed class PlayerSkillTreeRuntimeTests
         var section=codec.Write(writer.Key,1,CheckpointSectionKind.World,w=>
         {codec.WriteText(w,"tree-player");w.Write((int)PlayerSkillId.LureBeacon);w.Write((int)PlayerSkillId.EnergyBarrier);});
         using(var step=writer.PrepareRestore(new CheckpointRestoreContext(context,LoadoutData(context,section),CheckpointRestorePolicy.Default),section,codec))step.Apply();
+        yield return null;
         Assert.That(_research.Tokens,Is.EqualTo(5));Assert.That(_research.TryUpgrade(PlayerSkillId.LureBeacon),Is.True);
         Assert.That(_research.TryUnlock(PlayerSkillId.Portal),Is.True);Assert.That(_research.Tokens,Is.EqualTo(3));
         var saved=writer.Capture(context,codec);
         using(var step=writer.PrepareRestore(new CheckpointRestoreContext(context,LoadoutData(context,saved),CheckpointRestorePolicy.Default),saved,codec))step.Apply();
-        var replacement=SpawnResearchReplacement(scope,false,3400);
+        var replacement=SpawnResearchReplacement(scope,false,500);
         Assert.That(replacement.Research.Level(PlayerSkillId.LureBeacon),Is.EqualTo(2));Assert.That(replacement.Research.Tokens,Is.EqualTo(3));
         Assert.That(replacement.Loadout.Q,Is.EqualTo(PlayerSkillId.LureBeacon));Assert.That(replacement.Loadout.E,Is.EqualTo(PlayerSkillId.EnergyBarrier));
-        replacement.GetComponent<PlayerExperience>().AddExperience(500);replacement.GetComponent<PlayerBaseStats>().TryClaimAllRewards();
+        replacement.GetComponent<PlayerExperience>().AddExperience(100);replacement.GetComponent<PlayerBaseStats>().TryClaimAllRewards();
         Assert.That(replacement.Research.Tokens,Is.EqualTo(4));
         yield return null;Assert.That(replacement.Research.Tokens,Is.EqualTo(4));
     }
@@ -873,7 +1322,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         later.Fail=false;var restored=service.Restore(data);
         Assert.That(restored.Status,Is.EqualTo(CheckpointOperationStatus.Restored),restored.Reason);
         Assert.That(_controller.Loadout.Q,Is.EqualTo(PlayerSkillId.LureBeacon));Assert.That(_controller.Loadout.E,Is.EqualTo(PlayerSkillId.PlayerTurret));
-        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_research.Level(PlayerSkillId.Bomb),Is.EqualTo(1));
+        Assert.That(_research.Level(PlayerSkillId.Bomb),Is.EqualTo(1));
         yield return null;Assert.That(_research.Tokens,Is.EqualTo(1));
     }
 

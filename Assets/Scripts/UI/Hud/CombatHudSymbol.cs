@@ -5,9 +5,10 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class CombatHudSymbol : MaskableGraphic
 {
-    public enum Shape { Lock, Reload, SlotArrow, SkillPointer }
+    public enum Shape { Lock, Reload, SlotArrow, SkillPointer, UpgradeRank, Movement }
     public Shape Symbol;
     [Range(.5f, 4)] public float Stroke = 1.8f;
+    [Range(1, 3)] public int Rank = 1;
     private CombatSkillPicker.PointerMode _pointer;
     private Color _pointerAccent;
     private float _wheelPulse;
@@ -48,6 +49,31 @@ public sealed class CombatHudSymbol : MaskableGraphic
         }
         else if (Symbol == Shape.SkillPointer)
             DrawSkillPointer(mesh, new Vector2(rect.xMin, rect.yMax));
+        else if (Symbol == Shape.UpgradeRank)
+        {
+            int count = Mathf.Clamp(Rank, 1, 3);
+            float halfWidth = rect.width * .27f;
+            float step = rect.height / (count + 1);
+            for (int i = 0; i < count; i++)
+            {
+                var at = new Vector2(center.x, rect.yMin + (i + 1) * step - 1f);
+                Vector2 tip = at + Vector2.up * 2.8f;
+                Line(mesh, at + Vector2.left * halfWidth, tip);
+                Line(mesh, tip, at + Vector2.right * halfWidth);
+            }
+        }
+        else if (Symbol == Shape.Movement)
+        {
+            // 이동 효과의 진행 방향과 속도를 가로선으로 표시합니다.
+            float unit = size * .1f;
+            Vector2 tip = center + Vector2.right * 3.2f * unit;
+            Vector2 back = center + Vector2.right * .9f * unit;
+            Line(mesh, back + Vector2.up * 2.2f * unit, tip);
+            Line(mesh, tip, back + Vector2.down * 2.2f * unit);
+            Line(mesh, center + Vector2.left * 3.3f * unit, tip);
+            Line(mesh, center + new Vector2(-2.2f, 1.65f) * unit, center + Vector2.up * 1.65f * unit);
+            Line(mesh, center + new Vector2(-2.2f, -1.65f) * unit, center + Vector2.down * 1.65f * unit);
+        }
         else
         {
             for (int i = 0; i < 2; i++)

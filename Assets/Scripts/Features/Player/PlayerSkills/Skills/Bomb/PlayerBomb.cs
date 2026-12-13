@@ -24,6 +24,8 @@ public sealed partial class PlayerBomb : PlayerPlacementSkillBase
     public override PlayerSkillId Id => PlayerSkillId.Bomb;
     public override bool HasPrefab => bombPrefab != null && HasPlacementPreview;
     public override int AvailableCount => Charges.Current;
+    internal void AccelerateNextCharge(float seconds) => Charges.Tick(Mathf.Min(seconds, Charges.Remaining));
+    internal override void ResetPracticeCooldown() { Charges.Refill(); _remainingCooldown = 0f; }
     public int CurrentBombCount => AvailableCount;
     public int MaxBombCount => Mathf.Max(1, maxBombCount);
     public float EffectDamage => bombPrefab != null && bombPrefab.GetComponent<PlayerBombExplosion>() is PlayerBombExplosion explosion ? explosion.Damage * UpgradeMultiplier : 0;

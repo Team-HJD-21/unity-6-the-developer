@@ -20,7 +20,12 @@ public partial class PlayerAttack : ICheckpointParticipant
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.World;
     int ICheckpointParticipant.RestoreOrder => 220;
 
-    private void TrackProjectile(PlayerBullet bullet) { _projectiles.Add(bullet); bullet.Retired += OnProjectileRetired; }
+    private void TrackProjectile(PlayerBullet bullet)
+    {
+        bullet.BindResearch(GetComponent<PlayerSkillResearch>());
+        _projectiles.Add(bullet);
+        bullet.Retired += OnProjectileRetired;
+    }
     private void OnProjectileRetired(PlayerBullet bullet) { _projectiles.Remove(bullet); bullet.Retired -= OnProjectileRetired; }
     private void OnDestroy() => RemoveProjectiles();
     private void RemoveProjectiles()
@@ -54,6 +59,8 @@ public partial class PlayerAttack : ICheckpointParticipant
         RequireCheckpointPlayer(context.Current);
         if (section.Version < 1 || section.Version > 4)
             throw new NotSupportedException("Unsupported Player weapon checkpoint version: " + section.Version);
+        int magazineTraitRank = _ammo == null ? 0 :
+            _skills != null ? _skills.GetMagazineTraitRankInCheckpoint(context, codec) : _ammo.MagazineTraitRank;
         SavedWeapon target = codec.Read(section, section.Version, reader =>
         {
             if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value) throw new InvalidDataException("The weapon belongs to another logical Player.");
@@ -72,9 +79,9 @@ public partial class PlayerAttack : ICheckpointParticipant
             if (ammo != null)
             {
                 if (_ammo == null) throw new InvalidDataException("Saved magazines require PlayerWeaponAmmo.");
-                _ammo.ValidateCheckpoint(ammo, weapon);
+                _ammo.ValidateCheckpoint(ammo, weapon, magazineTraitRank);
             }
-            return new SavedWeapon(weapon, remaining, spanner, projectiles, ammo);
+            return new SavedWeapon(weapon, remaining, spanner, projectiles, ammo, magazineTraitRank);
         });
         SavedWeapon backup = CaptureWeapon();
         return new CheckpointRestoreStep(() => ApplyWeapon(target), () => ApplyWeapon(backup));
@@ -99,7 +106,7 @@ public partial class PlayerAttack : ICheckpointParticipant
         }
         if (_projectiles.Count > MaximumSavedProjectiles) throw new InvalidOperationException("The owned projectile snapshot exceeds its storage limit.");
         return new SavedWeapon(_selection.CurrentWeapon, Math.Max(0, _nextShotTime - GameSeconds), _selection.Spanner != null ? _selection.Spanner.CaptureCheckpoint() : null,
-            _projectiles.Select(bullet => bullet.CaptureCheckpoint()).ToArray(), _ammo != null ? _ammo.CaptureCheckpoint() : null);
+            _projectiles.Select(bullet => bullet.CaptureCheckpoint()).ToArray(), _ammo != null ? _ammo.CaptureCheckpoint() : null, _ammo?.MagazineTraitRank ?? 0);
     }
 
     private void ApplyWeapon(SavedWeapon state)
@@ -108,7 +115,7 @@ public partial class PlayerAttack : ICheckpointParticipant
         RemoveProjectiles();
         _selection.RestoreWeapon(state.Weapon);
         // 무기 변경 알림의 재장전 취소 뒤에 탄창과 남은 재장전 시간을 적용합니다.
-        if (_ammo != null) _ammo.RestoreCheckpoint(state.Ammo);
+        if (_ammo != null) _ammo.RestoreCheckpoint(state.Ammo, state.MagazineTraitRank);
         _nextShotTime = GameSeconds + state.ShotRemaining;
         if (_selection.Spanner != null) _selection.Spanner.RestoreCheckpoint(state.Spanner);
         foreach (var saved in state.Projectiles)
@@ -138,8 +145,9 @@ public partial class PlayerAttack : ICheckpointParticipant
         public readonly PlayerSpannerWeapon.CheckpointState Spanner;
         public readonly PlayerBullet.CheckpointState[] Projectiles;
         public readonly PlayerWeaponAmmoState.CheckpointState Ammo;
+        public readonly int MagazineTraitRank;
         public SavedWeapon(WeaponType weapon, double remaining, PlayerSpannerWeapon.CheckpointState spanner,
-            PlayerBullet.CheckpointState[] projectiles, PlayerWeaponAmmoState.CheckpointState ammo)
-        { Weapon = weapon; ShotRemaining = remaining; Spanner = spanner; Projectiles = projectiles; Ammo = ammo; }
+            PlayerBullet.CheckpointState[] projectiles, PlayerWeaponAmmoState.CheckpointState ammo, int magazineTraitRank)
+        { Weapon = weapon; ShotRemaining = remaining; Spanner = spanner; Projectiles = projectiles; Ammo = ammo; MagazineTraitRank = magazineTraitRank; }
     }
 }

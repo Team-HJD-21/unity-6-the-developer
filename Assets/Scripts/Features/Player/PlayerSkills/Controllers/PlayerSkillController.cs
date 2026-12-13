@@ -15,7 +15,14 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     private PlayerBeaconSkill _beacon;
     private PlayerPortalSkill _portal;
     private PlayerPrecisionShotSkill _precision;
+    private PlayerFocusedBarrageSkill _barrage;
+    private PlayerCryoBurstSkill _cryoBurst;
     public bool IsPrecisionAiming => _precision != null && _precision.IsAiming;
+    internal bool IsCryoCharging => _cryoBurst != null && _cryoBurst.IsCharging;
+    internal bool IsBarragePosing => _barrage != null && _barrage.IsPosing;
+    internal float BarrageRecoil => IsBarragePosing ? _barrage.WeaponRecoil : 0f;
+    internal Vector2 BarrageAimDirection => _barrage.WeaponDirection;
+    internal bool IsExclusiveSkillActive => IsCryoCharging || IsBarragePosing;
     public int PrecisionRounds => IsPrecisionAiming ? _precision.RoundsRemaining : 0;
     internal Sprite PrecisionIcon => _precision != null ? _precision.Icon : null;
     public bool PortalConsumesR { get; private set; }
@@ -30,6 +37,8 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public string UpgradeStatName(PlayerSkillId id) => id switch
     {
         PlayerSkillId.Bomb or PlayerSkillId.PlayerTurret => "피해량",
+        PlayerSkillId.FocusedBarrage => "탄환 피해량",
+        PlayerSkillId.CryoBurst => "최대 피해량",
         PlayerSkillId.DualWield => "양손 피해 배율",
         PlayerSkillId.PrecisionShot => "마지막 발 추가 피해",
         PlayerSkillId.EnergyBarrier => "최대 연결 거리",
@@ -46,6 +55,8 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         PlayerSkillId.Portal => _portal != null ? _portal.PlacementRadius : 0,
         PlayerSkillId.DualWield => 100f * (Research?.Multiplier(id) ?? 1),
         PlayerSkillId.PrecisionShot => _precision != null ? 100f * _precision.FinisherBonus : 0,
+        PlayerSkillId.FocusedBarrage => _barrage != null ? _barrage.EffectDamage : 0,
+        PlayerSkillId.CryoBurst => _cryoBurst != null ? _cryoBurst.EffectDamage : 0,
         _ => 0
     };
     public float UpgradeHealthValue(PlayerSkillId id) => id switch
@@ -85,7 +96,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public bool IsSelectionOpen => _hud != null && _hud.AcceptsSelectionInput;
     public bool CanPrepare => isActiveAndEnabled && (_control == null || _control.CanPrepare) && (_control != null && _control.HasMatchBinding || _canPrepare == null || _canPrepare());
     public bool CanUse => isActiveAndEnabled && !IsSelectionOpen && (_control == null || _control.CanAct) && (_control != null && _control.HasMatchBinding || _canUse == null || _canUse());
-    public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && !IsPrecisionAiming && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
+    public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && !IsPrecisionAiming && !IsCryoCharging && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
     public bool IsPlacingTurret => _turret != null && _turret.IsPlacing;
     public bool IsSelectingTurret => _turret != null && _turret.IsSelecting;
     public bool IsPlacingSkill => (_turret != null && _turret.IsPending) || ActivePlacement != null;
@@ -104,6 +115,13 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         _info=GetComponent<PlayerInfo>();
         _control = GetComponent<PlayerControlState>();
         if (_control == null) _control = gameObject.AddComponent<PlayerControlState>();
+        // 기존 플레이어 프리팹과 씬에서도 공통 스킬을 제공하도록 등록합니다.
+        _barrage = GetComponent<PlayerFocusedBarrageSkill>();
+        if (_barrage == null && GetComponent<PlayerAttack>() != null)
+            _barrage = gameObject.AddComponent<PlayerFocusedBarrageSkill>();
+        _cryoBurst = GetComponent<PlayerCryoBurstSkill>();
+        if (_cryoBurst == null && GetComponent<PlayerCryoSpray>() != null)
+            _cryoBurst = gameObject.AddComponent<PlayerCryoBurstSkill>();
         foreach (var skill in GetComponents<PlayerSkillBase>()) _skills[skill.Id] = skill;
         _input = GetComponent<PlayerInputHandler>();
         _bomb = GetComponent<PlayerBomb>();
@@ -226,7 +244,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     }
     public bool TryUse(PlayerSkillId id)
     {
-        if (!CanUse || IsPrecisionAiming || !Loadout.Contains(id) || !IsAvailable(id) || !IsCandidate(id)) return false;
+        if (!CanUse || IsPrecisionAiming || IsExclusiveSkillActive || !Loadout.Contains(id) || !IsAvailable(id) || !IsCandidate(id)) return false;
         var skill = FindSkill(id);
         if (skill == null || !skill.IsReady) return false;
         CancelPlacements(id);
@@ -262,6 +280,11 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     {
         if (_input == null) return;
         if (!GameInput.IsPressed(GameKey.R)) PortalConsumesR = false;
+        if (IsCryoCharging)
+        {
+            _cryoBurst.TickCharge();
+            return;
+        }
         if (_input.WasReloadPressed && CanRecover && _portal != null && _portal.NearestInteractable != null)
         {
             PortalConsumesR = true;
@@ -279,6 +302,8 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         ReleaseSessionSubscriptions();
         CancelPlacements();
         _precision?.Cancel();
+        _barrage?.Cancel();
+        _cryoBurst?.CancelCharge();
         if (_hud != null) _hud.Unbind();
     }
 }

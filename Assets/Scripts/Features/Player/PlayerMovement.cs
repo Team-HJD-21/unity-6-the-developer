@@ -21,6 +21,7 @@ public class PlayerMovement : MonoBehaviour
     private PlayerBaseStats _baseStats;
     private PlayerDirectionalColliders _colliders;
     private PlayerPrecisionShotSkill _precision;
+    private PlayerSkillController _skills;
     private Tilemap _fieldGround;
     private int _groundScene = -1;
     private float _nextGroundSearch;
@@ -70,6 +71,7 @@ public class PlayerMovement : MonoBehaviour
         _baseStats = GetComponent<PlayerBaseStats>();
         _colliders = GetComponent<PlayerDirectionalColliders>();
         _precision = GetComponent<PlayerPrecisionShotSkill>();
+        _skills = GetComponent<PlayerSkillController>();
         // 기존 제작 prefab도 같은 감속 수신/저장 원본을 빠짐없이 갖게 합니다.
         _slowEffects = GetComponent<PlayerSlowEffects>() ?? gameObject.AddComponent<PlayerSlowEffects>();
         // 인스펙터 할당을 깜빡했을 때를 대비한 널 세이프 방어 코드
@@ -116,7 +118,7 @@ public class PlayerMovement : MonoBehaviour
             HoldOrStop();
             return;
         }
-        if (_precision != null && _precision.IsAiming)
+        if ((_precision != null && _precision.IsAiming) || (_skills != null && _skills.IsCryoCharging))
         {
             rb.linearVelocity = Vector2.zero;
             return;

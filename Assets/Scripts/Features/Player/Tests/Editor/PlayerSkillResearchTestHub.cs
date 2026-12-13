@@ -22,13 +22,14 @@ internal sealed class PlayerSkillResearchTestHub : IDisposable
     {
         var xp = research.GetComponent<PlayerExperience>(); var stats = research.GetComponent<PlayerBaseStats>();
         int target = research.Tokens + count;
-        stats.TryClaimAllRewards();
-        while (research.Tokens < target && xp.Level < xp.MaximumLevel)
+        for (int level = 2; research.Tokens < target && level <= xp.MaximumLevel; level++)
         {
-            NUnit.Framework.Assert.That(xp.AddExperience(100), NUnit.Framework.Is.True);
-            stats.TryClaimAllRewards();
+            if (level > xp.Level)
+                NUnit.Framework.Assert.That(xp.AddExperience((int)xp.RemainingToNextLevel), NUnit.Framework.Is.True);
+            if (!stats.IsRewardClaimed(level))
+                NUnit.Framework.Assert.That(stats.TryClaimReward(level), NUnit.Framework.Is.True);
         }
-        NUnit.Framework.Assert.That(research.Tokens, NUnit.Framework.Is.EqualTo(target), "Prepare the fixture through claimed skill milestones.");
+        NUnit.Framework.Assert.That(research.Tokens, NUnit.Framework.Is.EqualTo(target), "수령한 레벨마다 스킬 토큰을 한 개 지급합니다.");
     }
     public void Dispose()
     {

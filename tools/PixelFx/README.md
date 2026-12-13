@@ -20,3 +20,13 @@ node Library/PixelFxAuthoring/tools/check.mjs nature/tree-leaf-fall
 `records/nature/tree-leaf-fall/four-contact.png`, `five-contact.png`로 프레임을 확인한다. Unity의 Animation 창에서 [4잎 클립](../../Assets/Art/Animations/World/Resources/TreeLeaves/TreeLeafFallFour.anim)과 [5잎 클립](../../Assets/Art/Animations/World/Resources/TreeLeaves/TreeLeafFallFive.anim)의 프레임 순서와 타이밍을 편집한다. [TreeLeafFallController](../../Assets/Art/Animations/World/Resources/TreeLeaves/TreeLeafFallController.controller)는 두 클립을 FourLeaves와 FiveLeaves 상태로 연결한다.
 
 PixelFX와 잎 모양의 기반인 Sprite Fusion falling leaves에 대한 저작권·허가문은 [LICENSE.txt](LICENSE.txt)에 있다.
+
+## 조준 연사 섬광
+
+조준 연사의 한 방향 총구 섬광은 `focused-barrage.js`에 정의한다. 같은 PixelFX checkout에서 `node tools/PixelFx/export-focused-barrage.mjs`를 실행하면 `FocusedBarrageMuzzle.png`, `FocusedBarrageFinal.png`, `FocusedBarrageTracer.png`와 확인용 정지 이미지를 갱신한다. `node Library/PixelFxAuthoring/tools/check.mjs projectiles/focused-barrage projectiles/focused-barrage-tracer`로 제작 소스를 검사한다.
+
+일반 섬광과 마지막 발의 섬광은 각각 96×72 프레임 8개를 사용한다. 56×20 잔광 실루엣은 실제 탄환에 붙는다. 내보낼 때 Unity 슬라이스를 함께 갱신하고 기존 스프라이트 ID를 보존한다. Point 필터와 24 PPU를 적용한다. 이 효과에 사용한 PixelFX의 허가문은 [LICENSE.txt](LICENSE.txt)에 있다.
+
+## 냉기 폭발
+
+`node tools/PixelFx/export-cryo-burst.mjs`는 `CryoBurst.png`(160×128 프레임 24개), `CryoGather.png`(80×68 프레임 17개), `CryoGroundSpread.png`(192×192 프레임 41개)를 내보낸다. 순서대로 솟는 결정과 파편, 무기 아래 서리 소용돌이, 지면에 넓어지는 얼음판이다. 내보내기는 발밑 피벗과 Unity 슬라이스, 기존 스프라이트 ID를 유지한다. 검사 명령은 `node Library/PixelFxAuthoring/tools/check.mjs ice/cryo-burst ice/cryo-gather ice/cryo-ground-spread`다.

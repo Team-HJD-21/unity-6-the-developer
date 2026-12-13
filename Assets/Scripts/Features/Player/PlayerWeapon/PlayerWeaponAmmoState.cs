@@ -23,6 +23,16 @@ public sealed partial class PlayerWeaponAmmoState
 
     public int GetCapacity(WeaponType weapon) => _capacities[Index(weapon)];
     public int GetRounds(WeaponType weapon) => _rounds[Index(weapon)];
+
+    /// <summary>탄창 크기만 바꿉니다. 새로 생긴 공간은 다음 재장전에서 채웁니다.</summary>
+    internal void SetDefaultGunCapacity(int capacity)
+    {
+        int index = Index(WeaponType.DefaultGun);
+        _capacities[index] = capacity;
+        _rounds[index] = Math.Min(_rounds[index], capacity);
+        if (_reloadWeapon == WeaponType.DefaultGun && _rounds[index] == capacity) CancelReload();
+    }
+
     public bool CanFire(WeaponType weapon) => !IsReloading &&
         (weapon == WeaponType.Spanner || GetRounds(weapon) > 0);
 

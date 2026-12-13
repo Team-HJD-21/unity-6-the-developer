@@ -12,8 +12,9 @@ public sealed class PlayerBombAreaDamage
     public void Reset() { _hitEnemies.Clear(); }
     public void Apply(Vector3 position, float radius, float damage) => Apply(position, radius, damage, null);
 
-    internal void Apply(Vector3 position, float radius, float damage, Action<EnemyHealth> enemyDefeated)
+    internal int Apply(Vector3 position, float radius, float damage, Action<EnemyHealth> enemyDefeated)
     {
+        int damaged = 0;
         foreach (var hit in Physics2D.OverlapCircleAll(position, Mathf.Max(.01f, radius)))
         {
             if (hit == null) continue;
@@ -21,13 +22,17 @@ public sealed class PlayerBombAreaDamage
             if (health != null)
             {
                 if (health.CurrentHealth > 0 && _hitEnemies.Add(health) &&
-                    health.TryTakeDamage(Mathf.RoundToInt(Mathf.Max(0f, damage)), AttackSourceType.Player) && health.IsDead)
-                    enemyDefeated?.Invoke(health);
+                    health.TryTakeDamage(Mathf.RoundToInt(Mathf.Max(0f, damage)), AttackSourceType.Player))
+                {
+                    damaged++;
+                    if (health.IsDead) enemyDefeated?.Invoke(health);
+                }
                 continue;
             }
             // Legacy 제거로 인해 로직 무효화: 구형 Monster 피해 폴백.
             // var monster = hit.GetComponentInParent<Monster>();
             // if (monster != null && !monster.isDead && _hitMonsters.Add(monster)) monster.TakeDamage(Mathf.Max(0f, damage));
         }
+        return damaged;
     }
 }

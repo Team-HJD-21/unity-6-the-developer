@@ -293,14 +293,19 @@ public sealed class PlayerArmoryRuntimeTests
         {
             saved.Load();Assert.That(_player.GetComponent<PlayerExperience>().AddExperience((level-1)*100),Is.True);
             Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimReward(2),Is.True);
-            Assert.That(_player.GetComponent<PlayerBaseStats>().TryInvest(PlayerBaseStat.Attack),Is.True);saved.Flush();
+            var stats = _player.GetComponent<PlayerBaseStats>();
+            var legacyState = (PlayerBaseStatsState)typeof(PlayerBaseStats)
+                .GetProperty("State", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stats);
+            Assert.That(legacyState.TryInvest(PlayerBaseStat.Attack), Is.True);
+            Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(1), Is.True);
+            saved.Flush();
         }
         var freshInput=new InputLockService();var first=SpawnReplacement(true,freshInput);RestoreHubGrowth(first,store,codec,id);_player.SetActive(false);
         yield return null;
         Assert.That(first.GetComponent<PlayerExperience>().Level,Is.EqualTo(level));Assert.That(first.State.Tokens,Is.Zero);
         Assert.That(first.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         int budget=Enumerable.Range(2,level-1).Count(PlayerLevelTokenRewards.HasWeapon);
-        int skillBudget=Enumerable.Range(2,level-1).Count(PlayerLevelTokenRewards.HasSkill);
+        int skillBudget=level-2;
         Assert.That(_station.TryOpen(first),Is.True);AssertDisplayedTokens(budget);
         Assert.That(first.GetComponent<PlayerBaseStats>().Invested(PlayerBaseStat.Attack),Is.EqualTo(1));Assert.That(first.GetComponent<PlayerBaseStats>().IsRewardClaimed(2),Is.True);
         Assert.That(first.GetComponent<PlayerSkillResearch>().Tokens,Is.EqualTo(skillBudget));

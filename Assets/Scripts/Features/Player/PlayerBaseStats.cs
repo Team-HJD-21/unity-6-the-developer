@@ -14,6 +14,7 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     private PlayerBaseStatsState _state;
     private PlayerExperience _experience;
     private PlayerControlState _controls;
+    private PlayerSkillResearch _research;
     private MatchSession _session;
     private MatchId _matchId;
     private bool _matchBound, _authority;
@@ -26,26 +27,38 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     public bool IsConfigured => _settings != null && _settings.IsValid && _experience != null;
     public bool CanModify => isActiveAndEnabled && IsConfigured && (_controls == null || !_controls.IsBlocked) &&
         (!_matchBound || (_authority && _session != null && _session.IsGameplayRunning));
-    public int AvailablePoints => IsConfigured ? State.AvailablePoints : 0;
+    public int AvailablePoints => _research != null ? _research.Tokens : IsConfigured ? State.AvailablePoints : 0;
+    internal int LegacyTokenCost => IsConfigured ? Mathf.CeilToInt((State.EarnedPoints - State.AvailablePoints) / (float)PointsPerLevelReward) : 0;
     public int PointsPerLevelReward => _settings != null ? _settings.PointsPerLevelReward : 0;
     public int ClaimableRewardPoints => IsConfigured ? State.CountClaimableRewards(_experience.Level) * PointsPerLevelReward : 0;
     public bool CanClaimAllRewards => CanModify && ClaimableRewardPoints > 0;
-    public float AttackMultiplier => IsConfigured ? 1 + State.Invested(PlayerBaseStat.Attack) * _settings.AttackPerPoint : 1;
-    public float MovementMultiplier => IsConfigured ? 1 + State.Invested(PlayerBaseStat.Movement) * _settings.MovementPerPoint : 1;
-    public float CriticalChance => IsConfigured ? Mathf.Min(_settings.CriticalChanceCap,
-        State.Invested(PlayerBaseStat.CriticalChance) * _settings.CriticalChancePerPoint) : 0;
+    public float AttackMultiplier => 1 + BonusAtRank(PlayerBaseStat.Attack, Invested(PlayerBaseStat.Attack));
+    public float MovementMultiplier => 1 + BonusAtRank(PlayerBaseStat.Movement, Invested(PlayerBaseStat.Movement));
+    public float CriticalChance => BonusAtRank(PlayerBaseStat.CriticalChance, Invested(PlayerBaseStat.CriticalChance));
+    internal bool CanIncreaseCriticalChance => IsConfigured && Invested(PlayerBaseStat.CriticalChance) < _settings.CriticalPointLimit;
     public bool HasCriticalRandom => _criticalRandom != null && _criticalRandom.IsAvailable;
 
     private void Awake()
     {
         _experience = GetComponent<PlayerExperience>(); _controls = GetComponent<PlayerControlState>();
+        _research = GetComponent<PlayerSkillResearch>();
         if (!IsConfigured) Debug.LogWarning("[PlayerBaseStats] Connect the authored base stats settings.", this);
     }
-    public int Invested(PlayerBaseStat stat) => IsConfigured ? State.Invested(stat) : 0;
+    public int Invested(PlayerBaseStat stat) => IsConfigured && (uint)stat <= (uint)PlayerBaseStat.CriticalChance
+        ? State.Invested(stat) + (_research?.PassiveRank((PlayerPassiveSkill)stat) ?? 0) : 0;
+    internal float BonusAtRank(PlayerBaseStat stat, int rank) => !IsConfigured ? 0 : stat switch
+    {
+        PlayerBaseStat.Attack => rank * _settings.AttackPerPoint,
+        PlayerBaseStat.Movement => rank * _settings.MovementPerPoint,
+        PlayerBaseStat.CriticalChance => Mathf.Min(_settings.CriticalChanceCap, rank * _settings.CriticalChancePerPoint),
+        _ => 0
+    };
     public bool IsRewardClaimed(int level) => IsConfigured && State.IsClaimed(level);
     public bool CanClaimReward(int level) => CanModify && State.CanClaim(level, _experience.Level);
-    public bool CanInvest(PlayerBaseStat stat) => CanModify && State.CanInvest(stat);
-    public bool CanRefund(PlayerBaseStat stat) => CanModify && State.Invested(stat) > 0;
+    public bool CanInvest(PlayerBaseStat stat) => CanModify && (uint)stat <= (uint)PlayerBaseStat.CriticalChance &&
+        (_research != null ? _research.CanUpgradePassive((PlayerPassiveSkill)stat) : State.CanInvest(stat));
+    public bool CanRefund(PlayerBaseStat stat) => CanModify && (uint)stat <= (uint)PlayerBaseStat.CriticalChance && Invested(stat) > 0 &&
+        (_research == null || _research.CanModify);
     public bool TryClaimReward(int level) => PublishReward(CanModify && State.TryClaim(level, _experience.Level));
     public bool TryClaimAllRewards() => PublishReward(CanModify && State.TryClaimAll(_experience.Level));
     private bool PublishReward(bool changed)
@@ -53,9 +66,19 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
         if (changed) LevelRewardsClaimed?.Invoke();
         return Publish(changed);
     }
-    public bool TryInvest(PlayerBaseStat stat) => Publish(CanModify && State.TryInvest(stat));
-    public bool TryRefund(PlayerBaseStat stat) => Publish(CanModify && State.TryRefund(stat));
-    public bool TryResetInvestments() => Publish(CanModify && State.ResetInvestments());
+    public bool TryInvest(PlayerBaseStat stat) => CanInvest(stat) &&
+        (_research != null ? _research.TryUpgradePassive((PlayerPassiveSkill)stat) : Publish(State.TryInvest(stat)));
+    public bool TryRefund(PlayerBaseStat stat) => CanRefund(stat) &&
+        (_research?.RefundPassive((PlayerPassiveSkill)stat) == true || Publish(State.TryRefund(stat)));
+    public bool TryResetInvestments()
+    {
+        if (!CanModify || _research != null && !_research.CanModify) return false;
+        bool changed = State.ResetInvestments();
+        if (_research != null)
+            for (int i = 0; i <= (int)PlayerPassiveSkill.CriticalChance; i++)
+                changed |= _research.RefundPassive((PlayerPassiveSkill)i, all: true);
+        return Publish(changed);
+    }
     private bool Publish(bool changed)
     {
         if (changed) { Changed?.Invoke(); GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate); }

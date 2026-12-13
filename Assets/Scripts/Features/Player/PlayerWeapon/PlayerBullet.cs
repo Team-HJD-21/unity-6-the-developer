@@ -42,6 +42,8 @@ public sealed partial class PlayerBullet : MonoBehaviour
     private double _expiresAt;
     private double GameSeconds => FieldSimulationTime.Seconds(this);
     internal WeaponType SourceWeapon { get; set; } = WeaponType.DefaultGun;
+    private PlayerSkillResearch _shatterResearch;
+    internal void BindResearch(PlayerSkillResearch research) => _shatterResearch = research;
     public float FlightSpeed => _speed;
     public float FlightLifetime => _lifetime;
     private PlayerProjectileView _view;
@@ -124,6 +126,13 @@ public sealed partial class PlayerBullet : MonoBehaviour
         _expiresAt = GameSeconds + FlightLifetime;
     }
 
+    /// <summary>발사 직후 시전 사거리만큼 탄환의 남은 수명을 제한합니다.</summary>
+    internal void LimitFlightDistance(float distance)
+    {
+        if (float.IsFinite(distance) && _speed > 0)
+            _expiresAt = System.Math.Min(_expiresAt, GameSeconds + distance / _speed);
+    }
+
     /// <summary>총구가 장애물 안이나 뒤에 있어도 발사자 쪽에서 만난 첫 면에 적중시킵니다.</summary>
     internal bool StopAtObstructedMuzzle(Transform shooter)
     {
@@ -202,7 +211,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             if (health == null) return false;
             string identity = CheckpointActorFactory.EnsureIdentity(health.gameObject).Value;
             if (!_piercedTargets.Add(identity)) return false;
-            bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player, _flightDirection);
+            bool damaged = TryDamageEnemy(health);
             if (damaged && _view != null) _view.ShowImpact(contactPosition ?? (Vector2)transform.position);
             if (_maximumEnemyTargets > 0 && _piercedTargets.Count >= _maximumEnemyTargets)
             {
@@ -224,13 +233,20 @@ public sealed partial class PlayerBullet : MonoBehaviour
 #endif
         foreach (Collider2D hitbox in _hitboxes)
             if (hitbox != null) hitbox.enabled = false;
-        if (isEnemy)
-        {
-            if (health != null) health.TryTakeDamage(Mathf.RoundToInt(_damage), AttackSourceType.Player, _flightDirection);
-        }
+        if (health != null) TryDamageEnemy(health);
         if (_view != null) _view.ShowImpact();
         Destroy(gameObject);
         return true;
+    }
+
+    /// <summary>기본총과 스나이퍼 탄환은 실제 피해가 들어갔을 때만 파쇄 기회를 소모합니다.</summary>
+    private bool TryDamageEnemy(EnemyHealth health)
+    {
+        float multiplier = _shatterResearch != null && (SourceWeapon is WeaponType.DefaultGun or WeaponType.Sniper) ?
+            _shatterResearch.CryoShatterMultiplier(health) : 1f;
+        bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage * multiplier), AttackSourceType.Player, _flightDirection);
+        if (damaged && multiplier > 1f) _shatterResearch.ConsumeCryoShatter(health);
+        return damaged;
     }
 
     /// <summary>분사와 탄환이 공통으로 제외하는 지면·감지 범위·아군/적 이동 본체입니다.</summary>

@@ -173,6 +173,8 @@ public sealed class PlayerSkillHud : MonoBehaviour
         PlayerSkillId.LureBeacon => _beaconIcon,
         PlayerSkillId.DualWield => _dualWieldIcon,
         PlayerSkillId.PrecisionShot => _combatPicker != null && _combatPicker.Style != null ? _combatPicker.Style.Get("weapon_sniper") : null,
+        PlayerSkillId.FocusedBarrage => PlayerFocusedBarrageSkill.Icon,
+        PlayerSkillId.CryoBurst => PlayerCryoBurstSkill.Icon,
         PlayerSkillId.Portal => _portalIcon,
         _ => null
     };

@@ -41,7 +41,7 @@ public sealed partial class PlayerWeaponVisual
     public PlayerCryoSpray SecondaryCryoSpray => _secondaryCryoSpray;
     public bool IsDualWieldVisible => IsDualWieldConfigured && _dualWield != null && _dualWield.IsActive &&
         _selection.CurrentWeapon != WeaponType.Spanner && !_motion.IsHoldingRepair &&
-        (_aimSkills == null || !_aimSkills.IsPrecisionAiming) &&
+        (_aimSkills == null || (!_aimSkills.IsPrecisionAiming && !_aimSkills.IsCryoCharging && !_aimSkills.IsBarragePosing)) &&
         (_aimControls == null || !_aimControls.IsInSpaceship) && _weapon.enabled;
 
     public bool UsesContinuousAim => _continuousAim;
@@ -87,6 +87,16 @@ public sealed partial class PlayerWeaponVisual
         // Shots can query the mount before body LateUpdate. Resolve its flip
         // first so that this frame's projectile and displayed muzzle agree.
         _motion.RefreshSpaceManBody();
+        if (_aimSkills != null && _aimSkills.IsCryoCharging)
+        {
+            direction = new Vector2(.27f, -1f).normalized;
+            return true;
+        }
+        if (_aimSkills != null && _aimSkills.IsBarragePosing)
+        {
+            direction = _aimSkills.BarrageAimDirection;
+            return true;
+        }
         bool canFace = (_aimControls == null || _aimControls.CanMove) &&
             (_aimSkills == null || !_aimSkills.IsSelectionOpen);
         if (!canFace) return true;
@@ -193,7 +203,8 @@ public sealed partial class PlayerWeaponVisual
         var rotation = Quaternion.Euler(0f, 0f, angle);
         float scale = art.length / art.sprite.bounds.size.x;
         Vector3 grip = SpritePoint(art.sprite, gripPoint, flipped) * scale;
-        Vector3 mount = AimMount + direction * _aimRadius;
+        float recoil = _aimSkills != null ? _aimSkills.BarrageRecoil : 0f;
+        Vector3 mount = AimMount + direction * (_aimRadius - recoil);
         _weapon.sprite = art.sprite;
         _weapon.transform.localScale = new Vector3(scale, scale, 1f);
         _weapon.transform.localRotation = rotation;

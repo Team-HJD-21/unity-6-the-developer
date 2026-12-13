@@ -29,6 +29,8 @@ public static class PlayerSkillDescriptions
         PlayerSkillId.Portal => "순간이동 포털",
         PlayerSkillId.DualWield => "양손 무기",
         PlayerSkillId.PrecisionShot => "정밀 저격",
+        PlayerSkillId.FocusedBarrage => "조준 연사",
+        PlayerSkillId.CryoBurst => "냉기 폭발",
         _ => "미선택"
     };
 
@@ -42,6 +44,8 @@ public static class PlayerSkillDescriptions
         PlayerSkillId.Portal => "한 쌍의 포털을 설치합니다.\nR 이동 · F 회수",
         PlayerSkillId.DualWield => $"{(owner != null ? owner.UpgradeDurationValue(skill) : 8):0.#}초 동안 총을 두 개 듭니다.\n탄약 소비 유지 · 대기 20초",
         PlayerSkillId.PrecisionShot => "조준점 주변의 적 공격\n마지막 발 피해 강화",
+        PlayerSkillId.FocusedBarrage => "발동 순간의 조준 방향으로\n탄환을 연속 발사합니다.",
+        PlayerSkillId.CryoBurst => "냉기 충전 · 최대 5초\n범위 피해 · 이동 속도 저하",
         _ => ""
     };
 
@@ -75,6 +79,8 @@ public static class PlayerSkillDescriptions
             PlayerSkillId.LureBeacon => $"플레이어 주변 원 안의 커서 위치에 비콘 설치\n왼쪽 클릭 확정 · 우클릭 / Esc / 같은 키로 취소\n유인 반경 {owner.UpgradeStatValue(skill):0.#} · 유지 {owner.UpgradeDurationValue(skill):0.#}초\n체력 {owner.UpgradeHealthValue(skill):0.#} · 재사용 14초",
             PlayerSkillId.DualWield => $"{owner.UpgradeDurationValue(skill):0.#}초 동안 같은 총을 양손에 장착\n기본총 · 냉각총 · 스나이퍼에 적용\n두 총 모두 마우스 커서를 조준\n탄약 소비와 공격 간격 유지 · 재사용 20초\n스패너는 적용하지 않음",
             PlayerSkillId.PrecisionShot => $"Q/E로 스나이퍼를 들어 조준\n4초 동안 전용탄 3발로 조준점 주변의 적 공격\n마지막 발 피해 +{owner.UpgradeStatValue(skill):0.#}%\n대시로 취소 · 재사용 25초",
+            PlayerSkillId.FocusedBarrage => $"발동 순간의 조준 방향으로 {PlayerFocusedBarrageSkill.ShotCount}발 연사\n탄환 피해량 {owner.UpgradeStatValue(skill):0.#} · 사거리 {PlayerFocusedBarrageSkill.Range:0.#}\n전용탄 사용 · 대시로 취소 · 재사용 {PlayerFocusedBarrageSkill.RechargeSeconds:0}초",
+            PlayerSkillId.CryoBurst => $"Q/E 유지로 충전 · 최대 5초\n키 해제 시 범위 피해 · 이동 속도 저하\n최대 피해 {owner.UpgradeStatValue(skill):0.#} · 재사용 {PlayerCryoBurstSkill.RechargeSeconds:0}초",
             PlayerSkillId.Portal => $"한 쌍의 포털 A/B 설치\n가까이서 R: 반대편 포털로 이동\nF: 가까운 설치물 회수 · 재설치 가능\n이동 후 보호막: {owner.PortalShieldCapacity:0.#} HP · {owner.UpgradeDurationValue(skill):0.#}초\n보호막 생성 대기 {owner.PortalShieldCooldown:0.#}초 · 중첩 없음",
             _ => ""
         });

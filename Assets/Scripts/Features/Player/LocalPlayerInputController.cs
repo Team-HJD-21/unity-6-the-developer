@@ -59,6 +59,8 @@ internal sealed class LocalPlayerInputController : PlayerInputController
 
     public override void CancelAttackGesture() => _attackGesture.Reset();
 
+    public override bool IsSkillHeld(int slot) => GameInput.IsPressed(slot == 0 ? GameKey.Q : GameKey.E);
+
     public override bool TryConsumePrimaryAttackPress(out Vector2 target)
     {
         target = default;

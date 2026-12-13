@@ -19,14 +19,22 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
     private PlayerInputHandler _input;
     private PlayerControlState _controls;
     private PlayerSkillController _skills;
+    private PlayerSkillResearch _research;
     private PlayerMatchPresence _presence;
     private double _lastReloadTime;
     private double GameSeconds => FieldSimulationTime.Seconds(this);
     private PlayerMatchPresence Presence => _presence != null ? _presence :
         (_presence = GetComponent<PlayerMatchPresence>());
 
-    private PlayerWeaponAmmoState State => _state ??= new PlayerWeaponAmmoState(
-        Mathf.Max(1, _defaultGunCapacity), Mathf.Max(1, _cryoCapacity), Mathf.Max(1, _sniperCapacity));
+    private PlayerWeaponAmmoState State => _state ??= CreateState(MagazineTraitRank);
+    internal int MagazineTraitRank => _research?.PassiveRank(PlayerPassiveSkill.DefaultGunTrait) ?? 0;
+
+    private int DefaultGunCapacity(int magazineTraitRank) => (int)System.Math.Min(int.MaxValue,
+        (long)Mathf.Max(1, _defaultGunCapacity) + PlayerSkillResearch.DefaultGunExtraRounds(magazineTraitRank));
+    private PlayerWeaponAmmoState CreateState(int magazineTraitRank) =>
+        new(DefaultGunCapacity(magazineTraitRank), Mathf.Max(1, _cryoCapacity), Mathf.Max(1, _sniperCapacity));
+
+    private void RefreshMagazineCapacity() => State.SetDefaultGunCapacity(DefaultGunCapacity(MagazineTraitRank));
     public bool IsInfinite => _selection != null && _selection.CurrentWeapon == WeaponType.Spanner;
     public bool IsReloading => State.IsReloading;
     public float ReloadProgress => State.ReloadProgress;
@@ -40,7 +48,8 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
     {
         WeaponType.Spanner => 0,
         WeaponType.CryoBlaster => _cryoReloadSeconds,
-        WeaponType.Sniper => _sniperReloadSeconds,
+        WeaponType.Sniper => _sniperReloadSeconds * PlayerSkillResearch.SniperReloadMultiplier(
+            _research?.PassiveRank(PlayerPassiveSkill.SniperTrait) ?? 0),
         _ => _defaultGunReloadSeconds
     };
     public bool CanFire(WeaponType weapon) => isActiveAndEnabled && State.CanFire(weapon);
@@ -59,17 +68,21 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
         _input = GetComponent<PlayerInputHandler>();
         _controls = GetComponent<PlayerControlState>();
         _skills = GetComponent<PlayerSkillController>();
+        _research = GetComponent<PlayerSkillResearch>();
         _ = State;
     }
 
     private void OnEnable()
     {
         if (_selection != null) _selection.WeaponChanged += OnWeaponChanged;
+        if (_research != null) _research.Changed += RefreshMagazineCapacity;
+        RefreshMagazineCapacity();
     }
 
     private void OnDisable()
     {
         if (_selection != null) _selection.WeaponChanged -= OnWeaponChanged;
+        if (_research != null) _research.Changed -= RefreshMagazineCapacity;
         State.CancelReload();
     }
 
@@ -117,17 +130,20 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
         AdvanceReloadToNow();
         return State.CaptureCheckpoint();
     }
-    internal void ValidateCheckpoint(PlayerWeaponAmmoState.CheckpointState state, WeaponType selected)
+    internal void ValidateCheckpoint(PlayerWeaponAmmoState.CheckpointState state, WeaponType selected, int magazineTraitRank)
     {
-        State.ValidateCheckpoint(state);
+        CreateState(magazineTraitRank).ValidateCheckpoint(state);
         if (state.Remaining > 0 && state.Weapon != selected)
             throw new System.IO.InvalidDataException("The reloading weapon must be equipped.");
     }
-    internal void RestoreCheckpoint(PlayerWeaponAmmoState.CheckpointState state)
+    internal void RestoreCheckpoint(PlayerWeaponAmmoState.CheckpointState state, int magazineTraitRank)
     {
-        if (state == null)
-            _state = new PlayerWeaponAmmoState(Mathf.Max(1, _defaultGunCapacity), Mathf.Max(1, _cryoCapacity), Mathf.Max(1, _sniperCapacity));
-        else State.RestoreCheckpoint(state);
+        var restored = CreateState(magazineTraitRank);
+        if (state != null) restored.RestoreCheckpoint(state);
+        _state = restored;
         _lastReloadTime = GameSeconds;
     }
+
+    internal void RestoreCheckpoint(PlayerWeaponAmmoState.CheckpointState state) =>
+        RestoreCheckpoint(state, MagazineTraitRank);
 }

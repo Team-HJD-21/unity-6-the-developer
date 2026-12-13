@@ -74,6 +74,43 @@ public sealed class PlayerCryoSprayTests
     }
 
     [Test]
+    public void CryoTraitExtendsDamageAndParticleTravelToTheSameRange()
+    {
+        var target = Enemy(new Vector2(7.2f, 0));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth));
+
+        _spray.BindPresentationRandom(new PresentationRandom());
+        _spray.Show(Vector3.zero, Vector2.right);
+        var particles = (ParticleSystem[])typeof(PlayerCryoSpray).GetField("_particles", Private).GetValue(_spray);
+        var baseLifetime = particles[0].main.startLifetime;
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 1;
+
+        Assert.That(_spray.Range, Is.EqualTo(7.8f).Within(.001f));
+        Assert.That(_spray.Contains(new Vector2(6.25f, 1.5f), Vector2.zero, Vector2.right), Is.True);
+        Assert.That(_spray.Contains(new Vector2(7.5f, 1.65f), Vector2.zero, Vector2.right), Is.False);
+        Assert.That(_spray.Contains(new Vector2(7.9f, 0), Vector2.zero, Vector2.right), Is.False);
+        _spray.Show(Vector3.zero, Vector2.right);
+        _spray.Show(Vector3.zero, Vector2.right);
+        var extendedLifetime = particles[0].main.startLifetime;
+        Assert.That(extendedLifetime.constantMin, Is.EqualTo(baseLifetime.constantMin * 1.2f).Within(.001f));
+        Assert.That(extendedLifetime.constantMax, Is.EqualTo(baseLifetime.constantMax * 1.2f).Within(.001f));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth - 1));
+
+        target.transform.position = new Vector3(8.7f, 0);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 5;
+        _spray.Show(Vector3.zero, Vector2.right);
+        Assert.That(_spray.Range, Is.EqualTo(9.1f).Within(.001f));
+        Assert.That(_spray.SlowDuration, Is.EqualTo(2.4f).Within(.001f));
+        Assert.That(particles[0].main.startLifetime.constantMax, Is.EqualTo(baseLifetime.constantMax * 1.4f).Within(.001f));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth - 2));
+    }
+
+    [Test]
     public void CryoSlowAllowsStandardHitFlashAndReturnsToOriginalColor()
     {
         var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);

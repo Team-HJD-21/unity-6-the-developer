@@ -9,7 +9,7 @@ using TeamHJD.Game.Presentation.Scene;
 
 public sealed partial class PlayerSkillController : ICheckpointParticipant
 {
-    private const int LoadoutCheckpointVersion = 7;
+    private const int LoadoutCheckpointVersion = PlayerSkillResearch.PassiveNodeSaveVersion;
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ?? throw new InvalidOperationException("Bind the Player actor before loadout checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/loadout";
     int ICheckpointParticipant.Version => LoadoutCheckpointVersion;
@@ -20,33 +20,111 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
         RequireCheckpointPlayer(context); PlayerSkillId q = Loadout.Q, e = Loadout.E;
         var research = Research != null ? Research.Capture() : null;
         float precisionCooldown = _precision?.RemainingCooldown ?? 0;
+        float barrageCooldown = _barrage?.RemainingCooldown ?? 0;
+        float cryoCooldown = _cryoBurst?.RemainingCooldown ?? 0;
+        var repairShield = Research?.CaptureRepairShield() ?? default;
         return codec.Write(((ICheckpointParticipant)this).Key, LoadoutCheckpointVersion, CheckpointSectionKind.World, writer =>
         { codec.WriteText(writer, CheckpointIdentity.PlayerId.Value); writer.Write((int)q); writer.Write((int)e);
-            writer.Write(research != null); research?.Write(writer); writer.Write(precisionCooldown); });
+            writer.Write(research != null); research?.Write(writer); writer.Write(precisionCooldown); writer.Write(barrageCooldown);
+            writer.Write(cryoCooldown);
+            writer.Write(repairShield.Amount); writer.Write(repairShield.Remaining); writer.Write(repairShield.Cooldown); });
     }
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
+        var target = ReadCheckpoint(section, codec);
+        PlayerSkillId beforeQ = Loadout.Q, beforeE = Loadout.E;
+        var beforeResearch = Research != null ? Research.Capture() : null;
+        var beforeRepairShield = Research?.CaptureRepairShield() ?? default;
+        Action rollbackPrecision = _precision?.PrepareRollback();
+        Action rollbackBarrage = _barrage?.PrepareRollback();
+        Action rollbackCryo = _cryoBurst?.PrepareRollback();
+        return new CheckpointRestoreStep(() =>
+        {
+            if (target.research != null) Research.Restore(target.research);
+            Research?.RestoreRepairShield(target.repairShield);
+            Loadout.Restore(target.q, target.e);
+            _precision?.RestoreCooldown(target.precisionCooldown);
+            _barrage?.RestoreCooldown(target.barrageCooldown);
+            _cryoBurst?.RestoreCooldown(target.cryoCooldown);
+        }, () =>
+        {
+            if (beforeResearch != null) Research.Restore(beforeResearch);
+            Research?.RestoreRepairShield(beforeRepairShield);
+            Loadout.Restore(beforeQ, beforeE);
+            rollbackPrecision?.Invoke();
+            rollbackBarrage?.Invoke();
+            rollbackCryo?.Invoke();
+        });
+    }
+
+    /// <summary>무기 복원은 연구 적용보다 먼저 실행되므로 목표 체크포인트의 특성으로 탄창을 검증합니다.</summary>
+    internal int GetMagazineTraitRankInCheckpoint(CheckpointRestoreContext context, ICheckpointPayloadCodec codec)
+    {
+        string key = ((ICheckpointParticipant)this).Key;
+        foreach (var section in context.Target.Sections)
+        {
+            if (section.Key != key) continue;
+            var research = ReadCheckpoint(section, codec).research;
+            return research?.PassiveLevels[(int)PlayerPassiveSkill.DefaultGunTrait] ?? 0;
+        }
+        return Research?.PassiveRank(PlayerPassiveSkill.DefaultGunTrait) ?? 0;
+    }
+
+    private (PlayerSkillId q, PlayerSkillId e, PlayerSkillResearch.Snapshot research, float precisionCooldown,
+        float barrageCooldown, float cryoCooldown, (int Amount, float Remaining, float Cooldown) repairShield)
+        ReadCheckpoint(CheckpointSection section, ICheckpointPayloadCodec codec)
+    {
         if (section.Version != 1 && (section.Version < 3 || section.Version > LoadoutCheckpointVersion))
             throw new InvalidDataException("Unsupported skill research version.");
-        var target = codec.Read(section, section.Version, reader =>
+        return codec.Read(section, section.Version, reader =>
         {
             if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value) throw new InvalidDataException("The loadout belongs to a different Player.");
             var q = (PlayerSkillId)reader.ReadInt32(); var e = (PlayerSkillId)reader.ReadInt32();
+            var lastStoredSkill = section.Version switch
+            {
+                1 => PlayerSkillId.LureBeacon,
+                < 7 => PlayerSkillId.DualWield,
+                7 => PlayerSkillId.PrecisionShot,
+                8 => PlayerSkillId.FocusedBarrage,
+                _ => PlayerSkillId.CryoBurst
+            };
             try { new PlayerSkillLoadout().Restore(q, e); }
             catch (ArgumentException error) { throw new InvalidDataException("Invalid saved skill selection.", error); }
-            if (section.Version == 1 && (q > PlayerSkillId.LureBeacon || e > PlayerSkillId.LureBeacon))
+            if (q > lastStoredSkill || e > lastStoredSkill)
                 throw new InvalidDataException("Invalid legacy skill selection.");
             if ((q != PlayerSkillId.None && !IsConfiguredSkill(q)) || (e != PlayerSkillId.None && !IsConfiguredSkill(e)))
                 throw new InvalidDataException("The saved skill is not configured on this Player.");
             var research = section.Version == 1 ? Research?.MigrateLegacyLoadout(q, e) :
-                reader.ReadBoolean() ? PlayerSkillResearch.Snapshot.Read(reader, section.Version == 3, section.Version >= 5,
-                    section.Version >= 6, section.Version >= 7) : null;
+                reader.ReadBoolean() ? PlayerSkillResearch.Snapshot.Read(reader, lastStoredSkill, section.Version == 3,
+                    section.Version >= 5, section.Version >= 6, section.Version) : null;
             float precisionCooldown = section.Version >= 7 ? reader.ReadSingle() : 0;
+            float barrageCooldown = section.Version >= 8 ? reader.ReadSingle() : 0;
+            float cryoCooldown = section.Version >= 9 ? reader.ReadSingle() : 0;
+            (int Amount, float Remaining, float Cooldown) repairShield = section.Version >= 11 ?
+                (reader.ReadInt32(), reader.ReadSingle(), reader.ReadSingle()) : default;
             if (!float.IsFinite(precisionCooldown) || precisionCooldown < 0 || precisionCooldown > PlayerPrecisionShotSkill.RechargeSeconds ||
-                (_precision == null && precisionCooldown != 0) ||
-                (section.Version < 7 && (q == PlayerSkillId.PrecisionShot || e == PlayerSkillId.PrecisionShot)))
+                (_precision == null && precisionCooldown != 0))
                 throw new InvalidDataException("Invalid precision shot state.");
+            if (!float.IsFinite(barrageCooldown) || barrageCooldown < 0 || barrageCooldown > PlayerFocusedBarrageSkill.RechargeSeconds ||
+                (_barrage == null && barrageCooldown != 0)) throw new InvalidDataException("Invalid focused barrage state.");
+            if (!float.IsFinite(cryoCooldown) || cryoCooldown < 0 || cryoCooldown > PlayerCryoBurstSkill.RechargeSeconds ||
+                (_cryoBurst == null && cryoCooldown != 0)) throw new InvalidDataException("Invalid cryo burst state.");
+            int maximumRepairRank = section.Version switch
+            {
+                >= PlayerSkillResearch.PassiveNodeSaveVersion => PlayerSkillResearch.MaximumPassiveNodeLevel *
+                    PlayerSkillResearch.PassiveTierCount(PlayerPassiveSkill.EmergencyRepair),
+                13 => 5,
+                _ => 3
+            };
+            if (repairShield.Amount < 0 || repairShield.Amount > PlayerSkillResearch.RepairShieldAmount(maximumRepairRank) ||
+                !float.IsFinite(repairShield.Remaining) || repairShield.Remaining < 0 ||
+                repairShield.Remaining > PlayerSkillResearch.RepairShieldDuration ||
+                !float.IsFinite(repairShield.Cooldown) || repairShield.Cooldown < repairShield.Remaining ||
+                repairShield.Cooldown > PlayerSkillResearch.RepairShieldCooldown ||
+                (repairShield.Amount > 0) != (repairShield.Remaining > 0) ||
+                (research == null && repairShield.Cooldown > 0))
+                throw new InvalidDataException("Invalid emergency repair shield state.");
             if ((Research != null) != (research != null)) throw new InvalidDataException("Skill research configuration differs.");
             if (research != null)
             {
@@ -56,21 +134,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
                     (e != PlayerSkillId.None && Array.IndexOf(research.Candidates, e) < 0))
                     throw new InvalidDataException("The saved Q/E skill is not a candidate.");
             }
-            return (q, e, research, precisionCooldown);
-        });
-        PlayerSkillId beforeQ = Loadout.Q, beforeE = Loadout.E;
-        var beforeResearch = Research != null ? Research.Capture() : null;
-        Action rollbackPrecision = _precision?.PrepareRollback();
-        return new CheckpointRestoreStep(() =>
-        {
-            if (target.research != null) Research.Restore(target.research);
-            Loadout.Restore(target.q, target.e);
-            _precision?.RestoreCooldown(target.precisionCooldown);
-        }, () =>
-        {
-            if (beforeResearch != null) Research.Restore(beforeResearch);
-            Loadout.Restore(beforeQ, beforeE);
-            rollbackPrecision?.Invoke();
+            return (q, e, research, precisionCooldown, barrageCooldown, cryoCooldown, repairShield);
         });
     }
     private void RequireCheckpointPlayer(CheckpointCaptureContext context)

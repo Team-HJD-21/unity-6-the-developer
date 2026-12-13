@@ -59,7 +59,7 @@ public partial class PlayerAttack : MonoBehaviour
     /// <summary>실제 발사 또는 근접 휘두르기에 성공했을 때 발생합니다. 비전투 Hover 표시의 기준입니다.</summary>
     public event System.Action AttackPerformed;
     private bool HasAttackContext => isActiveAndEnabled && _selection != null && _selection.transform == transform &&
-        (_skills == null || !_skills.IsPlacingSkill);
+        (_skills == null || (!_skills.IsPlacingSkill && !_skills.IsExclusiveSkillActive));
     private bool CanAttack => HasAttackContext && _selection.IsWeaponAvailable(_selection.CurrentWeapon) &&
         _selection.CanSelectWeapon;
     private GameObject CurrentBulletPrefab => _selection != null ? _selection.CurrentBulletPrefab : null;
@@ -175,7 +175,7 @@ public partial class PlayerAttack : MonoBehaviour
 
     internal void PlayPrecisionShot() => PublishRangedShot(WeaponType.Sniper);
 
-    private void PublishRangedShot(WeaponType weapon)
+    internal void PublishRangedShot(WeaponType weapon)
     {
         if (_motion != null) _motion.PlayRangedShot();
         ShotFired?.Invoke(weapon);
@@ -254,15 +254,21 @@ public partial class PlayerAttack : MonoBehaviour
     }
 
     private bool FireProjectile(Vector3 spawnPosition, Vector2 direction, Color color, float damage, bool cryogenic)
+        => SpawnProjectile(CurrentBulletPrefab, _selection.CurrentWeapon, spawnPosition, direction, color, damage, out _, cryogenic);
+
+    /// <summary>평타와 별도 발사에서 피해·벽 충돌·체크포인트 소유권을 같은 방식으로 처리합니다.</summary>
+    internal bool SpawnProjectile(GameObject prefab, WeaponType weapon, Vector3 spawnPosition, Vector2 direction,
+        Color color, float damage, out PlayerBullet bullet, bool cryogenic = false, float maximumDistance = float.PositiveInfinity)
     {
         if (_baseStats != null) damage = _baseStats.ResolveWeaponDamage(damage);
-        var bullet = Instantiate(CurrentBulletPrefab, spawnPosition, Quaternion.identity).GetComponent<PlayerBullet>();
+        bullet = Instantiate(prefab, spawnPosition, Quaternion.identity).GetComponent<PlayerBullet>();
         FieldSimulationTime.BindSpawned(bullet.gameObject, this);
-        bullet.SourceWeapon = _selection.CurrentWeapon;
-        if (_selection.CurrentWeapon == WeaponType.Sniper && _armory != null && _armory.IsConfigured)
+        bullet.SourceWeapon = weapon;
+        if (weapon == WeaponType.Sniper && _armory != null && _armory.IsConfigured)
             bullet.ConfigurePenetration(_armory.Settings.SniperTargets(_armory.Level(WeaponType.Sniper)));
         if (bullet.Initialize(color, damage, direction, cryogenic))
         {
+            bullet.LimitFlightDistance(maximumDistance);
             if (!bullet.StopAtObstructedMuzzle(transform)) TrackProjectile(bullet);
             return true;
         }
