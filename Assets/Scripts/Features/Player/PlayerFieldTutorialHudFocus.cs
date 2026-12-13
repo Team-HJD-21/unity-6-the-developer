@@ -3,6 +3,7 @@ using UnityEngine.UI;
 
 /// <summary>HUD 안내 중 실제 패널을 확대하고 움직이는 화살표로 가리킵니다.</summary>
 [DefaultExecutionOrder(1000)]
+[RequireComponent(typeof(CanvasRenderer))]
 public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
 {
     private const float ZoomFactor = 1.28f;
