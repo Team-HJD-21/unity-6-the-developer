@@ -32,7 +32,8 @@ public sealed partial class PlayerBombExplosion
         if (_hasExplosionParameter) _animator.SetBool(ExplosionHash, state.Exploded);
         if (_presentation != null)
         {
-            if (_exploded) _presentation.PlayExplosion(_radius, Math.Max(.01f, _fuseSeconds + _effectSeconds - _elapsed));
+            if (_exploded)
+                _presentation.PlayExplosion(_radius, Math.Max(.01f, _fuseSeconds + _effectSeconds - _elapsed), showShockwave: false);
             else { _presentation.BeginFuse(_fuseSeconds, _radius); _presentation.UpdateFuse(_elapsed, _fuseSeconds, _radius); }
         }
     }

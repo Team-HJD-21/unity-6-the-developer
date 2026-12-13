@@ -5,16 +5,25 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class PlayerTimeBombVisual : MonoBehaviour
 {
+    private const float ShockwaveSeconds = .18f;
+    private static readonly Color ShockwaveColor = new(1f, .83f, .48f, .9f);
+
     [SerializeField] private SpriteRenderer _body;
     [SerializeField] private Animator _explosionAnimator;
     [Tooltip("기존 폭발 클립 전체의 보이는 최대 외곽 지름. 투명 여백을 제외한 스케일 1 기준입니다.")]
     [SerializeField, Min(.01f)] private float _explosionDiameterAtScaleOne = 11.521f;
+    [Tooltip("피해 지름을 기준으로 한 화염 스프라이트의 크기 배율입니다.")]
+    [SerializeField, Min(.01f)] private float _explosionSpriteScale = 1f;
     [SerializeField] private TMP_FontAsset _displayFont;
     [SerializeField] private Vector2 _displayOffset = new Vector2(0, .06f);
     [SerializeField] private Transform _displayAnchor;
     private TextMeshPro _countdown;
+    private LineRenderer _shockwave;
+    private Material _shockwaveMaterial;
     private bool _detonated;
     private static readonly int EffectState = Animator.StringToHash("Base Layer.effect");
+
+    private void OnDestroy() => Destroy(_shockwaveMaterial);
 
     private void EnsureVisuals()
     {
@@ -40,6 +49,7 @@ public sealed class PlayerTimeBombVisual : MonoBehaviour
         _detonated = false;
         if (_body != null) { _body.enabled = true; _body.color = Color.white; }
         if (_countdown != null) _countdown.gameObject.SetActive(true);
+        if (_shockwave != null) _shockwave.enabled = false;
         if (_explosionAnimator != null && _explosionAnimator.gameObject != gameObject)
             _explosionAnimator.gameObject.SetActive(false);
         UpdateFuse(0, seconds, radius);
@@ -59,7 +69,7 @@ public sealed class PlayerTimeBombVisual : MonoBehaviour
         }
     }
 
-    public void PlayExplosion(float radius, float seconds)
+    public void PlayExplosion(float radius, float seconds, bool showShockwave = true)
     {
         if (_detonated) return;
         EnsureVisuals();
@@ -74,19 +84,51 @@ public sealed class PlayerTimeBombVisual : MonoBehaviour
         _explosionAnimator.speed = 1;
         _explosionAnimator.Play(EffectState, 0, 0);
         _explosionAnimator.Update(0);
-        MatchExplosionRadius(radius);
+        ScaleExplosionSprite(radius);
+        if (showShockwave) StartShockwave(radius);
         float clipSeconds = _explosionAnimator.GetCurrentAnimatorStateInfo(0).length;
         _explosionAnimator.speed = Mathf.Max(.01f, clipSeconds) / Mathf.Max(.01f, seconds);
     }
 
-    private void MatchExplosionRadius(float radius)
+    private void StartShockwave(float radius)
+    {
+        if (_shockwave == null)
+        {
+            if (!_explosionAnimator.TryGetComponent(out SpriteRenderer sprite)) return;
+            // 야간 조명에서도 피해 범위가 읽히도록 설치물의 발광 효과와 같은 셰이더를 사용합니다.
+            var shader = Shader.Find("Sprites/Default");
+            if (shader != null) _shockwaveMaterial = new Material(shader);
+            _shockwave = PlayerFieldLineFactory.Line("Explosion Shockwave",
+                _shockwaveMaterial != null ? _shockwaveMaterial : sprite.sharedMaterial, 1f, ShockwaveColor, transform);
+            _shockwave.alignment = LineAlignment.TransformZ;
+            _shockwave.sortingLayerID = sprite.sortingLayerID;
+            _shockwave.sortingOrder = sprite.sortingOrder - 1;
+        }
+
+        // 첫 섬광이 작을 때도 피해가 적용되는 순간에 전체 반경을 표시합니다.
+        PlayerFieldLineFactory.Circle(_shockwave, transform.position, Mathf.Max(.01f, radius), 64);
+        UpdateShockwave(0f);
+    }
+
+    internal void UpdateShockwave(float elapsed)
+    {
+        if (_shockwave == null) return;
+        float remaining = 1f - Mathf.Clamp01(elapsed / ShockwaveSeconds);
+        _shockwave.enabled = remaining > 0f;
+        Color color = ShockwaveColor;
+        color.a *= remaining * remaining;
+        _shockwave.startColor = _shockwave.endColor = color;
+        _shockwave.widthMultiplier = Mathf.Lerp(.08f, .28f, remaining);
+    }
+
+    private void ScaleExplosionSprite(float radius)
     {
         Transform effect = _explosionAnimator.transform;
         Vector3 parentScale = effect.parent != null ? effect.parent.lossyScale : Vector3.one;
-        float diameter = Mathf.Max(.01f, radius) * 2f;
+        float diameter = Mathf.Max(.01f, radius) * 2f * _explosionSpriteScale;
         float referenceDiameter = Mathf.Max(.01f, _explosionDiameterAtScaleOne);
 
-        // 본체 크기와 무관하게 최대 폭발 외곽이 월드 피해 반경에 맞도록 부모 스케일을 상쇄합니다.
+        // 제작한 월드 기준 화염 크기를 유지하도록 폭탄 본체의 스케일을 상쇄합니다.
         effect.localScale = new Vector3(
             diameter / (referenceDiameter * Mathf.Max(.0001f, Mathf.Abs(parentScale.x))),
             diameter / (referenceDiameter * Mathf.Max(.0001f, Mathf.Abs(parentScale.y))),

@@ -13,7 +13,7 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     [FormerlySerializedAs("bombDamage")]
     [SerializeField, Min(0f)] private float _damage = 250f;
     [FormerlySerializedAs("explosionRange")]
-    [SerializeField, Min(.01f)] private float _radius = 9f;
+    [SerializeField, Min(.01f)] private float _radius = 7.6f;
     [SerializeField, Min(0f)] private float _fuseSeconds = 2.1f;
     [SerializeField, Min(.01f)] private float _effectSeconds = .8f;
     [FormerlySerializedAs("animator")]
@@ -67,9 +67,15 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     {
         if (!FieldSimulationTime.CanAdvance(this)) return;
         _elapsed += FieldSimulationTime.DeltaTime(this);
-        if (!_exploded && _presentation != null) _presentation.UpdateFuse(_elapsed, _fuseSeconds, _radius);
-        if (!_exploded && _elapsed >= _fuseSeconds) Explode();
-        if (_exploded && _elapsed >= _fuseSeconds + _effectSeconds) Destroy(gameObject);
+        if (!_exploded)
+        {
+            if (_presentation != null) _presentation.UpdateFuse(_elapsed, _fuseSeconds, _radius);
+            if (_elapsed >= _fuseSeconds) Explode();
+            return;
+        }
+
+        if (_presentation != null) _presentation.UpdateShockwave(_elapsed - _fuseSeconds);
+        if (_elapsed >= _fuseSeconds + _effectSeconds) Destroy(gameObject);
     }
 
     public bool Explode()
