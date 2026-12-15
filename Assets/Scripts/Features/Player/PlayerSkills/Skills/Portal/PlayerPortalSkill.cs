@@ -16,6 +16,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     public override bool HasPrefab => _prefab != null && _prefab.IsConfigured && HasPlacementPreview;
     public override int AvailableCount => (_endpoints[0] == null ? 1 : 0) + (_endpoints[1] == null ? 1 : 0);
     public override float CooldownDuration => 0;
+    internal float TravelCooldown => Mathf.Max(.1f, _travelCooldown);
     public override float RemainingCooldown => 0;
     internal override void ResetPracticeCooldown() { _travelReadyAt = 0; _shieldReadyAt = 0; }
     public override bool IsReady => base.IsReady && CanMutate;
@@ -122,7 +123,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
         body.position = position;
         transform.position = position;
         Physics2D.SyncTransforms();
-        _travelReadyAt = FieldSimulationTime.Seconds(this) + Mathf.Max(.1f, _travelCooldown);
+        _travelReadyAt = FieldSimulationTime.Seconds(this) + TravelCooldown;
         GrantArrivalShield();
         return true;
     }

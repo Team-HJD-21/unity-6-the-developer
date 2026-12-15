@@ -239,7 +239,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         _hud.GetComponent<StagePlayerVitalsView>().BindPlayer(_player.GetComponent<PlayerInfo>());
         var status=_hud.GetComponent<PlayerStatusPanel>();Assert.That(status.TryOpen(),Is.True);
         var tree=_hud.GetComponentInChildren<PlayerSkillTreePanel>(true);tree.Open();Assert.That(tree.IsOpen&&tree.IsConfigured,Is.True);
-        var precision = tree.GetComponentsInChildren<Button>(true).Single(button => button.name == "Precision Shot Node");
+        var precision = tree.GetComponentsInChildren<Button>(true).Single(button => button.name == $"{PlayerSkillId.PrecisionShot} Node");
         var precisionTitle = precision.transform.Find("Title").GetComponent<TMPro.TMP_Text>();
         Assert.That(precisionTitle.text, Is.EqualTo("정밀 저격"));
         Assert.That(precisionTitle.font.HasCharacters(precisionTitle.text), Is.True);
@@ -257,9 +257,16 @@ public sealed class PlayerSkillTreeRuntimeTests
         _skillsHud.GetComponent<PlayerSkillHudSceneBinding>().enabled=false;
         var hud=_skillsHud.GetComponent<PlayerSkillHud>();Assert.That(_controller.BindHud(hud),Is.True);
         Assert.That(_controller.Loadout.Q,Is.EqualTo(PlayerSkillId.None));Assert.That(_controller.Loadout.E,Is.EqualTo(PlayerSkillId.None));
+        tree.Select(PlayerSkillId.Hologram);
+        unlock.onClick.Invoke();
+        Assert.That(tree.Assign(2), Is.True);
+        Assert.That(candidateIcons[2].sprite, Is.SameAs(hud.Icon(PlayerSkillId.Hologram)));
+        Assert.That(candidateNames[2].text, Is.EqualTo("홀로그램"));
         var statusCanvas=_hud.GetComponent<Canvas>();int order=statusCanvas.sortingOrder;
         statusCanvas.sortingOrder=30000;
-        Canvas.ForceUpdateCanvases();ScreenCapture.CaptureScreenshot("Docs/Local/PlayerArmory/skill-tree.png");yield return null;yield return null;
+        Canvas.ForceUpdateCanvases();
+        if (!Application.isBatchMode) ScreenCapture.CaptureScreenshot("Docs/Local/PlayerArmory/skill-tree.png");
+        yield return null;yield return null;
         statusCanvas.sortingOrder=order;
         tree.Close();status.Close();hub.Dispose();yield return null;
         Assert.That(_controller.TryEquip(0, PlayerSkillId.DualWield), Is.True);

@@ -78,6 +78,8 @@ public sealed class PlayerStatusPanelTests
             var canvas=panel.GetComponent<Canvas>();Assert.That(canvas.enabled,Is.True);
             var statusRoot=(GameObject)typeof(PlayerStatusPanel).GetField("_panelRoot",Private).GetValue(panel);
             Assert.That(statusRoot.activeInHierarchy,Is.True);Assert.That(statusRoot.GetComponent<CanvasGroup>().ignoreParentGroups,Is.True);
+            var debug = panel.GetComponentInChildren<PlayerProgressionDebugPanel>();
+            Assert.That(debug.transform.Find("Debug Level 100").GetComponent<Button>().interactable, Is.True);
             Assert.That(panel.GetComponent<CombatHudIntro>(),Is.Null);
             Assert.That(panel.GetComponent<TacticalCommandController>(),Is.Null);
             Press(Key.Escape);typeof(PlayerStatusPanel).GetMethod("Update",Private).Invoke(panel,null);Assert.That(panel.IsOpen,Is.False);
@@ -132,7 +134,7 @@ public sealed class PlayerStatusPanelTests
             Assert.That(created.currentInputModule,Is.TypeOf<UnityEngine.InputSystem.UI.InputSystemUIInputModule>());
             var panel=binding.Panel;
             var experience=_player.GetComponent<PlayerExperience>();
-            while(experience.Level<3)Assert.That(experience.AddExperience((int)experience.RemainingToNextLevel),Is.True);
+            while(experience.Level<4)Assert.That(experience.AddExperience((int)experience.RemainingToNextLevel),Is.True);
             Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
             Assert.That(panel.TryOpen(),Is.True);
             var tree=panel.GetComponentInChildren<PlayerSkillTreePanel>(true);
@@ -145,8 +147,18 @@ public sealed class PlayerStatusPanelTests
             Press();
             Assert.That(tree.IsOpen,Is.True);
             yield return null;
-            tree.Select(PlayerSkillId.DualWield);
-            var research=_player.GetComponent<PlayerSkillResearch>();int tokens=research.Tokens;
+            var research = _player.GetComponent<PlayerSkillResearch>();
+            Button Tab(string id) => (Button)typeof(PlayerSkillTreePanel).GetField(id, Private).GetValue(tree);
+            yield return ClickThroughInput(Tab("_passiveTab"), created, mouse);
+            var globals = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_globals", Private).GetValue(tree);
+            yield return ClickThroughInput(globals.Find("Attack Plus").GetComponent<Button>(), created, mouse);
+            Assert.That(research.PassiveRank(PlayerPassiveSkill.Attack), Is.EqualTo(1));
+            yield return ClickThroughInput(Tab("_activeTab"), created, mouse);
+            var map = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_map", Private).GetValue(tree);
+            var dualWield = System.Array.Find(map.GetComponentsInChildren<Button>(), button =>
+                button.transform.Find("Title").GetComponent<TMP_Text>().text == PlayerSkillDescriptions.Name(PlayerSkillId.DualWield));
+            yield return ClickThroughInput(dualWield, created, mouse);
+            int tokens = research.Tokens;
             Assert.That(tokens, Is.GreaterThanOrEqualTo(2));
             yield return ClickThroughInput((Button)typeof(PlayerSkillTreePanel).GetField("_unlock",Private).GetValue(tree),created,mouse);
             Assert.That(research.IsUnlocked(PlayerSkillId.DualWield),Is.True);
@@ -274,37 +286,35 @@ public sealed class PlayerStatusPanelTests
         tree.Open();
         Assert.That(tree.IsOpen, Is.True);
         Assert.That(window.sizeDelta.y, Is.GreaterThan(originalWindowSize.y), "The skill view expands vertically.");
-        Assert.That(scroll.vertical, Is.True);
-        Assert.That(scroll.content.rect.height, Is.GreaterThan(scroll.viewport.rect.height));
+        Assert.That(window.sizeDelta.x, Is.GreaterThan(originalWindowSize.x));
+        Assert.That(scroll.gameObject.activeInHierarchy, Is.False);
         Assert.That(_panel.IsOpen, Is.True);
         foreach (var section in sections) Assert.That(section.activeSelf, Is.False);
-        var titles = scroll.content.GetComponentsInChildren<TMP_Text>();
-        foreach (var skill in new[] { PlayerSkillId.Bomb, PlayerSkillId.PlayerTurret, PlayerSkillId.EnergyBarrier, PlayerSkillId.LureBeacon })
-            Assert.That(System.Array.Exists(titles, text => text.text == PlayerSkillDescriptions.Name(skill)), Is.True);
-        foreach (float position in new[] { 0f, 1f })
+        var map = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_map", Private).GetValue(tree);
+        var active = map.GetComponentsInChildren<Button>();
+        Assert.That(active.Length, Is.EqualTo(12));
+        foreach (PlayerSkillId id in System.Enum.GetValues(typeof(PlayerSkillId)))
         {
-            scroll.verticalNormalizedPosition = position;
-            Canvas.ForceUpdateCanvases();
-            var bar = scroll.verticalScrollbar;
-            var corners = new Vector3[4];
-            bar.handleRect.GetWorldCorners(corners);
-            var track = (RectTransform)bar.transform;
-            foreach (var corner in corners)
-            {
-                Vector3 point = track.InverseTransformPoint(corner);
-                Assert.That(point.x, Is.InRange(track.rect.xMin - .1f, track.rect.xMax + .1f));
-                Assert.That(point.y, Is.InRange(track.rect.yMin - .1f, track.rect.yMax + .1f));
-            }
-            Assert.That(bar.handleRect.rect.height, Is.GreaterThan(0));
+            if (id == PlayerSkillId.None) continue;
+            var card = System.Array.Find(active, item => item.transform.Find("Title").GetComponent<TMP_Text>().text ==
+                PlayerSkillDescriptions.Name(id));
+            Assert.That(card, Is.Not.Null, id.ToString());
+            var image = card.transform.Find("Icon").GetComponent<Image>();
+            Assert.That(image.sprite.name, Is.EqualTo(id.ToString()));
+            Assert.That(image.sprite.texture.filterMode, Is.EqualTo(FilterMode.Point));
+            Assert.That(image.preserveAspect, Is.True);
         }
-        scroll.content.anchoredPosition = new Vector2(0, 1000);
+        var passive = (Button)typeof(PlayerSkillTreePanel).GetField("_passiveTab", Private).GetValue(tree);
+        passive.onClick.Invoke();
+        Assert.That(map.GetComponentsInChildren<Button>().Length, Is.EqualTo(10));
+        Assert.That(map.Find("OrbitalStrike Node").gameObject.activeInHierarchy, Is.False);
         back.onClick.Invoke();
         Assert.That(tree.IsOpen, Is.False);
         Assert.That(window.sizeDelta, Is.EqualTo(originalWindowSize), "Returning to status restores its original frame.");
         foreach (var section in sections) Assert.That(section.activeSelf, Is.True);
         Assert.That(open.gameObject.activeInHierarchy, Is.False);
         tree.Open();
-        Assert.That(scroll.content.anchoredPosition.y, Is.EqualTo(0).Within(.01f));
+        Assert.That(map.GetComponentsInChildren<Button>().Length, Is.EqualTo(12));
         Press(Key.Escape);
         Tick();
         Assert.That(tree.IsOpen, Is.False);
@@ -503,7 +513,77 @@ public sealed class PlayerStatusPanelTests
     }
 
     [UnityTest]
-    public IEnumerator LevelRewardAndVerticalTreePassiveAffectTheActualPlayer()
+    public IEnumerator DebugLevel100GrantsOnlyMissingExperienceAndLeavesRewardsUnclaimed()
+    {
+        var experience = _player.GetComponent<PlayerExperience>();
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        Assert.That(experience.AddExperience(147), Is.True);
+        Assert.That(_panel.TryOpen(), Is.True);
+        var debug = Field<PlayerProgressionDebugPanel>("_debugPanel");
+        var button = debug.transform.Find("Debug Level 100").GetComponent<Button>();
+        Assert.That(button.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("100레벨"));
+        int granted = 0;
+        experience.ExperienceGranted += amount => granted += amount;
+        button.onClick.Invoke();
+        Assert.That(granted, Is.EqualTo(9900 - 147));
+        Assert.That(experience.Level, Is.EqualTo(100));
+        Assert.That(stats.AvailablePoints, Is.Zero);
+        Assert.That(stats.CanClaimReward(100), Is.True);
+        Assert.That(stats.TryClaimAllRewards(), Is.True);
+        Assert.That(stats.AvailablePoints, Is.EqualTo(99));
+        _panel.Close();
+        Assert.That(_panel.TryOpen(), Is.True);
+        yield return null;
+        Assert.That(debug.transform.Find("Debug Level 100").GetComponent<Button>(), Is.SameAs(button));
+        Assert.That(button.interactable, Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator SkillTerminalShowsAllUpgradeDescriptionsWithoutClipping()
+    {
+        var research = _player.GetComponent<PlayerSkillResearch>();
+        PlayerSkillResearchTestHub.GrantTokens(research, 40);
+        foreach (var id in new[] { PlayerSkillId.DualWield, PlayerSkillId.PlayerTurret, PlayerSkillId.EnergyBarrier,
+            PlayerSkillId.LureBeacon, PlayerSkillId.Portal, PlayerSkillId.Hologram, PlayerSkillId.AttackDrone })
+            Assert.That(research.TryUnlock(id), Is.True, id.ToString());
+        foreach (var trait in new[] { PlayerPassiveSkill.DefaultGunTrait, PlayerPassiveSkill.SniperTrait, PlayerPassiveSkill.CryoTrait })
+            Assert.That(research.TryUpgradePassive(trait), Is.True);
+        foreach (var id in new[] { PlayerSkillId.FocusedBarrage, PlayerSkillId.PrecisionShot, PlayerSkillId.CryoBurst, PlayerSkillId.OrbitalStrike })
+            Assert.That(research.TryUnlock(id), Is.True, id.ToString());
+        Assert.That(_panel.TryOpen(), Is.True);
+        var tree = Field<PlayerSkillTreePanel>("_skillTree");
+        tree.Open();
+        var details = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_details", Private).GetValue(tree);
+        void CheckDetails()
+        {
+            foreach (var text in details.GetComponentsInChildren<TMP_Text>())
+            {
+                text.ForceMeshUpdate();
+                Assert.That(text.isTextTruncated, Is.False, text.name + " " + text.text);
+            }
+        }
+        foreach (PlayerSkillId id in System.Enum.GetValues(typeof(PlayerSkillId)))
+        {
+            if (id == PlayerSkillId.None) continue;
+            tree.Select(id);
+            var timing = details.Find("Timing").GetComponent<TMP_Text>();
+            Assert.That(timing.text, Is.Not.Empty, id.ToString());
+            if (id == PlayerSkillId.Bomb) Assert.That(timing.text, Does.Contain("30초마다 1개"));
+            if (id == PlayerSkillId.CryoBurst) Assert.That(timing.text, Does.Contain("35초").And.Contain("5초"));
+            CheckDetails();
+        }
+        ((Button)typeof(PlayerSkillTreePanel).GetField("_passiveTab", Private).GetValue(tree)).onClick.Invoke();
+        var map = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_map", Private).GetValue(tree);
+        foreach (var button in map.GetComponentsInChildren<Button>())
+        {
+            button.onClick.Invoke();
+            CheckDetails();
+        }
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator LevelRewardAndMergedPassivesAffectTheActualPlayer()
     {
         Assert.That(_panel.TryOpen(), Is.True);
         var debug = Field<PlayerProgressionDebugPanel>("_debugPanel");
@@ -524,120 +604,74 @@ public sealed class PlayerStatusPanelTests
         var tree = Field<PlayerSkillTreePanel>("_skillTree");
         tree.Open();
         Assert.That(tree.IsOpen, Is.True);
-        var map = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_map", Private).GetValue(tree);
-        void AssertTreeIcon(Transform node, string spriteName)
-        {
-            var icon = System.Array.Find(node.GetComponentsInChildren<Image>(),
-                image => image.sprite?.name == spriteName);
-            Assert.That(icon, Is.Not.Null, node.name);
-            Assert.That(icon.sprite.texture.name, Is.EqualTo("PlayerSkillTreeIcons"));
-            Assert.That(icon.preserveAspect, Is.True);
-            Assert.That(icon.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
-        }
-        Assert.That(map.Find("Movement 1 Node").TryGetComponent<Button>(out var movementNode), Is.True);
-        movementNode.onClick.Invoke();
-        var upgrade = (Button)typeof(PlayerSkillTreePanel).GetField("_upgrade", Private).GetValue(tree);
-        Assert.That(upgrade.interactable, Is.True);
-        upgrade.onClick.Invoke();
+        T Tree<T>(string field) => (T)typeof(PlayerSkillTreePanel).GetField(field, Private).GetValue(tree);
+        var map = Tree<RectTransform>("_map");
+        var globals = Tree<RectTransform>("_globals");
+        var upgrade = Tree<Button>("_upgrade");
+        var research = _player.GetComponent<PlayerSkillResearch>();
+        var levelText = Tree<TMP_Text>("_detailLevel");
+        Assert.That(Tree<Image[]>("_candidateIcons")[1].sprite, Is.SameAs(MissionUiArt.EmptySkill));
+        Tree<Button>("_passiveTab").onClick.Invoke();
+        Assert.That(globals.gameObject.activeInHierarchy, Is.True);
+        Assert.That(tree.Assign(2), Is.False);
+        globals.Find("Movement Plus").GetComponent<Button>().onClick.Invoke();
         Assert.That(movement.MoveSpeed, Is.EqualTo(movement.BaseMoveSpeed * 1.02f).Within(.001f));
         Assert.That(stats.AvailablePoints, Is.Zero);
         Assert.That(experience.AddExperience((int)experience.RemainingToNextLevel), Is.True);
         Assert.That(stats.TryClaimAllRewards(), Is.True);
-        var attackNodes = new RectTransform[3];
-        Assert.That(map.Find("Attack 4 Node"), Is.Null);
-        Assert.That(map.Find("DefaultGunTrait 2 Node"), Is.Null);
-        for (int i = 0; i < attackNodes.Length; i++)
+        foreach (PlayerPassiveSkill passive in System.Enum.GetValues(typeof(PlayerPassiveSkill)))
         {
-            attackNodes[i] = (RectTransform)map.Find($"Attack {i + 1} Node");
-            if (i > 0) Assert.That(attackNodes[i].anchoredPosition.y, Is.LessThan(attackNodes[i - 1].anchoredPosition.y));
+            var node = (passive <= PlayerPassiveSkill.CriticalChance ? globals : map).Find(passive + " Node");
+            Assert.That(node.gameObject.activeInHierarchy, Is.True);
+            var icon = node.Find("Icon").GetComponent<Image>();
+            Assert.That(icon.sprite, Is.Not.Null, passive.ToString());
+            Assert.That(icon.sprite.texture.filterMode, Is.EqualTo(FilterMode.Point));
+            Assert.That(icon.preserveAspect, Is.True);
         }
-        var attack1 = attackNodes[0];
-        var attack2 = attackNodes[1];
-        foreach (var button in map.GetComponentsInChildren<Button>())
-            Assert.That(((RectTransform)button.transform).sizeDelta, Is.EqualTo(attack1.sizeDelta));
-        Assert.That(attack1.sizeDelta.x, Is.EqualTo(attack1.sizeDelta.y));
-        using (var mesh = new VertexHelper())
+        foreach (var (skill, passive) in new[]
         {
-            var draw = typeof(CombatHudSymbol).GetMethod("OnPopulateMesh", Private);
-            for (int i = 0; i < attackNodes.Length; i++)
-            {
-                var rank = (RectTransform)attackNodes[i].Find("Passive Rank");
-                var marks = rank.GetComponentInChildren<CombatHudSymbol>();
-                Assert.That(rank.anchorMin, Is.EqualTo(Vector2.right));
-                Assert.That(marks.Symbol, Is.EqualTo(CombatHudSymbol.Shape.UpgradeRank));
-                Assert.That(marks.Rank, Is.EqualTo(i + 1));
-                draw.Invoke(marks, new object[] { mesh });
-                Assert.That(mesh.currentVertCount, Is.EqualTo(8 * (i + 1)));
-                AssertTreeIcon(attackNodes[i], "AttackPower");
-            }
+            ("Hologram", "ProjectionTime"), ("AttackDrone", "LaserAmplifier"), ("OrbitalStrike", "BlastRadius")
+        })
+        {
+            var icon = map.Find(skill + " Node/Icon").GetComponent<Image>();
+            map.Find(passive + " Node").GetComponent<Button>().onClick.Invoke();
+            Assert.That(Tree<Image>("_detailIcon").sprite, Is.SameAs(icon.sprite));
+            Assert.That(levelText.text, Does.Contain("0 / 5"));
         }
-        var barrage = (RectTransform)map.Find("FocusedBarrage Node");
-        var precision = (RectTransform)map.Find("PrecisionShot Node");
-        var cryo = (RectTransform)map.Find("CryoBurst Node");
-        Assert.That(barrage.anchoredPosition.y, Is.LessThan(attackNodes[2].anchoredPosition.y));
-        Assert.That(precision.anchoredPosition.y, Is.EqualTo(barrage.anchoredPosition.y));
-        Assert.That(cryo.anchoredPosition.y, Is.EqualTo(barrage.anchoredPosition.y));
-        Assert.That(attack2.Find("Lock Mark").GetComponent<CombatHudSymbol>().enabled, Is.True);
-        Assert.That(attack2.GetComponent<Button>().navigation.mode, Is.Not.EqualTo(Navigation.Mode.None));
-        var trait = map.Find("DefaultGunTrait 1 Node");
-        AssertTreeIcon(trait, "DefaultGun");
-        AssertTreeIcon(map.Find("SniperTrait 1 Node"), "Sniper");
-        AssertTreeIcon(map.Find("CryoTrait 1 Node"), "CryoBlaster");
-        AssertTreeIcon(map.Find("SpannerRepair 1 Node"), "Spanner");
-        var dualWieldTitle = System.Array.Find(map.GetComponentsInChildren<TMP_Text>(),
-            label => label.text == PlayerSkillDescriptions.Name(PlayerSkillId.DualWield));
-        Assert.That(dualWieldTitle, Is.Not.Null);
-        AssertTreeIcon(dualWieldTitle.transform.parent, "DefaultGun");
-        AssertTreeIcon(barrage, "DefaultGun");
-        AssertTreeIcon(precision, "Sniper");
-        AssertTreeIcon(cryo, "CryoBlaster");
-        Assert.That(trait.Find("Passive Rank").GetComponentInChildren<CombatHudSymbol>().Rank, Is.EqualTo(1));
-        var candidateIcons = (Image[])typeof(PlayerSkillTreePanel).GetField("_candidateIcons", Private).GetValue(tree);
-        Assert.That(candidateIcons[1].sprite, Is.SameAs(MissionUiArt.EmptySkill));
-        attack1.GetComponent<Button>().onClick.Invoke();
-        Assert.That(System.Array.Exists(attack1.GetComponentsInChildren<TMP_Text>(), label => label.text == "공격력" &&
-            label.color == MissionUiArt.Ink), Is.True);
+        globals.Find("Attack Node").GetComponent<Button>().onClick.Invoke();
         upgrade.onClick.Invoke();
         Assert.That(_player.GetComponent<PlayerAttack>().TryGetCurrentWeaponStats(out var weapon), Is.True);
         Assert.That(weapon.Damage, Is.EqualTo(13 * 1.05f).Within(.001f));
         Assert.That(stats.ScaleWeaponDamage(20), Is.EqualTo(21).Within(.001f));
-        var research = _player.GetComponent<PlayerSkillResearch>();
-        var selection = (TMP_Text)typeof(PlayerSkillTreePanel).GetField("_selectionText", Private).GetValue(tree);
-        PlayerSkillResearchTestHub.GrantTokens(research, 7);
+        PlayerSkillResearchTestHub.GrantTokens(research, 15);
         yield return null;
         for (int level = 2; level <= 5; level++)
         {
             Assert.That(upgrade.interactable, Is.True);
             upgrade.onClick.Invoke();
-            Assert.That(selection.text, Does.Contain($"공격력 1단계  ·  {level} / 5레벨"));
+            Assert.That(levelText.text, Does.Contain($"{level} / 15"));
             Assert.That(stats.ScaleWeaponDamage(20), Is.EqualTo(20 + level).Within(.001f));
         }
         Assert.That(upgrade.interactable, Is.False);
+        Assert.That(Tree<TMP_Text>("_requirement").text, Does.Contain("양손 무기"));
         upgrade.onClick.Invoke();
         Assert.That(research.PassiveRank(PlayerPassiveSkill.Attack), Is.EqualTo(5));
-        Assert.That(research.Tokens, Is.EqualTo(3));
-
-        attack2.GetComponent<Button>().onClick.Invoke();
-        Assert.That(upgrade.interactable, Is.False);
-        Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.False);
-        Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
-        yield return null;
-        Assert.That(upgrade.interactable, Is.True);
-        Assert.That(attack2.Find("Lock Mark").GetComponent<CombatHudSymbol>().enabled, Is.False);
-        upgrade.onClick.Invoke();
-        Assert.That(selection.text, Does.Contain("공격력 2단계  ·  1 / 5레벨"));
-        Assert.That(stats.ScaleWeaponDamage(20), Is.EqualTo(26).Within(.001f));
-        Assert.That(research.Tokens, Is.EqualTo(1));
-        attackNodes[2].GetComponent<Button>().onClick.Invoke();
-        Assert.That(upgrade.interactable, Is.True, "이전 노드를 1레벨 올리면 다음 단계에 투자할 수 있습니다.");
-        upgrade.onClick.Invoke();
-        Assert.That(selection.text, Does.Contain("공격력 3단계  ·  1 / 5레벨"));
-        Assert.That(stats.ScaleWeaponDamage(20), Is.EqualTo(27).Within(.001f));
-        Assert.That(research.Tokens, Is.Zero);
-        var unlock = (Button)typeof(PlayerSkillTreePanel).GetField("_unlock", Private).GetValue(tree);
-        Assert.That(unlock.gameObject.activeSelf, Is.False);
+        Assert.That(research.Tokens, Is.EqualTo(11));
         tree.Select(PlayerSkillId.DualWield);
-        Assert.That(unlock.gameObject.activeSelf, Is.True);
+        Assert.That(Tree<Button>("_unlock").gameObject.activeInHierarchy, Is.True);
+        tree.Unlock();
+        Tree<Button>("_passiveTab").onClick.Invoke();
+        for (int level = 6; level <= 15; level++)
+        {
+            Assert.That(upgrade.interactable, Is.True);
+            upgrade.onClick.Invoke();
+            Assert.That(levelText.text, Does.Contain($"{level} / 15"));
+        }
+        Assert.That(research.Tokens, Is.Zero);
+        Assert.That(stats.ScaleWeaponDamage(20), Is.EqualTo(35).Within(.001f));
+        Assert.That(upgrade.interactable, Is.False);
+        Assert.That(Tree<Button>("_unlock").gameObject.activeSelf, Is.False);
+        Assert.That(globals.Find("Attack Plus").GetComponent<Button>().interactable, Is.False);
     }
 
     [UnityTest]
@@ -833,30 +867,5 @@ public sealed class PlayerStatusPanelTests
         float deadline = Time.realtimeSinceStartup + 2;
         while (owned != null && Time.realtimeSinceStartup < deadline) yield return null;
         Assert.That(owned == null, Is.True);
-    }
-    [UnityTest]
-    public IEnumerator DebugLevel100GrantsOnlyMissingExperienceAndLeavesRewardsUnclaimed()
-    {
-        var experience = _player.GetComponent<PlayerExperience>();
-        var stats = _player.GetComponent<PlayerBaseStats>();
-        Assert.That(experience.AddExperience(147), Is.True);
-        Assert.That(_panel.TryOpen(), Is.True);
-        var debug = Field<PlayerProgressionDebugPanel>("_debugPanel");
-        var button = debug.transform.Find("Debug Level 100").GetComponent<Button>();
-        Assert.That(button.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("100레벨"));
-        int granted = 0;
-        experience.ExperienceGranted += amount => granted += amount;
-        button.onClick.Invoke();
-        Assert.That(granted, Is.EqualTo(9900 - 147));
-        Assert.That(experience.Level, Is.EqualTo(100));
-        Assert.That(stats.AvailablePoints, Is.Zero);
-        Assert.That(stats.CanClaimReward(100), Is.True);
-        Assert.That(stats.TryClaimAllRewards(), Is.True);
-        Assert.That(stats.AvailablePoints, Is.EqualTo(99));
-        _panel.Close();
-        Assert.That(_panel.TryOpen(), Is.True);
-        yield return null;
-        Assert.That(debug.transform.Find("Debug Level 100").GetComponent<Button>(), Is.SameAs(button));
-        Assert.That(button.interactable, Is.False);
     }
 }

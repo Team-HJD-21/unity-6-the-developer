@@ -30,6 +30,7 @@ public sealed partial class PlayerBarrierSkill : PlayerPlacementSkillBase
     public override bool IsReady => HasPrefab && Charges > 0;
     public int Charges => _charges != null ? _charges.Current : 0;
     public float RechargeSeconds => Mathf.Max(.1f, _rechargeSeconds);
+    internal int MaxCharges => Mathf.Max(1, _maxCharges);
     public float RechargeRemaining => _charges != null ? _charges.Remaining : 0;
     public bool IsPending => IsPlacing;
     public bool HasFirstEmitter => _hasFirst;

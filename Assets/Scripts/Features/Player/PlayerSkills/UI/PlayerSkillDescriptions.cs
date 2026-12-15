@@ -31,6 +31,9 @@ public static class PlayerSkillDescriptions
         PlayerSkillId.PrecisionShot => "정밀 저격",
         PlayerSkillId.FocusedBarrage => "조준 연사",
         PlayerSkillId.CryoBurst => "냉기 폭발",
+        PlayerSkillId.Hologram => "홀로그램",
+        PlayerSkillId.AttackDrone => "공격 드론",
+        PlayerSkillId.OrbitalStrike => "위성 폭격",
         _ => "미선택"
     };
 
@@ -42,12 +45,35 @@ public static class PlayerSkillDescriptions
         PlayerSkillId.EnergyBarrier => "두 본체 사이에 장벽을 설치합니다.\n적 이동 차단 · 아군 탄환 통과",
         PlayerSkillId.LureBeacon => "주변 적을 끌어들이는\n유도 비콘을 설치합니다.",
         PlayerSkillId.Portal => "한 쌍의 포털을 설치합니다.\nR 이동 · F 회수",
-        PlayerSkillId.DualWield => $"{(owner != null ? owner.UpgradeDurationValue(skill) : 8):0.#}초 동안 총을 두 개 듭니다.\n탄약 소비 유지 · 대기 20초",
+        PlayerSkillId.DualWield => $"{(owner != null ? owner.UpgradeDurationValue(skill) : 8):0.#}초 동안 총을 두 개 듭니다.\n탄약 소비는 그대로입니다.",
         PlayerSkillId.PrecisionShot => "조준점 주변의 적 공격\n마지막 발 피해 강화",
         PlayerSkillId.FocusedBarrage => "발동 순간의 조준 방향으로\n탄환을 연속 발사합니다.",
-        PlayerSkillId.CryoBurst => "냉기 충전 · 최대 5초\n범위 피해 · 이동 속도 저하",
+        PlayerSkillId.Hologram => "분신이 제자리에 서서\n커서를 향해 함께 공격합니다.",
+        PlayerSkillId.AttackDrone => "직접 맞힌 적에게\n레이저로 추가 공격",
+        PlayerSkillId.OrbitalStrike => "최종 궁극기 · 지정 범위에\n연속 폭격 후 대폭발",
+        PlayerSkillId.CryoBurst => "누르고 있으면 냉기가 퍼집니다.\n놓으면 범위 피해와 감속을 줍니다.",
         _ => ""
     };
+
+    /// <summary>스킬마다 다른 설치 간격과 충전 규칙을 실제 시전자 설정에서 읽습니다.</summary>
+    internal static string Timing(PlayerSkillId skill, PlayerSkillController owner)
+    {
+        var active = owner.FindSkill(skill);
+        if (active == null) return "";
+        string cooldown = $"재사용 대기   {active.CooldownDuration:0.##}초";
+        return active switch
+        {
+            PlayerBomb bomb => $"설치 간격   {bomb.CooldownDuration:0.##}초   ·   최대 {bomb.MaxBombCount}개\n재충전   {bomb.RechargeSeconds:0.##}초마다 1개",
+            PlayerBarrierSkill wall => $"보유 한도   {wall.MaxCharges}개\n재충전   {wall.RechargeSeconds:0.##}초마다 1개",
+            PlayerTurretSkill turret => $"설치 간격   {turret.SkillCooldown:0.##}초   ·   최대 {turret.MaxTurretCount}대\n파괴 후 복구   {turret.MaximumRepairSeconds:0.##}초",
+            PlayerPortalSkill portal => $"이동 대기   {portal.TravelCooldown:0.##}초\n보호막 생성 대기   {portal.ShieldCooldown:0.##}초",
+            PlayerPrecisionShotSkill => $"{cooldown}\n조준   {PlayerPrecisionShotSkill.AimDuration:0.#}초   ·   최대 {PlayerPrecisionShotSkill.ShotLimit}발",
+            PlayerFocusedBarrageSkill => $"{cooldown}\n연사   {PlayerFocusedBarrageSkill.ShotInterval:0.##}초 간격   ·   {PlayerFocusedBarrageSkill.ShotCount}발",
+            PlayerCryoBurstSkill frost => $"{cooldown}\n최대 충전   {PlayerCryoBurstSkill.MaximumChargeSeconds:0.#}초   ·   감속 {frost.SlowDuration:0.#}초",
+            PlayerSupportSkill support => $"{cooldown}\n지속시간   {support.Duration:0.##}초",
+            _ => cooldown
+        };
+    }
 
     public static string UpgradeStats(PlayerSkillId skill, PlayerSkillController owner)
     {
@@ -58,9 +84,9 @@ public static class PlayerSkillDescriptions
         float ratio = maximum ? 1 : PlayerSkillResearch.MultiplierAtLevel(level + 1) / research.Multiplier(skill);
         string Row(string label, float value, string suffix = "") => maximum
             ? $"{label}  {value:0.#}{suffix}"
-            : $"{label}  {value:0.#}{suffix}  >  {value * ratio:0.#}{suffix}";
+            : $"{label}  {value:0.#}{suffix}   →   <color=#6FE8B5>{value * ratio:0.#}{suffix}</color>";
         string text = Row(owner.UpgradeStatName(skill), owner.UpgradeStatValue(skill),
-            skill is PlayerSkillId.DualWield or PlayerSkillId.PrecisionShot ? "%" : "");
+            skill is PlayerSkillId.DualWield or PlayerSkillId.PrecisionShot or PlayerSkillId.Hologram ? "%" : "");
         if (maximum) text += "  ·  최고 레벨";
         float health = owner.UpgradeHealthValue(skill), duration = owner.UpgradeDurationValue(skill);
         if (health > 0) text += "\n" + Row("체력", health);
@@ -80,6 +106,9 @@ public static class PlayerSkillDescriptions
             PlayerSkillId.DualWield => $"{owner.UpgradeDurationValue(skill):0.#}초 동안 같은 총을 양손에 장착\n기본총 · 냉각총 · 스나이퍼에 적용\n두 총 모두 마우스 커서를 조준\n탄약 소비와 공격 간격 유지 · 재사용 20초\n스패너는 적용하지 않음",
             PlayerSkillId.PrecisionShot => $"Q/E로 스나이퍼를 들어 조준\n4초 동안 전용탄 3발로 조준점 주변의 적 공격\n마지막 발 피해 +{owner.UpgradeStatValue(skill):0.#}%\n대시로 취소 · 재사용 25초",
             PlayerSkillId.FocusedBarrage => $"발동 순간의 조준 방향으로 {PlayerFocusedBarrageSkill.ShotCount}발 연사\n탄환 피해량 {owner.UpgradeStatValue(skill):0.#} · 사거리 {PlayerFocusedBarrageSkill.Range:0.#}\n전용탄 사용 · 대시로 취소 · 재사용 {PlayerFocusedBarrageSkill.RechargeSeconds:0}초",
+            PlayerSkillId.Hologram => $"커서 위치에 고정 · 이동과 설치 제외\n공격 피해 {owner.UpgradeStatValue(skill):0.#}% · 드론 연동\n지속 {owner.GetComponent<PlayerHologramSkill>().Duration}초 · 재사용 24초",
+            PlayerSkillId.AttackDrone => $"본체와 분신이 각각 맞힌 적만 추적\n추가 피해 {owner.UpgradeStatValue(skill):0.#} · 분신은 복제 배율 적용\n지속 15초 · 재사용 25초",
+            PlayerSkillId.OrbitalStrike => $"커서 중심 반경 {owner.GetComponent<PlayerOrbitalStrikeSkill>().Radius:0.#}에 폭격 4회\n최종 폭발 피해 {owner.UpgradeStatValue(skill):0.#} · 재사용 90초",
             PlayerSkillId.CryoBurst => $"Q/E 유지로 충전 · 최대 5초\n키 해제 시 범위 피해 · 이동 속도 저하\n최대 피해 {owner.UpgradeStatValue(skill):0.#} · 재사용 {PlayerCryoBurstSkill.RechargeSeconds:0}초",
             PlayerSkillId.Portal => $"한 쌍의 포털 A/B 설치\n가까이서 R: 반대편 포털로 이동\nF: 가까운 설치물 회수 · 재설치 가능\n이동 후 보호막: {owner.PortalShieldCapacity:0.#} HP · {owner.UpgradeDurationValue(skill):0.#}초\n보호막 생성 대기 {owner.PortalShieldCooldown:0.#}초 · 중첩 없음",
             _ => ""

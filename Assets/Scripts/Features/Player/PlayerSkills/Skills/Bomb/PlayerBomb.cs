@@ -28,6 +28,7 @@ public sealed partial class PlayerBomb : PlayerPlacementSkillBase
     internal override void ResetPracticeCooldown() { Charges.Refill(); _remainingCooldown = 0f; }
     public int CurrentBombCount => AvailableCount;
     public int MaxBombCount => Mathf.Max(1, maxBombCount);
+    internal float RechargeSeconds => Charges.CaptureState().RechargeSeconds;
     public float EffectDamage => bombPrefab != null && bombPrefab.GetComponent<PlayerBombExplosion>() is PlayerBombExplosion explosion ? explosion.Damage * UpgradeMultiplier : 0;
     public override float RemainingCooldown => _remainingCooldown;
     public override float CooldownDuration => Mathf.Max(.1f, bombCooldown);
