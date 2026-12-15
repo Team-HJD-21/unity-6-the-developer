@@ -5,7 +5,7 @@ using UnityEngine;
 public enum PlayerPassiveSkill
 {
     Attack, Movement, CriticalChance, SpannerRepair, ChainDetonation, CryoShatter, EmergencyRepair,
-    DefaultGunTrait, SniperTrait, CryoTrait
+    DefaultGunTrait, SniperTrait, CryoTrait, ProjectionTime, LaserAmplifier, BlastRadius
 }
 
 /// <summary>현재 PlayerExperience 수명의 임시 해금 재화와 하단 후보 네 칸을 소유합니다.</summary>
@@ -22,11 +22,13 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     private int _legacyUnlocks;
     private bool _levelRewardsPending;
     private readonly PlayerSkillId[] _candidates = { PlayerSkillId.Bomb, PlayerSkillId.None, PlayerSkillId.None, PlayerSkillId.None };
-    private const int SkillCount = (int)PlayerSkillId.CryoBurst + 1;
+    private const int SkillCount = (int)PlayerSkillId.OrbitalStrike + 1;
     private readonly int[] _upgrades = new int[SkillCount];
     private const int OriginalPassiveCount = (int)PlayerPassiveSkill.SpannerRepair + 1;
     private const int CombatPassiveCount = (int)PlayerPassiveSkill.EmergencyRepair + 1;
-    private const int PassiveCount = (int)PlayerPassiveSkill.CryoTrait + 1;
+    private const int LegacyPassiveCount = (int)PlayerPassiveSkill.CryoTrait + 1;
+    private const int PassiveCount = (int)PlayerPassiveSkill.BlastRadius + 1;
+    internal const int SupportSaveVersion = 15;
     private const int RepeatedPassiveTierCount = 3;
     internal const int MaximumPassiveNodeLevel = 5;
     internal const int PassiveNodeSaveVersion = 14;
@@ -115,12 +117,13 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
     public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
     public bool Contains(PlayerSkillId id) => id != PlayerSkillId.None && Array.IndexOf(_candidates, id) >= 0;
-    public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.CryoBurst;
+    public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.OrbitalStrike;
     public static PlayerSkillId Prerequisite(PlayerSkillId id) => id switch
     {
         PlayerSkillId.DualWield or PlayerSkillId.PlayerTurret => PlayerSkillId.Bomb,
         PlayerSkillId.PrecisionShot or PlayerSkillId.FocusedBarrage or PlayerSkillId.CryoBurst => PlayerSkillId.DualWield,
-        PlayerSkillId.EnergyBarrier => PlayerSkillId.PlayerTurret,
+        PlayerSkillId.Hologram or PlayerSkillId.OrbitalStrike => PlayerSkillId.DualWield,
+        PlayerSkillId.AttackDrone or PlayerSkillId.EnergyBarrier => PlayerSkillId.PlayerTurret,
         PlayerSkillId.LureBeacon => PlayerSkillId.EnergyBarrier,
         PlayerSkillId.Portal => PlayerSkillId.LureBeacon,
         _ => PlayerSkillId.None
@@ -135,6 +138,9 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
 
     internal static PlayerSkillId ActivePrerequisite(PlayerPassiveSkill passive, int tier) => (passive, tier) switch
     {
+        (PlayerPassiveSkill.ProjectionTime, _) => PlayerSkillId.Hologram,
+        (PlayerPassiveSkill.LaserAmplifier, _) => PlayerSkillId.AttackDrone,
+        (PlayerPassiveSkill.BlastRadius, _) => PlayerSkillId.OrbitalStrike,
         (PlayerPassiveSkill.Attack, > 1) => PlayerSkillId.DualWield,
         (PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait, _) => PlayerSkillId.DualWield,
         _ => PlayerSkillId.Bomb
@@ -206,7 +212,12 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         if (amount == 0) return;
         _tokens += amount; Changed?.Invoke();
     }
+    // 기존 무기 궁극기 중 하나를 익히면 마지막 합류 지점이 열립니다.
+    private static bool HasWeaponUltimate(int unlocked) =>
+        (unlocked & ((1 << (int)PlayerSkillId.FocusedBarrage) | (1 << (int)PlayerSkillId.PrecisionShot) |
+                     (1 << (int)PlayerSkillId.CryoBurst))) != 0;
     internal bool HasSkillPrerequisites(PlayerSkillId id) => IsUnlocked(Prerequisite(id)) &&
+        (id != PlayerSkillId.OrbitalStrike || HasWeaponUltimate(_unlocked)) &&
         (WeaponTraitPrerequisite(id) is not PlayerPassiveSkill trait || PassiveRank(trait) > 0);
 
     public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && Tokens > 0 &&
@@ -276,6 +287,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
                 (legacyUnlocks & ~legacyMask) != 0 || (legacyUnlocks & ~unlocked) != 0 ||
                 (unlocked & ~knownMask) != 0 || (unlocked & (1 << (int)PlayerSkillId.Bomb)) == 0 || candidates == null || candidates.Length != 4 || upgrades == null || upgrades.Length != SkillCount || upgrades[0] != 0)
                 throw new InvalidDataException("Invalid skill research state.");
+            if ((unlocked & (1 << (int)PlayerSkillId.OrbitalStrike)) != 0 && !HasWeaponUltimate(unlocked))
+                throw new InvalidDataException("Missing weapon ultimate.");
             int spent = 0;
             for (int i=2;i<SkillCount;i++)
                 if ((unlocked & (1<<i)) != 0)
@@ -350,8 +363,9 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             var passiveLevels = new int[PassiveNodeCount];
             int storedPassiveCount = version switch
             {
-                >= PassiveNodeSaveVersion => PassiveNodeCount,
-                >= 12 => PassiveCount,
+                >= SupportSaveVersion => PassiveNodeCount,
+                PassiveNodeSaveVersion => LegacyPassiveCount + (RepeatedPassiveTierCount - 1) * CombatPassiveCount,
+                >= 12 => LegacyPassiveCount,
                 11 => CombatPassiveCount,
                 10 => OriginalPassiveCount,
                 _ => 0
@@ -359,7 +373,10 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             for (int i = 0; i < storedPassiveCount; i++)
             {
                 int value = reader.ReadInt32();
-                if (version >= PassiveNodeSaveVersion) passiveLevels[i] = value;
+                // v14의 반복 노드는 새 패시브 세 칸만큼 뒤로 옮깁니다.
+                if (version == PassiveNodeSaveVersion && i >= LegacyPassiveCount)
+                    passiveLevels[i + PassiveCount - LegacyPassiveCount] = value;
+                else if (version >= PassiveNodeSaveVersion) passiveLevels[i] = value;
                 else ReadLegacyPassiveRank(passiveLevels, (PlayerPassiveSkill)i, value, version);
             }
             var snapshot = new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks, history, passiveLevels);

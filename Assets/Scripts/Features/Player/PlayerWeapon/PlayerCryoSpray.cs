@@ -22,7 +22,10 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
     private readonly List<RaycastHit2D> _walls = new(8);
     private readonly HashSet<EnemyHealth> _damaged = new();
     private ContactFilter2D _enemies, _obstacles, _blockers;
-    private GameObject _effect;
+    private GameObject _effect, _projectedEffect;
+    private ParticleSystem[] _projectedParticles;
+    private PlayerHologramSkill _echo;
+    private bool _secondary;
     private ParticleSystem[] _particles;
     private ParticleSystem.MinMaxCurve[] _particleLifetimes;
     private float _particleRangeMultiplier = 1f;
@@ -53,6 +56,8 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
 
     private void Awake()
     {
+        var visual = GetComponentInParent<PlayerWeaponVisual>();
+        _secondary = visual != null && visual.SecondaryCryoSpray == this;
         _enemies = new ContactFilter2D { useTriggers = true };
         _enemies.SetLayerMask(LayerMask.GetMask("EnemyHurtbox"));
         _obstacles = new ContactFilter2D { useTriggers = false };
@@ -69,6 +74,18 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
 
     /// <summary>영역 안의 각 EnemyHealth에 한 번씩 피해를 전달합니다. 빗나가도 유효한 분사입니다.</summary>
     public bool ApplyDamage(Vector2 origin, Vector2 direction, int damage)
+    {
+        if (!ApplySpray(origin, direction, damage, false)) return false;
+        var echo = GetComponentInParent<PlayerHologramSkill>();
+        if (echo != null && echo.Active)
+        {
+            Vector2 copy = echo.Muzzle(origin, _secondary);
+            ApplySpray(copy, echo.DirectionFrom(copy, direction), echo.Scale(damage), true);
+        }
+        return true;
+    }
+
+    private bool ApplySpray(Vector2 origin, Vector2 direction, int damage, bool replica)
     {
         if (!isActiveAndEnabled || !IsConfigured || !FieldSimulationTime.CanAdvance(this) ||
             !PlayerAimUtility.IsValidDirection(direction) || !Finite(origin) || damage < 0) return false;
@@ -91,6 +108,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
         // 앞의 적이 이번 틱에 죽어도 같은 틱의 뒤쪽 적에게 판정이 새지 않게 먼저 후보를 확정합니다.
         float slow = SlowMultiplier;
         float duration = SlowDurationFor(research);
+        var drone = GetComponentInParent<PlayerAttackDroneSkill>();
         foreach (var health in _damaged)
         {
             if (health == null || !health.TryTakeCryoDamage(damage)) continue;
@@ -98,6 +116,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
                 health.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver) &&
                 receiver.TryApplySlow(slow, duration, AttackSourceType.Player))
                 research?.MarkCryoShatter(health, duration);
+            if (damage > 0 && drone != null) drone.OnHit(health, replica);
         }
         return true;
     }
@@ -182,6 +201,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
         if (_particles != null && (IsEmitting || clear))
             foreach (var ps in _particles) if (ps != null)
                 ps.Stop(false, clear ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
+        if (_projectedEffect != null) _projectedEffect.SetActive(false);
         IsEmitting = false;
     }
 
@@ -195,10 +215,29 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
     private void AdvanceParticles(float elapsed)
     {
         float range = Range;
-        foreach (var ps in _particles)
+        if (_echo == null) _echo = GetComponentInParent<PlayerHologramSkill>();
+        bool projected = IsEmitting && _echo != null && _echo.Active;
+        Vector3 copy = projected ? _echo.Muzzle(_origin, _secondary) : default;
+        Vector2 axis = projected ? _echo.DirectionFrom(copy, _direction) : default;
+        if (projected && !IsOriginBlocked(copy)) PrepareProjection(copy, axis);
+        else if (_projectedEffect != null) _projectedEffect.SetActive(false);
+        for (int p = 0; p < _particles.Length; p++)
         {
+            var ps = _particles[p];
             ps.Simulate(elapsed, false, false, false);
             int count = ps.GetParticles(_particleBuffer);
+            if (_projectedEffect != null && _projectedEffect.activeSelf)
+            {
+                // 본체가 벽에 막혀도 분신 쪽 파티클은 분신의 총구에서 따로 검사합니다.
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 point = _projectedEffect.transform.TransformPoint(_particleBuffer[i].position);
+                    if (!ContainsInRange(point, copy, axis, range) || IsObstructed(copy, point))
+                        _particleBuffer[i].remainingLifetime = 0;
+                }
+                _projectedParticles[p].SetParticles(_particleBuffer, count);
+                count = ps.GetParticles(_particleBuffer);
+            }
             for (int i = 0; i < count; i++)
             {
                 Vector3 point = _effect.transform.TransformPoint(_particleBuffer[i].position);
@@ -207,6 +246,30 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
             }
             ps.SetParticles(_particleBuffer, count);
         }
+    }
+
+    private void PrepareProjection(Vector3 origin, Vector2 direction)
+    {
+        if (_projectedEffect == null)
+        {
+            _projectedEffect = Instantiate(_vfxPrefab);
+            SceneManager.MoveGameObjectToScene(_projectedEffect, gameObject.scene);
+            _projectedParticles = _projectedEffect.GetComponentsInChildren<ParticleSystem>(true);
+            foreach (var ps in _projectedParticles)
+            {
+                ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = ps.main;
+                main.playOnAwake = false;
+                main.simulationSpace = ParticleSystemSimulationSpace.Custom;
+                main.customSimulationSpace = _projectedEffect.transform;
+                var renderer = ps.GetComponent<ParticleSystemRenderer>();
+                renderer.sortingLayerName = "Entities";
+                renderer.sortingOrder = 3;
+            }
+        }
+        _projectedEffect.SetActive(true);
+        _projectedEffect.transform.SetPositionAndRotation(origin,
+            Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg));
     }
 
     private bool IsOriginBlocked(Vector2 origin)
@@ -252,6 +315,10 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
     private void OnDestroy()
     {
         Stop(true);
+        if (_projectedEffect != null)
+        {
+            if (Application.isPlaying) Destroy(_projectedEffect); else DestroyImmediate(_projectedEffect);
+        }
         if (_effect != null)
         {
             if (Application.isPlaying) Destroy(_effect); else DestroyImmediate(_effect);

@@ -594,7 +594,12 @@ public sealed class PlayerSkillTreeRuntimeTests
             Assert.That(groundIce.sortingLayerName, Is.EqualTo("Territory"));
             Assert.That(groundIce.sharedMaterial.shader.name, Does.Contain("Unlit").Or.EqualTo("Sprites/Default"));
             var halfIce = groundIce.sprite;
+            var gauge = _player.transform.Find("Cryo Charge Fill").GetComponent<SpriteRenderer>();
+            Assert.That(gauge.enabled, Is.True);
+            Assert.That(gauge.bounds.min.y, Is.GreaterThan(_player.GetComponent<SpriteRenderer>().bounds.max.y));
+            float halfWidth = gauge.transform.localScale.x;
             Sample();
+            Assert.That(gauge.enabled, Is.False);
             Assert.That(DisplayedWeapon(selection), Is.EqualTo(WeaponType.Spanner));
             Assert.That(near.CurrentHealth, Is.EqualTo(455));
             Assert.That(slow.Calls, Is.EqualTo(1));
@@ -608,21 +613,50 @@ public sealed class PlayerSkillTreeRuntimeTests
 
             Assert.That(_controller.TryEquip(0, PlayerSkillId.CryoBurst), Is.True);
             _clock.Now = 40;
+            PlayerSkillResearchTestHub.GrantTokens(_research, 1);
+            Assert.That(_research.TryUnlock(PlayerSkillId.Hologram), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(_research, 3, PlayerSkillId.Hologram), Is.True);
+            Assert.That(_controller.TryEquip(1, PlayerSkillId.Hologram), Is.True);
+            Aim(Vector2.right * 36);
+            Assert.That(_controller.TryUseSlot(1), Is.True);
             Sample(Key.Q);
             _clock.Now = 47;
             Sample(Key.Q);
             Assert.That(near.CurrentHealth, Is.EqualTo(455), "Full charge waits for key release.");
             typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
             Assert.That(groundIce.sprite, Is.Not.EqualTo(halfIce));
+            Assert.That(gauge.transform.localScale.x, Is.EqualTo(halfWidth * 2).Within(.001f));
+            var copyIce = (SpriteRenderer)typeof(PlayerCryoBurstSkill).GetField("_projectedIce", Private).GetValue(cryo);
+            Assert.That(copyIce.enabled, Is.True);
+            Assert.That(copyIce.sprite, Is.EqualTo(groundIce.sprite));
+            Assert.That(copyIce.transform.position.x - groundIce.transform.position.x, Is.EqualTo(36).Within(.01f));
             Sample();
             Assert.That(near.CurrentHealth, Is.EqualTo(365));
             Assert.That(slow.Multiplier, Is.EqualTo(.4f).Within(.001f));
             Assert.That((float)burstRadius.GetValue(cryo), Is.EqualTo(16f).Within(.001f));
             Assert.That(further.CurrentHealth, Is.EqualTo(410));
             Assert.That(outside.CurrentHealth, Is.EqualTo(500));
-            _clock.Now += .25;
+            _clock.Now += .16;
             typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
-            Assert.That(_player.transform.Find("Cryo Ice Crystal 5").GetComponent<SpriteRenderer>().enabled, Is.True);
+            var rising = _player.transform.Find("Cryo Ice Crystal 5");
+            var foot = rising.position;
+            float initialHeight = rising.localScale.y;
+            _clock.Now += .09;
+            typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
+            Assert.That(rising.position, Is.EqualTo(foot));
+            Assert.That(rising.localScale.y, Is.GreaterThan(initialHeight));
+            var spike = rising.GetComponent<SpriteRenderer>();
+            var copy = _player.transform.Find("Projected Cryo Ice Crystal 5").GetComponent<SpriteRenderer>();
+            Assert.That(spike.enabled && copy.enabled, Is.True);
+            Assert.That(spike.sprite.name, Is.EqualTo("CryoSpire"));
+            Assert.That(spike.sharedMaterial.shader.name, Is.EqualTo("Player/CryoSpire"));
+            Assert.That(copy.sprite, Is.EqualTo(spike.sprite));
+            Assert.That(copy.transform.localScale, Is.EqualTo(spike.transform.localScale));
+            Assert.That(copy.transform.position.x - spike.transform.position.x, Is.EqualTo(36).Within(.01f));
+            Assert.That(gauge.enabled, Is.False);
+            _clock.Now += 1;
+            typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
+            Assert.That(spike.enabled || copy.enabled || copyIce.enabled || groundIce.enabled, Is.False);
         }
         finally
         {
@@ -949,10 +983,135 @@ public sealed class PlayerSkillTreeRuntimeTests
             config.Mode,config.RandomSeed,config.ContentVersion,0,1,sections);
     }
 
+    // 구버전 시험용으로 새 스킬을 구매하지 않은 저장에서 v15에 추가된 칸만 제외합니다.
+    private static byte[] Version14Payload(CheckpointSection section)
+    {
+        var data = section.CopyPayload().ToList();
+        const int stateBytes = 3 * (sizeof(int) + 5 * sizeof(float));
+        data.RemoveRange(data.Count - stateBytes, stateBytes);
+        const int tailBytes = 6 * sizeof(int);
+        data.RemoveRange(data.Count - tailBytes - 17 * sizeof(int), 3 * sizeof(int));
+        int nameLength = BitConverter.ToInt32(data.ToArray(), 0);
+        int oldUpgradesEnd = sizeof(int) + nameLength + 2 * sizeof(int) + sizeof(bool) + (7 + 10) * sizeof(int);
+        data.RemoveRange(oldUpgradesEnd, 3 * sizeof(int));
+        return data.ToArray();
+    }
+
+    [UnityTest]
+    public IEnumerator ProjectionAndDronePairInEitherOrderAndOnlyReactToTheirOwnHits()
+    {
+        PlayerSkillResearchTestHub.GrantTokens(_research, 4);
+        foreach (var id in new[] { PlayerSkillId.DualWield, PlayerSkillId.Hologram, PlayerSkillId.PlayerTurret, PlayerSkillId.AttackDrone })
+            Assert.That(_research.TryUnlock(id), Is.True);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.Hologram), Is.True);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 2, PlayerSkillId.AttackDrone), Is.True);
+        _controller.Loadout.Restore(PlayerSkillId.Hologram, PlayerSkillId.AttackDrone);
+        var drone = _player.GetComponent<PlayerAttackDroneSkill>();
+        bool Paired() => (bool)typeof(PlayerAttackDroneSkill).GetProperty("HasCopy", Private).GetValue(drone);
+        Assert.That(_controller.TryUseSlot(1), Is.True);
+        Assert.That(Paired(), Is.False);
+        Aim(Vector2.right * 12);
+        Assert.That(_controller.TryUseSlot(0), Is.True);
+        Assert.That(Paired(), Is.True);
+        Aim(Vector2.right * 6);
+        var target = PrecisionTarget(Vector2.up * 6);
+        var damage = typeof(PlayerBullet).GetMethod("TryDamageEnemy", Private);
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        var selection = _player.GetComponent<PlayerWeaponSelection>();
+        Assert.That(selection.TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        int rounds = ammo.CurrentRounds;
+        Assert.That(_player.GetComponent<PlayerAttack>().TryFire(), Is.True);
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(rounds - 1));
+        var shots = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+            .Where(b => b.gameObject.scene == _scene).OrderBy(b => Vector3.Distance(b.transform.position, _player.transform.position)).ToArray();
+        Assert.That(shots.Length, Is.EqualTo(2));
+        Vector2 Direction(PlayerBullet shot) => (Vector2)typeof(PlayerBullet).GetField("_flightDirection", Private).GetValue(shot);
+        Assert.That(Direction(shots[0]).x, Is.Positive);
+        Assert.That(Direction(shots[1]).x, Is.Negative);
+        Vector2 toCursor = (Vector2)(_player.transform.position - shots[1].transform.position) + Vector2.right * 6;
+        Assert.That(Vector2.Dot(toCursor.normalized, Direction(shots[1])), Is.GreaterThan(.999f));
+        var body = Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)
+            .Single(r => r.gameObject.scene == _scene && r.name == "Player drone");
+        Assert.That(body.sprite.name, Is.EqualTo("PlayerAttackDrone"));
+        int BaseDamage(PlayerBullet shot) => Mathf.RoundToInt((float)typeof(PlayerBullet).GetField("_damage", Private).GetValue(shot));
+        int Hit(PlayerBullet shot)
+        {
+            int before = target.CurrentHealth;
+            damage.Invoke(shot, new object[] { target });
+            return before - target.CurrentHealth;
+        }
+        Assert.That(Hit(shots[0]), Is.EqualTo(BaseDamage(shots[0]) + 8));
+        Assert.That(Hit(shots[1]), Is.EqualTo(BaseDamage(shots[1]) + 4));
+
+        // 다른 플레이어가 같은 적에게 발사한 탄환에는 기존 시전자의 드론이 반응하지 않습니다.
+        var other = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab"),
+            _player.transform.position + Vector3.left * 10, Quaternion.identity);
+        SceneManager.MoveGameObjectToScene(other, _scene);
+        FieldSimulationActor.Attach(other, _clock);
+        var otherInput = other.GetComponent<PlayerInputHandler>();
+        otherInput.enabled = false;
+        typeof(PlayerInputHandler).GetProperty("AimDirection").SetValue(otherInput, Vector2.right);
+        typeof(PlayerInputHandler).GetProperty("HasAimTarget").SetValue(otherInput, true);
+        typeof(PlayerInputHandler).GetProperty("MouseWorldPosition").SetValue(otherInput, (Vector2)target.transform.position);
+        Assert.That(other.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        other.GetComponent<PlayerWeaponVisual>().Refresh();
+        Assert.That(other.GetComponent<PlayerAttack>().TryFire(), Is.True);
+        var foreign = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+            .Single(b => b.gameObject.scene == _scene && !shots.Contains(b));
+        Assert.That(Hit(foreign), Is.EqualTo(BaseDamage(foreign)));
+        _clock.Now = 11;
+        Assert.That(Paired(), Is.False);
+        _clock.Now = 26;
+        Aim(new Vector2(-4, 4));
+        Assert.That(_controller.TryUseSlot(0), Is.True);
+        Assert.That(_controller.TryUseSlot(1), Is.True);
+        Assert.That(Paired(), Is.True);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator OrbitalStrikeRequiresOneUltimateAndRestoresWithoutReplayingImpacts()
+    {
+        var (writer, context, codec) = LoadoutCheckpoint();
+        PlayerSkillResearchTestHub.GrantTokens(_research, 22);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Assert.That(_research.TryUnlock(PlayerSkillId.OrbitalStrike), Is.False);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.ProjectionTime), Is.False);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.LaserAmplifier), Is.False);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.BlastRadius), Is.False);
+        UnlockWeaponSkill(PlayerSkillId.FocusedBarrage, PlayerPassiveSkill.DefaultGunTrait);
+        foreach (var id in new[] { PlayerSkillId.OrbitalStrike, PlayerSkillId.Hologram, PlayerSkillId.PlayerTurret, PlayerSkillId.AttackDrone })
+            Assert.That(_research.TryUnlock(id), Is.True);
+        foreach (var passive in new[] { PlayerPassiveSkill.ProjectionTime, PlayerPassiveSkill.LaserAmplifier, PlayerPassiveSkill.BlastRadius })
+        {
+            for (int level = 1; level <= 5; level++) Assert.That(_research.TryUpgradePassive(passive), Is.True);
+            Assert.That(_research.CanUpgradePassive(passive), Is.False);
+        }
+        Assert.That(_player.GetComponent<PlayerOrbitalStrikeSkill>().Radius, Is.EqualTo(15));
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.OrbitalStrike), Is.True);
+        _controller.Loadout.Restore(PlayerSkillId.OrbitalStrike, PlayerSkillId.None);
+        var target = PrecisionTarget(new Vector2(8, 3));
+        var outside = PrecisionTarget(new Vector2(25, 3));
+        Assert.That(_controller.TryUseSlot(0), Is.True);
+        _clock.Now = 1.6;
+        yield return null;
+        Assert.That(target.CurrentHealth, Is.EqualTo(280));
+        var saved = writer.Capture(context, codec);
+        using var step = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, saved),
+            CheckpointRestorePolicy.Default), saved, codec);
+        step.Apply();
+        _clock.Now = 2.5;
+        yield return null;
+        Assert.That(target.CurrentHealth, Is.EqualTo(60));
+        Assert.That(outside.CurrentHealth, Is.EqualTo(500));
+    }
+
     [UnityTest]
     public IEnumerator EveryPassiveNodeCanReachFiveButCannotConsumeATokenForLevelSix()
     {
-        var passives = (PlayerPassiveSkill[])Enum.GetValues(typeof(PlayerPassiveSkill));
+        var passives = ((PlayerPassiveSkill[])Enum.GetValues(typeof(PlayerPassiveSkill)))
+            .Where(id => id <= PlayerPassiveSkill.CryoTrait).ToArray();
         PlayerSkillResearchTestHub.GrantTokens(_research, passives.Length * 5 + 2);
         Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         var ammo = _player.GetComponent<PlayerWeaponAmmo>();
@@ -977,8 +1136,14 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.True);
         var saved = writer.Capture(context, codec);
         var nodeLevel = typeof(PlayerSkillResearch).GetMethod("PassiveNodeLevel", Private);
+        var v14 = new CheckpointSection(saved.Key, 14, saved.Kind, Version14Payload(saved));
+        using var upgrade = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, v14), CheckpointRestorePolicy.Default), v14, codec);
+        upgrade.Apply();
+        Assert.That(nodeLevel.Invoke(_research, new object[] { PlayerPassiveSkill.Attack, 2 }), Is.EqualTo(1));
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.ProjectionTime), Is.Zero);
+        upgrade.Rollback();
         // v13에는 같은 총 투자량만 저장되었습니다. 이 fixture는 1단계 배열이 합산 랭크와 같습니다.
-        var previousPayload = before.CopyPayload();
+        var previousPayload = Version14Payload(before);
         int trailerBytes = 5 * sizeof(float) + sizeof(int);
         var previous = new CheckpointSection(before.Key, 13, before.Kind,
             previousPayload[..^(trailerBytes + 14 * sizeof(int))].Concat(previousPayload[^trailerBytes..]).ToArray());
@@ -1059,7 +1224,7 @@ public sealed class PlayerSkillTreeRuntimeTests
 
         // v10에는 네 패시브 랭크와 세 재사용 대기 시간까지만 있습니다.
         var current = writer.Capture(context, codec);
-        var payload = current.CopyPayload();
+        var payload = Version14Payload(current);
         int cooldownBytes = 3 * sizeof(float);
         int extraRankBytes = 20 * sizeof(int);
         int shieldBytes = sizeof(int) + 2 * sizeof(float);
@@ -1081,7 +1246,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(health.curHp, Is.EqualTo(initialHealth));
         Assert.That(health.ShieldHealth, Is.EqualTo(14));
         var saved = writer.Capture(context, codec);
-        Assert.That(saved.Version, Is.EqualTo(14));
+        Assert.That(saved.Version, Is.EqualTo(15));
 
         using var older = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, legacy), CheckpointRestorePolicy.Default), legacy, codec);
         older.Apply();
@@ -1094,7 +1259,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(health.ShieldHealth, Is.Zero);
 
         // v12는 패시브 열 개의 합산 랭크를 기록하며, 이 fixture의 랭크는 모두 0 또는 1입니다.
-        var savedPayload = saved.CopyPayload();
+        var savedPayload = Version14Payload(saved);
         int trailerBytes = cooldownBytes + shieldBytes;
         var previousVersion = new CheckpointSection(saved.Key, 12, saved.Kind,
             savedPayload[..^(trailerBytes + 14 * sizeof(int))].Concat(savedPayload[^trailerBytes..]).ToArray());
@@ -1195,7 +1360,7 @@ public sealed class PlayerSkillTreeRuntimeTests
                 if(q!=0){Assert.That(candidates,Does.Contain((PlayerSkillId)q));Assert.That(_controller.IsAvailable((PlayerSkillId)q),Is.True);}
                 if(e!=0){Assert.That(candidates,Does.Contain((PlayerSkillId)e));Assert.That(_controller.IsAvailable((PlayerSkillId)e),Is.True);}
                 Assert.That(_research.IsUnlocked(PlayerSkillId.Portal),Is.False);Assert.That(_research.IsUnlocked(PlayerSkillId.DualWield),Is.False);
-                var migrated=writer.Capture(context,codec);Assert.That(migrated.Version,Is.EqualTo(14));
+                var migrated=writer.Capture(context,codec);Assert.That(migrated.Version,Is.EqualTo(15));
                 using(var resaved=writer.PrepareRestore(new CheckpointRestoreContext(context,LoadoutData(context,migrated),CheckpointRestorePolicy.Default),migrated,codec))
                     resaved.Apply();
                 Assert.That(_research.Tokens,Is.Zero);Assert.That(_controller.Loadout.Q,Is.EqualTo((PlayerSkillId)q));

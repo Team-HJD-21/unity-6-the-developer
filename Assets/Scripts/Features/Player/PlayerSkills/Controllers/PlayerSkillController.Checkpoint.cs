@@ -9,7 +9,21 @@ using TeamHJD.Game.Presentation.Scene;
 
 public sealed partial class PlayerSkillController : ICheckpointParticipant
 {
-    private const int LoadoutCheckpointVersion = PlayerSkillResearch.PassiveNodeSaveVersion;
+    private const int LoadoutCheckpointVersion = PlayerSkillResearch.SupportSaveVersion;
+    private static readonly PlayerSkillId[] SupportOrder =
+        { PlayerSkillId.Hologram, PlayerSkillId.AttackDrone, PlayerSkillId.OrbitalStrike };
+
+    private PlayerSupportSkill.State[] CaptureSupport()
+    {
+        return Array.ConvertAll(SupportOrder, id => (FindSkill(id) as PlayerSupportSkill)?.CaptureState() ?? default);
+    }
+
+    private void RestoreSupport(PlayerSupportSkill.State[] states)
+    {
+        for (int i = 0; i < SupportOrder.Length; i++)
+            (FindSkill(SupportOrder[i]) as PlayerSupportSkill)?.Restore(states[i]);
+    }
+
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ?? throw new InvalidOperationException("Bind the Player actor before loadout checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/loadout";
     int ICheckpointParticipant.Version => LoadoutCheckpointVersion;
@@ -27,7 +41,9 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
         { codec.WriteText(writer, CheckpointIdentity.PlayerId.Value); writer.Write((int)q); writer.Write((int)e);
             writer.Write(research != null); research?.Write(writer); writer.Write(precisionCooldown); writer.Write(barrageCooldown);
             writer.Write(cryoCooldown);
-            writer.Write(repairShield.Amount); writer.Write(repairShield.Remaining); writer.Write(repairShield.Cooldown); });
+            writer.Write(repairShield.Amount); writer.Write(repairShield.Remaining); writer.Write(repairShield.Cooldown);
+            foreach (var state in CaptureSupport()) state.Write(writer);
+        });
     }
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
@@ -36,6 +52,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
         PlayerSkillId beforeQ = Loadout.Q, beforeE = Loadout.E;
         var beforeResearch = Research != null ? Research.Capture() : null;
         var beforeRepairShield = Research?.CaptureRepairShield() ?? default;
+        var beforeSupport = CaptureSupport();
         Action rollbackPrecision = _precision?.PrepareRollback();
         Action rollbackBarrage = _barrage?.PrepareRollback();
         Action rollbackCryo = _cryoBurst?.PrepareRollback();
@@ -47,6 +64,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
             _precision?.RestoreCooldown(target.precisionCooldown);
             _barrage?.RestoreCooldown(target.barrageCooldown);
             _cryoBurst?.RestoreCooldown(target.cryoCooldown);
+            RestoreSupport(target.support);
         }, () =>
         {
             if (beforeResearch != null) Research.Restore(beforeResearch);
@@ -55,6 +73,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
             rollbackPrecision?.Invoke();
             rollbackBarrage?.Invoke();
             rollbackCryo?.Invoke();
+            RestoreSupport(beforeSupport);
         });
     }
 
@@ -72,7 +91,7 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
     }
 
     private (PlayerSkillId q, PlayerSkillId e, PlayerSkillResearch.Snapshot research, float precisionCooldown,
-        float barrageCooldown, float cryoCooldown, (int Amount, float Remaining, float Cooldown) repairShield)
+        float barrageCooldown, float cryoCooldown, (int Amount, float Remaining, float Cooldown) repairShield, PlayerSupportSkill.State[] support)
         ReadCheckpoint(CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         if (section.Version != 1 && (section.Version < 3 || section.Version > LoadoutCheckpointVersion))
@@ -87,7 +106,8 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
                 < 7 => PlayerSkillId.DualWield,
                 7 => PlayerSkillId.PrecisionShot,
                 8 => PlayerSkillId.FocusedBarrage,
-                _ => PlayerSkillId.CryoBurst
+                < PlayerSkillResearch.SupportSaveVersion => PlayerSkillId.CryoBurst,
+                _ => PlayerSkillId.OrbitalStrike
             };
             try { new PlayerSkillLoadout().Restore(q, e); }
             catch (ArgumentException error) { throw new InvalidDataException("Invalid saved skill selection.", error); }
@@ -134,7 +154,18 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
                     (e != PlayerSkillId.None && Array.IndexOf(research.Candidates, e) < 0))
                     throw new InvalidDataException("The saved Q/E skill is not a candidate.");
             }
-            return (q, e, research, precisionCooldown, barrageCooldown, cryoCooldown, repairShield);
+            var support = new PlayerSupportSkill.State[SupportOrder.Length];
+            if (section.Version >= PlayerSkillResearch.SupportSaveVersion)
+            {
+                for (int i = 0; i < support.Length; i++)
+                {
+                    var id = SupportOrder[i];
+                    support[i] = PlayerSupportSkill.Read(reader, FindSkill(id) as PlayerSupportSkill);
+                    if (support[i].Cooldown > 0 && research != null && (research.Unlocked & (1 << (int)id)) == 0)
+                        throw new InvalidDataException("Locked support skill in progress.");
+                }
+            }
+            return (q, e, research, precisionCooldown, barrageCooldown, cryoCooldown, repairShield, support);
         });
     }
     private void RequireCheckpointPlayer(CheckpointCaptureContext context)

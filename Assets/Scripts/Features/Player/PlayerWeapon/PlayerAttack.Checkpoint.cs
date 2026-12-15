@@ -23,6 +23,7 @@ public partial class PlayerAttack : ICheckpointParticipant
     private void TrackProjectile(PlayerBullet bullet)
     {
         bullet.BindResearch(GetComponent<PlayerSkillResearch>());
+        bullet.BindDrone(GetComponent<PlayerAttackDroneSkill>(), false);
         _projectiles.Add(bullet);
         bullet.Retired += OnProjectileRetired;
     }

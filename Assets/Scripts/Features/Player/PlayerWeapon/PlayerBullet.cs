@@ -43,6 +43,13 @@ public sealed partial class PlayerBullet : MonoBehaviour
     private double GameSeconds => FieldSimulationTime.Seconds(this);
     internal WeaponType SourceWeapon { get; set; } = WeaponType.DefaultGun;
     private PlayerSkillResearch _shatterResearch;
+    private PlayerAttackDroneSkill _drone;
+    private bool _replica;
+    internal void BindDrone(PlayerAttackDroneSkill drone, bool replica)
+    {
+        _drone = drone;
+        _replica = replica;
+    }
     internal void BindResearch(PlayerSkillResearch research) => _shatterResearch = research;
     public float FlightSpeed => _speed;
     public float FlightLifetime => _lifetime;
@@ -246,6 +253,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             _shatterResearch.CryoShatterMultiplier(health) : 1f;
         bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage * multiplier), AttackSourceType.Player, _flightDirection);
         if (damaged && multiplier > 1f) _shatterResearch.ConsumeCryoShatter(health);
+        if (damaged && _drone != null) _drone.OnHit(health, _replica);
         return damaged;
     }
 

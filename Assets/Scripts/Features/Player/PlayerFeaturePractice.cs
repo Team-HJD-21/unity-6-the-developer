@@ -180,14 +180,14 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
         foreach (PlayerSkillId skill in Enum.GetValues(typeof(PlayerSkillId)))
         {
             if (!_skills.IsConfiguredSkill(skill)) continue;
-            int top = 87 + _skillLabels.Count * 26;
+            int top = 87 + _skillLabels.Count * 25;
             _skillLabels[skill] = Label(_panel, "", 16, top, 207, 24, 15);
             MakeButton(_panel, "Q", 222, top, 34, 24, () => EquipSkill(0, skill));
             MakeButton(_panel, "E", 260, top, 34, 24, () => EquipSkill(1, skill));
             MakeButton(_panel, "+", 298, top, 46, 24, () => _research.TryUpgrade(skill));
         }
 
-        int weaponTop = 91 + _skillLabels.Count * 26;
+        int weaponTop = 91 + _skillLabels.Count * 25;
         Label(_panel, "무기 선택 / 강화", 16, weaponTop, 220, 22, 18).color = Accent;
         foreach (WeaponType weapon in Weapons)
         {

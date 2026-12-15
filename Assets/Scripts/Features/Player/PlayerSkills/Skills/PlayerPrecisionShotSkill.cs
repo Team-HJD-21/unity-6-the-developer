@@ -150,8 +150,22 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
         int damage = _attack.ResolvePrecisionDamage(multiplier);
         BeginShotEffects(origin, direction, finalRound);
         bool hitEnemy = false;
+        var echo = GetComponent<PlayerHologramSkill>();
+        var drone = GetComponent<PlayerAttackDroneSkill>();
+        bool replicate = echo != null && echo.Active;
+        if (replicate) echo.RepeatFlash(_muzzleFlash, point);
         foreach (var enemy in _shotTargets)
-            if (enemy != null && enemy.TryTakeDamage(damage, AttackSourceType.Player)) hitEnemy = true;
+        {
+            if (enemy == null) continue;
+            if (enemy.TryTakeDamage(damage, AttackSourceType.Player))
+            {
+                hitEnemy = true;
+                if (drone != null) drone.OnHit(enemy, false);
+            }
+            if (replicate && enemy != null && !enemy.IsDead &&
+                enemy.TryTakeDamage(echo.Scale(damage), AttackSourceType.Player) && drone != null)
+                drone.OnHit(enemy, true);
+        }
         _shotTargets.Clear();
         if (hitEnemy || terrainImpact)
             ShowImpactBurst(point, direction, finalRound);

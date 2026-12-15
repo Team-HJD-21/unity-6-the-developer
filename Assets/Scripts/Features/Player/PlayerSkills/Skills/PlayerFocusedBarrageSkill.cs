@@ -122,14 +122,16 @@ public sealed class PlayerFocusedBarrageSkill : PlayerSkillBase
         Vector3 muzzle = transform.position + Vector3.up * .18f + (Vector3)_direction * FallbackMuzzleDistance;
         if (_weaponVisual != null && _weaponVisual.TryGetMuzzlePosition(out var displayedMuzzle)) muzzle = displayedMuzzle;
         if (!_attack.SpawnProjectile(_bulletPrefab, WeaponType.DefaultGun, muzzle, _direction,
-            ShotColor, EffectDamage, out var bullet, maximumDistance: Range)) return;
+            ShotColor, EffectDamage, out var bullet, maximumDistance: Range, barrageFinisher: finalShot)) return;
         if (bullet.IsCheckpointAlive) AddTracer(bullet, finalShot);
         _attack.PublishRangedShot(WeaponType.DefaultGun);
         float angle = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
         ShowFlash(muzzle, angle, finalShot);
+        if (TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active)
+            echo.RepeatFlash(_flash);
     }
 
-    private static void AddTracer(PlayerBullet bullet, bool finalShot)
+    internal static void AddTracer(PlayerBullet bullet, bool finalShot)
     {
         _tracer ??= Array.Find(Resources.LoadAll<Sprite>("FocusedBarrageTracer"), sprite => sprite != null);
         if (_tracer == null || !bullet.TryGetComponent(out SpriteRenderer source)) return;

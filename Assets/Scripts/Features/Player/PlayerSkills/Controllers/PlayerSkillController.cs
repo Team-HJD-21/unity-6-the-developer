@@ -37,6 +37,9 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public string UpgradeStatName(PlayerSkillId id) => id switch
     {
         PlayerSkillId.Bomb or PlayerSkillId.PlayerTurret => "피해량",
+        PlayerSkillId.Hologram => "복제 피해",
+        PlayerSkillId.AttackDrone => "추가 피해",
+        PlayerSkillId.OrbitalStrike => "최종 폭발 피해",
         PlayerSkillId.FocusedBarrage => "탄환 피해량",
         PlayerSkillId.CryoBurst => "최대 피해량",
         PlayerSkillId.DualWield => "양손 피해 배율",
@@ -49,6 +52,9 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public float UpgradeStatValue(PlayerSkillId id) => id switch
     {
         PlayerSkillId.Bomb => _bomb != null ? _bomb.EffectDamage : 0,
+        PlayerSkillId.Hologram => FindSkill(id) is PlayerHologramSkill echo ? echo.Power * 100f : 0,
+        PlayerSkillId.AttackDrone => FindSkill(id) is PlayerAttackDroneSkill drone ? drone.Damage : 0,
+        PlayerSkillId.OrbitalStrike => FindSkill(id) is PlayerOrbitalStrikeSkill strike ? strike.Damage : 0,
         PlayerSkillId.PlayerTurret => _turret != null ? _turret.EffectDamage : 0,
         PlayerSkillId.EnergyBarrier => _barrier != null ? _barrier.ConnectionRange : 0,
         PlayerSkillId.LureBeacon => _beacon != null ? _beacon.EffectRadius : 0,
@@ -122,6 +128,12 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         _cryoBurst = GetComponent<PlayerCryoBurstSkill>();
         if (_cryoBurst == null && GetComponent<PlayerCryoSpray>() != null)
             _cryoBurst = gameObject.AddComponent<PlayerCryoBurstSkill>();
+        if (GetComponent<PlayerAttack>() != null)
+        {
+            if (!TryGetComponent<PlayerHologramSkill>(out _)) gameObject.AddComponent<PlayerHologramSkill>();
+            if (!TryGetComponent<PlayerAttackDroneSkill>(out _)) gameObject.AddComponent<PlayerAttackDroneSkill>();
+            if (!TryGetComponent<PlayerOrbitalStrikeSkill>(out _)) gameObject.AddComponent<PlayerOrbitalStrikeSkill>();
+        }
         foreach (var skill in GetComponents<PlayerSkillBase>()) _skills[skill.Id] = skill;
         _input = GetComponent<PlayerInputHandler>();
         _bomb = GetComponent<PlayerBomb>();
@@ -181,7 +193,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         CancelPlacements();
         Loadout.Clear();
     }
-    private PlayerSkillBase FindSkill(PlayerSkillId id) => _skills.TryGetValue(id, out var skill) ? skill : null;
+    internal PlayerSkillBase FindSkill(PlayerSkillId id) => _skills.TryGetValue(id, out var skill) ? skill : null;
     public bool IsConfiguredSkill(PlayerSkillId id) => FindSkill(id) is PlayerSkillBase skill && skill.HasPrefab;
     public bool IsAvailable(PlayerSkillId id) => IsConfiguredSkill(id) && (Research == null || Research.IsUnlocked(id));
     public int SkillCount(PlayerSkillId id) => FindSkill(id)?.AvailableCount ?? 0;
@@ -304,6 +316,8 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         _precision?.Cancel();
         _barrage?.Cancel();
         _cryoBurst?.CancelCharge();
+        foreach (var skill in _skills.Values)
+            if (skill is PlayerSupportSkill support) support.StopEffect();
         if (_hud != null) _hud.Unbind();
     }
 }

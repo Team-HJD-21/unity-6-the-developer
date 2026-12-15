@@ -38,6 +38,7 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
     public override float RemainingCooldown => (float)Math.Max(0, _readyAt - Now);
     public override int AvailableCount => IsCharging || RemainingCooldown > 0 ? 0 : 1;
     public override bool IsReady => base.IsReady && CanContinue;
+    internal float SlowDuration => _slowDuration;
     internal bool IsCharging => _chargeOwner != null;
     internal float EffectDamage => _maximumDamage * UpgradeMultiplier;
     private double Now => FieldSimulationTime.Seconds(this);
@@ -67,6 +68,7 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
         var owner = _input?.ActiveController;
         if (owner == null || !(owner.IsSkillHeld(slot) || (slot == 0 ? _input.WasSkillQPressed : _input.WasBombPressed)))
             return false;
+        HideBurstVisual();
         _chargeOwner = owner;
         _slot = slot;
         _castScene = gameObject.scene.handle;
@@ -109,15 +111,22 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
         float radius = Radius(charge);
         CancelCharge();
         _readyAt = Now + RechargeSeconds;
-        ApplyBurst(center, radius, charge);
-        StartBurstVisual(center, radius);
+        ApplyBurst(center, radius, charge, null);
+        Vector2? projectedCenter = null;
+        if (TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active)
+        {
+            projectedCenter = echo.Translate(center);
+            ApplyBurst(projectedCenter.Value, radius, charge, echo);
+        }
+        StartBurstVisual(center, radius, projectedCenter);
     }
 
-    private void ApplyBurst(Vector2 center, float radius, float charge)
+    private void ApplyBurst(Vector2 center, float radius, float charge, PlayerHologramSkill echo)
     {
         if (charge <= 0f) return;
         var playerTime = _presence?.TimeSource ?? GetComponent<FieldSimulationActor>()?.TimeSource;
-        int damage = Mathf.RoundToInt(EffectDamage * charge);
+        int damage = Mathf.RoundToInt(EffectDamage * charge * (echo != null ? echo.Power : 1));
+        var drone = GetComponent<PlayerAttackDroneSkill>();
         float speedMultiplier = 1f - _maximumSlow * charge;
         Physics2D.SyncTransforms();
         gameObject.scene.GetPhysicsScene2D().OverlapCircle(center, radius, _enemyFilter, _hurtboxes);
@@ -136,6 +145,7 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
             if (target == null || (damage > 0 && !target.TryTakeDamage(damage, AttackSourceType.Player))) continue;
             if (target != null && !target.IsDead && target.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver))
                 receiver.TryApplySlow(speedMultiplier, _slowDuration, AttackSourceType.Player);
+            if (damage > 0 && drone != null) drone.OnHit(target, echo != null);
         }
         _targets.Clear();
         _hurtboxes.Clear();

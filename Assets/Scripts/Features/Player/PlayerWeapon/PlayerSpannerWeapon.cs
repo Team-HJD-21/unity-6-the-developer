@@ -140,17 +140,40 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
             }
             // 과거 저장의 수리 전용 예약은 새 공격 피해로 변환하지 않습니다.
             if (!_repairIntent) ApplyMeleeDamage();
+            if (_owner.TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active && _repair != null)
+            {
+                var direction = echo.DirectionFrom(echo.Position, _swingDirection);
+                GetStrikeGeometry(direction, out origin, out range, out minimumForward);
+                if (_repair.TryRepairStrike(_owner, direction, echo.Translate(origin), range, AttackArc,
+                    minimumForward, AttackInterval * echo.Power, out var contact, out var repaired, out var restored))
+                {
+                    _owner.GetComponent<PlayerInstallationHealthHud>()?.ShowRepairTarget(repaired, restored);
+                    ShowImpact(contact, true);
+                }
+            }
         }
         finally { _applyingStrike = false; }
     }
 
     private void ApplyMeleeDamage()
     {
-        _hit.Clear();
-        bool feedbackShown = false;
         float upgraded = _damage * (_armory != null ? _armory.DamageMultiplier(WeaponType.Spanner) : 1f);
         int damage = _baseStats != null ? Mathf.RoundToInt(_baseStats.ResolveWeaponDamage(upgraded)) : Mathf.RoundToInt(Mathf.Max(0, upgraded));
         GetStrikeGeometry(_swingDirection, out var origin, out var range, out var minimumForward);
+        StrikeAt(origin, _swingDirection, range, minimumForward, damage, false);
+        if (_owner.TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active)
+        {
+            var direction = echo.DirectionFrom(echo.Position, _swingDirection);
+            GetStrikeGeometry(direction, out origin, out range, out minimumForward);
+            StrikeAt(echo.Translate(origin), direction, range, minimumForward, echo.Scale(damage), true);
+        }
+    }
+
+    private void StrikeAt(Vector2 origin, Vector2 direction, float range, float minimumForward, int damage, bool replica)
+    {
+        _hit.Clear();
+        bool feedbackShown = false;
+        var drone = _owner.GetComponent<PlayerAttackDroneSkill>();
         // Query again at the strike: moving away or stepping behind a wall must avoid the hit.
         // EnemyHurtbox is a Trigger; sensor and foot colliders are not damage shapes.
         var filter = new ContactFilter2D { useTriggers = true };
@@ -162,14 +185,15 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
             EnemyHealth enemy = collider.GetComponentInParent<EnemyHealth>();
             if (enemy == null || enemy.gameObject.scene != _owner.gameObject.scene ||
                 enemy.CurrentHealth <= 0 || _hit.Contains(enemy)) continue;
-            Vector2 point = collider.ClosestPoint(origin + _swingDirection * minimumForward);
+            Vector2 point = collider.ClosestPoint(origin + direction * minimumForward);
             // The crescent and its damage start outside the body, rather than
             // expanding a filled cone through the character as the effect grows.
-            if (Vector2.Dot(point - origin, _swingDirection) < minimumForward) continue;
-            if (!PlayerSpannerTargeting.CanReach(_owner, enemy.transform, point, _swingDirection, range, AttackArc, origin)) continue;
+            if (Vector2.Dot(point - origin, direction) < minimumForward) continue;
+            if (!PlayerSpannerTargeting.CanReach(_owner, enemy.transform, point, direction, range, AttackArc, origin)) continue;
             _hit.Add(enemy);
             int previousHealth = enemy.CurrentHealth;
-            enemy.TryTakeDamage(damage, AttackSourceType.Player);
+            if (enemy.TryTakeDamage(damage, AttackSourceType.Player) && damage > 0 && drone != null)
+                drone.OnHit(enemy, replica);
             // A client-side rejected request must not appear to be a confirmed hit.
             if (!feedbackShown && enemy.CurrentHealth < previousHealth)
             {

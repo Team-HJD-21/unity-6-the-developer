@@ -38,6 +38,7 @@ public sealed partial class PlayerWeaponVisual
     [SerializeField, Min(0f)] private float _dualWieldSpacing = .45f;
     private PlayerDualWieldSkill _dualWield;
     public bool IsDualWieldConfigured => _continuousAim && IsConfigured && _secondaryWeapon != null && _secondaryCryoSpray != null && _secondaryCryoSpray.IsConfigured;
+    internal SpriteRenderer SecondaryRenderer => _secondaryWeapon;
     public PlayerCryoSpray SecondaryCryoSpray => _secondaryCryoSpray;
     public bool IsDualWieldVisible => IsDualWieldConfigured && _dualWield != null && _dualWield.IsActive &&
         _selection.CurrentWeapon != WeaponType.Spanner && !_motion.IsHoldingRepair &&
@@ -47,19 +48,16 @@ public sealed partial class PlayerWeaponVisual
     public bool UsesContinuousAim => _continuousAim;
 
     internal Vector2 ContinuousAimOrigin => transform.TransformPoint(AimMount);
-    // The authored mount is for the left-facing body. Mirror its offset about
-    // the fixed foot anchor together with the body, without moving the actor.
-    private Vector2 AimMount
+    private Vector2 AimMount => MountFor(_body != null && _body.flipX);
+
+    private Vector2 MountFor(bool faceRight)
     {
-        get
-        {
-            Vector2 mount = _aimMount;
-            if (_aimSkills != null && _aimSkills.IsPrecisionAiming) mount.y -= .07f;
-            if (_motion != null && _motion.UsesSpaceManBody && _body != null && _body.flipX)
-                mount.x = -mount.x;
-            return mount;
-        }
+        Vector2 mount = _aimMount;
+        if (_aimSkills != null && _aimSkills.IsPrecisionAiming) mount.y -= .07f;
+        if (_motion != null && _motion.UsesSpaceManBody && faceRight) mount.x = -mount.x;
+        return mount;
     }
+
     private bool IsContinuousAimConfigured => _aimDefaultGun != null && _aimDefaultGun.IsConfigured &&
         _aimCryoBlaster != null && _aimCryoBlaster.IsConfigured &&
         _aimSniper != null && _aimSniper.IsConfigured && _aimSpanner != null && _aimSpanner.IsConfigured;
@@ -165,19 +163,15 @@ public sealed partial class PlayerWeaponVisual
         return true;
     }
 
-    private void RefreshContinuousAim()
+    // 본체와 투영체의 회전, 손잡이, 반동을 같은 계산으로 결정합니다. 원본 렌더러를 돌리지 않습니다.
+    private void GetAimPose(AimWeapon art, Vector2 worldDirection, Vector2 anchor,
+        out Vector2 direction, out bool flipped, out Quaternion rotation, out float scale,
+        out Vector3 grip, out Vector3 mount)
     {
-        if (!isActiveAndEnabled || !IsConfigured || !_motion.OwnsDisplay || !_body.enabled ||
-            (_aimControls != null && _aimControls.IsInSpaceship) ||
-            !TryGetContinuousAimDirection(out var worldDirection))
-        { Hide(); return; }
-
-        var art = CurrentAimWeapon;
-        Vector2 direction = transform.InverseTransformDirection(worldDirection).normalized;
+        direction = transform.InverseTransformDirection(worldDirection).normalized;
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-        // A leftward gun rotates 180 degrees, then flips vertically to keep the
-        // stock, sights and magazine upright. Body flip never rotates the gun.
-        bool flipped = direction.x < 0f;
+        // 왼쪽 조준 시 총이 거꾸로 뒤집히지 않도록 세로축을 반전합니다.
+        flipped = direction.x < 0f;
         Vector2 gripPoint = art.grip;
         if ((_selection.DisplayedWeapon == WeaponType.Spanner || _motion.IsHoldingRepair) && _motion.IsPlayingToolAction)
         {
@@ -188,8 +182,7 @@ public sealed partial class PlayerWeaponVisual
                 swing = phase < .5f ? Mathf.Lerp(halfArc, 0f, phase * 2f) : Mathf.Lerp(0f, halfArc, (phase - .5f) * 2f);
             else
             {
-                // Wind up, cross the aim line exactly at impact (50%), follow
-                // through, then recover. Rotate about the handle, not the head.
+                // 휘두르기의 중간 프레임에서 조준선을 통과합니다.
                 float arc = Mathf.Max(halfArc, 85f);
                 if (phase < .2f) swing = Mathf.SmoothStep(0f, arc, phase / .2f);
                 else if (phase < .68f) swing = Mathf.Lerp(arc, -arc * .6f, (phase - .2f) / .48f);
@@ -200,11 +193,46 @@ public sealed partial class PlayerWeaponVisual
             }
             angle += flipped ? -swing : swing;
         }
-        var rotation = Quaternion.Euler(0f, 0f, angle);
-        float scale = art.length / art.sprite.bounds.size.x;
-        Vector3 grip = SpritePoint(art.sprite, gripPoint, flipped) * scale;
+        rotation = Quaternion.Euler(0f, 0f, angle);
+        scale = art.length / art.sprite.bounds.size.x;
+        grip = SpritePoint(art.sprite, gripPoint, flipped) * scale;
         float recoil = _aimSkills != null ? _aimSkills.BarrageRecoil : 0f;
-        Vector3 mount = AimMount + direction * (_aimRadius - recoil);
+        mount = anchor + direction * (_aimRadius - recoil);
+    }
+
+    internal bool TryProjectWeapon(Vector3 center, Vector2 target, bool secondary, SpriteRenderer image,
+        out Vector3 muzzle)
+    {
+        muzzle = center;
+        if (!_continuousAim || !isActiveAndEnabled || !IsConfigured) return false;
+        var art = CurrentAimWeapon;
+        Vector2 anchor = MountFor(target.x >= center.x);
+        if (secondary) anchor.x -= _dualWieldSpacing;
+        Vector2 axis = target - (Vector2)(center + transform.TransformVector(anchor));
+        if (_aimSkills != null && _aimSkills.IsCryoCharging) axis = new Vector2(.27f, -1f);
+        if (!PlayerAimUtility.IsValidDirection(axis)) axis = Vector2.down;
+        GetAimPose(art, axis, anchor, out _, out bool flipped, out var rotation, out float scale,
+            out var grip, out var mount);
+        Vector3 position = center + transform.TransformVector(mount - rotation * grip);
+        muzzle = position + transform.TransformVector(rotation * (SpritePoint(art.sprite, art.muzzle, flipped) * scale));
+        if (image != null)
+        {
+            image.transform.SetPositionAndRotation(position, transform.rotation * rotation);
+            image.flipY = flipped;
+        }
+        return true;
+    }
+
+    private void RefreshContinuousAim()
+    {
+        if (!isActiveAndEnabled || !IsConfigured || !_motion.OwnsDisplay || !_body.enabled ||
+            (_aimControls != null && _aimControls.IsInSpaceship) ||
+            !TryGetContinuousAimDirection(out var worldDirection))
+        { Hide(); return; }
+
+        var art = CurrentAimWeapon;
+        GetAimPose(art, worldDirection, AimMount, out var direction, out bool flipped, out var rotation,
+            out float scale, out var grip, out var mount);
         _weapon.sprite = art.sprite;
         _weapon.transform.localScale = new Vector3(scale, scale, 1f);
         _weapon.transform.localRotation = rotation;

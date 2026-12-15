@@ -144,7 +144,7 @@ public partial class PlayerAttack : MonoBehaviour
                 SecondarySpray.ApplyDamage(secondary, secondaryDirection, Mathf.RoundToInt(damage));
             }
             else if (!shot.cryogenic) FirePellets(secondary, secondaryDirection, shot.color, Mathf.Max(0, shot.damage),
-                false, shot.pelletCount, shot.spreadAngle);
+                false, shot.pelletCount, shot.spreadAngle, secondary: true);
         }
 
         // 한 번의 산탄 발사도 탄창에서는 한 발입니다. 생성 실패는 소비하지 않습니다.
@@ -253,12 +253,10 @@ public partial class PlayerAttack : MonoBehaviour
         if (_primaryShotConstraint == constraint) _primaryShotConstraint = null;
     }
 
-    private bool FireProjectile(Vector3 spawnPosition, Vector2 direction, Color color, float damage, bool cryogenic)
-        => SpawnProjectile(CurrentBulletPrefab, _selection.CurrentWeapon, spawnPosition, direction, color, damage, out _, cryogenic);
-
     /// <summary>평타와 별도 발사에서 피해·벽 충돌·체크포인트 소유권을 같은 방식으로 처리합니다.</summary>
     internal bool SpawnProjectile(GameObject prefab, WeaponType weapon, Vector3 spawnPosition, Vector2 direction,
-        Color color, float damage, out PlayerBullet bullet, bool cryogenic = false, float maximumDistance = float.PositiveInfinity)
+        Color color, float damage, out PlayerBullet bullet, bool cryogenic = false, float maximumDistance = float.PositiveInfinity,
+        bool secondary = false, float spread = 0f, bool? barrageFinisher = null)
     {
         if (_baseStats != null) damage = _baseStats.ResolveWeaponDamage(damage);
         bullet = Instantiate(prefab, spawnPosition, Quaternion.identity).GetComponent<PlayerBullet>();
@@ -269,6 +267,8 @@ public partial class PlayerAttack : MonoBehaviour
         if (bullet.Initialize(color, damage, direction, cryogenic))
         {
             bullet.LimitFlightDistance(maximumDistance);
+            if (TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active)
+                echo.RepeatProjectile(prefab, bullet, spawnPosition, direction, damage, maximumDistance, secondary, spread, barrageFinisher);
             if (!bullet.StopAtObstructedMuzzle(transform)) TrackProjectile(bullet);
             return true;
         }
@@ -277,7 +277,7 @@ public partial class PlayerAttack : MonoBehaviour
     }
 
     private bool FirePellets(Vector3 spawnPosition, Vector2 direction, Color color, float damage,
-        bool cryogenic, int pelletCount, float spreadAngle)
+        bool cryogenic, int pelletCount, float spreadAngle, bool secondary = false)
     {
         pelletCount = Mathf.Clamp(pelletCount, 1, 32);
         spreadAngle = Mathf.Clamp(spreadAngle, 0f, 180f);
@@ -287,7 +287,8 @@ public partial class PlayerAttack : MonoBehaviour
         {
             float angle = pelletCount > 1 ? -spreadAngle * .5f + angleStep * pelletIndex : 0f;
             Vector2 pelletDirection = Quaternion.Euler(0f, 0f, angle) * direction;
-            if (FireProjectile(spawnPosition, pelletDirection, color, damage, cryogenic)) fired = true;
+            if (SpawnProjectile(CurrentBulletPrefab, _selection.CurrentWeapon, spawnPosition, pelletDirection,
+                color, damage, out _, cryogenic, secondary: secondary, spread: angle)) fired = true;
         }
         return fired;
     }

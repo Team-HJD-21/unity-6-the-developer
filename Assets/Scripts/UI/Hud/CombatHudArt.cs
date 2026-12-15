@@ -23,6 +23,7 @@ public sealed class CombatHudArt : MonoBehaviour
         {
             PlayerSkillId.FocusedBarrage => PlayerFocusedBarrageSkill.Icon,
             PlayerSkillId.CryoBurst => PlayerCryoBurstSkill.Icon,
+            PlayerSkillId.Hologram or PlayerSkillId.AttackDrone or PlayerSkillId.OrbitalStrike => PlayerSupportArt.Icon(skill),
             _ => Style.Get(id)
         };
         Main.enabled = Main.sprite != null;
