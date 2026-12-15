@@ -834,4 +834,29 @@ public sealed class PlayerStatusPanelTests
         while (owned != null && Time.realtimeSinceStartup < deadline) yield return null;
         Assert.That(owned == null, Is.True);
     }
+    [UnityTest]
+    public IEnumerator DebugLevel100GrantsOnlyMissingExperienceAndLeavesRewardsUnclaimed()
+    {
+        var experience = _player.GetComponent<PlayerExperience>();
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        Assert.That(experience.AddExperience(147), Is.True);
+        Assert.That(_panel.TryOpen(), Is.True);
+        var debug = Field<PlayerProgressionDebugPanel>("_debugPanel");
+        var button = debug.transform.Find("Debug Level 100").GetComponent<Button>();
+        Assert.That(button.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("100레벨"));
+        int granted = 0;
+        experience.ExperienceGranted += amount => granted += amount;
+        button.onClick.Invoke();
+        Assert.That(granted, Is.EqualTo(9900 - 147));
+        Assert.That(experience.Level, Is.EqualTo(100));
+        Assert.That(stats.AvailablePoints, Is.Zero);
+        Assert.That(stats.CanClaimReward(100), Is.True);
+        Assert.That(stats.TryClaimAllRewards(), Is.True);
+        Assert.That(stats.AvailablePoints, Is.EqualTo(99));
+        _panel.Close();
+        Assert.That(_panel.TryOpen(), Is.True);
+        yield return null;
+        Assert.That(debug.transform.Find("Debug Level 100").GetComponent<Button>(), Is.SameAs(button));
+        Assert.That(button.interactable, Is.False);
+    }
 }
