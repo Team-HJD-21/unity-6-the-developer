@@ -59,7 +59,8 @@ namespace TeamHJD.Game.Domain
             CapturedCells = new ReadOnlyCollection<bool>(copied);
             Change = change ?? RegionGridChange.Baseline(revision);
             if (Change.Revision > revision) throw new ArgumentException("A change cannot be newer than its snapshot.", nameof(change));
-            if ((Change.Kind == RegionChangeKind.StaticSecured || Change.Kind == RegionChangeKind.StaticLost) && mode != RegionPolicyMode.Static ||
+            if ((Change.Kind == RegionChangeKind.StaticSecured || Change.Kind == RegionChangeKind.StaticLost ||
+                Change.Kind == RegionChangeKind.AdjacentCapture) && mode != RegionPolicyMode.Static ||
                 Change.Kind == RegionChangeKind.DynamicCapture && mode != RegionPolicyMode.Dynamic)
                 throw new ArgumentException("The change does not belong to this Region mode.", nameof(change));
             var completed = new HashSet<int>(Change.SecuredRegionIds);
