@@ -45,7 +45,7 @@ namespace TeamHJD.Game.FieldTurrets
             if (section.Version < 1 || section.Version > WorldCheckpointVersion)
                 throw new InvalidDataException("Unsupported field turret checkpoint version.");
             var target = codec.Read(section, section.Version, reader => ReadWorld(reader, codec, section.Version));
-            ValidateWorld(target, codec);
+            ValidateWorld(target, codec, historical: true);
             var backup = CaptureWorld(codec);
             // 최신 강화/용량은 유지하고 과거 위치·전투 상태만 복원합니다.
             target = MergeGrowth(target, CaptureGrowth(), MaximumPower, out var warnings);
@@ -75,14 +75,15 @@ namespace TeamHJD.Game.FieldTurrets
             return world;
         }
 
-        private void ValidateWorld(SavedWorld world, ICheckpointPayloadCodec codec)
+        private void ValidateWorld(SavedWorld world, ICheckpointPayloadCodec codec, bool historical = false)
         {
             var ids = new HashSet<EntityId>(); long reserved = 0;
             foreach (var actor in world.Actors)
             {
                 if (!ids.Add(actor.Common.EntityId)) throw new InvalidDataException("Duplicate saved turret identity.");
                 var prefab = ResolvePrefab(actor.Common.Runtime.DefinitionId);
-                prefab.ValidateActorState(actor.Common, ResolveUpgrade(actor.Common.Runtime.UpgradeId));
+                int? maximum = historical ? null : ResearchTurretHealth(prefab.Definition.MaxHealth);
+                prefab.ValidateActorState(actor.Common, ResolveUpgrade(actor.Common.Runtime.UpgradeId), maximum);
                 if (prefab is not IFieldTurretCombatCheckpoint combat) throw new InvalidDataException("Saved turret has no combat writer.");
                 combat.ValidateCombat(actor.Combat, codec);
                 reserved += actor.Common.ReservedPower;

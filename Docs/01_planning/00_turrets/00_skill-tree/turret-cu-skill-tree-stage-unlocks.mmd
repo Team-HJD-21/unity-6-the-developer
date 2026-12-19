@@ -1,0 +1,31 @@
+---
+title: 터렛·CU 스킬 트리 — 스테이지별 가능 항목
+config:
+  flowchart:
+    curve: linear
+    rankSpacing: 30
+    wrappingWidth: 420
+---
+flowchart TB
+    RULE["<b>각 스테이지 첫 출격 시점</b><br/>연구 단계와 승급 자격은 이전 Stage 최초 클리어로 개방<br/>연구 구매에는 선행 조건과 토큰이 필요"]:::note
+
+    S1["<b>Stage 1 · 시작</b><br/>캐논·미사일 Lv1 시작<br/><b>연구 6단계 · 7토큰</b><br/>보조 축전기 1 · CU 장갑 I 1 · 공통 화력 연구 1<br/>공통 프레임 연구 1 · Canon 구동부 1 · Missile 선회 장치 1"]:::stage
+
+    S2["<b>Stage 2 · Stage 1 최초 클리어 후</b><br/><b>연구 9단계 · 14토큰</b><br/>공통 화력 연구 2 · 공통 프레임 연구 2 · Canon 구동부 2<br/>Missile 선회 장치 2 · 전력 정류 1 · Canon 급탄 장치 1<br/>Missile 발사 제어 1 · Canon 방열 코어 1 · Missile 발사 여유 1"]:::stage
+
+    S3["<b>Stage 3 · Stage 2 최초 클리어 후</b><br/>캐논·미사일 Lv2 승급 자격<br/><b>연구 9단계 · 14토큰</b><br/>공통 화력 연구 3 · 공통 프레임 연구 3 · Canon 구동부 3<br/>Missile 선회 장치 3 · Canon 급탄 장치 2 · Missile 발사 제어 2<br/>Canon 방열 코어 2 · Missile 발사 여유 2 · CU 장갑 II 1"]:::stage
+
+    S4["<b>Stage 4 · Stage 3 최초 클리어 후</b><br/>레이저 Lv1 첫 등장<br/><b>연구 6단계 · 12토큰</b><br/>Laser 출력 렌즈 1 · 공통 탐지 연구 1–2 · Canon 급탄 장치 3<br/>Missile 발사 제어 3 · 대용량 축전기 1"]:::stage
+
+    S5["<b>Stage 5 · Stage 4 최초 클리어 후</b><br/>레이저 Lv2 및 캐논·미사일 Lv3 승급 자격<br/><b>연구 9단계 · 19토큰</b><br/>Laser 출력 렌즈 2 · Laser 집속 가속 1–2 · Laser 집중 증폭 1–2<br/>Canon 방열 코어 3 · Missile 발사 여유 3 · 고효율 전력망 1<br/>CU 장갑 III 1"]:::stage
+
+    S6["<b>Stage 6 · Stage 5 최초 클리어 후</b><br/><b>연구 9단계 · 23토큰</b><br/>Laser 출력 렌즈 3 · Laser 집속 가속 3 · Laser 집중 증폭 3<br/>Laser 집중 관성 1–2 · Canon 순환 냉각 1–2 · Missile 냉각 회로 1–2"]:::stage
+
+    S7["<b>Stage 7 · Stage 6 최초 클리어 후</b><br/>테슬라 Lv1 첫 등장 및 Lv2 승급 자격<br/><b>연구 10단계 · 19토큰</b><br/>Tesla 방전 출력 1–3 · Tesla 연쇄 분기 1–2 · Tesla 전도 안정화 1–3<br/>Tesla 연쇄 확장 1–2"]:::stage
+
+    S8["<b>Stage 8 · Stage 7 최초 클리어 후</b><br/>모든 연구·승급 자격이 열린 상태로 출격<br/>추가 연구 없음"]:::stage
+
+    RULE --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8
+
+    classDef stage fill:#E8F0F8,stroke:#457497,color:#142B42,stroke-width:2px;
+    classDef note fill:#18354D,stroke:#457497,color:#FFFFFF,stroke-width:2px;

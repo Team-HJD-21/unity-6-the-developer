@@ -2,7 +2,7 @@
 
 2026년 11월 10일 수정 · 상태: 설계 초안 · Canon / Missile / Laser / Tesla
 
-**이 스킬 트리는 Stage 최초 클리어로 성장 구간을 여는 단일 트리다.** Laser는 Stage 3, Tesla는 Stage 5에 Lv1로 처음 등장하며 둘 다 Lv2가 최대다. Tesla는 회전하지 않는다. 등장 이후의 Lv2 승급 시점, 연구 배치, 전투 모델, 수치와 비용은 설계 제안이다.
+**Stage 1~7에 연구와 현장 승급 자격을 배치한다.** 레이저는 Stage 4, 테슬라는 Stage 7에 Lv1로 처음 등장하며 둘 다 Lv2가 최대다. 테슬라는 회전하지 않는다. 아래 배치는 8개 Stage를 기준으로 한 설계안이다.
 
 ## 업그레이드 항목 수와 총 횟수
 
@@ -24,130 +24,172 @@
 
 ## 진행 방식
 
-Stage 최초 클리어가 연구 구간과 연구 상한을 직접 연다. CU 전력 연구는 상위 터렛 연구나 승급 자격의 필수 조건이 아니다. 전체 Stage 수는 미정이므로 아래는 **선형 6구간 배치 예시**다. Stage 2·4 클리어가 원래 회의에서 정해졌다는 뜻은 아니다.
+Stage 최초 클리어 기록으로 다음 Stage의 연구 단계와 현장 승급 자격을 연다. 아래 표는 각 Stage 첫 출격 직전에 열리는 항목을 기준으로 한다. 기존 해금은 다음 Stage나 재도전에도 유지된다. 단계별 자격이 열려도 구매에는 앞 단계, 선행 연구, 토큰이 필요하다. 현장 승급은 별도 비용과 조건을 따른다.
 
-| 성장 구간 | 영구 진입 조건 | 기초 연구 상한 | 중급 연구 상한 | 최종 연구 상한 | 새로 등장하는 종류 · 열리는 승급 |
-|---|---|---|---|---|---|
-| 1 | 시작 시 | 노드 최대와 1 중 작은 값 | 잠김 | 잠김 | Canon·Missile Lv1 시작 |
-| 2 | Stage 1 최초 클리어 | 노드 최대와 2 중 작은 값 | 잠김 | 잠김 | — |
-| 3 | Stage 2 최초 클리어 | 각 노드 최대 | 노드 최대와 1 중 작은 값 | 잠김 | Laser Lv1 첫 등장 · Canon·Missile Lv2 |
-| 4 | Stage 3 최초 클리어 | 각 노드 최대 | 노드 최대와 2 중 작은 값 | 잠김 | Laser Lv2 |
-| 5 | Stage 4 최초 클리어 | 각 노드 최대 | 각 노드 최대 | 잠김 | Tesla Lv1 첫 등장 · Canon·Missile Lv3 |
-| 6 | Stage 5 최초 클리어 | 각 노드 최대 | 각 노드 최대 | 각 노드 최대 | Tesla Lv2 |
+| Stage 진입 | 첫 등장·승급 자격 | 이번에 열린 연구 단계 | 새 노드 | 구매 단계 | 연구 토큰 |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1 | 캐논·미사일 Lv1 시작 | 보조 축전기 1 · CU 장갑 I 1 · 공통 화력 연구 1 · 공통 프레임 연구 1 · Canon 구동부 1 · Missile 선회 장치 1 | 6 | 6 | 7 |
+| 2 | — | 공통 화력 연구 2 · 공통 프레임 연구 2 · Canon 구동부 2 · Missile 선회 장치 2 · 전력 정류 1 · Canon 급탄 장치 1 · Missile 발사 제어 1 · Canon 방열 코어 1 · Missile 발사 여유 1 | 5 | 9 | 14 |
+| 3 | 캐논·미사일 Lv2 승급 자격 | 공통 화력 연구 3 · 공통 프레임 연구 3 · Canon 구동부 3 · Missile 선회 장치 3 · Canon 급탄 장치 2 · Missile 발사 제어 2 · Canon 방열 코어 2 · Missile 발사 여유 2 · CU 장갑 II 1 | 1 | 9 | 14 |
+| 4 | 레이저 Lv1 첫 등장 | Laser 출력 렌즈 1 · 공통 탐지 연구 1–2 · Canon 급탄 장치 3 · Missile 발사 제어 3 · 대용량 축전기 1 | 3 | 6 | 12 |
+| 5 | 레이저 Lv2 및 캐논·미사일 Lv3 승급 자격 | Laser 출력 렌즈 2 · Laser 집속 가속 1–2 · Laser 집중 증폭 1–2 · Canon 방열 코어 3 · Missile 발사 여유 3 · 고효율 전력망 1 · CU 장갑 III 1 | 4 | 9 | 19 |
+| 6 | — | Laser 출력 렌즈 3 · Laser 집속 가속 3 · Laser 집중 증폭 3 · Laser 집중 관성 1–2 · Canon 순환 냉각 1–2 · Missile 냉각 회로 1–2 | 3 | 9 | 23 |
+| 7 | 테슬라 Lv1 첫 등장 및 Lv2 승급 자격 | Tesla 방전 출력 1–3 · Tesla 연쇄 분기 1–2 · Tesla 전도 안정화 1–3 · Tesla 연쇄 확장 1–2 | 4 | 10 | 19 |
+| 8 | 모든 연구·승급 자격이 열린 상태로 출격 | — | 0 | 0 | 0 |
+| **합계** | | | **26** | **58** | **108** |
 
-새 터렛의 전용 기초 연구는 첫 등장부터 열린다. 중급 연구와 Lv2 승급 자격은 첫 등장 Stage를 클리어한 뒤 연다. 따라서 Laser는 Stage 4부터, Tesla는 Stage 6부터 Lv2 승급이 가능하다. 최종 연구는 기존 구간 6과 개별 선행 연구 조건을 모두 충족해야 한다.
+Stage 4에는 레이저의 출력 렌즈부터 열고, 집속 가속과 집중 증폭은 Stage 5에 함께 연다. 캐논과 미사일의 발사 빈도·과열·냉각에 대응하는 연구는 각각 같은 Stage에 배치한다. Stage 7은 테슬라 연구 4종만 열리며, 방전 출력에서 연쇄 분기·전도 안정화로 이어지고 연쇄 확장은 연쇄 분기 2단계가 필요하다. 테슬라 4종이 가진 기존 구매 단계 10개를 Stage 7 진입에 모두 연다.
 
-CU 전력 정류는 구간 2, 대용량 축전기는 구간 4, 고효율 전력망은 구간 5에서 별도로 열린다. 연구표의 최초 개방 구간도 함께 충족해야 한다. 클리어는 무료 연구나 토큰을 지급하지 않고 구매 자격만 연다. 플레이어 레벨·보스 조건·CU 유료 관문을 Stage 조건 위에 추가로 중첩하지 않는다.
+Stage 7 진입 시 모든 연구 단계와 현장 승급 자격이 열린다. 테슬라는 이 Stage에서 Lv1로 처음 등장하고, 같은 Stage에서 Lv2로 승급할 수 있다. Stage 8은 새 해금 없이 시작하며, Stage 7 종료까지 연구 토큰과 승급 재화를 확보한 플레이어는 최대 연구·승급 상태로 출격할 수 있다. 표의 토큰은 전부 구매할 때의 비용이며 지급량과 승급 재화 수급은 검증이 필요하다.
 
-이미 열린 구간은 재방문해도 유지한다. 현재 맵 번호가 아니라 영구 클리어 ID 기록으로 조건을 평가한다. 연구 상한에 도달한 채 Stage에서 막히면 연구를 더 살 수 없으므로 토큰 수급과 재도전 난이도를 함께 시험해야 한다.
+[스테이지별 해금 Mermaid](turret-cu-skill-tree-stage-unlocks.mmd)
+
+## 노드 명세
+
+| ID | 노드 | 적용 대상 | 단계별 첫 진입 Stage | 최대 단계 | 단계당 토큰 | 효과 | 선행 연구 |
+|---|---|---|---|---:|---:|---|---|
+| CU_C1 | 보조 축전기 | CU 연구 | 1 | 1 | 2 | 총 전력량 +10% | 없음 |
+| CU_E1 | 전력 정류 | CU 연구 | 2 | 1 | 2 | 활성화 전력 소모 -5% | CU_C1 1단계 |
+| CU_C2 | 대용량 축전기 | CU 연구 | 4 | 1 | 3 | 총 전력량 +20% 추가 | CU_E1 1단계 |
+| CU_E2 | 고효율 전력망 | CU 연구 | 5 | 1 | 3 | 전력 소모 -10% 추가 | CU_C2 1단계 |
+| CU_H1 | CU 장갑 I | CU 연구 | 1 | 1 | 1 | CU 최대 체력 +10% | 없음 |
+| CU_H2 | CU 장갑 II | CU 연구 | 3 | 1 | 2 | CU 최대 체력 +15% 추가 | CU_H1 1단계 |
+| CU_H3 | CU 장갑 III | CU 연구 | 5 | 1 | 3 | CU 최대 체력 +25% 추가 | CU_H2 1단계 |
+| ALL_D | 공통 화력 연구 | 공통 연구 | 1 / 2 / 3 | 3 | 1 | 공격력 +5% / 단계 | 없음 |
+| ALL_H | 공통 프레임 연구 | 공통 연구 | 1 / 2 / 3 | 3 | 1 | 최대 체력 +10% / 단계 | 없음 |
+| ALL_R | 공통 탐지 연구 | 공통 연구 | 4 / 4 | 2 | 2 | 최대 공격 사거리 +5% / 단계 | ALL_D 1단계 |
+| CAN_R | Canon 구동부 | Canon 전용 | 1 / 2 / 3 | 3 | 1 | 회전 속도 +10% / 단계 | 없음 |
+| CAN_F | Canon 급탄 장치 | Canon 전용 | 2 / 3 / 4 | 3 | 2 | RPS +5% / 단계 | CAN_R 1단계 |
+| CAN_H | Canon 방열 코어 | Canon 전용 | 2 / 3 / 5 | 3 | 2 | 과열 도달 사격 시간 +10% / 단계 | CAN_R 1단계 |
+| CAN_C | Canon 순환 냉각 | Canon 전용 | 6 / 6 | 2 | 3 | 냉각 시간 -5% / 단계 | CAN_H 2단계 |
+| MIS_R | Missile 선회 장치 | Missile 전용 | 1 / 2 / 3 | 3 | 1 | 발사대 회전 속도 +10% / 단계 | 없음 |
+| MIS_F | Missile 발사 제어 | Missile 전용 | 2 / 3 / 4 | 3 | 2 | 발사 빈도 +5% / 단계 | MIS_R 1단계 |
+| MIS_H | Missile 발사 여유 | Missile 전용 | 2 / 3 / 5 | 3 | 2 | 과열 기준 발사 수 +1발 / 단계 | MIS_R 1단계 |
+| MIS_C | Missile 냉각 회로 | Missile 전용 | 6 / 6 | 2 | 3 | 냉각 시간 -5% / 단계 | MIS_H 2단계 |
+| TES_D | Tesla 방전 출력 | Tesla 전용 | 7 / 7 / 7 | 3 | 1 | 첫 대상 기준 공격력 +5% / 단계 | 없음 |
+| TES_N | Tesla 연쇄 분기 | Tesla 전용 | 7 / 7 | 2 | 2 | 추가 연쇄 대상 +1명 / 단계 | TES_D 1단계 |
+| TES_A | Tesla 전도 안정화 | Tesla 전용 | 7 / 7 / 7 | 3 | 2 | 연쇄당 피해 감소율 -5%p / 단계 | TES_D 1단계 |
+| TES_R | Tesla 연쇄 확장 | Tesla 전용 | 7 / 7 | 2 | 3 | 대상 사이 연쇄 거리 +10% / 단계 | TES_N 2단계 |
+| LAS_D | Laser 출력 렌즈 | Laser 전용 | 4 / 5 / 6 | 3 | 1 | 기본 초당 피해 +5% / 단계 | 없음 |
+| LAS_T | Laser 집속 가속 | Laser 전용 | 5 / 5 / 6 | 3 | 2 | 집중 완료 시간 -10% / 단계 | LAS_D 1단계 |
+| LAS_B | Laser 집중 증폭 | Laser 전용 | 5 / 5 / 6 | 3 | 2 | 최대 집중 피해 보너스 +5%p / 단계 | LAS_D 1단계 |
+| LAS_K | Laser 집중 관성 | Laser 전용 | 6 / 6 | 2 | 3 | 짧은 차폐 시 집중 유지 시간 +0.15초 / 단계 | LAS_T 2단계 |
 
 ## 성장 구간 개요
 
 ```mermaid
 flowchart LR
-    S1["Stage 1 시작<br/>Canon · Missile Lv1<br/>기초 상한 1"] --> S2["Stage 1 최초 클리어<br/>기초 상한 2"]
-    S2 --> S3["Stage 2 최초 클리어 · Stage 3 진입<br/>Laser Lv1 첫 등장<br/>Canon · Missile Lv2 승급 자격<br/>기초 상한 3 · 중급 상한 1"]
-    S3 --> S4["Stage 3 최초 클리어 · Stage 4 진입<br/>Laser Lv2 승급 자격<br/>중급 상한 2"]
-    S4 --> S5["Stage 4 최초 클리어 · Stage 5 진입<br/>Tesla Lv1 첫 등장<br/>Canon · Missile Lv3 승급 자격<br/>중급 최종 상한"]
-    S5 --> S6["Stage 5 최초 클리어 · Stage 6 진입<br/>Tesla Lv2 승급 자격<br/>최종 연구 개방"]
+    S1["Stage 1<br/>Canon · Missile Lv1 첫 등장<br/>연구 6단계 개방"]
+    S2["Stage 2<br/>연구 9단계 개방"]
+    S3["Stage 3<br/>Canon · Missile Lv2 승급 자격<br/>연구 9단계 개방"]
+    S4["Stage 4<br/>Laser Lv1 첫 등장<br/>연구 6단계 개방"]
+    S5["Stage 5<br/>Canon · Missile Lv3 · Laser Lv2 승급 자격<br/>연구 9단계 개방"]
+    S6["Stage 6<br/>연구 9단계 개방"]
+    S7["Stage 7<br/>Tesla Lv1 첫 등장<br/>Tesla Lv2 승급 자격<br/>모든 연구·승급 자격 개방"]
+    S8["Stage 8<br/>최대 성장 상태로 출격 가능"]
+    S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8
 ```
 
 ## 전체 Mermaid 트리
 
-노드에 적힌 최대 단계는 최종 상한이다. 이 설계에서는 성장 구간별 상한을 함께 적용한다. 여러 진입 조건은 모두 AND이며 점선 숫자는 앞 연구의 최소 구매 단계다. 동일 색은 적용 대상을 나타낸다.
+각 노드의 S 표시는 구매 단계별로 필요한 Stage다. 점선은 선행 연구와 최소 구매 단계를 표시한다.
 
 ```mermaid
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["Stage 클리어로 구간 개방<br/>시작 시 Canon · Missile Lv1"]
-    G1["시작 시<br/>성장 구간 1<br/>기초 상한 1"]
+    G1["Stage 1 시작"]
     START --> G1
-    G2["Stage 1 최초 클리어<br/>성장 구간 2<br/>기초 상한 2"]
+    G2["Stage 2 진입<br/>Stage 1 최초 클리어"]
     START --> G2
-    G3["Stage 2 최초 클리어<br/>성장 구간 3<br/>기초 상한 3 · 중급 상한 1<br/>Canon · Missile Lv2 승급 자격"]
+    G3["Stage 3 진입<br/>Stage 2 최초 클리어<br/>Canon · Missile Lv2 승급 자격"]
     START --> G3
-    G4["Stage 3 최초 클리어<br/>성장 구간 4<br/>중급 상한 2"]
+    G4["Stage 4 진입<br/>Stage 3 최초 클리어"]
     START --> G4
-    G5["Stage 4 최초 클리어<br/>성장 구간 5<br/>중급 최종 상한<br/>Canon · Missile Lv3 승급 자격"]
+    G5["Stage 5 진입<br/>Stage 4 최초 클리어<br/>Canon · Missile Lv3 승급 자격"]
     START --> G5
-    G6["Stage 5 최초 클리어<br/>성장 구간 6<br/>최종 연구 상한 2"]
+    G6["Stage 6 진입<br/>Stage 5 최초 클리어"]
     START --> G6
-    LAS1["Stage 3부터 · Laser Lv1 첫 등장"]
-    G3 --> LAS1
-    LAS2["Stage 4부터 · Laser Lv2 승급 자격<br/>최대 Lv2"]
-    G4 --> LAS2
-    TES1["Stage 5부터 · Tesla Lv1 첫 등장"]
-    G5 --> TES1
-    TES2["Stage 6부터 · Tesla Lv2 승급 자격<br/>최대 Lv2"]
-    G6 --> TES2
-    CU_C1["CU_C1 · 보조 축전기<br/>최종 최대 1단계<br/>총 전력량 +10%<br/>단계당 2 토큰"]
+    G7["Stage 7 진입<br/>Stage 6 최초 클리어<br/>모든 연구·승급 자격 개방"]
+    START --> G7
+    G8["Stage 8 진입<br/>Stage 7 최초 클리어<br/>추가 해금 없음"]
+    START --> G8
+    LAS1["Stage 4 · Laser Lv1 첫 등장"]
+    G4 --> LAS1
+    LAS2["Stage 5 · Laser Lv2 승급 자격"]
+    G5 --> LAS2
+    TES1["Stage 7 · Tesla Lv1 첫 등장"]
+    G7 --> TES1
+    TES2["Stage 7 · Tesla Lv2 승급 자격"]
+    G7 --> TES2
+    CU_C1["CU_C1 · 보조 축전기<br/>최종 최대 1단계<br/>총 전력량 +10%<br/>단계당 2 토큰<br/>단계별 해금 · S1"]
     G1 --> CU_C1
-    CU_E1["CU_E1 · 전력 정류<br/>최종 최대 1단계<br/>활성화 전력 소모 -5%<br/>단계당 2 토큰"]
+    CU_E1["CU_E1 · 전력 정류<br/>최종 최대 1단계<br/>활성화 전력 소모 -5%<br/>단계당 2 토큰<br/>단계별 해금 · S2"]
     G2 --> CU_E1
     CU_C1 -. "1단계 이상" .-> CU_E1
-    CU_C2["CU_C2 · 대용량 축전기<br/>최종 최대 1단계<br/>총 전력량 +20% 추가<br/>단계당 3 토큰"]
+    CU_C2["CU_C2 · 대용량 축전기<br/>최종 최대 1단계<br/>총 전력량 +20% 추가<br/>단계당 3 토큰<br/>단계별 해금 · S4"]
     G4 --> CU_C2
     CU_E1 -. "1단계 이상" .-> CU_C2
-    CU_E2["CU_E2 · 고효율 전력망<br/>최종 최대 1단계<br/>전력 소모 -10% 추가<br/>단계당 3 토큰"]
+    CU_E2["CU_E2 · 고효율 전력망<br/>최종 최대 1단계<br/>전력 소모 -10% 추가<br/>단계당 3 토큰<br/>단계별 해금 · S5"]
     G5 --> CU_E2
     CU_C2 -. "1단계 이상" .-> CU_E2
-    CU_H1["CU_H1 · CU 장갑 I<br/>최종 최대 1단계<br/>CU 최대 체력 +10%<br/>단계당 1 토큰"]
+    CU_H1["CU_H1 · CU 장갑 I<br/>최종 최대 1단계<br/>CU 최대 체력 +10%<br/>단계당 1 토큰<br/>단계별 해금 · S1"]
     G1 --> CU_H1
-    CU_H2["CU_H2 · CU 장갑 II<br/>최종 최대 1단계<br/>CU 최대 체력 +15% 추가<br/>단계당 2 토큰"]
+    CU_H2["CU_H2 · CU 장갑 II<br/>최종 최대 1단계<br/>CU 최대 체력 +15% 추가<br/>단계당 2 토큰<br/>단계별 해금 · S3"]
     G3 --> CU_H2
     CU_H1 -. "1단계 이상" .-> CU_H2
-    CU_H3["CU_H3 · CU 장갑 III<br/>최종 최대 1단계<br/>CU 최대 체력 +25% 추가<br/>단계당 3 토큰"]
-    G6 --> CU_H3
+    CU_H3["CU_H3 · CU 장갑 III<br/>최종 최대 1단계<br/>CU 최대 체력 +25% 추가<br/>단계당 3 토큰<br/>단계별 해금 · S5"]
+    G5 --> CU_H3
     CU_H2 -. "1단계 이상" .-> CU_H3
-    ALL_D["ALL_D · 공통 화력 연구<br/>최종 최대 3단계<br/>공격력 +5%씩<br/>단계당 1 토큰"]
+    ALL_D["ALL_D · 공통 화력 연구<br/>최종 최대 3단계<br/>공격력 +5%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> ALL_D
-    ALL_H["ALL_H · 공통 프레임 연구<br/>최종 최대 3단계<br/>최대 체력 +10%씩<br/>단계당 1 토큰"]
+    ALL_H["ALL_H · 공통 프레임 연구<br/>최종 최대 3단계<br/>최대 체력 +10%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> ALL_H
-    ALL_R["ALL_R · 공통 탐지 연구<br/>최종 최대 2단계<br/>최대 공격 사거리 +5%씩<br/>단계당 2 토큰"]
-    G3 --> ALL_R
+    ALL_R["ALL_R · 공통 탐지 연구<br/>최종 최대 2단계<br/>최대 공격 사거리 +5%씩<br/>단계당 2 토큰<br/>단계별 해금 · S4 / S4"]
+    G4 --> ALL_R
     ALL_D -. "1단계 이상" .-> ALL_R
-    CAN_R["CAN_R · Canon 구동부<br/>최종 최대 3단계<br/>회전 속도 +10%씩<br/>단계당 1 토큰"]
+    CAN_R["CAN_R · Canon 구동부<br/>최종 최대 3단계<br/>회전 속도 +10%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> CAN_R
-    CAN_F["CAN_F · Canon 급탄 장치<br/>최종 최대 3단계<br/>RPS +5%씩<br/>단계당 2 토큰"]
-    G3 --> CAN_F
+    CAN_F["CAN_F · Canon 급탄 장치<br/>최종 최대 3단계<br/>RPS +5%씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S4"]
+    G2 --> CAN_F
     CAN_R -. "1단계 이상" .-> CAN_F
-    CAN_H["CAN_H · Canon 방열 코어<br/>최종 최대 3단계<br/>과열 도달 사격 시간 +10%씩<br/>단계당 2 토큰"]
-    G3 --> CAN_H
+    CAN_H["CAN_H · Canon 방열 코어<br/>최종 최대 3단계<br/>과열 도달 사격 시간 +10%씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S5"]
+    G2 --> CAN_H
     CAN_R -. "1단계 이상" .-> CAN_H
-    CAN_C["CAN_C · Canon 순환 냉각<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰"]
+    CAN_C["CAN_C · Canon 순환 냉각<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰<br/>단계별 해금 · S6 / S6"]
     G6 --> CAN_C
     CAN_H -. "2단계 이상" .-> CAN_C
-    MIS_R["MIS_R · Missile 선회 장치<br/>최종 최대 3단계<br/>발사대 회전 속도 +10%씩<br/>단계당 1 토큰"]
+    MIS_R["MIS_R · Missile 선회 장치<br/>최종 최대 3단계<br/>발사대 회전 속도 +10%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> MIS_R
-    MIS_F["MIS_F · Missile 발사 제어<br/>최종 최대 3단계<br/>발사 빈도 +5%씩<br/>단계당 2 토큰"]
-    G3 --> MIS_F
+    MIS_F["MIS_F · Missile 발사 제어<br/>최종 최대 3단계<br/>발사 빈도 +5%씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S4"]
+    G2 --> MIS_F
     MIS_R -. "1단계 이상" .-> MIS_F
-    MIS_H["MIS_H · Missile 발사 여유<br/>최종 최대 3단계<br/>과열 기준 발사 수 +1발씩<br/>단계당 2 토큰"]
-    G3 --> MIS_H
+    MIS_H["MIS_H · Missile 발사 여유<br/>최종 최대 3단계<br/>과열 기준 발사 수 +1발씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S5"]
+    G2 --> MIS_H
     MIS_R -. "1단계 이상" .-> MIS_H
-    MIS_C["MIS_C · Missile 냉각 회로<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰"]
+    MIS_C["MIS_C · Missile 냉각 회로<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰<br/>단계별 해금 · S6 / S6"]
     G6 --> MIS_C
     MIS_H -. "2단계 이상" .-> MIS_C
-    TES_D["TES_D · Tesla 방전 출력<br/>최종 최대 3단계<br/>첫 대상 기준 공격력 +5%씩<br/>단계당 1 토큰"]
+    TES_D["TES_D · Tesla 방전 출력<br/>최종 최대 3단계<br/>첫 대상 기준 공격력 +5%씩<br/>단계당 1 토큰<br/>단계별 해금 · S7 / S7 / S7"]
     TES1 --> TES_D
-    TES_N["TES_N · Tesla 연쇄 분기<br/>최종 최대 2단계<br/>추가 연쇄 대상 +1명씩<br/>단계당 2 토큰"]
-    G6 --> TES_N
+    TES_N["TES_N · Tesla 연쇄 분기<br/>최종 최대 2단계<br/>추가 연쇄 대상 +1명씩<br/>단계당 2 토큰<br/>단계별 해금 · S7 / S7"]
+    G7 --> TES_N
     TES_D -. "1단계 이상" .-> TES_N
-    TES_A["TES_A · Tesla 전도 안정화<br/>최종 최대 3단계<br/>연쇄당 피해 감소율 -5%p씩<br/>단계당 2 토큰"]
-    G6 --> TES_A
+    TES_A["TES_A · Tesla 전도 안정화<br/>최종 최대 3단계<br/>연쇄당 피해 감소율 -5%p씩<br/>단계당 2 토큰<br/>단계별 해금 · S7 / S7 / S7"]
+    G7 --> TES_A
     TES_D -. "1단계 이상" .-> TES_A
-    TES_R["TES_R · Tesla 연쇄 확장<br/>최종 최대 2단계<br/>대상 사이 연쇄 거리 +10%씩<br/>단계당 3 토큰"]
-    G6 --> TES_R
+    TES_R["TES_R · Tesla 연쇄 확장<br/>최종 최대 2단계<br/>대상 사이 연쇄 거리 +10%씩<br/>단계당 3 토큰<br/>단계별 해금 · S7 / S7"]
+    G7 --> TES_R
     TES_N -. "2단계 이상" .-> TES_R
-    LAS_D["LAS_D · Laser 출력 렌즈<br/>최종 최대 3단계<br/>기본 초당 피해 +5%씩<br/>단계당 1 토큰"]
+    LAS_D["LAS_D · Laser 출력 렌즈<br/>최종 최대 3단계<br/>기본 초당 피해 +5%씩<br/>단계당 1 토큰<br/>단계별 해금 · S4 / S5 / S6"]
     LAS1 --> LAS_D
-    LAS_T["LAS_T · Laser 집속 가속<br/>최종 최대 3단계<br/>집중 완료 시간 -10%씩<br/>단계당 2 토큰"]
-    G4 --> LAS_T
+    LAS_T["LAS_T · Laser 집속 가속<br/>최종 최대 3단계<br/>집중 완료 시간 -10%씩<br/>단계당 2 토큰<br/>단계별 해금 · S5 / S5 / S6"]
+    G5 --> LAS_T
     LAS_D -. "1단계 이상" .-> LAS_T
-    LAS_B["LAS_B · Laser 집중 증폭<br/>최종 최대 3단계<br/>최대 집중 피해 보너스 +5%p씩<br/>단계당 2 토큰"]
-    G4 --> LAS_B
+    LAS_B["LAS_B · Laser 집중 증폭<br/>최종 최대 3단계<br/>최대 집중 피해 보너스 +5%p씩<br/>단계당 2 토큰<br/>단계별 해금 · S5 / S5 / S6"]
+    G5 --> LAS_B
     LAS_D -. "1단계 이상" .-> LAS_B
-    LAS_K["LAS_K · Laser 집중 관성<br/>최종 최대 2단계<br/>짧은 차폐 시 집중 유지 시간 +0.15초씩<br/>단계당 3 토큰"]
+    LAS_K["LAS_K · Laser 집중 관성<br/>최종 최대 2단계<br/>짧은 차폐 시 집중 유지 시간 +0.15초씩<br/>단계당 3 토큰<br/>단계별 해금 · S6 / S6"]
     G6 --> LAS_K
     LAS_T -. "2단계 이상" .-> LAS_K
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
@@ -157,7 +199,7 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G1,G2,G3,G4,G5,G6 gate;
+    class START,G1,G2,G3,G4,G5,G6,G7,G8 gate;
     class CU_C1,CU_E1,CU_C2,CU_E2,CU_H1,CU_H2,CU_H3 cu;
     class ALL_D,ALL_H,ALL_R common;
     class CAN_R,CAN_F,CAN_H,CAN_C canon;
@@ -165,37 +207,6 @@ flowchart TB
     class TES1,TES2,TES_D,TES_N,TES_A,TES_R tesla;
     class LAS1,LAS2,LAS_D,LAS_T,LAS_B,LAS_K laser;
 ```
-
-## 노드 명세
-
-| ID | 노드 | 적용 대상 | 구간 | 최대 단계 | 단계당 토큰 | 효과 | 선행 연구 |
-|---|---|---|---|---:|---:|---|---|
-| CU_C1 | 보조 축전기 | CU 연구 | 성장 구간 1 | 1 | 2 | 총 전력량 +10% | 없음 |
-| CU_E1 | 전력 정류 | CU 연구 | 성장 구간 2 | 1 | 2 | 활성화 전력 소모 -5% | CU_C1 1단계 |
-| CU_C2 | 대용량 축전기 | CU 연구 | 성장 구간 4 | 1 | 3 | 총 전력량 +20% 추가 | CU_E1 1단계 |
-| CU_E2 | 고효율 전력망 | CU 연구 | 성장 구간 5 | 1 | 3 | 전력 소모 -10% 추가 | CU_C2 1단계 |
-| CU_H1 | CU 장갑 I | CU 연구 | 성장 구간 1 | 1 | 1 | CU 최대 체력 +10% | 없음 |
-| CU_H2 | CU 장갑 II | CU 연구 | 성장 구간 3 | 1 | 2 | CU 최대 체력 +15% 추가 | CU_H1 1단계 |
-| CU_H3 | CU 장갑 III | CU 연구 | 성장 구간 6 | 1 | 3 | CU 최대 체력 +25% 추가 | CU_H2 1단계 |
-| ALL_D | 공통 화력 연구 | 공통 연구 | 성장 구간 1 | 3 | 1 | 공격력 +5% / 단계 | 없음 |
-| ALL_H | 공통 프레임 연구 | 공통 연구 | 성장 구간 1 | 3 | 1 | 최대 체력 +10% / 단계 | 없음 |
-| ALL_R | 공통 탐지 연구 | 공통 연구 | 성장 구간 3 | 2 | 2 | 최대 공격 사거리 +5% / 단계 | ALL_D 1단계 |
-| CAN_R | Canon 구동부 | Canon 전용 | 성장 구간 1 | 3 | 1 | 회전 속도 +10% / 단계 | 없음 |
-| CAN_F | Canon 급탄 장치 | Canon 전용 | 성장 구간 3 | 3 | 2 | RPS +5% / 단계 | CAN_R 1단계 |
-| CAN_H | Canon 방열 코어 | Canon 전용 | 성장 구간 3 | 3 | 2 | 과열 도달 사격 시간 +10% / 단계 | CAN_R 1단계 |
-| CAN_C | Canon 순환 냉각 | Canon 전용 | 성장 구간 6 | 2 | 3 | 냉각 시간 -5% / 단계 | CAN_H 2단계 |
-| MIS_R | Missile 선회 장치 | Missile 전용 | 성장 구간 1 | 3 | 1 | 발사대 회전 속도 +10% / 단계 | 없음 |
-| MIS_F | Missile 발사 제어 | Missile 전용 | 성장 구간 3 | 3 | 2 | 발사 빈도 +5% / 단계 | MIS_R 1단계 |
-| MIS_H | Missile 발사 여유 | Missile 전용 | 성장 구간 3 | 3 | 2 | 과열 기준 발사 수 +1발 / 단계 | MIS_R 1단계 |
-| MIS_C | Missile 냉각 회로 | Missile 전용 | 성장 구간 6 | 2 | 3 | 냉각 시간 -5% / 단계 | MIS_H 2단계 |
-| TES_D | Tesla 방전 출력 | Tesla 전용 | 성장 구간 5 | 3 | 1 | 첫 대상 기준 공격력 +5% / 단계 | 없음 |
-| TES_N | Tesla 연쇄 분기 | Tesla 전용 | 성장 구간 6 | 2 | 2 | 추가 연쇄 대상 +1명 / 단계 | TES_D 1단계 |
-| TES_A | Tesla 전도 안정화 | Tesla 전용 | 성장 구간 6 | 3 | 2 | 연쇄당 피해 감소율 -5%p / 단계 | TES_D 1단계 |
-| TES_R | Tesla 연쇄 확장 | Tesla 전용 | 성장 구간 6 | 2 | 3 | 대상 사이 연쇄 거리 +10% / 단계 | TES_N 2단계 |
-| LAS_D | Laser 출력 렌즈 | Laser 전용 | 성장 구간 3 | 3 | 1 | 기본 초당 피해 +5% / 단계 | 없음 |
-| LAS_T | Laser 집속 가속 | Laser 전용 | 성장 구간 4 | 3 | 2 | 집중 완료 시간 -10% / 단계 | LAS_D 1단계 |
-| LAS_B | Laser 집중 증폭 | Laser 전용 | 성장 구간 4 | 3 | 2 | 최대 집중 피해 보너스 +5%p / 단계 | LAS_D 1단계 |
-| LAS_K | Laser 집중 관성 | Laser 전용 | 성장 구간 6 | 2 | 3 | 짧은 차폐 시 집중 유지 시간 +0.15초 / 단계 | LAS_T 2단계 |
 
 ## 터렛별 상세 Mermaid
 
@@ -207,36 +218,34 @@ flowchart TB
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["CU 연구<br/>Stage 클리어로 구간 개방"]
-    G1["시작 시<br/>성장 구간 1<br/>기초 상한 1"]
+    G1["Stage 1 시작"]
     START --> G1
-    G2["Stage 1 최초 클리어<br/>성장 구간 2<br/>기초 상한 2"]
+    G2["Stage 2 진입<br/>Stage 1 최초 클리어"]
     START --> G2
-    G3["Stage 2 최초 클리어<br/>성장 구간 3<br/>기초 상한 3 · 중급 상한 1"]
+    G3["Stage 3 진입<br/>Stage 2 최초 클리어"]
     START --> G3
-    G4["Stage 3 최초 클리어<br/>성장 구간 4<br/>중급 상한 2"]
+    G4["Stage 4 진입<br/>Stage 3 최초 클리어"]
     START --> G4
-    G5["Stage 4 최초 클리어<br/>성장 구간 5<br/>중급 최종 상한"]
+    G5["Stage 5 진입<br/>Stage 4 최초 클리어"]
     START --> G5
-    G6["Stage 5 최초 클리어<br/>성장 구간 6<br/>최종 연구 상한 2"]
-    START --> G6
-    CU_C1["CU_C1 · 보조 축전기<br/>최종 최대 1단계<br/>총 전력량 +10%<br/>단계당 2 토큰"]
+    CU_C1["CU_C1 · 보조 축전기<br/>최종 최대 1단계<br/>총 전력량 +10%<br/>단계당 2 토큰<br/>단계별 해금 · S1"]
     G1 --> CU_C1
-    CU_E1["CU_E1 · 전력 정류<br/>최종 최대 1단계<br/>활성화 전력 소모 -5%<br/>단계당 2 토큰"]
+    CU_E1["CU_E1 · 전력 정류<br/>최종 최대 1단계<br/>활성화 전력 소모 -5%<br/>단계당 2 토큰<br/>단계별 해금 · S2"]
     G2 --> CU_E1
     CU_C1 -. "1단계 이상" .-> CU_E1
-    CU_C2["CU_C2 · 대용량 축전기<br/>최종 최대 1단계<br/>총 전력량 +20% 추가<br/>단계당 3 토큰"]
+    CU_C2["CU_C2 · 대용량 축전기<br/>최종 최대 1단계<br/>총 전력량 +20% 추가<br/>단계당 3 토큰<br/>단계별 해금 · S4"]
     G4 --> CU_C2
     CU_E1 -. "1단계 이상" .-> CU_C2
-    CU_E2["CU_E2 · 고효율 전력망<br/>최종 최대 1단계<br/>전력 소모 -10% 추가<br/>단계당 3 토큰"]
+    CU_E2["CU_E2 · 고효율 전력망<br/>최종 최대 1단계<br/>전력 소모 -10% 추가<br/>단계당 3 토큰<br/>단계별 해금 · S5"]
     G5 --> CU_E2
     CU_C2 -. "1단계 이상" .-> CU_E2
-    CU_H1["CU_H1 · CU 장갑 I<br/>최종 최대 1단계<br/>CU 최대 체력 +10%<br/>단계당 1 토큰"]
+    CU_H1["CU_H1 · CU 장갑 I<br/>최종 최대 1단계<br/>CU 최대 체력 +10%<br/>단계당 1 토큰<br/>단계별 해금 · S1"]
     G1 --> CU_H1
-    CU_H2["CU_H2 · CU 장갑 II<br/>최종 최대 1단계<br/>CU 최대 체력 +15% 추가<br/>단계당 2 토큰"]
+    CU_H2["CU_H2 · CU 장갑 II<br/>최종 최대 1단계<br/>CU 최대 체력 +15% 추가<br/>단계당 2 토큰<br/>단계별 해금 · S3"]
     G3 --> CU_H2
     CU_H1 -. "1단계 이상" .-> CU_H2
-    CU_H3["CU_H3 · CU 장갑 III<br/>최종 최대 1단계<br/>CU 최대 체력 +25% 추가<br/>단계당 3 토큰"]
-    G6 --> CU_H3
+    CU_H3["CU_H3 · CU 장갑 III<br/>최종 최대 1단계<br/>CU 최대 체력 +25% 추가<br/>단계당 3 토큰<br/>단계별 해금 · S5"]
+    G5 --> CU_H3
     CU_H2 -. "1단계 이상" .-> CU_H3
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
     classDef cu fill:#EDF1E7,stroke:#717E51,color:#29331C;
@@ -245,7 +254,7 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G1,G2,G3,G4,G5,G6 gate;
+    class START,G1,G2,G3,G4,G5 gate;
     class CU_C1,CU_E1,CU_C2,CU_E2,CU_H1,CU_H2,CU_H3 cu;
 ```
 
@@ -255,16 +264,16 @@ flowchart TB
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["공통 연구<br/>Stage 클리어로 구간 개방"]
-    G1["시작 시<br/>성장 구간 1<br/>기초 상한 1"]
+    G1["Stage 1 시작"]
     START --> G1
-    G3["Stage 2 최초 클리어<br/>성장 구간 3<br/>기초 상한 3 · 중급 상한 1"]
-    START --> G3
-    ALL_D["ALL_D · 공통 화력 연구<br/>최종 최대 3단계<br/>공격력 +5%씩<br/>단계당 1 토큰"]
+    G4["Stage 4 진입<br/>Stage 3 최초 클리어"]
+    START --> G4
+    ALL_D["ALL_D · 공통 화력 연구<br/>최종 최대 3단계<br/>공격력 +5%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> ALL_D
-    ALL_H["ALL_H · 공통 프레임 연구<br/>최종 최대 3단계<br/>최대 체력 +10%씩<br/>단계당 1 토큰"]
+    ALL_H["ALL_H · 공통 프레임 연구<br/>최종 최대 3단계<br/>최대 체력 +10%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> ALL_H
-    ALL_R["ALL_R · 공통 탐지 연구<br/>최종 최대 2단계<br/>최대 공격 사거리 +5%씩<br/>단계당 2 토큰"]
-    G3 --> ALL_R
+    ALL_R["ALL_R · 공통 탐지 연구<br/>최종 최대 2단계<br/>최대 공격 사거리 +5%씩<br/>단계당 2 토큰<br/>단계별 해금 · S4 / S4"]
+    G4 --> ALL_R
     ALL_D -. "1단계 이상" .-> ALL_R
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
     classDef cu fill:#EDF1E7,stroke:#717E51,color:#29331C;
@@ -273,7 +282,7 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G1,G3 gate;
+    class START,G1,G4 gate;
     class ALL_D,ALL_H,ALL_R common;
 ```
 
@@ -283,21 +292,25 @@ flowchart TB
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["Canon 전용<br/>Stage 클리어로 구간 개방"]
-    G1["시작 시<br/>성장 구간 1<br/>기초 상한 1"]
+    G1["Stage 1 시작"]
     START --> G1
-    G3["Stage 2 최초 클리어<br/>성장 구간 3<br/>기초 상한 3 · 중급 상한 1<br/>Canon Lv2 승급 자격"]
+    G2["Stage 2 진입<br/>Stage 1 최초 클리어"]
+    START --> G2
+    G3["Stage 3 진입<br/>Stage 2 최초 클리어<br/>Canon Lv2 승급 자격"]
     START --> G3
-    G6["Stage 5 최초 클리어<br/>성장 구간 6<br/>최종 연구 상한 2"]
+    G5["Stage 5 진입<br/>Stage 4 최초 클리어<br/>Canon Lv3 승급 자격"]
+    START --> G5
+    G6["Stage 6 진입<br/>Stage 5 최초 클리어"]
     START --> G6
-    CAN_R["CAN_R · Canon 구동부<br/>최종 최대 3단계<br/>회전 속도 +10%씩<br/>단계당 1 토큰"]
+    CAN_R["CAN_R · Canon 구동부<br/>최종 최대 3단계<br/>회전 속도 +10%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> CAN_R
-    CAN_F["CAN_F · Canon 급탄 장치<br/>최종 최대 3단계<br/>RPS +5%씩<br/>단계당 2 토큰"]
-    G3 --> CAN_F
+    CAN_F["CAN_F · Canon 급탄 장치<br/>최종 최대 3단계<br/>RPS +5%씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S4"]
+    G2 --> CAN_F
     CAN_R -. "1단계 이상" .-> CAN_F
-    CAN_H["CAN_H · Canon 방열 코어<br/>최종 최대 3단계<br/>과열 도달 사격 시간 +10%씩<br/>단계당 2 토큰"]
-    G3 --> CAN_H
+    CAN_H["CAN_H · Canon 방열 코어<br/>최종 최대 3단계<br/>과열 도달 사격 시간 +10%씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S5"]
+    G2 --> CAN_H
     CAN_R -. "1단계 이상" .-> CAN_H
-    CAN_C["CAN_C · Canon 순환 냉각<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰"]
+    CAN_C["CAN_C · Canon 순환 냉각<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰<br/>단계별 해금 · S6 / S6"]
     G6 --> CAN_C
     CAN_H -. "2단계 이상" .-> CAN_C
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
@@ -307,7 +320,7 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G1,G3,G6 gate;
+    class START,G1,G2,G3,G5,G6 gate;
     class CAN_R,CAN_F,CAN_H,CAN_C canon;
 ```
 
@@ -317,21 +330,25 @@ flowchart TB
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["Missile 전용<br/>Stage 클리어로 구간 개방"]
-    G1["시작 시<br/>성장 구간 1<br/>기초 상한 1"]
+    G1["Stage 1 시작"]
     START --> G1
-    G3["Stage 2 최초 클리어<br/>성장 구간 3<br/>기초 상한 3 · 중급 상한 1<br/>Missile Lv2 승급 자격"]
+    G2["Stage 2 진입<br/>Stage 1 최초 클리어"]
+    START --> G2
+    G3["Stage 3 진입<br/>Stage 2 최초 클리어<br/>Missile Lv2 승급 자격"]
     START --> G3
-    G6["Stage 5 최초 클리어<br/>성장 구간 6<br/>최종 연구 상한 2"]
+    G5["Stage 5 진입<br/>Stage 4 최초 클리어<br/>Missile Lv3 승급 자격"]
+    START --> G5
+    G6["Stage 6 진입<br/>Stage 5 최초 클리어"]
     START --> G6
-    MIS_R["MIS_R · Missile 선회 장치<br/>최종 최대 3단계<br/>발사대 회전 속도 +10%씩<br/>단계당 1 토큰"]
+    MIS_R["MIS_R · Missile 선회 장치<br/>최종 최대 3단계<br/>발사대 회전 속도 +10%씩<br/>단계당 1 토큰<br/>단계별 해금 · S1 / S2 / S3"]
     G1 --> MIS_R
-    MIS_F["MIS_F · Missile 발사 제어<br/>최종 최대 3단계<br/>발사 빈도 +5%씩<br/>단계당 2 토큰"]
-    G3 --> MIS_F
+    MIS_F["MIS_F · Missile 발사 제어<br/>최종 최대 3단계<br/>발사 빈도 +5%씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S4"]
+    G2 --> MIS_F
     MIS_R -. "1단계 이상" .-> MIS_F
-    MIS_H["MIS_H · Missile 발사 여유<br/>최종 최대 3단계<br/>과열 기준 발사 수 +1발씩<br/>단계당 2 토큰"]
-    G3 --> MIS_H
+    MIS_H["MIS_H · Missile 발사 여유<br/>최종 최대 3단계<br/>과열 기준 발사 수 +1발씩<br/>단계당 2 토큰<br/>단계별 해금 · S2 / S3 / S5"]
+    G2 --> MIS_H
     MIS_R -. "1단계 이상" .-> MIS_H
-    MIS_C["MIS_C · Missile 냉각 회로<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰"]
+    MIS_C["MIS_C · Missile 냉각 회로<br/>최종 최대 2단계<br/>냉각 시간 -5%씩<br/>단계당 3 토큰<br/>단계별 해금 · S6 / S6"]
     G6 --> MIS_C
     MIS_H -. "2단계 이상" .-> MIS_C
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
@@ -341,7 +358,7 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G1,G3,G6 gate;
+    class START,G1,G2,G3,G5,G6 gate;
     class MIS_R,MIS_F,MIS_H,MIS_C missile;
 ```
 
@@ -351,24 +368,22 @@ flowchart TB
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["Tesla 전용<br/>Stage 클리어로 구간 개방"]
-    G5["Stage 4 최초 클리어"]
-    START --> G5
-    G6["Stage 5 최초 클리어<br/>최종 연구 개방"]
-    START --> G6
-    TES1["Stage 5부터 · Tesla Lv1 첫 등장"]
-    G5 --> TES1
-    TES2["Stage 6부터 · Tesla Lv2 승급 자격<br/>최대 Lv2"]
-    G6 --> TES2
-    TES_D["TES_D · Tesla 방전 출력<br/>최종 최대 3단계<br/>첫 대상 기준 공격력 +5%씩<br/>단계당 1 토큰"]
+    G7["Stage 7 진입<br/>Stage 6 최초 클리어"]
+    START --> G7
+    TES1["Stage 7 · Tesla Lv1 첫 등장"]
+    G7 --> TES1
+    TES2["Stage 7 · Tesla Lv2 승급 자격"]
+    G7 --> TES2
+    TES_D["TES_D · Tesla 방전 출력<br/>최종 최대 3단계<br/>첫 대상 기준 공격력 +5%씩<br/>단계당 1 토큰<br/>단계별 해금 · S7 / S7 / S7"]
     TES1 --> TES_D
-    TES_N["TES_N · Tesla 연쇄 분기<br/>최종 최대 2단계<br/>추가 연쇄 대상 +1명씩<br/>단계당 2 토큰"]
-    G6 --> TES_N
+    TES_N["TES_N · Tesla 연쇄 분기<br/>최종 최대 2단계<br/>추가 연쇄 대상 +1명씩<br/>단계당 2 토큰<br/>단계별 해금 · S7 / S7"]
+    G7 --> TES_N
     TES_D -. "1단계 이상" .-> TES_N
-    TES_A["TES_A · Tesla 전도 안정화<br/>최종 최대 3단계<br/>연쇄당 피해 감소율 -5%p씩<br/>단계당 2 토큰"]
-    G6 --> TES_A
+    TES_A["TES_A · Tesla 전도 안정화<br/>최종 최대 3단계<br/>연쇄당 피해 감소율 -5%p씩<br/>단계당 2 토큰<br/>단계별 해금 · S7 / S7 / S7"]
+    G7 --> TES_A
     TES_D -. "1단계 이상" .-> TES_A
-    TES_R["TES_R · Tesla 연쇄 확장<br/>최종 최대 2단계<br/>대상 사이 연쇄 거리 +10%씩<br/>단계당 3 토큰"]
-    G6 --> TES_R
+    TES_R["TES_R · Tesla 연쇄 확장<br/>최종 최대 2단계<br/>대상 사이 연쇄 거리 +10%씩<br/>단계당 3 토큰<br/>단계별 해금 · S7 / S7"]
+    G7 --> TES_R
     TES_N -. "2단계 이상" .-> TES_R
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
     classDef cu fill:#EDF1E7,stroke:#717E51,color:#29331C;
@@ -377,7 +392,7 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G5,G6 gate;
+    class START,G7 gate;
     class TES1,TES2,TES_D,TES_N,TES_A,TES_R tesla;
 ```
 
@@ -387,25 +402,25 @@ flowchart TB
 %% 4종 터렛 / 설계 제안 / 입력 조건은 모두 AND
 flowchart TB
     START["Laser 전용<br/>Stage 클리어로 구간 개방"]
-    G3["Stage 2 최초 클리어"]
-    START --> G3
-    G4["Stage 3 최초 클리어"]
+    G4["Stage 4 진입<br/>Stage 3 최초 클리어"]
     START --> G4
-    G6["Stage 5 최초 클리어<br/>최종 연구 개방"]
+    G5["Stage 5 진입<br/>Stage 4 최초 클리어"]
+    START --> G5
+    G6["Stage 6 진입<br/>Stage 5 최초 클리어"]
     START --> G6
-    LAS1["Stage 3부터 · Laser Lv1 첫 등장"]
-    G3 --> LAS1
-    LAS2["Stage 4부터 · Laser Lv2 승급 자격<br/>최대 Lv2"]
-    G4 --> LAS2
-    LAS_D["LAS_D · Laser 출력 렌즈<br/>최종 최대 3단계<br/>기본 초당 피해 +5%씩<br/>단계당 1 토큰"]
+    LAS1["Stage 4 · Laser Lv1 첫 등장"]
+    G4 --> LAS1
+    LAS2["Stage 5 · Laser Lv2 승급 자격"]
+    G5 --> LAS2
+    LAS_D["LAS_D · Laser 출력 렌즈<br/>최종 최대 3단계<br/>기본 초당 피해 +5%씩<br/>단계당 1 토큰<br/>단계별 해금 · S4 / S5 / S6"]
     LAS1 --> LAS_D
-    LAS_T["LAS_T · Laser 집속 가속<br/>최종 최대 3단계<br/>집중 완료 시간 -10%씩<br/>단계당 2 토큰"]
-    G4 --> LAS_T
+    LAS_T["LAS_T · Laser 집속 가속<br/>최종 최대 3단계<br/>집중 완료 시간 -10%씩<br/>단계당 2 토큰<br/>단계별 해금 · S5 / S5 / S6"]
+    G5 --> LAS_T
     LAS_D -. "1단계 이상" .-> LAS_T
-    LAS_B["LAS_B · Laser 집중 증폭<br/>최종 최대 3단계<br/>최대 집중 피해 보너스 +5%p씩<br/>단계당 2 토큰"]
-    G4 --> LAS_B
+    LAS_B["LAS_B · Laser 집중 증폭<br/>최종 최대 3단계<br/>최대 집중 피해 보너스 +5%p씩<br/>단계당 2 토큰<br/>단계별 해금 · S5 / S5 / S6"]
+    G5 --> LAS_B
     LAS_D -. "1단계 이상" .-> LAS_B
-    LAS_K["LAS_K · Laser 집중 관성<br/>최종 최대 2단계<br/>짧은 차폐 시 집중 유지 시간 +0.15초씩<br/>단계당 3 토큰"]
+    LAS_K["LAS_K · Laser 집중 관성<br/>최종 최대 2단계<br/>짧은 차폐 시 집중 유지 시간 +0.15초씩<br/>단계당 3 토큰<br/>단계별 해금 · S6 / S6"]
     G6 --> LAS_K
     LAS_T -. "2단계 이상" .-> LAS_K
     classDef gate fill:#E4EDF7,stroke:#496681,color:#142535,stroke-width:2px;
@@ -415,9 +430,10 @@ flowchart TB
     classDef missile fill:#E4EDF7,stroke:#58769A,color:#1C3049;
     classDef tesla fill:#EEE6F6,stroke:#80609B,color:#342042;
     classDef laser fill:#E2F2E9,stroke:#4D7D65,color:#1B3929;
-    class START,G3,G4,G6 gate;
+    class START,G4,G5,G6 gate;
     class LAS1,LAS2,LAS_D,LAS_T,LAS_B,LAS_K laser;
 ```
+
 
 ## 네 종류의 역할과 제안 전투 모델
 

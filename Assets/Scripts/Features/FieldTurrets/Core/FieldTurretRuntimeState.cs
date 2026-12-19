@@ -147,6 +147,13 @@ namespace TeamHJD.Game.FieldTurrets
             _isTemporarilySuspended = isTemporarilySuspended;
         }
 
+        internal void RescaleHealth(int previousMaximum, int maximum)
+        {
+            if (!_healthInitialized || previousMaximum == maximum) return;
+            _currentHealth = FieldTurretController.RestoreHealthRatio(_currentHealth, previousMaximum, maximum, _isDestroyed);
+            if (_currentHealth == maximum) _pendingRepairHealth = 0d;
+        }
+
         internal void InitializeHealth(int maxHealth)
         {
             if (_healthInitialized)

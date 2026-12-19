@@ -40,6 +40,7 @@ namespace TeamHJD.Game.FieldTurrets
         [SerializeField] private FieldTurretRuntimeState _runtimeState = new();
 
         private FieldTurretActivationController _activationController;
+        protected FieldTurretResearchProgress AppliedResearch { get; private set; }
         [SerializeField] private FieldTurretController _turretController;
         private IFieldTurretPowerSource _configuredPowerSource;
         private SpriteRenderer _minimumRangeRenderer;
@@ -104,19 +105,18 @@ namespace TeamHJD.Game.FieldTurrets
         public int ReservedPower => _activationController?.ReservedPower ?? 0;
         public bool IsLocked => _runtimeState.IsLocked;
         public int CurrentHealth => _runtimeState.CurrentHealth;
-        public int MaxHealth => _definition != null ? _definition.MaxHealth : 0;
-        public int EffectiveDamage => _definition == null
-            ? 0
-            : _runtimeState.GetEffectiveDamage(_definition.Damage);
-        public int EffectivePower => _definition == null
-            ? 0
-            : _runtimeState.GetEffectivePower(_definition.Power);
+        public int MaxHealth => _definition == null ? 0 : AppliedResearch?.TurretHealth(_definition.MaxHealth) ?? _definition.MaxHealth;
+        public int EffectiveDamage => _definition == null ? 0 : AppliedResearch == null
+            ? _runtimeState.GetEffectiveDamage(_definition.Damage)
+            : Kind == FieldTurretKind.Laser ? GetLaserDamage(0f)
+            : (int)System.Math.Clamp((long)AppliedResearch.AttackDamage(_definition.Damage) + _runtimeState.DamageBonus, 0, int.MaxValue);
+        public int EffectivePower => _definition == null ? 0 : GetPowerForResearch(AppliedResearch);
         public virtual int ProjectilesPerShot => 1;
-        public virtual float TheoreticalDps => _definition == null ? 0f : EffectiveDamage * _definition.FireRate * ProjectilesPerShot;
+        public virtual float TheoreticalDps => _definition == null ? 0f : EffectiveDamage * FireRate * ProjectilesPerShot;
         public float DpsPerPower => EffectivePower > 0 ? TheoreticalDps / EffectivePower : 0f;
         public float EffectiveRange => _definition == null
             ? 0f
-            : Mathf.Max(0f, _definition.Range * (1f + _runtimeState.RangeModifierRatio));
+            : Mathf.Max(0f, AppliedResearch?.Range(_definition.Range) ?? _definition.Range * (1f + _runtimeState.RangeModifierRatio));
         public bool ShowRange { get; set; }
         // Spec upgrades change the outer radius only. Keep the physical dead zone fixed.
         public float MinimumRange => UsesMinimumRange
@@ -131,8 +131,11 @@ namespace TeamHJD.Game.FieldTurrets
         protected SpriteRenderer GunRenderer => gunRenderer;
         protected SpriteRenderer RangeRenderer => rangeRenderer;
         protected float Range => EffectiveRange;
-        protected float RotationSpeed => _definition.RotationSpeed;
-        protected float FireRate => _definition.FireRate;
+        protected virtual float RotationSpeed => _definition.RotationSpeed;
+        public float EffectiveFireRate => _definition == null ? 0f : AppliedResearch?.FireRate(_definition.FireRate, Kind) ?? _definition.FireRate;
+        protected float FireRate => EffectiveFireRate;
+        protected int GetLaserDamage(float focusBonus) => AppliedResearch == null ? EffectiveDamage :
+            AppliedResearch.LaserDamage(_definition.Damage, _runtimeState.DamageBonus, focusBonus);
         protected int Power => EffectivePower;
         protected int Level => _definition.Level;
         protected int RPM => (int)(60 / (1 / FireRate));
@@ -210,6 +213,23 @@ namespace TeamHJD.Game.FieldTurrets
 
         internal bool UsesPowerSource(IFieldTurretPowerSource source) => ReferenceEquals(_configuredPowerSource, source);
 
+        internal int GetPowerForResearch(FieldTurretResearchProgress research) =>
+            research?.ActivationCost(_definition.Power) ?? _runtimeState.GetEffectivePower(_definition.Power);
+
+        // The owner reconciles all active reservations and publishes the shared budget after applying every actor.
+        internal void ApplyResearch(FieldTurretResearchProgress research)
+        {
+            if (ReferenceEquals(AppliedResearch, research)) return;
+
+            int previousMaximum = MaxHealth;
+            AppliedResearch = research;
+            _runtimeState.RescaleHealth(previousMaximum, MaxHealth);
+            _activationController.ApplyResearchCost(EffectivePower);
+            RefreshRangeVisual();
+        }
+
+        internal void PublishResearch() => FieldTurretInstanceRegistry.NotifyHealthChanged(this, CurrentHealth, MaxHealth);
+
         protected bool ConfigureActivation(IFieldTurretPowerSource powerSource)
         {
             if (IsInitialized) return true;
@@ -226,10 +246,12 @@ namespace TeamHJD.Game.FieldTurrets
                 return false;
             }
 
+            AppliedResearch = (powerSource as FieldTurretController)?.Research;
             bool shouldStartActivated = _runtimeState.IsActivated;
             if (_initializationData != null)
             {
                 _runtimeState.Initialize(_initializationData);
+                _runtimeState.RescaleHealth(_definition.MaxHealth, MaxHealth);
                 shouldStartActivated = _initializationData.ShouldActivate;
             }
             _configuredPowerSource = powerSource;
@@ -637,6 +659,7 @@ namespace TeamHJD.Game.FieldTurrets
         protected virtual void OnEnable()
         {
             if (!IsInitialized) return;
+            ApplyResearch((_configuredPowerSource as FieldTurretController)?.Research);
             if (!FieldTurretInstanceRegistry.Register(this))
             {
                 enabled = false;
@@ -738,6 +761,9 @@ namespace TeamHJD.Game.FieldTurrets
         private FieldTurretUpgradeResult ChangeUpgradeLevel(FieldTurretUpgradeDefinition upgrade, int direction)
         {
             if (!HasStateAuthority) return FieldTurretUpgradeResult.NotAuthoritative;
+            if (AppliedResearch != null) return FieldTurretUpgradeResult.CampaignResearchActive;
+            if (RejectManualOperation())
+                return FieldTurretUpgradeResult.AutoActivationInProgress;
             if (IsLocked)
                 return FieldTurretUpgradeResult.Locked;
             if (IsDestroyed)
@@ -832,7 +858,8 @@ namespace TeamHJD.Game.FieldTurrets
                     : FieldTurretLevelUpgradeResult.InvalidPreviousLevel;
 
             bool showRange = ShowRange;
-            int targetPower = _runtimeState.GetEffectivePower(targetLevelPrefab.Definition.Power);
+            int baseTargetPower = targetLevelPrefab.Definition.Power;
+            int targetPower = AppliedResearch?.ActivationCost(baseTargetPower) ?? _runtimeState.GetEffectivePower(baseTargetPower);
 
             // Keep the replacement asleep until its ID and health have been transferred.
             GameObject staging = new GameObject("Field Turret Level Change Staging");
@@ -859,6 +886,7 @@ namespace TeamHJD.Game.FieldTurrets
                     : FieldTurretLevelUpgradeResult.PowerSourceUnavailable;
             }
 
+            replacement.AppliedResearch = AppliedResearch;
             _runtimeState.CopyForLevelChange(
                 replacement._runtimeState, MaxHealth, replacement.MaxHealth);
             replacement._configuredPowerSource = _configuredPowerSource;

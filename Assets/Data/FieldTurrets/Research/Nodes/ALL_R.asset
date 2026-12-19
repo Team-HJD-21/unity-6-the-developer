@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011!
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
+  m_Name: ALL_R
+  m_EditorClassIdentifier:
+  _node: 11
+  _id: ALL_R
+  _displayName: "\uacf5\ud1b5 \ud0d0\uc9c0 \uc5f0\uad6c"
+  _effectDescription: "\ucd5c\ub300 \uacf5\uaca9 \uc0ac\uac70\ub9ac +5% / \ub2e8\uacc4"
+  _effectUnit: 0
+  _prerequisite: {fileID: 11400000, guid: 7cf5d35660ca58fef4c2803a833ddf54, type: 2}
+  _prerequisiteRank: 1
+  _ranks:
+  - _unlockStage: 4
+    _tokenCost: 2
+    _effectValue: 5
+  - _unlockStage: 4
+    _tokenCost: 2
+    _effectValue: 5

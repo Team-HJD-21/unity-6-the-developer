@@ -17,17 +17,20 @@ namespace TeamHJD.Game.FieldTurrets
                 throw new InvalidOperationException("An initialized authority turret with a logical ID is required.");
             if (!IsDestroyed && _activationController.ReservedPower != (IsActivated ? EffectivePower : 0))
                 throw new InvalidOperationException("The turret's actual power reservation is inconsistent.");
-            return new FieldTurretActorState(id, _runtimeState.CaptureState(_definition), CheckpointTransformState.Capture(transform),
+            return new FieldTurretActorState(id, _runtimeState.CaptureState(_definition, MaxHealth), CheckpointTransformState.Capture(transform),
                 turretRotationPoint != null, turretRotationPoint != null ? turretRotationPoint.localRotation : Quaternion.identity,
                 TimeTilFire, Math.Min(_coolingDuration, Math.Max(0, _coolingEndsAt - FieldSeconds)),
                 _coolingDuration, _coolingInitialHeatRatio, _initialActivationPending, _activationController.ReservedPower);
         }
 
         /// <summary>Feature의 준비 단계가 해석한 콘텐츠와 제작 계층을 개체 변경 전에 확인합니다.</summary>
-        public void ValidateActorState(FieldTurretActorState state, FieldTurretUpgradeDefinition upgrade)
+        public void ValidateActorState(FieldTurretActorState state, FieldTurretUpgradeDefinition upgrade) =>
+            ValidateActorState(state, upgrade, MaxHealth);
+
+        internal void ValidateActorState(FieldTurretActorState state, FieldTurretUpgradeDefinition upgrade, int? expectedMaximum)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            state.Runtime.ValidateFor(_definition, upgrade);
+            state.Runtime.ValidateFor(_definition, upgrade, expectedMaximum);
             if (state.HasHead != (turretRotationPoint != null))
                 throw new ArgumentException("The saved turret head does not match the authored prefab.", nameof(state));
         }
@@ -46,7 +49,7 @@ namespace TeamHJD.Game.FieldTurrets
             DetachCheckpointReservation();
             WasCheckpointRestored = true;
             _statusFx?.Reset();
-            _runtimeState.RestoreState(state.Runtime, _definition, upgrade);
+            _runtimeState.RestoreState(state.Runtime, _definition, upgrade, MaxHealth);
             _activationController.RestoreReservation(state.ReservedPower);
             state.Pose.Apply(transform);
             if (turretRotationPoint != null) turretRotationPoint.localRotation = state.HeadLocalRotation;

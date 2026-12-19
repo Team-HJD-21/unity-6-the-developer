@@ -28,10 +28,12 @@ namespace TeamHJD.Game.FieldTurrets
         {
             if (prefab == null) throw new ArgumentNullException(nameof(prefab));
             if (owner == null) throw new ArgumentNullException(nameof(owner));
-            prefab.ValidateActorState(state, upgrade);
+            int baseHealth = prefab.Definition.MaxHealth;
+            int maximum = owner.Research?.TurretHealth(baseHealth) ?? baseHealth;
+            prefab.ValidateActorState(state, upgrade, maximum);
             CheckpointActorFactory.ValidatePrefab(prefab.gameObject, state.EntityId);
             var runtime = state.Runtime;
-            var data = new FieldTurretInitializationData(prefab.Definition, runtime.CurrentHealth, runtime.IsLocked,
+            var data = new FieldTurretInitializationData(prefab.Definition, Math.Min(runtime.CurrentHealth, baseHealth), runtime.IsLocked,
                 false, runtime.DamageBonus, upgrade, runtime.UpgradeLevel);
             var created = CreateCore(prefab, data, owner, state.Pose.Position, state.Pose.Rotation, parent,
                 owner.gameObject.scene, state.EntityId, state.Pose);

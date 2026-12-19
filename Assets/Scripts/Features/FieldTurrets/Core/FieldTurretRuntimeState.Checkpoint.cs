@@ -8,21 +8,26 @@ namespace TeamHJD.Game.FieldTurrets
     public sealed partial class FieldTurretRuntimeState
     {
         /// <summary>Host의 터렛 writer가 현재 원본을 복사합니다. 초기화 전/피해 처리 중간 상태는 거부합니다.</summary>
-        public State CaptureState(FieldTurretDefinition definition)
+        public State CaptureState(FieldTurretDefinition definition) => CaptureState(definition, definition?.MaxHealth ?? 0);
+
+        internal State CaptureState(FieldTurretDefinition definition, int maximumHealth)
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             if (!_healthInitialized) throw new InvalidOperationException("The turret has not initialized its health.");
-            return new State(definition.Id, definition.MaxHealth, _currentHealth, _isDestroyed,
+            return new State(definition.Id, maximumHealth, _currentHealth, _isDestroyed,
                 _isActivated, _isLocked, _isTemporarilySuspended, _damageBonus,
                 SelectedUpgradeId, _upgradeLevel, _upgradeDamageModifierRatio, _upgradePowerModifierRatio,
                 _upgradeRangeModifierRatio, _pendingRepairHealth, _hasEverActivated);
         }
 
         // 개별 공개 복원은 전력 예산과 활성 예약을 분리시킬 수 있어 동일 Feature 내부에만 허용합니다.
-        internal void RestoreState(State state, FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade)
+        internal void RestoreState(State state, FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade) =>
+            RestoreState(state, definition, upgrade, definition?.MaxHealth ?? 0);
+
+        internal void RestoreState(State state, FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade, int maximumHealth)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            state.ValidateFor(definition, upgrade);
+            state.ValidateFor(definition, upgrade, maximumHealth);
             _currentHealth = state.CurrentHealth; _healthInitialized = true;
             _isDestroyed = state.IsDestroyed; _isActivated = state.IsActivated;
             _hasEverActivated = state.HasEverActivated;
@@ -76,11 +81,17 @@ namespace TeamHJD.Game.FieldTurrets
             }
 
             /// <summary>복원 준비 시 ID로 해석한 콘텐츠가 저장 정의·강화 계수와 같은지 상태 변경 전에 확인합니다.</summary>
-            public void ValidateFor(FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade)
+            public void ValidateFor(FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade) =>
+                ValidateFor(definition, upgrade, definition?.MaxHealth ?? 0);
+
+            internal void ValidateFor(FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade, int? expectedMaximum)
             {
-                if (definition == null || definition.Id != DefinitionId || definition.MaxHealth != MaximumHealth)
+                if (definition == null || definition.Id != DefinitionId ||
+                    (expectedMaximum.HasValue ? MaximumHealth != expectedMaximum.Value :
+                        !FieldTurretResearchProgress.IsSupportedSavedHealth(definition.MaxHealth, MaximumHealth)))
                     throw new ArgumentException("The saved turret definition does not match current content.", nameof(definition));
-                _ = new FieldTurretInitializationData(definition, CurrentHealth, IsLocked, false, DamageBonus, upgrade, UpgradeLevel);
+                _ = new FieldTurretInitializationData(definition, Math.Min(CurrentHealth, definition.MaxHealth), IsLocked,
+                    false, DamageBonus, upgrade, UpgradeLevel);
                 if ((upgrade != null ? upgrade.Id : string.Empty) != UpgradeId ||
                     !MatchesModifier(upgrade != null ? upgrade.DamageModifierRatio : 0, UpgradeLevel, DamageModifierRatio) ||
                     !MatchesModifier(upgrade != null ? upgrade.PowerModifierRatio : 0, UpgradeLevel, PowerModifierRatio) ||

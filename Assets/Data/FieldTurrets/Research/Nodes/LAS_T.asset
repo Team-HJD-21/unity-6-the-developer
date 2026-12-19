@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011!
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
+  m_Name: LAS_T
+  m_EditorClassIdentifier:
+  _node: 23
+  _id: LAS_T
+  _displayName: "Laser \uc9d1\uc18d \uac00\uc18d"
+  _effectDescription: "\uc9d1\uc911 \uc644\ub8cc \uc2dc\uac04 -10% / \ub2e8\uacc4"
+  _effectUnit: 0
+  _prerequisite: {fileID: 11400000, guid: b6dd28e3a954d2e35f9dcf6fe55835ae, type: 2}
+  _prerequisiteRank: 1
+  _ranks:
+  - _unlockStage: 5
+    _tokenCost: 2
+    _effectValue: -10
+  - _unlockStage: 5
+    _tokenCost: 2
+    _effectValue: -10
+  - _unlockStage: 6
+    _tokenCost: 2
+    _effectValue: -10

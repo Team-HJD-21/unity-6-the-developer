@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011!
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
+  m_Name: CAN_F
+  m_EditorClassIdentifier:
+  _node: 12
+  _id: CAN_F
+  _displayName: "Canon \uae09\ud0c4 \uc7a5\uce58"
+  _effectDescription: "RPS +5% / \ub2e8\uacc4"
+  _effectUnit: 0
+  _prerequisite: {fileID: 11400000, guid: 6880e106d3b4965aa48df35a27dbc2c6, type: 2}
+  _prerequisiteRank: 1
+  _ranks:
+  - _unlockStage: 2
+    _tokenCost: 2
+    _effectValue: 5
+  - _unlockStage: 3
+    _tokenCost: 2
+    _effectValue: 5
+  - _unlockStage: 4
+    _tokenCost: 2
+    _effectValue: 5
