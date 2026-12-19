@@ -40,11 +40,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _manager.OnClientDisconnectCallback += Forget;
         }
 
-        /// <summary>사용자가 지도에서 지정한 목표 좌표를 보냅니다. 참가자 identity와 위치 보고에는 사용하지 않습니다.</summary>
+        public bool CanShare => !_disposed && _manager.IsListening &&
+            _descriptor.Participants.Count > 1 && (_manager.IsServer
+                ? _manager.ConnectedClientsIds.Count > 1 : _manager.IsConnectedClient);
+
+        /// <summary>현재 협동 참가자에게 사용자가 찍은 월드 좌표를 공유합니다.</summary>
         public bool TrySend(Vector2 position)
         {
             double now = Time.realtimeSinceStartupAsDouble;
-            if (_disposed || !_manager.IsListening || now < _nextLocal || !IsWithinBattlefield(position) ||
+            if (!CanShare || now < _nextLocal || !IsWithinBattlefield(position) ||
                 !_descriptor.TryGetSlot(_manager.LocalClientId, out int slot)) return false;
             bool sent = _manager.IsServer
                 ? Confirm(slot, position, now)

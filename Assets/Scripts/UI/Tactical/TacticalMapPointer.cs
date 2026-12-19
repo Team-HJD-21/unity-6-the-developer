@@ -6,24 +6,43 @@ public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPo
 {
     public bool IsOverview;
     public TacticalHudView View;
-    private bool _dragged;
+    private bool _dragged, _pingClick;
     private Vector2 _start;
     public void OnPointerEnter(PointerEventData e) { if(!IsOverview)View.Owner?.SetMapPointerInside(true); }
     public void OnPointerExit(PointerEventData e) { if(!IsOverview)View.Owner?.SetMapPointerInside(false); }
     public void OnPointerDown(PointerEventData e)
-    { _start = e.position; _dragged = false; if(e.button==PointerEventData.InputButton.Left)GameInput.TryConsumePrimaryPointerPress(); }
+    {
+        _start = e.position;
+        _dragged = false;
+        bool primary = e.button == PointerEventData.InputButton.Left;
+        _pingClick = primary && GameInput.TeamPingModifierPressed && View.Owner?.TeamPings?.CanShare == true;
+        if (primary) GameInput.TryConsumePrimaryPointerPress();
+    }
     public void OnPointerClick(PointerEventData e)
     {
         if (_dragged || View.Owner == null) return;
-        if (e.button == PointerEventData.InputButton.Middle)
+        if (e.button == PointerEventData.InputButton.Middle) return;
+        if (e.button == PointerEventData.InputButton.Left && _pingClick)
+        {
             View.Owner.ShareMapPoint(e.position, IsOverview);
-        else
-            View.Owner.PointerClick(e.position, IsOverview, e.button == PointerEventData.InputButton.Right);
+            e.Use();
+            return;
+        }
+        View.Owner.PointerClick(e.position, IsOverview, e.button == PointerEventData.InputButton.Right);
     }
     public void OnBeginDrag(PointerEventData e)
-    { _dragged = true; View.Owner?.BeginPointerDrag(_start, IsOverview); }
+    {
+        _dragged = true;
+        if (!_pingClick) View.Owner?.BeginPointerDrag(_start, IsOverview);
+    }
     public void OnDrag(PointerEventData e)
-    { View.Owner?.PointerDrag(_start, e.position, e.delta, IsOverview, e.button == PointerEventData.InputButton.Left); }
-    public void OnEndDrag(PointerEventData e) => View.Owner?.EndPointerDrag(_start, e.position, IsOverview);
+    {
+        if (!_pingClick)
+            View.Owner?.PointerDrag(_start, e.position, e.delta, IsOverview, e.button == PointerEventData.InputButton.Left);
+    }
+    public void OnEndDrag(PointerEventData e)
+    {
+        if (!_pingClick) View.Owner?.EndPointerDrag(_start, e.position, IsOverview);
+    }
     public void OnScroll(PointerEventData e) => View.Owner?.Zoom(e.scrollDelta.y);
 }

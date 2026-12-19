@@ -63,6 +63,9 @@ public static class GameInput
     public static Vector2 PointerPosition =>
         Mouse.current?.position.ReadValue() ?? Vector2.zero;
 
+    public static bool TeamPingModifierPressed =>
+        Keyboard.current is { } keyboard && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
+
     public static bool PrimaryPointerWasPressedThisFrame =>
         Mouse.current?.leftButton.wasPressedThisFrame ?? false;
 
