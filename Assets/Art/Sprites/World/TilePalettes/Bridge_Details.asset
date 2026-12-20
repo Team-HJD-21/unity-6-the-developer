@@ -1,0 +1,3436 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-9070367975737052625
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: RailSouth
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: -793684757275714655}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!213 &-8154598807008909835
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_3
+  m_Rect:
+    serializedVersion: 2
+    x: 62
+    y: 2
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf0000000052b81e3f6666663e14ae473f6666663e52b81e3fcdcccc3c14ae473fcdcccc3c
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 62
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 70, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 62
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 70, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &-8071314854206007608
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_1
+  m_Rect:
+    serializedVersion: 2
+    x: 22
+    y: 2
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf00000000ae47613e6666663e5c8fc23e6666663eae47613ecdcccc3c5c8fc23ecdcccc3c
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 22
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 30, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 22
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 30, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &-6501418084659659700
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_4
+  m_Rect:
+    serializedVersion: 2
+    x: 82
+    y: 2
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf0000000085eb513f6666663e48e17a3f6666663e85eb513fcdcccc3c48e17a3fcdcccc3c
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 82
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 90, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 82
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 90, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &-6438407343725923816
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_12
+  m_Rect:
+    serializedVersion: 2
+    x: 42
+    y: 54
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: -3}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.3125}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    01d974388be68b543b9b3e7d493ee0c2: -6438407343725923816
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000303f000000000000003f0000303f00000000000000bf0000a0be000000000000003f0000a0be000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 42
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 50, z: 16, w: 59}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000303f000000000000003f0000303f00000000000000bf0000a0be000000000000003f0000a0be000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 42
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 50, z: 16, w: 59}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!114 &-6425397911021102654
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: ShadeSouth
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: -6438407343725923816}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!213 &-5326887292515485746
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_10
+  m_Rect:
+    serializedVersion: 2
+    x: 2
+    y: 54
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 2
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 10, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 2
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 10, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!114 &-4854253029912980651
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: RailWest
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: -5326887292515485746}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!114 &-3507679331813094488
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: ShadeBoth
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: 3252867536427855597}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!114 &-2967391282040529518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: RailNorth
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: 7594145291578924907}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!114 &-1487643622024173855
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: RailEast
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: -1003802142191900502}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!213 &-1269158722350049728
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_6
+  m_Rect:
+    serializedVersion: 2
+    x: 22
+    y: 28
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf00000000ae47613ecdcc0c3f5c8fc23ecdcc0c3fae47613e3333b33e5c8fc23e3333b33e
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 22
+      y: 28
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 30, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 22
+      y: 28
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 30, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &-1003802142191900502
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_11
+  m_Rect:
+    serializedVersion: 2
+    x: 22
+    y: 54
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 22
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 30, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 22
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 30, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &-981860519613826913
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_7
+  m_Rect:
+    serializedVersion: 2
+    x: 42
+    y: 28
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 42
+      y: 28
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 50, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 42
+      y: 28
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 50, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &-793684757275714655
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_9
+  m_Rect:
+    serializedVersion: 2
+    x: 82
+    y: 28
+    width: 16
+    height: 22
+  m_Offset: {x: 0, y: -3}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.36363637}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000603f000000000000003f0000603f00000000000000bf000000bf000000000000003f000000bf0000000085eb513f0000203f48e17a3f0000203f85eb513f3333b33e48e17a3f3333b33e
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 82
+      y: 28
+      width: 16
+      height: 22
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 90, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000603f000000000000003f0000603f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 82
+      y: 28
+      width: 16
+      height: 22
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 90, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Bridge_Details
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 4
+  m_Width: 100
+  m_Height: 80
+  m_CompleteImageSize: 32000
+  m_MipsStripped: 0
+  m_TextureFormat: 4
+  m_MipCount: 1
+  m_IsReadable: 1
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 1
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 0
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 0
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 32000
+  _typelessdata: 412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000ff000000ff000000ff000000ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000ff000000ff000000ff000000ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000ff412121ff412121ff000000ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000ff412121ff412121ff000000ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000ff412121ff412121ff000000ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000ff412121ff412121ff000000ff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff0000000000000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff000000ff0000000000000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff412121ff412121ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff0000000000000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff000000ff0000000000000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff412121ff412121ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff0000000000000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff000000ff0000000000000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff412121ff412121ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff0000000000000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff000000ff0000000000000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff412121ff412121ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff0000000000000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff000000ff0000000000000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff774c4bff000000ff412121ff412121ff000000ff774c4bff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff00000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff412121ff412121ff000000ff00000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff000000ff412121ff412121ff412121ff412121ff000000ff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff00000000000000000000000000000000000000000000000000000000000000ff412121ff412121ff412121ff412121ff000000ff00000000000000000000000000000000000000000000000000000000412121ff412121ff412121ff774c4bff774c4bff774c4bff412121ff000000ff412121ff412121ff412121ff412121ff000000ff774c4bff412121ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff412121ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff774c4bff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000066383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000066383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000066383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff66383cff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c000000ff000000ff000000ff412121ff000000ff66383cff66383cff66383cff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff66383cff66383cff66383cff000000ff412121ff000000ff000000ff000000ff11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000011182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c11182e5c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+--- !u!114 &1074647888069930593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: ShadeEast
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: 2302636986166189245}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 1
+  m_ColliderType: 0
+--- !u!213 &2302636986166189245
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_13
+  m_Rect:
+    serializedVersion: 2
+    x: 62
+    y: 54
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf0000000052b81e3f0000603f14ae473f0000603f52b81e3fcdcc2c3f14ae473fcdcc2c3f
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 62
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 70, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 62
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 70, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &3252867536427855597
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_14
+  m_Rect:
+    serializedVersion: 2
+    x: 82
+    y: 54
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 82
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 90, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 82
+      y: 54
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 90, z: 16, w: 62}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &4833014521211517339
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_5
+  m_Rect:
+    serializedVersion: 2
+    x: 2
+    y: 28
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000ad7a33ccdcc0c3fec51383ecdcc0c3f0ad7a33c3333b33eec51383e3333b33e
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 2
+      y: 28
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 10, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 2
+      y: 28
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 10, z: 16, w: 36}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &5580102785807769225
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_0
+  m_Rect:
+    serializedVersion: 2
+    x: 2
+    y: 2
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000ad7a33c6666663eec51383e6666663e0ad7a33ccdcccc3cec51383ecdcccc3c
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 2
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 10, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 2
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 10, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &7594145291578924907
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_8
+  m_Rect:
+    serializedVersion: 2
+    x: 62
+    y: 28
+    width: 16
+    height: 22
+  m_Offset: {x: 0, y: 3}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.6363636}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000060bf000000000000003f000060bf0000000052b81e3f0000203f14ae473f0000203f52b81e3f3333b33e14ae473f3333b33e
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 62
+      y: 28
+      width: 16
+      height: 22
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 70, z: 16, w: 42}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000060bf000000000000003f000060bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 62
+      y: 28
+      width: 16
+      height: 22
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 70, z: 16, w: 42}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
+--- !u!213 &8023295858172940452
+Sprite:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BridgeSprite_2
+  m_Rect:
+    serializedVersion: 2
+    x: 42
+    y: 2
+    width: 16
+    height: 16
+  m_Offset: {x: 0, y: 0}
+  m_Border: {x: 0, y: 0, z: 0, w: 0}
+  m_PixelsToUnits: 16
+  m_Pivot: {x: 0.5, y: 0.5}
+  m_Extrude: 0
+  m_IsPolygon: 0
+  m_PackingTag: 
+  m_RenderDataKey:
+    00000000000000000000000000000000: 0
+  m_AtlasTags: []
+  m_SpriteAtlas: {fileID: 0}
+  m_RD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000003d0ad73e6666663ee17a143f6666663e3d0ad73ecdcccc3ce17a143fcdcccc3c
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 42
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 50, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_AtlasRD:
+    serializedVersion: 3
+    texture: {fileID: 2800000}
+    alphaTexture: {fileID: 0}
+    secondaryTextures: []
+    m_SubMeshes:
+    - serializedVersion: 2
+      firstByte: 0
+      indexCount: 6
+      topology: 0
+      baseVertex: 0
+      firstVertex: 0
+      vertexCount: 4
+      localAABB:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+    m_IndexBuffer: 000001000200020001000300
+    m_VertexData:
+      serializedVersion: 3
+      m_VertexCount: 4
+      m_Channels:
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 3
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 1
+        offset: 0
+        format: 0
+        dimension: 2
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      - stream: 0
+        offset: 0
+        format: 0
+        dimension: 0
+      m_DataSize: 80
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+    m_Bindpose: []
+    textureRect:
+      serializedVersion: 2
+      x: 42
+      y: 2
+      width: 16
+      height: 16
+    textureRectOffset: {x: 0, y: 0}
+    atlasRectOffset: {x: -1, y: -1}
+    settingsRaw: 0
+    uvTransform: {x: 16, y: 50, z: 16, w: 10}
+    downscaleMultiplier: 1
+  m_PhysicsShape: []
+  m_Bones: []
+  m_ScriptableObjects: []
+  m_SpriteID: 
