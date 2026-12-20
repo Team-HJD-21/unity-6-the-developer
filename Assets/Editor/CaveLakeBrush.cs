@@ -8,8 +8,6 @@ using UnityEngine.Tilemaps;
 public abstract class CaveLakeBrush : GridBrushBase
 {
     private const string Folder = "Assets/Art/Sprites/World/TilePalettes/";
-    private const string Water = "Initial_Overworld_Water";
-    private const string Land = "Initial_Overworld_Base";
     protected abstract int Stage { get; }
     protected abstract string Theme { get; }
     protected abstract string Surface { get; }
@@ -56,15 +54,16 @@ public abstract class CaveLakeBrush : GridBrushBase
     private void Apply(GameObject target, BoundsInt bounds, bool erase)
     {
         if (!target || EditorApplication.isPlayingOrWillChangePlaymode ||
-            target.scene.name != $"Stage_{Stage}" || (target.name != Water && target.name != Land)) return;
+            target.scene.name != $"Stage_{Stage}") return;
         var parent = target.transform.parent;
         if (!parent) return;
         Tilemap Map(string id) => parent.Find(id)?.GetComponent<Tilemap>();
-        var water = Map(Water);
-        var land = Map(Land);
+        var water = FieldMapLayers.Water(parent);
+        var land = FieldMapLayers.Land(parent);
+        if (!water || !land || (target != water.gameObject && target != land.gameObject)) return;
         var middle = Map("Between_Base_and_Water");
         var upper = Map("Upper_Base");
-        if (!water || !land || !middle || !upper) return;
+        if (!middle || !upper) return;
         LoadTiles();
 
         var floor = !land.ContainsTile(terrain) && land.ContainsTile(cliff) ? cliff : terrain;
