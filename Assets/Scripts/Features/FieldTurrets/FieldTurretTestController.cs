@@ -86,6 +86,7 @@ namespace TeamHJD.Game.Debugging
             FieldTurretInstanceRegistry.Registered += HandleRegistryChanged;
             FieldTurretInstanceRegistry.Unregistered += HandleRegistryChanged;
             RefreshReferences();
+            InitializeResearch();
         }
 
         private void ConfigureTestUnlockZones()
@@ -187,15 +188,14 @@ namespace TeamHJD.Game.Debugging
             FieldTurretInstanceRegistry.Unregistered -= HandleRegistryChanged;
             _showAllRanges = false;
             CloseTurretWindow();
-            _researchVisible = false;
-            ReleaseResearchFont();
+            if (_researchPanel != null) _researchPanel.Close();
         }
 
         private void Update()
         {
-            if (_researchVisible)
+            if (_researchPanel != null && _researchPanel.IsOpen)
             {
-                if (GameInput.WasPressedThisFrame(GameKey.Escape)) _researchVisible = false;
+                if (GameInput.WasPressedThisFrame(GameKey.Escape)) _researchPanel.Close();
                 return;
             }
             HandleTurretSelection();
@@ -217,11 +217,7 @@ namespace TeamHJD.Game.Debugging
             float appliedUiScale = Mathf.Max(1f, uiScale);
             try
             {
-                if (_researchVisible)
-                {
-                    DrawResearchWindow();
-                    return;
-                }
+                if (_researchPanel != null && _researchPanel.IsOpen) return;
 
                 GUI.matrix = Matrix4x4.Scale(new Vector3(appliedUiScale, appliedUiScale, 1f));
                 DrawUnlockZoneOverlay(appliedUiScale);
@@ -269,7 +265,7 @@ namespace TeamHJD.Game.Debugging
             GUILayout.EndHorizontal();
 
             if (GUILayout.Button("Open Research Tree", GUILayout.Height(30f)))
-                _researchVisible = true;
+                _researchPanel.Open(ResearchSession);
             showUnlockZones = GUILayout.Toggle(showUnlockZones, "Show Unlock Grid");
             _scrollPosition = GUILayout.BeginScrollView(_scrollPosition);
             DrawWrappedLabel("Click a turret in the map to open its controls.");
@@ -756,7 +752,7 @@ namespace TeamHJD.Game.Debugging
                 FieldTurretKind.Tesla => 7,
                 _ => 1
             };
-            bool canPromote = _testStage >= requiredStage;
+            bool canPromote = ResearchSession.UnlockedStage >= requiredStage;
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && canPromote;
             bool pressed = GUILayout.Button(canPromote ? $"Level Up: LV {level}" : $"LV {level} · Stage {requiredStage}");

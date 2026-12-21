@@ -70,30 +70,30 @@ public sealed class FieldTurretRestoreVisualTests
         Assert.That(tester, Is.Not.Null);
         var controller = FieldTurretController.FindForScene(tester.gameObject.scene);
         Assert.That(controller, Is.Not.Null);
-        var type = tester.GetType();
-        var advance = type.GetMethod("CompleteResearchStage", Fields);
-        var buy = type.GetMethod("BuyResearch", Fields);
-        var stage = type.GetField("_testStage", Fields);
-        var tokens = type.GetField("_researchTokens", Fields);
+        var session = tester.ResearchSession;
+        var panel = tester.GetComponent<FieldTurretResearchPanel>();
+        panel.Open(session);
+        yield return null;
+        Assert.That(panel.IsOpen, Is.True);
         var catalog = FieldTurretResearchCatalog.Default;
         for (int expected = 1; expected <= 8; expected++)
         {
-            Assert.That(stage.GetValue(tester), Is.EqualTo(expected));
+            Assert.That(session.UnlockedStage, Is.EqualTo(expected));
             foreach (var node in catalog.Nodes)
             {
                 if (!FieldTurretResearchProgress.CanApplyEffect(node.Node)) continue;
                 while ((controller.Research?.GetRank(node.Node) ?? 0) < node.GetRankLimit(expected))
                 {
                     int before = controller.Research?.GetRank(node.Node) ?? 0;
-                    buy.Invoke(tester, new object[] { node.Node });
+                    Assert.That(session.TryPurchase(node.Node), Is.True, node.Id);
                     Assert.That(controller.Research?.GetRank(node.Node), Is.EqualTo(before + 1), node.Id);
                 }
             }
-            if (expected < 8) advance.Invoke(tester, null);
+            if (expected < 8) tester.CompleteResearchStage();
         }
-        advance.Invoke(tester, null);
-        Assert.That(stage.GetValue(tester), Is.EqualTo(8));
-        Assert.That(tokens.GetValue(tester), Is.EqualTo(19));
+        tester.CompleteResearchStage();
+        Assert.That(session.UnlockedStage, Is.EqualTo(8));
+        Assert.That(session.Tokens, Is.EqualTo(19));
         Assert.That(controller.Research.GetPurchaseStatus(FieldTurretResearchNode.TeslaDischarge, 8, 19),
             Is.EqualTo(FieldTurretResearchPurchaseResult.EffectUnavailable));
         Assert.That(controller.MaximumPower, Is.EqualTo((int)Math.Ceiling(controller.BaseMaximumPower * 1.3d)));
@@ -118,6 +118,11 @@ public sealed class FieldTurretRestoreVisualTests
             Is.EqualTo(missile.Definition.CoolTime * .9f).Within(.01f));
         var unit = Object.FindFirstObjectByType<ControlUnitHealth>();
         Assert.That(unit, Is.Not.Null);
+        var restored = new FieldTurretResearchSession(session.Capture(), () => false, () => false, _ => false);
+        Assert.That(restored.TryApplyToField(controller, unit), Is.False);
+        var host = new FieldTurretResearchSession(session.Capture(), () => true, () => false, _ => false);
+        Assert.That(host.TryApplyToField(controller, unit), Is.True);
+        Assert.That(controller.Research, Is.SameAs(host.Progress));
         Assert.That(unit.MaxHealth, Is.EqualTo((int)Math.Ceiling(unit.Definition.MaxHealth * 1.5d)));
         Assert.That(controller.Research.LaserFocusTime, Is.EqualTo(1.05f).Within(.01f));
         Assert.That(controller.Research.LaserMaxFocusBonus, Is.EqualTo(25f));
