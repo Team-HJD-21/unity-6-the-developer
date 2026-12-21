@@ -301,12 +301,12 @@ public sealed class PlayerWeaponRig : MonoBehaviour
         if (_separatedWeaponVisual != null && _separatedWeaponVisual.UsesContinuousAim) ShowShotFlash(Color.white);
         else if (_activeFlash != null) _activeFlash.Show();
     }
-    public void ShowShotFlash(Color tint)
+    public void ShowShotFlash(Color tint, bool enhanced = false)
     {
         if (_separatedWeaponVisual != null && _separatedWeaponVisual.UsesContinuousAim)
         {
-            if (TryGetMuzzle(out var muzzle) && _activeFlash != null) _activeFlash.Show(tint, muzzle.rotation);
+            if (TryGetMuzzle(out var muzzle) && _activeFlash != null) _activeFlash.Show(tint, muzzle.rotation, enhanced);
         }
-        else if (_activeFlash != null) _activeFlash.Show(tint);
+        else if (_activeFlash != null) _activeFlash.Show(tint, enhanced);
     }
 }

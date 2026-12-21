@@ -141,6 +141,8 @@ public sealed class PlayerHologramSkill : PlayerSupportSkill
         if (original.MaximumEnemyTargets > 0) bullet.ConfigurePenetration(original.MaximumEnemyTargets);
         bullet.BindDrone(GetComponent<PlayerAttackDroneSkill>(), true);
         if (!bullet.Initialize(Color.cyan, damage * Power, direction)) { Destroy(bullet.gameObject); return; }
+        bullet.SetRound(original.Round);
+        if (original.SourceWeapon == WeaponType.Sniper) bullet.CopySniperFlight(original, origin);
         bullet.LimitFlightDistance(distance);
         if (!bullet.StopAtObstructedMuzzle(_root))
         {

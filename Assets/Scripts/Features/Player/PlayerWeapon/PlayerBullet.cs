@@ -4,6 +4,7 @@ using TeamHJD.Game.Enemy.Contracts;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Pool;
 using UnityEngine.Serialization;
 using UnityEngine.Tilemaps;
 
@@ -42,6 +43,16 @@ public sealed partial class PlayerBullet : MonoBehaviour
     private double _expiresAt;
     private double GameSeconds => FieldSimulationTime.Seconds(this);
     internal WeaponType SourceWeapon { get; set; } = WeaponType.DefaultGun;
+    internal enum RoundType : byte { Normal, Enhanced, Explosive }
+    internal RoundType Round { get; private set; }
+
+    internal void SetRound(RoundType round)
+    {
+        Round = round;
+        if (_view != null) _view.SetEnhanced(round != RoundType.Normal);
+        if (round != RoundType.Normal && _spriteRenderer != null)
+            _spriteRenderer.color = _launchColor;
+    }
     private PlayerSkillResearch _shatterResearch;
     private PlayerAttackDroneSkill _drone;
     private bool _replica;
@@ -51,6 +62,30 @@ public sealed partial class PlayerBullet : MonoBehaviour
         _replica = replica;
     }
     internal void BindResearch(PlayerSkillResearch research) => _shatterResearch = research;
+    private PlayerAttack.SniperVolley _sniper;
+    private Vector2 _sniperOrigin;
+    private float _weakDamage;
+    private HashSet<EnemyHealth> _weakTargets;
+    private HashSet<string> _restoredWeakTargets;
+
+    internal void BindSniper(PlayerAttack.SniperVolley volley, Vector2 origin, float critical, HashSet<EnemyHealth> targets)
+    {
+        _sniper = volley;
+        if (_sniper != null) _sniper.Remaining++;
+        _sniperOrigin = origin;
+        _weakDamage = critical;
+        _weakTargets = targets;
+    }
+
+    internal void CopySniperFlight(PlayerBullet source, Vector2 origin)
+    {
+        // 복제탄도 자기 총구에서 거리를 재되 본체의 약점과 연속 명중은 복제하지 않습니다.
+        _replicaSniper = source._sniper != null;
+        _sniperOrigin = origin;
+    }
+    private bool _replicaSniper;
+
+    internal void ForgetVolley() => _sniper = null;
     public float FlightSpeed => _speed;
     public float FlightLifetime => _lifetime;
     private PlayerProjectileView _view;
@@ -110,6 +145,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
             return false;
         }
         _launchColor = color;
+        Round = RoundType.Normal;
         _cryogenic = cryogenic;
         _damage = damage;
         _hasHit = false;
@@ -240,10 +276,33 @@ public sealed partial class PlayerBullet : MonoBehaviour
 #endif
         foreach (Collider2D hitbox in _hitboxes)
             if (hitbox != null) hitbox.enabled = false;
-        if (health != null) TryDamageEnemy(health);
-        if (_view != null) _view.ShowImpact();
+        bool explode = health != null && TryDamageEnemy(health) && Round == RoundType.Explosive;
+        if (explode) DamageNearbyEnemies(health);
+        if (_view != null) _view.ShowImpact(explosive: explode);
         Destroy(gameObject);
         return true;
+    }
+
+    // 직격한 적은 이미 강화 피해를 받았습니다. 주변 적은 피격 부위 수와 무관하게 탄환당 한 번만 맞습니다.
+    private void DamageNearbyEnemies(EnemyHealth direct)
+    {
+        using var hitsLease = ListPool<Collider2D>.Get(out var hits);
+        using var targetsLease = HashSetPool<EnemyHealth>.Get(out var targets);
+        var filter = new ContactFilter2D { useTriggers = true };
+        filter.SetLayerMask(LayerMask.GetMask("EnemyHurtbox"));
+        Vector2 center = transform.position;
+        gameObject.scene.GetPhysicsScene2D().OverlapCircle(center, PlayerSkillResearch.SplashRadius, filter, hits);
+        var time = GetComponent<FieldSimulationActor>()?.TimeSource;
+        int damage = Mathf.RoundToInt(_damage * PlayerSkillResearch.SplashDamageRatio);
+        foreach (var hit in hits)
+        {
+            if (hit == null || hit.gameObject.scene != gameObject.scene) continue;
+            var enemy = hit.GetComponentInParent<EnemyHealth>();
+            if (enemy == null || enemy == direct || !targets.Add(enemy) || enemy.IsDead ||
+                !FieldSimulationTime.CanAdvance(enemy) || !PlayerSpannerTargeting.SharesMatchExecution(time,
+                    enemy.GetComponentInParent<FieldSimulationActor>()?.TimeSource)) continue;
+            enemy.TryTakeDamage(damage, AttackSourceType.Player, ((Vector2)enemy.transform.position - center).normalized);
+        }
     }
 
     /// <summary>기본총과 스나이퍼 탄환은 실제 피해가 들어갔을 때만 파쇄 기회를 소모합니다.</summary>
@@ -251,8 +310,19 @@ public sealed partial class PlayerBullet : MonoBehaviour
     {
         float multiplier = _shatterResearch != null && (SourceWeapon is WeaponType.DefaultGun or WeaponType.Sniper) ?
             _shatterResearch.CryoShatterMultiplier(health) : 1f;
-        bool damaged = health.TryTakeDamage(Mathf.RoundToInt(_damage * multiplier), AttackSourceType.Player, _flightDirection);
-        if (damaged && multiplier > 1f) _shatterResearch.ConsumeCryoShatter(health);
+        float shatter = multiplier;
+        float damage = _damage;
+        if (_sniper != null || _replicaSniper)
+        {
+            float distance = Vector2.Distance(_sniperOrigin, health.transform.position);
+            multiplier *= 1f + .5f * Mathf.Clamp01(distance / PlayerSkillResearch.SniperFullDistance);
+            if (_weakTargets?.Contains(health) == true || (_restoredWeakTargets != null &&
+                health.TryGetComponent<SceneEntityIdentity>(out var identity) && _restoredWeakTargets.Contains(identity.EntityId.Value)))
+                damage = Mathf.Max(damage, _weakDamage);
+        }
+        bool damaged = health.TryTakeDamage(Mathf.RoundToInt(damage * multiplier), AttackSourceType.Player, _flightDirection);
+        if (damaged) _sniper?.Confirm();
+        if (damaged && shatter > 1f) _shatterResearch.ConsumeCryoShatter(health);
         if (damaged && _drone != null) _drone.OnHit(health, _replica);
         return damaged;
     }

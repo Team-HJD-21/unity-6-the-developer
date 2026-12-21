@@ -16,7 +16,8 @@ public partial class PlayerAttack : ICheckpointParticipant
     private readonly HashSet<PlayerBullet> _projectiles = new();
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ?? throw new InvalidOperationException("Bind the Player actor before weapon checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/weapon";
-    int ICheckpointParticipant.Version => 4;
+    private const int WeaponVersion = 6;
+    int ICheckpointParticipant.Version => WeaponVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.World;
     int ICheckpointParticipant.RestoreOrder => 220;
 
@@ -35,6 +36,7 @@ public partial class PlayerAttack : ICheckpointParticipant
         foreach (var bullet in previous)
         {
             if (bullet == null) continue;
+            bullet.ForgetVolley();
             bullet.Retired -= OnProjectileRetired;
             bullet.gameObject.SetActive(false);
             if (UnityEngine.Application.isPlaying) Destroy(bullet.gameObject); else DestroyImmediate(bullet.gameObject);
@@ -44,7 +46,7 @@ public partial class PlayerAttack : ICheckpointParticipant
     CheckpointSection ICheckpointParticipant.Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context); SavedWeapon state = CaptureWeapon();
-        return codec.Write(((ICheckpointParticipant)this).Key, 4, CheckpointSectionKind.World, writer =>
+        return codec.Write(((ICheckpointParticipant)this).Key, WeaponVersion, CheckpointSectionKind.World, writer =>
         {
             codec.WriteText(writer, CheckpointIdentity.PlayerId.Value);
             writer.Write((int)state.Weapon); writer.Write(state.ShotRemaining);
@@ -52,13 +54,18 @@ public partial class PlayerAttack : ICheckpointParticipant
             writer.Write(state.Projectiles.Length);
             foreach (var bullet in state.Projectiles) bullet.Write(writer);
             writer.Write(state.Ammo != null); state.Ammo?.Write(writer);
+            writer.Write(state.DefaultGunShots);
+            writer.Write(state.FireRateStacks);
+            writer.Write(state.FireRateRemaining);
+            writer.Write(state.Sequence); writer.Write(state.LastMiss); writer.Write(state.Hits.Length);
+            foreach (int hit in state.Hits) writer.Write(hit);
         });
     }
 
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        if (section.Version < 1 || section.Version > 4)
+        if (section.Version < 1 || section.Version > WeaponVersion)
             throw new NotSupportedException("Unsupported Player weapon checkpoint version: " + section.Version);
         int magazineTraitRank = _ammo == null ? 0 :
             _skills != null ? _skills.GetMagazineTraitRankInCheckpoint(context, codec) : _ammo.MagazineTraitRank;
@@ -82,7 +89,27 @@ public partial class PlayerAttack : ICheckpointParticipant
                 if (_ammo == null) throw new InvalidDataException("Saved magazines require PlayerWeaponAmmo.");
                 _ammo.ValidateCheckpoint(ammo, weapon, magazineTraitRank);
             }
-            return new SavedWeapon(weapon, remaining, spanner, projectiles, ammo, magazineTraitRank);
+            // 기존 저장은 강화탄 주기와 연사 가속이 없는 상태로 이어갑니다.
+            int shots = section.Version >= 5 ? reader.ReadInt32() : 0;
+            int stacks = section.Version >= 5 ? reader.ReadInt32() : 0;
+            double keep = section.Version >= 5 ? reader.ReadDouble() : 0;
+            if (shots < 0 || shots >= PlayerSkillResearch.EnhancedShotPeriod ||
+                stacks < 0 || stacks > PlayerSkillResearch.MaxFireRateStacks ||
+                double.IsNaN(keep) || double.IsInfinity(keep) || keep < 0 || keep > _defaultGunInterval + .151)
+                throw new InvalidDataException("기본총의 강화탄 주기 또는 연사 시간이 올바르지 않습니다.");
+            int sequence = section.Version >= 6 ? reader.ReadInt32() : 0;
+            int miss = section.Version >= 6 ? reader.ReadInt32() : 0;
+            var hits = new int[section.Version >= 6 ? codec.ReadCount(reader, PlayerSkillResearch.MaximumSniperStreak) : 0];
+            int previous = miss;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                int hit = reader.ReadInt32();
+                if (hit <= previous || hit > sequence) throw new InvalidDataException("저격 명중 순서가 올바르지 않습니다.");
+                hits[i] = previous = hit;
+            }
+            if (miss < 0 || sequence < miss || sequence == int.MaxValue || projectiles.Any(p => p.VolleyId > sequence))
+                throw new InvalidDataException("저격 발사 번호가 올바르지 않습니다.");
+            return new SavedWeapon(weapon, remaining, spanner, projectiles, ammo, magazineTraitRank, shots, stacks, keep, sequence, miss, hits);
         });
         SavedWeapon backup = CaptureWeapon();
         return new CheckpointRestoreStep(() => ApplyWeapon(target), () => ApplyWeapon(backup));
@@ -103,21 +130,38 @@ public partial class PlayerAttack : ICheckpointParticipant
         foreach (var retired in _projectiles.Where(bullet => bullet == null || !bullet.IsCheckpointAlive).ToArray())
         {
             _projectiles.Remove(retired);
-            if (retired != null) retired.Retired -= OnProjectileRetired;
+            if (retired != null)
+            {
+                // 프레임 끝의 파괴 콜백이 복원한 연속 명중 기록에 적용되지 않게 합니다.
+                retired.RetireVolley();
+                retired.Retired -= OnProjectileRetired;
+            }
         }
         if (_projectiles.Count > MaximumSavedProjectiles) throw new InvalidOperationException("The owned projectile snapshot exceeds its storage limit.");
         return new SavedWeapon(_selection.CurrentWeapon, Math.Max(0, _nextShotTime - GameSeconds), _selection.Spanner != null ? _selection.Spanner.CaptureCheckpoint() : null,
-            _projectiles.Select(bullet => bullet.CaptureCheckpoint()).ToArray(), _ammo != null ? _ammo.CaptureCheckpoint() : null, _ammo?.MagazineTraitRank ?? 0);
+            _projectiles.Select(bullet => bullet.CaptureCheckpoint()).ToArray(), _ammo != null ? _ammo.CaptureCheckpoint() : null,
+            _ammo?.MagazineTraitRank ?? 0, _defaultGunShots, _fireRateStacks, Math.Max(0, _keepFireRateUntil - GameSeconds),
+            _shotSequence, _lastMiss, _sniperHits.ToArray());
     }
 
     private void ApplyWeapon(SavedWeapon state)
     {
         if (_cryoSpray != null) _cryoSpray.Stop(true);
+        CancelSniperCharge();
+        _cryoSpray?.ClearColdEffects();
         RemoveProjectiles();
+        _shotSequence = state.Sequence;
+        _lastMiss = state.LastMiss;
+        _sniperHits.Clear();
+        _sniperHits.AddRange(state.Hits);
+        var volleys = new Dictionary<int, SniperVolley>();
         _selection.RestoreWeapon(state.Weapon);
         // 무기 변경 알림의 재장전 취소 뒤에 탄창과 남은 재장전 시간을 적용합니다.
         if (_ammo != null) _ammo.RestoreCheckpoint(state.Ammo, state.MagazineTraitRank);
         _nextShotTime = GameSeconds + state.ShotRemaining;
+        _defaultGunShots = state.DefaultGunShots;
+        _fireRateStacks = state.FireRateStacks;
+        _keepFireRateUntil = state.FireRateRemaining > 0 ? GameSeconds + state.FireRateRemaining : double.NegativeInfinity;
         if (_selection.Spanner != null) _selection.Spanner.RestoreCheckpoint(state.Spanner);
         foreach (var saved in state.Projectiles)
         {
@@ -125,7 +169,14 @@ public partial class PlayerAttack : ICheckpointParticipant
             try
             {
                 FieldSimulationTime.BindSpawned(actor, this);
-                var bullet = actor.GetComponent<PlayerBullet>(); bullet.RestoreCheckpoint(saved); TrackProjectile(bullet);
+                var bullet = actor.GetComponent<PlayerBullet>(); bullet.RestoreCheckpoint(saved);
+                if (saved.VolleyId > 0)
+                {
+                    if (!volleys.TryGetValue(saved.VolleyId, out var volley))
+                        volleys[saved.VolleyId] = volley = new SniperVolley(this, saved.VolleyId, saved.SniperRank, saved.VolleyHit);
+                    bullet.BindSniper(volley, saved.Origin, saved.WeakDamage, null);
+                }
+                TrackProjectile(bullet);
             }
             catch { actor.SetActive(false); if (UnityEngine.Application.isPlaying) Destroy(actor); else DestroyImmediate(actor); throw; }
         }
@@ -147,8 +198,18 @@ public partial class PlayerAttack : ICheckpointParticipant
         public readonly PlayerBullet.CheckpointState[] Projectiles;
         public readonly PlayerWeaponAmmoState.CheckpointState Ammo;
         public readonly int MagazineTraitRank;
+        public readonly int DefaultGunShots, FireRateStacks;
+        public readonly double FireRateRemaining;
+        public readonly int Sequence, LastMiss;
+        public readonly int[] Hits;
         public SavedWeapon(WeaponType weapon, double remaining, PlayerSpannerWeapon.CheckpointState spanner,
-            PlayerBullet.CheckpointState[] projectiles, PlayerWeaponAmmoState.CheckpointState ammo, int magazineTraitRank)
-        { Weapon = weapon; ShotRemaining = remaining; Spanner = spanner; Projectiles = projectiles; Ammo = ammo; MagazineTraitRank = magazineTraitRank; }
+            PlayerBullet.CheckpointState[] projectiles, PlayerWeaponAmmoState.CheckpointState ammo, int magazineTraitRank,
+            int shots, int stacks, double keep, int sequence, int lastMiss, int[] hits)
+        {
+            Weapon = weapon; ShotRemaining = remaining; Spanner = spanner; Projectiles = projectiles;
+            Ammo = ammo; MagazineTraitRank = magazineTraitRank;
+            Sequence = sequence; LastMiss = lastMiss; Hits = hits;
+            DefaultGunShots = shots; FireRateStacks = stacks; FireRateRemaining = keep;
+        }
     }
 }

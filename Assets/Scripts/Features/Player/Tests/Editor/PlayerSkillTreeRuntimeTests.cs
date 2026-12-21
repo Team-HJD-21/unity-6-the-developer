@@ -166,9 +166,9 @@ public sealed class PlayerSkillTreeRuntimeTests
         float baseRange = spray.Range;
         foreach (var trait in new[] { PlayerPassiveSkill.DefaultGunTrait, PlayerPassiveSkill.SniperTrait, PlayerPassiveSkill.CryoTrait })
             Assert.That(_research.TryUpgradePassive(trait), Is.True);
-        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(baseCapacity + 5));
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(baseCapacity + 15));
         Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(baseRounds));
-        Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(sniperReload * .8f).Within(.001f));
+        Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(sniperReload).Within(.001f));
         Assert.That(spray.SlowDuration, Is.EqualTo(baseDuration).Within(.001f));
         foreach (var hand in _player.GetComponentsInChildren<PlayerCryoSpray>(true))
             Assert.That(hand.Range, Is.EqualTo(baseRange * 1.2f).Within(.001f));
@@ -880,8 +880,161 @@ public sealed class PlayerSkillTreeRuntimeTests
         return enemy;
     }
     [UnityTest]
+    public IEnumerator DefaultGunTraitsCountSuccessfulVolleysAndEnhanceEveryPellet()
+    {
+        ActivateDual(WeaponType.DefaultGun);
+        var armory = _player.GetComponent<PlayerArmory>().State;
+        armory.GrantClaimedRewards(10, _ => true);
+        Assert.That(armory.Upgrade(WeaponType.DefaultGun), Is.True);
+        Assert.That(armory.Upgrade(WeaponType.DefaultGun), Is.True);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        var attack = _player.GetComponent<PlayerAttack>();
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        int initial = ammo.CurrentRounds;
+        Reward();
+        void Upgrade() => Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        Upgrade();
+        Upgrade();
+        var seen = new System.Collections.Generic.HashSet<PlayerBullet>();
+        float damage = 0;
+        PlayerBullet Fire(bool enhanced)
+        {
+            Assert.That(attack.TryFire(), Is.True);
+            Assert.That(attack.TryFire(), Is.False);
+            var volley = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+                .Where(b => b.gameObject.scene == _scene && seen.Add(b)).ToArray();
+            Assert.That(volley.Length, Is.EqualTo(10));
+            foreach (var bullet in volley)
+            {
+                float actual = (float)typeof(PlayerBullet).GetField("_damage", Private).GetValue(bullet);
+                if (damage == 0) damage = actual;
+                Assert.That(actual, Is.EqualTo(damage * (enhanced ? 2 : 1)).Within(.001f));
+            }
+            _clock.Now += .21;
+            return volley[0];
+        }
+
+        for (int i = 1; i <= 5; i++) Fire(i == 5);
+        Upgrade();
+        Upgrade();
+        for (int i = 0; i < 4; i++) Fire(false);
+        double next = (double)typeof(PlayerAttack).GetField("_nextShotTime", Private).GetValue(attack);
+        Assert.That(next - (_clock.Now - .21), Is.EqualTo(.2 / 1.3).Within(.001));
+        var explosive = Fire(true);
+        var direct = PrecisionTarget(Vector2.right * 8);
+        direct.gameObject.tag = "Enemy";
+        var nearby = PrecisionTarget(Vector2.right * 9);
+        nearby.gameObject.AddComponent<CircleCollider2D>().isTrigger = true;
+        var outside = PrecisionTarget(Vector2.right * 12);
+        explosive.transform.position = direct.transform.position;
+        Physics2D.SyncTransforms();
+        typeof(PlayerBullet).GetMethod("ProcessHit", Private).Invoke(explosive, new object[] { direct.GetComponent<Collider2D>() });
+        Assert.That(direct.CurrentHealth, Is.EqualTo(500 - Mathf.RoundToInt(damage * 2)));
+        Assert.That(nearby.CurrentHealth, Is.EqualTo(500 - Mathf.RoundToInt(damage)));
+        Assert.That(outside.CurrentHealth, Is.EqualTo(500));
+        Upgrade();
+        _clock.Now += 1;
+        Fire(false);
+        next = (double)typeof(PlayerAttack).GetField("_nextShotTime", Private).GetValue(attack);
+        Assert.That(next - (_clock.Now - .21), Is.EqualTo(.2).Within(.001));
+        Fire(false);
+        Fire(true);
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(initial - 13));
+        yield break;
+    }
+
+    [UnityTest]
     public IEnumerator DefaultGunFiresFromBothDisplayedMuzzlesAtOneTargetAndConsumesOneRound()
     { yield return DualProjectile(WeaponType.DefaultGun); }
+    [UnityTest]
+    public IEnumerator ChargeableSniperFiresOnceForATapWithinOneInputUpdate()
+    {
+        Reward();
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        for (int i = 0; i < 3; i++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.SniperTrait), Is.True);
+        _player.GetComponent<PlayerArmory>().State.Equip(0, WeaponType.Sniper);
+        Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.Sniper), Is.True);
+        var input = _player.GetComponent<PlayerInputHandler>();
+        var attack = _player.GetComponent<PlayerAttack>();
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        var update = typeof(PlayerAttack).GetMethod("LateUpdate", Private);
+        Mouse mouse = null;
+        var originalSettings = InputSystem.settings;
+        var settings = Object.Instantiate(originalSettings);
+        try
+        {
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            InputSystem.settings = settings;
+            mouse = InputSystem.AddDevice<Mouse>();
+            yield return null;
+            input.enabled = true;
+            Aim(Vector2.right * 8);
+            _player.GetComponent<PlayerWeaponVisual>().Refresh();
+            mouse.MakeCurrent();
+            // 입력 시스템이 같은 업데이트 안의 누름과 해제 두 전환을 모두 추적하게 합니다.
+            var state = new MouseState { position = new Vector2(Screen.width / 2f, Screen.height / 2f) };
+            _ = mouse.leftButton.wasPressedThisFrame;
+            InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
+            InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left, false));
+            InputSystem.Update();
+            mouse.MakeCurrent();
+            Assert.That(mouse.wasUpdatedThisFrame, Is.True, "테스트 마우스 이벤트 반영");
+            Assert.That(GameInput.PrimaryPointerWasPressedThisFrame, Is.True, "같은 프레임의 누름");
+            Assert.That(mouse.leftButton.wasReleasedThisFrame, Is.True, "같은 프레임의 해제");
+            int before = ammo.CurrentRounds;
+            update.Invoke(attack, null);
+            Assert.That(ammo.CurrentRounds, Is.EqualTo(before - 1));
+            InputSystem.Update();
+            update.Invoke(attack, null);
+            Assert.That(ammo.CurrentRounds, Is.EqualTo(before - 1));
+        }
+        finally
+        {
+            if (mouse != null) InputSystem.RemoveDevice(mouse);
+            InputSystem.settings = originalSettings;
+            Object.Destroy(settings);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator SniperCountsDualAndPiercingHitsOnceAndResetsOnlyAfterBothMiss()
+    {
+        ActivateDual(WeaponType.Sniper);
+        Reward();
+        for (int i = 0; i < 5; i++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.SniperTrait), Is.True);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        var attack = _player.GetComponent<PlayerAttack>();
+        var hits = (ICollection)typeof(PlayerAttack).GetField("_sniperHits", Private).GetValue(attack);
+        var damage = typeof(PlayerBullet).GetMethod("TryDamageEnemy", Private);
+        PlayerBullet[] Fire()
+        {
+            Assert.That(attack.TryFire(), Is.True);
+            var bullets = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+                .Where(b => b.gameObject.scene == _scene).ToArray();
+            Assert.That(bullets.Length, Is.EqualTo(2));
+            return bullets;
+        }
+        var pair = Fire();
+        foreach (var bullet in pair)
+        {
+            Assert.That(damage.Invoke(bullet, new object[] { PrecisionTarget(Vector2.right * 6) }), Is.True);
+            Assert.That(damage.Invoke(bullet, new object[] { PrecisionTarget(Vector2.right * 24) }), Is.True);
+            Object.DestroyImmediate(bullet.gameObject);
+        }
+        Assert.That(hits.Count, Is.EqualTo(1));
+        _clock.Now += 2;
+        pair = Fire();
+        Object.DestroyImmediate(pair[0].gameObject);
+        Assert.That(hits.Count, Is.EqualTo(1));
+        Object.DestroyImmediate(pair[1].gameObject);
+        Assert.That(hits.Count, Is.Zero);
+        yield break;
+    }
+
     [UnityTest]
     public IEnumerator SniperFiresFromBothDisplayedMuzzlesWithoutLosingPenetrationOrExtraAmmo()
     { yield return DualProjectile(WeaponType.Sniper); }
@@ -1139,7 +1292,7 @@ public sealed class PlayerSkillTreeRuntimeTests
                 Assert.That(_research.TryUpgradePassive(passive), Is.False, $"{passive} 합산 6레벨");
         }
         Assert.That(_research.Tokens, Is.EqualTo(1));
-        Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(initialReload * .6f).Within(.001f));
+        Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(initialReload).Within(.001f));
         var (writer, context, codec) = LoadoutCheckpoint();
         var before = writer.Capture(context, codec);
         Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.True);
@@ -1173,6 +1326,50 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator DefaultGunCheckpointRestoresVolleyProgressAndLiveExplosiveRounds()
+    {
+        var (loadout, context, codec) = LoadoutCheckpoint();
+        var attack = _player.GetComponent<PlayerAttack>();
+        var weapon = (ICheckpointParticipant)attack;
+        PlayerSkillResearchTestHub.GrantTokens(_research, 6);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        for (int i = 0; i < 5; i++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        var research = loadout.Capture(context, codec);
+        var initial = weapon.Capture(context, codec);
+        // 탄환이 없는 v5에는 저격 순서·실패 번호·명중 개수가 없고, v4에는 기본총 기록도 없습니다.
+        var payload = initial.CopyPayload();
+        var legacy = new CheckpointSection(initial.Key, 4, initial.Kind,
+            payload.Take(payload.Length - sizeof(int) * 5 - sizeof(double)).ToArray());
+        var previous = new CheckpointSection(initial.Key, 5, initial.Kind,
+            payload.Take(payload.Length - sizeof(int) * 3).ToArray());
+        ICheckpointRestoreStep Prepare(CheckpointSection section) => weapon.PrepareRestore(
+            new CheckpointRestoreContext(context, LoadoutData(context, section, research), CheckpointRestorePolicy.Default), section, codec);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.That(attack.TryFire(), Is.True);
+            _clock.Now += .21;
+        }
+        var saved = weapon.Capture(context, codec);
+        Assert.That(saved.Version, Is.EqualTo(6));
+        using (var reset = Prepare(previous)) reset.Apply();
+        Assert.That(weapon.Capture(context, codec).CopyPayload(), Is.EqualTo(initial.CopyPayload()));
+        using (var reset = Prepare(legacy)) reset.Apply();
+        Assert.That(weapon.Capture(context, codec).CopyPayload(), Is.EqualTo(initial.CopyPayload()));
+        using (var restore = Prepare(saved)) restore.Apply();
+        var bullets = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+            .Where(b => b.gameObject.scene == _scene).ToArray();
+        string TypeOf(PlayerBullet bullet) => typeof(PlayerBullet).GetProperty("Round", Private).GetValue(bullet).ToString();
+        Assert.That(bullets.Count(b => TypeOf(b) == "Explosive"), Is.EqualTo(1));
+        Assert.That(bullets.Single(b => TypeOf(b) == "Explosive").GetComponentInChildren<TrailRenderer>().emitting, Is.True);
+        Assert.That(typeof(PlayerAttack).GetField("_defaultGunShots", Private).GetValue(attack), Is.EqualTo(1));
+        Assert.That(typeof(PlayerAttack).GetField("_fireRateStacks", Private).GetValue(attack), Is.EqualTo(3));
+        yield break;
+    }
+
+    [UnityTest]
     public IEnumerator ExpandedMagazineRestoresAgainstTheSavedTraitBeforeResearchIsApplied()
     {
         var (loadoutWriter, context, codec) = LoadoutCheckpoint();
@@ -1190,7 +1387,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         float reload = ammo.GetReloadDuration(WeaponType.DefaultGun);
         Assert.That(ammoState.TryStartReload(WeaponType.DefaultGun, reload), Is.True);
         ammoState.AdvanceReload(reload);
-        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 9));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
 
         var expandedWeapon = weaponWriter.Capture(context, codec);
         var expandedLoadout = loadoutWriter.Capture(context, codec);
@@ -1212,8 +1409,8 @@ public sealed class PlayerSkillTreeRuntimeTests
         using var expandedLoadoutStep = loadoutWriter.PrepareRestore(expandedContext, expandedLoadout, codec);
         expandedWeaponStep.Apply();
         expandedLoadoutStep.Apply();
-        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal + 9));
-        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 9));
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
         Assert.That(_research.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(5));
         expandedLoadoutStep.Rollback();
         expandedWeaponStep.Rollback();

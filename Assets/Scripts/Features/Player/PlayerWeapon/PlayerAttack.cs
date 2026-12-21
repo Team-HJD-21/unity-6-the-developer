@@ -51,6 +51,20 @@ public partial class PlayerAttack : MonoBehaviour
     private PlayerCryoSpray SecondarySpray => _visual != null ? _visual.SecondaryCryoSpray : null;
     private double _nextShotTime;
     private double GameSeconds => FieldSimulationTime.Seconds(this);
+    private int _defaultGunShots, _fireRateStacks;
+    // 격발 판정과 탄약판이 같은 주기를 사용합니다. 재장전과 무기 교체는 누적 횟수를 바꾸지 않습니다.
+    internal (int Period, int Fired) EnhancedCycle
+    {
+        get
+        {
+            if (_selection == null || _selection.CurrentWeapon != WeaponType.DefaultGun) return default;
+            int period = EnhancedPeriod(_ammo?.MagazineTraitRank ?? 0);
+            return period == 0 ? default : (period, Mathf.Min(_defaultGunShots, period - 1));
+        }
+    }
+    private static int EnhancedPeriod(int rank) => rank < 2 ? 0 :
+        rank >= 5 ? PlayerSkillResearch.OverclockShotPeriod : PlayerSkillResearch.EnhancedShotPeriod;
+    private double _keepFireRateUntil = double.NegativeInfinity;
     private PlayerMatchPresence Presence => GetComponent<PlayerMatchPresence>();
     private bool _reportedConfigurationError;
     private Func<WeaponType, Vector2, Vector2, bool> _primaryShotConstraint;
@@ -85,7 +99,7 @@ public partial class PlayerAttack : MonoBehaviour
     {
         bool aiming = _precision != null && _precision.IsAiming;
         bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
-        if (held) TryFire();
+        if (!HandleSniperInput(held, aiming) && held) TryFire();
         if (!held || _selection.CurrentWeapon != WeaponType.CryoBlaster)
             _cryoSpray?.BreakFreezeContact();
         if (_cryoSpray == null) return;
@@ -111,12 +125,15 @@ public partial class PlayerAttack : MonoBehaviour
 
     private void OnDisable()
     {
+        CancelSniperCharge();
         if (_input != null) _input.CancelAttackGesture();
         if (_cryoSpray != null) _cryoSpray.Stop(true);
         if (SecondarySpray != null) SecondarySpray.Stop(true);
     }
 
-    public bool TryFire()
+    public bool TryFire() => FireWeapon(0f);
+
+    private bool FireWeapon(float charge)
     {
         if ((_precision != null && _precision.IsAiming) || !FieldSimulationTime.CanAdvance(this) || !CanAttack || GameSeconds < _nextShotTime) return false;
         // 재장전은 실제 발사만 막습니다. LMB 유지 입력은 보존해 완료 뒤 사격을 이어갑니다.
@@ -126,8 +143,25 @@ public partial class PlayerAttack : MonoBehaviour
         if (_primaryShotConstraint?.Invoke(_selection.CurrentWeapon, muzzle.position, direction) == false) return false;
 
         var shot = GetShotSettings();
+        // 한 번의 발사에 속한 모든 산탄과 양손 총구에 같은 판정을 전달합니다.
+        bool defaultGun = _selection.CurrentWeapon == WeaponType.DefaultGun;
+        int rank = defaultGun ? _ammo?.MagazineTraitRank ?? 0 : 0;
+        int period = EnhancedPeriod(rank);
+        bool enhanced = period > 0 && _defaultGunShots + 1 >= period;
+        var round = PlayerBullet.RoundType.Normal;
+        if (enhanced)
+        {
+            round = rank >= 4 ? PlayerBullet.RoundType.Explosive : PlayerBullet.RoundType.Enhanced;
+            shot.damage *= PlayerSkillResearch.EnhancedShotDamage;
+            shot.color = new Color(1f, .85f, .25f);
+        }
         if (_visual != null && _visual.IsDualWieldVisible)
             shot.damage *= GetComponent<PlayerDualWieldSkill>()?.UpgradeMultiplier ?? 1f;
+        if (_selection.CurrentWeapon == WeaponType.Sniper && SniperRank > 0)
+        {
+            shot.damage *= (1f + charge) * (1f + .1f * _sniperHits.Count);
+            _volley = new SniperVolley(this, ++_shotSequence, SniperRank, false);
+        }
         bool fired;
         if (shot.cryogenic)
         {
@@ -136,8 +170,8 @@ public partial class PlayerAttack : MonoBehaviour
             fired = _cryoSpray.ApplyDamage(muzzle.position, direction, Mathf.RoundToInt(damage));
         }
         else fired = FirePellets(muzzle.position, direction, shot.color, Mathf.Max(0f, shot.damage),
-            false, shot.pelletCount, shot.spreadAngle);
-        if (!fired) return false;
+            round, shot.pelletCount, shot.spreadAngle);
+        if (!fired) { _volley = null; return false; }
         if (_visual != null && _visual.TryGetSecondaryMuzzle(out var secondary, out var secondaryDirection))
         {
             if (shot.cryogenic && SecondarySpray != null)
@@ -146,14 +180,29 @@ public partial class PlayerAttack : MonoBehaviour
                 SecondarySpray.ApplyDamage(secondary, secondaryDirection, Mathf.RoundToInt(damage));
             }
             else if (!shot.cryogenic) FirePellets(secondary, secondaryDirection, shot.color, Mathf.Max(0, shot.damage),
-                false, shot.pelletCount, shot.spreadAngle, secondary: true);
+                round, shot.pelletCount, shot.spreadAngle, secondary: true);
         }
 
+        _volley = null;
         // 한 번의 산탄 발사도 탄창에서는 한 발입니다. 생성 실패는 소비하지 않습니다.
         if (_ammo != null) _ammo.TryConsumeRound(_selection.CurrentWeapon);
 
+        if (defaultGun)
+            _defaultGunShots = rank < 2 || enhanced ? 0 : _defaultGunShots + 1;
+        if (rank >= 3)
+        {
+            _fireRateStacks = GameSeconds <= _keepFireRateUntil
+                ? Mathf.Min(PlayerSkillResearch.MaxFireRateStacks, _fireRateStacks + 1) : 0;
+            _keepFireRateUntil = GameSeconds + shot.interval + .15;
+            shot.interval /= 1f + _fireRateStacks * PlayerSkillResearch.FireRatePerStack;
+        }
+        else
+        {
+            _fireRateStacks = 0;
+            _keepFireRateUntil = double.NegativeInfinity;
+        }
         _nextShotTime = GameSeconds + Mathf.Max(.01f, shot.interval);
-        if (!shot.cryogenic) _weaponRig.ShowShotFlash(shot.color);
+        if (!shot.cryogenic) _weaponRig.ShowShotFlash(shot.color, enhanced);
         PublishRangedShot(_selection.CurrentWeapon);
         return true;
     }
@@ -258,8 +307,11 @@ public partial class PlayerAttack : MonoBehaviour
     /// <summary>평타와 별도 발사에서 피해·벽 충돌·체크포인트 소유권을 같은 방식으로 처리합니다.</summary>
     internal bool SpawnProjectile(GameObject prefab, WeaponType weapon, Vector3 spawnPosition, Vector2 direction,
         Color color, float damage, out PlayerBullet bullet, bool cryogenic = false, float maximumDistance = float.PositiveInfinity,
-        bool secondary = false, float spread = 0f, bool? barrageFinisher = null)
+        bool secondary = false, float spread = 0f, bool? barrageFinisher = null,
+        PlayerBullet.RoundType round = PlayerBullet.RoundType.Normal)
     {
+        float critical = _volley != null && _volley.Rank >= 5 && _baseStats != null
+            ? _baseStats.GuaranteedCriticalDamage(damage) : 0;
         if (_baseStats != null) damage = _baseStats.ResolveWeaponDamage(damage);
         bullet = Instantiate(prefab, spawnPosition, Quaternion.identity).GetComponent<PlayerBullet>();
         FieldSimulationTime.BindSpawned(bullet.gameObject, this);
@@ -268,6 +320,9 @@ public partial class PlayerAttack : MonoBehaviour
             bullet.ConfigurePenetration(_armory.Settings.SniperTargets(_armory.Level(WeaponType.Sniper)));
         if (bullet.Initialize(color, damage, direction, cryogenic))
         {
+            bullet.SetRound(round);
+            if (_volley != null && weapon == WeaponType.Sniper)
+                bullet.BindSniper(_volley, spawnPosition, critical, _volley.Rank >= 5 ? _focus?.Snapshot(direction) : null);
             bullet.LimitFlightDistance(maximumDistance);
             if (TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active)
                 echo.RepeatProjectile(prefab, bullet, spawnPosition, direction, damage, maximumDistance, secondary, spread, barrageFinisher);
@@ -279,7 +334,7 @@ public partial class PlayerAttack : MonoBehaviour
     }
 
     private bool FirePellets(Vector3 spawnPosition, Vector2 direction, Color color, float damage,
-        bool cryogenic, int pelletCount, float spreadAngle, bool secondary = false)
+        PlayerBullet.RoundType round, int pelletCount, float spreadAngle, bool secondary = false)
     {
         pelletCount = Mathf.Clamp(pelletCount, 1, 32);
         spreadAngle = Mathf.Clamp(spreadAngle, 0f, 180f);
@@ -290,7 +345,7 @@ public partial class PlayerAttack : MonoBehaviour
             float angle = pelletCount > 1 ? -spreadAngle * .5f + angleStep * pelletIndex : 0f;
             Vector2 pelletDirection = Quaternion.Euler(0f, 0f, angle) * direction;
             if (SpawnProjectile(CurrentBulletPrefab, _selection.CurrentWeapon, spawnPosition, pelletDirection,
-                color, damage, out _, cryogenic, secondary: secondary, spread: angle)) fired = true;
+                color, damage, out _, secondary: secondary, spread: angle, round: round)) fired = true;
         }
         return fired;
     }

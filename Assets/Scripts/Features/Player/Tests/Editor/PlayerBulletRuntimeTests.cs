@@ -570,7 +570,7 @@ public sealed class PlayerBulletRuntimeTests
         stream.Position = 0;
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, true);
         var saved = state.GetType().GetMethod("Read", BindingFlags.Public | BindingFlags.Static)
-            .Invoke(null, new object[] { reader, 4, new BinaryCheckpointPayloadCodec() });
+            .Invoke(null, new object[] { reader, 6, new BinaryCheckpointPayloadCodec() });
         Assert.That(stream.Position, Is.EqualTo(stream.Length));
         Object.DestroyImmediate(bullet.gameObject);
         var restored = CreateSniper(); CallPrivate(restored, "RestoreCheckpoint", saved);
@@ -597,7 +597,8 @@ public sealed class PlayerBulletRuntimeTests
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
             state.GetType().GetMethod("Write").Invoke(state, new object[] { writer });
-        stream.SetLength(stream.Length - sizeof(int) * 2); // v1/v2 has neither the history count nor the v4 penetration limit.
+        // v1/v2에는 관통 이력 개수, 관통 한도, 기본총 탄종, 저격 발사 번호가 없습니다.
+        stream.SetLength(stream.Length - sizeof(int) * 3 - sizeof(byte));
         stream.Position = 0;
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, true);
         var saved = state.GetType().GetMethod("Read", BindingFlags.Public | BindingFlags.Static)

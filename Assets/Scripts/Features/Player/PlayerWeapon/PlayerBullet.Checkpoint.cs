@@ -14,7 +14,13 @@ public sealed partial class PlayerBullet
     private bool _cryogenic;
     internal event Action<PlayerBullet> Retired;
     internal bool IsCheckpointAlive => this != null && isActiveAndEnabled && !_hasHit && GameSeconds < _expiresAt;
-    private void OnDestroy() { Retired?.Invoke(this); Retired = null; }
+    internal void RetireVolley()
+    {
+        _sniper?.Retire();
+        _sniper = null;
+    }
+
+    private void OnDestroy() { RetireVolley(); Retired?.Invoke(this); Retired = null; }
 
     internal CheckpointState CaptureCheckpoint()
     {
@@ -22,7 +28,16 @@ public sealed partial class PlayerBullet
         var field = GetComponent<FieldSimulationActor>();
         return new CheckpointState(_damage, _launchColor, _cryogenic, Math.Max(0, _expiresAt - GameSeconds),
             CheckpointTransformState.Capture(transform), field != null ? field.CaptureBody(_body) : CheckpointRigidbody2DState.Capture(_body), SourceWeapon,
-            _piercedTargets.OrderBy(id => id, StringComparer.Ordinal).ToArray(), _maximumEnemyTargets);
+            _piercedTargets.OrderBy(id => id, StringComparer.Ordinal).ToArray(), _maximumEnemyTargets, Round,
+            _sniper?.Id ?? 0, _sniper?.Rank ?? 0, _sniper?.Hit ?? false, _sniperOrigin, _weakDamage, WeakIdentities());
+    }
+
+    private string[] WeakIdentities()
+    {
+        if (_weakTargets == null) return _restoredWeakTargets?.ToArray() ?? Array.Empty<string>();
+        return _weakTargets.Where(enemy => enemy != null && !enemy.IsDead)
+            .Select(enemy => enemy.GetComponent<SceneEntityIdentity>()?.EntityId.Value)
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray();
     }
     internal void RestoreCheckpoint(CheckpointState state)
     {
@@ -40,6 +55,8 @@ public sealed partial class PlayerBullet
         _expiresAt = GameSeconds + remaining;
         if (_spriteRenderer != null) _spriteRenderer.color = state.Color;
         if (_view != null) _view.Configure(state.Cryogenic, state.Color);
+        SetRound(state.Round);
+        _restoredWeakTargets = state.WeakIds.Length > 0 ? new System.Collections.Generic.HashSet<string>(state.WeakIds) : null;
     }
 
     internal sealed class CheckpointState
@@ -53,8 +70,16 @@ public sealed partial class PlayerBullet
         public readonly CheckpointRigidbody2DState Body;
         public readonly string[] PiercedTargets;
         public readonly int MaximumEnemyTargets;
+        public readonly RoundType Round;
+        public readonly int VolleyId, SniperRank;
+        public readonly bool VolleyHit;
+        public readonly Vector2 Origin;
+        public readonly float WeakDamage;
+        public readonly string[] WeakIds;
         public CheckpointState(float damage, Color color, bool cryogenic, double remaining, CheckpointTransformState pose, CheckpointRigidbody2DState body,
-            WeaponType sourceWeapon = WeaponType.DefaultGun, string[] piercedTargets = null, int maximumEnemyTargets = 0)
+            WeaponType sourceWeapon = WeaponType.DefaultGun, string[] piercedTargets = null, int maximumEnemyTargets = 0,
+            RoundType round = RoundType.Normal, int volley = 0, int rank = 0, bool hit = false, Vector2 origin = default,
+            float critical = 0, string[] weakIds = null)
         {
             if (float.IsNaN(damage) || float.IsInfinity(damage) || damage < 0 ||
                 !Finite(color.r) || !Finite(color.g) || !Finite(color.b) || !Finite(color.a) ||
@@ -63,6 +88,15 @@ public sealed partial class PlayerBullet
             if (!Enum.IsDefined(typeof(WeaponType), sourceWeapon) || sourceWeapon == WeaponType.Spanner)
                 throw new InvalidDataException("Invalid saved projectile source weapon.");
             SourceWeapon = sourceWeapon;
+            if ((byte)round > (byte)RoundType.Explosive || (round != RoundType.Normal && sourceWeapon != WeaponType.DefaultGun))
+                throw new InvalidDataException("저장된 기본총 탄종이 올바르지 않습니다.");
+            Round = round;
+            if (volley < 0 || rank < 0 || rank > 5 || (volley == 0) != (rank == 0) ||
+                (volley != 0 && sourceWeapon != WeaponType.Sniper) || !Finite(origin.x) || !Finite(origin.y) ||
+                !Finite(critical) || critical < 0 || (rank < 5 && (critical != 0 || weakIds?.Length > 0)))
+                throw new InvalidDataException("저장된 스나이퍼 탄환 정보가 올바르지 않습니다.");
+            VolleyId = volley; SniperRank = rank; VolleyHit = hit;
+            Origin = origin; WeakDamage = critical; WeakIds = weakIds ?? Array.Empty<string>();
             if (maximumEnemyTargets < 0 || maximumEnemyTargets > 4096) throw new InvalidDataException("Invalid sniper penetration limit.");
             MaximumEnemyTargets = maximumEnemyTargets;
             PiercedTargets = piercedTargets == null ? Array.Empty<string>() : (string[])piercedTargets.Clone();
@@ -79,6 +113,13 @@ public sealed partial class PlayerBullet
             writer.Write(PiercedTargets.Length);
             foreach (string id in PiercedTargets) { byte[] bytes = Encoding.UTF8.GetBytes(id); writer.Write(bytes.Length); writer.Write(bytes); }
             writer.Write(MaximumEnemyTargets);
+            writer.Write((byte)Round);
+            writer.Write(VolleyId);
+            if (VolleyId == 0) return;
+            writer.Write(SniperRank); writer.Write(VolleyHit);
+            writer.Write(Origin.x); writer.Write(Origin.y); writer.Write(WeakDamage);
+            writer.Write(WeakIds.Length);
+            foreach (string id in WeakIds) { byte[] bytes = Encoding.UTF8.GetBytes(id); writer.Write(bytes.Length); writer.Write(bytes); }
         }
         public static CheckpointState Read(BinaryReader reader, int version, ICheckpointPayloadCodec codec)
         {
@@ -89,7 +130,16 @@ public sealed partial class PlayerBullet
             if (count < 0 || count > 4096) throw new InvalidDataException("Invalid saved sniper hit count.");
             var hits = new string[count]; for (int i = 0; i < count; i++) hits[i] = codec.ReadText(reader, 128);
             int limit = version >= 4 ? reader.ReadInt32() : 0;
-            return new(damage, color, cryogenic, remaining, pose, body, weapon, hits, limit);
+            var round = version >= 5 ? (RoundType)reader.ReadByte() : RoundType.Normal;
+            int volley = version >= 6 ? reader.ReadInt32() : 0;
+            if (volley == 0) return new(damage, color, cryogenic, remaining, pose, body, weapon, hits, limit, round);
+            int rank = reader.ReadInt32();
+            bool hit = reader.ReadBoolean();
+            var origin = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+            float critical = reader.ReadSingle();
+            var ids = new string[codec.ReadCount(reader, 4096)];
+            for (int i = 0; i < ids.Length; i++) ids[i] = codec.ReadText(reader, 128);
+            return new(damage, color, cryogenic, remaining, pose, body, weapon, hits, limit, round, volley, rank, hit, origin, critical, ids);
         }
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }

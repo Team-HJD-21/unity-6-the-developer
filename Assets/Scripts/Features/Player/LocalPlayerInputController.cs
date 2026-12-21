@@ -49,6 +49,13 @@ internal sealed class LocalPlayerInputController : PlayerInputController
         Target.PublishFrame(this, frame);
     }
 
+    // 차단·무기 변경에 의한 제스처 취소를 충전 사격의 버튼 해제와 구분합니다.
+    internal bool ReleasedPrimary => UnityEngine.InputSystem.Mouse.current?.leftButton.wasReleasedThisFrame == true &&
+        !GameInput.PrimaryPointerWasConsumed && !GameInput.PrimaryPointerReservedForPlacement && !GameInput.IsPointerOverUi();
+
+    internal bool TappedPrimary => GameInput.PrimaryPointerWasPressedThisFrame && !GameInput.PrimaryPointerIsPressed &&
+        ReleasedPrimary;
+
     public override bool ResolvePrimaryAttack(bool canAttack)
     {
         bool blocked = !canAttack || GameInput.PrimaryPointerWasConsumed ||

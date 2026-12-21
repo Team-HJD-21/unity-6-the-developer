@@ -48,8 +48,7 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
     {
         WeaponType.Spanner => 0,
         WeaponType.CryoBlaster => _cryoReloadSeconds,
-        WeaponType.Sniper => _sniperReloadSeconds * PlayerSkillResearch.SniperReloadMultiplier(
-            _research?.PassiveRank(PlayerPassiveSkill.SniperTrait) ?? 0),
+        WeaponType.Sniper => _sniperReloadSeconds,
         _ => _defaultGunReloadSeconds
     };
     public bool CanFire(WeaponType weapon) => isActiveAndEnabled && State.CanFire(weapon);

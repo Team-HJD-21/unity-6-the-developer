@@ -87,6 +87,7 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
 
     /// <summary>일반 피해는 표시/계산 공통, 치명타는 실제 공격에서만 권위 Match 난수를 사용합니다.</summary>
     public float ScaleWeaponDamage(float damage) => Mathf.Max(0, damage) * AttackMultiplier;
+    internal float GuaranteedCriticalDamage(float damage) => ScaleWeaponDamage(damage) * (IsConfigured ? _settings.CriticalDamageMultiplier : 1f);
     public float ResolveWeaponDamage(float damage)
     {
         float scaled = ScaleWeaponDamage(damage);
