@@ -267,7 +267,7 @@ public sealed class FieldTurretRestoreVisualTests
     }
 
     [UnityTest]
-    public IEnumerator StageOneLegacyGrowthKeepsTurretUpgradesAndUsesAuthoredPower()
+    public IEnumerator StageOneLegacyGrowthKeepsLevelAndIgnoresRetiredBranch()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
@@ -278,7 +278,7 @@ public sealed class FieldTurretRestoreVisualTests
             "Assets/Data/FieldTurrets/UpgradeDefinitions/Canon_HighFirepower.asset");
         var catalog = AssetDatabase.LoadAssetAtPath<FieldTurretLevelUpgradeCatalog>(
             "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset");
-        fixture.Controller.ConfigureCheckpointContent(catalog, new[] { upgrade });
+        fixture.Controller.ConfigureCheckpointContent(catalog, Array.Empty<FieldTurretUpgradeDefinition>());
         yield return null;
 
         var codec = new BinaryCheckpointPayloadCodec();
@@ -309,9 +309,13 @@ public sealed class FieldTurretRestoreVisualTests
 
                 Assert.That(fixture.Controller.BaseMaximumPower, Is.EqualTo(500));
                 Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(research == null ? 500 : 550));
-                var runtime = fixture.Actors.Single(actor => actor.Definition.Id == "canon_stage1_lv2").CaptureActorState().Runtime;
-                Assert.That(runtime.UpgradeId, Is.EqualTo(upgrade.Id));
-                Assert.That(runtime.UpgradeLevel, Is.EqualTo(1));
+                var restored = fixture.Actors.Single(actor => actor.Definition.Id == "canon_stage1_lv2");
+                Assert.That(restored.EffectiveDamage, Is.EqualTo(restored.Definition.Damage + 17));
+                Assert.That(restored.EffectivePower, Is.EqualTo(restored.Definition.Power));
+                Assert.That(restored.EffectiveRange, Is.EqualTo(restored.Definition.Range));
+                var runtime = restored.CaptureActorState().Runtime;
+                Assert.That(runtime.UpgradeId, Is.Empty);
+                Assert.That(runtime.UpgradeLevel, Is.Zero);
                 Assert.That(runtime.DamageBonus, Is.EqualTo(17));
                 var recaptured = growth.Capture(fixture.Context, codec);
                 Assert.That(codec.Read(recaptured, 1, reader =>

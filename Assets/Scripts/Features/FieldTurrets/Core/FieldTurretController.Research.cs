@@ -69,8 +69,8 @@ namespace TeamHJD.Game.FieldTurrets
 
         private int ResearchPowerCapacity(int basePower) => _research?.PowerCapacity(basePower) ?? basePower;
 
-        private int ResearchActivationCost(int baseCost, float legacyRatio) =>
-            _research?.ActivationCost(baseCost) ?? FieldTurretRuntimeState.CalculateScaledStat(baseCost, legacyRatio);
+        private int ResearchActivationCost(int baseCost) =>
+            _research?.ActivationCost(baseCost) ?? baseCost;
 
         private int ResearchTurretHealth(int baseHealth) => _research?.TurretHealth(baseHealth) ?? baseHealth;
     }

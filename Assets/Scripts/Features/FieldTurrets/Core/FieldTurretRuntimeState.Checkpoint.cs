@@ -75,6 +75,13 @@ namespace TeamHJD.Game.FieldTurrets
                 IsDestroyed = isDestroyed; IsActivated = isActivated; IsLocked = isLocked;
                 HasEverActivated = hasEverActivated || isActivated;
                 IsTemporarilySuspended = isTemporarilySuspended; DamageBonus = damageBonus;
+                // 기존 월드의 폐기된 강화는 에셋 조회 전에 제거하고 승급 및 별도 보너스는 유지한다.
+                if (FieldTurretUpgradeDefinition.IsRetiredId(upgradeId))
+                {
+                    upgradeId = string.Empty;
+                    upgradeLevel = 0;
+                    damageModifierRatio = powerModifierRatio = rangeModifierRatio = 0;
+                }
                 UpgradeId = upgradeId ?? string.Empty; UpgradeLevel = upgradeLevel;
                 DamageModifierRatio = damageModifierRatio; PowerModifierRatio = powerModifierRatio;
                 RangeModifierRatio = rangeModifierRatio; PendingRepairHealth = pendingRepairHealth;

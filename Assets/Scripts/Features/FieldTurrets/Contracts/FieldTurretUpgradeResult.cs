@@ -21,6 +21,7 @@ namespace TeamHJD.Game.FieldTurrets.Contracts
         CoolingDown,
         AutoActivationInProgress,
         NotAuthoritative,
-        CampaignResearchActive
+        CampaignResearchActive,
+        LegacyUpgradeRetired
     }
 }

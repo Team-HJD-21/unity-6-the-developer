@@ -26,7 +26,6 @@ namespace TeamHJD.Game.Debugging
         {
             public FieldTurretActivationResult? Activation;
             public string Durability;
-            public string Upgrade;
             public string LevelChange;
             public string Lock;
         }
@@ -39,8 +38,6 @@ namespace TeamHJD.Game.Debugging
         [SerializeField, Min(1)] private int unlockGridCellsX = FieldTurretGridConfiguration.DefaultCellsX;
         [SerializeField, Min(1)] private int unlockGridCellsY = FieldTurretGridConfiguration.DefaultCellsY;
 
-        [Header("Sample Upgrades")]
-        [SerializeField] private FieldTurretUpgradeDefinition[] sampleUpgrades;
         [SerializeField] private FieldTurretLevelUpgradeCatalog levelUpgradeCatalog;
 
         [Header("Camera Movement")]
@@ -471,7 +468,6 @@ namespace TeamHJD.Game.Debugging
             if (!_turretFeedback.TryGetValue(turret.InstanceId, out FieldTurretFeedback feedback)) return;
             if (feedback.Activation.HasValue) DrawWrappedLabel($"Last activation: {feedback.Activation.Value}");
             if (!string.IsNullOrEmpty(feedback.Durability)) DrawWrappedLabel(feedback.Durability);
-            if (!string.IsNullOrEmpty(feedback.Upgrade)) DrawWrappedLabel(feedback.Upgrade);
             if (!string.IsNullOrEmpty(feedback.LevelChange)) DrawWrappedLabel(feedback.LevelChange);
             if (!string.IsNullOrEmpty(feedback.Lock)) DrawWrappedLabel(feedback.Lock);
         }
@@ -615,7 +611,6 @@ namespace TeamHJD.Game.Debugging
                 DrawWrappedLabel(
                     $"HP {snapshot.CurrentHealth}/{snapshot.MaxHealth}  |  Damage {snapshot.EffectiveDamage}  |  " +
                     $"Range {snapshot.Range:F1}  |  Power {snapshot.EffectivePower}");
-                DrawWrappedLabel($"Spec Branch: {snapshot.SelectedUpgradeId} / Rank {snapshot.UpgradeLevel}/5");
             }
             else
             {
@@ -696,17 +691,11 @@ namespace TeamHJD.Game.Debugging
                     $"Damage {before.EffectiveDamage} / Range {before.Range:F1} / Power {before.EffectivePower}");
                 DrawWrappedLabel($"Before: Active {before.IsActivated} / Locked {before.IsLocked} / " +
                     $"Destroyed {before.IsDestroyed}");
-                DrawWrappedLabel($"Before: Branch {before.SelectedUpgradeId} / Rank {before.UpgradeLevel}/5");
             }
 
-            DrawUpgradeButtons(turret);
             DrawLevelChangeButtons(turret);
             if (turret.IsManualOperationBlocked)
                 DrawWrappedLabel("Manual operations blocked during automatic activation.");
-            else if (turret.IsActivated)
-                DrawWrappedLabel("Deactivate and finish cooling before changing upgrades.");
-            else if (turret.IsCoolingDown)
-                DrawWrappedLabel($"Cooling: {turret.CoolingDownRemaining:F1}s. Upgrades unavailable.");
             GUILayout.EndVertical();
         }
 
@@ -758,48 +747,6 @@ namespace TeamHJD.Game.Debugging
             bool pressed = GUILayout.Button(canPromote ? $"Level Up: LV {level}" : $"LV {level} · Stage {requiredStage}");
             GUI.enabled = enabled;
             return pressed;
-        }
-
-        private void DrawUpgradeButtons(FieldTurretBase turret)
-        {
-            if (sampleUpgrades == null || sampleUpgrades.Length == 0)
-            {
-                return;
-            }
-
-            foreach (FieldTurretUpgradeDefinition upgrade in sampleUpgrades)
-            {
-                if (upgrade == null || !upgrade.IsCompatibleWith(turret.Definition?.Id))
-                {
-                    continue;
-                }
-
-                FieldTurretRuntimeState state = turret.RuntimeState;
-                bool branchAvailable = state.UpgradeLevel == 0 || state.SelectedUpgradeId == upgrade.Id;
-                GUILayout.BeginHorizontal();
-                DrawWrappedLabel(upgrade.DisplayName, GUILayout.Width(150f));
-                GUI.enabled = turret.CanModifyUpgrades && branchAvailable &&
-                    state.UpgradeLevel < FieldTurretRuntimeState.MaximumUpgradeLevel;
-                if (GUILayout.Button("+1", GUILayout.Width(50f)))
-                {
-                    FieldTurretUpgradeResult result = turret.ApplyUpgrade(upgrade);
-                    FeedbackFor(turret).Upgrade = $"{turret.name} / {upgrade.DisplayName}: {result}";
-                }
-                GUI.enabled = turret.CanModifyUpgrades && state.HasAppliedUpgrade(upgrade.Id);
-                if (GUILayout.Button("-1", GUILayout.Width(50f)))
-                {
-                    FieldTurretUpgradeResult result = turret.DowngradeUpgrade(upgrade);
-                    FeedbackFor(turret).Upgrade = $"{turret.name} / {upgrade.DisplayName}: {result}";
-                }
-                GUI.enabled = true;
-                if (!branchAvailable)
-                    DrawWrappedLabel("LOCKED");
-                GUILayout.EndHorizontal();
-                DrawWrappedLabel($"Per step: Damage {upgrade.DamageModifierRatio:+0%;-0%;0%} / " +
-                    $"Power {upgrade.PowerModifierRatio:+0%;-0%;0%} / Range {upgrade.RangeModifierRatio:+0%;-0%;0%}");
-            }
-
-            GUI.enabled = true;
         }
 
         private void RefreshReferences()

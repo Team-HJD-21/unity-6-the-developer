@@ -60,7 +60,7 @@ namespace TeamHJD.Game.FieldTurrets
                 return;
             }
             if (Upgrade == null || string.IsNullOrWhiteSpace(Upgrade.Id) ||
-                !Upgrade.IsCompatibleWith(Definition.Id))
+                !Upgrade.MatchesLegacyDefinition(Definition.Id))
                 throw new ArgumentException("Missing or incompatible upgrade.", nameof(Upgrade));
             if (!IsFinite(Upgrade.DamageModifierRatio) || !IsFinite(Upgrade.PowerModifierRatio) ||
                 !IsFinite(Upgrade.RangeModifierRatio))

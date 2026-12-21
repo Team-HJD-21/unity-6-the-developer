@@ -83,11 +83,11 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | `ApplyUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
 | `DowngradeUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
 
-해금되고 살아 있는 터렛은 가동·냉각·자동 활성화 여부와 관계없이 세부 강화와 레벨 변경을 할 수 있다. 전술지도 정지 중에도 Host가 같은 강화 명령을 처리한다. 가동 중에는 강화 후 비용으로 예약을 조정하고, 추가 전력이 부족하면 강화는 적용하면서 터렛을 OFF로 두고 기존 예약을 회수한다. 새 레벨의 터렛에는 기존 냉각 종료 시각을 넘긴다. 꺼진 터렛은 다음 활성화에서 새 비용을 예약한다. 잠금·파괴·단계 한도와 원격 명령 권한은 기존 규칙을 적용한다.
+해금되고 살아 있는 터렛은 가동·냉각·자동 활성화 여부와 관계없이 레벨 변경을 할 수 있다. 전술지도 정지 중에도 Host가 같은 강화 명령을 처리한다. 가동 중에는 강화 후 비용으로 예약을 조정하고, 추가 전력이 부족하면 강화는 적용하면서 터렛을 OFF로 두고 기존 예약을 회수한다. 새 레벨의 터렛에는 기존 냉각 종료 시각을 넘긴다. 꺼진 터렛은 다음 활성화에서 새 비용을 예약한다. 잠금·파괴·단계 한도와 원격 명령 권한은 기존 규칙을 적용한다.
 
-UI는 `CanModifyUpgrades`로 승급·강등 및 세부 업그레이드 버튼을 활성화하고, 요청 시 API 결과도 확인한다. `IsOperational == false`는 과열 중 켜진 터렛도 포함하므로 업그레이드 허용 조건으로 사용하지 않는다.
+UI는 `CanModifyUpgrades`로 승급·강등 버튼을 활성화하고, 요청 시 API 결과도 확인한다. `IsOperational == false`는 과열 중 켜진 터렛도 포함하므로 업그레이드 허용 조건으로 사용하지 않는다.
 
-`IsManualOperationBlocked`는 해당 전력 공급자의 자동 활성화가 진행 중인지 나타낸다. 이때 개별 활성화, 세부/레벨 변경, `SetLocked`, `Repair`, `Restore`, 공격력 보너스 변경을 거부한다. 기존 `IsManualActivationBlocked`는 같은 값을 반환하는 호환 속성이다. bool API는 `false`, void 보너스 API는 미적용으로 처리하며 Console에 거부 로그를 남긴다. `Repair`는 매 프레임 호출할 수 있으므로 거부 로그 없이 결과값으로 알린다. 적의 `ApplyDamage`, 자동 처리 내부 활성화 및 게임 규칙의 구역 해금 호출은 계속 처리한다. 개발 UI에서 피해 주입·구역 변경 등 시스템 API를 수동으로 호출하는 버튼도 진행 중에는 비활성화한다.
+`IsManualOperationBlocked`는 해당 전력 공급자의 자동 활성화가 진행 중인지 나타낸다. 이때 개별 활성화, `SetLocked`, `Repair`, `Restore`, 공격력 보너스 변경을 거부한다. 기존 `IsManualActivationBlocked`는 같은 값을 반환하는 호환 속성이다. bool API는 `false`, void 보너스 API는 미적용으로 처리하며 Console에 거부 로그를 남긴다. `Repair`는 매 프레임 호출할 수 있으므로 거부 로그 없이 결과값으로 알린다. 적의 `ApplyDamage`, 자동 처리 내부 활성화 및 게임 규칙의 구역 해금 호출은 계속 처리한다. 개발 UI에서 피해 주입·구역 변경 등 시스템 API를 수동으로 호출하는 버튼도 진행 중에는 비활성화한다.
 
 체력이 0이면 파괴되고 비활성화된다. ON 상태 파괴는 실제 예약 전력의 기본 50%만 정수 내림하여 반환 대기로 넘기고 나머지는 해당 터렛에 예약한다. `FieldTurretController.DestructionPowerReturnPercent`로 읽고 Inspector의 `Destruction Power Return Percent` 또는 `TrySetDestructionPowerReturnPercent(float percent)`로 0~100%를 설정한다. 잘못된 값은 false를 반환하고 설정을 유지한다. 다른 `IFieldTurretPowerSource` 주입 시에도 기본 50%다. `FieldTurretBase.ReservedPower`는 이 터렛이 소유한 예약량이다.
 
@@ -144,18 +144,16 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | --- | --- |
 | `IsCoolingDown` / `CoolingDownRemaining` | 활성 과열 회복과 OFF 후 냉각을 함께 조회한다. 남은 시간은 게임 시간이며 표시 주기로 재조회한다. |
 | `IsManualOperationBlocked` | 자동 활성화 중에는 수동 가동·정지, 수리·복구와 잠금 변경을 제한한다. 강화 허용 여부는 `CanModifyUpgrades`로 따로 확인한다. |
-| `CanModifyUpgrades` | 세부 강화와 프리팹 레벨 변경의 공통 허용 조건이다. |
+| `CanModifyUpgrades` | 프리팹 레벨 변경의 허용 조건이다. |
 | `CanRepair` | 현재 터렛 상태에서 지속 수리를 받을 수 있는지 확인한다. |
-| `RuntimeState.SelectedUpgradeId` / `UpgradeLevel` | 선택한 강화 분기와 0~5 단계를 읽는다. 외부에서 직접 변경하지 않는다. |
+| `RuntimeState.SelectedUpgradeId` / `UpgradeLevel` | 이전 저장 호환용이다. 연구 단계로 사용하지 않는다. |
 
 OFF는 활성 과열 중에도 요청할 수 있다. 일반 OFF가 성공하면 즉시 비활성화하고 예약 전력을 반환 대기로 옮긴다. 전력 반환은 기존 0.1초당 1 회복 경로를 따르며 남은 과열의 냉각과 동시에 진행한다. 냉각 완료까지 반환을 미루지 않는다(2026-10-29 황재동 정정).
 ON은 꺼진 터렛의 냉각·잠금·파괴 또는
 자동 활성화 중에는 차단한다. 비활성 버튼의 사유는 별도 상태 텍스트나 툴팁에 표시한다.
 냉각 종료와 Transform 이동을 `SnapshotChanged` 이벤트만으로 감지한다고 가정하지 않는다.
 
-강화 0에서는 두 분기를 모두 선택할 수 있다. 1~5에서는 같은 분기만 증가·감소하며
-5에서는 증가를 막는다. `HasAppliedUpgrade(asset.Id)`인 분기만 감소할 수 있고,
-0으로 되돌리면 분기 선택이 초기화된다. 데이터와 허용 조건은 매 요청 직전에 재검사한다.
+`ApplyUpgrade`와 `DowngradeUpgrade`는 호환용으로 남아 있으며 권한이 있으면 `LegacyUpgradeRetired`를 반환한다.
 
 ### 이벤트 수명
 
@@ -171,7 +169,7 @@ Unity 메인 스레드에서 조회한다. 구독한 소비자는 종료 시 구
 
 `FieldTurretResearchProgress.Empty.TryPurchase(node, stage, tokens, out next, out remainingTokens)`는 연구 결과와 차감 후 잔액을 반환한다. 호출자가 두 값을 같이 확정한다. 실패하면 입력 단계와 잔액을 돌려준다. 저장에서 읽은 노드 단계는 생성자와 `IsEligibleForStage(stage)`로 검증한다.
 
-`TryApplyResearch`에는 권한을 가진 Host가 캠페인의 연구 스냅샷과 같은 씬의 CU를 넘긴다. 빈 스냅샷은 연구 모드를 시작하며, 기존 Low Power/High Firepower 보정은 연구 모드가 적용된 동안 중첩하지 않는다. 기존 강화 기록을 보존하고 `null` 적용으로 기존 모드로 돌아갈 수 있다. 최대 체력 변경은 현재 HP 비율을 보존한다. 전력 변경 시 활성 예약과 반환 대기를 검증하며, 새 용량이 예약을 감당하지 못하면 전체 적용을 거절한다.
+`TryApplyResearch`에는 권한을 가진 Host가 캠페인의 연구 스냅샷과 같은 씬의 CU를 넘긴다. 빈 스냅샷이나 null로도 옛 강화는 재개되지 않는다.  최대 체력 변경은 현재 HP 비율을 보존한다. 전력 변경 시 활성 예약과 반환 대기를 검증하며, 새 용량이 예약을 감당하지 못하면 전체 적용을 거절한다.
 
 ### 우주선 터렛 연구와 호스트 캠페인
 

@@ -43,13 +43,7 @@ namespace TeamHJD.Game.FieldTurrets
         public int UpgradeLevel => _upgradeLevel;
 
         public int GetEffectiveDamage(int definitionDamage) =>
-            Mathf.Max(0, CalculateScaledStat(definitionDamage, DamageModifierRatio) + DamageBonus);
-
-        public int GetEffectivePower(int definitionPower) =>
-            CalculateScaledStat(definitionPower, PowerModifierRatio);
-
-        internal static int CalculateScaledStat(int baseValue, float modifierRatio) =>
-            Mathf.Max(0, Mathf.CeilToInt(baseValue * (1f + modifierRatio)));
+            (int)Math.Clamp((long)definitionDamage + DamageBonus, 0, int.MaxValue);
 
         public void AssignInstanceId(int instanceId)
         {
@@ -77,12 +71,12 @@ namespace TeamHJD.Game.FieldTurrets
                    _upgradeLevel > 0 && _selectedUpgradeId == upgradeId;
         }
 
-        internal void SetUpgradeLevel(
+        private void ReadLegacyUpgrade(
             string upgradeId, int level, float damageModifierRatio, float powerModifierRatio, float rangeModifierRatio)
         {
             _upgradeLevel = Mathf.Clamp(level, 0, MaximumUpgradeLevel);
             _selectedUpgradeId = _upgradeLevel == 0 ? null : upgradeId;
-            // Recalculate from the rank rather than accumulating floating point deltas.
+            // v1 체크포인트 검증과 재저장에만 사용한다.
             _upgradeDamageModifierRatio = damageModifierRatio * _upgradeLevel;
             _upgradePowerModifierRatio = powerModifierRatio * _upgradeLevel;
             _upgradeRangeModifierRatio = rangeModifierRatio * _upgradeLevel;
@@ -125,7 +119,7 @@ namespace TeamHJD.Game.FieldTurrets
             _healthInitialized = true;
             _pendingRepairHealth = 0d;
             _isTemporarilySuspended = false;
-            SetUpgradeLevel(data.Upgrade != null ? data.Upgrade.Id : null, data.UpgradeLevel,
+            ReadLegacyUpgrade(data.Upgrade != null ? data.Upgrade.Id : null, data.UpgradeLevel,
                 data.Upgrade != null ? data.Upgrade.DamageModifierRatio : 0f,
                 data.Upgrade != null ? data.Upgrade.PowerModifierRatio : 0f,
                 data.Upgrade != null ? data.Upgrade.RangeModifierRatio : 0f);

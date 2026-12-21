@@ -47,9 +47,7 @@ namespace TeamHJD.Game.FieldTurrets
                 if (actor.Common.Runtime.IsActivated && activeNow.Contains(actor.Common.EntityId) && growth.TryGetValue(actor.Common.EntityId, out var current))
                 {
                     var definition = ResolvePrefab(current.Definition).Definition;
-                    var upgrade = ResolveUpgrade(current.Upgrade);
-                    protectedPower += ResearchActivationCost(definition.Power,
-                        upgrade == null ? 0 : upgrade.PowerModifierRatio * current.Rank);
+                    protectedPower += ResearchActivationCost(definition.Power);
                 }
             int pending = Math.Min(Math.Max(0, capacity - (int)Math.Min(capacity, protectedPower)), world.Controller.Budget.PendingRecovery);
             int available = capacity - pending, reserved = 0;
@@ -64,13 +62,13 @@ namespace TeamHJD.Game.FieldTurrets
                 if (!growth.TryGetValue(old.EntityId, out var latest)) throw new InvalidDataException("Latest turret growth is missing: " + old.EntityId);
                 var definition = ResolvePrefab(latest.Definition).Definition;
                 var upgrade = ResolveUpgrade(latest.Upgrade);
-                var modifiers = latest.Rank;
+                var modifiers = latest.Rank; // 과거 저장의 기록만 유지한다.
                 float damage = upgrade == null ? 0 : upgrade.DamageModifierRatio * modifiers;
                 float power = upgrade == null ? 0 : upgrade.PowerModifierRatio * modifiers;
                 float range = upgrade == null ? 0 : upgrade.RangeModifierRatio * modifiers;
                 int maxHealth = ResearchTurretHealth(definition.MaxHealth);
                 int health = RestoreHealthRatio(r.CurrentHealth, r.MaximumHealth, maxHealth, r.IsDestroyed);
-                int cost = ResearchActivationCost(definition.Power, power);
+                int cost = ResearchActivationCost(definition.Power);
                 bool active = r.IsActivated && cost <= available;
                 if (r.IsActivated && !active) messages.Add(old.EntityId.Value + ": 최신 강화 전력 " + cost + " / 가용 " + available + " / OFF 복원");
                 if (active) { available -= cost; reserved += cost; }
@@ -110,7 +108,11 @@ namespace TeamHJD.Game.FieldTurrets
             {
                 if (string.IsNullOrWhiteSpace(definition) || rank < 0 || rank > FieldTurretRuntimeState.MaximumUpgradeLevel ||
                     (rank == 0) != string.IsNullOrEmpty(upgrade)) throw new InvalidDataException("Invalid saved turret growth.");
-                Definition = definition; Upgrade = upgrade ?? ""; Rank = rank; DamageBonus = bonus;
+                bool retired = FieldTurretUpgradeDefinition.IsRetiredId(upgrade);
+                Definition = definition;
+                Upgrade = retired ? "" : upgrade ?? "";
+                Rank = retired ? 0 : rank;
+                DamageBonus = bonus;
             }
         }
 
@@ -134,22 +136,16 @@ namespace TeamHJD.Game.FieldTurrets
             }
             private void Subscribe()
             {
-                FieldTurretInstanceRegistry.UpgradeApplied += Upgrade;
-                FieldTurretInstanceRegistry.UpgradeDowngraded += Upgrade;
                 FieldTurretInstanceRegistry.LevelUpgraded += Level;
                 FieldTurretInstanceRegistry.LevelDowngraded += Level;
                 _owner.BaseMaximumPowerChanged += Power;
             }
             private void Unsubscribe()
             {
-                FieldTurretInstanceRegistry.UpgradeApplied -= Upgrade;
-                FieldTurretInstanceRegistry.UpgradeDowngraded -= Upgrade;
                 FieldTurretInstanceRegistry.LevelUpgraded -= Level;
                 FieldTurretInstanceRegistry.LevelDowngraded -= Level;
                 _owner.BaseMaximumPowerChanged -= Power;
             }
-            private void Upgrade(FieldTurretBase actor, FieldTurretUpgradeDefinition upgrade)
-            { if (_owner.OwnsTurret(actor)) _changed?.Invoke(GrowthSaveUrgency.Immediate); }
             private void Level(FieldTurretBase previous, FieldTurretBase current)
             { if (_owner.OwnsTurret(current)) _changed?.Invoke(GrowthSaveUrgency.Immediate); }
             private void Power(int maximum)
