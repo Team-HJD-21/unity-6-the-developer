@@ -51,7 +51,7 @@ namespace TeamHJD.Game.Domain
 
         /// <summary>현재 확정 셀과 살아 있는 적 표본으로 이번 Tick의 확정 셀·해금 범위를 계산합니다.</summary>
         public bool Tick(double gameSeconds, RegionGridSnapshot snapshot, IReadOnlyList<EnemySpatialInput> enemies,
-            double holdSeconds, double lossSeconds, List<int> captured, out int unlockThrough)
+            double holdSeconds, double lossSeconds, List<int> captured, out int unlockThrough, out int[] securedRegions)
         {
             if (snapshot == null || !ReferenceEquals(snapshot.Definition, _definition))
                 throw new ArgumentException("Capture requires the active Grid definition.", nameof(snapshot));
@@ -138,7 +138,32 @@ namespace TeamHJD.Game.Domain
                 }
                 _previousCandidate[cell] = candidate;
             }
+            securedRegions = changed ? FindNewlySecuredRegions(snapshot, captured) : Array.Empty<int>();
             return changed;
+        }
+
+        // 마지막 유효 셀이 이번 관측에서 확보된 구역만 완료로 전달합니다.
+        // 이미 확보된 구역, CU 시작 셀의 보정, 적의 점유 회수는 완료를 만들지 않습니다.
+        private int[] FindNewlySecuredRegions(RegionGridSnapshot snapshot, List<int> captured)
+        {
+            var regions = new SortedSet<int>();
+            foreach (int cell in captured)
+            {
+                int region = _definition.RegionIds[cell];
+                if (cell != _seed && !snapshot.CapturedCells[cell] && region > 0)
+                    regions.Add(region);
+            }
+
+            if (regions.Count == 0) return Array.Empty<int>();
+            var ownedNow = new HashSet<int>(captured);
+            for (int cell = 0; cell < _definition.RegionIds.Count && regions.Count > 0; cell++)
+                if (_definition.CapturableCells[cell] && !ownedNow.Contains(cell))
+                    regions.Remove(_definition.RegionIds[cell]);
+
+            if (regions.Count == 0) return Array.Empty<int>();
+            var result = new int[regions.Count];
+            regions.CopyTo(result);
+            return result;
         }
 
         private bool HasConnectedNeighbor(int cell)

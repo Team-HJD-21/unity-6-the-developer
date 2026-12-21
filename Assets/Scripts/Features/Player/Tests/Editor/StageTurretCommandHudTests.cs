@@ -61,7 +61,14 @@ public sealed class StageTurretCommandHudTests
         deadline = Time.realtimeSinceStartup + 5;
         while (regions.Source.Snapshot.CapturedCellCount <= 1 && Time.realtimeSinceStartup < deadline) yield return null;
         Assert.That(regions.Source.Snapshot.CapturedCellCount, Is.GreaterThan(1));
-        Assert.That(regions.Source.Snapshot.Change.Kind, Is.EqualTo(RegionChangeKind.AdjacentCapture));
+        var expanded = regions.Source.Snapshot;
+        var previousPolicy = new RegionSpawnPolicy(start);
+        var currentPolicy = new RegionSpawnPolicy(expanded);
+        int[] newlySecured = expanded.Definition.RegionIds.Distinct().Where(id =>
+            !previousPolicy.IsRegionCaptured(id) && currentPolicy.IsRegionCaptured(id)).OrderBy(id => id).ToArray();
+        Assert.That(expanded.Change.Kind, Is.EqualTo(newlySecured.Length > 0
+            ? RegionChangeKind.StaticSecured : RegionChangeKind.AdjacentCapture));
+        Assert.That(expanded.Change.SecuredRegionIds, Is.EqualTo(newlySecured));
         Assert.That(regions.Source.Snapshot.UnlockedRegionIds, Does.Contain(1));
         yield return new ExitPlayMode();
     }

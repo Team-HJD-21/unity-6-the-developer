@@ -19,10 +19,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var basis = _source.Snapshot;
             if (_cellCapture.Tick(gameSeconds, basis, livingEnemies, captureHoldSeconds, captureLossSeconds,
-                    _cellCaptureResult, out int unlockThrough))
+                    _cellCaptureResult, out int unlockThrough, out int[] securedRegions))
             {
                 var status = _session.UpdateRegionCapture(basis, _cellCaptureResult, RegionCaptureUpdateMode.Replace,
-                    RegionChangeKind.AdjacentCapture);
+                    securedRegions.Length > 0 ? RegionChangeKind.StaticSecured : RegionChangeKind.AdjacentCapture,
+                    securedRegions);
                 if (status != RegionUpdateStatus.Applied)
                     throw new InvalidOperationException("Cell capture requires the current region snapshot.");
             }
