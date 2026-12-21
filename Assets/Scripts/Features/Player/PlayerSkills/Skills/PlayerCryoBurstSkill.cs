@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
@@ -18,9 +17,7 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
     [SerializeField, Range(0f, .95f)] private float _maximumSlow = .6f;
     [SerializeField, Min(.1f)] private float _slowDuration = 3f;
 
-    private readonly List<Collider2D> _hurtboxes = new(32);
-    private readonly HashSet<EnemyHealth> _targets = new();
-    private ContactFilter2D _enemyFilter;
+    private readonly PlayerSupportTargets _targets = new();
     private PlayerWeaponSelection _selection;
     private PlayerWeaponVisual _weaponVisual;
     private PlayerInputHandler _input;
@@ -57,8 +54,6 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
         _health = GetComponent<PlayerInfo>();
         _dash = GetComponent<PlayerDash>();
         _feet = GetComponent<PlayerDirectionalColliders>();
-        _enemyFilter = new ContactFilter2D { useTriggers = true };
-        _enemyFilter.SetLayerMask(LayerMask.GetMask("EnemyHurtbox"));
     }
 
     protected override bool TryActivate()
@@ -124,31 +119,17 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
     private void ApplyBurst(Vector2 center, float radius, float charge, PlayerHologramSkill echo)
     {
         if (charge <= 0f) return;
-        var playerTime = _presence?.TimeSource ?? GetComponent<FieldSimulationActor>()?.TimeSource;
         int damage = Mathf.RoundToInt(EffectDamage * charge * (echo != null ? echo.Power : 1));
         var drone = GetComponent<PlayerAttackDroneSkill>();
         float speedMultiplier = 1f - _maximumSlow * charge;
         Physics2D.SyncTransforms();
-        gameObject.scene.GetPhysicsScene2D().OverlapCircle(center, radius, _enemyFilter, _hurtboxes);
-        _targets.Clear();
-        foreach (var hitbox in _hurtboxes)
-        {
-            if (hitbox == null || hitbox.gameObject.scene != gameObject.scene) continue;
-            var target = hitbox.GetComponentInParent<EnemyHealth>();
-            if (target == null || target.IsDead || !target.CanBeAttackedBy(AttackSourceType.Player) ||
-                !FieldSimulationTime.CanAdvance(target) || !PlayerSpannerTargeting.SharesMatchExecution(playerTime,
-                    target.GetComponentInParent<FieldSimulationActor>()?.TimeSource)) continue;
-            _targets.Add(target);
-        }
-        foreach (var target in _targets)
+        foreach (var target in _targets.Within(this, center, radius))
         {
             if (target == null || (damage > 0 && !target.TryTakeDamage(damage, AttackSourceType.Player))) continue;
             if (target != null && !target.IsDead && target.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver))
                 receiver.TryApplySlow(speedMultiplier, _slowDuration, AttackSourceType.Player);
             if (damage > 0 && drone != null) drone.OnHit(target, echo != null);
         }
-        _targets.Clear();
-        _hurtboxes.Clear();
     }
 
     internal void CancelCharge()
