@@ -36,6 +36,27 @@ public sealed class TacticalHudTests
             new BattlefieldPoint(10, 10), 1, 100, 100, 1, 50, 90, 0, default, 0, flags | TurretPresentationFlags.Initialized);
     }
     [Test]
+    public void ControlUnitSightUsesTurretRadiusAndReturnsToExplorationMemoryWhenUnavailable()
+    {
+        var bounds = new Rect(0, 0, 100, 100);
+        using var field = new FieldVisibility(bounds, new FieldVisibility.Exploration());
+        var player = new Vector2(20, 20);
+        var controlUnit = new Vector2(60, 60);
+        field.Observe(player, 10, null, controlUnitPosition: controlUnit);
+
+        Assert.That(field.At(new Vector2(71.9f, 60)), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.At(new Vector2(72.1f, 60)), Is.Not.EqualTo(FieldVisibilityState.Current));
+        Assert.That(field.Mask.GetPixel(70, 60).g, Is.EqualTo(1));
+        Assert.That(field.Mask.GetPixel(70, 60).a, Is.Zero, "CU 시야는 추가 점유를 만들지 않습니다.");
+        Assert.That(field.Mask.GetPixel(71, 60).b, Is.InRange(.5f, .95f));
+
+        field.Observe(player, 10, null);
+        Assert.That(field.At(new Vector2(70, 60)), Is.EqualTo(FieldVisibilityState.Remembered));
+        Assert.That(field.Mask.GetPixel(70, 60).g, Is.Zero);
+        Assert.That(field.Mask.GetPixel(70, 60).b, Is.Zero);
+    }
+
+    [Test]
     public void LocalMapUsesAnImportedTransparentCursor()
     {
         var style = Resources.Load<TacticalHudStyle>("Core/TacticalHudStyle");
