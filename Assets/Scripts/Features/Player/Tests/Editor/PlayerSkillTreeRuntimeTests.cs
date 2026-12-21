@@ -169,7 +169,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(baseCapacity + 5));
         Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(baseRounds));
         Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(sniperReload * .8f).Within(.001f));
-        Assert.That(spray.SlowDuration, Is.EqualTo(baseDuration + .5f).Within(.001f));
+        Assert.That(spray.SlowDuration, Is.EqualTo(baseDuration).Within(.001f));
         foreach (var hand in _player.GetComponentsInChildren<PlayerCryoSpray>(true))
             Assert.That(hand.Range, Is.EqualTo(baseRange * 1.2f).Within(.001f));
         Assert.That(_research.CanUnlock(PlayerSkillId.PrecisionShot), Is.True);

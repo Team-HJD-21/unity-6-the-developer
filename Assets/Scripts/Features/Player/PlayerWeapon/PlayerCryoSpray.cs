@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>총구 앞의 짧은 분사 영역에 Player 출처의 피해·감속과 연속 냉기 표시를 연결합니다.</summary>
 [DefaultExecutionOrder(350)]
-public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBinding
+public sealed partial class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBinding
 {
     [SerializeField] private GameObject _vfxPrefab;
     [SerializeField] private string _randomStream = "vfx/player-cryo-spray";
@@ -35,12 +35,16 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
     private Vector3 _origin;
     private Vector2 _direction;
     public float Range => _range * RangeMultiplierFor(GetComponentInParent<PlayerSkillResearch>());
-    public float SlowDuration => SlowDurationFor(GetComponentInParent<PlayerSkillResearch>());
+    public float SlowDuration => _slowDuration;
 
     private static float RangeMultiplierFor(PlayerSkillResearch research) =>
         PlayerSkillResearch.CryoRangeMultiplier(research?.PassiveRank(PlayerPassiveSkill.CryoTrait) ?? 0);
-    private float SlowDurationFor(PlayerSkillResearch research) => _slowDuration +
-        PlayerSkillResearch.CryoExtraSlowSeconds(research?.PassiveRank(PlayerPassiveSkill.CryoTrait) ?? 0);
+    private float WidthScale(int rank)
+    {
+        if (rank < 2) return 1f;
+        float slope = (_endHalfWidth - _muzzleHalfWidth) / _range;
+        return slope <= 0 ? 1f : Mathf.Tan(Mathf.Min(1.45f, Mathf.Atan(slope) * 1.5f)) / slope;
+    }
     public float SlowMultiplier
     {
         get
@@ -94,7 +98,12 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
         if (IsOriginBlocked(origin)) return true;
         var research = GetComponentInParent<PlayerSkillResearch>();
         float range = _range * RangeMultiplierFor(research);
-        gameObject.scene.GetPhysicsScene2D().OverlapCircle(origin, Mathf.Sqrt(range * range + _endHalfWidth * _endHalfWidth), _enemies, _targets);
+        int rank = research?.PassiveRank(PlayerPassiveSkill.CryoTrait) ?? 0;
+        float width = WidthScale(rank);
+        float end = _muzzleHalfWidth + (_endHalfWidth - _muzzleHalfWidth) * width;
+        var cold = research != null && rank >= 3 ? research.GetComponent<PlayerCryoSpray>() ?? this : null;
+        if (cold != null) cold.LeaveFrost(origin, direction, range, end);
+        gameObject.scene.GetPhysicsScene2D().OverlapCircle(origin, Mathf.Sqrt(range * range + end * end), _enemies, _targets);
         foreach (var hitbox in _targets)
         {
             if (hitbox == null || hitbox.gameObject.scene != gameObject.scene) continue;
@@ -102,12 +111,12 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
             if (health == null || _damaged.Contains(health) || !IsCurrentMatchTarget(health)) continue;
             float along = Mathf.Clamp(Vector2.Dot((Vector2)hitbox.bounds.center - origin, direction), 0, range);
             Vector2 point = hitbox.ClosestPoint(origin + direction * along);
-            if (!ContainsInRange(point, origin, direction, range) || IsObstructed(origin, point, health)) continue;
+            if (!ContainsInRange(point, origin, direction, range, width) || IsObstructed(origin, point, health)) continue;
             _damaged.Add(health);
         }
         // 앞의 적이 이번 틱에 죽어도 같은 틱의 뒤쪽 적에게 판정이 새지 않게 먼저 후보를 확정합니다.
         float slow = SlowMultiplier;
-        float duration = SlowDurationFor(research);
+        float duration = SlowDuration;
         var drone = GetComponentInParent<PlayerAttackDroneSkill>();
         foreach (var health in _damaged)
         {
@@ -115,7 +124,10 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
             if (health != null && health.CanBeAttackedBy(AttackSourceType.Player) &&
                 health.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver) &&
                 receiver.TryApplySlow(slow, duration, AttackSourceType.Player))
+            {
                 research?.MarkCryoShatter(health, duration);
+                if (rank >= 4 && cold != null) cold.BuildFreeze(health, rank);
+            }
             if (damage > 0 && drone != null) drone.OnHit(health, replica);
         }
         return true;
@@ -124,16 +136,16 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
     public bool Contains(Vector2 point, Vector2 origin, Vector2 direction)
     {
         if (!Finite(point) || !Finite(origin) || !PlayerAimUtility.IsValidDirection(direction)) return false;
-        return ContainsInRange(point, origin, direction.normalized, Range);
+        return ContainsInRange(point, origin, direction.normalized, Range, WidthScale(GetComponentInParent<PlayerSkillResearch>()?.PassiveRank(PlayerPassiveSkill.CryoTrait) ?? 0));
     }
 
-    private bool ContainsInRange(Vector2 point, Vector2 origin, Vector2 direction, float range)
+    private bool ContainsInRange(Vector2 point, Vector2 origin, Vector2 direction, float range, float width)
     {
         Vector2 delta = point - origin;
         float forward = Vector2.Dot(delta, direction);
         float side = Mathf.Abs(delta.x * direction.y - delta.y * direction.x);
         // 기존 분사 폭을 유지하고, 연장 구간은 기존 끝 폭을 사용합니다.
-        return forward >= 0 && forward <= range && side <= Mathf.Lerp(_muzzleHalfWidth, _endHalfWidth, forward / _range);
+        return forward >= 0 && forward <= range && side <= _muzzleHalfWidth + (_endHalfWidth - _muzzleHalfWidth) * width * Mathf.Clamp01(forward / _range);
     }
 
     public void Show(Vector3 origin, Vector2 direction)
@@ -207,6 +219,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
 
     private void LateUpdate()
     {
+        if (FieldSimulationTime.CanAdvance(this)) TickColdEffects();
         if (_effect == null) return;
         if (!FieldSimulationTime.CanAdvance(this) || (_random != null && !_random.IsAvailable)) { Stop(true); return; }
         AdvanceParticles(FieldSimulationTime.DeltaTime(this));
@@ -215,12 +228,16 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
     private void AdvanceParticles(float elapsed)
     {
         float range = Range;
+        float width = WidthScale(GetComponentInParent<PlayerSkillResearch>()?.PassiveRank(PlayerPassiveSkill.CryoTrait) ?? 0);
         if (_echo == null) _echo = GetComponentInParent<PlayerHologramSkill>();
         bool projected = IsEmitting && _echo != null && _echo.Active;
         Vector3 copy = projected ? _echo.Muzzle(_origin, _secondary) : default;
         Vector2 axis = projected ? _echo.DirectionFrom(copy, _direction) : default;
         if (projected && !IsOriginBlocked(copy)) PrepareProjection(copy, axis);
         else if (_projectedEffect != null) _projectedEffect.SetActive(false);
+        // 로컬 분사축의 수직 방향만 늘려 분신과 본체의 입자 좌표를 같은 폭으로 변환합니다.
+        _effect.transform.localScale = new Vector3(1, width, 1);
+        if (projected && _projectedEffect != null) _projectedEffect.transform.localScale = _effect.transform.localScale;
         for (int p = 0; p < _particles.Length; p++)
         {
             var ps = _particles[p];
@@ -232,7 +249,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 point = _projectedEffect.transform.TransformPoint(_particleBuffer[i].position);
-                    if (!ContainsInRange(point, copy, axis, range) || IsObstructed(copy, point))
+                    if (!ContainsInRange(point, copy, axis, range, width) || IsObstructed(copy, point))
                         _particleBuffer[i].remainingLifetime = 0;
                 }
                 _projectedParticles[p].SetParticles(_particleBuffer, count);
@@ -241,7 +258,7 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
             for (int i = 0; i < count; i++)
             {
                 Vector3 point = _effect.transform.TransformPoint(_particleBuffer[i].position);
-                if (!ContainsInRange(point, _origin, _direction, range) || IsObstructed(_origin, point))
+                if (!ContainsInRange(point, _origin, _direction, range, width) || IsObstructed(_origin, point))
                     _particleBuffer[i].remainingLifetime = 0;
             }
             ps.SetParticles(_particleBuffer, count);
@@ -311,10 +328,11 @@ public sealed class PlayerCryoSpray : MonoBehaviour, IPlayerPresentationRandomBi
         return player.MatchId == enemy.MatchId && player.Epoch == enemy.Epoch;
     }
     private static bool Finite(Vector2 value) => float.IsFinite(value.x) && float.IsFinite(value.y);
-    private void OnDisable() => Stop(true);
+    private void OnDisable() { Stop(true); ClearColdEffects(); }
     private void OnDestroy()
     {
         Stop(true);
+        ClearColdEffects();
         if (_projectedEffect != null)
         {
             if (Application.isPlaying) Destroy(_projectedEffect); else DestroyImmediate(_projectedEffect);

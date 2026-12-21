@@ -86,6 +86,8 @@ public partial class PlayerAttack : MonoBehaviour
         bool aiming = _precision != null && _precision.IsAiming;
         bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
         if (held) TryFire();
+        if (!held || _selection.CurrentWeapon != WeaponType.CryoBlaster)
+            _cryoSpray?.BreakFreezeContact();
         if (_cryoSpray == null) return;
         if (held && CanAttack && FieldSimulationTime.CanAdvance(this) && _selection.CurrentWeapon == WeaponType.CryoBlaster &&
             (_ammo == null || _ammo.CanFire(WeaponType.CryoBlaster)) && TryGetMuzzle(out var muzzle) && TryGetAimDirection(out var direction))
