@@ -114,9 +114,15 @@ namespace TeamHJD.Game.FieldTurrets
         public virtual int ProjectilesPerShot => 1;
         public virtual float TheoreticalDps => _definition == null ? 0f : EffectiveDamage * FireRate * ProjectilesPerShot;
         public float DpsPerPower => EffectivePower > 0 ? TheoreticalDps / EffectivePower : 0f;
-        public float EffectiveRange => _definition == null
-            ? 0f
-            : Mathf.Max(0f, AppliedResearch?.Range(_definition.Range) ?? _definition.Range * (1f + _runtimeState.RangeModifierRatio));
+        public float EffectiveRange
+        {
+            get
+            {
+                if (_definition == null) return 0f;
+                float upgradedRange = _definition.Range * (1f + _runtimeState.RangeModifierRatio);
+                return Mathf.Max(0f, AppliedResearch?.Range(upgradedRange) ?? upgradedRange);
+            }
+        }
         public bool ShowRange { get; set; }
         // Spec upgrades change the outer radius only. Keep the physical dead zone fixed.
         public float MinimumRange => UsesMinimumRange
@@ -762,8 +768,6 @@ namespace TeamHJD.Game.FieldTurrets
         {
             if (!HasStateAuthority) return FieldTurretUpgradeResult.NotAuthoritative;
             if (AppliedResearch != null) return FieldTurretUpgradeResult.CampaignResearchActive;
-            if (RejectManualOperation())
-                return FieldTurretUpgradeResult.AutoActivationInProgress;
             if (IsLocked)
                 return FieldTurretUpgradeResult.Locked;
             if (IsDestroyed)

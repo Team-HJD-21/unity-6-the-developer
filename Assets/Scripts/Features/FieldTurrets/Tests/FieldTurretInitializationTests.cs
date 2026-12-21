@@ -149,6 +149,30 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         }
 
         [Test]
+        public void DetectionResearchScalesUpgradedRangeAndClearingResearchPreservesUpgrade()
+        {
+            SetField(_definition, "_range", 40f);
+            var upgrade = MakeUpgrade();
+            SetField(upgrade, "_rangeModifierRatio", 0.1f);
+            var turret = MakeInactiveTurret();
+            turret.PrepareInitialization(new FieldTurretInitializationData(_definition, 100, false, false, 0, upgrade, 2), new FakePower());
+            Assert.That(turret.ConfigureForTest(), Is.True);
+            Assert.That(turret.EffectiveRange, Is.EqualTo(48f).Within(.001f));
+
+            var ranks = new Dictionary<FieldTurretResearchNode, int> { [FieldTurretResearchNode.CommonFirepower] = 1 };
+            turret.ApplyResearch(new FieldTurretResearchProgress(ranks));
+            Assert.That(turret.EffectiveRange, Is.EqualTo(48f).Within(.001f));
+
+            ranks[FieldTurretResearchNode.CommonDetection] = 1;
+            turret.ApplyResearch(new FieldTurretResearchProgress(ranks));
+            Assert.That(turret.EffectiveRange, Is.EqualTo(50.4f).Within(.001f));
+
+            turret.ApplyResearch(null);
+            Assert.That(turret.EffectiveRange, Is.EqualTo(48f).Within(.001f));
+            Assert.That(_definition.Range, Is.EqualTo(40f));
+        }
+
+        [Test]
         public void PartialStateRebuildsModifiersAndPreservesHealthThroughConfigure()
         {
             var state = new FieldTurretRuntimeState();
