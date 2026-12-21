@@ -114,6 +114,12 @@ public sealed partial class PlayerSkillResearch
         _repairShieldUntil = 0;
     }
 
+    // 진행 중인 보호막과 냉기 파쇄 표식은 남기고 긴급 정비의 재사용 대기시간만 해제합니다.
+    internal void ResetPracticeShieldCooldown()
+    {
+        if (PracticeEnabled) _repairShieldReadyAt = 0;
+    }
+
     internal void ResetCombatPassives()
     {
         ClearCombatPassiveEffects();

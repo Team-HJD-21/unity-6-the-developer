@@ -6,6 +6,7 @@ using NUnit.Framework;
 using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.FieldTurrets;
 using TMPro;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -18,13 +19,103 @@ public sealed class PlayerPracticeSceneTests
     private const string ScenePath = "Assets/Scenes/Tests/PlayerTest.unity";
     private const BindingFlags PracticeMethods = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    private SceneAsset _previousStartScene;
+
+    // 편집 중인 씬을 닫지 않고 재생할 때만 연습장을 엽니다.
+    [UnitySetUp]
+    public IEnumerator EnterPractice()
+    {
+        _previousStartScene = EditorSceneManager.playModeStartScene;
+        var practice = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+        Assert.That(practice, Is.Not.Null, ScenePath);
+        EditorSceneManager.playModeStartScene = practice;
+        yield return new EnterPlayMode();
+        yield return null;
+    }
+
+    [UnityTearDown]
+    public IEnumerator LeavePractice()
+    {
+        EditorSceneManager.playModeStartScene = _previousStartScene;
+        if (Application.isPlaying) yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator PracticeTabsChangeSkillLevelsWithoutSpendingOrGrantingTokens()
+    {
+        var practice = Object.FindFirstObjectByType<PlayerFeaturePractice>();
+        var player = Object.FindFirstObjectByType<PlayerSkillController>();
+        var research = player.Research;
+        var ammo = player.GetComponent<PlayerWeaponAmmo>();
+        Assert.That(player.GetComponent<PlayerBaseStats>().HasCriticalRandom, Is.True);
+        int tokens = research.Tokens;
+        var panel = practice.transform.Find("Player Practice HUD/Practice controls");
+        void Click(string path)
+        {
+            var button = panel.Find(path).GetComponent<Button>();
+            Assert.That(button.isActiveAndEnabled && button.IsInteractable(), Is.True, path);
+            button.onClick.Invoke();
+        }
+
+        foreach (PlayerSkillId id in Enum.GetValues(typeof(PlayerSkillId)))
+        {
+            if (id == PlayerSkillId.None) continue;
+            Click($"Active skills/{id}/Q");
+            Assert.That(player.Loadout.Q, Is.EqualTo(id));
+            Click($"Active skills/{id}/+");
+            Assert.That(research.Level(id), Is.EqualTo(2));
+            Click($"Active skills/{id}/-");
+            Assert.That(research.Level(id), Is.EqualTo(1));
+        }
+
+        Click("패시브");
+        Assert.That(panel.Find("Active skills").gameObject.activeSelf, Is.False);
+        int notifications = 0;
+        void OnChanged() => notifications++;
+        research.Changed += OnChanged;
+        foreach (PlayerPassiveSkill passive in Enum.GetValues(typeof(PlayerPassiveSkill)))
+        {
+            string path = $"Passive skills/{passive}/";
+            int limit = passive is PlayerPassiveSkill.Attack or PlayerPassiveSkill.Movement or PlayerPassiveSkill.CriticalChance ? 15 : 5;
+            notifications = 0;
+            Click(path + "최대");
+            Assert.That(notifications, Is.EqualTo(1), passive.ToString());
+            Assert.That(research.PassiveRank(passive), Is.EqualTo(limit), passive.ToString());
+            Assert.That(research.TryUpgradePassive(passive), Is.False, passive.ToString());
+            Click(path + "-");
+            Assert.That(research.PassiveRank(passive), Is.EqualTo(limit - 1));
+            Click(path + "+");
+            Assert.That(research.PassiveRank(passive), Is.EqualTo(limit));
+        }
+        research.Changed -= OnChanged;
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(30));
+        var attack = player.GetComponent<PlayerAttack>();
+        var shots = typeof(PlayerAttack).GetField("_defaultGunShots", PracticeMethods);
+        var hits = (IList)typeof(PlayerAttack).GetField("_sniperHits", PracticeMethods).GetValue(attack);
+        shots.SetValue(attack, 2);
+        hits.Add(1);
+        Click("Passive skills/SniperTrait/-");
+        Assert.That(hits, Is.Empty);
+        Assert.That(shots.GetValue(attack), Is.EqualTo(2));
+        hits.Add(2);
+        Click("Passive skills/DefaultGunTrait/-");
+        Assert.That(hits.Count, Is.EqualTo(1));
+        Assert.That(shots.GetValue(attack), Is.Zero);
+        practice.GetComponentsInChildren<Button>().Single(b => b.name == "패시브 초기화").onClick.Invoke();
+        Assert.That(hits, Is.Empty);
+        foreach (PlayerPassiveSkill passive in Enum.GetValues(typeof(PlayerPassiveSkill)))
+            Assert.That(research.PassiveRank(passive), Is.Zero);
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(15));
+        Assert.That(research.Tokens, Is.EqualTo(tokens));
+        Click("액티브");
+        Click("Active skills/AttackDrone/E");
+        Assert.That(player.Loadout.E, Is.EqualTo(PlayerSkillId.AttackDrone));
+        yield return null;
+    }
+
     [UnityTest]
     public IEnumerator PracticeAllowsEquipmentEditingAndReusingSkills()
     {
-        EditorSceneManager.OpenScene(ScenePath);
-        yield return new EnterPlayMode();
-        yield return null;
-
         var practice = Object.FindFirstObjectByType<PlayerFeaturePractice>();
         var player = Object.FindFirstObjectByType<PlayerSkillController>();
         Assert.That(practice, Is.Not.Null);
@@ -57,16 +148,12 @@ public sealed class PlayerPracticeSceneTests
             .Count(target => target.GetComponent<PlayerPracticeDummy>() == null), Is.EqualTo(7));
         var turret = Object.FindFirstObjectByType<FieldTurretBase>();
         Assert.That(turret.CurrentHealth, Is.Positive.And.LessThan(turret.MaxHealth));
-        yield return new ExitPlayMode();
+        yield return null;
     }
 
     [UnityTest]
     public IEnumerator PracticeGroundSupportsAllFivePlacementSkills()
     {
-        EditorSceneManager.OpenScene(ScenePath);
-        yield return new EnterPlayMode();
-        yield return null;
-
         var practice = Object.FindFirstObjectByType<PlayerFeaturePractice>();
         var player = Object.FindFirstObjectByType<PlayerSkillController>();
         var ground = PlayerTurretPlacementRules.FindGround(player.gameObject.scene);
@@ -115,18 +202,13 @@ public sealed class PlayerPracticeSceneTests
         Place(portal, new Vector2(6, -1));
         Assert.That(player.TryUseSlot(0), Is.True);
         Place(portal, new Vector2(9, -5));
+        yield return null;
         Assert.That(portal.IsLinked, Is.True);
-
-        yield return new ExitPlayMode();
     }
 
     [UnityTest]
     public IEnumerator PracticeCryoSprayEmitsParticlesWithoutMatchSpawner()
     {
-        EditorSceneManager.OpenScene(ScenePath);
-        yield return new EnterPlayMode();
-        yield return null;
-
         var player = Object.FindFirstObjectByType<PlayerAttack>();
         player.enabled = false;
         var spray = player.GetComponent<PlayerCryoSpray>();
@@ -142,16 +224,11 @@ public sealed class PlayerPracticeSceneTests
         while (Time.realtimeSinceStartup < timeout && particles.All(system => system.particleCount == 0))
             yield return null;
         Assert.That(particles.Sum(system => system.particleCount), Is.Positive);
-        yield return new ExitPlayMode();
     }
 
     [UnityTest]
     public IEnumerator PracticeScarecrowCountsDamageAndSlimesRespawn()
     {
-        EditorSceneManager.OpenScene(ScenePath);
-        yield return new EnterPlayMode();
-        yield return null;
-
         var dummy = Object.FindFirstObjectByType<PlayerPracticeDummy>();
         Assert.That(dummy, Is.Not.Null);
         Assert.That(dummy.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
@@ -177,6 +254,9 @@ public sealed class PlayerPracticeSceneTests
         Assert.That(health.TryTakeDamage(7, AttackSourceType.Player), Is.True);
         Assert.That(dummy.TotalDamage, Is.EqualTo((long)int.MaxValue + 31));
         Assert.That(dummy.GetComponentInChildren<TextMeshPro>().text, Is.EqualTo($"누적 피해  {dummy.TotalDamage:N0}"));
+        var practice = Object.FindFirstObjectByType<PlayerFeaturePractice>();
+        practice.GetComponentsInChildren<Button>().Single(b => b.name == "누적 피해 초기화").onClick.Invoke();
+        Assert.That(dummy.TotalDamage, Is.Zero);
 
         var slime = Object.FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None)
             .First(candidate => candidate != health);
@@ -197,6 +277,17 @@ public sealed class PlayerPracticeSceneTests
         Assert.That(replacement, Is.Not.SameAs(slime));
         Assert.That(replacement.CurrentHealth, Is.EqualTo(replacement.MaxHealth));
         Assert.That(Time.time - defeatedAt, Is.GreaterThanOrEqualTo(2.9f));
-        yield return new ExitPlayMode();
+
+        // 카메라 안에 두 표적을 놓고, 재생성된 표적과 허수아비가 같은 필드 표시를 한 번씩 쓰는지 확인합니다.
+        var center = selection.transform.position;
+        replacement.transform.position = center + Vector3.left * 4;
+        dummy.transform.position = center + Vector3.right * 4;
+        Assert.That(replacement.TryTakeDamage(9, AttackSourceType.Player), Is.True);
+        Assert.That(health.TryTakeDamage(37, AttackSourceType.Player), Is.True);
+        yield return null;
+        var numbers = Object.FindObjectsByType<EnemyDamageNumbers>(FindObjectsSortMode.None).Single();
+        Assert.That(numbers.GetComponentsInChildren<TextMeshProUGUI>().Select(label => label.text),
+            Is.EquivalentTo(new[] { "9", "37" }));
+        Assert.That(dummy.TotalDamage, Is.EqualTo(37));
     }
 }

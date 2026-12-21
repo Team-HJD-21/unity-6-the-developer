@@ -52,6 +52,14 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         Changed?.Invoke();
         return true;
     }
+
+    // 연습 중에는 장착한 스킬을 그대로 두고 이전 레벨의 위력을 비교할 수 있습니다.
+    internal void LowerPracticeLevel(PlayerSkillId id)
+    {
+        if (!PracticeEnabled || !CanModify || Level(id) <= 1) return;
+        _upgrades[(int)id]--;
+        Changed?.Invoke();
+    }
     public event Action Changed;
     public int Tokens => Math.Max(0, _tokens - (_baseStats?.LegacyTokenCost ?? 0));
     internal static int PassiveTierCount(PlayerPassiveSkill passive) => (uint)passive < BasicStatCount
@@ -76,7 +84,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
 
     internal bool CanUpgradePassiveNode(PlayerPassiveSkill passive, int tier) =>
         tier > 0 && tier <= PassiveTierCount(passive) && PassiveNodeLevel(passive, tier) < MaximumPassiveNodeLevel &&
-        CanModify && Tokens > 0 && HasPassivePrerequisite(passive, tier) && (passive >= PlayerPassiveSkill.SpannerRepair ||
+        CanModify && (PracticeEnabled || Tokens > 0) && HasPassivePrerequisite(passive, tier) && (passive >= PlayerPassiveSkill.SpannerRepair ||
             _baseStats != null && _baseStats.IsConfigured &&
             (passive != PlayerPassiveSkill.CriticalChance || _baseStats.CanIncreaseCriticalChance));
 
@@ -92,16 +100,35 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     /// <summary>선택한 노드의 레벨을 한 번에 하나 올립니다.</summary>
     internal bool TryUpgradePassiveNode(PlayerPassiveSkill passive, int tier)
     {
-        if (!CanUpgradePassiveNode(passive, tier)) return false;
-        _tokens--;
-        _passiveLevels[PassiveNodeIndex(passive, tier)]++;
+        if (!TryApplyPassiveLevel(passive, tier)) return false;
         Changed?.Invoke();
         return true;
     }
+
+    // 연습장에서도 단계마다 선행 조건과 치명타 한도를 검사하되, 화면과 능력치는 마지막에 한 번만 갱신합니다.
+    internal bool MaximizePracticePassive(PlayerPassiveSkill passive)
+    {
+        if (!PracticeEnabled) return false;
+        bool changed = false;
+        for (int tier = 1; tier <= PassiveTierCount(passive); tier++)
+            while (TryApplyPassiveLevel(passive, tier)) changed = true;
+        if (!changed) return false;
+        Changed?.Invoke();
+        return true;
+    }
+
+    private bool TryApplyPassiveLevel(PlayerPassiveSkill passive, int tier)
+    {
+        if (!CanUpgradePassiveNode(passive, tier)) return false;
+        if (!PracticeEnabled) _tokens--;
+        _passiveLevels[PassiveNodeIndex(passive, tier)]++;
+        return true;
+    }
+
     internal bool RefundPassive(PlayerPassiveSkill passive, bool all = false)
     {
         int rank = PassiveRank(passive);
-        if (!CanModify || rank == 0 || passive == PlayerPassiveSkill.SpannerRepair &&
+        if (!CanModify || rank == 0 || !PracticeEnabled && passive == PlayerPassiveSkill.SpannerRepair &&
             (all || rank == 1) && PassiveRank(PlayerPassiveSkill.EmergencyRepair) > 0) return false;
         int amount = all ? rank : 1;
         int remaining = amount;
@@ -112,9 +139,17 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             _passiveLevels[index] -= refunded;
             remaining -= refunded;
         }
-        _tokens += amount;
+        if (!PracticeEnabled) _tokens += amount;
         Changed?.Invoke();
         return true;
+    }
+
+    internal void ResetPracticePassives()
+    {
+        if (!PracticeEnabled || !CanModify) return;
+        Array.Clear(_passiveLevels, 0, _passiveLevels.Length);
+        ResetCombatPassives();
+        Changed?.Invoke();
     }
     public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
     public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
@@ -158,7 +193,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
 
     internal bool HasPassivePrerequisite(PlayerPassiveSkill passive, int tier) =>
         (tier == 1 || PassiveNodeLevel(passive, tier - 1) > 0) &&
-        ((passive == PlayerPassiveSkill.Attack && PracticeEnabled) || MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier));
+        (PracticeEnabled || MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier));
 
     private static bool MeetsPassivePrerequisite(PlayerPassiveSkill passive, int unlocked, int[] levels, int tier)
     {
@@ -176,7 +211,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening ||
             Unity.Netcode.NetworkManager.Singleton.IsServer);
     internal bool AllowPracticeResearch { private get; set; }
-    private bool PracticeEnabled => AllowPracticeResearch && _controls != null && !_controls.HasMatchBinding;
+    internal bool PracticeEnabled => AllowPracticeResearch && _controls != null && !_controls.HasMatchBinding &&
+        (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening);
     public bool CanChangeCandidates => CanModify && (PracticeEnabled || _controls != null && _controls.IsInSpaceship);
     private void Awake()
     { _experience = GetComponent<PlayerExperience>(); _baseStats = GetComponent<PlayerBaseStats>(); _controller = GetComponent<PlayerSkillController>(); _controls = GetComponent<PlayerControlState>(); }

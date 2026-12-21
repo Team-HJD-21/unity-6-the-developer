@@ -97,6 +97,14 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
         return scaled;
     }
 
+    // 연습장은 매치를 만들지 않으므로 동일한 치명타 판정에 사용할 전용 스트림을 연결합니다.
+    internal void BindPracticeRandom(IRandomStreams random)
+    {
+        if (_matchBound || _research == null || !_research.PracticeEnabled) return;
+        ReleaseRandom();
+        if (random != null) _randomLease = RandomBinding.Bind(random, "combat/player-critical", ref _criticalRandom);
+    }
+
     public void BindMatch(MatchSession session)
     {
         ReleaseRandom();

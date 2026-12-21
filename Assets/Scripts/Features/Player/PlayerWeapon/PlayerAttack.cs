@@ -133,6 +133,24 @@ public partial class PlayerAttack : MonoBehaviour
 
     public bool TryFire() => FireWeapon(0f);
 
+    // 한 무기의 특성을 비교해도 다른 무기의 준비 상태는 유지합니다. 전체 초기화만 인자 없이 호출합니다.
+    internal void ResetPracticeWeaponState(PlayerPassiveSkill? trait = null)
+    {
+        if (!TryGetComponent(out PlayerSkillResearch research) || !research.PracticeEnabled) return;
+        if (trait is null or PlayerPassiveSkill.DefaultGunTrait)
+        {
+            _defaultGunShots = _fireRateStacks = 0;
+            _keepFireRateUntil = 0;
+        }
+        if (trait is null or PlayerPassiveSkill.SniperTrait)
+        {
+            _lastMiss = _shotSequence;
+            _sniperHits.Clear();
+            CancelSniperCharge();
+        }
+        if (trait is null or PlayerPassiveSkill.CryoTrait) _cryoSpray?.ClearColdEffects();
+    }
+
     private bool FireWeapon(float charge)
     {
         if ((_precision != null && _precision.IsAiming) || !FieldSimulationTime.CanAdvance(this) || !CanAttack || GameSeconds < _nextShotTime) return false;

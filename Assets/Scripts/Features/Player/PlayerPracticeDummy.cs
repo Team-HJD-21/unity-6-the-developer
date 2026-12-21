@@ -65,6 +65,12 @@ public sealed class PlayerPracticeDummy : MonoBehaviour
     // 체력을 넘는 한 방도 누적 피해에 기록한 뒤 즉시 다음 피격을 받을 수 있게 합니다.
     private static void RecoverFromLethalHit(EnemyHealth target) => target.Initialize();
 
+    internal void ResetTotal()
+    {
+        TotalDamage = 0;
+        RefreshLabel();
+    }
+
     private void RefreshLabel()
     {
         if (_label != null) _label.text = $"누적 피해  {TotalDamage:N0}";

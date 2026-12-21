@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Application;
+using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation.Scene;
 using TMPro;
@@ -23,12 +24,14 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
 
     private static readonly Color PanelColor = new(.04f, .08f, .11f, .96f);
     private static readonly Color ButtonColor = new(.15f, .26f, .30f);
+    private static readonly Color EquippedColor = new(.08f, .42f, .40f);
     private static readonly Color Accent = new(.55f, .87f, .86f);
     private static readonly WeaponType[] Weapons =
         { WeaponType.Spanner, WeaponType.DefaultGun, WeaponType.CryoBlaster, WeaponType.Sniper };
     private EnemyHealth[] _targets;
     private double[] _respawnAt;
-    private readonly Dictionary<PlayerSkillId, TextMeshProUGUI> _skillLabels = new();
+    private readonly Dictionary<PlayerSkillId, (TMP_Text Label, Button Q, Button E, Button Down, Button Up)> _activeRows = new();
+    private readonly Dictionary<PlayerPassiveSkill, (TMP_Text Label, Button Down, Button Up, Button Max)> _passiveRows = new();
     private readonly Dictionary<WeaponType, TextMeshProUGUI> _weaponLabels = new();
     private PlayerSkillController _skills;
     private PlayerSkillResearch _research;
@@ -40,7 +43,8 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
     private PlayerSkillBase[] _skillComponents;
     private TMP_FontAsset _font;
     private bool _ownsFont;
-    private RectTransform _panel, _utilities;
+    private RectTransform _panel, _utilities, _activePage, _passivePage;
+    private TMP_Text _activeTab, _passiveTab;
     private InputLockService _practiceInput;
     private RandomService _presentationRandom;
     private TextMeshProUGUI _summary, _toggleText;
@@ -65,13 +69,14 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
         _practiceInput = new InputLockService();
         _player.GetComponent<PlayerInstallationHealthHud>()?.BindInputBlocker(_practiceInput);
 
-        // 씬에 직접 배치한 플레이어에도 일반 스폰과 같은 시각 효과용 난수 스트림을 연결합니다.
+        // 씬에 직접 배치한 플레이어도 연출과 치명타 판정에 각자 별도의 난수 스트림을 사용합니다.
         _presentationRandom = new RandomService(1);
         foreach (var component in _player.GetComponents<MonoBehaviour>())
             if (component is IPlayerPresentationRandomBinding binding)
                 binding.BindPresentationRandom(_presentationRandom);
 
         _research.AllowPracticeResearch = true;
+        _stats.BindPracticeRandom(_presentationRandom);
         EquipSkill(0, PlayerSkillId.FocusedBarrage);
         EquipSkill(1, PlayerSkillId.CryoBurst);
         _camera.Bind(_player.transform);
@@ -80,7 +85,11 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
         SpawnTargets();
         PrepareRepairTarget();
         BuildHud();
-        _dummy?.BindLabel(_font);
+        if (_dummy != null)
+        {
+            _dummy.BindLabel(_font);
+            _dummy.GetComponent<EnemyHealth>().DamageApplied += ShowDamage;
+        }
     }
 
     internal bool EquipSkill(int slot, PlayerSkillId skill)
@@ -103,6 +112,7 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
     {
         foreach (PlayerSkillBase skill in _skillComponents) skill.ResetPracticeCooldown();
         _player.GetComponent<PlayerDash>()?.ResetPracticeCooldown();
+        _research.ResetPracticeShieldCooldown();
     }
 
     private void PrepareRepairTarget()
@@ -124,6 +134,7 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
         EnemyHealth previous = _targets[slot];
         if (previous != null)
         {
+            previous.DamageApplied -= ShowDamage;
             previous.gameObject.SetActive(false);
             Destroy(previous.gameObject);
         }
@@ -136,7 +147,15 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
         if (target.TryGetComponent(out NavMeshAgent agent)) agent.enabled = false;
         target.Initialize();
         _targets[slot] = target;
+        target.DamageApplied += ShowDamage;
         target.Died += dead => QueueRespawn(slot, dead);
+    }
+
+    // 연습 표적은 네트워크 스폰을 거치지 않으므로 실제 체력이 줄어든 순간에 필드의 숫자 표시를 호출합니다.
+    private void ShowDamage(EnemyHealth target, int damage, AttackSourceType source)
+    {
+        if (!isActiveAndEnabled || !_research.PracticeEnabled) return;
+        EnemyDamageNumbers.Show(target, unchecked((uint)target.GetInstanceID()), damage);
     }
 
     private void QueueRespawn(int slot, EnemyHealth dead)
@@ -175,23 +194,13 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
 
         _panel = Rect(canvas.transform, "Practice controls", 380, 52, 366, 539);
         _panel.gameObject.AddComponent<Image>().color = PanelColor;
-        _summary = Label(_panel, "", 16, 11, 334, 48, 15);
-        Label(_panel, "스킬 장착 / 강화", 16, 61, 220, 22, 18).color = Accent;
-        foreach (PlayerSkillId skill in Enum.GetValues(typeof(PlayerSkillId)))
-        {
-            if (!_skills.IsConfiguredSkill(skill)) continue;
-            int top = 87 + _skillLabels.Count * 25;
-            _skillLabels[skill] = Label(_panel, "", 16, top, 207, 24, 15);
-            MakeButton(_panel, "Q", 222, top, 34, 24, () => EquipSkill(0, skill));
-            MakeButton(_panel, "E", 260, top, 34, 24, () => EquipSkill(1, skill));
-            MakeButton(_panel, "+", 298, top, 46, 24, () => _research.TryUpgrade(skill));
-        }
-
-        int weaponTop = 91 + _skillLabels.Count * 25;
+        _summary = Label(_panel, "", 14, 5, 338, 41, 15);
+        BuildSkillPages();
+        const int weaponTop = 414;
         Label(_panel, "무기 선택 / 강화", 16, weaponTop, 220, 22, 18).color = Accent;
         foreach (WeaponType weapon in Weapons)
         {
-            int top = weaponTop + 26 + _weaponLabels.Count * 26;
+            int top = weaponTop + 23 + _weaponLabels.Count * 25;
             _weaponLabels[weapon] = Label(_panel, "", 16, top, 170, 24, 15);
             if (PlayerArmoryState.IsGun(weapon))
             {
@@ -209,12 +218,87 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
         MakeButton(utilities, "피격 시험", 12, 45, 108, 29, () => _health.ApplyDamage(30));
         MakeButton(utilities, "경험치 +100", 129, 45, 108, 29, () => _experience.AddExperience(100));
         MakeButton(utilities, "보상 모두 받기", 246, 45, 108, 29, () => _stats.TryClaimAllRewards());
-        MakeButton(utilities, "공격 +", 12, 81, 80, 27, () => _stats.TryInvest(PlayerBaseStat.Attack));
-        MakeButton(utilities, "이동 +", 99, 81, 80, 27, () => _stats.TryInvest(PlayerBaseStat.Movement));
-        MakeButton(utilities, "치명 +", 186, 81, 80, 27, () => _stats.TryInvest(PlayerBaseStat.CriticalChance));
-        MakeButton(utilities, "스탯 회수", 273, 81, 81, 27, () => _stats.TryResetInvestments());
+        MakeButton(utilities, "스탯 회수", 12, 81, 108, 27, () => _stats.TryResetInvestments());
+        MakeButton(utilities, "패시브 초기화", 129, 81, 108, 27, ResetPassives);
+        MakeButton(utilities, "누적 피해 초기화", 246, 81, 108, 27, () => _dummy?.ResetTotal());
         _utilities = utilities;
         RefreshHud();
+    }
+
+    private void BuildSkillPages()
+    {
+        _activeTab = MakeButton(_panel, "액티브", 12, 49, 168, 30, () => ShowPassives(false));
+        _passiveTab = MakeButton(_panel, "패시브", 186, 49, 168, 30, () => ShowPassives(true));
+        _activePage = Rect(_panel, "Active skills", 12, 86, 342, 325);
+        _passivePage = Rect(_panel, "Passive skills", 12, 86, 342, 325);
+        foreach (var group in PlayerSkillDescriptions.ActiveRows)
+        {
+            foreach (var id in group.Skills)
+            {
+                if (!_skills.IsConfiguredSkill(id)) continue;
+                var row = SkillRow(_activePage, id.ToString(), PlayerSkillTreeIcons.Active(id), _activeRows.Count);
+                _activeRows[id] = (Label(row, "", 27, 0, 183, 23, 14),
+                    RowButton(row, "Q", 210, () => EquipSkill(0, id)),
+                    RowButton(row, "E", 244, () => EquipSkill(1, id)),
+                    RowButton(row, "-", 278, () => _research.LowerPracticeLevel(id)),
+                    RowButton(row, "+", 312, () => _research.TryUpgrade(id)));
+            }
+        }
+        foreach (PlayerPassiveSkill id in Enum.GetValues(typeof(PlayerPassiveSkill)))
+        {
+            var row = SkillRow(_passivePage, id.ToString(), PlayerSkillTreeIcons.Passive(id), _passiveRows.Count);
+            _passiveRows[id] = (Label(row, "", 27, 0, 193, 23, 14),
+                RowButton(row, "-", 222, () => ChangePassive(id, PassiveAction.Lower)),
+                RowButton(row, "+", 256, () => ChangePassive(id, PassiveAction.Raise)),
+                RowButton(row, "최대", 290, () => ChangePassive(id, PassiveAction.Maximize), 52));
+        }
+        ShowPassives(false);
+    }
+
+    private static RectTransform SkillRow(Transform page, string name, Sprite sprite, int index)
+    {
+        var row = Rect(page, name, 0, 25 * index, 342, 23);
+        var icon = Rect(row, "Icon", 0, 1, 21, 21).gameObject.AddComponent<Image>();
+        icon.sprite = sprite;
+        icon.preserveAspect = true;
+        icon.raycastTarget = false;
+        return row;
+    }
+
+    private Button RowButton(Transform row, string title, int x, Action click, int width = 30) =>
+        MakeButton(row, title, x, 0, width, 23, click).GetComponentInParent<Button>();
+
+    private void ShowPassives(bool show)
+    {
+        _activePage.gameObject.SetActive(!show);
+        _passivePage.gameObject.SetActive(show);
+        _activeTab.color = show ? PlayerTerminalUi.Quiet : PlayerTerminalUi.Gold;
+        _passiveTab.color = show ? PlayerTerminalUi.Gold : PlayerTerminalUi.Quiet;
+    }
+
+    private enum PassiveAction { Lower, Raise, Maximize }
+
+    private void ChangePassive(PlayerPassiveSkill id, PassiveAction action)
+    {
+        if (!_research.PracticeEnabled) return;
+        bool changed = action switch
+        {
+            PassiveAction.Lower => _research.RefundPassive(id),
+            PassiveAction.Raise => _research.TryUpgradePassive(id),
+            PassiveAction.Maximize => _research.MaximizePracticePassive(id),
+            _ => false
+        };
+        if (!changed) return;
+        if (id == PlayerPassiveSkill.EmergencyRepair && action == PassiveAction.Lower)
+            _research.RestoreRepairShield(default);
+        if (id is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait)
+            _player.GetComponent<PlayerAttack>().ResetPracticeWeaponState(id);
+    }
+
+    private void ResetPassives()
+    {
+        _research.ResetPracticePassives();
+        _player.GetComponent<PlayerAttack>().ResetPracticeWeaponState();
     }
 
     private void AddZoneSign(string name, Vector2 position)
@@ -260,12 +344,8 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
     {
         _summary.text = $"HP {_health.curHp}/{_health.maxHp}   Lv.{_experience.Level}   스킬 토큰 {_stats.AvailablePoints}\n" +
             $"Q  {PlayerSkillDescriptions.Name(_skills.Loadout.Q)}   E  {PlayerSkillDescriptions.Name(_skills.Loadout.E)}";
-        foreach (PlayerSkillBase skill in _skillComponents)
-        {
-            if (!_skillLabels.TryGetValue(skill.Id, out var label)) continue;
-            string readiness = skill.RemainingCooldown > 0 ? $"{skill.RemainingCooldown:0.0}s" : $"×{skill.AvailableCount}";
-            label.text = $"{PlayerSkillDescriptions.Name(skill.Id)}  Lv.{_research.Level(skill.Id)}  {readiness}";
-        }
+        if (_passivePage.gameObject.activeSelf) RefreshPassives();
+        else RefreshActives();
         foreach (var pair in _weaponLabels)
         {
             WeaponType weapon = pair.Key;
@@ -273,6 +353,36 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
                 _armory.State.First == weapon ? "2" : _armory.State.Second == weapon ? "3" : "–";
             pair.Value.color = _selection.CurrentWeapon == weapon ? Accent : Color.white;
             pair.Value.text = $"{slot}  {WeaponName(weapon)}  Lv.{_armory.Level(weapon)}";
+        }
+    }
+
+    private void RefreshActives()
+    {
+        foreach (var (id, row) in _activeRows)
+        {
+            var skill = _skills.FindSkill(id);
+            int level = _research.Level(id);
+            string status = skill.RemainingCooldown > 0 ? $"{skill.RemainingCooldown:0.0}초" : $"×{skill.AvailableCount}";
+            row.Label.text = $"{PlayerSkillDescriptions.Name(id)}  Lv.{level}  {status}";
+            row.Q.image.color = _skills.Loadout.Q == id ? EquippedColor : ButtonColor;
+            row.E.image.color = _skills.Loadout.E == id ? EquippedColor : ButtonColor;
+            row.Down.interactable = level > 1;
+            row.Up.interactable = _research.CanUpgrade(id);
+        }
+    }
+
+    private void RefreshPassives()
+    {
+        foreach (var (id, row) in _passiveRows)
+        {
+            int rank = _research.PassiveRank(id);
+            string title = PlayerSkillTreePanel.PassiveName(id);
+            if (rank > 0 && id is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.CryoTrait or PlayerPassiveSkill.SniperTrait)
+                title = $"{title.Replace(" 특성", "")} · {PlayerSkillTreePanel.WeaponRankName(id, rank)}";
+            row.Label.text = $"{title}  {rank}/{PlayerSkillResearch.MaximumPassiveRank(id)}";
+            row.Label.color = rank > 0 ? PlayerTerminalUi.Learned : PlayerTerminalUi.Paper;
+            row.Down.interactable = rank > 0;
+            row.Up.interactable = row.Max.interactable = _research.CanUpgradePassive(id);
         }
     }
 
@@ -322,6 +432,12 @@ public sealed class PlayerFeaturePractice : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_dummy != null && _dummy.TryGetComponent(out EnemyHealth health)) health.DamageApplied -= ShowDamage;
+        if (_targets != null)
+            foreach (var target in _targets)
+                if (target != null) target.DamageApplied -= ShowDamage;
+        if (_stats != null) _stats.BindPracticeRandom(null);
+        if (_research != null) _research.AllowPracticeResearch = false;
         _practiceInput?.Dispose();
         _presentationRandom?.Dispose();
         if (_ownsFont && _font != null) Destroy(_font);
