@@ -19,6 +19,7 @@ namespace TeamHJD.Game.FieldTurrets
         private SpriteRenderer _renderer;
         private Material _ledMaterial;
         private Sprite _boundSprite;
+        private Color _offLightColor;
 
         internal Light2D Light => _light;
 
@@ -26,6 +27,8 @@ namespace TeamHJD.Game.FieldTurrets
         {
             _turret = GetComponentInParent<FieldTurretBase>();
             _renderer = GetComponent<SpriteRenderer>();
+            if (_light != null)
+                _offLightColor = _light.color;
 
             Shader shader = Resources.Load<Shader>("FieldTurretLed");
             if (shader != null)
@@ -58,9 +61,10 @@ namespace TeamHJD.Game.FieldTurrets
 
             if (_light != null)
             {
-                bool emit = activated && sprite != null;
-                if (emit && _light.color != ActiveLightColor)
-                    _light.color = ActiveLightColor;
+                bool emit = !locked && !_turret.IsDestroyed && sprite != null;
+                Color lightColor = activated ? ActiveLightColor : _offLightColor;
+                if (emit && _light.color != lightColor)
+                    _light.color = lightColor;
                 if (_light.enabled != emit)
                     _light.enabled = emit;
             }
