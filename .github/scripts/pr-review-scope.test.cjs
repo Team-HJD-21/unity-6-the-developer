@@ -51,3 +51,8 @@ test('no repeated review at the same head or silent fallback on force push or tr
     await assert.rejects(reviewFiles(api(data), {}, files, from, head), /full-review/);
   }
 });
+
+test('reads the same review baseline with the KST timestamp', () => {
+  const body = guide.body + ' · 기준 시각 2026-12-22 01:23:19 KST';
+  assert.equal(reviewFrom('synchronize', [{ ...guide, body }], pull), from);
+});
