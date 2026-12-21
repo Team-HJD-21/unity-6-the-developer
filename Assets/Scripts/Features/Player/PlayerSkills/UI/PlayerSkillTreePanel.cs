@@ -3,6 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using TeamHJD.Game.Presentation;
+using static PlayerTerminalUi;
 
 /// <summary>스킬 단말의 액티브·패시브 선택과 강화, 원형 선택창 후보 네 칸을 연구 상태에 연결합니다.</summary>
 [DisallowMultipleComponent]
@@ -26,6 +27,15 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         public bool IsConfigured => Title != null && Summary != null && Icon != null &&
             Button != null && State != null;
     }
+    // 미리보기는 저장·해금용 스킬 ID가 없으므로 연구 목록과 분리합니다.
+    private sealed class TraitPreview
+    {
+        public Image Frame;
+        public Sprite Icon;
+        public string Name, Source, Description;
+    }
+
+    private TraitPreview _preview;
     [SerializeField] private PlayerStatusPanel _status;
     [SerializeField] private GameObject _panelRoot;
     [SerializeField] private Button _openButton;
@@ -51,7 +61,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
     private SkillCard _lastPassive;
     private bool _dirty, _canModify, _canAssign;
     private int _shownTokens;
-    private readonly int[] _learned = new int[3], _totals = new int[3];
+    private readonly int[] _learned = new int[GroupCount], _totals = new int[GroupCount];
     private GameObject _previousFocus;
     private RectTransform _map;
     public bool IsOpen => _panelRoot != null && _panelRoot.activeSelf;
@@ -143,6 +153,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         if (_backLabel != null) _backLabel.text = _status.IsUsingSkillStation ? "닫기" : _statusBackText;
         if (_owner?.Research != null) _owner.Research.Changed += MarkDirty;
         _lastPassive = null;
+        _scroll.StopMovement();
+        _scroll.content.anchoredPosition = new Vector2(PassiveWidth * .5f, 0);
         foreach (var section in _statusSections) section.SetActive(false);
         _originalWindowSize = _window.sizeDelta;
         _originalBackgroundSize = _windowBackground.sizeDelta;
@@ -211,6 +223,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
     private void Select(SkillCard card)
     {
         if (!card.Passive.HasValue) { Select(card.Skill); return; }
+        ClearPreview();
         _lastPassive = card;
         if (_selectedPassive == null) ChangePage(true);
         else { _selectedPassive = card; Refresh(); }
@@ -235,7 +248,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
     public void Upgrade()
     {
         GameInput.TryConsumePrimaryPointerPress();
-        if (!IsOpen || _owner == null) return;
+        if (!IsOpen || _owner == null || _preview != null) return;
         // 여러 단계에 나눠 저장한 랭크도 원본이 투자 가능한 순서대로 한 번만 올립니다.
         if (_selectedPassive != null) _owner.Research?.TryUpgradePassive(_selectedPassive.Passive.Value);
         else _owner.Research?.TryUpgrade(_selected);
@@ -263,19 +276,19 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         _shownTokens = research.Tokens;
         _tokens.text = $"스킬 토큰    {_shownTokens:00}";
         bool passives = _selectedPassive != null;
-        System.Array.Clear(_learned, 0, 3);
-        System.Array.Clear(_totals, 0, 3);
+        System.Array.Clear(_learned, 0, _learned.Length);
+        System.Array.Clear(_totals, 0, _totals.Length);
         foreach (var card in _cards)
         {
             if (card.Passive.HasValue != passives) continue;
-            bool selected = passives ? card == _selectedPassive : card.Skill == _selected;
+            bool selected = passives ? _preview == null && card == _selectedPassive : card.Skill == _selected;
             int level, limit;
             string missing;
             bool available;
             if (card.Passive is PlayerPassiveSkill passive)
             {
                 level = research.PassiveRank(passive);
-                limit = PlayerSkillResearch.PassiveTierCount(passive) * PlayerSkillResearch.MaximumPassiveNodeLevel;
+                limit = PlayerSkillResearch.MaximumPassiveRank(passive);
                 missing = MissingPassivePrerequisite(research, passive);
                 available = research.CanUpgradePassive(passive);
             }
@@ -288,7 +301,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
                 available = level > 0 ? research.CanUpgrade(card.Skill) : research.CanUnlock(card.Skill);
             }
 
-            if (card.Row == -1)
+            if (card.Plus != null)
             {
                 var id = card.Passive.Value;
                 card.State.text = PassivePreview(id, level, level).Replace(" %", "%");
@@ -300,9 +313,16 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
             }
             else
             {
-                _totals[card.Row]++;
-                if (level > 0) _learned[card.Row]++;
                 bool locked = missing != null;
+                if (card.Bars is { Length: > 0 })
+                    for (int i = 0; i < card.Bars.Length; i++)
+                        card.Bars[i].color = i < level ? (level == limit ? Gold : Learned) :
+                            i == level && !locked ? Ready : Line;
+                if (card.Row >= 0)
+                {
+                    _totals[card.Row]++;
+                    if (level > 0) _learned[card.Row]++;
+                }
                 Color state = level == limit ? Gold : level > 0 ? Learned : locked ? Quiet : Ready;
                 card.State.text = level == limit ? $"{level}/{limit}  MAX" :
                     level == 0 && locked ? "선행 필요" : $"{level} / {limit}";
@@ -316,9 +336,34 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
             }
             if (selected) ShowSelection(card, level, limit, missing, available);
         }
-        for (int i = 0; i < 3; i++)
+        for (int i = passives ? ActiveRows : 0; i < (passives ? GroupCount : ActiveRows); i++)
             _rowCounts[i].text = $"{_learned[i]} / {_totals[i]}  {(passives ? "습득" : "해금")}";
+        if (_preview != null) ShowPreview(_preview);
         if (!passives) RefreshCandidates(research);
+    }
+
+    private void ClearPreview()
+    {
+        if (_preview == null) return;
+        _preview.Frame.color = Line;
+        _preview = null;
+    }
+
+    private void ShowPreview(TraitPreview preview)
+    {
+        _detailType.text = "특성 미리보기";
+        _selectionText.text = preview.Name;
+        _detailIcon.sprite = preview.Icon;
+        _detailLevel.text = preview.Source;
+        foreach (var bar in _progress) bar.gameObject.SetActive(false);
+        _effectLabel.text = "예정 효과";
+        _upgradeStats.text = preview.Description;
+        _requirement.text = "아직 적용되지 않는 효과입니다.";
+        _unlock.gameObject.SetActive(false);
+        _upgrade.gameObject.SetActive(true);
+        _upgrade.interactable = false;
+        SetKeyFace(_upgrade, false);
+        _upgrade.GetComponentInChildren<TMP_Text>(true).text = "준비 중";
     }
 
     private void ShowSelection(SkillCard card, int level, int limit, string missing, bool available)
@@ -413,7 +458,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         return null;
     }
 
-    private static string PassiveName(PlayerPassiveSkill passive) => passive switch
+    internal static string PassiveName(PlayerPassiveSkill passive) => passive switch
     {
         PlayerPassiveSkill.ProjectionTime => "투영 연장",
         PlayerPassiveSkill.LaserAmplifier => "레이저 증폭",
@@ -431,6 +476,52 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         _ => ""
     };
 
+    private static string DefaultGunRankName(int rank) => rank switch
+    {
+        1 => "확장 탄창", 2 => "강화 탄환", 3 => "가속 사격", 4 => "폭발 탄두", 5 => "오버클럭",
+        _ => ""
+    };
+
+    private static string DefaultGunEffect(int rank) => rank switch
+    {
+        1 => $"재장전할 때 탄창 용량 +{PlayerSkillResearch.ExtendedMagazineRounds}발",
+        2 => $"{PlayerSkillResearch.EnhancedShotPeriod}회마다 모든 탄환 피해 {PlayerSkillResearch.EnhancedShotDamage * 100:0}%",
+        3 => $"연속 발사 시 공격 속도 최대 +{PlayerSkillResearch.MaxFireRateStacks * PlayerSkillResearch.FireRatePerStack * 100:0}%",
+        4 => $"반경 {PlayerSkillResearch.SplashRadius:0.#} 내 주변 적에게 강화탄 피해의 {PlayerSkillResearch.SplashDamageRatio * 100:0}%",
+        5 => $"강화탄 발사 주기 {PlayerSkillResearch.EnhancedShotPeriod}회 → {PlayerSkillResearch.OverclockShotPeriod}회",
+        _ => ""
+    };
+
+    internal static string WeaponRankName(PlayerPassiveSkill id, int rank) => (id, rank) switch
+    {
+        (PlayerPassiveSkill.CryoTrait, 1) => "사거리 증가",
+        (PlayerPassiveSkill.CryoTrait, 2) => "확장 노즐",
+        (PlayerPassiveSkill.CryoTrait, 3) => "감속 지대",
+        (PlayerPassiveSkill.CryoTrait, 4) => "급속 빙결",
+        (PlayerPassiveSkill.CryoTrait, 5) => "절대 영도",
+        (PlayerPassiveSkill.SniperTrait, 1) => "장거리 저격",
+        (PlayerPassiveSkill.SniperTrait, 2) => "연속 사격",
+        (PlayerPassiveSkill.SniperTrait, 3) => "집중 사격",
+        (PlayerPassiveSkill.SniperTrait, 4) => "퀵 스코프",
+        (PlayerPassiveSkill.SniperTrait, 5) => "약점 간파",
+        _ => DefaultGunRankName(rank)
+    };
+
+    private static string WeaponEffect(PlayerPassiveSkill id, int rank) => (id, rank) switch
+    {
+        (PlayerPassiveSkill.CryoTrait, 1) => "냉기 분사 사거리 +20%",
+        (PlayerPassiveSkill.CryoTrait, 2) => "냉기 분사 각도 +50%",
+        (PlayerPassiveSkill.CryoTrait, 3) => "분사한 자리에 3초 동안 감속 지대 생성",
+        (PlayerPassiveSkill.CryoTrait, 4) => "2초 연속 명중 시 1초 빙결 · 면역 3초\n보스는 감속만 적용",
+        (PlayerPassiveSkill.CryoTrait, 5) => "빙결 중 처치 시 주변 적에게\n40 피해와 빙결 부여",
+        (PlayerPassiveSkill.SniperTrait, 1) => "거리에 비례해 피해 최대 +50% (24m)",
+        (PlayerPassiveSkill.SniperTrait, 2) => "명중마다 피해 +10% (최대 5회)\n빗나가면 초기화",
+        (PlayerPassiveSkill.SniperTrait, 3) => "좌클릭을 놓으면 발사 · 최대 1.5초\n완충 시 피해 200%",
+        (PlayerPassiveSkill.SniperTrait, 4) => "연속 명중마다 충전 시간 10% 단축\n최대 50% 단축",
+        (PlayerPassiveSkill.SniperTrait, 5) => "충전 중 적에게 표시된 방향에서\n맞히면 확정 치명타",
+        _ => DefaultGunEffect(rank)
+    };
+
     private string PassivePreview(PlayerPassiveSkill passive, int current, int next)
     {
         string Compare(string before, string after) => current == next ? before : $"{before}  →  <color=#6FE8B5>{after}</color>";
@@ -440,16 +531,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
             return "드론 추가 피해 " + Compare($"+{current * 10}%", $"+{next * 10}%");
         if (passive == PlayerPassiveSkill.BlastRadius)
             return "위성 폭격 반경 " + Compare($"+{current * 5}%", $"+{next * 5}%");
-        if (passive == PlayerPassiveSkill.DefaultGunTrait)
-            return $"기본총 탄창 {Compare($"+{PlayerSkillResearch.DefaultGunExtraRounds(current)}발", $"+{PlayerSkillResearch.DefaultGunExtraRounds(next)}발")} · 재장전 시 채움";
-        if (passive == PlayerPassiveSkill.SniperTrait)
-            return $"재장전 시간 단축 {Compare($"{1 - PlayerSkillResearch.SniperReloadMultiplier(current):P0}", $"{1 - PlayerSkillResearch.SniperReloadMultiplier(next):P0}")}";
-        if (passive == PlayerPassiveSkill.CryoTrait)
-        {
-            string range = Compare($"+{PlayerSkillResearch.CryoRangeMultiplier(current) - 1f:P0}", $"+{PlayerSkillResearch.CryoRangeMultiplier(next) - 1f:P0}");
-            string slow = Compare($"+{PlayerSkillResearch.CryoExtraSlowSeconds(current):0.0}초", $"+{PlayerSkillResearch.CryoExtraSlowSeconds(next):0.0}초");
-            return $"사거리   {range}\n감속 지속   {slow}";
-        }
+        if (passive is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait)
+            return $"LV. {next}   {WeaponRankName(passive, next)}\n{WeaponEffect(passive, next)}";
         if (passive == PlayerPassiveSkill.SpannerRepair)
             return $"포탑 수리량 {Compare($"+{_owner.Research.SpannerRepairBonusAtRank(current):P0}", $"+{_owner.Research.SpannerRepairBonusAtRank(next):P0}")}";
         if (passive == PlayerPassiveSkill.ChainDetonation)

@@ -1,6 +1,14 @@
 /// <summary>스킬 이름과 설명문을 모아 둔 표시용 카탈로그입니다.</summary>
 public static class PlayerSkillDescriptions
 {
+    // 우주선 단말과 연습장에서 같은 순서로 스킬을 찾을 수 있게 합니다.
+    internal static readonly (string Title, PlayerSkillId[] Skills)[] ActiveRows =
+    {
+        ("기본 전투", new[] { PlayerSkillId.Bomb, PlayerSkillId.PlayerTurret, PlayerSkillId.DualWield, PlayerSkillId.AttackDrone }),
+        ("전술 배치", new[] { PlayerSkillId.EnergyBarrier, PlayerSkillId.LureBeacon, PlayerSkillId.Portal, PlayerSkillId.Hologram }),
+        ("궁극기", new[] { PlayerSkillId.FocusedBarrage, PlayerSkillId.CryoBurst, PlayerSkillId.PrecisionShot, PlayerSkillId.OrbitalStrike })
+    };
+
     public static string BombPlacementFailure(PlayerBombPlacementResult result) => result switch
     {
         PlayerBombPlacementResult.Allowed => "",

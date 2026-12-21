@@ -8,6 +8,11 @@ public sealed partial class PlayerSkillResearch
     internal const int ChainDetonationTargets = 3;
     internal const float RepairShieldDuration = 5f;
     internal const float RepairShieldCooldown = 20f;
+    internal const int ExtendedMagazineRounds = 15;
+    internal const int EnhancedShotPeriod = 5, OverclockShotPeriod = 3;
+    internal const float EnhancedShotDamage = 2f, SplashDamageRatio = .5f, SplashRadius = 2f;
+    internal const int MaxFireRateStacks = 3;
+    internal const float FireRatePerStack = .1f;
     internal static int DefaultGunExtraRounds(int rank) => rank > 0 ? 4 + rank : 0;
     internal static float SniperReloadMultiplier(int rank) => rank > 0 ? .8f - .05f * (rank - 1) : 1f;
     internal static float CryoRangeMultiplier(int rank) => rank > 0 ? 1.2f + .05f * (rank - 1) : 1f;

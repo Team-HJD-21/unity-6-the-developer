@@ -2,21 +2,15 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using TeamHJD.Game.Presentation;
+using static PlayerTerminalUi;
 
 /// <summary>우주선과 필드에서 같은 단말을 쓰도록 기존 HUD의 버튼과 텍스트를 재배치합니다.</summary>
 public sealed partial class PlayerSkillTreePanel
 {
-    private const float PanelWidth = 1640, PanelHeight = 948;
-    private static readonly Color Surface = new Color32(16, 25, 37, 255);
-    private static readonly Color RowColor = new Color32(25, 37, 53, 255);
-    private static readonly Color Line = new Color32(64, 85, 107, 255);
-    private static readonly Color Quiet = new Color32(167, 187, 205, 255);
-    private static readonly Color Ready = new Color32(98, 212, 243, 255);
-    private static readonly Color Learned = new Color32(111, 232, 181, 255);
-    private static readonly Color Gold = MissionUiArt.Return;
-    private static readonly Color Paper = new Color32(237, 243, 243, 255);
-    private readonly TMP_Text[] _rowNames = new TMP_Text[3];
-    private readonly TMP_Text[] _rowCounts = new TMP_Text[3];
+    private const float RowHeight = 190, RowPitch = 202, PassiveWidth = 1006;
+    private const int ActiveRows = 3, WeaponRows = 3, GroupCount = ActiveRows + 1;
+    private const float PassivePitch = 199, PassiveHeight = 187;
+    private readonly TMP_Text[] _rowCounts = new TMP_Text[GroupCount];
     private Button _activeTab, _passiveTab;
     private RectTransform _candidates, _globals, _details;
     private TMP_Text _hint, _detailType, _detailLevel, _summary, _timing, _requirement, _effectLabel;
@@ -24,33 +18,6 @@ public sealed partial class PlayerSkillTreePanel
     private Image[] _progress;
     private Vector2 _originalPosition;
     private Vector3 _originalScale;
-
-    // 좌측 상단 원점으로 배치해 서로 다른 프리팹의 기존 앵커에 영향을 받지 않습니다.
-    private static void Box(Transform target, float x, float y, float width, float height)
-    {
-        var rect = (RectTransform)target;
-        rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
-        rect.pivot = Vector2.one * .5f;
-        rect.sizeDelta = new Vector2(width, height);
-        rect.anchoredPosition = new Vector2(x + width * .5f, -y - height * .5f);
-    }
-
-    private static Image SurfaceAt(Transform parent, string name, float x, float y, float w, float h, Color color)
-    {
-        var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-        image.transform.SetParent(parent, false);
-        Box(image.transform, x, y, w, h);
-        image.color = color;
-        image.raycastTarget = false;
-        return image;
-    }
-
-    private static RectTransform Frame(Transform parent, string name, float x, float y, float w, float h)
-    {
-        var outer = SurfaceAt(parent, name, x, y, w, h, Line).rectTransform;
-        SurfaceAt(outer, "Inset", 2, 2, w - 4, h - 4, RowColor);
-        return outer;
-    }
 
     private TMP_Text Caption(Transform parent, string name, string value, float x, float y, float w, float h,
         float fontSize, Color tint, TextAlignmentOptions align = TextAlignmentOptions.Left)
@@ -63,26 +30,8 @@ public sealed partial class PlayerSkillTreePanel
     }
 
     private void Format(TMP_Text text, float x, float y, float w, float h, float size, Color tint,
-        TextAlignmentOptions align = TextAlignmentOptions.Left)
-    {
-        Box(text.transform, x, y, w, h);
-        if (_status.BodyFont != null)
-        {
-            text.font = _status.BodyFont;
-            text.fontSharedMaterial = text.font.material;
-        }
-        text.enableAutoSizing = false;
-        text.richText = true;
-        text.margin = Vector4.zero;
-        text.fontSize = size;
-        text.fontStyle = FontStyles.Normal;
-        text.characterSpacing = 0;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.overflowMode = TextOverflowModes.Ellipsis;
-        text.alignment = align;
-        text.color = tint;
-        text.raycastTarget = false;
-    }
+        TextAlignmentOptions align = TextAlignmentOptions.Left) =>
+        FormatText(_status.BodyFont, text, x, y, w, h, size, tint, align);
 
     private static void EnableNavigation(Button button)
     {
@@ -130,28 +79,47 @@ public sealed partial class PlayerSkillTreePanel
         _statusSections = sections.ToArray();
 
         var title = root.Find("Skill Tree Title").GetComponent<TMP_Text>();
-        Format(title, 36, 12, 355, 50, 37, Paper);
+        Format(title, 36, 18, 355, 62, 37, Paper);
         title.fontStyle = FontStyles.Bold;
         title.text = "스킬 강화";
-        var code = Caption(root, "Terminal", "SKILL UPGRADE TERMINAL", 38, 59, 370, 22, 16, Quiet);
-        code.characterSpacing = 8;
         _activeTab = NewKey(root, "Active Tab", "액티브 스킬", 453, 18, 214, 62, () => ChangePage(false));
         _passiveTab = NewKey(root, "Passive Tab", "패시브 강화", 677, 18, 214, 62, () => ChangePage(true));
         Format(_tokens, 1026, 18, 367, 60, 26, Gold, TextAlignmentOptions.Right);
         Key(_backButton, 1430, 20, 164, 56, 23);
         SurfaceAt(root, "Header Rule", 26, 96, 1568, 2, Line);
         _map = SurfaceAt(root, "Skill Rows", 26, 118, 1030, 784, Surface).rectTransform;
-        for (int i = 0; i < 3; i++)
-        {
-            var row = Frame(_map, $"Row {i + 1}", 0, i * 202, 1030, 190);
-            Caption(row, "Index", $"0{i + 1}", 26, 32, 120, 28, 20, Ready);
-            _rowNames[i] = Caption(row, "Group", "", 25, 64, 157, 42, 26, Paper);
-            _rowCounts[i] = Caption(row, "Progress", "", 26, 114, 146, 32, 20, Quiet);
-            SurfaceAt(row, "Separator", 177, 30, 2, 130, Line);
-        }
         BuildCandidates(root);
         BuildDetails(root);
         BuildCards();
+    }
+
+    private void BuildGroup(RectTransform parent, int row, int group, string name)
+    {
+        bool active = parent == _map;
+        var frame = Frame(parent, $"Row {row + 1}", 0, row * (active ? RowPitch : PassivePitch),
+            parent.rect.width, active ? RowHeight : PassiveHeight);
+        Caption(frame, "Index", $"0{row + 1}", 26, 32, 120, 28, 20, Ready);
+        Caption(frame, "Group", name, 25, 64, 157, 42, 26, Paper);
+        var progress = Caption(frame, "Progress", group < 0 ? "스킬 특성" : "", 26, 114, 146, 32, 20, Quiet);
+        if (group >= 0) _rowCounts[group] = progress;
+        SurfaceAt(frame, "Separator", 177, 30, 2, 130, Line);
+    }
+
+    private void BuildPassiveList()
+    {
+        // 프리팹의 스크롤바와 뷰포트는 유지하고, 옛 트리의 연결선은 새 목록에서 제외합니다.
+        _scroll.content.gameObject.SetActive(false);
+        const float visibleHeight = WeaponRows * PassivePitch + PassiveHeight;
+        Box(_scroll.transform, 26, 118, 1030, visibleHeight);
+        Box(_scroll.viewport, 0, 0, PassiveWidth, visibleHeight);
+        _scroll.viewport.GetComponent<Image>().color = Surface;
+        if (!_scroll.viewport.TryGetComponent<RectMask2D>(out _))
+            _scroll.viewport.gameObject.AddComponent<RectMask2D>();
+        _scroll.content = SurfaceAt(_scroll.viewport, "Passive Rows", 0, 0, PassiveWidth,
+            visibleHeight + ActiveRows * PassivePitch, Surface).rectTransform;
+        _scroll.content.pivot = new Vector2(.5f, 1);
+        _scroll.content.anchoredPosition = new Vector2(PassiveWidth * .5f, 0);
+        BuildGroup(_scroll.content, WeaponRows, ActiveRows, "전투 특성");
     }
 
     private void BuildCandidates(RectTransform root)
@@ -182,22 +150,8 @@ public sealed partial class PlayerSkillTreePanel
             _candidateIcons[i].preserveAspect = true;
             _candidateIcons[i].raycastTarget = false;
         }
-
-        var legend = SurfaceAt(root, "Passive Legend", 26, 728, 1030, 174, Surface).rectTransform;
-        _legend = legend;
-        Caption(legend, "Legend Title", "연구 상태", 4, 18, 240, 36, 22, Quiet);
-        string[] states = { "최대 레벨", "습득함", "강화 가능", "선행 필요" };
-        Color[] colors = { Gold, Learned, Ready, Quiet };
-        for (int i = 0; i < states.Length; i++)
-        {
-            SurfaceAt(legend, "Swatch", 6 + 238 * i, 73, 22, 22, colors[i]);
-            SurfaceAt(legend, "Center", 10 + 238 * i, 77, 14, 14, Surface);
-            Caption(legend, "State", states[i], 44 + 238 * i, 64, 184, 38, 23, colors[i]);
-        }
-        Caption(legend, "Passive Hint", "패시브는 강화하면 바로 적용됩니다.   ·   강화 1회당 스킬 토큰 1개", 4, 119, 1026, 40, 21, Quiet);
     }
 
-    private RectTransform _legend;
     private void BuildDetails(RectTransform root)
     {
         _globals = Frame(root, "Base Attributes", 1078, 118, 516, 291);
@@ -242,23 +196,19 @@ public sealed partial class PlayerSkillTreePanel
         foreach (PlayerPassiveSkill id in System.Enum.GetValues(typeof(PlayerPassiveSkill)))
             AddCard(template, PlayerSkillId.None, id);
 
-        void ActiveRow(int row, params PlayerSkillId[] ids)
+        BuildPassiveList();
+        // 선행 스킬이 먼저 보이도록 배치하되 실제 해금 판정은 연구 상태에서만 처리합니다.
+        for (int row = 0; row < PlayerSkillDescriptions.ActiveRows.Length; row++)
         {
-            for (int i = 0; i < ids.Length; i++)
-                Place(Skill(ids[i]), row, i, ids.Length);
+            var group = PlayerSkillDescriptions.ActiveRows[row];
+            BuildSkillRow(row, group.Title, group.Skills);
         }
-        void PassiveRow(int row, params PlayerPassiveSkill[] ids)
-        {
-            for (int i = 0; i < ids.Length; i++)
-                Place(Passive(ids[i]), row, i, ids.Length);
-        }
-        ActiveRow(0, PlayerSkillId.Bomb, PlayerSkillId.DualWield, PlayerSkillId.Hologram, PlayerSkillId.AttackDrone);
-        ActiveRow(1, PlayerSkillId.PlayerTurret, PlayerSkillId.EnergyBarrier, PlayerSkillId.LureBeacon, PlayerSkillId.Portal);
-        ActiveRow(2, PlayerSkillId.FocusedBarrage, PlayerSkillId.PrecisionShot, PlayerSkillId.CryoBurst, PlayerSkillId.OrbitalStrike);
-        PassiveRow(0, PlayerPassiveSkill.DefaultGunTrait, PlayerPassiveSkill.SniperTrait, PlayerPassiveSkill.CryoTrait);
-        PassiveRow(1, PlayerPassiveSkill.ChainDetonation, PlayerPassiveSkill.CryoShatter,
-            PlayerPassiveSkill.SpannerRepair, PlayerPassiveSkill.EmergencyRepair);
-        PassiveRow(2, PlayerPassiveSkill.ProjectionTime, PlayerPassiveSkill.LaserAmplifier, PlayerPassiveSkill.BlastRadius);
+        WeaponRow(0, PlayerPassiveSkill.DefaultGunTrait);
+        WeaponRow(1, PlayerPassiveSkill.CryoTrait);
+        WeaponRow(2, PlayerPassiveSkill.SniperTrait);
+        Place(Passive(PlayerPassiveSkill.SpannerRepair), WeaponRows, 0, 3);
+        Place(Passive(PlayerPassiveSkill.EmergencyRepair), WeaponRows, 1, 3);
+        Place(Passive(PlayerPassiveSkill.CryoShatter), WeaponRows, 2, 3);
         AddAttribute(PlayerPassiveSkill.Attack, 0);
         AddAttribute(PlayerPassiveSkill.Movement, 1);
         AddAttribute(PlayerPassiveSkill.CriticalChance, 2);
@@ -281,21 +231,126 @@ public sealed partial class PlayerSkillTreePanel
         });
     }
 
+    private void WeaponRow(int row, PlayerPassiveSkill id)
+    {
+        var card = Passive(id);
+        float y = row * PassivePitch;
+        Frame(_scroll.content, $"{id} Row", 0, y, PassiveWidth, PassiveHeight);
+        card.Row = -1;
+        PrepareCard(card, _scroll.content, 0, y, PassiveWidth, PassiveHeight);
+        var rect = (RectTransform)card.Button.transform;
+        SurfaceAt(rect, "Separator", 177, 26, 2, 135, Line);
+        AddCardIcon(card, 38, 10);
+        Format(card.Title, 0, 113, 177, 35, 23, Paper, TextAlignmentOptions.Center);
+        Format(card.State, 0, 147, 177, 28, 19, Quiet, TextAlignmentOptions.Center);
+
+        // 총기당 한 번에 한 단계만 구매합니다. 단계별 그림과 이름은 아래 선택 정보와 같은 순서를 따릅니다.
+        card.Bars = new Image[PlayerSkillResearch.MaximumPassiveNodeLevel];
+        for (int i = 0; i < card.Bars.Length; i++)
+        {
+            int rank = i + 1;
+            var step = SurfaceAt(rect, $"Rank {rank}", 200 + i * 161, 19, 141, 149, Line);
+            card.Bars[i] = step;
+            SurfaceAt(step.transform, "Inset", 2, 2, 137, 145, Surface);
+            Caption(step.transform, "Rank", $"LV. {rank}", 0, 7, 141, 29, 18, Quiet, TextAlignmentOptions.Center);
+            var icon = SurfaceAt(step.transform, "Icon", 43, 43, 55, 55, Color.white);
+            icon.sprite = PlayerSkillTreeIcons.WeaponTrait(id, rank);
+            Caption(step.transform, "Title", WeaponRankName(id, rank), 0, 105, 141, 35, 22, Paper, TextAlignmentOptions.Center);
+        }
+    }
+
+    // 두 탭의 같은 칸에 스킬과 전용 특성이 오도록 순서는 한 곳에서만 정합니다.
+    private void BuildSkillRow(int row, string title, params PlayerSkillId[] skills)
+    {
+        int traitRow = WeaponRows + 1 + row;
+        BuildGroup(_map, row, row, title);
+        BuildGroup(_scroll.content, traitRow, -1, title);
+        for (int column = 0; column < skills.Length; column++)
+        {
+            var skill = skills[column];
+            Place(Skill(skill), row, column, skills.Length);
+            BuildSkillTrait(skill, traitRow, column, skills.Length);
+        }
+    }
+
+    private void BuildSkillTrait(PlayerSkillId skill, int row, int column, int count)
+    {
+        switch (skill)
+        {
+            case PlayerSkillId.Bomb: Place(Passive(PlayerPassiveSkill.ChainDetonation), row, column, count); break;
+            case PlayerSkillId.PlayerTurret: Preview("집중 조준", "터렛이 같은 적을 계속 공격하면 피해가 증가합니다."); break;
+            case PlayerSkillId.DualWield: Preview("교차 사격", "두 총으로 같은 적을 맞히면 추가 피해를 줍니다."); break;
+            case PlayerSkillId.AttackDrone: Place(Passive(PlayerPassiveSkill.LaserAmplifier), row, column, count); break;
+            case PlayerSkillId.EnergyBarrier: Preview("반사 장갑", "방벽이 받은 피해 일부를 공격자에게 돌려줍니다."); break;
+            case PlayerSkillId.LureBeacon: Preview("유도 펄스", "비콘이 주기적으로 더 멀리 있는 적을 끌어들입니다."); break;
+            case PlayerSkillId.Portal: Preview("잔류 가속", "포털을 통과하면 잠시 이동 속도가 빨라집니다."); break;
+            case PlayerSkillId.Hologram: Place(Passive(PlayerPassiveSkill.ProjectionTime), row, column, count); break;
+            case PlayerSkillId.FocusedBarrage: Preview("과열 탄막", "연사 후반부에 발사하는 탄환의 피해가 증가합니다."); break;
+            case PlayerSkillId.CryoBurst: Preview("빙결 지대", "폭발한 자리에 적을 느리게 하는 얼음 지대가 남습니다."); break;
+            case PlayerSkillId.PrecisionShot: Preview("최후의 일격", "정밀 저격 마지막 발의 피해가 증가합니다."); break;
+            case PlayerSkillId.OrbitalStrike: Place(Passive(PlayerPassiveSkill.BlastRadius), row, column, count); break;
+        }
+
+        void Preview(string name, string description)
+        {
+            var hitArea = SurfaceAt(_scroll.content, $"{skill} Preview", CardX(PassiveWidth, column, count),
+                row * PassivePitch + 9, 188, 172, Color.clear);
+            hitArea.raycastTarget = true;
+            var frame = SurfaceAt(hitArea.transform, "Icon Frame", 44, 4, 100, 100, Line);
+            var inset = SurfaceAt(frame.transform, "Inset", 3, 3, 94, 94, Surface);
+            var icon = SurfaceAt(frame.transform, "Icon", 18, 18, 64, 64, Color.white);
+            icon.sprite = PlayerSkillTreeIcons.Active(skill);
+            icon.preserveAspect = true;
+            Caption(frame.transform, "Title", name, -44, 104, 188, 34, 23, Paper, TextAlignmentOptions.Center);
+            Caption(frame.transform, "State", "준비 중", -44, 137, 188, 29, 19, Quiet, TextAlignmentOptions.Center);
+            var button = hitArea.gameObject.AddComponent<Button>();
+            button.targetGraphic = inset;
+            BindPreview(button, frame, icon.sprite, name, PlayerSkillDescriptions.Name(skill), description);
+        }
+    }
+
+    private void BindPreview(Button button, Image frame, Sprite icon, string name, string source, string description)
+    {
+        var colors = button.colors;
+        colors.highlightedColor = colors.selectedColor = new Color(1.6f, 1.6f, 1.6f);
+        button.colors = colors;
+        var preview = new TraitPreview { Frame = frame, Icon = icon, Name = name, Source = source, Description = description };
+        button.onClick.AddListener(() =>
+        {
+            if (!IsOpen || _selectedPassive == null) return;
+            GameInput.TryConsumePrimaryPointerPress();
+            ClearPreview();
+            _preview = preview;
+            frame.color = Gold;
+            Refresh();
+        });
+    }
+
+    private static float CardX(float width, int column, int count) =>
+        Mathf.Round(186 + (column + .5f) * ((width - 198) / count) - 94);
+
     private void Place(SkillCard card, int row, int column, int count)
     {
-        card.Row = row;
-        float center = 186 + (column + .5f) * (832f / count);
-        PrepareCard(card, _map, Mathf.Round(center - 94), 9 + row * 202, 188, 172);
-        var rect = (RectTransform)card.Button.transform;
-        card.Frame = SurfaceAt(rect, "Icon Frame", 44, 4, 100, 100, Line);
-        card.Frame.transform.SetAsFirstSibling();
-        card.Inset = SurfaceAt(card.Frame.transform, "Inset", 3, 3, 94, 94, Surface);
-        Box(card.Icon.transform, 62, 22, 64, 64);
+        bool passive = card.Passive.HasValue;
+        var parent = passive ? _scroll.content : _map;
+        card.Row = passive ? (row == WeaponRows ? ActiveRows : -1) : row;
+        PrepareCard(card, parent, CardX(parent.rect.width, column, count), 9 + row * (passive ? PassivePitch : RowPitch), 188, 172);
+        card.Button.transform.SetAsLastSibling();
+        AddCardIcon(card, 44, 4);
         Format(card.Title, 0, 108, 188, 34, 23, Paper, TextAlignmentOptions.Center);
         Format(card.State, 0, 141, 188, 29, 19, Quiet, TextAlignmentOptions.Center);
+    }
+
+    private static void AddCardIcon(SkillCard card, float x, float y)
+    {
+        var rect = (RectTransform)card.Button.transform;
+        card.Frame = SurfaceAt(rect, "Icon Frame", x, y, 100, 100, Line);
+        card.Frame.transform.SetAsFirstSibling();
+        card.Inset = SurfaceAt(card.Frame.transform, "Inset", 3, 3, 94, 94, Surface);
+        Box(card.Icon.transform, x + 18, y + 18, 64, 64);
         card.Lock = new GameObject("Lock Mark", typeof(RectTransform), typeof(CombatHudSymbol)).GetComponent<CombatHudSymbol>();
         card.Lock.transform.SetParent(rect, false);
-        Box(card.Lock.transform, 119, 79, 22, 22);
+        Box(card.Lock.transform, x + 75, y + 75, 22, 22);
         card.Lock.Symbol = CombatHudSymbol.Shape.Lock;
         card.Lock.color = Quiet;
         card.Lock.raycastTarget = false;
@@ -332,13 +387,11 @@ public sealed partial class PlayerSkillTreePanel
 
     private void ShowPage(bool passive)
     {
-        foreach (var card in _cards) card.Button.gameObject.SetActive(card.Passive.HasValue == passive);
+        ClearPreview();
+        _map.gameObject.SetActive(!passive);
+        _scroll.gameObject.SetActive(passive);
         _globals.gameObject.SetActive(passive);
-        _legend.gameObject.SetActive(passive);
         _candidates.gameObject.SetActive(!passive);
-        _rowNames[0].text = passive ? "무기 특성" : "전투 지원";
-        _rowNames[1].text = passive ? "전투 특성" : "설치 장치";
-        _rowNames[2].text = passive ? "스킬 특성" : "궁극기";
         SetKeyFace(_activeTab, !passive);
         SetKeyFace(_passiveTab, passive);
 
@@ -367,13 +420,5 @@ public sealed partial class PlayerSkillTreePanel
     }
 
     // 개발용 경험치 패널까지 합친 너비로 맞춰 좁은 창에서도 양쪽 버튼이 잘리지 않게 합니다.
-    private void FitWindow()
-    {
-        var area = ((RectTransform)_window.parent).rect.size;
-        if (area.x <= 0 || area.y <= 0) return;
-        float extra = PlayerProgressionDebugPanel.IsAvailable ? 238 : 0;
-        float scale = Mathf.Min(1, Mathf.Min((area.x - 24) / (PanelWidth + extra), (area.y - 24) / PanelHeight));
-        _window.localScale = Vector3.one * Mathf.Max(.01f, scale);
-        _window.anchoredPosition = new Vector2(-extra * scale * .5f, 0);
-    }
+    private void FitWindow() => FitTerminal(_window);
 }

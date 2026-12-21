@@ -1135,6 +1135,8 @@ public sealed class PlayerSkillTreeRuntimeTests
                 Assert.That(_research.PassiveRank(passive), Is.EqualTo(level));
             }
             Assert.That(upgradeNode.Invoke(_research, new object[] { passive, 1 }), Is.EqualTo(false), $"{passive} 1단계 6레벨");
+            if (passive >= PlayerPassiveSkill.SpannerRepair)
+                Assert.That(_research.TryUpgradePassive(passive), Is.False, $"{passive} 합산 6레벨");
         }
         Assert.That(_research.Tokens, Is.EqualTo(1));
         Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(initialReload * .6f).Within(.001f));

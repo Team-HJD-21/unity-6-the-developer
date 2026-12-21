@@ -16,6 +16,67 @@ internal static class PlayerSkillTreeIcons
         _ => Symbol(id.ToString())
     };
 
+    // 단계별 그림은 단말에서만 사용하며 실제 무기와 저장 데이터에는 연결하지 않습니다.
+    internal static Sprite WeaponTrait(PlayerPassiveSkill id, int rank)
+    {
+        if (id == PlayerPassiveSkill.DefaultGunTrait) return DefaultGunTrait(rank);
+        string key = $"{id}-{rank}";
+        if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+        return Cache[key] = (id, rank) switch
+        {
+            (PlayerPassiveSkill.CryoTrait, 1) => PlayerSupportArt.Draw(key,
+                ".........",".....c...","......c..","xx.....#.","##ccccc##","xx.....#.","......c..",".....c...","........."),
+            (PlayerPassiveSkill.CryoTrait, 2) => PlayerSupportArt.Draw(key,
+                ".......c.",".....c...","...c....#","xx....c..","##x.ccc##","xx....c..","...c....#",".....c...",".......c."),
+            (PlayerPassiveSkill.CryoTrait, 3) => PlayerSupportArt.Draw(key,
+                "....#....",".c..c..c.","..cc#cc..","....c....","..xc#cx..",".xccxccx.","c##ccc##c",".xxcccxx.","...xxx..."),
+            (PlayerPassiveSkill.CryoTrait, 4) => PlayerSupportArt.Draw(key,
+                "....#....",".c..#..c.",".cc.#.cc.","...c#c...","##cc#cc##","...c#c...",".cc.#.cc.",".c..#..c.","....#...."),
+            (PlayerPassiveSkill.CryoTrait, 5) => PlayerSupportArt.Draw(key,
+                "....#....","..c.#c.g.","g.#c#c.#.","..#c#cc#c","c.#c##c#c","cc##g##c.","..c###ccg",".g.c#c...","....c...."),
+            (_, 1) => PlayerSupportArt.Draw(key,
+                ".......g.","....#..g.","...x##...",".#######g","x#xx#...g","x..x...g.",".......g.","..c...c..","..ccccc.."),
+            (_, 2) => PlayerSupportArt.Draw(key,
+                "......g..","..####gg.",".......g.","....c....","..####cc.",".........","....c....",".####cc..","........."),
+            (_, 3) => PlayerSupportArt.Draw(key,
+                "...###...","..#.c.#..",".#..c..#.","#.......#","#cc.g.cc#","#.......#",".#..c..#.","..#.c.#..","...###..."),
+            (_, 4) => PlayerSupportArt.Draw(key,
+                "....gg...",".....g...","...#####.","..#..c..#","cc...cg.#",".cc..g..#","cc#.....#","...#####.","........."),
+            _ => PlayerSupportArt.Draw(key,
+                "......g..","..ccc.#g.",".c.....#g",".c..g..#g","cc.g#g.#g",".c..g..#g",".c.....#g","..ccc.#g.","......g..")
+        };
+    }
+
+    internal static Sprite DefaultGunTrait(int rank)
+    {
+        string key = $"DefaultGunTrait-{rank}";
+        if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+        return Cache[key] = rank switch
+        {
+            1 => PlayerSupportArt.Draw(key,
+                "...ggggg...", "..#######..", "..#xxxxx#..", "..#xcccx#..",
+                "..#xxxxx#..", "..#xcccx#..", "..#xxxxx#..", "..#xcccx#..",
+                "..#xxxxx#..", ".#########.", ".xxxxxxxxx."),
+            2 => PlayerSupportArt.Draw(key,
+                "......g....", "....g.g.g..", ".....ggg...", ".xxx..g....",
+                ".g######x..", ".g#cccc###.", ".gxxxxxxx..", "...........",
+                "...ccccc...", "....ccc....", ".....c....."),
+            3 => PlayerSupportArt.Draw(key,
+                "...........", ".cx..#x....", "..cc..##...", "...cc..##..",
+                "....cc..##.", ".....cg..#g", "....cc..##.", "...cc..##..",
+                "..cc..##...", ".cx..#x....", "..........."),
+            4 => PlayerSupportArt.Draw(key,
+                ".....g.....", "..g..#..g..", "...g.#.g...", ".g..###..g.",
+                "..g#####g..", "g###gcg###g", "..g#####g..", ".g..###..g.",
+                "...g.#.g...", "..g..#..g..", ".....g....."),
+            5 => PlayerSupportArt.Draw(key,
+                "...ccccc...", "..cc...cc..", ".cc...g..c.", "cc...gg...c",
+                "c...gg...gg", "c..ggggg..g", "c....gg...g", ".c..gg...g.",
+                "..c.g...g..", "...c...g...", "....###...."),
+            _ => Passive(PlayerPassiveSkill.DefaultGunTrait)
+        };
+    }
+
     private static Sprite Symbol(string key)
     {
         if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
