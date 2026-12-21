@@ -156,3 +156,9 @@ test('deletion alone is insufficient without the exact original anchor and a dec
     assert.deepEqual(run.mutations, []);
   }
 });
+
+test('includes large turret sources but still bounds file size', async () => {
+  const source = 'x'.repeat(49522);
+  assert.equal((await setup({before: source, after: fix.code + '\n' + source}).candidates()).length, 1);
+  assert.equal((await setup({before: 'x'.repeat(64001)}).candidates()).length, 0);
+});

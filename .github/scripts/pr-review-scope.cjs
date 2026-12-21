@@ -4,7 +4,7 @@ function reviewFrom(action, comments, pull) {
   if (action === 'opened' || action === 'labeled') return '';
   const previous = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker));
   if (!previous) return '';
-  const line = previous.body.split('\n').find(s => s.startsWith('기준 커밋 ['));
+  const line = previous.body.split('\n').find(s => s.startsWith('기준 커밋 ['))?.replace(/ · 기준 시각 [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} KST$/, '');
   const sha = line?.match(/\/commits\/([a-f0-9]{40})\)$/)?.[1];
   if (!sha || !line.endsWith('(' + pull.html_url + '/commits/' + sha + ')')) {
     throw new Error('Missing previous review SHA. Request a full review with the full-review label.');
