@@ -101,6 +101,55 @@ public sealed class PlayerArmoryRuntimeTests
         yield return null; yield return null;
     }
     [UnityTest]
+    public IEnumerator ArmoryCardsShowTheSelectedWeaponWithoutChangingEquipmentOrClipping()
+    {
+        Assert.That(_station.TryOpen(_armory), Is.True);
+        var view = _station.View;
+        var buttons = view.GetComponentsInChildren<Button>();
+        Button Find(string name) => buttons.Single(b => b.name == name);
+        var upgrade = Find("Upgrade");
+        Assert.That(upgrade.interactable, Is.False);
+        var cards = new[] { "SPANNER", "DEFAULT GUN", "CRYO SPRAY", "SNIPER" };
+        var weapons = new[] { WeaponType.Spanner, WeaponType.DefaultGun, WeaponType.CryoBlaster, WeaponType.Sniper };
+        var first = _armory.State.First;
+        var second = _armory.State.Second;
+        for (int i = 0; i < cards.Length; i++)
+        {
+            Find(cards[i]).onClick.Invoke();
+            yield return null;
+            Assert.That(view.ComparisonText, Does.Contain(PlayerArmoryView.Name(weapons[i])));
+            Assert.That(_armory.State.First, Is.EqualTo(first));
+            Assert.That(_armory.State.Second, Is.EqualTo(second));
+            Assert.That(Find("Equip Gun 1").interactable, Is.EqualTo(i != 0 && weapons[i] != first));
+            Assert.That(Find("Equip Gun 2").interactable, Is.EqualTo(i != 0 && weapons[i] != second));
+            CheckLabels();
+        }
+
+        Find("Equip Gun 1").onClick.Invoke();
+        Assert.That(_armory.State.First, Is.EqualTo(WeaponType.Sniper));
+        // 무기고가 열려 있으면 일반 성장 화면의 보상 입력이 잠기므로 수령 후 다시 엽니다.
+        _station.Close();
+        ClaimWeaponBudget(3);
+        Assert.That(_station.TryOpen(_armory), Is.True);
+        Assert.That(upgrade.interactable, Is.True);
+        upgrade.onClick.Invoke();
+        upgrade.onClick.Invoke();
+        Assert.That(upgrade.interactable, Is.False);
+        Assert.That(view.ComparisonText, Does.Contain("최고"));
+        CheckLabels();
+
+        void CheckLabels()
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var label in view.GetComponentsInChildren<TMPro.TMP_Text>())
+            {
+                label.ForceMeshUpdate();
+                Assert.That(label.isTextTruncated, Is.False, label.name + " " + label.text);
+            }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator FOpensAuthoredUiAndEscapeOrLeavingReleasesOnlyOwnInputLock()
     {
         Assert.That(_station.View.IsConfigured, Is.True);
@@ -207,7 +256,8 @@ public sealed class PlayerArmoryRuntimeTests
     public IEnumerator UpgradedDefaultGunActuallySpawnsFivePelletsAndPreviewMatchesTheirDamage()
     {
         ClaimWeaponBudget(3);
-        yield return KeyFrame(Key.F);
+        // 입력은 별도 테스트에서 검사합니다. 여기서는 무기고를 열고 산탄 수와 실제 피해를 비교합니다.
+        Assert.That(_station.TryOpen(_armory), Is.True);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun), Is.True);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun), Is.True);
         _armory.TryGetStats(WeaponType.DefaultGun,false,out var stats);
