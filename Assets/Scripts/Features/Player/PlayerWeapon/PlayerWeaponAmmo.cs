@@ -9,7 +9,7 @@ using UnityEngine;
 public sealed class PlayerWeaponAmmo : MonoBehaviour
 {
     [SerializeField, Min(1)] private int _defaultGunCapacity = 15;
-    [SerializeField, Min(1)] private int _cryoCapacity = 15;
+    [SerializeField, Min(1)] private int _cryoCapacity = 30;
     [SerializeField, Min(1)] private int _sniperCapacity = 5;
     [SerializeField, Min(.01f)] private float _defaultGunReloadSeconds = .75f;
     [SerializeField, Min(.01f)] private float _cryoReloadSeconds = .75f;

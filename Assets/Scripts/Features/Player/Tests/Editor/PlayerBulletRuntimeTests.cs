@@ -622,10 +622,11 @@ public sealed class PlayerBulletRuntimeTests
         var ammo = _shooter.AddComponent<PlayerWeaponAmmo>();
         typeof(PlayerAttack).GetField("_ammo", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_attack, ammo);
         Assert.That(_selection.TrySelectWeapon(WeaponType.CryoBlaster), Is.True);
-        for (int emitted = 0; emitted < 15; emitted++)
+        Assert.That(ammo.CurrentCapacity, Is.EqualTo(30));
+        for (int emitted = 0; emitted < 30; emitted++)
         {
             Assert.That(_attack.TryFire(), Is.True, "Emission " + emitted);
-            Assert.That(ammo.CurrentRounds, Is.EqualTo(14 - emitted));
+            Assert.That(ammo.CurrentRounds, Is.EqualTo(29 - emitted));
             ClearLiveBullets();
             clock.ElapsedSeconds += .11;
         }
@@ -637,6 +638,7 @@ public sealed class PlayerBulletRuntimeTests
         clock.ElapsedSeconds += .03;
         CallPrivate(ammo, "Update");
         Assert.That(ammo.IsReloading, Is.False);
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(30));
         Assert.That(_attack.TryFire(), Is.True);
         ClearLiveBullets();
         yield break;

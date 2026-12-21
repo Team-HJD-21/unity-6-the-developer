@@ -136,10 +136,12 @@ public sealed class CombatHudPresentationTests
         Assert.That(selection.TrySelectWeapon(WeaponType.CryoBlaster), Is.True);
         yield return Until(() => view.RoundCount.GetParsedText() == "100%");
         var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        Assert.That(ammo.CurrentCapacity, Is.EqualTo(30));
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(30));
         typeof(PlayerWeaponAmmo).GetMethod("TryConsumeRound", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(ammo, new object[] { WeaponType.CryoBlaster });
-        yield return Until(() => view.RoundCount.GetParsedText() == "94%");
-        Assert.That(view.DisplayedRounds, Is.EqualTo(14));
+        yield return Until(() => view.RoundCount.GetParsedText() == "97%");
+        Assert.That(view.DisplayedRounds, Is.EqualTo(29));
     }
 
     [Test]

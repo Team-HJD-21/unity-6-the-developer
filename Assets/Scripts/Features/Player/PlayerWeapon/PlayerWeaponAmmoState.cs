@@ -13,7 +13,7 @@ public sealed partial class PlayerWeaponAmmoState
     public WeaponType ReloadWeapon => _reloadWeapon;
     public float ReloadProgress => IsReloading ? (float)(1 - _reloadRemaining / _reloadDuration) : 0f;
 
-    public PlayerWeaponAmmoState(int defaultGunCapacity = 15, int cryoCapacity = 15, int sniperCapacity = 5)
+    public PlayerWeaponAmmoState(int defaultGunCapacity = 15, int cryoCapacity = 30, int sniperCapacity = 5)
     {
         if (defaultGunCapacity <= 0 || cryoCapacity <= 0 || sniperCapacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(defaultGunCapacity));

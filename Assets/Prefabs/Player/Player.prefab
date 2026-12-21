@@ -1852,7 +1852,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerWeaponAmmo
   _defaultGunCapacity: 15
-  _cryoCapacity: 15
+  _cryoCapacity: 30
   _sniperCapacity: 5
   _defaultGunReloadSeconds: 0.75
   _cryoReloadSeconds: 0.75
