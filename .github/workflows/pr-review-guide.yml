@@ -148,10 +148,14 @@ jobs:
             if (current.base.sha !== process.env.REVIEW_BASE_SHA) return;
             const from = process.env.REVIEW_FROM;
             const sha = current.head.sha;
+            const { data: headCommit } = await github.rest.git.getCommit({ ...context.repo, commit_sha: sha });
+            const committedAt = new Intl.DateTimeFormat('sv-SE', {
+              timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium'
+            }).format(new Date(headCommit.committer.date));
             const commitUrl = `${current.html_url}/commits/${sha}`;
             const noFindings = result.findings.length === 0 && current.base.sha === process.env.REVIEW_BASE_SHA;
             const reviewResult = noFindings ? '\n\n**리뷰 결과** 검토 범위에서 지적할 결함을 발견하지 못했습니다.' : '';
-            const body = `${marker}\n## PR 리뷰 가이드\n\n**PR 요약**\n\n${summary}\n\n검토 범위 · ${from ? from.slice(0, 7) + " 이후 변경" : "PR 전체"}\n\n기준 커밋 [\`${sha.slice(0, 7)}\`](${commitUrl})${reviewResult}\n\n${guide}`;
+            const body = `${marker}\n## PR 리뷰 가이드\n\n**PR 요약**\n\n${summary}\n\n검토 범위 · ${from ? from.slice(0, 7) + " 이후 변경" : "PR 전체"}\n\n기준 커밋 [\`${sha.slice(0, 7)}\`](${commitUrl}) · 기준 시각 ${committedAt} KST${reviewResult}\n\n${guide}`;
             async function publishFindings() {
               const pull = { ...context.repo, pull_number: eventPr.number };
               const [files, prior] = await Promise.all([
