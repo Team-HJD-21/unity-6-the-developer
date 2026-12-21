@@ -10,7 +10,7 @@ using TeamHJD.Game.Domain;
 using UnityEngine;
 using UnityEngine.Events;
 
-public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatchBinding, IPlayerNetworkMatchBinding
+public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamageReceiver, IPlayerMatchBinding, IPlayerNetworkMatchBinding
 {
     public int curHp;
     public int maxHp = 400;
@@ -19,12 +19,15 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
     public UnityEvent<int,int> onHpChange = new UnityEvent<int, int>();
     /// <summary>실제로 적용된 피해량만 알립니다. 초기 바인딩·회복·체크포인트 복원은 피격 연출을 만들지 않습니다.</summary>
     public event Action<int> Damaged;
+    /// <summary>몬스터가 실제 체력을 깎았을 때 그 공격자를 알립니다.</summary>
+    internal event Action<EnemyHealth> DamagedByEnemy;
     private bool _isDead;
     private const double RecoveryInterval = 0.02;
     private bool _recovering;
     private double _nextRecoveryAt;
     private bool _matchBound;
     private bool _healthAuthority;
+    private bool _receivedAuthorityHealth;
     public int CurrentHealth => Mathf.Max(0, curHp);
     public int MaxHealth => maxHp;
     public bool IsDestroyed => _isDead || curHp <= 0;
@@ -80,7 +83,11 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
     }
 
     /// <summary>서버 전투가 터렛과 동일한 피해 계약으로 호출합니다. Client 원본 변경은 거부합니다.</summary>
-    public bool ApplyDamage(int damage)
+    public bool ApplyDamage(int damage) => ApplyDamageFrom(damage, null);
+
+    bool IEnemyDamageReceiver.ApplyEnemyDamage(int damage, EnemyHealth attacker) => ApplyDamageFrom(damage, attacker);
+
+    private bool ApplyDamageFrom(int damage, EnemyHealth attacker)
     {
         AdvanceHitProtection();
         if (!CanWriteHealth || _isDead || damage <= 0 || !FieldSimulationTime.CanReceiveDamage(this)) return false;
@@ -97,11 +104,35 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
             ScheduleAutomaticRecovery();
             if (curHp > 0) StartHitProtection();
         }
-        if (applied > 0 && Damaged != null)
-            foreach (Action<int> observer in Damaged.GetInvocationList())
-                try { observer(applied); } catch (Exception error) { Debug.LogException(error); }
+        NotifyDamage(applied);
+        if (applied > 0 && attacker != null && DamagedByEnemy != null)
+            foreach (Action<EnemyHealth> observer in DamagedByEnemy.GetInvocationList())
+                try { observer(attacker); } catch (Exception error) { Debug.LogException(error); }
         if (curHp <= 0) Die();
         return true;
+    }
+
+    internal void ApplyAuthorityHealth(int health, int maximumHealth)
+    {
+        if (!_matchBound || _healthAuthority) return;
+        int damage = _receivedAuthorityHealth && maximumHealth == maxHp ? curHp - health : 0;
+        _receivedAuthorityHealth = true;
+        maxHp = maximumHealth;
+        curHp = health;
+        NotifyDamage(damage);
+        if (curHp == 0) Die();
+        else if (_isDead)
+        {
+            _isDead = false;
+            GetComponent<PlayerControlState>()?.SetLifeBlocked(false);
+        }
+    }
+
+    private void NotifyDamage(int damage)
+    {
+        if (damage <= 0 || Damaged == null) return;
+        foreach (Action<int> observer in Damaged.GetInvocationList())
+            try { observer(damage); } catch (Exception error) { Debug.LogException(error); }
     }
 
     public void RecoverHp()
@@ -125,6 +156,7 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IPlayerMatch
         if (match == null || localPlayerId.IsEmpty) throw new ArgumentException("A prepared Player binding is required.");
         _matchBound = true;
         _healthAuthority = false;
+        _receivedAuthorityHealth = false;
     }
 
     public void UnbindMatch() { UnbindRescue(); _healthAuthority = false; _recovering = false; ClearAutomaticRecovery(); ClearHitProtection(); GetComponent<PlayerPortalSkill>()?.ResetArrivalShield(); }

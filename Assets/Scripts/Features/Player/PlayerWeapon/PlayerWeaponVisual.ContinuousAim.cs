@@ -45,6 +45,8 @@ public sealed partial class PlayerWeaponVisual
         (_aimControls == null || !_aimControls.IsInSpaceship) && _weapon.enabled;
 
     public bool UsesContinuousAim => _continuousAim;
+
+    internal Vector2 ContinuousAimOrigin => transform.TransformPoint(AimMount);
     // The authored mount is for the left-facing body. Mirror its offset about
     // the fixed foot anchor together with the body, without moving the actor.
     private Vector2 AimMount
@@ -92,10 +94,10 @@ public sealed partial class PlayerWeaponVisual
             _selection.Spanner.TryGetSwingDirection(out var swing))
             direction = swing;
         else if (_aimSkills != null && _aimSkills.IsPrecisionAiming && _aimInput.TryGetPrecisionTarget(out var target))
-            direction = target - (Vector2)transform.TransformPoint(AimMount);
+            direction = target - ContinuousAimOrigin;
         else if (_aimInput.HasAimTarget)
         {
-            direction = _aimInput.MouseWorldPosition - (Vector2)transform.TransformPoint(AimMount);
+            direction = _aimInput.MouseWorldPosition - ContinuousAimOrigin;
         }
         else direction = _aimInput.AimDirection;
         if (!PlayerAimUtility.IsValidDirection(direction)) direction = _aimInput.AimDirection;

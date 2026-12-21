@@ -147,14 +147,16 @@ public class TargetableComponent : MonoBehaviour, ITargetable
     /// <summary>
     /// 연결된 피해 수신자로 피해를 전달하고 수신자가 없으면 적용하지 않는다.
     /// </summary>
-    public bool TryApplyDamage(int damage)
+    public bool TryApplyDamage(int damage) => TryApplyDamage(damage, null);
+
+    internal bool TryApplyDamage(int damage, EnemyHealth attacker)
     {
         MonoBehaviour[] candidates = GetComponentsInParent<MonoBehaviour>(true);
         for (int i = 0; i < candidates.Length; i++)
         {
             if (candidates[i] is IDamageableTarget damageable)
             {
-                return EnemyDamage.TryApply(damageable, damage);
+                return EnemyDamage.TryApply(damageable, damage, attacker);
             }
         }
 

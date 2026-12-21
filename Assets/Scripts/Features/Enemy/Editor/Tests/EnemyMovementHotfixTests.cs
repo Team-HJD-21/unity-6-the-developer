@@ -3,13 +3,17 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
+using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.Enemies.Targeting;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.TestTools;
 
 /// <summary>
@@ -40,6 +44,55 @@ public sealed class EnemyMovementHotfixTests
         Assert.That(prefab.GetComponent<PlayerTargetableAdapter>(), Is.Not.Null);
         Assert.That(prefab.GetComponent<TargetableComponent>(), Is.Not.Null);
         Assert.That(prefab.GetComponent<TargetableComponent>().TargetType, Is.EqualTo(TargetType.Player));
+    }
+
+    [UnityTest]
+    public IEnumerator Stage1ControlUnitFitsInitialCellAndProjectsForBothAgentSizes()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity", OpenSceneMode.Single);
+        yield return new EnterPlayMode();
+
+        var binding = Object.FindAnyObjectByType<RegionSceneBinding>();
+        float deadline = Time.realtimeSinceStartup + 15f;
+        while (binding?.Source?.Snapshot == null && Time.realtimeSinceStartup < deadline)
+        {
+            yield return null;
+            binding = Object.FindAnyObjectByType<RegionSceneBinding>();
+        }
+        Assert.That(binding?.Source?.Snapshot, Is.Not.Null, "Stage_1 region authority is ready.");
+        var snapshot = binding.Source.Snapshot;
+        var cu = Object.FindAnyObjectByType<ControlUnitHealth>();
+        Assert.That(cu, Is.Not.Null);
+        var center = cu.transform.position;
+        Assert.That(snapshot.Definition.TryGetCellIndex(new BattlefieldPoint(center.x, center.y), out int cell), Is.True);
+        Assert.That(snapshot.CapturedCellCount, Is.EqualTo(1));
+        Assert.That(snapshot.CapturedCells[cell], Is.True);
+        var foot = cu.GetComponentsInChildren<Collider2D>().Where(item => item.enabled && !item.isTrigger).ToArray();
+        Assert.That(foot, Is.Not.Empty);
+        foreach (var collider in foot)
+        {
+            var bounds = collider.bounds;
+            foreach (var point in new[] { bounds.min, bounds.max })
+            {
+                Assert.That(snapshot.Definition.TryGetCellIndex(new BattlefieldPoint(point.x, point.y), out int corner), Is.True);
+                Assert.That(corner, Is.EqualTo(cell));
+            }
+        }
+
+        var project = typeof(EnemyMovement).GetMethod("TryProjectTarget", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(project, Is.Not.Null);
+        foreach (var name in new[] { "Humanoid", "LargeEnemy" })
+        {
+            int id = Enumerable.Range(0, NavMesh.GetSettingsCount()).Select(index => NavMesh.GetSettingsByIndex(index).agentTypeID)
+                .Single(agent => NavMesh.GetSettingsNameFromID(agent) == name);
+            var filter = new NavMeshQueryFilter { agentTypeID = id, areaMask = NavMesh.AllAreas };
+            object[] args = { cu.transform, filter, null };
+            Assert.That((bool)project.Invoke(null, args), Is.True, name);
+            var hit = (NavMeshHit)args[2];
+            float distance = Vector2.Distance(center, hit.position);
+            Assert.That(distance, Is.GreaterThan(name == "Humanoid" ? 4 : 5.3f).And.LessThanOrEqualTo(10), name);
+        }
+        yield return new ExitPlayMode();
     }
 
     [UnityTest]

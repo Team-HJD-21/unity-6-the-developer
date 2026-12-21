@@ -16,6 +16,8 @@ Inspector 필드는 `_automaticRecoveryDelay`(5), `_automaticRecoveryInterval`(3
 
 실제 HP가 줄고 살아남은 피격은 `PlayerInfo.HitProtection`의 3초 무적을 즉시 시작한다. 같은 이벤트 안에서 다시 들어오는 피해도 거절하며, 보호 중 공격은 HP·포털 보호막·자동 회복 대기·`Damaged` 이벤트를 갱신하지 않는다. 보호막만 소모한 공격은 새 무적을 시작하지 않는다. 치명적인 피해는 기존 사망 처리를 수행하고 보호 상태를 남기지 않는다.
 
+`EnemyDamage.TryApply()`에서 공격자를 받은 플레이어는 실제 HP 감소 시 `DamagedByEnemy`에 `EnemyHealth`를 전달한다. Stage 테스트의 아군 AI는 이 이벤트로 반격 대상을 고른다. 발사 개체 ID가 없는 체크포인트에서 복원한 적 투사체는 일반 피격으로 처리한다. [아군 AI 행동 우선순위](ally-player.md#행동-우선순위)
+
 남은 시간은 `HitInvulnerabilityRemaining`, 피해 거절 상태는 `IsHitInvulnerable`로 읽는다. `FixedUpdate`와 `LateUpdate`가 `FieldSimulationTime.Seconds`로 만료를 검사한다. 필드 정지 중에는 시간과 깜빡임이 함께 멈추며, 새 Match/실행 세대·Scene 변경·우주선 진입·사망·비활성화·Match 해제/취소에서는 정리한다.
 
 보호 시작 시 해당 Player의 모든 방향 몸 Collider에 `Enemy`/`EnemyFeetBox`만 `excludeLayers`로 추가한다. 다른 Player와 전역 충돌 행렬, 월드 벽·바다, 적 감지/피격 Trigger는 변경하지 않는다. 비활성 방향도 포함하므로 좌우 변경 후와 새 적 생성 후에도 제외가 유지된다. 만료 시 이 기능이 추가한 비트만 제거해 원래 제외 설정과 다른 비트의 변경을 보존한다.

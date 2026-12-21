@@ -8,8 +8,8 @@ using UnityEngine;
 
 /// <summary>Match와 UI의 조작 잠금 상태를 투영합니다. 레거시 매니저를 참조하지 않습니다.</summary>
 [DisallowMultipleComponent]
-public sealed class PlayerControlState : MonoBehaviour, IPlayerMatchBinding, IPlayerNetworkMatchBinding,
-    IPlayerInteractionActor, ILocalInputConsumer, IHubPlayerBinding
+public sealed partial class PlayerControlState : MonoBehaviour, IPlayerMatchBinding, IPlayerNetworkMatchBinding,
+    IPlayerInteractionActor, ILocalInputConsumer, IHubPlayerBinding, IFieldPlayerNetworkBinding
 {
     [Tooltip("현재 PoC에서는 전투 중에도 스킬 변경을 허용합니다. 정식 준비 단계 적용 시 끕니다.")]
     [SerializeField] private bool _allowSelectionDuringCombat = true;
@@ -38,12 +38,12 @@ public sealed class PlayerControlState : MonoBehaviour, IPlayerMatchBinding, IPl
     private bool IsRunning => _networkMatch != null
         ? _networkMatch.IsGameplayRunning
         : _session != null && !_session.IsDisposed && _session.State.Phase == MatchPhase.Running;
-    public bool CanPrepare => !TacticalInputBlocked && !_hubOnly && !IsBlocked && (!_wasBound || IsPreparing || (_allowSelectionDuringCombat && IsRunning));
+    public bool CanPrepare => !_remoteFieldAuthority && !TacticalInputBlocked && !_hubOnly && !IsBlocked && (!_wasBound || IsPreparing || (_allowSelectionDuringCombat && IsRunning));
     /// <summary>이동은 허브에서도 허용합니다. 필드에 있는 Player만 필드 정지에 따라 멈춥니다.</summary>
     public bool CanMove => !TacticalInputBlocked && !IsBlocked && (!_wasBound || IsRunning || IsPreparing) &&
         (Presence == null || Presence.Location == MatchPlayerLocation.Spaceship || Presence.CanSimulateField);
-    public bool CanAct => !TacticalInputBlocked && CanIssueTurretCommands;
-    /// <summary>전술지도 자체가 세운 정지 중에는 터렛 명령만 열어 둡니다.</summary>
+    public bool CanAct => !_remoteFieldAuthority && !TacticalInputBlocked && CanIssueTurretCommands;
+    /// <summary>전술 카메라의 이동/공격 제한만 제외합니다. 메뉴·사망·전환·필드 시간 잠금은 그대로 검사합니다.</summary>
     public bool CanIssueTurretCommands => !_hubOnly && !IsBlocked && (!_wasBound || IsRunning || (_allowActionsDuringPreparation && IsPreparing)) &&
         (Presence == null || Presence.CanSimulateField || (IsInTacticalView && Presence.Location == MatchPlayerLocation.Field &&
             !Presence.GameplayCancellation.IsCancellationRequested && _canPlanDuringFieldPause?.Invoke() == true));

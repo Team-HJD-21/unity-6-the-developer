@@ -15,12 +15,12 @@ MonoBehaviour:
   m_Sprite: {fileID: -797363489, guid: 6ddfe0d3a7eaa45f292cc1dc567b3e30, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
-    e00: 1
+    e00: 1.3333333
     e01: 0
     e02: 0
     e03: 0
     e10: 0
-    e11: 1
+    e11: 1.3333333
     e12: 0
     e13: 0
     e20: 0

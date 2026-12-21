@@ -58,7 +58,8 @@ public class EnemyCloseRangeAbility : EnemyAbility
     /// <summary>근접 공격과 파생 능력이 같은 피해 수신 계약을 사용한다.</summary>
     protected bool ApplyDamage(TargetableComponent target)
     {
-        return target != null && target.CanBeTargeted && target.TryApplyDamage(attackDamage);
+        return target != null && target.CanBeTargeted &&
+               target.TryApplyDamage(attackDamage, GetComponentInParent<EnemyHealth>());
     }
 
     /// <summary>

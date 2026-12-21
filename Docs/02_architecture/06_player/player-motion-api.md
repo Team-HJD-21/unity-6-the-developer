@@ -6,6 +6,8 @@
 
 검증(2026-11-26): Unity 6000.3.23f1 배치 컴파일 성공. `PlayerGroundMovementTests` 6개, `PlayerGroundRuntimeTests` 4개, `PlayerHitProtectionRuntimeTests` 2개, 총 12/12 통과. 새 회귀는 실제 AddForce·겹친 적 콜라이더의 충돌 해소로 육지 밖 이동을 먼저 재현한 후 프레임 갱신으로 돌아오는지, 물 건너 유효한 직접 배치와 허브 배치를 수용하는지 확인한다. 걷기/대시/허브 이동 검사는 합성 키 입력을 수집한 다음 실제 이동 컴포넌트 갱신과 고립 PhysicsScene2D의 시뮬레이션을 명시적으로 진행한다. 처음에는 에디터 입력 수집 시점 차이로 기존 걷기 검사가 실패했고 테스트를 이 방식으로 정리한 뒤 재통과했다. OS 입력부터 실제 Stage까지의 사람 조작, 네트워크 Host/Client, 빌드는 미검증이다.
 
+지면 탐색은 NavMesh Modifier에서 `Not Walkable`로 지정한 장애물 타일맵을 후보에서 제외한다. 보스방으로 이동할 때도 새 씬의 지면을 다시 찾아, `BossRoom_Obstacle`보다 작은 실제 바닥 `BossRoom_Base`에서 이동을 검사한다.
+
 사용자가 나중에 Unity에서 확인할 항목(해안 물리 밀림):
 
 1. `Startup` → 필드에서 호수/해안 가장자리에 서서 적에게 여러 방향으로 밀리거나 피격되어도 발밑이 바다 밖으로 나가지 않는지 확인한다. 이동 키를 놓은 상태도 확인한다.

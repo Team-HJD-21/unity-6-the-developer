@@ -62,19 +62,13 @@ Stage 조립부는 직접 실행과 NGO Host에 같은 Stage ID, 콘텐츠 버�
 
 터렛 요청은 `ITurretCommandRequester`를 주입받아 제출한다. Gateway가 SDK 실제 발신자를 참가자와 대조하고, Host가 Match/gameplay·거리·생존·상태를 확인한 뒤 FieldTurret API를 실행한다. UI는 pending/거부/확정 결과를 표시한다. 지원 의도는 ON/OFF, CU 자동 활성화, 레벨 승급/강등, 세부 강화/강등이다. Repair/Restore는 아직 이 명령 집합에 없다.
 
-## Player/UI 파트가 연결할 실제 Player
+## 협동 출격에서 Host가 읽는 Player
 
-`InitialStageNetworkBinding.RegisterAuthorityPlayerActor(matchId, playerId, actor)`는 **Host에 실제로 존재하는 actor**를 등록하고 `IDisposable`을 반환한다. 현재 Match 명령 scope가 준비된 후 등록한다. Player/UI의 서버 spawn·교체·despawn 경로에서 lease를 관리한다.
+Stage_1 조립이 끝나면 `InitialStageNetworkBinding.OnStarted`가 `NetworkFieldPlayerScope`를 엽니다. Host는 Descriptor의 원격 참가자마다 같은 씬의 제작된 `PlayerStart`와 실제 Player 프리팹으로 actor를 생성합니다. 각 actor의 PlayerId·슬롯을 설정한 뒤 기존 `RegisterAuthorityPlayerActor(matchId, playerId, actor)`로 등록합니다. 등록 lease는 터렛 명령, `PlayerMatchPresence`, 구조와 체크포인트 연결을 함께 닫습니다. 참가자가 끊기거나 Match·Scene이 종료되면 이 범위를 해제합니다.
 
-```csharp
-// Player/UI의 서버 actor 수명 코드에 주입된 binding을 사용합니다.
-_interactionLease = binding.RegisterAuthorityPlayerActor(matchId, playerId, serverActor);
-// 교체/Despawn/소유 scope 해제 시:
-_interactionLease?.Dispose();
-_interactionLease = null;
-```
+Client의 로컬 Player는 이동 방향과 대시 입력 순번을 보냅니다. Host는 NGO 연결 ID를 현재 Descriptor의 참가자와 대조하고, 같은 준비 세대의 최신 입력을 해당 actor에만 적용합니다. 일정 시간 새 입력이 없으면 움직임을 정지합니다. 육지 제한·충돌·대시·체력은 Host의 기존 Player 컴포넌트가 처리합니다. Client 카메라와 HUD는 기존 로컬 Player에 연결되며, 그 Player가 Host의 확정 위치와 체력을 받아 표시합니다.
 
-재등록 전 이전 lease를 해제하고 등록 실패를 숨기지 않는다. `IPlayerInteractionActor`에서 서버의 실제 위치·생존·조작 가능 상태를 읽는다. Client가 제출한 위치/생존 bool을 권위 자료로 등록하지 않는다. 현재 개발 검증 fixture와 Player/UI의 실제 NetworkBehaviour 연결은 구분한다.
+`IPlayerInteractionActor`가 읽는 위치·생존과 `PlayerMatchPresence`의 현장 여부는 야간 기습, 터렛 검증, Battlefield·정적 점유가 공유합니다. Enemy는 기존 미점유 셀 판정과 예약 취소 규칙을 사용합니다. UTP 협동 장면에 재접속하면 새 Descriptor와 Player actor가 등록됩니다. 발사·스킬·장비·원격 포털과 개인 성장의 동기화는 Player/UI의 별도 연결 범위입니다.
 
 ## 완료·표시·정리
 
@@ -86,7 +80,7 @@ AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업�
 
 ## 현재 구현의 경계
 
-- 실제 Player 이동/전투 복제와 각 Feature의 NetworkBehaviour는 Player/UI·FieldTurret·Enemy/Encounter 책임이다.
+- Stage_1의 Host 원격 Player 이동과 체력은 공용 연결을 사용한다. 발사·스킬의 복제와 각 Feature의 상태 복제는 Player/UI·FieldTurret·Enemy/Encounter의 연결 범위다.
 - Steam 인증·초대·매칭, SOS·중도 참가·Host Migration·제품 전체 협동 플레이는 이번 기반 범위 밖이다.
 - 권위 Initial_Stage는 NGO ServerTime 기반 공용 시계를 쓰고 Weather는 공용 예약을 사용한다. Client 시각 anchor 복제·참가자 위치에 따른 필드 정지도 연결했으며 실제 두 프로세스의 세대 교체를 확인했다. 실제 원격 Player의 포털/출입 요청은 담당 연결이 필요하다. [시간 API](../02_match/match-time-api.md)의 계약을 따른다.
 - SDK 두 인스턴스·개발 actor·이전 Windows fixture 성공과 최신 두 실행 파일의 실제 Player 게임 인수를 구분한다.
@@ -96,7 +90,7 @@ AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업�
 
 ## 공용 시간·참가자 위치 읽기 (2026-11-02)
 
-서버 소유 `NetworkMatchAnchor`의 `NetworkMatchTimeState`로 정지·배속·epoch·revision·현재 준비 세대와 참가자의 우주선 위치를 복제한다. 기존 NGO 연결을 재사용하고 Client에 시계/위치 쓰기 권한을 주지 않는다. `MatchTimeSceneReplication`이 같은 SDK 서버 시각에서 읽기 시계를 계산해 Scene Feature에 연결한다. [현재 시간 API와 검증 수준](../02_match/match-time-api.md#client-읽기와-네트워크-전송)을 따른다. 실제 원격 Player의 Spawn/출입 요청 구현과 구분한다.
+서버 소유 `NetworkMatchAnchor`의 `NetworkMatchTimeState`로 정지·배속·epoch·revision·현재 준비 세대와 참가자의 우주선 위치를 복제한다. 기존 NGO 연결을 재사용하고 Client에 시계/위치 쓰기 권한을 주지 않는다. `MatchTimeSceneReplication`이 같은 SDK 서버 시각에서 읽기 시계를 계산해 Scene Feature에 연결한다. [현재 시간 API와 검증 수준](../02_match/match-time-api.md#client-읽기와-네트워크-전송)을 따른다. 협동 필드 Player의 이동·체력은 위 조립 범위에서 전송한다. 원격 출입 요청은 별도 경로다.
 
 ## 11월5일 공유 Scene 검증
 

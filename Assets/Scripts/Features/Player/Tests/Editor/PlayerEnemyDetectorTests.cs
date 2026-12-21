@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using NUnit.Framework;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
@@ -207,6 +208,31 @@ public sealed class PlayerEnemyDetectorTests
         var detector = Detector(Vector2.zero); var target = Enemy(Vector2.right);
         BindHost(detector, new Clock()); FieldSimulationActor.Attach(target.gameObject, new Clock("other-match"));
         Step(detector); Assert.That(target.IsDetected, Is.False);
+    }
+
+    [Test]
+    public void FieldActorDetectsSameMatchEnemyAndReleasesOnCancellation()
+    {
+        var detector = Detector(Vector2.zero, false);
+        var target = Enemy(Vector2.right);
+        var differentMatch = Enemy(Vector2.left);
+        using var gameplay = new CancellationTokenSource();
+        var clock = new Clock();
+        FieldSimulationActor.Attach(detector.transform.parent.gameObject, clock, gameplay.Token);
+        FieldSimulationActor.Attach(target.gameObject, clock);
+        FieldSimulationActor.Attach(differentMatch.gameObject, new Clock("other-match"));
+
+        Step(detector);
+        Assert.That(target.IsDetected, Is.True);
+        Assert.That(differentMatch.IsDetected, Is.False);
+
+        clock.Pause();
+        detector.RefreshDetection();
+        Assert.That(target.IsDetected, Is.True);
+
+        gameplay.Cancel();
+        detector.RefreshDetection();
+        Assert.That(target.IsDetected, Is.False);
     }
 
     [Test]

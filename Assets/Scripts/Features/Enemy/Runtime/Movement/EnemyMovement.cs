@@ -26,6 +26,7 @@ public partial class EnemyMovement : MonoBehaviour
     private const float KnockbackRetriggerInterval = 0.32f;
     private const float KnockbackClearance = 0.002f;
     private const float SlimeKnockbackReferenceScale = 5f;
+    private const float ControlUnitProjectionDistance = 10f;
     private NavMeshAgent _agent;
     private bool _isAgentInitialized;
     private int _configuredAgentTypeId;
@@ -293,6 +294,20 @@ public partial class EnemyMovement : MonoBehaviour
             NavMesh.GetSettingsByID(0).agentRadius);
     }
 
+    /// <summary>실제 추적과 Editor 스폰 검사에서 같은 보행 지점을 찾는다.</summary>
+    internal static bool TryProjectTarget(Transform target, NavMeshQueryFilter filter, out NavMeshHit destination)
+    {
+        Vector3 goal = target.position;
+        goal.z = 0f;
+        float distance = GetTargetProjectionDistance(filter.agentTypeID);
+        if (NavMesh.SamplePosition(goal, out destination, distance, filter))
+            return true;
+
+        // CU는 장애물 폭이 커서 중심에서 첫 보행면을 못 찾을 때만 탐색 범위를 넓힌다.
+        return distance < ControlUnitProjectionDistance && target.TryGetComponent<ControlUnitHealth>(out _) &&
+               NavMesh.SamplePosition(goal, out destination, ControlUnitProjectionDistance, filter);
+    }
+
     /// <summary>타깃 변경 시 이전 경로를 비우고 Agent에 새 경로를 요청한다.</summary>
     public void SetDestination(Transform target)
     {
@@ -310,15 +325,12 @@ public partial class EnemyMovement : MonoBehaviour
         if (target == null || !AgentReady)
             return false;
 
-        Vector3 goal = target.position;
-        goal.z = 0f;
         var filter = new NavMeshQueryFilter
         {
             agentTypeID = _agent.agentTypeID,
             areaMask = _agent.areaMask
         };
-        return NavMesh.SamplePosition(goal, out NavMeshHit destination,
-                   GetTargetProjectionDistance(filter.agentTypeID), filter) &&
+        return TryProjectTarget(target, filter, out NavMeshHit destination) &&
                _agent.SetDestination(destination.position);
     }
 

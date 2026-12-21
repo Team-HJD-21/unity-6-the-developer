@@ -26,6 +26,23 @@ public class PlayerMovement : MonoBehaviour
     private float _nextGroundSearch;
     private bool _hasSafeGroundPosition;
     private Vector2 _safeGroundPosition;
+    private bool _followsAuthority;
+
+    internal Vector2 RequestedMovement => _precision != null && _precision.IsAiming
+        ? Vector2.zero : inputHandler.MoveInput;
+
+    internal void FollowAuthorityPosition()
+    {
+        _followsAuthority = true;
+        StopImmediately();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+    }
+
+    internal void ApplyAuthorityPosition(Vector2 position)
+    {
+        rb.position = position;
+        transform.position = new Vector3(position.x, position.y, transform.position.z);
+    }
 
     public float BaseMoveSpeed => float.IsNaN(moveSpeed) || float.IsInfinity(moveSpeed) ? 0 : Mathf.Max(0, moveSpeed);
     public float MoveSpeed => BaseMoveSpeed * (_baseStats != null ? _baseStats.MovementMultiplier : 1);
@@ -75,6 +92,14 @@ public class PlayerMovement : MonoBehaviour
     // 일반 이동과 대시가 서로 속도를 덮어쓰지 않도록 한 곳에서만 적용합니다.
     private void FixedUpdate()
     {
+        if (_followsAuthority)
+        {
+            // Client의 대시 표시는 기존 타이머를 사용합니다. 실제 이동은 Host가 계산합니다.
+            if (_dash != null && CanAcceptInput)
+                _dash.TryGetVelocity(FieldSimulationTime.FixedDeltaTime(this), out _);
+            return;
+        }
+
         ConstrainPhysicalPosition();
         if (!CanAcceptInput)
         {
@@ -103,7 +128,10 @@ public class PlayerMovement : MonoBehaviour
 
     // 충돌 해소/외력은 FixedUpdate에서 정한 속도와 별개로 몸을 밀 수 있습니다.
     // 다음 물리 스텝 전과 렌더링 전에 검사하며, 입력 잠금 중에도 해안 제한을 유지합니다.
-    private void LateUpdate() => ConstrainPhysicalPosition();
+    private void LateUpdate()
+    {
+        if (!_followsAuthority) ConstrainPhysicalPosition();
+    }
 
     private Bounds GroundBounds => _colliders != null && _colliders.isActiveAndEnabled
         ? _colliders.GroundBounds : new Bounds(transform.position, Vector3.zero);
