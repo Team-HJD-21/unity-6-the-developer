@@ -132,8 +132,8 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
                 (_cryoBurst == null && cryoCooldown != 0)) throw new InvalidDataException("Invalid cryo burst state.");
             int maximumRepairRank = section.Version switch
             {
-                >= PlayerSkillResearch.PassiveNodeSaveVersion => PlayerSkillResearch.MaximumPassiveNodeLevel *
-                    PlayerSkillResearch.PassiveTierCount(PlayerPassiveSkill.EmergencyRepair),
+                // v14·v15에서 최대 15레벨로 생성된 보호막도 읽은 뒤 현재 상한에 맞춥니다.
+                >= PlayerSkillResearch.PassiveNodeSaveVersion => 15,
                 13 => 5,
                 _ => 3
             };
@@ -145,6 +145,8 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
                 (repairShield.Amount > 0) != (repairShield.Remaining > 0) ||
                 (research == null && repairShield.Cooldown > 0))
                 throw new InvalidDataException("Invalid emergency repair shield state.");
+            repairShield.Amount = Math.Min(repairShield.Amount, PlayerSkillResearch.RepairShieldAmount(
+                PlayerSkillResearch.MaximumPassiveRank(PlayerPassiveSkill.EmergencyRepair)));
             if ((Research != null) != (research != null)) throw new InvalidDataException("Skill research configuration differs.");
             if (research != null)
             {

@@ -1285,17 +1285,59 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(health.ShieldHealth, Is.EqualTo(14));
 
         PlayerSkillResearchTestHub.GrantTokens(_research, 5);
-        for (int rank = 2; rank <= 6; rank++)
+        for (int rank = 2; rank <= 5; rank++)
             Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.EmergencyRepair), Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.EmergencyRepair), Is.False);
         _clock.Now += 21;
         grantShield.Invoke(_research, null);
-        Assert.That(health.ShieldHealth, Is.EqualTo(45));
+        Assert.That(health.ShieldHealth, Is.EqualTo(40));
         var upgraded = writer.Capture(context, codec);
         _clock.Now += 21;
         Assert.That(health.ShieldHealth, Is.Zero);
         using var upgradedStep = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, upgraded), CheckpointRestorePolicy.Default), upgraded, codec);
         upgradedStep.Apply();
-        Assert.That(health.ShieldHealth, Is.EqualTo(45));
+        Assert.That(health.ShieldHealth, Is.EqualTo(40));
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator OldCombatPassivesRefundOnlyExcessRanksAndKeepTheShield()
+    {
+        var (writer, context, codec) = LoadoutCheckpoint();
+        PlayerSkillResearchTestHub.GrantTokens(_research, 19);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.SpannerRepair), Is.True);
+        for (int i = 0; i < 5; i++) Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.EmergencyRepair), Is.True);
+        for (int i = 0; i < 3; i++) Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.ChainDetonation), Is.True);
+        for (int i = 0; i < 10; i++) Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.Movement), Is.True);
+        typeof(PlayerSkillResearch).GetMethod("GrantRepairShield", Private).Invoke(_research, null);
+        var current = writer.Capture(context, codec);
+        var payload = current.CopyPayload();
+        // 옛 저장의 긴급 정비 5+5+5와 연쇄 폭파 1+1+1을 구성합니다. 투자 합계는 그대로 둡니다.
+        int shield = payload.Length - 3 * (sizeof(int) + 5 * sizeof(float)) - 3 * sizeof(int);
+        int first = shield - (3 + 13 + 7 * 2) * sizeof(int);
+        void WriteRank(PlayerPassiveSkill id, int offset, int level) =>
+            BitConverter.GetBytes(level).CopyTo(payload, first + (offset + (int)id) * sizeof(int));
+        foreach (int offset in new[] { 0, 13, 20 })
+        {
+            WriteRank(PlayerPassiveSkill.Movement, offset, 0);
+            WriteRank(PlayerPassiveSkill.EmergencyRepair, offset, 5);
+            WriteRank(PlayerPassiveSkill.ChainDetonation, offset, 1);
+        }
+        BitConverter.GetBytes(90).CopyTo(payload, shield);
+        var old = new CheckpointSection(current.Key, 15, current.Kind, payload);
+        void Restore(CheckpointSection section)
+        {
+            using var step = writer.PrepareRestore(new CheckpointRestoreContext(context, LoadoutData(context, section),
+                CheckpointRestorePolicy.Default), section, codec);
+            step.Apply();
+            Assert.That(_research.PassiveRank(PlayerPassiveSkill.EmergencyRepair), Is.EqualTo(5));
+            Assert.That(_research.PassiveRank(PlayerPassiveSkill.ChainDetonation), Is.EqualTo(3));
+            Assert.That(_player.GetComponent<PlayerInfo>().ShieldHealth, Is.EqualTo(40));
+            Assert.That(_research.Tokens, Is.EqualTo(10));
+        }
+        Restore(new CheckpointSection(old.Key, 14, old.Kind, Version14Payload(old)));
+        Restore(old);
+        Restore(writer.Capture(context, codec));
         yield break;
     }
 

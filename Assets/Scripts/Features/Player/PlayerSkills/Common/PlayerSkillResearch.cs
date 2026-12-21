@@ -25,15 +25,16 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     private const int SkillCount = (int)PlayerSkillId.OrbitalStrike + 1;
     private readonly int[] _upgrades = new int[SkillCount];
     private const int OriginalPassiveCount = (int)PlayerPassiveSkill.SpannerRepair + 1;
-    private const int CombatPassiveCount = (int)PlayerPassiveSkill.EmergencyRepair + 1;
+    private const int BasicStatCount = (int)PlayerPassiveSkill.CriticalChance + 1;
+    private const int StoredRepeatedCount = (int)PlayerPassiveSkill.EmergencyRepair + 1;
     private const int LegacyPassiveCount = (int)PlayerPassiveSkill.CryoTrait + 1;
     private const int PassiveCount = (int)PlayerPassiveSkill.BlastRadius + 1;
     internal const int SupportSaveVersion = 15;
     private const int RepeatedPassiveTierCount = 3;
     internal const int MaximumPassiveNodeLevel = 5;
     internal const int PassiveNodeSaveVersion = 14;
-    private const int PassiveNodeCount = PassiveCount + (RepeatedPassiveTierCount - 1) * CombatPassiveCount;
-    // 1단계 노드를 먼저 보관하고, 이어서 반복 패시브의 2·3단계 노드를 보관합니다.
+    // v14·v15 저장 배열의 폭은 유지합니다. 전투 특성의 예전 2·3단계 칸은 복원 후 비워 둡니다.
+    private const int PassiveNodeCount = PassiveCount + (RepeatedPassiveTierCount - 1) * StoredRepeatedCount;
     private readonly int[] _passiveLevels = new int[PassiveNodeCount];
     [SerializeField, Min(0)] private float _spannerRepairPerRank = .10f;
     public const int MaximumLevel = 3;
@@ -53,11 +54,12 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     }
     public event Action Changed;
     public int Tokens => Math.Max(0, _tokens - (_baseStats?.LegacyTokenCost ?? 0));
-    internal static int PassiveTierCount(PlayerPassiveSkill passive) => (uint)passive < CombatPassiveCount
+    internal static int PassiveTierCount(PlayerPassiveSkill passive) => (uint)passive < BasicStatCount
         ? RepeatedPassiveTierCount : (uint)passive < PassiveCount ? 1 : 0;
+    internal static int MaximumPassiveRank(PlayerPassiveSkill passive) => PassiveTierCount(passive) * MaximumPassiveNodeLevel;
 
     private static int PassiveNodeIndex(PlayerPassiveSkill passive, int tier) => (int)passive +
-        (tier == 1 ? 0 : PassiveCount + (tier - 2) * CombatPassiveCount);
+        (tier == 1 ? 0 : PassiveCount + (tier - 2) * StoredRepeatedCount);
 
     internal int PassiveNodeLevel(PlayerPassiveSkill passive, int tier) => tier > 0 && tier <= PassiveTierCount(passive)
         ? _passiveLevels[PassiveNodeIndex(passive, tier)] : 0;
@@ -313,7 +315,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
                 if (passiveLevels[i] > 0 && !MeetsPassivePrerequisite(passive, unlocked, passiveLevels, 1))
                     throw new InvalidDataException("Missing passive skill prerequisite.");
                 int previous = 1;
-                for (int tier = 1; tier <= PassiveTierCount(passive); tier++)
+                int storedTiers = i < StoredRepeatedCount ? RepeatedPassiveTierCount : 1;
+                for (int tier = 1; tier <= storedTiers; tier++)
                 {
                     int level = passiveLevels[PassiveNodeIndex(passive, tier)];
                     if (level < 0 || level > MaximumPassiveNodeLevel || level > 0 && previous == 0)
@@ -336,6 +339,19 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             History = history?.Clone() ?? PlayerLevelTokenRewards.Ledger.Legacy(rewarded, rewarded);
             Upgrades=(int[])upgrades.Clone();
             PassiveLevels = (int[])passiveLevels.Clone();
+            // 기존 투자 합계를 검증한 뒤 전투 특성만 합칩니다. 5레벨을 넘긴 만큼 한 번만 돌려줍니다.
+            for (int i = BasicStatCount; i < StoredRepeatedCount; i++)
+            {
+                int rank = PassiveLevels[i];
+                for (int tier = 2; tier <= RepeatedPassiveTierCount; tier++)
+                {
+                    int index = PassiveNodeIndex((PlayerPassiveSkill)i, tier);
+                    rank += PassiveLevels[index];
+                    PassiveLevels[index] = 0;
+                }
+                PassiveLevels[i] = Math.Min(rank, MaximumPassiveNodeLevel);
+                Tokens += rank - PassiveLevels[i];
+            }
         }
         // 기존 스킬 토큰은 보존하고, 예전 스탯 보상은 수령 이력을 기준으로 다시 정산합니다.
         internal Snapshot UpgradeRewardHistory() => new(Tokens, RewardedLevel, Unlocked, Candidates, Upgrades,
@@ -364,9 +380,9 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             int storedPassiveCount = version switch
             {
                 >= SupportSaveVersion => PassiveNodeCount,
-                PassiveNodeSaveVersion => LegacyPassiveCount + (RepeatedPassiveTierCount - 1) * CombatPassiveCount,
+                PassiveNodeSaveVersion => LegacyPassiveCount + (RepeatedPassiveTierCount - 1) * StoredRepeatedCount,
                 >= 12 => LegacyPassiveCount,
-                11 => CombatPassiveCount,
+                11 => StoredRepeatedCount,
                 10 => OriginalPassiveCount,
                 _ => 0
             };
@@ -386,7 +402,9 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         private static void ReadLegacyPassiveRank(int[] levels, PlayerPassiveSkill passive, int rank, int version)
         {
             int tiers = PassiveTierCount(passive);
-            if (rank < 0 || rank > (version >= 13 ? 5 : tiers))
+            int oldLimit = version >= 13 ? MaximumPassiveNodeLevel :
+                (int)passive < StoredRepeatedCount ? RepeatedPassiveTierCount : 1;
+            if (rank < 0 || rank > oldLimit)
                 throw new InvalidDataException("Invalid legacy passive skill rank.");
             // 이전에 구매한 노드는 각각 1레벨로 열고 남은 랭크는 마지막 노드에 합칩니다.
             for (int tier = 1; tier <= tiers && rank > 0; tier++)
