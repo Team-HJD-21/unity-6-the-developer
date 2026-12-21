@@ -1505,23 +1505,25 @@ public sealed class StageTurretCommandHudTests
         var bounds = fog.material.GetVector("_VisionBounds");
         var observer = fog.material.GetVector("_SightCircle");
         Assert.That(Vector2.Distance(tactical.PlayerPosition, player), Is.LessThan(2));
-        int row = Mathf.Clamp(Mathf.FloorToInt((center.y - bounds.y) / bounds.w * mask.height), 0, mask.height - 1);
-        int[] occupied = Enumerable.Range(0, mask.width).Where(x => mask.GetPixel(x, row).a > .5f).ToArray();
-        Assert.That(occupied.Length, Is.GreaterThan(2));
-        int edge = direction > 0 ? occupied.First() : occupied.Last();
-        int step = direction > 0 ? 1 : -1;
-        Assert.That(edge - step, Is.InRange(0, mask.width - 1));
-        Assert.That(mask.GetPixel(edge, row).b, Is.InRange(.5f, .95f));
-        Assert.That(mask.GetPixel(edge - step, row).a, Is.Zero);
-        Assert.That(mask.GetPixel(edge - step, row).g, Is.Zero);
-        float edgeX = bounds.x + (edge + .5f) * bounds.z / mask.width;
-        float sampleY = bounds.y + (row + .5f) * bounds.w / mask.height;
-        Assert.That(tactical.FieldVisibilityAt(new Vector2(edgeX, sampleY)), Is.EqualTo(FieldVisibilityState.Current));
-        Assert.That(Vector2.Distance(new Vector2(edgeX, sampleY), new Vector2(observer.x, observer.y)), Is.GreaterThan(radius));
+        Assert.That(tactical.TryControlPosition(out var controlUnit), Is.True);
+        float facilityRadius = radius * 1.2f;
+        Vector2 edge = controlUnit + Vector2.up * facilityRadius;
+        Vector2 inside = edge - Vector2.up;
+        Vector2 outside = edge + Vector2.up;
+        Assert.That(new Rect(bounds.x, bounds.y, bounds.z, bounds.w).Contains(outside), Is.True);
+        Assert.That(Vector2.Distance(inside, new Vector2(observer.x, observer.y)), Is.GreaterThan(radius));
+        Assert.That(tactical.FieldVisibilityAt(inside), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(tactical.FieldVisibilityAt(outside), Is.Not.EqualTo(FieldVisibilityState.Current));
+        int x = Mathf.FloorToInt((inside.x - bounds.x) / bounds.z * mask.width);
+        int y = Mathf.FloorToInt((inside.y - bounds.y) / bounds.w * mask.height);
+        Assert.That(mask.GetPixel(x, y).a, Is.Zero, "CU 주변 시야가 초기 한 셀의 점유를 확대하지 않습니다.");
+        Assert.That(mask.GetPixel(x, y).g, Is.EqualTo(1));
 
-        // 실제 Stage_1의 CU 마스크와 이동한 플레이어 원으로 동일 셰이더를 GPU에서 렌더링합니다.
-        var renderBounds = Rect.MinMaxRect(Mathf.Min(edgeX, observer.x - radius) - 5, center.y - radius - 5,
-            Mathf.Max(edgeX, observer.x + radius) + 5, center.y + radius + 5);
+        // 실제 Stage_1의 정상 CU 원과 이동한 플레이어 원으로 동일 셰이더를 GPU에서 렌더링합니다.
+        var renderBounds = Rect.MinMaxRect(Mathf.Min(controlUnit.x - facilityRadius, observer.x - radius) - 5,
+            Mathf.Min(controlUnit.y - facilityRadius, observer.y - radius) - 5,
+            Mathf.Max(controlUnit.x + facilityRadius, observer.x + radius) + 5,
+            Mathf.Max(controlUnit.y + facilityRadius, observer.y + radius) + 5);
         var material = new Material(fog.material);
         Texture2D rendered = null;
         try
@@ -1534,7 +1536,9 @@ public sealed class StageTurretCommandHudTests
                 int y = Mathf.Clamp(Mathf.FloorToInt((world.y - renderBounds.y) / renderBounds.height * rendered.height), 0, rendered.height - 1);
                 return rendered.GetPixel(x, y).a;
             }
-            Assert.That(SampleAlpha(new Vector2(edgeX, sampleY)), Is.InRange(.02f, .98f));
+            Assert.That(SampleAlpha(inside), Is.InRange(.02f, .98f));
+            Assert.That(SampleAlpha(outside), Is.GreaterThan(.95f));
+            Assert.That(SampleAlpha((controlUnit + new Vector2(observer.x, observer.y)) * .5f), Is.LessThan(.02f));
             Assert.That(SampleAlpha(new Vector2(observer.x, observer.y)), Is.LessThan(.02f));
 
             string captureDirectory = System.Environment.GetEnvironmentVariable("TEAMHJD_FIELD_FOG_QA_DIR");

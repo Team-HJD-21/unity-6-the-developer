@@ -27,6 +27,7 @@ public sealed partial class TacticalCommandController
     private bool _hasTileBounds;
     private Rect _tileBounds;
     private float _fieldSightRadius;
+    private Vector2? ControlUnitSightPosition => _cuVitality.Health > 0 && TryControlPosition(out var point) ? point : (Vector2?)null;
 
     public FieldVisibilityState FieldVisibilityAt(Vector2 position) =>
         _fieldVisibility?.At(position) ?? FieldVisibilityState.Unseen;
@@ -94,7 +95,7 @@ public sealed partial class TacticalCommandController
 #if UNITY_EDITOR
         if (IsEditorTerritoryPreviewing) return;
 #endif
-        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows);
+        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows, ControlUnitSightPosition);
     }
 
     private void PruneUnobservedSelection()
@@ -138,7 +139,7 @@ public sealed partial class TacticalCommandController
                 _editorTerritorySight = new FieldVisibility(_fieldVisibility.Bounds, new FieldVisibility.Exploration());
             }
             sight = _editorTerritorySight;
-            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions);
+            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions, controlUnitPosition: ControlUnitSightPosition);
         }
         else
 #endif
