@@ -1326,6 +1326,72 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator DefaultGunEnhancedRoundsSurviveReloadAndMatchTheActualShot()
+    {
+        PlayerSkillResearchTestHub.GrantTokens(_research, 6);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        var attack = _player.GetComponent<PlayerAttack>();
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        var selection = _player.GetComponent<PlayerWeaponSelection>();
+        Assert.That(selection.TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        _skillsHud = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/PlayerSkillHUD.prefab"));
+        SceneManager.MoveGameObjectToScene(_skillsHud, _scene);
+        _skillsHud.GetComponent<PlayerSkillHudSceneBinding>().enabled = false;
+        Assert.That(_controller.BindHud(_skillsHud.GetComponent<PlayerSkillHud>()), Is.True);
+        var view = _skillsHud.GetComponentInChildren<CombatPlayerIndicators>(true);
+        yield return null;
+        Assert.That(view.AmmoContent.Find("Enhanced rounds"), Is.Null);
+        for (int i = 0; i < 2; i++) Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        yield return null;
+        var strip = view.AmmoContent.Find("Enhanced rounds").GetComponent<CombatHudSymbol>();
+        void CheckStrip(int period, int fired)
+        {
+            Assert.That(strip.isActiveAndEnabled, Is.True);
+            Assert.That(strip.Symbol, Is.EqualTo(CombatHudSymbol.Shape.EnhancedRounds));
+            Assert.That(typeof(CombatHudSymbol).GetField("_period", Private).GetValue(strip), Is.EqualTo(period));
+            Assert.That(typeof(CombatHudSymbol).GetField("_fired", Private).GetValue(strip), Is.EqualTo(fired));
+        }
+        CheckStrip(5, 0);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.That(attack.TryFire(), Is.True);
+            Assert.That(attack.TryFire(), Is.False);
+            _clock.Now += .21;
+        }
+        yield return null;
+        CheckStrip(5, 4);
+        var input = _player.GetComponent<PlayerInputHandler>();
+        input.enabled = true;
+        Assert.That(ammo.TryReload(), Is.True);
+        yield return null;
+        Assert.That(view.ReloadVisible, Is.True);
+        CheckStrip(5, 4);
+        Assert.That(attack.TryFire(), Is.False);
+        _clock.Now += 1;
+        yield return null;
+        input.enabled = false;
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(30));
+        CheckStrip(5, 4);
+        Assert.That(selection.TrySelectWeapon(WeaponType.CryoBlaster), Is.True);
+        yield return null;
+        Assert.That(strip.enabled, Is.False);
+        Assert.That(selection.TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        Aim(new Vector2(8, 3));
+        yield return null;
+        CheckStrip(5, 4);
+        Assert.That(attack.TryFire(), Is.True);
+        var tracers = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+            .Where(b => b.gameObject.scene == _scene).SelectMany(b => b.GetComponentsInChildren<TrailRenderer>());
+        Assert.That(tracers.Count(t => t.emitting), Is.EqualTo(1));
+        yield return null;
+        CheckStrip(5, 0);
+        for (int i = 0; i < 3; i++) Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        yield return null;
+        CheckStrip(3, 0);
+    }
+
+    [UnityTest]
     public IEnumerator DefaultGunCheckpointRestoresVolleyProgressAndLiveExplosiveRounds()
     {
         var (loadout, context, codec) = LoadoutCheckpoint();
