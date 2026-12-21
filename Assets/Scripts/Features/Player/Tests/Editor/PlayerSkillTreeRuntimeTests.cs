@@ -863,7 +863,7 @@ public sealed class PlayerSkillTreeRuntimeTests
     private static bool FirePrecision(PlayerPrecisionShotSkill skill, Vector2 point)
         => (bool)typeof(PlayerPrecisionShotSkill).GetMethod("TryShoot", Private).Invoke(skill, new object[] { point });
 
-    private EnemyHealth PrecisionTarget(Vector2 offset)
+    private EnemyHealth PrecisionTarget(Vector2 offset, Clock clock = null)
     {
         var actor = new GameObject("Precision target");
         SceneManager.MoveGameObjectToScene(actor, _scene);
@@ -875,7 +875,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         var enemy = actor.AddComponent<EnemyHealth>();
         typeof(EnemyHealth).GetField("maxHealth", Private).SetValue(enemy, 500);
         enemy.Initialize();
-        FieldSimulationActor.Attach(actor, _clock);
+        FieldSimulationActor.Attach(actor, clock ?? _clock);
         Physics2D.SyncTransforms();
         return enemy;
     }
@@ -1300,6 +1300,48 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator BombCountsOnlyDistinctHurtboxesInTheCurrentMatch()
+    {
+        Reward();
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.ChainDetonation), Is.True);
+        var skill = _player.GetComponent<PlayerBomb>();
+        var charges = (PlayerSkillCharges)typeof(PlayerBomb).GetProperty("Charges", Private).GetValue(skill);
+        Assert.That(charges.TryConsume(), Is.True);
+        float remaining = charges.Remaining;
+
+        var first = PrecisionTarget(Vector2.right * 2);
+        first.gameObject.AddComponent<CircleCollider2D>().isTrigger = true;
+        var second = PrecisionTarget(Vector2.left * 2);
+        var outside = PrecisionTarget(Vector2.right * 12);
+        var sensor = new GameObject("Enemy sensor");
+        sensor.transform.SetParent(outside.transform, false);
+        sensor.layer = LayerMask.NameToLayer("EnemySensor");
+        sensor.AddComponent<CircleCollider2D>().radius = 6;
+        var previousMatch = PrecisionTarget(Vector2.up * 2, new Clock());
+        var explosion = SpawnPracticeBomb();
+        Physics2D.SyncTransforms();
+        Assert.That(explosion.Explode(), Is.True);
+
+        int damage = Mathf.RoundToInt(explosion.Damage);
+        Assert.That(first.CurrentHealth, Is.EqualTo(first.MaxHealth - damage));
+        Assert.That(second.CurrentHealth, Is.EqualTo(second.MaxHealth - damage));
+        Assert.That(outside.CurrentHealth, Is.EqualTo(outside.MaxHealth));
+        Assert.That(previousMatch.CurrentHealth, Is.EqualTo(previousMatch.MaxHealth));
+        Assert.That(charges.Remaining, Is.EqualTo(remaining));
+        yield break;
+    }
+
+    private PlayerBombExplosion SpawnPracticeBomb()
+    {
+        var bomb = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/bomb.prefab"),
+            _player.transform.position, Quaternion.identity);
+        FieldSimulationTime.BindSpawned(bomb, _player.transform);
+        var explosion = bomb.GetComponent<PlayerBombExplosion>();
+        explosion.BindOwner(_player.transform);
+        return explosion;
+    }
+
+    [UnityTest]
     public IEnumerator CombatPassivesAccelerateOnlyTheNextChargeAndShatterOncePerSlow()
     {
         PlayerSkillResearchTestHub.GrantTokens(_research, 5);
@@ -1330,12 +1372,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(charges.TryConsume() && charges.TryConsume(), Is.True);
         float cycle = charges.Remaining;
         charges.Tick(cycle - 1);
-        var bomb = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/bomb.prefab"),
-            _player.transform.position, Quaternion.identity);
-        SceneManager.MoveGameObjectToScene(bomb, _scene);
-        var explosion = bomb.GetComponent<PlayerBombExplosion>();
-        explosion.BindOwner(_player.transform);
-        explosion.Explode();
+        Assert.That(SpawnPracticeBomb().Explode(), Is.True);
         Assert.That(charges.Current, Is.EqualTo(skill.MaxBombCount - 1));
         Assert.That(charges.Remaining, Is.EqualTo(cycle).Within(.001f));
         yield break;

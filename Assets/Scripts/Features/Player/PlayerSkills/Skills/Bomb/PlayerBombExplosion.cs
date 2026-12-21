@@ -94,7 +94,7 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
         try
         {
             var defeated = EnemyDefeated;
-            int damaged = _areaDamage.Apply(transform.position, _radius, Damage,
+            int damaged = _areaDamage.Apply(this, transform.position, _radius, Damage,
                 defeated == null ? null : enemy => defeated(this, enemy));
             if (damaged >= PlayerSkillResearch.ChainDetonationTargets && _research != null)
             {
