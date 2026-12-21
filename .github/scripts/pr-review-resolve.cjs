@@ -29,7 +29,7 @@ async function openThreads(github, context) {
 async function readSource(github, repo, ref, path) {
   const { data } = await github.rest.repos.getContent({ ...repo, ref, path });
   if (data.type !== 'file' || data.path !== path || data.encoding !== 'base64'
-      || !Number.isSafeInteger(data.size) || data.size > 24_000) return;
+      || !Number.isSafeInteger(data.size) || data.size > 64_000) return;
   const bytes = Buffer.from(data.content, 'base64');
   if (bytes.length !== data.size || bytes.includes(0)) return;
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -120,7 +120,7 @@ async function collectCandidates(github, context) {
       after,
     };
     const length = JSON.stringify(candidate).length;
-    if (inputSize + length > 120_000) continue;
+    if (inputSize + length > 240_000) continue;
     inputSize += length;
     candidates.push(candidate);
   }
