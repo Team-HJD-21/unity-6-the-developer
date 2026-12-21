@@ -204,3 +204,70 @@ jobs:
               body: '이번 변경에서 확인이 필요한 결함을 해당 줄에 남겼습니다.',
               comments: commentsToPost,
             });
+
+  recheck:
+    if: github.event.action == 'synchronize' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      decisions: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - name: Check out trusted base
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: /.github/
+          sparse-checkout-cone-mode: false
+
+      - name: Collect bot findings and the before and after code
+        id: prepare
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const fs = require('node:fs');
+            const { collectCandidates } = require('./.github/scripts/pr-review-resolve.cjs');
+            const candidates = await collectCandidates(github, context);
+            if (!candidates.length) return;
+            fs.writeFileSync('pr-review-resolve-input.json', JSON.stringify(candidates.map(({ threadId, commentNodeId, ...evidence }) => evidence)), { mode: 0o600 });
+            core.setOutput('has_candidates', 'true');
+
+      - name: Verify the fixes against the latest code
+        id: codex
+        if: steps.prepare.outputs.has_candidates == 'true'
+        uses: openai/codex-action@bdf19a4a223ec2549a3e2274a0cf61556bc07675 # v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ':read-only'
+          prompt-file: .github/prompts/pr-review-resolve.md
+          output-schema-file: .github/prompts/pr-review-resolve.schema.json
+
+  resolve:
+    needs: recheck
+    if: needs.recheck.outputs.decisions != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # GitHub also checks Contents write when resolving a review thread.
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out trusted base
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: /.github/
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve verified bot threads
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          DECISIONS: ${{ needs.recheck.outputs.decisions }}
+        with:
+          script: |
+            const { resolveVerifiedFindings } = require('./.github/scripts/pr-review-resolve.cjs');
+            await resolveVerifiedFindings(github, context, core, JSON.parse(process.env.DECISIONS));

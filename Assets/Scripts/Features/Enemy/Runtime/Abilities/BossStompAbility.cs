@@ -151,13 +151,14 @@ public sealed class BossStompAbility : EnemyAbility
         // Inspector에서 실행 중 조정한 레이어도 다음 타격부터 사용한다.
         _filter.layerMask = damageLayers;
         Physics2D.OverlapCircle(_warningCenter, radius, _filter, _hits);
+        EnemyHealth attacker = GetComponentInParent<EnemyHealth>();
         foreach (var hit in _hits)
         {
             if (!CanAdvanceAbility || !_isExecuting) break;
             if (hit == null) continue;
             var target = hit.GetComponentInParent<TargetableComponent>();
             if (target == null || !target.CanBeTargeted || !_damaged.Add(target)) continue;
-            target.TryApplyDamage(damage);
+            target.TryApplyDamage(damage, attacker);
         }
     }
 }

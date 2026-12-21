@@ -18,6 +18,7 @@ public partial class EnemyDamageProjectile : EnemyProjectile
 
     // 실행 중 참조와 상태
     private int _projectileDamage;
+    private EnemyHealth _attacker;
     private bool _hasHit;
     private Vector2 _direction;
     private readonly NetworkVariable<Vector2> _directionState = new();
@@ -102,7 +103,7 @@ public partial class EnemyDamageProjectile : EnemyProjectile
             return;
 
         IDamageableTarget damageable = targetTransform.GetComponentInParent<IDamageableTarget>();
-        EnemyDamage.TryApply(damageable, _projectileDamage);
+        EnemyDamage.TryApply(damageable, _projectileDamage, _attacker);
     }
 
     // 내부 처리

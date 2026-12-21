@@ -1,4 +1,6 @@
+using NavMeshPlus.Components;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
@@ -11,6 +13,7 @@ public static class PlayerTurretPlacementRules
     {
         Tilemap ground = null;
         long largestArea = 0;
+        int blockedArea = NavMesh.GetAreaFromName("Not Walkable");
         foreach (Tilemap map in Object.FindObjectsByType<Tilemap>(FindObjectsSortMode.None))
         {
             if (map.gameObject.scene != scene || !map.TryGetComponent(out TilemapCollider2D collider) ||
@@ -18,6 +21,9 @@ public static class PlayerTurretPlacementRules
 
             long area = (long)map.size.x * map.size.y;
             if (area <= largestArea) continue;
+            // 장애물 타일맵이 바닥보다 넓어도 발밑의 지면으로 선택하지 않습니다.
+            if (map.TryGetComponent(out NavMeshModifier modifier) && modifier.isActiveAndEnabled &&
+                modifier.overrideArea && modifier.area == blockedArea) continue;
             ground = map;
             largestArea = area;
         }

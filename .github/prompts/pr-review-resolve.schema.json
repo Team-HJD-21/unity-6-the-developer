@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fixes"
+  ],
+  "properties": {
+    "fixes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commentId",
+          "line",
+          "code",
+          "reason"
+        ],
+        "properties": {
+          "commentId": {
+            "type": "integer"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

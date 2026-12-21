@@ -1,6 +1,5 @@
 // 명시적 개발 빌드 검사에서 실제 Client 요청·Host D 실행·표시 전송의 연결을 검증합니다.
-// 검사 지시 채널과 생산용 명령 채널을 분리하며 개발 actor fixture의 한계를 결과에 남깁니다.
-// 전력·상태·권한 규칙을 우회하지 않으며 실제 원격 Player 복제는 검증하지 않습니다.
+// 검사 지시 채널은 생산용 명령 채널과 분리합니다. 권한과 터렛 실행 검사는 실제 Host actor를 사용합니다.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections.Generic;
@@ -14,7 +13,6 @@ using TeamHJD.Game.Presentation.Scene;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using EntityId = TeamHJD.Game.Domain.EntityId;
 using Object = UnityEngine.Object;
 
@@ -39,8 +37,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly List<string> _checks = new List<string>();
         private ITurretPresentationSource _source;
         private ITurretCommandRequester _requester;
-        private GameObject _fixture;
-        private IDisposable _actorLease;
+        private GameObject _remoteActor;
+        private Vector3 _beforeProbePosition;
         private FieldTurretBase _target;
         private Packet _challenge;
         private TurretCommandResult _result;
@@ -53,7 +51,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public string Failure { get; private set; }
         public EntityId TargetId { get; private set; }
         public string[] Checks => _checks.ToArray();
-        public const string FixtureScope = "Development-only Host interaction actor fixture; production Client gateway/Host authorization/D executor/HUD transport. Not B remote actor replication.";
+        public const string FixtureScope = "Production remote Player actor at controlled test positions; Client gateway, Host validation, turret executor and HUD transport.";
 
         public CoreNetworkTurretValidation(InitialStageNetworkBinding binding, NgoNetworkSession network, string run)
         {
@@ -117,20 +115,25 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_target == null || !entities.TryResolveEntityId(_target.InstanceId, out var id))
                 throw new InvalidOperationException("No legal authored turret for the real D command probe.");
             TargetId = id;
-            if (!_binding.Matches.TryResolveParticipant(peer, out PlayerId player)) throw new InvalidOperationException("Missing actual Client participant.");
-            _fixture = new GameObject("Development verification interaction actor (not B replication)");
-            SceneManager.MoveGameObjectToScene(_fixture, _binding.gameObject.scene);
-            _fixture.transform.position = _target.transform.position;
-            _fixture.AddComponent<PlayerActorIdentity>().Bind(player);
-            _fixture.AddComponent<CoreNetworkValidationActor>();
-            _actorLease = _binding.RegisterAuthorityPlayerActor(entities.BoundMatchId, player, _fixture);
+            if (!_binding.TryGetRemoteAuthorityActor(peer, out _remoteActor))
+                throw new InvalidOperationException("Missing the actual Client's Host actor.");
+            _beforeProbePosition = _remoteActor.transform.position;
+            PlaceProbeActor(_target.transform.position);
             _activationId = Guid.NewGuid(); _index = 0; SendChallenge();
         }
         private void SendChallenge()
         {
             string tag = Steps[_index];
-            if (tag == "Far") _fixture.transform.position = _target.transform.position + new Vector3(10000, 10000, 0);
-            if (tag == "NoActor") { _actorLease.Dispose(); _actorLease = null; }
+            if (tag == "Far")
+            {
+                var scene = _binding.gameObject.scene;
+                var farTurret = FieldTurretInstanceRegistry.GetAll()
+                    .Where(t => t.gameObject.scene == scene)
+                    .OrderByDescending(t => (t.transform.position - _target.transform.position).sqrMagnitude)
+                    .First();
+                PlaceProbeActor(farTurret.transform.position);
+            }
+            if (tag == "NoActor") _remoteActor.SetActive(false);
             _challenge = new Packet { Run = _run, Tag = tag, Target = TargetId.Value,
                 Request = (tag == "On" || tag == "Replay" ? _activationId : Guid.NewGuid()).ToString("N"),
                 Match = _binding.Matches.Descriptor.Config.MatchId.Value,
@@ -229,11 +232,24 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_target.IsActivated != (packet.Tag == "On" || packet.Tag == "Replay"))
                 throw new InvalidOperationException("Unexpected real D turret state after command.");
         }
+        private void PlaceProbeActor(Vector3 position)
+        {
+            if (_remoteActor.TryGetComponent<Rigidbody2D>(out var body))
+            {
+                body.position = position;
+                body.linearVelocity = Vector2.zero;
+            }
+            _remoteActor.transform.position = position;
+        }
+
         private void ReleaseFixture()
         {
-            _actorLease?.Dispose(); _actorLease = null;
-            if (_fixture != null) Object.Destroy(_fixture);
-            _fixture = null;
+            if (_remoteActor != null)
+            {
+                PlaceProbeActor(_beforeProbePosition);
+                _remoteActor.SetActive(true);
+            }
+            _remoteActor = null;
         }
         public void Dispose()
         {

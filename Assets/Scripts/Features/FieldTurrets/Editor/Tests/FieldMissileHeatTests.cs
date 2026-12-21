@@ -99,8 +99,51 @@ public sealed class FieldMissileHeatTests
         Assert.That(_turret.CountEnemiesInAttackRange(), Is.EqualTo(3));
         Invoke(_turret, "NoTargetInRange");
         var targets = GetField<Transform[]>(_turret, "Targets");
-        Assert.That(targets, Has.No.Member(assassin.transform));
-        Assert.That(targets, Has.Member(_enemies[1]));
+        Assert.That(Array.Exists(targets, target => target == assassin.transform), Is.False);
+        Assert.That(Array.Exists(targets, target => target == _enemies[1]), Is.True);
+    }
+
+    [Test]
+    public void SplashUsesFullDamageThroughInnerRadiusAndFallsToHalfAtEdge()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/FieldTurrets/Weapons/Missile.prefab");
+        var center = _turret.transform.position + Vector3.right * 100f;
+        var missile = Track(Object.Instantiate(prefab, center, Quaternion.identity)).GetComponent<FieldTurretMissile>();
+        Assert.That(GetField<float>(missile, "explosionRange"), Is.EqualTo(7f));
+        Assert.That(GetField<float>(missile, "fullDamageRadiusRatio"), Is.EqualTo(.5f));
+        SetField(missile, "_bulletDamage", 20f);
+
+        float[] nearestHitDistances = { 0f, 3.5f, 5.25f, 6.99f, 7.25f };
+        int[] expectedDamage = { 20, 20, 15, 10, 0 };
+        Vector3[] directions = { Vector3.right, Vector3.right, Vector3.up, Vector3.left, Vector3.down };
+        int hurtboxLayer = LayerMask.NameToLayer("EnemyHurtbox");
+        var health = new EnemyHealth[nearestHitDistances.Length];
+        var initialHealth = new int[health.Length];
+        for (int i = 0; i < health.Length; i++)
+        {
+            var enemy = Track(new GameObject("Splash damage test target"));
+            enemy.layer = hurtboxLayer;
+            enemy.transform.position = center + directions[i] * (nearestHitDistances[i] + .25f);
+            enemy.AddComponent<MovingEnemyController>();
+            health[i] = enemy.AddComponent<EnemyHealth>();
+            health[i].Initialize();
+            initialHealth[i] = health[i].CurrentHealth;
+            enemy.AddComponent<CircleCollider2D>().radius = .25f;
+            if (i != 1) continue;
+
+            var secondHurtbox = Track(new GameObject("Farther hurtbox"));
+            secondHurtbox.layer = hurtboxLayer;
+            secondHurtbox.transform.SetParent(enemy.transform, false);
+            secondHurtbox.transform.localPosition = Vector3.right;
+            secondHurtbox.AddComponent<CircleCollider2D>().radius = .25f;
+        }
+        Physics2D.SyncTransforms();
+
+        Invoke(missile, "ApplyExplosionDamage");
+
+        for (int i = 0; i < health.Length; i++)
+            Assert.That(initialHealth[i] - health[i].CurrentHealth, Is.EqualTo(expectedDamage[i]),
+                $"Hurtbox distance {nearestHitDistances[i]}");
     }
 
     [Test]

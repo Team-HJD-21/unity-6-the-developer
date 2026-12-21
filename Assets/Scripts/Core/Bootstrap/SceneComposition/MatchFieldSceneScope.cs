@@ -8,6 +8,7 @@ using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
@@ -44,8 +45,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var registration = Presence.RegisterActor(playerId);
             try { component.Bind(registration, _time, _gameplay); }
             catch { registration.Dispose(); throw; }
-            var lease = new ActorLease(this, component, registration); _actors.Add(lease); return lease;
+            var lease = new ActorLease(this, component, registration, actor.GetComponent<IPlayerInteractionActor>() as MonoBehaviour);
+            _actors.Add(lease);
+            return lease;
         }
+
+        /// <summary>같은 씬에 등록된 살아 있는 필드 참가자의 권위 위치를 읽습니다.</summary>
+        public List<PlayerSpatialInput> CaptureLivingFieldPlayers(Scene scene)
+        {
+            var players = new List<PlayerSpatialInput>(_actors.Count);
+            foreach (var actor in _actors)
+                if (actor.TryCaptureFieldPlayer(scene, out var player)) players.Add(player);
+            return players;
+        }
+
         public void Dispose()
         {
             if (_disposed) return; _disposed = true;
@@ -61,8 +74,28 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             private PlayerMatchPresence _actor;
             private MatchFieldSceneScope _owner;
             private readonly MatchPresenceService.Registration _registration;
-            public ActorLease(MatchFieldSceneScope owner, PlayerMatchPresence actor, MatchPresenceService.Registration registration)
-            { _owner = owner; _actor = actor; _registration = registration; }
+            private readonly MonoBehaviour _interaction;
+
+            public ActorLease(MatchFieldSceneScope owner, PlayerMatchPresence actor,
+                MatchPresenceService.Registration registration, MonoBehaviour interaction)
+            {
+                _owner = owner;
+                _actor = actor;
+                _registration = registration;
+                _interaction = interaction;
+            }
+
+            public bool TryCaptureFieldPlayer(Scene scene, out PlayerSpatialInput player)
+            {
+                player = null;
+                if (_actor == null || !_actor.isActiveAndEnabled || _actor.gameObject.scene != scene ||
+                    !_actor.CanReport || _actor.Location != MatchPlayerLocation.Field ||
+                    _interaction == null || !_interaction.isActiveAndEnabled ||
+                    !((IPlayerInteractionActor)_interaction).TryCaptureInteraction(out var state) || !state.IsAlive) return false;
+                player = new PlayerSpatialInput(new TeamHJD.Game.Domain.EntityId(_registration.PlayerId.Value), state.Position);
+                return true;
+            }
+
             public void Dispose()
             {
                 var actor = _actor; _actor = null; var owner = _owner; _owner = null;

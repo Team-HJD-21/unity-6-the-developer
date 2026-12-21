@@ -14,6 +14,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 public sealed class FieldTurretRestoreVisualTests
@@ -405,6 +406,65 @@ public sealed class FieldTurretRestoreVisualTests
         animator.Update(.5f);
         Assert.That(animator.GetCurrentAnimatorStateInfo(0).shortNameHash, Is.EqualTo(Animator.StringToHash("Off")));
         Assert.That(gun.sprite, Is.EqualTo(offSprite));
+    }
+
+    [UnityTest]
+    public IEnumerator LedLightFollowsLockedActivatedAndDestroyedStates()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture();
+        var actors = fixture.CreateActors(true);
+        yield return null;
+
+        var indicators = actors.Select(actor => actor.GetComponentInChildren<FieldTurretLedIndicator>()).ToArray();
+        var lights = indicators.Select(indicator => indicator.GetComponentInChildren<Light2D>(true)).ToArray();
+        Assert.That(lights, Is.Not.Empty);
+        foreach (var indicator in indicators)
+            Assert.That(indicator.GetComponent<SpriteRenderer>().sprite.name, Does.Contain("Black"));
+        foreach (var light in lights) Assert.That(light.enabled, Is.False);
+
+        foreach (var actor in actors) Assert.That(actor.SetLocked(false), Is.True);
+        yield return null;
+        var offColors = lights.Select(light => light.color).ToArray();
+        foreach (var indicator in indicators)
+            Assert.That(indicator.GetComponent<SpriteRenderer>().sprite.name, Does.Contain("RED"));
+        foreach (var light in lights)
+        {
+            Assert.That(light.isActiveAndEnabled, Is.True);
+            Assert.That(light.color.r, Is.GreaterThan(light.color.g));
+        }
+
+        foreach (var actor in actors) Assert.That(actor.RequestActivation(true), Is.EqualTo(
+            TeamHJD.Game.FieldTurrets.Contracts.FieldTurretActivationResult.Activated));
+        yield return null;
+        foreach (var light in lights)
+        {
+            Assert.That(light.isActiveAndEnabled, Is.True);
+            Assert.That(light.color.g, Is.GreaterThan(light.color.r));
+        }
+
+        foreach (var actor in actors) actor.RequestActivation(false);
+        yield return null;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            Assert.That(lights[i].isActiveAndEnabled, Is.True);
+            Assert.That(lights[i].color, Is.EqualTo(offColors[i]));
+        }
+
+        foreach (var actor in actors) Assert.That(actor.SetLocked(true), Is.True);
+        yield return null;
+        foreach (var light in lights) Assert.That(light.enabled, Is.False);
+
+        foreach (var actor in actors)
+        {
+            Assert.That(actor.SetLocked(false), Is.True);
+            Assert.That(actor.RequestActivation(true), Is.EqualTo(
+                TeamHJD.Game.FieldTurrets.Contracts.FieldTurretActivationResult.Activated));
+            Assert.That(actor.ApplyDamage(actor.MaxHealth), Is.True);
+        }
+        yield return null;
+        foreach (var light in lights) Assert.That(light.enabled, Is.False);
     }
 
     private static SpriteRenderer Gun(FieldTurretBase actor)

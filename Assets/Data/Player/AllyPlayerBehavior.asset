@@ -1,0 +1,769 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bad8f2220607dac4db5082ff333fafb8, type: 3}
+  m_Name: AllyPlayerBehavior
+  m_EditorClassIdentifier: Unity.Behavior.Authoring::Unity.Behavior.BehaviorAuthoringGraph
+  Blackboard: {fileID: 9143572980542531714}
+  m_Description:
+  m_Nodes:
+  - rid: 902987270156451842
+  - rid: 902987270203375616
+  - rid: 902987270203375617
+  - rid: 902987270203375618
+  - rid: 902987270203375619
+  - rid: 902987270203375620
+  - rid: 902987270203375621
+  - rid: 902987270203375622
+  - rid: 902987270203375623
+  - rid: 902987270203375624
+  m_VersionTimestamp: 639323255649025996
+  m_SerializedVersion: 3
+  m_DebugInfo: {fileID: 3962585292495963285}
+  m_RuntimeGraph: {fileID: 2223459142866439143}
+  AssetID:
+    m_Value0: 4918727529273032325
+    m_Value1: 14480132626066883530
+  Story:
+    Story:
+    StoryVariableNames: []
+    Variables: []
+  m_NodeModelsInfo:
+  - Name: On Start
+    Story:
+    RuntimeTypeString: Unity.Behavior.Start, Unity.Behavior, Version=0.0.0.0, Culture=neutral,
+      PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 3335272451348827663
+      m_Value1: 11549843281177505721
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: Sequence
+    Story:
+    RuntimeTypeString: Unity.Behavior.SequenceComposite, Unity.Behavior, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 10181448252506100447
+      m_Value1: 8737116843063128493
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uD310\uB2E8 \uC900\uBE44"
+    Story:
+    RuntimeTypeString: PrepareAllyDecisionAction, Assembly-CSharp, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 16089952814815764312
+      m_Value1: 6489299173057693624
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: Try In Order
+    Story:
+    RuntimeTypeString: Unity.Behavior.SelectorComposite, Unity.Behavior, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 11477120919463386923
+      m_Value1: 7730102824742023565
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uD6C4\uD1F4"
+    Story:
+    RuntimeTypeString: RetreatAllyAction, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
+      PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 2686786743343528010
+      m_Value1: 10521650945377286284
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uBC18\uACA9"
+    Story:
+    RuntimeTypeString: RetaliateAllyAction, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
+      PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 1895894744294668499
+      m_Value1: 8761772386220878479
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uC0AC\uAC70\uB9AC \uC548 \uAD50\uC804"
+    Story:
+    RuntimeTypeString: EngageNearbyEnemyAllyAction, Assembly-CSharp, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 958193958211658407
+      m_Value1: 12921394237094268063
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uD3EC\uD0D1 \uC218\uB9AC"
+    Story:
+    RuntimeTypeString: RepairTurretAllyAction, Assembly-CSharp, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 9387716949842532032
+      m_Value1: 4210420463546098342
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uBA3C \uC801 \uCD94\uACA9"
+    Story:
+    RuntimeTypeString: PursueDistantEnemyAllyAction, Assembly-CSharp, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 2255396559691052086
+      m_Value1: 13374861303723818134
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: "\uC21C\uCC30\uACFC \uACBD\uACC4"
+    Story:
+    RuntimeTypeString: PatrolAllyAction, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
+      PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 17964739289444177537
+      m_Value1: 10188114091208210360
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  m_Blackboards: []
+  m_MainBlackboardAuthoringAsset: {fileID: 9143572980542531714}
+  m_CommandBuffer:
+    m_Commands: []
+  m_SubgraphsInfo: []
+  m_BlackboardMissingManagedRef: 0
+  m_GraphMissingManagedRef: 0
+  m_HasMissingTypeInManagedRef: 0
+  m_EnumDependencyCache:
+    Entries: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 902987270156451842
+      type: {class: StartNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 0, y: 0}
+        ID:
+          m_Value0: 17885697186444101848
+          m_Value1: 14174077745391624850
+        Parents: []
+        PortModels:
+        - rid: 902987270156451843
+        NodeType:
+          m_SerializableType: Unity.Behavior.Start, Unity.Behavior, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 3335272451348827663
+          m_Value1: 11549843281177505721
+        m_FieldValues: []
+        Repeat: 1
+        AllowMultipleRepeatsPerTick: 0
+    - rid: 902987270156451843
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270156451842
+        m_Connections:
+        - rid: 902987270203375625
+    - rid: 902987270203375616
+      type: {class: CompositeNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 0, y: 160}
+        ID:
+          m_Value0: 6759015927356780682
+          m_Value1: 8723892659987183247
+        Parents: []
+        PortModels:
+        - rid: 902987270203375625
+        - rid: 902987270203375626
+        NodeType:
+          m_SerializableType: Unity.Behavior.SequenceComposite, Unity.Behavior, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 10181448252506100447
+          m_Value1: 8737116843063128493
+        m_FieldValues: []
+    - rid: 902987270203375617
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: -255, y: 320}
+        ID:
+          m_Value0: 13730961609239362736
+          m_Value1: 3184561982325467318
+        Parents: []
+        PortModels:
+        - rid: 902987270203375627
+        - rid: 902987270203375628
+        NodeType:
+          m_SerializableType: PrepareAllyDecisionAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 16089952814815764312
+          m_Value1: 6489299173057693624
+        m_FieldValues: []
+    - rid: 902987270203375618
+      type: {class: CompositeNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 150, y: 320}
+        ID:
+          m_Value0: 18195288374504611381
+          m_Value1: 6669582107197526342
+        Parents: []
+        PortModels:
+        - rid: 902987270203375629
+        - rid: 902987270203375630
+        NodeType:
+          m_SerializableType: Unity.Behavior.SelectorComposite, Unity.Behavior, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 11477120919463386923
+          m_Value1: 7730102824742023565
+        m_FieldValues: []
+    - rid: 902987270203375619
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: -730, y: 530}
+        ID:
+          m_Value0: 13192600274435174178
+          m_Value1: 11685402647678595892
+        Parents: []
+        PortModels:
+        - rid: 902987270203375631
+        - rid: 902987270203375632
+        NodeType:
+          m_SerializableType: RetreatAllyAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 2686786743343528010
+          m_Value1: 10521650945377286284
+        m_FieldValues: []
+    - rid: 902987270203375620
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: -440, y: 530}
+        ID:
+          m_Value0: 13455346177735106544
+          m_Value1: 16193089175003412657
+        Parents: []
+        PortModels:
+        - rid: 902987270203375633
+        - rid: 902987270203375634
+        NodeType:
+          m_SerializableType: RetaliateAllyAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 1895894744294668499
+          m_Value1: 8761772386220878479
+        m_FieldValues: []
+    - rid: 902987270203375621
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: -150, y: 530}
+        ID:
+          m_Value0: 10678805424869737031
+          m_Value1: 8066736360579626743
+        Parents: []
+        PortModels:
+        - rid: 902987270203375635
+        - rid: 902987270203375636
+        NodeType:
+          m_SerializableType: EngageNearbyEnemyAllyAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 958193958211658407
+          m_Value1: 12921394237094268063
+        m_FieldValues: []
+    - rid: 902987270203375622
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 140, y: 530}
+        ID:
+          m_Value0: 3970854342730735389
+          m_Value1: 1143671327401258243
+        Parents: []
+        PortModels:
+        - rid: 902987270203375637
+        - rid: 902987270203375638
+        NodeType:
+          m_SerializableType: RepairTurretAllyAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 9387716949842532032
+          m_Value1: 4210420463546098342
+        m_FieldValues: []
+    - rid: 902987270203375623
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 430, y: 530}
+        ID:
+          m_Value0: 15338802819329439993
+          m_Value1: 9098012461233533824
+        Parents: []
+        PortModels:
+        - rid: 902987270203375639
+        - rid: 902987270203375640
+        NodeType:
+          m_SerializableType: PursueDistantEnemyAllyAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 2255396559691052086
+          m_Value1: 13374861303723818134
+        m_FieldValues: []
+    - rid: 902987270203375624
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 720, y: 530}
+        ID:
+          m_Value0: 13001263693412808325
+          m_Value1: 16597425841938622699
+        Parents: []
+        PortModels:
+        - rid: 902987270203375641
+        - rid: 902987270203375642
+        NodeType:
+          m_SerializableType: PatrolAllyAction, Assembly-CSharp, Version=0.0.0.0,
+            Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 17964739289444177537
+          m_Value1: 10188114091208210360
+        m_FieldValues: []
+    - rid: 902987270203375625
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375616
+        m_Connections:
+        - rid: 902987270156451843
+    - rid: 902987270203375626
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375616
+        m_Connections:
+        - rid: 902987270203375627
+        - rid: 902987270203375629
+    - rid: 902987270203375627
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375617
+        m_Connections:
+        - rid: 902987270203375626
+    - rid: 902987270203375628
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375617
+        m_Connections: []
+    - rid: 902987270203375629
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375618
+        m_Connections:
+        - rid: 902987270203375626
+    - rid: 902987270203375630
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375618
+        m_Connections:
+        - rid: 902987270203375631
+        - rid: 902987270203375633
+        - rid: 902987270203375635
+        - rid: 902987270203375637
+        - rid: 902987270203375639
+        - rid: 902987270203375641
+    - rid: 902987270203375631
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375619
+        m_Connections:
+        - rid: 902987270203375630
+    - rid: 902987270203375632
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375619
+        m_Connections: []
+    - rid: 902987270203375633
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375620
+        m_Connections:
+        - rid: 902987270203375630
+    - rid: 902987270203375634
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375620
+        m_Connections: []
+    - rid: 902987270203375635
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375621
+        m_Connections:
+        - rid: 902987270203375630
+    - rid: 902987270203375636
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375621
+        m_Connections: []
+    - rid: 902987270203375637
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375622
+        m_Connections:
+        - rid: 902987270203375630
+    - rid: 902987270203375638
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375622
+        m_Connections: []
+    - rid: 902987270203375639
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375623
+        m_Connections:
+        - rid: 902987270203375630
+    - rid: 902987270203375640
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375623
+        m_Connections: []
+    - rid: 902987270203375641
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375624
+        m_Connections:
+        - rid: 902987270203375630
+    - rid: 902987270203375642
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 902987270203375624
+        m_Connections: []
+--- !u!114 &2223459142866439143
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db920e62f70f420bb33c771449926fa4, type: 3}
+  m_Name: AllyPlayerBehavior
+  m_EditorClassIdentifier: Unity.Behavior::Unity.Behavior.BehaviorGraph
+  Graphs:
+  - rid: 902987270156451844
+  m_DebugInfo: {fileID: 3962585292495963285}
+  m_WasCompileWithPlaceholderNode: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 902987270156451844
+      type: {class: BehaviorGraphModule, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        AuthoringAssetID:
+          m_Value0: 4918727529273032325
+          m_Value1: 14480132626066883530
+        m_DebugInfo: {fileID: 3962585292495963285}
+        BlackboardReference:
+          rid: 902987270156451845
+        BlackboardGroupReferences: []
+        Root:
+          rid: 902987270203375665
+        m_VersionTimestamp: 639323255649025996
+    - rid: 902987270156451845
+      type: {class: BlackboardReference, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        m_Blackboard:
+          rid: 902987270156451847
+        m_Source: {fileID: 3766431498966752782}
+    - rid: 902987270156451847
+      type: {class: Blackboard, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        m_Variables:
+        - rid: 902987270203375667
+    - rid: 902987270203375665
+      type: {class: Start, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        ID:
+          m_Value0: 17885697186444101848
+          m_Value1: 14174077745391624850
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: -2
+        m_Child:
+          rid: 902987270203375666
+        Repeat: 1
+        AllowMultipleRepeatsPerTick: 0
+    - rid: 902987270203375666
+      type: {class: SequenceComposite, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        ID:
+          m_Value0: 6759015927356780682
+          m_Value1: 8723892659987183247
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375665
+        m_Children:
+        - rid: 902987270203375668
+        - rid: 902987270203375669
+        m_RegisteredObservers: []
+    - rid: 902987270203375667
+      type: {class: 'BlackboardVariable`1[[UnityEngine.GameObject, UnityEngine.CoreModule]]', ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        GUID:
+          m_Value0: 1
+          m_Value1: 0
+        Name: Self
+        m_Value: {fileID: 0}
+    - rid: 902987270203375668
+      type: {class: PrepareAllyDecisionAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 13730961609239362736
+          m_Value1: 3184561982325467318
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375666
+    - rid: 902987270203375669
+      type: {class: SelectorComposite, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        ID:
+          m_Value0: 18195288374504611381
+          m_Value1: 6669582107197526342
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375666
+        m_Children:
+        - rid: 902987270203375670
+        - rid: 902987270203375671
+        - rid: 902987270203375672
+        - rid: 902987270203375673
+        - rid: 902987270203375674
+        - rid: 902987270203375675
+        m_RegisteredObservers: []
+    - rid: 902987270203375670
+      type: {class: RetreatAllyAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 13192600274435174178
+          m_Value1: 11685402647678595892
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375669
+    - rid: 902987270203375671
+      type: {class: RetaliateAllyAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 13455346177735106544
+          m_Value1: 16193089175003412657
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375669
+    - rid: 902987270203375672
+      type: {class: EngageNearbyEnemyAllyAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 10678805424869737031
+          m_Value1: 8066736360579626743
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375669
+    - rid: 902987270203375673
+      type: {class: RepairTurretAllyAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 3970854342730735389
+          m_Value1: 1143671327401258243
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375669
+    - rid: 902987270203375674
+      type: {class: PursueDistantEnemyAllyAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 15338802819329439993
+          m_Value1: 9098012461233533824
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375669
+    - rid: 902987270203375675
+      type: {class: PatrolAllyAction, ns: , asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 13001263693412808325
+          m_Value1: 16597425841938622699
+        Graph:
+          rid: 902987270156451844
+        m_Parent:
+          rid: 902987270203375669
+--- !u!114 &3766431498966752782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c02bb70996b49eba31d0c206e28da24, type: 3}
+  m_Name: AllyPlayerBehavior Blackboard
+  m_EditorClassIdentifier: Unity.Behavior::Unity.Behavior.RuntimeBlackboardAsset
+  VersionTimestamp: 639322047671130029
+  AssetID:
+    m_Value0: 0
+    m_Value1: 0
+  m_Blackboard:
+    m_Variables:
+    - rid: 902987270156451849
+  m_SharedBlackboardVariableGuids: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 902987270156451849
+      type: {class: 'BlackboardVariable`1[[UnityEngine.GameObject, UnityEngine.CoreModule]]', ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        GUID:
+          m_Value0: 1
+          m_Value1: 0
+        Name: Self
+        m_Value: {fileID: 0}
+--- !u!114 &3962585292495963285
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b27bb6d9a2c8d540a10dff10acc543e, type: 3}
+  m_Name: AllyPlayerBehavior Debug Info
+  m_EditorClassIdentifier: Unity.Behavior::Unity.Behavior.BehaviorGraphDebugInfo
+  m_CodeBreakPointsList: []
+--- !u!114 &9143572980542531714
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dd922ae02c94c87a66e46a10a7319b9, type: 3}
+  m_Name: AllyPlayerBehavior Blackboard
+  m_EditorClassIdentifier: Unity.Behavior.Authoring::Unity.Behavior.BehaviorBlackboardAuthoringAsset
+  AssetID:
+    m_Value0: 4918727529273032325
+    m_Value1: 14480132626066883530
+  m_Variables:
+  - rid: 902987270156451850
+  m_VersionTimestamp: 639322047671130029
+  m_CommandBuffer:
+    m_Commands: []
+  m_RuntimeBlackboardAsset: {fileID: 3766431498966752782}
+  references:
+    version: 2
+    RefIds:
+    - rid: 902987270156451850
+      type: {class: 'TypedVariableModel`1[[UnityEngine.GameObject, UnityEngine.CoreModule]]', ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        ID:
+          m_Value0: 1
+          m_Value1: 0
+        Name: Self
+        IsExposed: 1
+        m_IsShared: 0
+        m_Value: {fileID: 0}
