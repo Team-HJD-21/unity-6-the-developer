@@ -18,6 +18,116 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     private MeshRenderer _renderer;
     private Mesh _mesh;
     private Material _material;
+    internal Texture2D LandMask { get; private set; }
+    internal Vector4 LandBounds { get; private set; }
+
+    private readonly List<RegionBoundarySegment> _shore = new();
+    internal readonly List<(RegionBoundarySegment Edge, TacticalPresentationRules.CellState State)> ShoreLines = new();
+
+    private void TraceShore(byte[] land, int width, int height, Vector2 origin, Vector2 step)
+    {
+        bool Solid(Vector2Int p) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height && land[p.y * width + p.x] != 0;
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            var p = new Vector2Int(x, y);
+            if (!Solid(p)) continue;
+            Add(p, Vector2Int.down);
+            Add(p, Vector2Int.right);
+            Add(p, Vector2Int.up);
+            Add(p, Vector2Int.left);
+        }
+
+        void Add(Vector2Int p, Vector2Int outward)
+        {
+            if (Solid(p + outward)) return;
+            var along = new Vector2Int(-outward.y, outward.x);
+            // 볼록한 모서리는 줄이고 오목한 모서리는 늘려 이웃 선과 같은 지점에서 만난다.
+            const float inset = .22f;
+            float Reach(Vector2Int direction) => !Solid(p + direction) ? .5f - inset :
+                Solid(p + direction + outward) ? .5f + inset : .5f;
+            Vector2 center = (Vector2)p + Vector2.one * .5f + (Vector2)outward * (.5f - inset);
+            Vector2 a = center - (Vector2)along * Reach(-along);
+            Vector2 b = center + (Vector2)along * Reach(along);
+            _shore.Add(new RegionBoundarySegment(origin + a * step, origin + b * step));
+        }
+    }
+
+    internal readonly List<FacilityOutline> Facilities = new();
+
+    private void FindFacilities()
+    {
+        var samples = new Dictionary<Sprite, Color32[]>();
+        foreach (var root in gameObject.scene.GetRootGameObjects())
+        {
+            if (root.name == "Spaceship" && root.TryGetComponent<SpriteRenderer>(out var ship))
+                Facilities.Add(new FacilityOutline(root.transform, new[] { ship }, samples));
+            if (root.name != "Turret/CU") continue;
+            var cu = root.transform.Find("ControlUnit");
+            if (cu != null)
+            {
+                var parts = Array.FindAll(cu.GetComponentsInChildren<SpriteRenderer>(),
+                    part => part.enabled && part.sprite && part.name.StartsWith("STATION", StringComparison.Ordinal));
+                if (parts.Length > 0) Facilities.Add(new FacilityOutline(cu, parts, samples));
+            }
+            var turrets = root.transform.Find("Turrets");
+            if (turrets == null) continue;
+            foreach (var part in turrets.GetComponentsInChildren<SpriteRenderer>())
+                if (part.name == "Base" && part.enabled && part.sprite)
+                    Facilities.Add(new FacilityOutline(part.transform, new[] { part }, samples));
+        }
+    }
+
+    private void RefreshShore(RegionGridSnapshot snapshot)
+    {
+        ShoreLines.Clear();
+        var grid = snapshot.Definition.Geometry;
+        foreach (var facility in Facilities) facility.State = StateAt(facility.Center);
+        foreach (var edge in _shore)
+        {
+            var state = StateAt((edge.Start + edge.End) * .5f);
+            if (state != TacticalPresentationRules.CellState.Unoccupied) ShoreLines.Add((edge, state));
+        }
+
+        TacticalPresentationRules.CellState StateAt(Vector2 point)
+        {
+            int x = (int)Math.Floor((point.x - grid.MinimumX) / grid.CellWidth);
+            int y = (int)Math.Floor((point.y - grid.MinimumY) / grid.CellHeight);
+            if (x < 0 || x >= grid.CellsX || y < 0 || y >= grid.CellsY) return TacticalPresentationRules.CellState.Unoccupied;
+            return TacticalPresentationRules.Cell(snapshot, snapshot.Definition.GetCellIndex(x, y), null);
+        }
+    }
+
+    private void BuildLandMask()
+    {
+        if (LandMask != null) return;
+        foreach (var root in gameObject.scene.GetRootGameObjects())
+        {
+            if (root.name != "Core") continue;
+            var node = root.transform.Find("Grid/Field_Map_Base") ?? root.transform.Find("Grid/Initial_Overworld_Base");
+            if (node == null || !node.TryGetComponent<UnityEngine.Tilemaps.Tilemap>(out var map)) continue;
+            var bounds = map.cellBounds;
+            if (bounds.size.x <= 0 || bounds.size.y <= 0) continue;
+            var min = map.CellToWorld(bounds.min);
+            var span = map.CellToWorld(bounds.max) - min;
+            if (span.x <= 0 || span.y <= 0) continue;
+            var tiles = map.GetTilesBlock(bounds);
+            var pixels = new byte[bounds.size.x * bounds.size.y];
+            for (int i = 0; i < tiles.Length; i++)
+                if (tiles[i] != null) pixels[i % pixels.Length] = 255;
+            LandBounds = new Vector4(min.x, min.y, span.x, span.y);
+            FindFacilities();
+            TraceShore(pixels, bounds.size.x, bounds.size.y, min, new Vector2(span.x / bounds.size.x, span.y / bounds.size.y));
+            LandMask = new Texture2D(bounds.size.x, bounds.size.y, TextureFormat.R8, false, true)
+            {
+                name = "Territory land mask", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+            };
+            LandMask.LoadRawTextureData(pixels);
+            LandMask.Apply(false, true);
+            return;
+        }
+    }
+
     private RegionGridSnapshot _snapshot;
     private float _innerWidth, _outerWidth, _lockWidth, _availableWidth;
     private Texture2D _expansionTexture;
@@ -69,6 +179,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         var view = owner.GetComponent<FieldTerritoryRenderer>();
         if (view == null) view = owner.gameObject.AddComponent<FieldTerritoryRenderer>();
         view._owner = owner;
+        view.BuildLandMask();
         return view;
     }
 
@@ -109,6 +220,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         if (snapshot == null)
         {
             if (_renderer != null) _renderer.enabled = false;
+            ShoreLines.Clear();
             _snapshot = null;
             BoundarySegments = AvailableBoundarySegments = LockedBoundarySegments = Array.Empty<RegionBoundarySegment>();
             RefreshExpansionTexture(presentation);
@@ -130,6 +242,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             _snapshot.Revision != snapshot.Revision || !ReferenceEquals(_snapshot.Definition, snapshot.Definition);
         if (snapshotChanged)
         {
+            RefreshShore(snapshot);
             BoundarySegments = RegionBoundaryGeometry.Build(snapshot);
             (AvailableBoundarySegments, LockedBoundarySegments) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
         }
@@ -169,7 +282,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             _owner.Source.HasFieldActor && _owner.Source.LocalPlayer != null && _owner.Source.LocalPlayer.curHp > 0 &&
             !_owner.IsOpen && !_owner.IsTransitioning && CameraManager.Current?.HasOverride != true &&
             !HudPresentationVisibility.IsSuppressed && showTerritory &&
-            (BoundarySegments.Count > 0 || expanding ||
+            (BoundarySegments.Count > 0 || ShoreLines.Count > 0 || expanding ||
              showAccess && (AvailableBoundarySegments.Count > 0 || LockedBoundarySegments.Count > 0));
         if (visible)
         {
@@ -223,6 +336,11 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         if (_mesh != null) Destroy(_mesh);
         if (_material != null) Destroy(_material);
         _material = new Material(source) { name = "Field territory (runtime)" };
+        if (LandMask != null)
+        {
+            _material.SetTexture("_LandMask", LandMask);
+            _material.SetVector("_LandBounds", LandBounds);
+        }
         _mesh = new Mesh { name = "Captured cell boundary (world XY)" };
         // Canvas 자식으로 만들면 화면 배율이 월드 좌표를 바꾸므로 별도 Scene 루트에 둡니다.
         _surface = new GameObject("Field territory ground");
@@ -248,6 +366,21 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         var vertices = new List<Vector3>(edgeCount * 8);
         var uv = new List<Vector4>(edgeCount * 8);
         var triangles = new List<int>(edgeCount * 12);
+        foreach (var facility in Facilities)
+        {
+            if (facility.State == TacticalPresentationRules.CellState.Unoccupied) continue;
+            foreach (var edge in facility.Edges) AddOutline(edge, facility.State);
+        }
+        foreach (var (edge, state) in ShoreLines) AddOutline(edge, state);
+
+        void AddOutline(RegionBoundarySegment edge, TacticalPresentationRules.CellState state)
+        {
+            float mode = state == TacticalPresentationRules.CellState.Captured ? 4 :
+                state == TacticalPresentationRules.CellState.Available ? 5 : 6;
+            var offset = edge.Inward * .18f;
+            AddStrip(edge, offset, offset, 1, 0, 1, mode);
+            AddStrip(edge, -offset, -offset, -1, 0, 1, mode);
+        }
         AddAccessStrips(LockedBoundarySegments, lockWidth, 2);
         AddAccessStrips(AvailableBoundarySegments, availableWidth, 3);
 
@@ -300,14 +433,17 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 
         void AddAccessStrips(IReadOnlyList<RegionBoundarySegment> segments, float width, float mode)
         {
-            // 같은 경계를 공유해도 잠금과 해금 기호는 각 상태의 셀 안쪽에 표시합니다.
+            // 교차점에서 양쪽 표시가 겹치지 않도록 보조선 끝에 여백을 둔다.
             foreach (var edge in segments)
             {
                 bool horizontal = edge.Start.y == edge.End.y;
                 float from = horizontal ? edge.Start.x : edge.Start.y;
                 float to = horizontal ? edge.End.x : edge.End.y;
                 Vector2 offset = edge.Inward * width;
-                AddStrip(edge, offset, offset, 1, from, to, mode, Mathf.Abs(to - from) * .5f);
+                float trim = Mathf.Min(Mathf.Abs(to - from) * .22f, width * .85f);
+                Vector2 margin = (edge.End - edge.Start).normalized * trim;
+                var inset = new RegionBoundarySegment(edge.Start + margin, edge.End - margin);
+                AddStrip(inset, offset, offset, 1, -1, 1, mode);
             }
         }
 
@@ -335,6 +471,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     private void OnDisable() { if (_renderer != null) _renderer.enabled = false; }
     private void OnDestroy()
     {
+        if (LandMask != null) Destroy(LandMask);
         if (_surface != null) Destroy(_surface);
         if (_mesh != null) Destroy(_mesh);
         if (_material != null) Destroy(_material);
