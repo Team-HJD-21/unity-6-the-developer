@@ -72,9 +72,6 @@ namespace TeamHJD.Game.FieldTurrets
 
         public int GetRank(FieldTurretResearchNode node) => IsKnown(node) ? _ranks[(int)node] : 0;
 
-        public static int GetRankLimit(FieldTurretResearchNode node, bool stage1Cleared) =>
-            GetRankLimit(node, stage1Cleared ? 2 : 1);
-
         public static int GetRankLimit(FieldTurretResearchNode node, int stage) =>
             IsKnown(node) ? GetDefinition(node).GetRankLimit(stage) : 0;
 
@@ -85,8 +82,6 @@ namespace TeamHJD.Game.FieldTurrets
             return rank > 0 && rank <= definition.MaxRank ? definition.GetRank(rank).TokenCost : 0;
         }
 
-        public bool IsEligibleForStage(bool stage1Cleared) => IsEligibleForStage(stage1Cleared ? 2 : 1);
-
         public bool IsEligibleForStage(int stage)
         {
             for (int index = 0; index < _ranks.Length; index++)
@@ -94,9 +89,6 @@ namespace TeamHJD.Game.FieldTurrets
                     return false;
             return true;
         }
-
-        public FieldTurretResearchPurchaseResult GetPurchaseStatus(FieldTurretResearchNode node, bool stage1Cleared, int tokens) =>
-            GetPurchaseStatus(node, stage1Cleared ? 2 : 1, tokens);
 
         public FieldTurretResearchPurchaseResult GetPurchaseStatus(FieldTurretResearchNode node, int stage, int tokens)
         {
@@ -112,10 +104,6 @@ namespace TeamHJD.Game.FieldTurrets
             return tokens < GetTokenCost(node, GetRank(node) + 1) ? FieldTurretResearchPurchaseResult.InsufficientTokens
                 : FieldTurretResearchPurchaseResult.Purchased;
         }
-
-        public FieldTurretResearchPurchaseResult TryPurchase(FieldTurretResearchNode node, bool stage1Cleared,
-            int tokens, out FieldTurretResearchProgress progress, out int remainingTokens) =>
-            TryPurchase(node, stage1Cleared ? 2 : 1, tokens, out progress, out remainingTokens);
 
         public FieldTurretResearchPurchaseResult TryPurchase(FieldTurretResearchNode node, int stage,
             int tokens, out FieldTurretResearchProgress progress, out int remainingTokens)

@@ -131,32 +131,43 @@ public sealed class FieldTurretRestoreVisualTests
     }
 
     [Test]
-    public void StageOneResearchHonorsRankLimitTokenCostAndCapacitorPrerequisite()
+    public void ResearchHonorsStageRankLimitTokenCostAndCapacitorPrerequisite()
     {
         var empty = FieldTurretResearchProgress.Empty;
-        Assert.That(empty.TryPurchase(FieldTurretResearchNode.PowerRectifier, false, 6, out _, out _),
+        Assert.That(empty.TryPurchase(FieldTurretResearchNode.PowerRectifier, 1, 6, out _, out _),
             Is.EqualTo(FieldTurretResearchPurchaseResult.StageLocked));
-        Assert.That(empty.TryPurchase(FieldTurretResearchNode.PowerRectifier, true, 6, out _, out _),
+        Assert.That(empty.TryPurchase(FieldTurretResearchNode.PowerRectifier, 2, 6, out _, out _),
             Is.EqualTo(FieldTurretResearchPurchaseResult.MissingPrerequisite));
-        Assert.That(empty.TryPurchase(FieldTurretResearchNode.AuxiliaryCapacitor, true, 1, out var unchanged, out int unchangedTokens),
+        Assert.That(empty.TryPurchase(FieldTurretResearchNode.AuxiliaryCapacitor, 2, 1, out var unchanged, out int unchangedTokens),
             Is.EqualTo(FieldTurretResearchPurchaseResult.InsufficientTokens));
         Assert.That(unchanged, Is.SameAs(empty));
         Assert.That(unchangedTokens, Is.EqualTo(1));
-        Assert.That(empty.TryPurchase(FieldTurretResearchNode.AuxiliaryCapacitor, false, 6, out var withCapacitor, out int tokens),
+        Assert.That(empty.TryPurchase(FieldTurretResearchNode.AuxiliaryCapacitor, 1, 6, out var withCapacitor, out int tokens),
             Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
         Assert.That(tokens, Is.EqualTo(4));
-        Assert.That(withCapacitor.TryPurchase(FieldTurretResearchNode.PowerRectifier, true, tokens, out var withRectifier, out tokens),
+        Assert.That(withCapacitor.TryPurchase(FieldTurretResearchNode.PowerRectifier, 2, tokens, out var withRectifier, out tokens),
             Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
         Assert.That(tokens, Is.EqualTo(2));
-        Assert.That(withRectifier.IsEligibleForStage(false), Is.False);
-        Assert.That(empty.TryPurchase(FieldTurretResearchNode.CommonFrame, false, tokens, out var firstRank, out tokens),
+        Assert.That(withRectifier.IsEligibleForStage(1), Is.False);
+        Assert.That(empty.TryPurchase(FieldTurretResearchNode.CommonFrame, 1, tokens, out var firstRank, out tokens),
             Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
-        Assert.That(firstRank.TryPurchase(FieldTurretResearchNode.CommonFrame, false, tokens, out _, out _),
+        Assert.That(firstRank.TryPurchase(FieldTurretResearchNode.CommonFrame, 1, tokens, out _, out _),
             Is.EqualTo(FieldTurretResearchPurchaseResult.RankLimit));
-        Assert.That(firstRank.TryPurchase(FieldTurretResearchNode.CommonFrame, true, tokens, out var secondRank, out tokens),
+        Assert.That(firstRank.TryPurchase(FieldTurretResearchNode.CommonFrame, 2, tokens, out var secondRank, out tokens),
             Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
         Assert.That(secondRank.GetRank(FieldTurretResearchNode.CommonFrame), Is.EqualTo(2));
         Assert.That(tokens, Is.Zero);
+
+        const FieldTurretResearchNode frame = FieldTurretResearchNode.CommonFrame;
+        Assert.That(secondRank.GetPurchaseStatus(frame, 2, 1), Is.EqualTo(FieldTurretResearchPurchaseResult.RankLimit));
+        Assert.That(FieldTurretResearchProgress.GetRankLimit(frame, 3), Is.EqualTo(3));
+        Assert.That(secondRank.TryPurchase(frame, 3, 1, out var thirdRank, out int remaining),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
+        Assert.That(remaining, Is.Zero);
+        Assert.That(thirdRank.GetRank(frame), Is.EqualTo(3));
+        Assert.That(thirdRank.IsEligibleForStage(2), Is.False);
+        Assert.That(thirdRank.IsEligibleForStage(3), Is.True);
+        Assert.That(thirdRank.IsEligibleForStage(8), Is.True);
     }
 
     [UnityTest]

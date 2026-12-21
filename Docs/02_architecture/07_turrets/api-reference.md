@@ -167,7 +167,9 @@ Unity 메인 스레드에서 조회한다. 구독한 소비자는 종료 시 구
 
 연구 규칙은 Assets/Data/FieldTurrets/Research/Nodes의 노드별 ScriptableObject에 둔다. 한 노드 에셋에 고정 ID, 선행 노드와 필요 단계, 구매 단계별 개방 Stage·비용·효과를 담는다. FieldTurretResearchCatalog는 전체 26개 노드를 제공한다. FieldTurretTest에서 Stage 완료를 눌러 Stage 8까지 진행하고 108 테스트 토큰으로 CU·공통·캐논·미사일·레이저 연구를 구매할 수 있다. Stage 7의 테슬라 4개 노드는 확인만 할 수 있다. 현재 레이저 집중은 빔 사격 중 유지하며 체크포인트 복원 시 초기화된다.
 
-`FieldTurretResearchProgress.Empty.TryPurchase(node, stage1Cleared, tokens, out next, out remainingTokens)`는 연구 결과와 차감 후 잔액을 반환한다. 호출자가 두 값을 같이 확정한다. 실패하면 입력 단계와 잔액을 돌려준다. 저장에서 읽은 노드 단계는 생성자와 `IsEligibleForStage`로 검증한다.
+`GetRankLimit`, `IsEligibleForStage`, `GetPurchaseStatus`, `TryPurchase`의 `stage`에는 캠페인에서 해금한 최고 Stage 번호(`int`, 1~8)를 전달한다. 시작 시 1이고 Stage 1 최초 클리어 후 2가 된다.
+
+`FieldTurretResearchProgress.Empty.TryPurchase(node, stage, tokens, out next, out remainingTokens)`는 연구 결과와 차감 후 잔액을 반환한다. 호출자가 두 값을 같이 확정한다. 실패하면 입력 단계와 잔액을 돌려준다. 저장에서 읽은 노드 단계는 생성자와 `IsEligibleForStage(stage)`로 검증한다.
 
 `TryApplyResearch`에는 권한을 가진 Host가 캠페인의 연구 스냅샷과 같은 씬의 CU를 넘긴다. 빈 스냅샷은 연구 모드를 시작하며, 기존 Low Power/High Firepower 보정은 연구 모드가 적용된 동안 중첩하지 않는다. 기존 강화 기록을 보존하고 `null` 적용으로 기존 모드로 돌아갈 수 있다. 최대 체력 변경은 현재 HP 비율을 보존한다. 전력 변경 시 활성 예약과 반환 대기를 검증하며, 새 용량이 예약을 감당하지 못하면 전체 적용을 거절한다.
 
