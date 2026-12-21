@@ -1469,6 +1469,96 @@ public sealed class StageTurretCommandHudTests
     }
 
     [UnityTest]
+    public IEnumerator StageOneCuSightAndPlayerSightUseTheSameRenderedFade()
+    {
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            Assert.Ignore("Requires a graphics device.");
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var tactical = Object.FindAnyObjectByType<InitialStagePlayerHUD>().Tactical;
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var actor = tactical.Source.LocalPlayer;
+        actor.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        yield return new WaitForSecondsRealtime(.3f);
+        var snapshot = stage.RegionBinding.Source.Snapshot;
+        Assert.That(snapshot.CapturedCellCount, Is.EqualTo(1));
+        int seed = Enumerable.Range(0, snapshot.CapturedCells.Count).Single(i => snapshot.CapturedCells[i]);
+        var grid = snapshot.Definition.Geometry;
+        Vector2 center = new((float)(grid.MinimumX + (seed % grid.CellsX + .5) * grid.CellWidth),
+            (float)(grid.MinimumY + (seed / grid.CellsX + .5) * grid.CellHeight));
+        var fog = tactical.View.transform.Find("Field fog").GetComponent<RawImage>();
+        Assert.That(fog.gameObject.activeInHierarchy, Is.True);
+        float radius = fog.material.GetVector("_SightCircle").z;
+        Assert.That(radius, Is.GreaterThan(0));
+        float direction = center.x < tactical.WorldBounds.center.x ? 1 : -1;
+        Vector2 player = center + Vector2.right * direction * (radius + (float)grid.CellWidth * .125f);
+        var body = actor.GetComponent<Rigidbody2D>();
+        body.position = player;
+        actor.transform.position = new Vector3(player.x, player.y, actor.transform.position.z);
+        Physics2D.SyncTransforms();
+        tactical.OutputCamera.GetComponent<TeamHJD.Game.Presentation.Scene.MatchCameraFollow>().SnapToTarget();
+        yield return new WaitForSecondsRealtime(.4f);
+
+        var mask = (Texture2D)fog.texture;
+        var bounds = fog.material.GetVector("_VisionBounds");
+        var observer = fog.material.GetVector("_SightCircle");
+        Assert.That(Vector2.Distance(tactical.PlayerPosition, player), Is.LessThan(2));
+        int row = Mathf.Clamp(Mathf.FloorToInt((center.y - bounds.y) / bounds.w * mask.height), 0, mask.height - 1);
+        int[] occupied = Enumerable.Range(0, mask.width).Where(x => mask.GetPixel(x, row).a > .5f).ToArray();
+        Assert.That(occupied.Length, Is.GreaterThan(2));
+        int edge = direction > 0 ? occupied.First() : occupied.Last();
+        int step = direction > 0 ? 1 : -1;
+        Assert.That(edge - step, Is.InRange(0, mask.width - 1));
+        Assert.That(mask.GetPixel(edge, row).b, Is.InRange(.5f, .95f));
+        Assert.That(mask.GetPixel(edge - step, row).a, Is.Zero);
+        Assert.That(mask.GetPixel(edge - step, row).g, Is.Zero);
+        float edgeX = bounds.x + (edge + .5f) * bounds.z / mask.width;
+        float sampleY = bounds.y + (row + .5f) * bounds.w / mask.height;
+        Assert.That(tactical.FieldVisibilityAt(new Vector2(edgeX, sampleY)), Is.EqualTo(FieldVisibilityState.Current));
+        Assert.That(Vector2.Distance(new Vector2(edgeX, sampleY), new Vector2(observer.x, observer.y)), Is.GreaterThan(radius));
+
+        // 실제 Stage_1의 CU 마스크와 이동한 플레이어 원으로 동일 셰이더를 GPU에서 렌더링합니다.
+        var renderBounds = Rect.MinMaxRect(Mathf.Min(edgeX, observer.x - radius) - 5, center.y - radius - 5,
+            Mathf.Max(edgeX, observer.x + radius) + 5, center.y + radius + 5);
+        var material = new Material(fog.material);
+        Texture2D rendered = null;
+        try
+        {
+            material.SetVector("_DrawBounds", new Vector4(renderBounds.x, renderBounds.y, renderBounds.width, renderBounds.height));
+            rendered = TacticalHudTests.RenderFieldFog(mask, material);
+            float SampleAlpha(Vector2 world)
+            {
+                int x = Mathf.Clamp(Mathf.FloorToInt((world.x - renderBounds.x) / renderBounds.width * rendered.width), 0, rendered.width - 1);
+                int y = Mathf.Clamp(Mathf.FloorToInt((world.y - renderBounds.y) / renderBounds.height * rendered.height), 0, rendered.height - 1);
+                return rendered.GetPixel(x, y).a;
+            }
+            Assert.That(SampleAlpha(new Vector2(edgeX, sampleY)), Is.InRange(.02f, .98f));
+            Assert.That(SampleAlpha(new Vector2(observer.x, observer.y)), Is.LessThan(.02f));
+
+            string captureDirectory = System.Environment.GetEnvironmentVariable("TEAMHJD_FIELD_FOG_QA_DIR");
+            if (!string.IsNullOrEmpty(captureDirectory))
+            {
+                System.IO.Directory.CreateDirectory(captureDirectory);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(captureDirectory, "stage1-field-fog-mask.png"), rendered.EncodeToPNG());
+                var preview = TacticalHudTests.RenderFieldFog(mask, material, Color.white);
+                try
+                {
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(captureDirectory, "stage1-visibility-preview.png"), preview.EncodeToPNG());
+                }
+                finally { Object.DestroyImmediate(preview); }
+            }
+        }
+        finally
+        {
+            if (rendered != null) Object.DestroyImmediate(rendered);
+            Object.DestroyImmediate(material);
+        }
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
     public IEnumerator SharedFieldSightSurvivesMapPanAndDebugNeverExplores()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");

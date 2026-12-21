@@ -24,9 +24,10 @@ public sealed class FieldVisibility : IDisposable
     private readonly Color32[] _pixels;
     private readonly bool[] _captured;
     private readonly byte[] _turretCoverage;
+    private readonly byte[] _capturedCoverage;
     private List<(Vector2 position, float radius)> _turretSight = new();
     private List<(Vector2 position, float radius)> _nextTurretSight = new();
-    private const float FadeWidth = 2.2f;
+    internal const float FadeWidth = 2.2f;
     private const float TurretSightMultiplier = 1.2f;
     private RegionGridSnapshot _region;
     private Vector2 _center, _bakedCenter;
@@ -46,6 +47,7 @@ public sealed class FieldVisibility : IDisposable
         _pixels = new Color32[_width * _height];
         _captured = new bool[_pixels.Length];
         _turretCoverage = new byte[_pixels.Length];
+        _capturedCoverage = new byte[_pixels.Length];
         _exploration = exploration ?? throw new ArgumentNullException(nameof(exploration));
         if (_exploration.Bounds != bounds || _exploration.Seen?.Length != _pixels.Length)
         {
@@ -97,9 +99,11 @@ public sealed class FieldVisibility : IDisposable
                 float dx = Bounds.xMin + (x + .5f) * sampleWidth - _center.x;
                 bool terrainVisible = _captured[i] || _turretCoverage[i] >= 128;
                 if (dx * dx + dy * dy <= radiusSquared || terrainVisible) _exploration.Seen[i] = 1;
-                // 경계 렌더러는 G로 외부 시야를 읽고, 지도는 A에서 실제 점유만 읽습니다.
+                // R은 탐사 기억, G는 외부 현재 시야, A는 실제 점유입니다.
+                // B에는 터렛과 확보된 땅의 표시용 거리장을 합쳐 연속적인 시야 경계를 만듭니다.
+                byte externalCoverage = Math.Max(_turretCoverage[i], _capturedCoverage[i]);
                 _pixels[i] = new Color32(_exploration.Seen[i] != 0 ? (byte)255 : (byte)0,
-                    terrainVisible ? (byte)255 : (byte)0, _turretCoverage[i], _captured[i] ? (byte)255 : (byte)0);
+                    terrainVisible ? (byte)255 : (byte)0, externalCoverage, _captured[i] ? (byte)255 : (byte)0);
             }
         }
         Mask.SetPixels32(_pixels);
@@ -141,7 +145,7 @@ public sealed class FieldVisibility : IDisposable
             {
                 var sample = new Vector2((x + .5f) * stepX, (y + .5f) * stepY);
                 float distance = circle.radius - Vector2.Distance(sample, center);
-                byte coverage = (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f + distance / (2 * FadeWidth)) * 255);
+                byte coverage = EncodeSightDistance(distance);
                 int i = y * _width + x;
                 if (coverage > _turretCoverage[i]) _turretCoverage[i] = coverage;
             }
@@ -166,16 +170,34 @@ public sealed class FieldVisibility : IDisposable
 
     private void RebuildCaptured(RegionGridSnapshot region)
     {
-        Array.Clear(_captured, 0, _captured.Length);
-        if (region == null) return;
+        if (region == null || region.CapturedCellCount == 0)
+        {
+            Array.Clear(_captured, 0, _captured.Length);
+            Array.Clear(_capturedCoverage, 0, _capturedCoverage.Length);
+            return;
+        }
+
+        bool changed = false;
         float cellWidth = Bounds.width / _width, cellHeight = Bounds.height / _height;
         for (int y = 0; y < _height; y++)
         for (int x = 0; x < _width; x++)
         {
+            int index = y * _width + x;
             var point = new BattlefieldPoint(Bounds.xMin + (x + .5f) * cellWidth, Bounds.yMin + (y + .5f) * cellHeight);
-            _captured[y * _width + x] = region.TryIsCapturedAt(point, out bool captured) && captured;
+            bool owned = region.TryIsCapturedAt(point, out bool captured) && captured;
+            changed |= _captured[index] != owned;
+            _captured[index] = owned;
         }
+
+        // 해금 등의 메타데이터 변화나 플레이어 이동은 점유 거리장을 다시 계산하지 않습니다.
+        if (!changed) return;
+        var distances = TerritoryExpansionState.SignedDistance(_captured, _width, _height, cellWidth, cellHeight);
+        for (int index = 0; index < distances.Length; index++)
+            _capturedCoverage[index] = EncodeSightDistance(distances[index]);
     }
+
+    private static byte EncodeSightDistance(float distance) =>
+        (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f + distance / (2 * FadeWidth)) * 255);
 
     public void Dispose()
     {

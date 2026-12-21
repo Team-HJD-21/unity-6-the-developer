@@ -4,6 +4,12 @@
 
 최종 갱신: 2026-11-14. 전술 화면의 구현과 URP 재검수 범위는 다음 절을 따른다. 기존 HUD v6 인수와 새 전술 UI 인수는 구분한다.
 
+## 2026-12-21 필드 시야 경계
+
+[PR #795](https://github.com/Team-HJD-21/unity-6-the-developer/pull/795) 후속. Field·미니맵·전술지도는 `FieldVisibility`의 동일한 마스크를 사용한다. R은 탐사 기억, G는 확보 셀 및 터렛의 현재 시야, A는 확정 점유 표시다. B는 확보 지형과 활성 이력이 있는 터렛의 표시용 거리장을 합친 값이다. `FieldMap.shader`는 이동하는 플레이어의 원형 시야와 B를 합친 뒤 월드 2.2 단위의 투명도 감쇠를 한 번 적용한다. 확보 지역 경계에서 갑자기 잘리거나 두 시야가 중첩되어 내부 경계가 보이지 않도록 한다.
+
+확보 완료·상실 때 실제 확보 마스크가 변한 경우에만 기존 `TerritoryExpansionState.SignedDistance`로 거리장을 갱신한다. 플레이어 이동과 해금만으로 거리장을 다시 만들지 않는다. `FieldVisibility.At`, 탐사 기록, 지도 점유색과 시설·적 정보의 표시 조건은 실제 점유 및 시야 범위를 유지한다.
+
 ## 2026-11-13 전술 화면
 
 `InitialStagePlayerHUD.prefab`의 기존 `StageTurretControlView`를 제거하고 `TacticalCommandController`로 연결했다. 아래 과거 기록의 일반 클릭 선택·상세 패널보다 이 절을 우선한다. 실제 검증 결과와 제한은 [전술 화면 구현 기록](../../01_planning/02_implementation-records/2026/11/2026-11-13-tactical-command-view.md)을 확인한다.

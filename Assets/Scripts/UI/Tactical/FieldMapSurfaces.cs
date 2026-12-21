@@ -437,6 +437,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             _material.SetVector("_VisionBounds", Vector(sight.Bounds));
             _material.SetVector("_DrawBounds", Vector(world));
             _material.SetVector("_SightCircle", sight.ObserverCircle);
+            _material.SetFloat("_SightFadeWidth", FieldVisibility.FadeWidth);
             _material.SetFloat("_RevealAll", reveal ? 1 : 0);
             _material.SetFloat("_TerrainDetail", terrainDetail ? 1 : 0);
             _material.SetFloat("_TerrainBlur", blur);
