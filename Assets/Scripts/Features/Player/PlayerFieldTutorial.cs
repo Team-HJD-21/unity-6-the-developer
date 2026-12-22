@@ -27,7 +27,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         ("제어장치와 전력", "오른쪽 두 바는 지켜야 할 제어장치의 체력과 남은 전력이에요. 포탑을 켜면 전력이 줄어요."),
         ("낮·밤 타이머", "상단 중앙의 DAY와 NIGHT는 현재 시간대를 뜻해요. 옆의 숫자는 다음 시간대로 바뀌기까지 남은 시간이에요."),
         ("무기와 탄약", "왼쪽 아래는 현재 무기와 잔탄이에요. 기본총은 남은 탄약/최대 탄약, 냉각총은 %, 스패너는 ∞로 표시돼요. R로 재장전해요."),
-        ("대시 상태", "하단 아이콘의 어두운 효과가 사라지면 Space로 다시 대시할 수 있어요.")
+        ("대시 상태", "왼쪽 아래 게이지가 가득 차면 Space로 다시 대시할 수 있어요.")
     };
 
     private const string BombEquipInstruction =
@@ -134,7 +134,9 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         _header.ClockLabel.gameObject.SetActive(true);
         _header.HeaderBackplate.gameObject.SetActive(true);
         _weaponHud = _skillHud.GetComponentInChildren<CombatWeaponStack>(true);
-        _dashHud = _skillHud.GetComponentInChildren<PlayerDashHud>(true).transform as RectTransform;
+        var dash = _skillHud.GetComponentInChildren<PlayerDashHud>(true);
+        dash.ShowInTutorial = true;
+        _dashHud = (RectTransform)dash.transform;
         _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
         _hudNext.onClick.AddListener(AdvanceHudPage);
         Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
@@ -394,20 +396,21 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         switch (_hudPage)
         {
             case HudPage.Health:
-                _hudFocus.PointAt(_playerVitals.Slide, (RectTransform)_playerVitals.Primary.transform, Vector2.left);
+                _hudFocus.PointAt(_playerVitals.Slide, _playerVitals.Slide, Vector2.left, Vector2.zero);
                 break;
             case HudPage.ControlUnit:
-                _hudFocus.PointAt(_controlUnitVitals.Slide, (RectTransform)_controlUnitVitals.Primary.transform,
-                    Vector2.right, (RectTransform)_controlUnitVitals.Secondary.transform);
+                _hudFocus.PointAt(_controlUnitVitals.Slide, _controlUnitVitals.Slide, Vector2.right, Vector2.right);
                 break;
             case HudPage.DayNight:
-                _hudFocus.PointAt((RectTransform)_header.transform, _header.HeaderBackplate, Vector2.left);
+                _hudFocus.PointAt((RectTransform)_header.transform, _header.HeaderBackplate, Vector2.left,
+                    keepAbove: (RectTransform)_title.transform.parent);
                 break;
             case HudPage.Ammo:
-                _hudFocus.PointAt((RectTransform)_weaponHud.transform, _weaponHud.PanelRect, Vector2.down);
+                // 체력바 오른쪽의 빈 공간에서 잔탄 수를 가리킵니다.
+                _hudFocus.PointAt((RectTransform)_weaponHud.transform, _weaponHud.PanelRect, Vector2.down, Vector2.up, .29f);
                 break;
             case HudPage.Dash:
-                _hudFocus.PointAt(_dashHud, _dashHud, Vector2.down);
+                _hudFocus.PointAt(_dashHud, _dashHud, Vector2.down, Vector2.zero);
                 break;
             default:
                 _hudFocus.Clear();

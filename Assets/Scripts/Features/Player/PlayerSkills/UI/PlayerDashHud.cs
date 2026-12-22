@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>보스 전투에서 로컬 플레이어 대시의 준비와 충전 상태를 표시합니다.</summary>
+/// <summary>보스 전투와 훈련장에서 로컬 플레이어 대시의 준비와 충전 상태를 표시합니다.</summary>
 [DisallowMultipleComponent]
 public sealed class PlayerDashHud : MonoBehaviour
 {
@@ -20,6 +20,7 @@ public sealed class PlayerDashHud : MonoBehaviour
     private MissionMeter _meter;
     private Graphic _icon;
     public PlayerDash Owner => _dash;
+    internal bool ShowInTutorial { get; set; }
     public bool IsConfigured => _skillHud != null && _group != null && _cooldownFill != null && _status != null;
 
     private void Awake()
@@ -92,7 +93,8 @@ public sealed class PlayerDashHud : MonoBehaviour
             _dash = _boundPlayer != null ? _boundPlayer.GetComponent<PlayerDash>() : null;
             if (_dash != null) _dash.DashInputAttempted += OnDashInput;
         }
-        bool visible = _skillHud.IsBattleLayout && _skillHud.AreCombatControlsVisible && _dash != null && _dash.isActiveAndEnabled;
+        bool visible = (_skillHud.IsBattleLayout || ShowInTutorial) && _skillHud.AreCombatControlsVisible &&
+            _dash != null && _dash.isActiveAndEnabled;
         _group.alpha = visible ? 1 : 0;
         if (!visible) return;
         float charge = 1 - _dash.CooldownProgress;

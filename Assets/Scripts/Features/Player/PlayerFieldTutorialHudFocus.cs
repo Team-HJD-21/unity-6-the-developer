@@ -14,10 +14,13 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
     private readonly Vector3[] _corners = new Vector3[4];
     private RectTransform _target;
     private RectTransform _frame;
-    private RectTransform _additionalFrame;
+    private RectTransform _keepAbove;
+    private Vector2? _fixedCorner;
+    private Vector2 _normalPosition, _appliedPosition;
     private Vector3 _normalScale;
     private Vector3 _appliedScale;
     private Vector2 _direction;
+    private float _arrowOffset;
     private Rect _bounds;
     private float _startedAt;
     private float _arrowGap;
@@ -35,14 +38,18 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
         return indicator;
     }
 
-    internal void PointAt(RectTransform target, RectTransform frame, Vector2 direction, RectTransform additionalFrame = null)
+    internal void PointAt(RectTransform target, RectTransform frame, Vector2 direction, Vector2? fixedCorner = null,
+        float arrowOffset = 0, RectTransform keepAbove = null)
     {
         if (_target == target) return;
         Clear();
         _target = target;
         _frame = frame;
-        _additionalFrame = additionalFrame;
+        _fixedCorner = fixedCorner;
+        _keepAbove = keepAbove;
+        _normalPosition = _appliedPosition = target.anchoredPosition;
         _direction = direction;
+        _arrowOffset = arrowOffset;
         _normalScale = _appliedScale = target.localScale;
         _startedAt = Time.unscaledTime;
         enabled = true;
@@ -54,46 +61,86 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
     {
         // 표시 크기 설정이 중간에 바뀌면 HUD가 적용한 최신 배율을 보존합니다.
         if (_target != null && _target.localScale == _appliedScale) _target.localScale = _normalScale;
+        if (_target != null)
+        {
+            ReadLayoutPosition();
+            _target.anchoredPosition = _normalPosition;
+        }
         _target = null;
         _bounds = default;
         base.OnDisable();
     }
 
+    // 무기판 접힘은 매 프레임 Y만 갱신하므로 두 축을 따로 확인해야 확대 보정이 X에 누적되지 않습니다.
+    private void ReadLayoutPosition()
+    {
+        var position = _target.anchoredPosition;
+        if (Mathf.Abs(position.x - _appliedPosition.x) > .01f) _normalPosition.x = position.x;
+        if (Mathf.Abs(position.y - _appliedPosition.y) > .01f) _normalPosition.y = position.y;
+    }
+
     private void LateUpdate()
     {
-        if (_target == null || !_target.gameObject.activeInHierarchy)
+        if (_target == null || _frame == null || !_target.gameObject.activeInHierarchy)
         {
             Clear();
             return;
         }
         if (_target.localScale != _appliedScale) _normalScale = _target.localScale;
+        ReadLayoutPosition();
         float elapsed = Time.unscaledTime - _startedAt;
         float progress = Mathf.Clamp01(elapsed / ZoomSeconds);
-        _appliedScale = _normalScale * Mathf.SmoothStep(1f, ZoomFactor, progress);
-        _target.localScale = _appliedScale;
-
-        Vector2 min = Vector2.positiveInfinity;
-        Vector2 max = Vector2.negativeInfinity;
-        Include(_frame, ref min, ref max);
-        if (_additionalFrame != null) Include(_additionalFrame, ref min, ref max);
+        // 다른 캔버스에 있는 패널과 화살표를 안내 캔버스의 동일한 좌표계에서 맞춥니다.
         Rect view = rectTransform.rect;
-        min = Vector2.Max(view.min + Vector2.one * 3, min - Vector2.one * 6);
-        max = Vector2.Min(view.max - Vector2.one * 3, max + Vector2.one * 6);
-        _bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        const float arrowSpace = ArrowNearestGap + ArrowTravel + 47f;
+        Vector2 lower = view.min + Vector2.one * 14 + Vector2.Max(_direction, Vector2.zero) * arrowSpace;
+        Vector2 upper = view.max - Vector2.one * 14 + Vector2.Min(_direction, Vector2.zero) * arrowSpace;
+        if (_keepAbove != null)
+        {
+            _keepAbove.GetWorldCorners(_corners);
+            lower.y = rectTransform.InverseTransformPoint(_corners[1]).y + 10f;
+        }
+        if (upper.x <= lower.x || upper.y <= lower.y) return;
+        float zoom = Mathf.SmoothStep(1f, ZoomFactor, progress);
+        _target.localScale = _normalScale * zoom;
+        Rect panel = Measure();
+        float fit = Mathf.Min(1f, Mathf.Min((upper.x - lower.x) / panel.width, (upper.y - lower.y) / panel.height));
+        if (fit < 1f)
+        {
+            zoom *= fit;
+            _target.localScale = _normalScale * zoom;
+            panel = Measure();
+        }
+        _appliedScale = _target.localScale;
+
+        // 제어장치 계기판은 오른쪽 끝, 무기판은 체력바 바로 아래의 윗변을 유지합니다.
+        Vector2 pivot = rectTransform.InverseTransformPoint(_target.position);
+        Vector2 offset = rectTransform.InverseTransformVector(_target.parent.TransformVector(_normalPosition - _target.anchoredPosition));
+        if (_fixedCorner.HasValue)
+            offset += (Rect.NormalizedToPoint(panel, _fixedCorner.Value) - pivot) * (1f / zoom - 1f);
+        offset.x = Mathf.Clamp(offset.x, lower.x - panel.xMin, upper.x - panel.xMax);
+        offset.y = Mathf.Clamp(offset.y, lower.y - panel.yMin, upper.y - panel.yMax);
+        _appliedPosition = _target.anchoredPosition +
+            (Vector2)_target.parent.InverseTransformVector(rectTransform.TransformVector(offset));
+        _target.anchoredPosition = _appliedPosition;
+        _bounds = new Rect(panel.min + offset - Vector2.one * 6, panel.size + Vector2.one * 12);
         float phase = Mathf.Repeat(elapsed, ArrowCycleSeconds) / ArrowCycleSeconds;
         _arrowGap = ArrowNearestGap + ArrowTravel * (.5f + .5f * Mathf.Cos(phase * 2f * Mathf.PI));
         SetVerticesDirty();
     }
 
-    private void Include(RectTransform frame, ref Vector2 min, ref Vector2 max)
+    private Rect Measure()
     {
-        frame.GetWorldCorners(_corners);
+        Vector2 min = Vector2.positiveInfinity;
+        Vector2 max = Vector2.negativeInfinity;
+        _frame.GetWorldCorners(_corners);
         foreach (Vector3 corner in _corners)
         {
             var point = (Vector2)rectTransform.InverseTransformPoint(corner);
             min = Vector2.Min(min, point);
             max = Vector2.Max(max, point);
         }
+        return new Rect(min, max - min);
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)
@@ -113,6 +160,7 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
 
         float radius = Mathf.Abs(_direction.x) * _bounds.width * .5f + Mathf.Abs(_direction.y) * _bounds.height * .5f;
         Vector2 tip = _bounds.center - _direction * (radius + _arrowGap);
+        tip.x += _bounds.width * _arrowOffset;
         Vector2 back = -_direction * 14f;
         Vector2 side = Vector2.Perpendicular(_direction) * 11f;
         Line(mesh, tip, tip - _direction * 47f, 5, color);
