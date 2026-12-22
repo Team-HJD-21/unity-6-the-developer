@@ -38,5 +38,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity
     guid: ecb21ba3066348519ba98127f319cf9f
-  m_configObjects: {}
+  - enabled: 1
+    path: Assets/Scenes/Gameplay/Stage_2.unity
+    guid: 5e81bef9e4f17b146881037f01f251de
+  m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 99f9c9493070a9d4c979a8fec7c5a8d3, type: 2}
   m_UseUCBPForAssetBundles: 0
