@@ -151,7 +151,7 @@ public sealed partial class PlayerBullet : MonoBehaviour
         _hasHit = false;
         _piercedTargets.Clear();
         if (_spriteRenderer != null) _spriteRenderer.color = color;
-        if (_view != null) _view.Configure(cryogenic, color);
+        if (_view != null) _view.Configure(cryogenic, color, SourceWeapon == WeaponType.Sniper);
         Launch(direction.normalized);
         return true;
     }
@@ -190,7 +190,10 @@ public sealed partial class PlayerBullet : MonoBehaviour
 
     private void Update()
     {
-        if (FieldSimulationTime.CanAdvance(this) && GameSeconds >= _expiresAt) Destroy(gameObject);
+        if (!FieldSimulationTime.CanAdvance(this) || GameSeconds < _expiresAt) return;
+        // 지연 파괴를 기다리면 같은 프레임의 다음 저격에 이전 연속 명중 보너스가 남습니다.
+        RetireVolley();
+        Destroy(gameObject);
     }
 
     private void FixedUpdate()
@@ -312,16 +315,17 @@ public sealed partial class PlayerBullet : MonoBehaviour
             _shatterResearch.CryoShatterMultiplier(health) : 1f;
         float shatter = multiplier;
         float damage = _damage;
+        bool weak = false;
         if (_sniper != null || _replicaSniper)
         {
             float distance = Vector2.Distance(_sniperOrigin, health.transform.position);
             multiplier *= 1f + .5f * Mathf.Clamp01(distance / PlayerSkillResearch.SniperFullDistance);
-            if (_weakTargets?.Contains(health) == true || (_restoredWeakTargets != null &&
-                health.TryGetComponent<SceneEntityIdentity>(out var identity) && _restoredWeakTargets.Contains(identity.EntityId.Value)))
-                damage = Mathf.Max(damage, _weakDamage);
+            weak = _weakDamage > 0 && (_weakTargets?.Contains(health) == true || (_restoredWeakTargets != null &&
+                health.TryGetComponent<SceneEntityIdentity>(out var identity) && _restoredWeakTargets.Contains(identity.EntityId.Value)));
+            if (weak) damage = Mathf.Max(damage, _weakDamage);
         }
         bool damaged = health.TryTakeDamage(Mathf.RoundToInt(damage * multiplier), AttackSourceType.Player, _flightDirection);
-        if (damaged) _sniper?.Confirm();
+        if (damaged) _sniper?.Confirm(weak ? health : null);
         if (damaged && shatter > 1f) _shatterResearch.ConsumeCryoShatter(health);
         if (damaged && _drone != null) _drone.OnHit(health, _replica);
         return damaged;

@@ -1007,6 +1007,30 @@ public sealed class PlayerSkillTreeRuntimeTests
             InputSystem.Update();
             update.Invoke(attack, null);
             Assert.That(ammo.CurrentRounds, Is.EqualTo(before - 1));
+
+            float ReadDamage()
+            {
+                var bullet = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None)
+                    .Single(b => b.gameObject.scene == _scene);
+                float result = (float)typeof(PlayerBullet).GetField("_damage", Private).GetValue(bullet);
+                Object.DestroyImmediate(bullet.gameObject);
+                return result;
+            }
+
+            float tap = ReadDamage();
+            Assert.That(tap, Is.EqualTo(45f));
+            foreach (var (seconds, multiplier) in new[] { (.75, 1.875f), (1.5, 3.5f), (2.0, 3.5f) })
+            {
+                _clock.Now += 1;
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
+                InputSystem.Update();
+                update.Invoke(attack, null);
+                _clock.Now += seconds;
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left, false));
+                InputSystem.Update();
+                update.Invoke(attack, null);
+                Assert.That(ReadDamage(), Is.EqualTo(tap * multiplier).Within(.001f), $"충전 {seconds}초");
+            }
         }
         finally
         {
@@ -1014,6 +1038,115 @@ public sealed class PlayerSkillTreeRuntimeTests
             InputSystem.settings = originalSettings;
             Object.Destroy(settings);
         }
+    }
+
+    [UnityTest]
+    public IEnumerator SniperWeakPointChangesPerChargeAndOnlyConfirmsActualDamage()
+    {
+        Reward();
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Reward();
+        for (int i = 0; i < 5; i++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.SniperTrait), Is.True);
+        _player.GetComponent<PlayerArmory>().State.Equip(0, WeaponType.Sniper);
+        Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.Sniper), Is.True);
+        var view = new GameObject("Sniper camera", typeof(Camera), typeof(MatchCameraFollow));
+        SceneManager.MoveGameObjectToScene(view, _scene);
+        view.GetComponent<Camera>().orthographic = true;
+        view.GetComponent<MatchCameraFollow>().Bind(_player.transform);
+        var enemy = PrecisionTarget(Vector2.right * 7);
+        enemy.tag = "Enemy";
+        yield return null;
+        var attack = _player.GetComponent<PlayerAttack>();
+        var input = _player.GetComponent<PlayerInputHandler>();
+        input.enabled = true;
+        Aim(Vector2.right * 7);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        var handle = typeof(PlayerAttack).GetMethod("HandleSniperInput", Private);
+        void Hold() => handle.Invoke(attack, new object[] { true, false });
+        void Cancel() => typeof(PlayerAttack).GetMethod("CancelSniperCharge", Private).Invoke(attack, null);
+        Hold();
+        var root = _player.transform.Find("Sniper Focus");
+        Assert.That(root, Is.Not.Null);
+        Assert.That(root.Find("Streak"), Is.Null);
+        Assert.That(root.Find("Charge").GetComponent<SpriteRenderer>().enabled, Is.True);
+        _clock.Now = .19;
+        Hold();
+        Assert.That(root.Find("Weak Point"), Is.Null);
+        _clock.Now = .2;
+        Hold();
+        var marker = root.Find("Weak Point").GetComponent<SpriteRenderer>();
+        var overlay = root.GetComponent<UnityEngine.Rendering.SortingGroup>();
+        Assert.That(overlay.sortAtRoot, Is.True);
+        Assert.That(SortingLayer.GetLayerValueFromID(overlay.sortingLayerID),
+            Is.GreaterThan(SortingLayer.GetLayerValueFromID(SortingLayer.NameToID("Entities"))));
+        Vector2 first = marker.transform.position;
+        Vector3 start = _player.transform.position;
+        _player.transform.position = start + Vector3.up * 3;
+        Aim(Vector2.right * 7 + Vector2.down * 3);
+        Hold();
+        Assert.That((Vector2)marker.transform.position, Is.EqualTo(first), "충전 중 플레이어가 옆으로 움직여도 약점은 돌아가지 않습니다.");
+        Vector3 targetStart = enemy.transform.position;
+        enemy.transform.position = targetStart + Vector3.up * 100;
+        Physics2D.SyncTransforms();
+        Hold();
+        Assert.That(marker.enabled, Is.False);
+        enemy.transform.position = targetStart + Vector3.up;
+        Physics2D.SyncTransforms();
+        Hold();
+        Assert.That(marker.enabled, Is.True);
+        Assert.That((Vector2)marker.transform.position, Is.EqualTo(first + Vector2.up), "같은 적이 다시 보이면 처음 뽑은 위치가 그대로 따라옵니다.");
+        _player.transform.position = start;
+        enemy.transform.position = targetStart;
+        Physics2D.SyncTransforms();
+        Aim(Vector2.right * 7);
+        Cancel();
+        Assert.That(marker.enabled, Is.False);
+        Hold();
+        Assert.That(marker.enabled, Is.False, "재충전 직후에는 이전 약점이 노출되지 않습니다.");
+        _clock.Now += .21;
+        Hold();
+        Vector2 point = marker.transform.position;
+        Assert.That(Vector2.Distance(first, point), Is.GreaterThan(.15f));
+        Assert.That(point.x, Is.LessThan(enemy.transform.position.x));
+        Assert.That(enemy.GetComponent<Collider2D>().OverlapPoint(point), Is.True);
+        Aim(point - (Vector2)_player.transform.position);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        Hold();
+        Assert.That(marker.sprite.name, Is.EqualTo("Weak Lock"));
+        Assert.That(attack.TryFire(), Is.True);
+        Cancel();
+        Assert.That(marker.enabled, Is.True);
+        Assert.That(root.Find("Weak Hit Bonus"), Is.Null);
+        var bullet = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None).Single(b => b.gameObject.scene == _scene);
+        float distance = Vector2.Distance(bullet.transform.position, enemy.transform.position);
+        int before = enemy.CurrentHealth;
+        Assert.That(typeof(PlayerBullet).GetMethod("TryDamageEnemy", Private).Invoke(bullet, new object[] { enemy }), Is.True);
+        Assert.That(before - enemy.CurrentHealth, Is.EqualTo(Mathf.RoundToInt(45f * 1.5f * (1 + .5f * distance / 24f))));
+        Assert.That(root.Find("Weak Hit Bonus").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("x1.5"));
+        typeof(PlayerAttack).GetMethod("LateUpdate", Private).Invoke(attack, null);
+        var gun = _player.GetComponent<PlayerWeaponVisual>().Renderer;
+        var aura = gun.transform.Find("Sniper Aura").GetComponent<SpriteRenderer>();
+        Assert.That(aura.enabled, Is.True);
+        Assert.That(aura.sortingOrder, Is.LessThan(gun.sortingOrder));
+        Assert.That(aura.flipY, Is.EqualTo(gun.flipY));
+        Assert.That(aura.bounds.Contains(gun.bounds.min), Is.True);
+        Assert.That(aura.bounds.Contains(gun.bounds.max), Is.True);
+        Object.DestroyImmediate(bullet.gameObject);
+        _clock.Now += 2;
+        Hold();
+        Assert.That(marker.enabled, Is.False);
+        Assert.That(attack.TryFire(), Is.True);
+        Cancel();
+        var next = Object.FindObjectsByType<PlayerBullet>(FindObjectsSortMode.None).Single(b => b.gameObject.scene == _scene);
+        var tint = next.GetComponent<SpriteRenderer>().color;
+        Assert.That(tint, Is.Not.EqualTo(Color.white));
+        Assert.That(tint, Is.EqualTo(new Color(aura.color.r, aura.color.g, aura.color.b, 1)));
+        Assert.That(next.transform.Find("Tracer Glow").GetComponent<SpriteRenderer>().color.r, Is.EqualTo(tint.r));
+        Assert.That(marker.enabled, Is.False, "약점 노출 전에 쏘면 조준 판정도 남지 않습니다.");
+        Object.DestroyImmediate(next.gameObject);
+        typeof(PlayerAttack).GetMethod("LateUpdate", Private).Invoke(attack, null);
+        Assert.That(aura.enabled, Is.False, "빗나가면 무기를 감싸던 빛이 사라집니다.");
     }
 
     [UnityTest]
@@ -1047,7 +1180,8 @@ public sealed class PlayerSkillTreeRuntimeTests
         pair = Fire();
         Object.DestroyImmediate(pair[0].gameObject);
         Assert.That(hits.Count, Is.EqualTo(1));
-        Object.DestroyImmediate(pair[1].gameObject);
+        _clock.Now += .85;
+        typeof(PlayerBullet).GetMethod("Update", Private).Invoke(pair[1], null);
         Assert.That(hits.Count, Is.Zero);
         yield break;
     }

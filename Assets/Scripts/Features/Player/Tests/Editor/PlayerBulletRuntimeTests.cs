@@ -203,7 +203,9 @@ public sealed class PlayerBulletRuntimeTests
         Assert.That(_bullets.Count, Is.EqualTo(1));
         var bullet = _bullets.Single();
         Assert.That(Vector3.Distance(bullet.transform.position, _muzzle.position), Is.LessThan(.001f));
-        Assert.That(Vector2.Distance(bullet.GetComponent<Rigidbody2D>().linearVelocity, Vector2.down * 70f), Is.LessThan(.001f));
+        Assert.That(Vector2.Distance(bullet.GetComponent<Rigidbody2D>().linearVelocity, Vector2.down * 100f), Is.LessThan(.001f));
+        Assert.That(bullet.FlightSpeed * bullet.FlightLifetime, Is.EqualTo(84f).Within(.001f));
+        Assert.That(bullet.FlightLifetime, Is.LessThan(.85f));
         Assert.That(new SerializedObject(bullet).FindProperty("_damage").floatValue, Is.EqualTo(45f));
         yield return WaitGameTime(.25f);
         Assert.That(_attack.TryFire(), Is.False, "The slower sniper interval must not reuse the default gun interval.");
@@ -545,7 +547,11 @@ public sealed class PlayerBulletRuntimeTests
         wall.transform.position = _muzzle.position + Vector3.down * 1.8f;
         var bullet = CreateSniper();
         Physics2D.SyncTransforms();
-        for (int step = 0; step < 8 && bullet != null; step++) yield return new WaitForFixedUpdate();
+        // 에디터 테스트에서는 여러 렌더 프레임 동안 물리 시계가 한 번만 전진할 수 있습니다.
+        double end = Time.fixedTimeAsDouble + 8 * Time.fixedDeltaTime;
+        double timeout = Time.realtimeSinceStartupAsDouble + 5;
+        while (bullet != null && Time.fixedTimeAsDouble < end && Time.realtimeSinceStartupAsDouble < timeout)
+            yield return null;
         Assert.That(bullet == null, Is.True, "A forest body must stop a penetrating round.");
         Assert.That(first.CurrentHealth, Is.EqualTo(first.MaxHealth - 1));
         Assert.That(second.CurrentHealth, Is.EqualTo(second.MaxHealth - 1));

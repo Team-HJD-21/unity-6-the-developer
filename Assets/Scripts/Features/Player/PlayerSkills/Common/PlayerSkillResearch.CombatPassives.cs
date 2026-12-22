@@ -17,6 +17,11 @@ public sealed partial class PlayerSkillResearch
     internal const float SniperFullDistance = 24f;
     internal const int MaximumSniperStreak = 5;
     internal const float SniperChargeSeconds = 1.5f;
+    internal const float SniperFullChargeMultiplier = 3.5f;
+
+    // 짧은 클릭은 기본 피해를 유지하고, 충전 후반에 추가 피해가 더 크게 오릅니다.
+    internal static float SniperChargeMultiplier(float charge) =>
+        1f + charge + (SniperFullChargeMultiplier - 2f) * charge * charge;
     internal const float IceFieldSeconds = 3f, FreezeSeconds = 1f, FreezeImmunity = 3f;
     internal static float CryoRangeMultiplier(int rank) => rank > 0 ? 1.35f : 1f;
     internal static int ChainDetonationSeconds(int rank) => rank > 0 ? 2 + rank : 0;

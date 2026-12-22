@@ -11,12 +11,14 @@ public sealed class PlayerProjectileView : MonoBehaviour
     private Color _tint;
     private TrailRenderer _tracer;
 
-    public void Configure(bool cryogenic, Color tint)
+    public void Configure(bool cryogenic, Color tint, bool sniper = false)
     {
         _renderer = GetComponent<SpriteRenderer>();
         _tint = tint;
-        // 일반탄은 비행 프레임에 그려진 원래 색상을 사용합니다.
-        _renderer.color = Color.white;
+        // 저격탄은 발사 당시의 총신 색을 유지하고 다른 탄은 비행 프레임의 색을 사용합니다.
+        _renderer.color = sniper ? tint : Color.white;
+        if (sniper && transform.Find("Tracer Glow") is Transform glow && glow.TryGetComponent<SpriteRenderer>(out var trace))
+            trace.color = new Color(tint.r, tint.g, tint.b, .55f);
         if (_tracer != null) SetEnhanced(false);
         GetComponent<Animator>().Play(cryogenic ? "Base Layer.Cryo" : "Base Layer.Warm", 0, 0f);
     }

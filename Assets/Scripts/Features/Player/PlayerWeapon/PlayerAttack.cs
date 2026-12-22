@@ -100,6 +100,7 @@ public partial class PlayerAttack : MonoBehaviour
         bool aiming = _precision != null && _precision.IsAiming;
         bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
         if (!HandleSniperInput(held, aiming) && held) TryFire();
+        _focus?.Tick(_sniperHits.Count, GameSeconds);
         if (_cryoSpray == null) return;
         if (held && CanAttack && FieldSimulationTime.CanAdvance(this) && _selection.CurrentWeapon == WeaponType.CryoBlaster &&
             (_ammo == null || _ammo.CanFire(WeaponType.CryoBlaster)) && TryGetMuzzle(out var muzzle) && TryGetAimDirection(out var direction))
@@ -124,6 +125,7 @@ public partial class PlayerAttack : MonoBehaviour
     private void OnDisable()
     {
         CancelSniperCharge();
+        _focus?.Hide();
         if (_input != null) _input.CancelAttackGesture();
         if (_cryoSpray != null) _cryoSpray.Stop(true);
         if (SecondarySpray != null) SecondarySpray.Stop(true);
@@ -145,6 +147,7 @@ public partial class PlayerAttack : MonoBehaviour
             _lastMiss = _shotSequence;
             _sniperHits.Clear();
             CancelSniperCharge();
+            _focus?.Hide();
         }
         if (trait is null or PlayerPassiveSkill.CryoTrait) _cryoSpray?.ClearColdEffects();
     }
@@ -175,7 +178,8 @@ public partial class PlayerAttack : MonoBehaviour
             shot.damage *= GetComponent<PlayerDualWieldSkill>()?.UpgradeMultiplier ?? 1f;
         if (_selection.CurrentWeapon == WeaponType.Sniper && SniperRank > 0)
         {
-            shot.damage *= (1f + charge) * (1f + .1f * _sniperHits.Count);
+            shot.damage *= PlayerSkillResearch.SniperChargeMultiplier(charge) * (1f + .1f * _sniperHits.Count);
+            if (_sniperHits.Count > 0) shot.color = PlayerSniperWeakPoints.StreakColor(_sniperHits.Count);
             _volley = new SniperVolley(this, ++_shotSequence, SniperRank, false);
         }
         bool fired;
@@ -341,7 +345,8 @@ public partial class PlayerAttack : MonoBehaviour
         {
             bullet.SetRound(round);
             if (_volley != null && weapon == WeaponType.Sniper)
-                bullet.BindSniper(_volley, spawnPosition, critical, _volley.Rank >= 5 ? _focus?.Snapshot(direction) : null);
+                bullet.BindSniper(_volley, spawnPosition, critical,
+                    _volley.Rank >= 5 ? _focus?.Snapshot(spawnPosition, direction, _volley.Id) : null);
             bullet.LimitFlightDistance(maximumDistance);
             if (TryGetComponent<PlayerHologramSkill>(out var echo) && echo.Active)
                 echo.RepeatProjectile(prefab, bullet, spawnPosition, direction, damage, maximumDistance, secondary, spread, barrageFinisher);

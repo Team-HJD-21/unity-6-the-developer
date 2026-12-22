@@ -54,7 +54,7 @@ public sealed partial class PlayerBullet
         if (field != null) field.RestoreBody(_body, body); else body.Apply(_body);
         _expiresAt = GameSeconds + remaining;
         if (_spriteRenderer != null) _spriteRenderer.color = state.Color;
-        if (_view != null) _view.Configure(state.Cryogenic, state.Color);
+        if (_view != null) _view.Configure(state.Cryogenic, state.Color, SourceWeapon == WeaponType.Sniper);
         SetRound(state.Round);
         _restoredWeakTargets = state.WeakIds.Length > 0 ? new System.Collections.Generic.HashSet<string>(state.WeakIds) : null;
     }

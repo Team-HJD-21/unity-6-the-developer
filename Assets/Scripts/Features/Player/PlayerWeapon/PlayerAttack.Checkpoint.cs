@@ -148,6 +148,7 @@ public partial class PlayerAttack : ICheckpointParticipant
     {
         if (_cryoSpray != null) _cryoSpray.Stop(true);
         CancelSniperCharge();
+        _focus?.Hide();
         _cryoSpray?.ClearColdEffects();
         RemoveProjectiles();
         _shotSequence = state.Sequence;

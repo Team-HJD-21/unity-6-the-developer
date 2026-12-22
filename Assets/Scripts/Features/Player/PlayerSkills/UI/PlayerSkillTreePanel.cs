@@ -516,9 +516,9 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         (PlayerPassiveSkill.CryoTrait, 5) => "탄창 소진 시 내 지대가 모두 폭발\n피해 40 · 빙결 1초 (보스는 감속)",
         (PlayerPassiveSkill.SniperTrait, 1) => "거리에 비례해 피해 최대 +50% (24m)",
         (PlayerPassiveSkill.SniperTrait, 2) => "명중마다 피해 +10% (최대 5회)\n빗나가면 초기화",
-        (PlayerPassiveSkill.SniperTrait, 3) => "좌클릭을 놓으면 발사 · 최대 1.5초\n완충 시 피해 200%",
+        (PlayerPassiveSkill.SniperTrait, 3) => $"좌클릭을 놓으면 발사 · 최대 {PlayerSkillResearch.SniperChargeSeconds:0.#}초\n완충 시 피해 {PlayerSkillResearch.SniperFullChargeMultiplier * 100f:0}%",
         (PlayerPassiveSkill.SniperTrait, 4) => "연속 명중마다 충전 시간 10% 단축\n최대 50% 단축",
-        (PlayerPassiveSkill.SniperTrait, 5) => "충전 중 적에게 표시된 방향에서\n맞히면 확정 치명타",
+        (PlayerPassiveSkill.SniperTrait, 5) => "충전 0.2초 후 약점 노출\n금색 표시를 맞히면 확정 치명타",
         _ => DefaultGunEffect(rank)
     };
 

@@ -5,6 +5,7 @@ using UnityEngine;
 /// <summary>스나이퍼 평타의 홀드 입력, 거리 보정과 발사 단위 연속 명중 기록입니다.</summary>
 public partial class PlayerAttack
 {
+    private const double WeakPointDelaySeconds = .2;
     private PlayerSkillResearch _sniperResearch;
     private int SniperRank => (_sniperResearch ??= GetComponent<PlayerSkillResearch>())?.PassiveRank(PlayerPassiveSkill.SniperTrait) ?? 0;
     private readonly List<int> _sniperHits = new(PlayerSkillResearch.MaximumSniperStreak + 1);
@@ -17,8 +18,16 @@ public partial class PlayerAttack
 
     private bool HandleSniperInput(bool held, bool aiming)
     {
-        if (_selection == null || _selection.CurrentWeapon != WeaponType.Sniper || SniperRank < 3 ||
+        if (_selection == null || _selection.CurrentWeapon != WeaponType.Sniper || SniperRank < 2 ||
             _input == null || _input.ActiveController is not LocalPlayerInputController local)
+        {
+            CancelSniperCharge();
+            _focus?.Hide();
+            return false;
+        }
+        _focus ??= new PlayerSniperWeakPoints(transform, _visual);
+        _focus.SetVisible(!aiming && CanAttack && !TeamHJD.Game.Presentation.HudPresentationVisibility.IsSuppressed);
+        if (SniperRank < 3)
         {
             CancelSniperCharge();
             return false;
@@ -35,7 +44,7 @@ public partial class PlayerAttack
             _chargeInput = local;
             _chargeStart = GameSeconds;
             _chargeDuration = PlayerSkillResearch.SniperChargeSeconds * (SniperRank >= 4 ? 1f - .1f * _sniperHits.Count : 1f);
-            _focus ??= new PlayerSniperWeakPoints(transform);
+            _focus.BeginCharge();
         }
         if (_chargeInput == null)
         {
@@ -44,7 +53,14 @@ public partial class PlayerAttack
             return true;
         }
         float charge = Mathf.Clamp01((float)(GameSeconds - _chargeStart) / _chargeDuration);
-        if (held) _focus.Show(charge, SniperRank >= 5);
+        if (held)
+        {
+            if (SniperRank >= 5 && GameSeconds >= _chargeStart + WeakPointDelaySeconds &&
+                TryGetPrimaryShot(out var muzzle, out var direction))
+                _focus.Show(charge, true, muzzle.position, direction);
+            else
+                _focus.Show(charge, false, default, default);
+        }
         else
         {
             if (local.ReleasedPrimary) FireWeapon(charge);
@@ -57,7 +73,7 @@ public partial class PlayerAttack
     {
         if (_chargeInput == null) return;
         _chargeInput = null;
-        _focus.Hide();
+        _focus.EndCharge();
     }
 
     private void OnApplicationFocus(bool focused)
@@ -97,8 +113,10 @@ public partial class PlayerAttack
             Hit = hit;
         }
 
-        internal void Confirm()
+        internal void Confirm(EnemyHealth weakTarget)
         {
+            if (weakTarget != null && _owner != null && _owner._baseStats != null)
+                _owner._focus?.Confirm(weakTarget, Id, _owner.GameSeconds, _owner._baseStats.CriticalDamageMultiplier);
             if (Hit) return;
             Hit = true;
             if (Rank >= 2 && _owner != null) _owner.ResolveVolley(Id, true);
@@ -106,7 +124,9 @@ public partial class PlayerAttack
 
         internal void Retire()
         {
-            if (--Remaining == 0 && !Hit && Rank >= 2 && _owner != null) _owner.ResolveVolley(Id, false);
+            if (--Remaining != 0 || _owner == null) return;
+            _owner._focus?.Retire(Id);
+            if (!Hit && Rank >= 2) _owner.ResolveVolley(Id, false);
         }
     }
 }

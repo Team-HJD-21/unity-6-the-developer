@@ -318,6 +318,9 @@ public sealed partial class PlayerWeaponVisual
         direction.Normalize(); return true;
     }
 
+    internal bool IsSniperVisible(SpriteRenderer image) =>
+        image != null && image.enabled && image.sprite != null && image.sprite == _aimSniper?.sprite;
+
     private bool TryGetContinuousMuzzlePosition(out Vector3 position)
     {
         position = default;
