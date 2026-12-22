@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: CU_C2
   m_EditorClassIdentifier:
-  _node: 7
+  _effect: 4
   _id: CU_C2
   _displayName: "\ub300\uc6a9\ub7c9 \ucd95\uc804\uae30"
   _effectDescription: "\ucd1d \uc804\ub825\ub7c9 +20% \ucd94\uac00"

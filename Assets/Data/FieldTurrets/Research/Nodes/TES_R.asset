@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: TES_R
   m_EditorClassIdentifier:
-  _node: 21
+  _effect: 21
   _id: TES_R
   _displayName: "Tesla \uc5f0\uc1c4 \ud655\uc7a5"
   _effectDescription: "\ub300\uc0c1 \uc0ac\uc774 \uc5f0\uc1c4 \uac70\ub9ac +10% / \ub2e8\uacc4"

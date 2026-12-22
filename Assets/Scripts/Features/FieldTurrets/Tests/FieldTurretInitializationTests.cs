@@ -69,7 +69,7 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             Assert.That(state.HasEverActivated, Is.True);
 
             var restored = new FieldTurretRuntimeState();
-            restored.RestoreState(state.CaptureState(_definition), _definition, null);
+            restored.RestoreState(state.CaptureState(_definition), _definition);
             Assert.That(restored.IsActivated, Is.False);
             Assert.That(restored.HasEverActivated, Is.True);
         }
@@ -139,56 +139,39 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         public void InvalidHealthIsRejected(int health) =>
             Assert.Throws<ArgumentOutOfRangeException>(() => new FieldTurretInitializationData(_definition, health));
 
-        [Test]
-        public void MissingAndInvalidUpgradeAreRejected()
-        {
-            Assert.Throws<ArgumentException>(() => new FieldTurretInitializationData(_definition, 60, upgradeLevel: 1));
-            var upgrade = MakeUpgrade();
-            SetField(upgrade, "_compatibleDefinitionIds", new List<string> { "another-definition" });
-            Assert.Throws<ArgumentException>(() => new FieldTurretInitializationData(_definition, 60, upgrade: upgrade, upgradeLevel: 1));
-        }
-
         [TestCase("canon_low_power")]
         [TestCase("canon_high_firepower")]
         [TestCase("missile_low_power")]
         [TestCase("missile_high_firepower")]
         public void WorldCheckpointDropsRetiredBranchBeforeContentLookup(string legacyId)
         {
-            var state = new FieldTurretRuntimeState.State(_definition.Id, 100, 37, false, false,
+            var state = FieldTurretRuntimeState.State.FromSavedFields(_definition.Id, 100, 37, false, false,
                 false, false, 3, legacyId, 5, .5f, .5f, -.5f, 0d);
-            state.ValidateFor(_definition, null);
-            Assert.That(state.UpgradeId, Is.Empty);
-            Assert.That(state.UpgradeLevel, Is.Zero);
-            Assert.That(state.DamageModifierRatio, Is.Zero);
-            Assert.That(state.PowerModifierRatio, Is.Zero);
-            Assert.That(state.RangeModifierRatio, Is.Zero);
+            state.ValidateFor(_definition);
             Assert.That(state.DamageBonus, Is.EqualTo(3));
             Assert.That(state.CurrentHealth, Is.EqualTo(37));
         }
 
         [Test]
-        public void OnlyResearchAffectsStatsEvenWhenLegacyUpgradeIsLoaded()
+        public void ResearchAffectsStatsAfterInitialization()
         {
             SetField(_definition, "_range", 40f);
-            var upgrade = MakeUpgrade();
-            SetField(upgrade, "_rangeModifierRatio", 0.1f);
             var turret = MakeInactiveTurret();
-            turret.PrepareInitialization(new FieldTurretInitializationData(_definition, 100, false, false, 0, upgrade, 2), new FakePower());
+            turret.PrepareInitialization(new FieldTurretInitializationData(_definition, 100, false, false, 0), new FakePower());
             Assert.That(turret.ConfigureForTest(), Is.True);
             Assert.That(turret.EffectiveRange, Is.EqualTo(40f).Within(.001f));
 
             Assert.That(turret.EffectiveDamage, Is.EqualTo(40));
             Assert.That(turret.EffectivePower, Is.EqualTo(20));
-            Assert.That(upgrade.IsCompatibleWith(_definition.Id), Is.False);
-            var ranks = new Dictionary<FieldTurretResearchNode, int> { [FieldTurretResearchNode.CommonFirepower] = 1 };
+            var ranks = new Dictionary<string, int> { ["ALL_D"] = 1 };
             turret.ApplyResearch(new FieldTurretResearchProgress(ranks));
             Assert.That(turret.EffectiveRange, Is.EqualTo(40f).Within(.001f));
 
             Assert.That(turret.EffectiveDamage, Is.EqualTo(42));
             Assert.That(turret.EffectivePower, Is.EqualTo(20));
-            ranks[FieldTurretResearchNode.AuxiliaryCapacitor] = 1;
-            ranks[FieldTurretResearchNode.PowerRectifier] = 1;
-            ranks[FieldTurretResearchNode.CommonDetection] = 1;
+            ranks["CU_C1"] = 1;
+            ranks["CU_E1"] = 1;
+            ranks["ALL_R"] = 1;
             turret.ApplyResearch(new FieldTurretResearchProgress(ranks));
             Assert.That(turret.EffectiveRange, Is.EqualTo(42f).Within(.001f));
 
@@ -201,16 +184,15 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         }
 
         [Test]
-        public void LegacyStatePreservesHealthAndFlatBonusWithoutBranchModifiers()
+        public void InitializationPreservesHealthAndFlatBonus()
         {
             var state = new FieldTurretRuntimeState();
-            state.Initialize(new FieldTurretInitializationData(_definition, 37, true, true, 3, MakeUpgrade(), 2));
+            state.Initialize(new FieldTurretInitializationData(_definition, 37, true, true, 3));
             state.InitializeHealth(100);
             Assert.That(state.CurrentHealth, Is.EqualTo(37));
             Assert.That(state.IsLocked, Is.True);
             Assert.That(state.IsActivated, Is.False);
             Assert.That(state.InstanceId, Is.Zero);
-            Assert.That(state.UpgradeLevel, Is.EqualTo(2));
             Assert.That(state.GetEffectiveDamage(40), Is.EqualTo(43));
         }
 
@@ -250,11 +232,9 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             turret.PrepareInitialization(new FieldTurretInitializationData(_definition, 100, isLocked: true), power);
             Assert.That(turret.ConfigureForTest(), Is.True);
             int originalPower = turret.EffectivePower;
-            Assert.That(turret.ApplyUpgrade(MakeUpgrade()), Is.EqualTo(FieldTurretUpgradeResult.LegacyUpgradeRetired));
             Assert.That(turret.RequestLevelUpgrade(null, out FieldTurretBase replacement),
                 Is.EqualTo(FieldTurretLevelUpgradeResult.Locked));
             Assert.That(replacement, Is.Null);
-            Assert.That(turret.RuntimeState.UpgradeLevel, Is.Zero);
             Assert.That(turret.EffectivePower, Is.EqualTo(originalPower));
             Assert.That(power.ConsumeCalls, Is.Zero);
         }
@@ -442,7 +422,7 @@ namespace TeamHJD.Game.FieldTurrets.Tests
                 didRegister = FieldTurretInstanceRegistry.TryGetSnapshot(turret.InstanceId, out registered);
             };
             var created = Track(FieldTurretFactory.Create(prefab,
-                new FieldTurretInitializationData(_definition, 37, shouldActivate: true, upgrade: MakeUpgrade(), upgradeLevel: 2),
+                new FieldTurretInitializationData(_definition, 37, shouldActivate: true),
                 power, Vector3.zero, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
             Assert.That(didRegister, Is.True);
             Assert.That(registered.CurrentHealth, Is.EqualTo(37));
@@ -492,17 +472,16 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         }
 
         [Test]
-        public void LevelChangeTransferStillPreservesUpgradeAndHealthRatio()
+        public void LevelChangeTransferStillPreservesBonusAndHealthRatio()
         {
             var source = new FieldTurretRuntimeState();
-            source.Initialize(new FieldTurretInitializationData(_definition, 37, true, false, 3, MakeUpgrade(), 2));
+            source.Initialize(new FieldTurretInitializationData(_definition, 37, true, false, 3));
             source.AssignInstanceId(42);
             var target = new FieldTurretRuntimeState();
             source.CopyForLevelChange(target, 100, 200);
             Assert.That(target.InstanceId, Is.EqualTo(42));
             Assert.That(target.CurrentHealth, Is.EqualTo(74));
             Assert.That(target.IsLocked, Is.True);
-            Assert.That(target.UpgradeLevel, Is.EqualTo(2));
             Assert.That(target.IsActivated, Is.False);
         }
 
@@ -558,46 +537,15 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             Assert.That(power.ConsumeCalls, Is.EqualTo(1));
         }
 
-        [TestCase(false, false)]
-        [TestCase(false, true)]
-        [TestCase(true, false)]
-        [TestCase(true, true)]
-        public void ActiveTurretRejectsLegacyBranchWithoutChangingCooldown(bool upgrade, bool overheated)
-        {
-            SetField(_definition, "_level", 2);
-            var specification = MakeUpgrade();
-            var power = new FakePower();
-            var turret = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
-                new FieldTurretInitializationData(_definition, 70, upgrade: specification, upgradeLevel: 1),
-                power, Vector3.zero, Quaternion.identity).gameObject).GetComponent<InitializationProbeFieldTurret>();
-            Assert.That(turret.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Activated));
-            if (overheated) turret.BeginCoolingForTest(1f);
-            int originalId = turret.InstanceId;
-
-            Assert.That(turret.CanModifyUpgrades, Is.True);
-            Assert.That(upgrade ? turret.ApplyUpgrade(specification) : turret.DowngradeUpgrade(specification),
-                Is.EqualTo(FieldTurretUpgradeResult.LegacyUpgradeRetired));
-
-            Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-            Assert.That(turret.IsActivated, Is.True);
-            Assert.That(turret.IsCoolingDown, Is.EqualTo(overheated));
-            Assert.That(turret.CurrentHealth, Is.EqualTo(70));
-            Assert.That(FieldTurretInstanceRegistry.TryGet(originalId, out var registered), Is.True);
-            Assert.That(registered, Is.SameAs(turret));
-            Assert.That(power.ConsumeCalls, Is.EqualTo(1));
-            Assert.That(power.ReleaseCalls, Is.Zero);
-        }
-
         [UnityTest]
         public IEnumerator LevelChangeDuringCoolingKeepsDeadlineAndPowerState()
         {
             SetField(_definition, "_level", 2);
-            var specification = MakeUpgrade();
             var power = new FakePower();
             var originalPrefab = MakeInactiveTurret();
             var nextPrefab = MakeLevelPrefab(3);
             var turret = Track(FieldTurretFactory.Create(originalPrefab,
-                new FieldTurretInitializationData(_definition, 70, upgrade: specification, upgradeLevel: 1),
+                new FieldTurretInitializationData(_definition, 70),
                 power, Vector3.zero, Quaternion.identity).gameObject).GetComponent<InitializationProbeFieldTurret>();
             turret.SetCooldownAfterDeactivation(1f);
             turret.RequestActivation(true);
@@ -616,7 +564,6 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             Track(downgraded.gameObject);
             Assert.That(downgraded.InstanceId, Is.EqualTo(originalId));
             Assert.That(downgraded.CurrentHealth, Is.EqualTo(70));
-            Assert.That(downgraded.RuntimeState.UpgradeLevel, Is.EqualTo(1));
             Assert.That(downgraded.IsActivated, Is.True);
             Assert.That(downgraded.HasEverActivated, Is.True);
             Assert.That(downgraded.IsCoolingDown, Is.True);
@@ -626,33 +573,13 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         }
 
         [Test]
-        public void RetiredBranchCannotChangeReservationOrShutDownTurret()
-        {
-            var controller = Track(new GameObject("Power budget")).AddComponent<FieldTurretController>();
-            Assert.That(controller.TrySetMaximumPower(20), Is.True);
-            var upgrade = MakeUpgrade();
-            SetField(upgrade, "_powerModifierRatio", .5f);
-            var turret = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
-                FieldTurretInitializationData.CreateDefault(_definition), controller, Vector3.zero,
-                Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
-            Assert.That(turret.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Activated));
-
-            Assert.That(turret.ApplyUpgrade(upgrade), Is.EqualTo(FieldTurretUpgradeResult.LegacyUpgradeRetired));
-            Assert.That(turret.EffectivePower, Is.EqualTo(20));
-            Assert.That(turret.IsActivated, Is.True);
-            Assert.That(controller.Budget.ReservedPower, Is.EqualTo(20));
-            Assert.That(controller.Budget.PendingRecovery, Is.Zero);
-        }
-
-        [Test]
-        public void AutoActivationRejectsRetiredBranchAndManualMutations()
+        public void AutoActivationRejectsManualMutations()
         {
             SetField(_definition, "_level", 2);
             var controller = Track(new GameObject("Auto Controller")).AddComponent<FieldTurretController>();
             controller.TrySetMaximumPower(20);
-            var specification = MakeUpgrade();
             var turret = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
-                new FieldTurretInitializationData(_definition, 70, upgrade: specification, upgradeLevel: 1),
+                new FieldTurretInitializationData(_definition, 70),
                 controller, Vector3.zero, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
             var locked = Track(FieldTurretFactory.Create(MakeInactiveTurret(),
                 FieldTurretInitializationData.CreateDefault(_definition, isLocked: true), controller,
@@ -669,8 +596,6 @@ namespace TeamHJD.Game.FieldTurrets.Tests
 
             Assert.That(turret.IsManualOperationBlocked, Is.True);
             Assert.That(turret.CanModifyUpgrades, Is.True);
-            Assert.That(turret.ApplyUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.LegacyUpgradeRetired));
-            Assert.That(turret.DowngradeUpgrade(specification), Is.EqualTo(FieldTurretUpgradeResult.LegacyUpgradeRetired));
             Assert.That(turret.SetLocked(true), Is.False);
             Assert.That(locked.SetLocked(false), Is.False);
             Assert.That(destroyed.Restore(), Is.False);
@@ -678,7 +603,6 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             turret.AddDamageBonus(100);
             Assert.That(turret.EffectiveDamage, Is.EqualTo(originalDamage));
             Assert.That(turret.EffectivePower, Is.EqualTo(originalPower));
-            Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
             Assert.That(controller.Budget.PendingRecovery, Is.EqualTo(pendingPower));
             Assert.That(turret.ApplyDamage(10), Is.True, "Enemy damage remains a system operation.");
             Assert.That(turret.CurrentHealth, Is.EqualTo(60));
@@ -958,7 +882,7 @@ namespace TeamHJD.Game.FieldTurrets.Tests
 
             // 실제 복원 Factory를 통과한다. 테스트를 위해 내부 생성 API를 public으로 넓히지 않는다.
             var factory = typeof(FieldTurretFactory).GetMethod("CreateForCheckpoint", BindingFlags.Static | BindingFlags.NonPublic);
-            var restored = (InitializationProbeFieldTurret)factory.Invoke(null, new object[] { prefab, saved, owner, null, null });
+            var restored = (InitializationProbeFieldTurret)factory.Invoke(null, new object[] { prefab, saved, owner, null });
             Track(restored.gameObject);
             clock.Paused = true;
             double unityStart = Time.timeAsDouble;
@@ -1011,14 +935,6 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             return turret;
         }
 
-        private FieldTurretUpgradeDefinition MakeUpgrade()
-        {
-            var upgrade = Track(ScriptableObject.CreateInstance<FieldTurretUpgradeDefinition>());
-            SetField(upgrade, "_id", "test-upgrade");
-            SetField(upgrade, "_damageModifierRatio", 0.1f);
-            SetField(upgrade, "_powerModifierRatio", -0.1f);
-            return upgrade;
-        }
 
         private InitializationProbeFieldTurret MakeLevelPrefab(int level)
         {

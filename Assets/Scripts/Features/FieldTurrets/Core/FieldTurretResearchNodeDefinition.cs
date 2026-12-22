@@ -25,7 +25,7 @@ namespace TeamHJD.Game.FieldTurrets
             public float EffectValue => _effectValue;
         }
 
-        [SerializeField] private FieldTurretResearchNode _node;
+        [SerializeField] private FieldTurretResearchEffect _effect;
         [SerializeField] private string _id;
         [SerializeField] private string _displayName;
         [SerializeField, TextArea] private string _effectDescription;
@@ -34,7 +34,7 @@ namespace TeamHJD.Game.FieldTurrets
         [SerializeField, Min(1)] private int _prerequisiteRank = 1;
         [SerializeField] private Rank[] _ranks = Array.Empty<Rank>();
 
-        public FieldTurretResearchNode Node => _node;
+        public FieldTurretResearchEffect Effect => _effect;
         public string Id => _id;
         public string DisplayName => _displayName;
         public string EffectDescription => _effectDescription;

@@ -44,7 +44,7 @@ public sealed class TacticalPresentationTests
         Assert.That(TeamHJD.Game.Presentation.HudPresentationVisibility.IsSuppressed,Is.False);
     }
     private static TurretPresentationSnapshot Row(TurretPresentationFlags flags,double cooling=0)
-        => new(new EntityId("t"),new DefinitionId("canon"),"캐논",new BattlefieldPoint(0,0),1,10,10,1,10,12,cooling,default,0,flags);
+        => new(new EntityId("t"),new DefinitionId("canon"),"캐논",new BattlefieldPoint(0,0),1,10,10,1,10,12,cooling,flags);
     private const TurretPresentationFlags Ready=TurretPresentationFlags.Initialized;
     [Test]
     public void OccupiedRemoteAccessAndFieldCaptureStatusUseConfirmedCellsAndActualProgress()

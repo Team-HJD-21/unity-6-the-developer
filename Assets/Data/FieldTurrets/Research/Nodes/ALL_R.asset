@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: ALL_R
   m_EditorClassIdentifier:
-  _node: 11
+  _effect: 11
   _id: ALL_R
   _displayName: "\uacf5\ud1b5 \ud0d0\uc9c0 \uc5f0\uad6c"
   _effectDescription: "\ucd5c\ub300 \uacf5\uaca9 \uc0ac\uac70\ub9ac +5% / \ub2e8\uacc4"

@@ -45,7 +45,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
         {
             var rows = new List<TurretPresentationSnapshot>();
             for (int index = 0; index < 32; index++) rows.Add(new TurretPresentationSnapshot(new EntityId("turret/" + index),
-                new DefinitionId("canon"), "Canon", new BattlefieldPoint(index, index), 1, health, 100, 10, 5, 11, 0, default, 0, TurretPresentationFlags.Initialized));
+                new DefinitionId("canon"), "Canon", new BattlefieldPoint(index, index), 1, health, 100, 10, 5, 11, 0, TurretPresentationFlags.Initialized));
             return new TurretPresentationFrame(descriptor.Config.MatchId, descriptor.DescriptorId, revision,
                 new TurretControllerPresentationSnapshot(100, 100, 0, 0, 1000, 1000, default, false, 0, RegionPolicyMode.Dynamic), rows, revision);
         }

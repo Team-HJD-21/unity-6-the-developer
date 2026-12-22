@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: CAN_C
   m_EditorClassIdentifier:
-  _node: 14
+  _effect: 14
   _id: CAN_C
   _displayName: "Canon \uc21c\ud658 \ub0c9\uac01"
   _effectDescription: "\ub0c9\uac01 \uc2dc\uac04 -5% / \ub2e8\uacc4"

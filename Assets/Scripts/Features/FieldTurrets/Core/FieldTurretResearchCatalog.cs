@@ -12,7 +12,7 @@ namespace TeamHJD.Game.FieldTurrets
 
         [SerializeField] private FieldTurretResearchNodeDefinition[] _nodes = Array.Empty<FieldTurretResearchNodeDefinition>();
 
-        private Dictionary<FieldTurretResearchNode, FieldTurretResearchNodeDefinition> _byNode;
+        private Dictionary<string, FieldTurretResearchNodeDefinition> _byId;
 
         public static FieldTurretResearchCatalog Default
         {
@@ -26,17 +26,20 @@ namespace TeamHJD.Game.FieldTurrets
 
         public IReadOnlyList<FieldTurretResearchNodeDefinition> Nodes => _nodes;
 
-        public FieldTurretResearchNodeDefinition Find(FieldTurretResearchNode node)
+        public FieldTurretResearchNodeDefinition Find(string node)
         {
-            if (_byNode == null)
+            if (string.IsNullOrWhiteSpace(node)) return null;
+            if (_byId == null)
             {
-                _byNode = new Dictionary<FieldTurretResearchNode, FieldTurretResearchNodeDefinition>(_nodes.Length);
+                var index = new Dictionary<string, FieldTurretResearchNodeDefinition>(_nodes.Length);
                 foreach (var definition in _nodes)
-                    if (definition != null) _byNode.Add(definition.Node, definition);
+                    if (definition == null || string.IsNullOrWhiteSpace(definition.Id) || !index.TryAdd(definition.Id, definition))
+                        throw new InvalidOperationException("Missing or duplicate turret research ID.");
+                _byId = index;
             }
-            return _byNode.TryGetValue(node, out var match) ? match : null;
+            return _byId.TryGetValue(node, out var match) ? match : null;
         }
 
-        private void OnValidate() => _byNode = null;
+        private void OnValidate() => _byId = null;
     }
 }

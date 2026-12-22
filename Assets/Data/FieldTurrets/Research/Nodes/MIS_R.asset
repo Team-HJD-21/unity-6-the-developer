@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: MIS_R
   m_EditorClassIdentifier:
-  _node: 1
+  _effect: 1
   _id: MIS_R
   _displayName: "Missile \uc120\ud68c \uc7a5\uce58"
   _effectDescription: "\ubc1c\uc0ac\ub300 \ud68c\uc804 \uc18d\ub3c4 +10% / \ub2e8\uacc4"

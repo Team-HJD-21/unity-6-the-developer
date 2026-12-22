@@ -24,13 +24,13 @@ namespace TeamHJD.Game.FieldTurrets
         }
 
         /// <summary>Feature의 준비 단계가 해석한 콘텐츠와 제작 계층을 개체 변경 전에 확인합니다.</summary>
-        public void ValidateActorState(FieldTurretActorState state, FieldTurretUpgradeDefinition upgrade) =>
-            ValidateActorState(state, upgrade, MaxHealth);
+        public void ValidateActorState(FieldTurretActorState state) =>
+            ValidateActorState(state, MaxHealth);
 
-        internal void ValidateActorState(FieldTurretActorState state, FieldTurretUpgradeDefinition upgrade, int? expectedMaximum)
+        internal void ValidateActorState(FieldTurretActorState state, int? expectedMaximum)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            state.Runtime.ValidateFor(_definition, upgrade, expectedMaximum);
+            state.Runtime.ValidateFor(_definition, expectedMaximum);
             if (state.HasHead != (turretRotationPoint != null))
                 throw new ArgumentException("The saved turret head does not match the authored prefab.", nameof(state));
         }
@@ -41,15 +41,15 @@ namespace TeamHJD.Game.FieldTurrets
         internal void DetachCheckpointReservation()
         { CancelInitialActivation(); _activationController?.DetachReservationForCheckpoint(); }
 
-        internal void RestoreActorState(FieldTurretActorState state, FieldTurretUpgradeDefinition upgrade)
+        internal void RestoreActorState(FieldTurretActorState state)
         {
-            ValidateActorState(state, upgrade);
+            ValidateActorState(state);
             if (!IsInitialized || !HasStateAuthority || !TryGetEntityId(out var id) || id != state.EntityId)
                 throw new InvalidOperationException("Restore requires the current authority actor and the saved logical ID.");
             DetachCheckpointReservation();
             WasCheckpointRestored = true;
             _statusFx?.Reset();
-            _runtimeState.RestoreState(state.Runtime, _definition, upgrade, MaxHealth);
+            _runtimeState.RestoreState(state.Runtime, _definition, MaxHealth);
             _activationController.RestoreReservation(state.ReservedPower);
             state.Pose.Apply(transform);
             if (turretRotationPoint != null) turretRotationPoint.localRotation = state.HeadLocalRotation;

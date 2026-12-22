@@ -1,5 +1,5 @@
-// Host 전장의 터렛 종류/강화와 CU 전력 용량을 월드 상태와 별개로 보존합니다.
-// 과거 위치·HP비율·파괴·냉각은 유지하고 최신 강화 비용으로 전력을 다시 검증합니다.
+// Host 전장의 터렛 승급과 공격력 보너스와 CU 전력 용량을 월드 상태와 별개로 보존합니다.
+// 과거 위치·HP비율·파괴·냉각은 유지하고 연구 적용 비용으로 전력을 다시 검증합니다.
 // 신규 강화/소비 명령을 재실행하지 않으며 실제 Defense 생성·예약 원본만 사용합니다.
 using System;
 using System.Collections.Generic;
@@ -61,22 +61,17 @@ namespace TeamHJD.Game.FieldTurrets
                 var old = saved.Common; var r = old.Runtime;
                 if (!growth.TryGetValue(old.EntityId, out var latest)) throw new InvalidDataException("Latest turret growth is missing: " + old.EntityId);
                 var definition = ResolvePrefab(latest.Definition).Definition;
-                var upgrade = ResolveUpgrade(latest.Upgrade);
-                var modifiers = latest.Rank; // 과거 저장의 기록만 유지한다.
-                float damage = upgrade == null ? 0 : upgrade.DamageModifierRatio * modifiers;
-                float power = upgrade == null ? 0 : upgrade.PowerModifierRatio * modifiers;
-                float range = upgrade == null ? 0 : upgrade.RangeModifierRatio * modifiers;
                 int maxHealth = ResearchTurretHealth(definition.MaxHealth);
                 int health = RestoreHealthRatio(r.CurrentHealth, r.MaximumHealth, maxHealth, r.IsDestroyed);
                 int cost = ResearchActivationCost(definition.Power);
                 bool active = r.IsActivated && cost <= available;
-                if (r.IsActivated && !active) messages.Add(old.EntityId.Value + ": 최신 강화 전력 " + cost + " / 가용 " + available + " / OFF 복원");
+                if (r.IsActivated && !active) messages.Add(old.EntityId.Value + ": 연구 적용 전력 " + cost + " / 가용 " + available + " / OFF 복원");
                 if (active) { available -= cost; reserved += cost; }
                 var runtime = new FieldTurretRuntimeState.State(latest.Definition, maxHealth, health, r.IsDestroyed,
-                    active, r.IsLocked, r.IsTemporarilySuspended && active, latest.DamageBonus, latest.Upgrade, latest.Rank,
-                    damage, power, range, health > 0 && health < maxHealth ? r.PendingRepairHealth : 0,
+                    active, r.IsLocked, r.IsTemporarilySuspended && active, latest.DamageBonus,
+                    health > 0 && health < maxHealth ? r.PendingRepairHealth : 0,
                     r.HasEverActivated);
-                runtime.ValidateFor(definition, upgrade, maxHealth);
+                runtime.ValidateFor(definition, maxHealth);
                 var common = new FieldTurretActorState(old.EntityId, runtime, old.Pose, old.HasHead, old.HeadLocalRotation,
                     old.FireElapsed, old.CoolingRemaining, old.CoolingDuration, old.CoolingInitialHeatRatio,
                     old.PendingInitialActivation && !r.IsActivated, active ? cost : 0);
@@ -100,18 +95,14 @@ namespace TeamHJD.Game.FieldTurrets
 
         private sealed class TurretGrowth
         {
-            public readonly string Definition, Upgrade;
-            public readonly int Rank, DamageBonus;
+            public readonly string Definition;
+            public readonly int DamageBonus;
             public TurretGrowth(FieldTurretRuntimeState.State state)
-            { Definition = state.DefinitionId; Upgrade = state.UpgradeId; Rank = state.UpgradeLevel; DamageBonus = state.DamageBonus; }
+            { Definition = state.DefinitionId; DamageBonus = state.DamageBonus; }
             public TurretGrowth(string definition, string upgrade, int rank, int bonus)
             {
-                if (string.IsNullOrWhiteSpace(definition) || rank < 0 || rank > FieldTurretRuntimeState.MaximumUpgradeLevel ||
-                    (rank == 0) != string.IsNullOrEmpty(upgrade)) throw new InvalidDataException("Invalid saved turret growth.");
-                bool retired = FieldTurretUpgradeDefinition.IsRetiredId(upgrade);
+                if (string.IsNullOrWhiteSpace(definition) || !FieldTurretRuntimeState.State.ValidSavedBranch(upgrade, rank)) throw new InvalidDataException("Invalid saved turret growth.");
                 Definition = definition;
-                Upgrade = retired ? "" : upgrade ?? "";
-                Rank = retired ? 0 : rank;
                 DamageBonus = bonus;
             }
         }
@@ -165,7 +156,7 @@ namespace TeamHJD.Game.FieldTurrets
                     foreach (var pair in growth.OrderBy(x => x.Key.Value, StringComparer.Ordinal))
                     {
                         codec.WriteText(w, pair.Key.Value); codec.WriteText(w, pair.Value.Definition);
-                        codec.WriteText(w, pair.Value.Upgrade); w.Write(pair.Value.Rank); w.Write(pair.Value.DamageBonus);
+                        codec.WriteText(w, ""); w.Write(0); w.Write(pair.Value.DamageBonus);
                     }
                 });
             }

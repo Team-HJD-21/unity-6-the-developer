@@ -1,7 +1,6 @@
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using UnityEngine;
-using Node = TeamHJD.Game.FieldTurrets.FieldTurretResearchNode;
 
 namespace TeamHJD.Game.Debugging
 {
@@ -83,11 +82,12 @@ namespace TeamHJD.Game.Debugging
             return null;
         }
 
-        private string CurrentResearchStat(Node node, int tab)
+        private string CurrentResearchStat(string node, int tab)
         {
-            if (node is Node.AuxiliaryCapacitor or Node.LargeCapacitor)
+            var effect = FieldTurretResearchCatalog.Default.Find(node).Effect;
+            if (effect == FieldTurretResearchEffect.PowerCapacity)
                 return _turretController == null ? "최대 전력 —" : $"최대 전력  {_turretController.BaseMaximumPower} → {_turretController.MaximumPower}";
-            if (node is Node.ControlUnitArmor or Node.ControlUnitArmorII or Node.ControlUnitArmorIII)
+            if (effect == FieldTurretResearchEffect.ControlUnitHealth)
             {
                 ControlUnitHealth unit = FindResearchUnit();
                 return unit == null ? "CU 최대 체력 —" : $"CU 최대 체력  {unit.Definition.MaxHealth} → {unit.MaxHealth}";
@@ -108,22 +108,22 @@ namespace TeamHJD.Game.Debugging
             if (sample == null) return "비교할 터렛이 없어.";
             var definition = sample.Definition;
             var research = ResearchSession.Progress;
-            return node switch
+            return effect switch
             {
-                Node.CanonDrive => $"회전 속도  {definition.RotationSpeed:0.#} → {research.GetCanonRotationSpeed(definition.RotationSpeed):0.#}",
-                Node.MissileTraverse => $"회전 속도  {definition.RotationSpeed:0.#} → {research.GetMissileRotationSpeed(definition.RotationSpeed):0.#}",
-                Node.CommonFirepower or Node.LaserOutput => $"공격력  {definition.Damage} → {sample.EffectiveDamage}",
-                Node.CommonFrame => $"최대 체력  {definition.MaxHealth} → {sample.MaxHealth}",
-                Node.CommonDetection => $"최대 사거리  {definition.Range:0.##} → {sample.EffectiveRange:0.##}",
-                Node.PowerRectifier or Node.EfficientPowerGrid => $"가동 비용  {definition.Power} → {sample.EffectivePower}",
-                Node.CanonFeed or Node.MissileFireControl => $"발사 빈도  {definition.FireRate:0.##} → {sample.EffectiveFireRate:0.###}",
-                Node.CanonHeatSink => $"과열 도달  {definition.OverHeatTime:0.##} → {research.CanonOverheatTime(definition.OverHeatTime):0.##}초",
-                Node.CanonCooling => $"냉각 시간  {definition.CoolTime:0.##} → {research.CanonCoolingTime(definition.CoolTime):0.##}초",
-                Node.MissileCooling => $"냉각 시간  {definition.CoolTime:0.##} → {research.MissileCoolingTime(definition.CoolTime):0.##}초",
-                Node.MissileLaunchCapacity => $"과열 기준  {definition.OverHeatMissileCount} → {research.MissileOverheatCount(definition.OverHeatMissileCount)}발",
-                Node.LaserFocusSpeed => $"집중 완료  1.5 → {research.LaserFocusTime:0.##}초",
-                Node.LaserFocusAmplification => $"최대 집중 피해  +10% → +{research.LaserMaxFocusBonus:0.##}%",
-                Node.LaserFocusRetention => $"차폐 중 집중 유지  {research.LaserFocusGrace:0.##}초",
+                FieldTurretResearchEffect.CanonDrive => $"회전 속도  {definition.RotationSpeed:0.#} → {research.GetCanonRotationSpeed(definition.RotationSpeed):0.#}",
+                FieldTurretResearchEffect.MissileTraverse => $"회전 속도  {definition.RotationSpeed:0.#} → {research.GetMissileRotationSpeed(definition.RotationSpeed):0.#}",
+                FieldTurretResearchEffect.CommonFirepower or FieldTurretResearchEffect.LaserOutput => $"공격력  {definition.Damage} → {sample.EffectiveDamage}",
+                FieldTurretResearchEffect.CommonFrame => $"최대 체력  {definition.MaxHealth} → {sample.MaxHealth}",
+                FieldTurretResearchEffect.CommonDetection => $"최대 사거리  {definition.Range:0.##} → {sample.EffectiveRange:0.##}",
+                FieldTurretResearchEffect.ActivationCost => $"가동 비용  {definition.Power} → {sample.EffectivePower}",
+                FieldTurretResearchEffect.CanonFeed or FieldTurretResearchEffect.MissileFireControl => $"발사 빈도  {definition.FireRate:0.##} → {sample.EffectiveFireRate:0.###}",
+                FieldTurretResearchEffect.CanonHeatSink => $"과열 도달  {definition.OverHeatTime:0.##} → {research.CanonOverheatTime(definition.OverHeatTime):0.##}초",
+                FieldTurretResearchEffect.CanonCooling => $"냉각 시간  {definition.CoolTime:0.##} → {research.CanonCoolingTime(definition.CoolTime):0.##}초",
+                FieldTurretResearchEffect.MissileCooling => $"냉각 시간  {definition.CoolTime:0.##} → {research.MissileCoolingTime(definition.CoolTime):0.##}초",
+                FieldTurretResearchEffect.MissileLaunchCapacity => $"과열 기준  {definition.OverHeatMissileCount} → {research.MissileOverheatCount(definition.OverHeatMissileCount)}발",
+                FieldTurretResearchEffect.LaserFocusSpeed => $"집중 완료  1.5 → {research.LaserFocusTime:0.##}초",
+                FieldTurretResearchEffect.LaserFocusAmplification => $"최대 집중 피해  +10% → +{research.LaserMaxFocusBonus:0.##}%",
+                FieldTurretResearchEffect.LaserFocusRetention => $"차폐 중 집중 유지  {research.LaserFocusGrace:0.##}초",
                 _ => ""
             };
         }

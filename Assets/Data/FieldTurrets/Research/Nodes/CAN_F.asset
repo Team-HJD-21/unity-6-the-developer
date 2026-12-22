@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: CAN_F
   m_EditorClassIdentifier:
-  _node: 12
+  _effect: 12
   _id: CAN_F
   _displayName: "Canon \uae09\ud0c4 \uc7a5\uce58"
   _effectDescription: "RPS +5% / \ub2e8\uacc4"

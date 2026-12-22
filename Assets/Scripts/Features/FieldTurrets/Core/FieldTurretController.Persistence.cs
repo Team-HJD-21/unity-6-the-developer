@@ -19,17 +19,15 @@ namespace TeamHJD.Game.FieldTurrets
     {
         private FieldTurretLevelUpgradeCatalog _checkpointCatalog;
         private const int WorldCheckpointVersion = 2;
-        private FieldTurretUpgradeDefinition[] _checkpointUpgrades = Array.Empty<FieldTurretUpgradeDefinition>();
         string ICheckpointParticipant.Key => "world/field-turrets";
         int ICheckpointParticipant.Version => WorldCheckpointVersion;
         CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.World;
         int ICheckpointParticipant.RestoreOrder => 150;
 
         /// <summary>Core의 TurretMatchBinding이 실제 명령에 사용하는 같은 콘텐츠를 주입합니다.</summary>
-        public void ConfigureCheckpointContent(FieldTurretLevelUpgradeCatalog catalog, IEnumerable<FieldTurretUpgradeDefinition> upgrades)
+        public void ConfigureCheckpointContent(FieldTurretLevelUpgradeCatalog catalog)
         {
             _checkpointCatalog = catalog;
-            _checkpointUpgrades = upgrades?.ToArray() ?? Array.Empty<FieldTurretUpgradeDefinition>();
         }
 
         CheckpointSection ICheckpointParticipant.Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec)
@@ -83,7 +81,7 @@ namespace TeamHJD.Game.FieldTurrets
                 if (!ids.Add(actor.Common.EntityId)) throw new InvalidDataException("Duplicate saved turret identity.");
                 var prefab = ResolvePrefab(actor.Common.Runtime.DefinitionId);
                 int? maximum = historical ? null : ResearchTurretHealth(prefab.Definition.MaxHealth);
-                prefab.ValidateActorState(actor.Common, ResolveUpgrade(actor.Common.Runtime.UpgradeId), maximum);
+                prefab.ValidateActorState(actor.Common, maximum);
                 if (prefab is not IFieldTurretCombatCheckpoint combat) throw new InvalidDataException("Saved turret has no combat writer.");
                 combat.ValidateCombat(actor.Combat, codec);
                 reserved += actor.Common.ReservedPower;
@@ -98,12 +96,6 @@ namespace TeamHJD.Game.FieldTurrets
         private FieldTurretBase ResolvePrefab(string definition)
             => _checkpointCatalog.TryGetPrefab(definition, out var prefab) ? prefab : throw new InvalidDataException("Turret prefab not found: " + definition);
 
-        private FieldTurretUpgradeDefinition ResolveUpgrade(string id)
-        {
-            if (string.IsNullOrEmpty(id)) return null;
-            var matches = _checkpointUpgrades.Where(item => item != null && item.Id == id).Distinct().ToArray();
-            return matches.Length == 1 ? matches[0] : throw new InvalidDataException("Turret upgrade not found or ambiguous: " + id);
-        }
 
         private void ApplyWorld(SavedWorld state, ICheckpointPayloadCodec codec)
         {
@@ -116,7 +108,7 @@ namespace TeamHJD.Game.FieldTurrets
             foreach (var saved in state.Actors)
             {
                 var actor = FieldTurretFactory.CreateForCheckpoint(ResolvePrefab(saved.Common.Runtime.DefinitionId), saved.Common,
-                    this, ResolveUpgrade(saved.Common.Runtime.UpgradeId));
+                    this);
                 ((IFieldTurretCombatCheckpoint)actor).RestoreCombat(saved.Combat, codec);
             }
             RestoreControllerState(state.Controller);
@@ -173,8 +165,8 @@ namespace TeamHJD.Game.FieldTurrets
             var r = actor.Runtime;
             codec.WriteText(w, actor.EntityId.Value); codec.WriteText(w, r.DefinitionId);
             w.Write(r.MaximumHealth); w.Write(r.CurrentHealth); w.Write(r.IsDestroyed); w.Write(r.IsActivated);
-            w.Write(r.IsLocked); w.Write(r.IsTemporarilySuspended); w.Write(r.DamageBonus); codec.WriteText(w, r.UpgradeId);
-            w.Write(r.UpgradeLevel); w.Write(r.DamageModifierRatio); w.Write(r.PowerModifierRatio); w.Write(r.RangeModifierRatio);
+            w.Write(r.IsLocked); w.Write(r.IsTemporarilySuspended); w.Write(r.DamageBonus); codec.WriteText(w, "");
+            w.Write(0); w.Write(0f); w.Write(0f); w.Write(0f); // 기존 체크포인트의 빈 분기 슬롯
             w.Write(r.PendingRepairHealth); w.Write(r.HasEverActivated); actor.Pose.Write(w); w.Write(actor.HasHead);
             var q = actor.HeadLocalRotation; w.Write(q.x); w.Write(q.y); w.Write(q.z); w.Write(q.w);
             w.Write(actor.FireElapsed); w.Write(actor.CoolingRemaining); w.Write(actor.CoolingDuration);
@@ -190,7 +182,7 @@ namespace TeamHJD.Game.FieldTurrets
             bool isDestroyed = r.ReadBoolean();
             bool isActivated = r.ReadBoolean();
             bool isLocked = r.ReadBoolean();
-            var state = new FieldTurretRuntimeState.State(definitionId, maximumHealth, currentHealth, isDestroyed, isActivated, isLocked,
+            var state = FieldTurretRuntimeState.State.FromSavedFields(definitionId, maximumHealth, currentHealth, isDestroyed, isActivated, isLocked,
                 r.ReadBoolean(), r.ReadInt32(), codec.ReadText(r), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadDouble(),
                 version == 1 ? !isLocked : r.ReadBoolean()); // v1에서는 해금된 터렛이 표적이 될 수 있었다.
             var pose = CheckpointTransformState.Read(r); bool head = r.ReadBoolean();

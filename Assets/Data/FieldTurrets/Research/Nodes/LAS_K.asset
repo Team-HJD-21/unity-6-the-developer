@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb61facc5768e78322044a27da155fa, type: 3}
   m_Name: LAS_K
   m_EditorClassIdentifier:
-  _node: 25
+  _effect: 25
   _id: LAS_K
   _displayName: "Laser \uc9d1\uc911 \uad00\uc131"
   _effectDescription: "\uc9e7\uc740 \ucc28\ud3d0 \uc2dc \uc9d1\uc911 \uc720\uc9c0 \uc2dc\uac04 +0.15\ucd08 / \ub2e8\uacc4"

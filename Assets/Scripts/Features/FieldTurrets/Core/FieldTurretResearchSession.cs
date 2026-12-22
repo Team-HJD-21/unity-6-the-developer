@@ -22,7 +22,7 @@ namespace TeamHJD.Game.FieldTurrets
             var entries = new List<Entry>();
             foreach (var node in FieldTurretResearchCatalog.Default.Nodes)
             {
-                int rank = progress.GetRank(node.Node);
+                int rank = progress.GetRank(node.Id);
                 if (rank > 0) entries.Add(new Entry { nodeId = node.Id, rank = rank });
             }
             return new FieldTurretResearchSnapshot { unlockedStage = stage, tokens = balance, ranks = entries.ToArray() };
@@ -33,13 +33,11 @@ namespace TeamHJD.Game.FieldTurrets
             if (unlockedStage < 1 || unlockedStage > 8 || tokens < 0 || ranks == null)
                 throw new ArgumentException("Invalid campaign research state.");
 
-            var definitions = new Dictionary<string, FieldTurretResearchNode>(StringComparer.Ordinal);
-            foreach (var node in FieldTurretResearchCatalog.Default.Nodes) definitions.Add(node.Id, node.Node);
-            var levels = new Dictionary<FieldTurretResearchNode, int>();
+            var levels = new Dictionary<string, int>();
             foreach (var entry in ranks)
             {
-                if (entry.rank < 1 || entry.nodeId == null || !definitions.TryGetValue(entry.nodeId, out var node) ||
-                    !levels.TryAdd(node, entry.rank))
+                if (entry.rank < 1 || entry.nodeId == null || FieldTurretResearchCatalog.Default.Find(entry.nodeId) == null ||
+                    !levels.TryAdd(entry.nodeId, entry.rank))
                     throw new ArgumentException("Invalid or duplicate turret research entry.");
             }
             var progress = new FieldTurretResearchProgress(levels);
@@ -77,7 +75,7 @@ namespace TeamHJD.Game.FieldTurrets
         public FieldTurretResearchSnapshot Capture() =>
             FieldTurretResearchSnapshot.Create(UnlockedStage, Tokens, Progress);
 
-        public bool TryPurchase(FieldTurretResearchNode node)
+        public bool TryPurchase(string node)
         {
             if (!CanPurchase) return false;
             var status = Progress.TryPurchase(node, UnlockedStage, Tokens, out var next, out int remaining);

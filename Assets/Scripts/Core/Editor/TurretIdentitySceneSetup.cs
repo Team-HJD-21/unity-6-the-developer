@@ -29,11 +29,6 @@ namespace TeamHJD.Game.Editor
             serialized.FindProperty("_battlefieldSource").objectReferenceValue = source;
             serialized.FindProperty("_commandLevelCatalog").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<FieldTurretLevelUpgradeCatalog>("Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset");
-            var upgradeAssets = AssetDatabase.FindAssets("t:FieldTurretUpgradeDefinition", new[] { "Assets/Data/FieldTurrets" })
-                .Select(guid => AssetDatabase.LoadAssetAtPath<FieldTurretUpgradeDefinition>(AssetDatabase.GUIDToAssetPath(guid)))
-                .OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray();
-            SerializedProperty upgrades = serialized.FindProperty("_commandUpgrades"); upgrades.arraySize = upgradeAssets.Length;
-            for (int index = 0; index < upgradeAssets.Length; index++) upgrades.GetArrayElementAtIndex(index).objectReferenceValue = upgradeAssets[index];
             serialized.ApplyModifiedProperties();
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (FieldTurretBase turret in scene.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<FieldTurretBase>(true)))

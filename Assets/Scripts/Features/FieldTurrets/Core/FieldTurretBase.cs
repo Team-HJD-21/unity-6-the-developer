@@ -117,7 +117,7 @@ namespace TeamHJD.Game.FieldTurrets
         public float EffectiveRange => _definition == null ? 0f :
             Mathf.Max(0f, AppliedResearch?.Range(_definition.Range) ?? _definition.Range);
         public bool ShowRange { get; set; }
-        // Spec upgrades change the outer radius only. Keep the physical dead zone fixed.
+        // Research bonuses change the outer radius only. Keep the physical dead zone fixed.
         public float MinimumRange => UsesMinimumRange
             ? Mathf.Clamp(minimumRange, 0f, EffectiveRange)
             : 0f;
@@ -746,14 +746,6 @@ namespace TeamHJD.Game.FieldTurrets
             _runtimeState.AddDamageBonus(damageBonus);
             FieldTurretInstanceRegistry.NotifySnapshotChanged(this);
         }
-
-        // 기존 HUD와 네트워크 명령은 개별 강화를 요청할 수 있지만 더 이상 상태를 바꾸지 않는다.
-        public FieldTurretUpgradeResult ApplyUpgrade(FieldTurretUpgradeDefinition upgrade) => RejectLegacyUpgrade();
-
-        public FieldTurretUpgradeResult DowngradeUpgrade(FieldTurretUpgradeDefinition upgrade) => RejectLegacyUpgrade();
-
-        private FieldTurretUpgradeResult RejectLegacyUpgrade() => !HasStateAuthority
-            ? FieldTurretUpgradeResult.NotAuthoritative : FieldTurretUpgradeResult.LegacyUpgradeRetired;
 
         public FieldTurretLevelUpgradeResult RequestLevelUpgrade(
             FieldTurretBase nextLevelPrefab, out FieldTurretBase upgradedTurret)

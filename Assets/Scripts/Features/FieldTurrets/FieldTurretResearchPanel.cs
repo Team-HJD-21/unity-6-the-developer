@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using Node = TeamHJD.Game.FieldTurrets.FieldTurretResearchNode;
 using Purchase = TeamHJD.Game.FieldTurrets.FieldTurretResearchPurchaseResult;
 
 namespace TeamHJD.Game.FieldTurrets
@@ -22,13 +21,13 @@ namespace TeamHJD.Game.FieldTurrets
         private FieldTurretResearchSession _session;
         private Vector2 _researchScroll;
         private int _researchTab;
-        private Node _selectedResearch = Node.AuxiliaryCapacitor;
+        private string _selectedResearch = "CU_C1";
         internal string Feedback { get; set; }
         private Font _researchFont;
         private GUIStyle _researchTitle, _researchHeading, _researchLabel, _researchDetail, _researchCentered;
 
         internal Action DrawTestControls;
-        internal Func<Node, int, string> TestStat;
+        internal Func<string, int, string> TestStat;
         internal Func<string> TestReadout;
         public bool IsOpen => _session != null;
         public event Action Closed;
@@ -38,7 +37,7 @@ namespace TeamHJD.Game.FieldTurrets
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _researchTab = 0;
             _researchScroll = Vector2.zero;
-            SelectResearch(Node.AuxiliaryCapacitor);
+            SelectResearch("CU_C1");
         }
 
         public void Close()
@@ -109,7 +108,7 @@ namespace TeamHJD.Game.FieldTurrets
                     foreach (var definition in FieldTurretResearchCatalog.Default.Nodes)
                     {
                         if (!OnResearchTab(definition)) continue;
-                        SelectResearch(definition.Node);
+                        SelectResearch(definition.Id);
                         break;
                     }
                 }
@@ -155,13 +154,13 @@ namespace TeamHJD.Game.FieldTurrets
             foreach (var definition in FieldTurretResearchCatalog.Default.Nodes)
             {
                 if (!OnResearchTab(definition)) continue;
-                DrawResearchNode(definition.Node, new Rect(6 + index % 2 * 249, index / 2 * 79, 240, 72));
+                DrawResearchNode(definition.Id, new Rect(6 + index % 2 * 249, index / 2 * 79, 240, 72));
                 index++;
             }
             GUI.EndScrollView();
         }
 
-        private void DrawResearchNode(Node node, Rect rect)
+        private void DrawResearchNode(string node, Rect rect)
         {
             if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) SelectResearch(node);
             bool selected = node == _selectedResearch;
@@ -212,7 +211,7 @@ namespace TeamHJD.Game.FieldTurrets
                 (!_session.CanPurchase ? "우주선에서 호스트만 구매할 수 있습니다." : ""), _researchDetail, ResearchGold);
         }
 
-        private string RankPreview(Node node)
+        private string RankPreview(string node)
         {
             var definition = ResearchDefinition(node);
             int rank = _session.Progress.GetRank(node);
@@ -236,13 +235,13 @@ namespace TeamHJD.Game.FieldTurrets
                 "호스트 캠페인 공통 연구  ·  다음 출격부터 모든 팀원에게 적용", _researchLabel);
         }
 
-        private void SelectResearch(Node node)
+        private void SelectResearch(string node)
         {
             _selectedResearch = node;
             Feedback = null;
         }
 
-        private void BuyResearch(Node node)
+        private void BuyResearch(string node)
         {
             var session = _session;
             bool purchased = session.TryPurchase(node);
@@ -307,11 +306,11 @@ namespace TeamHJD.Game.FieldTurrets
             GUI.contentColor = previous;
         }
 
-        private static string ResearchName(Node node) => ResearchDefinition(node)?.DisplayName ?? "";
+        private static string ResearchName(string node) => ResearchDefinition(node)?.DisplayName ?? "";
 
-        private static string ResearchEffect(Node node) => ResearchDefinition(node)?.EffectDescription ?? "";
+        private static string ResearchEffect(string node) => ResearchDefinition(node)?.EffectDescription ?? "";
 
-        private static FieldTurretResearchNodeDefinition ResearchDefinition(Node node) => FieldTurretResearchCatalog.Default.Find(node);
+        private static FieldTurretResearchNodeDefinition ResearchDefinition(string node) => FieldTurretResearchCatalog.Default.Find(node);
 
         private static string ResearchStatus(Purchase result) => result switch
         {

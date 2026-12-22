@@ -265,8 +265,6 @@ namespace TeamHJD.Game.FieldTurrets
                 turret.EffectiveDamage,
                 turret.EffectiveRange,
                 turret.EffectivePower,
-                turret.RuntimeState.SelectedUpgradeId,
-                turret.RuntimeState.UpgradeLevel,
                 turret.TheoreticalDps);
         }
 

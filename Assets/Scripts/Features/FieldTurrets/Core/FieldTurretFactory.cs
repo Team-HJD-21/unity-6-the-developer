@@ -24,20 +24,20 @@ namespace TeamHJD.Game.FieldTurrets
 
         // 전체 Feature 복원 전용입니다. Scene writer가 예산/무기 상태까지 검증한 뒤 이 경로를 사용합니다.
         internal static FieldTurretBase CreateForCheckpoint(FieldTurretBase prefab, FieldTurretActorState state,
-            FieldTurretController owner, FieldTurretUpgradeDefinition upgrade, Transform parent = null)
+            FieldTurretController owner, Transform parent = null)
         {
             if (prefab == null) throw new ArgumentNullException(nameof(prefab));
             if (owner == null) throw new ArgumentNullException(nameof(owner));
             int baseHealth = prefab.Definition.MaxHealth;
             int maximum = owner.Research?.TurretHealth(baseHealth) ?? baseHealth;
-            prefab.ValidateActorState(state, upgrade, maximum);
+            prefab.ValidateActorState(state, maximum);
             CheckpointActorFactory.ValidatePrefab(prefab.gameObject, state.EntityId);
             var runtime = state.Runtime;
             var data = new FieldTurretInitializationData(prefab.Definition, Math.Min(runtime.CurrentHealth, baseHealth), runtime.IsLocked,
-                false, runtime.DamageBonus, upgrade, runtime.UpgradeLevel);
+                false, runtime.DamageBonus);
             var created = CreateCore(prefab, data, owner, state.Pose.Position, state.Pose.Rotation, parent,
                 owner.gameObject.scene, state.EntityId, state.Pose);
-            try { created.RestoreActorState(state, upgrade); return created; }
+            try { created.RestoreActorState(state); return created; }
             catch { created.DetachCheckpointReservation(); CheckpointActorFactory.Retire(created.gameObject); throw; }
         }
 

@@ -33,7 +33,7 @@ public sealed class TacticalHudTests
         Assert.That(field.Mask.GetPixel(19, 10).b, Is.Zero);
 
         TurretPresentationSnapshot Turret(TurretPresentationFlags flags) => new(id, new DefinitionId("relay"), "Relay",
-            new BattlefieldPoint(10, 10), 1, 100, 100, 1, 50, 90, 0, default, 0, flags | TurretPresentationFlags.Initialized);
+            new BattlefieldPoint(10, 10), 1, 100, 100, 1, 50, 90, 0, flags | TurretPresentationFlags.Initialized);
     }
     [Test]
     public void LocalMapUsesAnImportedTransparentCursor()
@@ -211,7 +211,7 @@ public sealed class TacticalHudTests
         foreach(var graphic in v.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) Assert.That(graphic.GetComponent<CanvasRenderer>(),Is.Not.Null,graphic.name);
         Assert.That(v.GetComponentsInChildren<Camera>(true),Is.Empty); Assert.That(v.GetComponentsInChildren<AudioListener>(true),Is.Empty);
         Assert.That(v.ToggleTurret.GetComponent<TeamHJD.Game.Presentation.UiButtonFeedback>().PreserveLabelColor,Is.True);
-        Assert.That(controller.Style.LowPower.Length,Is.GreaterThan(0)); Assert.That(controller.Style.Firepower.Length,Is.GreaterThan(0));
+        Assert.That(v.UpgradeDrawer.GetComponentsInChildren<UnityEngine.UI.Button>(true).Length, Is.EqualTo(2));
         Assert.That(((RectTransform)v.ToggleMap.transform).anchorMin,Is.EqualTo(new Vector2(1,0)));
         Assert.That(v.ToggleMap.GetComponentInChildren<TacticalSymbolGraphic>(),Is.Not.Null);
         Assert.That(v.ToggleMap.GetComponentInChildren<TMPro.TMP_Text>().text,Is.EqualTo("전술 지도"));

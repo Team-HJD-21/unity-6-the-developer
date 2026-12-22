@@ -1,7 +1,9 @@
-// 실제 Initial_Stage의 D 처리기를 정식 요청으로 호출해 결과·중복·종료 수명을 대조합니다.
+// Startup을 거쳐 Stage_1의 터렛 처리기를 정식 요청으로 호출해 결과·중복·종료 수명을 대조합니다.
 // 실제 Scene 조립의 Host 거리 정책·actor 제공자·명령 gateway 수명도 확인합니다.
 using System;
 using System.Collections;
+using System.Linq;
+using TeamHJD.Game.Presentation;
 using NUnit.Framework;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
@@ -31,12 +33,31 @@ public sealed class TurretCommandIntegrationTests
     [UnityTest]
     public IEnumerator ActualDCommandsAreScopedIdempotentAndStoppedOnMatchEnd()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Initial_Stage.unity");
-        Assert.That(Object.FindAnyObjectByType<InitialStageNetworkBinding>(), Is.Not.Null,
-            "제작된 Scene의 네트워크 연결을 검증하며 테스트가 원본 Scene을 다시 저장하지 않습니다.");
+        EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap/Startup.unity");
         yield return new EnterPlayMode(); yield return null;
         var app = Object.FindAnyObjectByType<AppRoot>();
+        float deadline = Time.realtimeSinceStartup + 15;
+        while (app?.GameFlow?.Phase != GameFlowPhase.MainMenu && Time.realtimeSinceStartup < deadline)
+        {
+            yield return null;
+            app = Object.FindAnyObjectByType<AppRoot>();
+        }
+        Assert.That(app?.GameFlow?.Phase, Is.EqualTo(GameFlowPhase.MainMenu));
+        yield return WaitForTravel(app.GameFlow.EnterSpaceshipAsync());
+        yield return WaitForInput(app);
+        yield return WaitForTravel(app.GameFlow.LaunchMissionAsync(AppRoot.DefaultStage1Scene));
+        yield return WaitForInput(app);
+        var player = Object.FindAnyObjectByType<StagePlayerVitalsView>().Player;
+        var presence = player.GetComponent<PlayerMatchPresence>();
+        if (presence.Location == MatchPlayerLocation.Spaceship)
+        {
+            var body = player.GetComponentsInChildren<Collider2D>().First(c => c.isActiveAndEnabled);
+            yield return WaitForTravel(Object.FindAnyObjectByType<SpaceshipExit>().ExitAsync(body));
+            yield return WaitForInput(app);
+        }
+        Assert.That(presence.Location, Is.EqualTo(MatchPlayerLocation.Field));
         var binding = Object.FindAnyObjectByType<TurretMatchBinding>();
+        Assert.That(binding.gameObject.scene.name, Is.EqualTo("Stage_1"));
         var controller = Object.FindAnyObjectByType<FieldTurretController>();
         Assert.That(controller.HasWriteAuthority, Is.True);
         Assert.That(app.NetworkMatches.TryResolveParticipant(app.NetworkSession.LocalConnectionId, out PlayerId issuer), Is.True);
@@ -68,16 +89,6 @@ public sealed class TurretCommandIntegrationTests
             Is.EqualTo(TurretCommandStatus.Applied));
         turret = Resolve(binding, target);
         Assert.That(turret.Definition.Level, Is.EqualTo(initialLevel));
-        FieldTurretUpgradeDefinition upgrade = FindCompatibleUpgrade(turret);
-        Assert.That(upgrade, Is.Not.Null);
-        var specUp = Request(matchId, issuer, target, TurretCommandKind.ApplyUpgrade, upgrade: new DefinitionId(upgrade.Id));
-        Assert.That(commands.Submit(specUp, issuer).Status, Is.EqualTo(TurretCommandStatus.Applied));
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-        Assert.That(commands.Submit(specUp, issuer).IsReplay, Is.True);
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-        Assert.That(commands.Submit(Request(matchId, issuer, target, TurretCommandKind.DowngradeUpgrade,
-            upgrade: new DefinitionId(upgrade.Id)), issuer).Status, Is.EqualTo(TurretCommandStatus.Applied));
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.Zero);
         Assert.That(Object.FindAnyObjectByType<RegionSceneBinding>().ResetPolicy(RegionPolicyMode.Dynamic, true), Is.True);
         int reservedBefore = controller.Budget.ReservedPower;
         var turnOn = Request(matchId, issuer, target, TurretCommandKind.SetActivation, true);
@@ -122,6 +133,22 @@ public sealed class TurretCommandIntegrationTests
         app.EndCurrentMatch();
         yield return new ExitPlayMode();
     }
+    private static IEnumerator WaitForTravel(System.Threading.Tasks.Task travel)
+    {
+        float deadline = Time.realtimeSinceStartup + 20;
+        while (!travel.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(travel.IsCompleted, Is.True, "Startup/출격 이동 시간 초과");
+        travel.GetAwaiter().GetResult();
+        yield return null;
+    }
+
+    private static IEnumerator WaitForInput(AppRoot app)
+    {
+        float deadline = Time.realtimeSinceStartup + 6;
+        while (app.LocalInput.IsBlocked && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(app.LocalInput.IsBlocked, Is.False);
+    }
+
     private static void VerifyActualAuthorityActor(MatchId matchId, PlayerId playerId)
     {
         var identity = Object.FindAnyObjectByType<PlayerActorIdentity>();
@@ -139,8 +166,8 @@ public sealed class TurretCommandIntegrationTests
         actor.Dispose(); Assert.That(registry.TryCapture(matchId, playerId, out _), Is.False);
     }
     private static TurretCommandRequest Request(MatchId matchId, PlayerId issuer, EntityId target, TurretCommandKind kind,
-        bool on = false, DefinitionId upgrade = default)
-        => new TurretCommandRequest(new MatchRequestContext(matchId, Guid.NewGuid(), issuer), kind, target, on, upgrade);
+        bool on = false)
+        => new TurretCommandRequest(new MatchRequestContext(matchId, Guid.NewGuid(), issuer), kind, target, on);
     private static FieldTurretBase FindLevelCandidate(FieldTurretController controller, FieldTurretLevelUpgradeCatalog levels)
     {
         foreach (FieldTurretBase candidate in FieldTurretInstanceRegistry.GetAll())
@@ -151,14 +178,5 @@ public sealed class TurretCommandIntegrationTests
     {
         Assert.That(binding.TryResolveLocalId(id, out int localId), Is.True);
         Assert.That(FieldTurretInstanceRegistry.TryGet(localId, out var turret), Is.True); return turret;
-    }
-    private static FieldTurretUpgradeDefinition FindCompatibleUpgrade(FieldTurretBase turret)
-    {
-        foreach (string guid in AssetDatabase.FindAssets("t:FieldTurretUpgradeDefinition", new[] { "Assets/Data/FieldTurrets" }))
-        {
-            var upgrade = AssetDatabase.LoadAssetAtPath<FieldTurretUpgradeDefinition>(AssetDatabase.GUIDToAssetPath(guid));
-            if (upgrade.IsCompatibleWith(turret.Definition.Id)) return upgrade;
-        }
-        return null;
     }
 }
