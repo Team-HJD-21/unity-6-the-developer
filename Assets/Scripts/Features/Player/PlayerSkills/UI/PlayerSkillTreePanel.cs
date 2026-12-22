@@ -497,8 +497,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         (PlayerPassiveSkill.CryoTrait, 1) => "사거리 증가",
         (PlayerPassiveSkill.CryoTrait, 2) => "확장 노즐",
         (PlayerPassiveSkill.CryoTrait, 3) => "감속 지대",
-        (PlayerPassiveSkill.CryoTrait, 4) => "급속 빙결",
-        (PlayerPassiveSkill.CryoTrait, 5) => "절대 영도",
+        (PlayerPassiveSkill.CryoTrait, 4) => "동상",
+        (PlayerPassiveSkill.CryoTrait, 5) => "빙하기",
         (PlayerPassiveSkill.SniperTrait, 1) => "장거리 저격",
         (PlayerPassiveSkill.SniperTrait, 2) => "연속 사격",
         (PlayerPassiveSkill.SniperTrait, 3) => "집중 사격",
@@ -509,11 +509,11 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
 
     private static string WeaponEffect(PlayerPassiveSkill id, int rank) => (id, rank) switch
     {
-        (PlayerPassiveSkill.CryoTrait, 1) => "냉기 분사 사거리 +20%",
-        (PlayerPassiveSkill.CryoTrait, 2) => "냉기 분사 각도 +50%",
-        (PlayerPassiveSkill.CryoTrait, 3) => "분사한 자리에 3초 동안 감속 지대 생성",
-        (PlayerPassiveSkill.CryoTrait, 4) => "2초 연속 명중 시 1초 빙결 · 면역 3초\n보스는 감속만 적용",
-        (PlayerPassiveSkill.CryoTrait, 5) => "빙결 중 처치 시 주변 적에게\n40 피해와 빙결 부여",
+        (PlayerPassiveSkill.CryoTrait, 1) => "냉기 분사 사거리 +35%",
+        (PlayerPassiveSkill.CryoTrait, 2) => "냉기 분사 각도 +75%",
+        (PlayerPassiveSkill.CryoTrait, 3) => "적 크기에 따라 발밑에 감속 지대 생성\n반경 2~4m · 지속 3초",
+        (PlayerPassiveSkill.CryoTrait, 4) => "내 감속 지대 안의 적에게\n냉각총 분사 피해 +30%",
+        (PlayerPassiveSkill.CryoTrait, 5) => "탄창 소진 시 내 지대가 모두 폭발\n피해 40 · 빙결 1초 (보스는 감속)",
         (PlayerPassiveSkill.SniperTrait, 1) => "거리에 비례해 피해 최대 +50% (24m)",
         (PlayerPassiveSkill.SniperTrait, 2) => "명중마다 피해 +10% (최대 5회)\n빗나가면 초기화",
         (PlayerPassiveSkill.SniperTrait, 3) => "좌클릭을 놓으면 발사 · 최대 1.5초\n완충 시 피해 200%",

@@ -17,8 +17,8 @@ public sealed partial class PlayerSkillResearch
     internal const float SniperFullDistance = 24f;
     internal const int MaximumSniperStreak = 5;
     internal const float SniperChargeSeconds = 1.5f;
-    internal const float IceFieldSeconds = 3f, FreezeBuildSeconds = 2f, FreezeSeconds = 1f, FreezeImmunity = 3f;
-    internal static float CryoRangeMultiplier(int rank) => rank > 0 ? 1.2f : 1f;
+    internal const float IceFieldSeconds = 3f, FreezeSeconds = 1f, FreezeImmunity = 3f;
+    internal static float CryoRangeMultiplier(int rank) => rank > 0 ? 1.35f : 1f;
     internal static int ChainDetonationSeconds(int rank) => rank > 0 ? 2 + rank : 0;
     internal static float CryoShatterBonus(int rank) => rank > 0 ? (15 + 5 * rank) / 100f : 0;
     internal static int RepairShieldAmount(int rank) => rank > 0 ? 15 + 5 * rank : 0;

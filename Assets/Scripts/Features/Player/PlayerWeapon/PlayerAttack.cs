@@ -100,8 +100,6 @@ public partial class PlayerAttack : MonoBehaviour
         bool aiming = _precision != null && _precision.IsAiming;
         bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
         if (!HandleSniperInput(held, aiming) && held) TryFire();
-        if (!held || _selection.CurrentWeapon != WeaponType.CryoBlaster)
-            _cryoSpray?.BreakFreezeContact();
         if (_cryoSpray == null) return;
         if (held && CanAttack && FieldSimulationTime.CanAdvance(this) && _selection.CurrentWeapon == WeaponType.CryoBlaster &&
             (_ammo == null || _ammo.CanFire(WeaponType.CryoBlaster)) && TryGetMuzzle(out var muzzle) && TryGetAimDirection(out var direction))
@@ -203,7 +201,10 @@ public partial class PlayerAttack : MonoBehaviour
 
         _volley = null;
         // 한 번의 산탄 발사도 탄창에서는 한 발입니다. 생성 실패는 소비하지 않습니다.
-        if (_ammo != null) _ammo.TryConsumeRound(_selection.CurrentWeapon);
+        // 양손과 분신의 마지막 분사까지 판정한 뒤 실제로 탄창을 비운 한 번만 터뜨립니다.
+        if (_ammo != null && _ammo.TryConsumeRound(_selection.CurrentWeapon) && shot.cryogenic &&
+            _ammo.GetRounds(WeaponType.CryoBlaster) == 0)
+            _cryoSpray.TriggerIceAge();
 
         if (defaultGun)
             _defaultGunShots = rank < 2 || enhanced ? 0 : _defaultGunShots + 1;

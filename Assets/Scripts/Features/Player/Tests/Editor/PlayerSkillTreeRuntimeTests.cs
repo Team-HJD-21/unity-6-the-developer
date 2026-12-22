@@ -171,7 +171,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(ammo.GetReloadDuration(WeaponType.Sniper), Is.EqualTo(sniperReload).Within(.001f));
         Assert.That(spray.SlowDuration, Is.EqualTo(baseDuration).Within(.001f));
         foreach (var hand in _player.GetComponentsInChildren<PlayerCryoSpray>(true))
-            Assert.That(hand.Range, Is.EqualTo(baseRange * 1.2f).Within(.001f));
+            Assert.That(hand.Range, Is.EqualTo(baseRange * 1.35f).Within(.001f));
         Assert.That(_research.CanUnlock(PlayerSkillId.PrecisionShot), Is.True);
         Assert.That(_research.CanUnlock(PlayerSkillId.FocusedBarrage), Is.True);
         Assert.That(_research.CanUnlock(PlayerSkillId.CryoBurst), Is.True);
@@ -575,6 +575,9 @@ public sealed class PlayerSkillTreeRuntimeTests
         var outside = PrecisionTarget(Vector2.right * 18);
         near.gameObject.AddComponent<CircleCollider2D>().isTrigger = true;
         var slow = near.gameObject.AddComponent<PlayerCryoSprayTests.SlowProbe>();
+        var movement = halfwayTarget.gameObject.AddComponent<EnemyMovement>();
+        further.gameObject.AddComponent<BossDamageRule>();
+        var bossMovement = further.gameObject.AddComponent<EnemyMovement>();
         var input = _player.GetComponent<PlayerInputHandler>();
         var selection = _player.GetComponent<PlayerWeaponSelection>();
         Assert.That(selection.TrySelectWeapon(WeaponType.Spanner), Is.True);
@@ -611,6 +614,8 @@ public sealed class PlayerSkillTreeRuntimeTests
             Assert.That(near.CurrentHealth, Is.EqualTo(455));
             Assert.That(slow.Calls, Is.EqualTo(1));
             Assert.That(slow.Multiplier, Is.EqualTo(.7f).Within(.001f));
+            Assert.That(slow.Duration, Is.EqualTo(3f));
+            Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.7f).Within(.001f));
             Assert.That(halfwayTarget.CurrentHealth, Is.EqualTo(455));
             Assert.That(further.CurrentHealth, Is.EqualTo(500));
             var burstRadius = typeof(PlayerCryoBurstSkill).GetField("_burstRadius", Private);
@@ -640,6 +645,8 @@ public sealed class PlayerSkillTreeRuntimeTests
             Sample();
             Assert.That(near.CurrentHealth, Is.EqualTo(365));
             Assert.That(slow.Multiplier, Is.EqualTo(.4f).Within(.001f));
+            Assert.That(movement.SlowSpeedMultiplier, Is.LessThan(.001f));
+            Assert.That(bossMovement.SlowSpeedMultiplier, Is.EqualTo(.4f).Within(.001f));
             Assert.That((float)burstRadius.GetValue(cryo), Is.EqualTo(16f).Within(.001f));
             Assert.That(further.CurrentHealth, Is.EqualTo(410));
             Assert.That(outside.CurrentHealth, Is.EqualTo(500));
@@ -664,6 +671,16 @@ public sealed class PlayerSkillTreeRuntimeTests
             _clock.Now += 1;
             typeof(PlayerCryoBurstSkill).GetMethod("LateUpdate", Private).Invoke(cryo, null);
             Assert.That(spike.enabled || copy.enabled || copyIce.enabled || groundIce.enabled, Is.False);
+            _clock.Now = 48.99;
+            Assert.That(movement.SlowSpeedMultiplier, Is.LessThan(.001f));
+            _clock.Now = 49;
+            Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.4f).Within(.001f));
+            _clock.Now = 50;
+            Assert.That(bossMovement.SlowSpeedMultiplier, Is.EqualTo(1f));
+            _clock.Now = 51.99;
+            Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.4f).Within(.001f));
+            _clock.Now = 52;
+            Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f));
         }
         finally
         {
@@ -1058,6 +1075,47 @@ public sealed class PlayerSkillTreeRuntimeTests
         if(weapon==WeaponType.Sniper)foreach(var b in bullets)Assert.That(b.MaximumEnemyTargets,Is.EqualTo(2));
         yield break;
     }
+    [UnityTest]
+    public IEnumerator CryoIceAgeTriggersOnTheLastShotButNotManualReload()
+    {
+        Reward();
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Reward();
+        for (int i = 0; i < 5; i++)
+            Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.CryoTrait), Is.True);
+        Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.CryoBlaster), Is.True);
+        var attack = _player.GetComponent<PlayerAttack>();
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        var input = _player.GetComponent<PlayerInputHandler>();
+        input.enabled = true;
+        Aim(Vector2.right * 8);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        var target = PrecisionTarget(Vector2.right * 5);
+        int initial = target.CurrentHealth;
+        Assert.That(attack.TryFire(), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(initial - 8));
+        Assert.That(ammo.TryReload(), Is.True);
+        _clock.Now += 1;
+        yield return null;
+        Assert.That(target.CurrentHealth, Is.EqualTo(initial - 8));
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(30));
+        Aim(Vector2.left * 8);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        for (int i = 0; i < 29; i++)
+        {
+            _clock.Now += .11;
+            Assert.That(attack.TryFire(), Is.True);
+        }
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(1));
+        Aim(Vector2.right * 8);
+        _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        _clock.Now += .11;
+        Assert.That(attack.TryFire(), Is.True);
+        Assert.That(ammo.CurrentRounds, Is.Zero);
+        Assert.That(target.CurrentHealth, Is.EqualTo(initial - 8 - 8 - 40));
+        Assert.That(ammo.IsReloading, Is.True);
+    }
+
     [UnityTest]
     public IEnumerator CryoUsesTwoIndependentSprayOriginsAndSameAmmoCost()
     {

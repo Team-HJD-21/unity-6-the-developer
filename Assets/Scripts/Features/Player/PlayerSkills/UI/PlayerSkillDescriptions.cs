@@ -59,7 +59,7 @@ public static class PlayerSkillDescriptions
         PlayerSkillId.Hologram => "분신이 제자리에 서서\n커서를 향해 함께 공격합니다.",
         PlayerSkillId.AttackDrone => "직접 맞힌 적에게\n레이저로 추가 공격",
         PlayerSkillId.OrbitalStrike => "최종 궁극기 · 지정 범위에\n연속 폭격 후 대폭발",
-        PlayerSkillId.CryoBurst => "누르고 있으면 냉기가 퍼집니다.\n놓으면 범위 피해와 감속을 줍니다.",
+        PlayerSkillId.CryoBurst => $"놓으면 범위 피해와 감속을 줍니다.\n완충 시 일반 적을 먼저 {PlayerCryoBurstSkill.FullFreezeSeconds:0.#}초간 얼립니다.",
         _ => ""
     };
 
@@ -117,7 +117,7 @@ public static class PlayerSkillDescriptions
             PlayerSkillId.Hologram => $"커서 위치에 고정 · 이동과 설치 제외\n공격 피해 {owner.UpgradeStatValue(skill):0.#}% · 드론 연동\n지속 {owner.GetComponent<PlayerHologramSkill>().Duration}초 · 재사용 24초",
             PlayerSkillId.AttackDrone => $"본체와 분신이 각각 맞힌 적만 추적\n추가 피해 {owner.UpgradeStatValue(skill):0.#} · 분신은 복제 배율 적용\n지속 15초 · 재사용 25초",
             PlayerSkillId.OrbitalStrike => $"커서 중심 반경 {owner.GetComponent<PlayerOrbitalStrikeSkill>().Radius:0.#}에 폭격 4회\n최종 폭발 피해 {owner.UpgradeStatValue(skill):0.#} · 재사용 90초",
-            PlayerSkillId.CryoBurst => $"Q/E 유지로 충전 · 최대 5초\n키 해제 시 범위 피해 · 이동 속도 저하\n최대 피해 {owner.UpgradeStatValue(skill):0.#} · 재사용 {PlayerCryoBurstSkill.RechargeSeconds:0}초",
+            PlayerSkillId.CryoBurst => $"Q/E 유지로 충전 · 최대 5초\n완충 시 일반 적 {PlayerCryoBurstSkill.FullFreezeSeconds:0.#}초 빙결 후 3초간 60% 감속\n최대 피해 {owner.UpgradeStatValue(skill):0.#} · 재사용 {PlayerCryoBurstSkill.RechargeSeconds:0}초",
             PlayerSkillId.Portal => $"한 쌍의 포털 A/B 설치\n가까이서 R: 반대편 포털로 이동\nF: 가까운 설치물 회수 · 재설치 가능\n이동 후 보호막: {owner.PortalShieldCapacity:0.#} HP · {owner.UpgradeDurationValue(skill):0.#}초\n보호막 생성 대기 {owner.PortalShieldCooldown:0.#}초 · 중첩 없음",
             _ => ""
         });

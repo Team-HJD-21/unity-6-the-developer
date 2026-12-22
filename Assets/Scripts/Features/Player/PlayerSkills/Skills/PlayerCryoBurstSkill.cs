@@ -10,6 +10,7 @@ using UnityEngine;
 public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
 {
     public const float MaximumChargeSeconds = 5f;
+    internal const float FullFreezeSeconds = 2f;
     public const float RechargeSeconds = 35f;
     private const float MinimumRadius = 1.5f;
     [SerializeField, Min(MinimumRadius)] private float _maximumRadius = 16f;
@@ -20,6 +21,7 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
     private readonly PlayerSupportTargets _targets = new();
     private PlayerWeaponSelection _selection;
     private PlayerWeaponVisual _weaponVisual;
+    private PlayerCryoSpray _spray;
     private PlayerInputHandler _input;
     private PlayerInputController _chargeOwner;
     private PlayerInfo _health;
@@ -50,6 +52,7 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
         base.Awake();
         _selection = GetComponent<PlayerWeaponSelection>();
         _weaponVisual = GetComponent<PlayerWeaponVisual>();
+        _spray = GetComponent<PlayerCryoSpray>();
         _input = GetComponent<PlayerInputHandler>();
         _health = GetComponent<PlayerInfo>();
         _dash = GetComponent<PlayerDash>();
@@ -127,7 +130,12 @@ public sealed partial class PlayerCryoBurstSkill : PlayerSkillBase
         {
             if (target == null || (damage > 0 && !target.TryTakeDamage(damage, AttackSourceType.Player))) continue;
             if (target != null && !target.IsDead && target.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver))
-                receiver.TryApplySlow(speedMultiplier, _slowDuration, AttackSourceType.Player);
+            {
+                // 적은 가장 강한 감속만 사용합니다. 빙결이 끝나면 남은 3초 동안 일반 감속이 이어집니다.
+                bool frozen = charge >= 1f && _spray != null && _spray.isActiveAndEnabled &&
+                    _spray.TryFreezeFromBurst(target, receiver, FullFreezeSeconds);
+                receiver.TryApplySlow(speedMultiplier, _slowDuration + (frozen ? FullFreezeSeconds : 0f), AttackSourceType.Player);
+            }
             if (damage > 0 && drone != null) drone.OnHit(target, echo != null);
         }
     }

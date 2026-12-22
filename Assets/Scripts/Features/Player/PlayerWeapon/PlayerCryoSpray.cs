@@ -20,7 +20,7 @@ public sealed partial class PlayerCryoSpray : MonoBehaviour, IPlayerPresentation
     [SerializeField] private LayerMask _obstacleLayers = 1 | (1 << 12) | (1 << 13) | (1 << 14) | (1 << 21) | (1 << 25);
     private readonly List<Collider2D> _targets = new(32), _overlaps = new(8);
     private readonly List<RaycastHit2D> _walls = new(8);
-    private readonly HashSet<EnemyHealth> _damaged = new();
+    private readonly Dictionary<EnemyHealth, (Vector2 feet, float radius, bool frostbite)> _damaged = new();
     private ContactFilter2D _enemies, _obstacles, _blockers;
     private GameObject _effect, _projectedEffect;
     private ParticleSystem[] _projectedParticles;
@@ -43,7 +43,7 @@ public sealed partial class PlayerCryoSpray : MonoBehaviour, IPlayerPresentation
     {
         if (rank < 2) return 1f;
         float slope = (_endHalfWidth - _muzzleHalfWidth) / _range;
-        return slope <= 0 ? 1f : Mathf.Tan(Mathf.Min(1.45f, Mathf.Atan(slope) * 1.5f)) / slope;
+        return slope <= 0 ? 1f : Mathf.Tan(Mathf.Min(1.45f, Mathf.Atan(slope) * 1.75f)) / slope;
     }
     public float SlowMultiplier
     {
@@ -102,31 +102,35 @@ public sealed partial class PlayerCryoSpray : MonoBehaviour, IPlayerPresentation
         float width = WidthScale(rank);
         float end = _muzzleHalfWidth + (_endHalfWidth - _muzzleHalfWidth) * width;
         var cold = research != null && rank >= 3 ? research.GetComponent<PlayerCryoSpray>() ?? this : null;
-        if (cold != null) cold.LeaveFrost(origin, direction, range, end);
         gameObject.scene.GetPhysicsScene2D().OverlapCircle(origin, Mathf.Sqrt(range * range + end * end), _enemies, _targets);
         foreach (var hitbox in _targets)
         {
             if (hitbox == null || hitbox.gameObject.scene != gameObject.scene) continue;
             var health = hitbox.GetComponentInParent<EnemyHealth>();
-            if (health == null || _damaged.Contains(health) || !IsCurrentMatchTarget(health)) continue;
+            if (health == null || _damaged.ContainsKey(health) || !IsCurrentMatchTarget(health)) continue;
             float along = Mathf.Clamp(Vector2.Dot((Vector2)hitbox.bounds.center - origin, direction), 0, range);
             Vector2 point = hitbox.ClosestPoint(origin + direction * along);
             if (!ContainsInRange(point, origin, direction, range, width) || IsObstructed(origin, point, health)) continue;
-            _damaged.Add(health);
+            // 이번 분사로 생기는 장판은 다음 타격부터 동상에 반영합니다. 처치 전에 발밑과 피격체 크기도 기록합니다.
+            _damaged.Add(health, cold == null ? default :
+                (FrostOrigin(health), FieldRadius(hitbox), rank >= 4 && cold.OnIce(hitbox)));
         }
         // 앞의 적이 이번 틱에 죽어도 같은 틱의 뒤쪽 적에게 판정이 새지 않게 먼저 후보를 확정합니다.
         float slow = SlowMultiplier;
         float duration = SlowDuration;
         var drone = GetComponentInParent<PlayerAttackDroneSkill>();
-        foreach (var health in _damaged)
+        foreach (var pair in _damaged)
         {
-            if (health == null || !health.TryTakeCryoDamage(damage)) continue;
+            var health = pair.Key;
+            if (health == null) continue;
+            var contact = pair.Value;
+            if (!health.TryTakeCryoDamage(contact.frostbite ? Mathf.RoundToInt(damage * 1.3f) : damage)) continue;
+            if (cold != null) cold.LeaveFrost(contact.feet, contact.radius);
             if (health != null && health.CanBeAttackedBy(AttackSourceType.Player) &&
                 health.TryGetComponent<IAttackSlowEffectReceiver>(out var receiver) &&
                 receiver.TryApplySlow(slow, duration, AttackSourceType.Player))
             {
                 research?.MarkCryoShatter(health, duration);
-                if (rank >= 4 && cold != null) cold.BuildFreeze(health, rank);
             }
             if (damage > 0 && drone != null) drone.OnHit(health, replica);
         }
