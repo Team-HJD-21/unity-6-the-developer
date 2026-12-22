@@ -13,6 +13,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>축소 훈련장에서 이동, 스킬 장착과 사용, 사격, 포탑 가동과 수리를 연습합니다.</summary>
+// 대화 건너뛰기에 쓴 Esc를 AppRoot의 메뉴 처리보다 먼저 소비합니다.
+[DefaultExecutionOrder(-400)]
 public sealed class PlayerFieldTutorial : MonoBehaviour
 {
     private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Defend, Complete, Failed }
@@ -73,6 +75,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private CombatSkillPicker _bombPicker;
     private PlayerStatusPanel _status;
     private PlayerFieldTutorialHudFocus _hudFocus;
+    private PlayerFieldTutorialCinematic _cinematic;
     private CombatVitalsGroup _playerVitals;
     private CombatVitalsGroup _controlUnitVitals;
     private CombatHudHeader _header;
@@ -121,6 +124,9 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         // 필드 HUD를 이 훈련장의 로컬 플레이어에 연결합니다.
         _stageHud.BindLocalActor(TutorialScope, LocalPlayer, _player);
         _skillHud.BindLocalPlayer(_skills);
+        // 전장 진입 암전과 안내 문구 대신 시뮬레이터의 첫 대화를 보여 줍니다.
+        _stageHud.GetComponent<CombatHudIntro>()?.CompleteEntry();
+        _skillHud.GetComponent<CombatHudIntro>()?.CompleteEntry();
         _bombPicker = _skillHud.GetComponent<PlayerSkillHud>().CombatPicker;
         _bossEntrance.BindInputBlocker(input);
         _status = _stageHud.GetComponent<PlayerStatusPanel>();
@@ -140,11 +146,21 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
         _hudNext.onClick.AddListener(AdvanceHudPage);
         Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
+        _stageHud.Tactical.TryGetAuthoredCameraBounds(out var mapBounds);
+        _cinematic = new PlayerFieldTutorialCinematic(transform, _instruction.font, _cameraFollow.Manager,
+            input, _player.transform, _controlUnit.transform, mapBounds);
+        _cinematic.PlayOpening();
     }
 
     private void Update()
     {
         _clock?.Pump();
+        // 마지막 대화는 실습 완료 상태에서도 진행하고, 대화 중에는 실습 조건을 판정하지 않습니다.
+        if (_cinematic is { IsPlaying: true })
+        {
+            _cinematic.Tick();
+            return;
+        }
         if (_player == null || _step is Step.Complete or Step.Failed) return;
         if (_health.IsDestroyed || _controlUnit.IsDestroyed || _turret.IsDestroyed)
         {
@@ -165,8 +181,10 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
                 UpdateBombPractice();
                 break;
             case Step.Shoot when _target.IsDead:
+                if (IsPanelOpen) break;
                 _target.gameObject.SetActive(false);
                 Enter(Step.Activate, "실습 5 / 7   포탑 가동", "포탑 가까이에서 F를 눌러 전력을 공급하세요.", _turret.transform);
+                _cinematic.PlayTurret(_turret.transform);
                 break;
             case Step.Activate when _turret.IsActivated:
                 Enter(Step.Repair, "실습 6 / 7   포탑 수리", "1번으로 스패너를 들고 좌클릭으로 포탑 체력을 가득 채우세요.", _turret.transform);
@@ -314,7 +332,9 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         }
         if (alive == 0)
         {
+            if (IsPanelOpen) return;
             Enter(Step.Complete, "실습 완료", "전투 HUD를 확인하고 제어장치를 방어했습니다.");
+            _cinematic.PlayEnding();
             return;
         }
         if (alive == _remainingAttackers) return;
@@ -325,10 +345,12 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private string DefenseInstruction() => $"제어장치를 지키세요. 남은 슬라임 {_remainingAttackers}마리";
 
+    private bool IsPanelOpen => _stageHud.Tactical.IsOpen || _status.IsOpen || _bossEntrance.IsPlaying;
+
     private void LateUpdate()
     {
         if (_player == null) return;
-        _guide.enabled = !_stageHud.Tactical.IsOpen && !_status.IsOpen && !_bossEntrance.IsPlaying;
+        _guide.enabled = !IsPanelOpen && !_cinematic.IsPlaying;
         if (_guide.enabled && _step == Step.HudOverview && _stageHud.Tactical.IsHudEntryComplete)
             UpdateHudFocus();
         else if (_guide.enabled && _step == Step.Bomb && BombSlot == null && _bombPicker != null && !_bombPicker.IsOpen)
@@ -389,6 +411,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             return;
         }
         Enter(Step.Bomb, "실습 3 / 7   폭탄 스킬", BombEquipInstruction);
+        _cinematic.PlayBomb();
     }
 
     private void UpdateHudFocus()
@@ -437,11 +460,13 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void OnDisable()
     {
+        _cinematic?.Stop();
         if (_hudFocus != null) _hudFocus.Clear();
     }
 
     private void OnDestroy()
     {
+        _cinematic?.Dispose();
         if (_bomb != null) _bomb.Placed -= OnPracticeBombPlaced;
         EndBombPractice();
         FieldTurretInstanceRegistry.LevelUpgraded -= OnTurretReplaced;
