@@ -80,8 +80,6 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | `Restore()` | `bool` |
 | `Repair(int amount)` | `bool`. 살아 있는 터렛을 부분 회복. 최대 체력 제한, 실제 회복 시 체력·Snapshot 변경 통지 |
 | `SetLocked(bool)` | `bool` |
-| `ApplyUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
-| `DowngradeUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
 
 해금되고 살아 있는 터렛은 가동·냉각·자동 활성화 여부와 관계없이 레벨 변경을 할 수 있다. 전술지도 정지 중에도 Host가 같은 강화 명령을 처리한다. 가동 중에는 강화 후 비용으로 예약을 조정하고, 추가 전력이 부족하면 강화는 적용하면서 터렛을 OFF로 두고 기존 예약을 회수한다. 새 레벨의 터렛에는 기존 냉각 종료 시각을 넘긴다. 꺼진 터렛은 다음 활성화에서 새 비용을 예약한다. 잠금·파괴·단계 한도와 원격 명령 권한은 기존 규칙을 적용한다.
 
@@ -146,14 +144,12 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | `IsManualOperationBlocked` | 자동 활성화 중에는 수동 가동·정지, 수리·복구와 잠금 변경을 제한한다. 강화 허용 여부는 `CanModifyUpgrades`로 따로 확인한다. |
 | `CanModifyUpgrades` | 프리팹 레벨 변경의 허용 조건이다. |
 | `CanRepair` | 현재 터렛 상태에서 지속 수리를 받을 수 있는지 확인한다. |
-| `RuntimeState.SelectedUpgradeId` / `UpgradeLevel` | 이전 저장 호환용이다. 연구 단계로 사용하지 않는다. |
 
 OFF는 활성 과열 중에도 요청할 수 있다. 일반 OFF가 성공하면 즉시 비활성화하고 예약 전력을 반환 대기로 옮긴다. 전력 반환은 기존 0.1초당 1 회복 경로를 따르며 남은 과열의 냉각과 동시에 진행한다. 냉각 완료까지 반환을 미루지 않는다(2026-10-29 황재동 정정).
 ON은 꺼진 터렛의 냉각·잠금·파괴 또는
 자동 활성화 중에는 차단한다. 비활성 버튼의 사유는 별도 상태 텍스트나 툴팁에 표시한다.
 냉각 종료와 Transform 이동을 `SnapshotChanged` 이벤트만으로 감지한다고 가정하지 않는다.
 
-`ApplyUpgrade`와 `DowngradeUpgrade`는 호환용으로 남아 있으며 권한이 있으면 `LegacyUpgradeRetired`를 반환한다.
 
 ### 이벤트 수명
 
@@ -162,6 +158,14 @@ ON은 꺼진 터렛의 냉각·잠금·파괴 또는
 Unity 메인 스레드에서 조회한다. 구독한 소비자는 종료 시 구독을 해제한다.
 
 ## 터렛 연구 연동과 테스트
+
+실제 출격 경로는 `Assets/Scenes/Bootstrap/Startup.unity`에서 우주선을 거쳐 `Stage_1`으로 진입한다. `TurretCommandIntegrationTests`는 이 경로로 출격한 뒤 필드에서 승급·강등과 호스트 명령 처리를 확인한다.
+
+우주선에서 호스트 캠페인의 `FieldTurretResearchSession.TryPurchase(string node)`에 카탈로그의 `Id`를 전달한다. 예를 들어 `"CAN_R"`은 캐논 구동부다. ID는 대소문자를 구분하며 저장된 ID를 변경하거나 재사용하지 않는다. 저장 항목은 기존 `nodeId`와 `rank`를 유지한다. 알 수 없는 ID와 중복 ID는 복원할 수 없다.
+
+`FieldTurretResearchEffect`는 적용할 효과를 지정한다. `CU_H1`, `CU_H2`, `CU_H3`는 서로 다른 선행 조건과 구매 상태를 가지며 모두 `ControlUnitHealth`에 합산된다. 같은 효과의 노드를 추가하려면 기존 효과와 같은 단위로 노드 에셋을 만들고 카탈로그에 등록한다. 새 효과를 도입할 때만 효과 종류와 적용 계산을 추가한다.
+
+필드와 전술맵은 터렛 레벨만 변경한다. 이전 저장의 개별 강화 ID와 배율은 읽을 때 버리며 승급 및 별도 공격력 보너스는 보존한다.
 
 연구 규칙은 Assets/Data/FieldTurrets/Research/Nodes의 노드별 ScriptableObject에 둔다. 한 노드 에셋에 고정 ID, 선행 노드와 필요 단계, 구매 단계별 개방 Stage·비용·효과를 담는다. FieldTurretResearchCatalog는 전체 26개 노드를 제공한다. FieldTurretTest에서 Stage 완료를 눌러 Stage 8까지 진행하고 108 테스트 토큰으로 CU·공통·캐논·미사일·레이저 연구를 구매할 수 있다. Stage 7의 테슬라 4개 노드는 확인만 할 수 있다. 현재 레이저 집중은 빔 사격 중 유지하며 체크포인트 복원 시 초기화된다.
 

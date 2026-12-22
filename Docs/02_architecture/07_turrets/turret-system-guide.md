@@ -599,6 +599,8 @@ Unity 에디터에서는 터렛을 선택하지 않아도 탐지 중심에 최�
 
 - 기본 수치 조정: Definition 에셋 수정
 - 호스트 캠페인의 연구 스냅샷을 현재 레벨의 기본 수치에 적용한다. [연구 API](api-reference.md#터렛-연구-연동과-테스트)
+연구 단계와 선행 조건은 카탈로그의 고유 ID로 조회한다. 같은 효과의 서로 다른 노드는 개별 단계까지의 효과를 각각 합산한 뒤 원본 수치에 한 번 적용한다.
+
 기존 Low Power/High Firepower 개별 강화는 폐기한다. 이전 저장에서 캐논·미사일의 해당 분기와 단계별 보정을 제거하고 승급과 별도 공격력 보너스는 유지한다.
 - 발사체: 자신이 생성될 때 받은 최종 공격력만 사용
 
@@ -637,7 +639,7 @@ flowchart TD
     Active --> Event["Registry<br>LevelUpgraded·LevelDowngraded"]
 ```
 
-레벨 변경은 같은 `InstanceId`, 위치, 체력 비율, 강화 이력, 사거리 표시와 냉각 종료 시각을 새 프리팹으로 넘긴다. 가동 중이었다면 새 비용으로 예약을 조정해 이전하며, 전력이 모자라면 교체 후 OFF 상태가 된다. 성공하면 방향에 따라 `LevelUpgraded` 또는 `LevelDowngraded` 이벤트가 발생한다. 읽기 전용 소비자는 객체 참조 대신 같은 ID로 스냅샷을 다시 조회한다. 이미 발사된 총알·미사일은 기존 발사체로 남는다.
+레벨 변경은 같은 `InstanceId`, 위치, 체력 비율, 별도 공격력 보너스, 사거리 표시와 냉각 종료 시각을 새 프리팹으로 넘긴다. 가동 중이었다면 새 비용으로 예약을 조정해 이전하며, 전력이 모자라면 교체 후 OFF 상태가 된다. 성공하면 방향에 따라 `LevelUpgraded` 또는 `LevelDowngraded` 이벤트가 발생한다. 읽기 전용 소비자는 객체 참조 대신 같은 ID로 스냅샷을 다시 조회한다. 이미 발사된 총알·미사일은 기존 발사체로 남는다.
 
 현재 레벨 변경 비용·시간, 멀티플레이 상태 동기화, 파괴된 터렛의 변경 규칙은 확정되지 않았다. 파괴된 터렛의 레벨 변경 요청은 거부한다. 제품 UI에서 변경 버튼을 노출하는 작업은 아직 별도다.
 
@@ -828,7 +830,6 @@ flowchart TD
 - [`FieldTurretKind.cs`](../../../Assets/Scripts/Features/FieldTurrets/Contracts/FieldTurretKind.cs)
 - [`FieldTurretDefinition.cs`](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretDefinition.cs)
 - [`FieldTurretRuntimeState.cs`](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretRuntimeState.cs)
-- [`FieldTurretUpgradeDefinition.cs`](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretUpgradeDefinition.cs)
 - [`FieldTurretLevelUpgradeCatalog.cs`](../../../Assets/Scripts/Features/FieldTurrets/Core/FieldTurretLevelUpgradeCatalog.cs)
 - [`TurretLevelUpgrade_Stage1.asset`](../../../Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset)
 - [`IDamageableTarget.cs`](../../../Assets/Scripts/Features/FieldTurrets/Contracts/IDamageableTarget.cs)
