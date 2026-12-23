@@ -58,9 +58,14 @@ jobs:
             const { reviewFrom, reviewFiles } = require('./.github/scripts/pr-review-scope.cjs');
             const comments = await github.paginate(github.rest.issues.listComments,
               { ...context.repo, issue_number: eventPr.number, per_page: 100 });
-            const from = reviewFrom(context.payload.action, comments, current);
+            let from = reviewFrom(context.payload.action, comments, current);
             const all = await github.paginate(github.rest.pulls.listFiles, { ...params, per_page: 100 });
-            const files = await reviewFiles(github, context.repo, all, from, current.head.sha);
+            let files = await reviewFiles(github, context.repo, all, from, current.head.sha);
+            if (files === null) {
+              core.warning('Incremental comparison reached GitHub’s 300-file limit. Running a full PR review.');
+              from = '';
+              files = await reviewFiles(github, context.repo, all, from, current.head.sha);
+            }
             if (!files.length) return;
             core.setOutput('review_from', from);
             const { data: after } = await github.rest.pulls.get(params);
@@ -179,6 +184,7 @@ jobs:
 
               const { reviewFiles, findingAnchor } = require('./.github/scripts/pr-review-scope.cjs');
               const scoped = await reviewFiles(github, context.repo, files, from, sha);
+              if (scoped === null) throw new Error('Incremental review scope is incomplete during publication.');
               const anchorAt = findingAnchor(files, scoped);
               const commentsToPost = [];
               for (const finding of result.findings.slice(0, 15)) {
