@@ -128,6 +128,19 @@ public sealed partial class TacticalCommandController
     {
         CaptureMarkers.Clear();if(Regions==null || _regionBinding==null)return;
         var g=Regions.Definition.Geometry;
+        if (_regionBinding.UsesConnectedCellCapture)
+        {
+            double hold = _regionBinding.CaptureSettings.HoldSeconds;
+            foreach (var cell in _regionBinding.CellCaptureProgress)
+            {
+                var center = new Vector2(
+                    (float)(g.MinimumX + (cell.Cell % g.CellsX + .5) * g.CellWidth),
+                    (float)(g.MinimumY + (cell.Cell / g.CellsX + .5) * g.CellHeight));
+                CaptureMarkers.Add(new CaptureMarker(center,
+                    Mathf.Clamp01((float)(cell.HoldSeconds / hold)), !cell.IsContested));
+            }
+            return;
+        }
         foreach(var p in _captureProgress.Values)
         {
             if(p.IsSecured || p.HoldSeconds<=0 && p.Reason!=StaticRegionCaptureReason.Holding)continue;
@@ -152,6 +165,7 @@ public sealed partial class TacticalCommandController
         }
         var state=TacticalPresentationRules.FieldState.Hidden;
         StaticRegionCaptureSnapshot statusProgress=null;
+        double? cellProgress = null;
         if(_fieldCaptureRegion>=0 && (!_captureProgress.TryGetValue(_fieldCaptureRegion,out var previous) || previous.IsSecured || previous.HoldSeconds<=0 && previous.Reason!=StaticRegionCaptureReason.Holding))_fieldCaptureRegion=-1;
         var displayRegions = DisplayedRegions;
         if(field && !IsOpen && !IsTransitioning && displayRegions!=null && !(_app!=null && _app.IsInitialized && _app.LocalInput.IsBlocked))
@@ -175,6 +189,14 @@ public sealed partial class TacticalCommandController
                 exited.Reason == StaticRegionCaptureReason.NoParticipant && exited.HoldSeconds > 0;
             if (recentlyLeft) statusProgress = _captureProgress[_lastExitedCaptureRegion];
             state=TacticalPresentationRules.Field(displayRegions,position,progress,recentlyLeft);
+            if (usesLiveProgress && region >= 0 && _regionBinding?.UsesConnectedCellCapture == true)
+                foreach (var cell in _regionBinding.CellCaptureProgress)
+                    if (cell.Cell == index)
+                    {
+                        cellProgress = cell.HoldSeconds / _regionBinding.CaptureSettings.HoldSeconds;
+                        state = cell.IsContested ? TacticalPresentationRules.FieldState.Contested : TacticalPresentationRules.FieldState.Capturing;
+                        break;
+                    }
         }
         if(state!=_fieldStatus)
         {
@@ -188,8 +210,10 @@ public sealed partial class TacticalCommandController
         }
         if(state!=TacticalPresentationRules.FieldState.Hidden)
         {
-            string caption=TacticalPresentationRules.FieldCaption(state,statusProgress,
-                statusProgress!=null && _regionBinding!=null?_regionBinding.CaptureSettings.HoldSeconds:0);
+            string caption = cellProgress.HasValue
+                ? $"{(state == TacticalPresentationRules.FieldState.Contested ? "대치" : "확보 중")} {Mathf.FloorToInt((float)cellProgress.Value * 100)}%"
+                : TacticalPresentationRules.FieldCaption(state,statusProgress,
+                    statusProgress!=null && _regionBinding!=null?_regionBinding.CaptureSettings.HoldSeconds:0);
             if(View.FieldStatusLabel.text!=caption)
             {
                 View.FieldStatusLabel.text=caption;

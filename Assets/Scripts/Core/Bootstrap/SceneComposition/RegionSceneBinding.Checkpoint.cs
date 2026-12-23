@@ -86,7 +86,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void RestoreStaticProgress(StaticRegionCapture[] states)
         {
-            if (_source.Snapshot.Mode != RegionPolicyMode.Static) return;
+            // 확정 셀·해금은 spatial 단계에서 복원합니다. 셀 전선은 재개 시 적 체류 구간을 다시 관측합니다.
+            if (_cellCapture != null || _source.Snapshot.Mode != RegionPolicyMode.Static) return;
             foreach (var saved in states)
             {
                 if (!_staticCapture.TryGetValue(saved.RegionId, out var current))
