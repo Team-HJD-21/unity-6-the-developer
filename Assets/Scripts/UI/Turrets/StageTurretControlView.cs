@@ -22,9 +22,7 @@ public sealed class StageTurretControlView : MonoBehaviour
     [SerializeField] private Button levelUpButton;
     [SerializeField] private Button levelDownButton;
     [SerializeField] private Button closeButton;
-    [SerializeField] private StageTurretUpgradeView upgradeView;
     [SerializeField] private TMP_Text upgradeRestrictionText;
-    public StageTurretUpgradeView Upgrades => upgradeView;
 
     [Header("Activation Colors")]
     [SerializeField] private Color activateColor = Color.green;
@@ -52,9 +50,7 @@ public sealed class StageTurretControlView : MonoBehaviour
                 (nameof(feedbackText), feedbackText != null), (nameof(activationText), activationText != null),
                 (nameof(activationButton), activationButton != null), (nameof(levelUpButton), levelUpButton != null),
                 (nameof(levelDownButton), levelDownButton != null), (nameof(closeButton), closeButton != null),
-                (nameof(upgradeRestrictionText), upgradeRestrictionText != null), (nameof(upgradeView), upgradeView != null));
-            if (upgradeView != null && !upgradeView.IsConfigured)
-                missing += (missing.Length > 0 ? ", " : "") + $"upgradeView: {upgradeView.MissingReferences}";
+                (nameof(upgradeRestrictionText), upgradeRestrictionText != null));
             return missing;
         }
     }
@@ -115,7 +111,6 @@ public sealed class StageTurretControlView : MonoBehaviour
         levelDownButton.interactable = editable && canLevelDown;
         RefreshLevelGlyphs();
         SetText(upgradeRestrictionText, StageTurretUIText.UpgradeRestriction(turret));
-        upgradeView.Show(turret, canInteract);
 
         activationText.text = turret.IsDestroyed ? "Destroyed" :
             turret.IsLocked ? "Locked" : turret.IsActivated ? "Deactivate" : "Activate";
@@ -153,7 +148,7 @@ public sealed class StageTurretControlView : MonoBehaviour
         SetText(statusText, "Waiting for state"); SetText(upgradeRestrictionText, "");
         activationButton.interactable = levelUpButton.interactable = levelDownButton.interactable = false;
         RefreshLevelGlyphs();
-        activationText.text = "Waiting"; activationText.color = unavailableColor; upgradeView.ShowSnapshot(null, false);
+        activationText.text = "Waiting"; activationText.color = unavailableColor;
     }
     public void ShowSnapshot(TurretPresentationSnapshot turret, bool canInteract, bool canLevelUp, bool canLevelDown,
         bool dynamicRegions, bool pending, bool withinReach = true)
@@ -171,7 +166,7 @@ public sealed class StageTurretControlView : MonoBehaviour
         activationButton.interactable = canInteract && !pending && StageTurretInteractionRules.CanToggle(turret);
         levelUpButton.interactable = editable && canLevelUp; levelDownButton.interactable = editable && canLevelDown;
         RefreshLevelGlyphs();
-        SetText(upgradeRestrictionText, StageTurretUIText.UpgradeRestriction(turret)); upgradeView.ShowSnapshot(turret, canInteract && !pending);
+        SetText(upgradeRestrictionText, StageTurretUIText.UpgradeRestriction(turret));
         activationText.text = turret.IsDestroyed ? "Destroyed" : turret.IsLocked ? "Locked" : turret.IsActivated ? "Deactivate" : "Activate";
         activationText.color = !activationButton.interactable ? unavailableColor : turret.IsActivated ? deactivateColor : activateColor;
     }

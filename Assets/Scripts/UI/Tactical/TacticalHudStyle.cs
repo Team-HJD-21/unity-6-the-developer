@@ -8,7 +8,6 @@ public sealed class TacticalHudStyle : ScriptableObject
     [System.Serializable] public struct TurretArtEntry { public string DefinitionId; public Sprite Detail; }
     public CombatHudStyle Common;
     public TacticalHudView ViewPrefab;
-    public FieldTurretUpgradeDefinition[] LowPower, Firepower;
     [Header("Authored tactical art")]
     public Sprite CannonGlyph, MissileGlyph, EnemyGlyph, GoalGlyph;
     public Sprite PowerGlyph, UpgradeGlyph, SelectionGlyph, AutomaticGlyph;

@@ -1,5 +1,5 @@
-// Host 전장의 터렛 종류/강화와 CU 전력 용량을 월드 상태와 별개로 보존합니다.
-// 과거 위치·HP비율·파괴·냉각은 유지하고 최신 강화 비용으로 전력을 다시 검증합니다.
+// Host 전장의 터렛 승급과 공격력 보너스와 CU 전력 용량을 월드 상태와 별개로 보존합니다.
+// 과거 위치·HP비율·파괴·냉각은 유지하고 연구 적용 비용으로 전력을 다시 검증합니다.
 // 신규 강화/소비 명령을 재실행하지 않으며 실제 Defense 생성·예약 원본만 사용합니다.
 using System;
 using System.Collections.Generic;
@@ -47,9 +47,7 @@ namespace TeamHJD.Game.FieldTurrets
                 if (actor.Common.Runtime.IsActivated && activeNow.Contains(actor.Common.EntityId) && growth.TryGetValue(actor.Common.EntityId, out var current))
                 {
                     var definition = ResolvePrefab(current.Definition).Definition;
-                    var upgrade = ResolveUpgrade(current.Upgrade);
-                    protectedPower += FieldTurretRuntimeState.CalculateScaledStat(definition.Power,
-                        upgrade == null ? 0 : upgrade.PowerModifierRatio * current.Rank);
+                    protectedPower += ResearchActivationCost(definition.Power);
                 }
             int pending = Math.Min(Math.Max(0, capacity - (int)Math.Min(capacity, protectedPower)), world.Controller.Budget.PendingRecovery);
             int available = capacity - pending, reserved = 0;
@@ -63,21 +61,17 @@ namespace TeamHJD.Game.FieldTurrets
                 var old = saved.Common; var r = old.Runtime;
                 if (!growth.TryGetValue(old.EntityId, out var latest)) throw new InvalidDataException("Latest turret growth is missing: " + old.EntityId);
                 var definition = ResolvePrefab(latest.Definition).Definition;
-                var upgrade = ResolveUpgrade(latest.Upgrade);
-                var modifiers = latest.Rank;
-                float damage = upgrade == null ? 0 : upgrade.DamageModifierRatio * modifiers;
-                float power = upgrade == null ? 0 : upgrade.PowerModifierRatio * modifiers;
-                float range = upgrade == null ? 0 : upgrade.RangeModifierRatio * modifiers;
-                int health = RestoreHealthRatio(r.CurrentHealth, r.MaximumHealth, definition.MaxHealth, r.IsDestroyed);
-                int cost = FieldTurretRuntimeState.CalculateScaledStat(definition.Power, power);
+                int maxHealth = ResearchTurretHealth(definition.MaxHealth);
+                int health = RestoreHealthRatio(r.CurrentHealth, r.MaximumHealth, maxHealth, r.IsDestroyed);
+                int cost = ResearchActivationCost(definition.Power);
                 bool active = r.IsActivated && cost <= available;
-                if (r.IsActivated && !active) messages.Add(old.EntityId.Value + ": 최신 강화 전력 " + cost + " / 가용 " + available + " / OFF 복원");
+                if (r.IsActivated && !active) messages.Add(old.EntityId.Value + ": 연구 적용 전력 " + cost + " / 가용 " + available + " / OFF 복원");
                 if (active) { available -= cost; reserved += cost; }
-                var runtime = new FieldTurretRuntimeState.State(latest.Definition, definition.MaxHealth, health, r.IsDestroyed,
-                    active, r.IsLocked, r.IsTemporarilySuspended && active, latest.DamageBonus, latest.Upgrade, latest.Rank,
-                    damage, power, range, health > 0 && health < definition.MaxHealth ? r.PendingRepairHealth : 0,
+                var runtime = new FieldTurretRuntimeState.State(latest.Definition, maxHealth, health, r.IsDestroyed,
+                    active, r.IsLocked, r.IsTemporarilySuspended && active, latest.DamageBonus,
+                    health > 0 && health < maxHealth ? r.PendingRepairHealth : 0,
                     r.HasEverActivated);
-                runtime.ValidateFor(definition, upgrade);
+                runtime.ValidateFor(definition, maxHealth);
                 var common = new FieldTurretActorState(old.EntityId, runtime, old.Pose, old.HasHead, old.HeadLocalRotation,
                     old.FireElapsed, old.CoolingRemaining, old.CoolingDuration, old.CoolingInitialHeatRatio,
                     old.PendingInitialActivation && !r.IsActivated, active ? cost : 0);
@@ -101,15 +95,15 @@ namespace TeamHJD.Game.FieldTurrets
 
         private sealed class TurretGrowth
         {
-            public readonly string Definition, Upgrade;
-            public readonly int Rank, DamageBonus;
+            public readonly string Definition;
+            public readonly int DamageBonus;
             public TurretGrowth(FieldTurretRuntimeState.State state)
-            { Definition = state.DefinitionId; Upgrade = state.UpgradeId; Rank = state.UpgradeLevel; DamageBonus = state.DamageBonus; }
+            { Definition = state.DefinitionId; DamageBonus = state.DamageBonus; }
             public TurretGrowth(string definition, string upgrade, int rank, int bonus)
             {
-                if (string.IsNullOrWhiteSpace(definition) || rank < 0 || rank > FieldTurretRuntimeState.MaximumUpgradeLevel ||
-                    (rank == 0) != string.IsNullOrEmpty(upgrade)) throw new InvalidDataException("Invalid saved turret growth.");
-                Definition = definition; Upgrade = upgrade ?? ""; Rank = rank; DamageBonus = bonus;
+                if (string.IsNullOrWhiteSpace(definition) || !FieldTurretRuntimeState.State.ValidSavedBranch(upgrade, rank)) throw new InvalidDataException("Invalid saved turret growth.");
+                Definition = definition;
+                DamageBonus = bonus;
             }
         }
 
@@ -120,7 +114,7 @@ namespace TeamHJD.Game.FieldTurrets
             private int _capacity;
             // 제작본에서 빠진 ID도 다음 저장에 보존합니다. 다른 터렛에 재분배하거나 생성하지 않습니다.
             private Dictionary<EntityId, TurretGrowth> _unmapped = new();
-            public GrowthParticipant(FieldTurretController owner) { _owner = owner; _capacity = owner.MaximumPower; }
+            public GrowthParticipant(FieldTurretController owner) { _owner = owner; _capacity = owner.BaseMaximumPower; }
             public string Key => "growth/field-turrets";
             public string PersistenceKey => "field-turrets";
             public int Version => 1;
@@ -133,25 +127,19 @@ namespace TeamHJD.Game.FieldTurrets
             }
             private void Subscribe()
             {
-                FieldTurretInstanceRegistry.UpgradeApplied += Upgrade;
-                FieldTurretInstanceRegistry.UpgradeDowngraded += Upgrade;
                 FieldTurretInstanceRegistry.LevelUpgraded += Level;
                 FieldTurretInstanceRegistry.LevelDowngraded += Level;
-                _owner.PowerChanged += Power;
+                _owner.BaseMaximumPowerChanged += Power;
             }
             private void Unsubscribe()
             {
-                FieldTurretInstanceRegistry.UpgradeApplied -= Upgrade;
-                FieldTurretInstanceRegistry.UpgradeDowngraded -= Upgrade;
                 FieldTurretInstanceRegistry.LevelUpgraded -= Level;
                 FieldTurretInstanceRegistry.LevelDowngraded -= Level;
-                _owner.PowerChanged -= Power;
+                _owner.BaseMaximumPowerChanged -= Power;
             }
-            private void Upgrade(FieldTurretBase actor, FieldTurretUpgradeDefinition upgrade)
-            { if (_owner.OwnsTurret(actor)) _changed?.Invoke(GrowthSaveUrgency.Immediate); }
             private void Level(FieldTurretBase previous, FieldTurretBase current)
             { if (_owner.OwnsTurret(current)) _changed?.Invoke(GrowthSaveUrgency.Immediate); }
-            private void Power(int current, int maximum)
+            private void Power(int maximum)
             {
                 if (_capacity == maximum) return;
                 _capacity = maximum; _changed?.Invoke(GrowthSaveUrgency.Immediate);
@@ -164,11 +152,11 @@ namespace TeamHJD.Game.FieldTurrets
                 if (growth.Count > 4096) throw new InvalidDataException("Retained turret growth exceeds the supported limit; explicit migration is required.");
                 return codec.Write(Key, 1, Kind, w =>
                 {
-                    w.Write(_owner.MaximumPower); w.Write(growth.Count);
+                    w.Write(_owner.BaseMaximumPower); w.Write(growth.Count);
                     foreach (var pair in growth.OrderBy(x => x.Key.Value, StringComparer.Ordinal))
                     {
                         codec.WriteText(w, pair.Key.Value); codec.WriteText(w, pair.Value.Definition);
-                        codec.WriteText(w, pair.Value.Upgrade); w.Write(pair.Value.Rank); w.Write(pair.Value.DamageBonus);
+                        codec.WriteText(w, ""); w.Write(0); w.Write(pair.Value.DamageBonus);
                     }
                 });
             }
@@ -202,27 +190,32 @@ namespace TeamHJD.Game.FieldTurrets
                         throw new InvalidDataException("Turret identity was reused for a different definition family: " + pair.Key);
                     current[pair.Key] = pair.Value;
                 }
-                // Scene에서 시험 용량을 고정했으면 과거 저장의 100/1000 같은 값으로 되돌리지 않습니다.
-                int capacity = _owner.fixedMaximumPower > 0 ? _owner.fixedMaximumPower : saved.capacity;
+                // The Stage 1 campaign slot predates the scene-authored power baseline.
+                int baseCapacity = context.Current.Config.StageId.Value == "initial-stage"
+                    ? Math.Max(0, _owner.maximumPower)
+                    : saved.capacity;
+                int capacity = _owner.ResearchPowerCapacity(baseCapacity);
                 var target = _owner.MergeGrowth(backup, current, capacity, out var powerWarnings);
                 _owner.ValidateWorld(target, codec);
                 var warnings = new List<string>(powerWarnings);
-                if (capacity != saved.capacity)
-                    warnings.Add($"저장 전력 {saved.capacity} 대신 Scene의 고정 전력 {capacity}을 적용했습니다.");
                 if (added > 0) warnings.Add("새로 배치된 터렛 " + added + "개는 제작 기본값으로 시작합니다.");
                 if (retained.Count > 0) warnings.Add("현재 배치에 없는 터렛 " + retained.Count + "개의 성장 기록은 저장에 보존했습니다.");
                 var previousWarnings = _owner._growthRestoreWarnings;
                 var previousUnmapped = _unmapped;
+                int? previousBase = _owner._baseMaximumPower;
+                int previousCapacity = _capacity;
                 return new CheckpointRestoreStep(() =>
                 {
+                    _owner._baseMaximumPower = baseCapacity;
                     _owner.ApplyWorld(target, codec); _owner.ResolveWorldReferences();
                     _unmapped = retained;
-                    _owner._growthRestoreWarnings = warnings.ToArray(); _capacity = capacity;
+                    _owner._growthRestoreWarnings = warnings.ToArray(); _capacity = baseCapacity;
                 }, () =>
                 {
+                    _owner._baseMaximumPower = previousBase;
                     _owner.ApplyWorld(backup, codec); _owner.ResolveWorldReferences();
                     _unmapped = previousUnmapped;
-                    _owner._growthRestoreWarnings = previousWarnings; _capacity = backup.Controller.Budget.Maximum;
+                    _owner._growthRestoreWarnings = previousWarnings; _capacity = previousCapacity;
                 });
             }
         }

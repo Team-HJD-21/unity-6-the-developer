@@ -22,6 +22,7 @@ internal sealed class FieldMapSurfaces : IDisposable
     private readonly List<Image> _markers = new();
     private readonly List<(TacticalSymbolGraphic Symbol, TacticalGoalArrow Direction, MissionHealthRing Health)> _warningMarkers = new();
     private MissionHealthRing _minimapAlarm;
+    private Material _edgeMaterial;
     private readonly Material _regionMaterial, _originalRegionMaterial;
     private readonly LocalMinimapGraphic _minimapInput;
     private readonly TMP_Text _scaleLabel;
@@ -145,6 +146,16 @@ internal sealed class FieldMapSurfaces : IDisposable
             var regionBounds = new Vector4((float)geometry.MinimumX, (float)geometry.MinimumY,
                 (float)(geometry.MaximumX - geometry.MinimumX), (float)(geometry.MaximumY - geometry.MinimumY));
             Rect vision = sight.Bounds;
+            var surface = owner.TerritorySurface;
+            if (_edgeMaterial == null && surface != null && surface.LandMask != null)
+            {
+                _regionMaterial.SetTexture("_LandMask", surface.LandMask);
+                _regionMaterial.SetVector("_LandBounds", surface.LandBounds);
+                _edgeMaterial = new Material(_regionMaterial) { name = "Tactical land edges" };
+                _edgeMaterial.SetFloat("_EdgeMode", 1);
+                _view.WorldGraphic.material = _view.OverviewGraphic.material = _edgeMaterial;
+            }
+            if (_edgeMaterial != null) _edgeMaterial.SetFloat("_EdgeMotion", owner.ReduceHudMotion ? 0 : 1);
             _regionMaterial.SetVector("_RegionBounds", regionBounds);
             _regionMaterial.SetVector("_VisionBounds", new Vector4(vision.x, vision.y, vision.width, vision.height));
             _regionMaterial.SetTexture("_FieldSight", sight.Mask);
@@ -441,6 +452,12 @@ internal sealed class FieldMapSurfaces : IDisposable
     {
         if (_view != null && _view.TerritoryFill != null && _view.OverviewFill != null)
             _view.TerritoryFill.material = _view.OverviewFill.material = _originalRegionMaterial;
+        if (_edgeMaterial != null)
+        {
+            if (_view != null && _view.WorldGraphic != null && _view.WorldGraphic.material == _edgeMaterial) _view.WorldGraphic.material = null;
+            if (_view != null && _view.OverviewGraphic != null && _view.OverviewGraphic.material == _edgeMaterial) _view.OverviewGraphic.material = null;
+            UnityEngine.Object.Destroy(_edgeMaterial);
+        }
         UnityEngine.Object.Destroy(_regionMaterial);
         _field.Dispose();
         _tactical.Dispose();

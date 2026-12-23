@@ -28,8 +28,6 @@ namespace TeamHJD.Game.FieldTurrets
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
             if (!HasWriteAuthority || !isActiveAndEnabled) throw new InvalidOperationException("A current authority turret owner is required.");
-            if (fixedMaximumPower > 0 && state.Budget.Maximum != fixedMaximumPower)
-                throw new ArgumentException("Saved power must be reconciled with the fixed Scene capacity before applying.", nameof(state));
             var actors = ReadCheckpointActors(); long reserved = 0;
             foreach (var actor in actors.Values)
             { _ = actor.CaptureActorState(); reserved += actor.CheckpointReservedPower; }
@@ -44,7 +42,7 @@ namespace TeamHJD.Game.FieldTurrets
                 { Completed = saved.Completed });
             }
             // 모든 값/대응 검증 뒤에만 실제 원본을 바꿉니다. 새 ON/OFF 요청은 발생하지 않습니다.
-            Budget.RestoreState(state.Budget); maximumPower = state.Budget.Maximum;
+            Budget.RestoreState(state.Budget);
             _autoCandidates.Clear(); _autoCandidates.AddRange(queue);
             _nextAutoActivationTime = FieldSeconds + state.AutoActivationRemaining;
             IsAutoActivationRunning = state.AutoActivationRunning;

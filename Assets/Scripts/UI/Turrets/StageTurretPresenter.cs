@@ -38,7 +38,6 @@ internal sealed class StageTurretPresenter : IDisposable
         _view.LevelUpRequested += LevelUp;
         _view.LevelDownRequested += LevelDown;
         _view.CloseRequested += Close;
-        _view.Upgrades.ChangeRequested += ChangeUpgrade;
         FieldTurretInstanceRegistry.SnapshotChanged += OnSnapshotChanged;
     }
 
@@ -86,22 +85,6 @@ internal sealed class StageTurretPresenter : IDisposable
 
     private void LevelUp() => ChangeLevel(true);
     private void LevelDown() => ChangeLevel(false);
-
-    private void ChangeUpgrade(FieldTurretUpgradeDefinition upgrade, bool increase)
-    {
-        if (!CanRequest(out FieldTurretBase turret)) return;
-        if (_requiresCommands())
-        {
-            var state = ResolveSnapshot(turret);
-            if (StageTurretInteractionRules.CanChangeUpgrade(state, upgrade, increase))
-                Submit(increase ? TurretCommandKind.ApplyUpgrade : TurretCommandKind.DowngradeUpgrade, state, upgradeId: new DefinitionId(upgrade.Id));
-            return;
-        }
-        if (!StageTurretInteractionRules.CanChangeUpgrade(turret, upgrade, increase)) return;
-        var result = increase ? turret.ApplyUpgrade(upgrade) : turret.DowngradeUpgrade(upgrade);
-        _view.SetFeedback(StageTurretUIText.Upgrade(result));
-        Refresh(true);
-    }
 
     private void ChangeLevel(bool upgrade)
     {
@@ -168,11 +151,11 @@ internal sealed class StageTurretPresenter : IDisposable
         _view.ShowSnapshot(state, canInteract, up, down, frame.Controller.RegionMode == RegionPolicyMode.Dynamic,
             pending, _selection.CanInteractWith(turret));
     }
-    private void Submit(TurretCommandKind kind, TurretPresentationSnapshot state, bool activate = false, DefinitionId upgradeId = default)
+    private void Submit(TurretCommandKind kind, TurretPresentationSnapshot state, bool activate = false)
     {
         var commands = _getCommands();
         _view.SetFeedback("Waiting for Host confirmation/state...");
-        if (commands == null || !commands.TrySubmit(kind, state.EntityId, activate, upgradeId)) _view.SetFeedback("Request unavailable or already pending.");
+        if (commands == null || !commands.TrySubmit(kind, state.EntityId, activate)) _view.SetFeedback("Request unavailable or already pending.");
         Refresh(true);
     }
     public void OnCommandResult(TurretCommandResult result)
@@ -201,7 +184,6 @@ internal sealed class StageTurretPresenter : IDisposable
         _view.LevelUpRequested -= LevelUp;
         _view.LevelDownRequested -= LevelDown;
         _view.CloseRequested -= Close;
-        _view.Upgrades.ChangeRequested -= ChangeUpgrade;
         FieldTurretInstanceRegistry.SnapshotChanged -= OnSnapshotChanged;
     }
 }

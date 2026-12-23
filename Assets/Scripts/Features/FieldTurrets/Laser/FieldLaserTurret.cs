@@ -33,6 +33,13 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
     private bool _isBeamRetracting;
     private float _visibleLengthRatio;
     private float _visibleWidthRatio = ThinWidthRatio;
+    private Transform _beamTarget;
+    private EnemyHealth _focusEnemy;
+    private float _focusElapsed;
+    private double _lastFocusHitAt = double.NegativeInfinity;
+    private double _lastFocusSampleAt;
+    private bool _focusVisible;
+    private bool _focusWasHit;
     protected override bool IsBeamPlaying => _isBeamPlaying;
     protected override bool IsBeamRetracting => _isBeamRetracting;
     protected override bool CanExtendBeam => FieldSeconds >= _nextBeamExtensionAt;
@@ -57,6 +64,10 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
 
         _beamAngle = Vector2.SignedAngle(Vector2.up, _beamDirection);
         double now = FieldSeconds;
+        _beamTarget = Target;
+        _focusEnemy = Target != null ? Target.GetComponentInParent<EnemyHealth>() : null;
+        ResetFocus();
+        SampleFocus(now);
         _beamEndsAt = now + BeamDuration;
         _nextDamageAt = now + DamageInterval;
         _isBeamPlaying = true;
@@ -79,6 +90,7 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
             return;
         }
 
+        SampleFocus(now);
         if (now >= _nextDamageAt)
         {
             float interval = DamageInterval;
@@ -123,6 +135,9 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
         if (_isBeamPlaying && Animator != null)
             Animator.SetBool("isShoot", false);
         _isBeamPlaying = false;
+        _beamTarget = null;
+        _focusEnemy = null;
+        ResetFocus();
         _isBeamRetracting = _visibleLengthRatio > 0f;
     }
 
@@ -135,6 +150,8 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
         }
 
         _nextBeamExtensionAt = current + Math.Max(0d, _nextBeamExtensionAt - previous);
+        _lastFocusHitAt += current - previous;
+        _lastFocusSampleAt = current;
     }
 
     protected override void HideBeam()
@@ -201,15 +218,68 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
         Physics2D.OverlapBox(center, new Vector2(beamWidth, _beamLength), _beamAngle, filter, _hits);
         _damagedEnemies.Clear();
         int damage = Damage;
+        var research = AppliedResearch;
+        bool checkFocus = research?.HasLaserFocusResearch == true && _focusEnemy != null;
+        bool focusHit = false;
         foreach (Collider2D hit in _hits)
         {
             if (!IsOperational || !_isBeamPlaying)
                 break;
             EnemyHealth health = hit != null ? hit.GetComponentInParent<EnemyHealth>() : null;
-            if (health != null && _damagedEnemies.Add(health))
+            if (health == null || !_damagedEnemies.Add(health)) continue;
+            if (checkFocus && health == _focusEnemy)
+            {
+                if (!_focusVisible) continue;
+                float bonus = Mathf.Clamp01(_focusElapsed / Mathf.Max(.01f, research.LaserFocusTime)) *
+                    research.LaserMaxFocusBonus;
+                focusHit = health.TryTakeDamage(GetLaserDamage(bonus), AttackSourceType.Turret);
+            }
+            else
                 health.TryTakeDamage(damage, AttackSourceType.Turret);
+        }
+        if (checkFocus && _focusVisible)
+        {
+            _focusWasHit = focusHit;
+            if (focusHit)
+                _lastFocusHitAt = FieldSeconds;
+            else
+                _focusElapsed = 0f;
         }
         _hits.Clear();
         _damagedEnemies.Clear();
+    }
+
+    private void SampleFocus(double now)
+    {
+        var research = AppliedResearch;
+        if (research?.HasLaserFocusResearch != true || _focusEnemy == null ||
+            !FieldTurretTargetingUtility.IsInAttackRange(turret, _beamTarget, MinimumRange, Range) ||
+            !FieldTurretTargetingUtility.CanAttackEnemy(_beamTarget))
+        {
+            ResetFocus();
+            return;
+        }
+
+        bool visible = CanSeeTarget(_beamTarget);
+        if (!visible)
+        {
+            if (research.LaserFocusGrace <= 0f || now - _lastFocusHitAt > research.LaserFocusGrace)
+                _focusElapsed = 0f;
+            _focusWasHit = false;
+        }
+        else if (_focusVisible && _focusWasHit)
+            _focusElapsed += (float)Math.Max(0d, now - _lastFocusSampleAt);
+
+        _focusVisible = visible;
+        _lastFocusSampleAt = now;
+    }
+
+    private void ResetFocus()
+    {
+        _focusElapsed = 0f;
+        _focusVisible = false;
+        _focusWasHit = false;
+        _lastFocusHitAt = double.NegativeInfinity;
+        _lastFocusSampleAt = FieldSeconds;
     }
 }

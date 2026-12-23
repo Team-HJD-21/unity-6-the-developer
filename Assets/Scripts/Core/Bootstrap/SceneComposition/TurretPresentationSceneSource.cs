@@ -72,7 +72,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 rows.Add(new TurretPresentationSnapshot(registration.EntityId, new DefinitionId(turret.Definition.Id), displayName,
                     new BattlefieldPoint(position.x, position.y), turret.Definition.Level, turret.CurrentHealth, turret.MaxHealth,
                     turret.EffectiveDamage, turret.EffectivePower, turret.EffectiveRange, turret.CoolingDownRemaining,
-                    new DefinitionId(turret.RuntimeState.SelectedUpgradeId), turret.RuntimeState.UpgradeLevel, flags));
+                    flags));
             }
             var frame = new TurretPresentationFrame(_matchId, _descriptorId, checked(_revision + 1), controller, rows, _confirmedCommandSequence);
             if (frame.HasSameContent(Snapshot)) return;

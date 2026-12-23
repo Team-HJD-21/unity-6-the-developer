@@ -12,8 +12,9 @@ public abstract partial class DefaultFieldCanonTurret : FieldTurretBase
     [SerializeField] protected GameObject bulletPrefab;
 
     protected Transform Target;             //target of bullets
-    protected float OverHeatTime => Definition.OverHeatTime;
-    protected float CoolTime => Definition.CoolTime;
+    protected float OverHeatTime => AppliedResearch?.CanonOverheatTime(Definition.OverHeatTime) ?? Definition.OverHeatTime;
+    protected float CoolTime => AppliedResearch?.CanonCoolingTime(Definition.CoolTime) ?? Definition.CoolTime;
+    protected override float RotationSpeed => AppliedResearch?.GetCanonRotationSpeed(base.RotationSpeed) ?? base.RotationSpeed;
 
     private readonly List<Collider2D> _targetCandidates = new();
     private float _fireTime = 0f;       //과열시 중지 위한 변수

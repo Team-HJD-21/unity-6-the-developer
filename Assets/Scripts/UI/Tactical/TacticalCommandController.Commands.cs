@@ -12,8 +12,6 @@ public sealed partial class TacticalCommandController
 {
     private int AvailablePower => _sampledPower;
     private bool Pending(TurretPresentationSnapshot row) => row != null && Source.Commands?.HasPending(row.EntityId) == true;
-    private FieldTurretUpgradeDefinition Branch(bool low, TurretPresentationSnapshot row)
-        => (low ? Style.LowPower : Style.Firepower)?.FirstOrDefault(d => d != null && row != null && d.IsCompatibleWith(row.DefinitionId.Value));
     private bool LevelTarget(TurretPresentationSnapshot row, bool increase, out FieldTurretBase prefab)
     {
         prefab = null; var catalog = Source.LevelCatalog;
@@ -73,13 +71,6 @@ public sealed partial class TacticalCommandController
         View.DockStateHint.Caption=territoryLocked && !row.IsLocked && !row.IsDestroyed?TacticalPresentationRules.Caption(StateOf(row))+" · 미점유/원격 잠김":string.IsNullOrEmpty(View.Restriction.text)?TacticalPresentationRules.Caption(StateOf(row)):View.Restriction.text;
         bool modify = can && !pending && row.CanModifyUpgrades;
         View.LevelUp.interactable = modify && LevelTarget(row, true, out _); View.LevelDown.interactable = modify && LevelTarget(row, false, out _);
-        var low = Branch(true, row); var fire = Branch(false, row);
-        View.LowLabel.text = $"저전력 {(low != null && row.SelectedUpgradeId.Value == low.Id ? row.UpgradeLevel : 0)}/5";
-        View.FireLabel.text = $"고화력 {(fire != null && row.SelectedUpgradeId.Value == fire.Id ? row.UpgradeLevel : 0)}/5";
-        View.LowPlus.interactable = modify && StageTurretInteractionRules.CanChangeUpgrade(row, low, true);
-        View.LowMinus.interactable = modify && StageTurretInteractionRules.CanChangeUpgrade(row, low, false);
-        View.FirePlus.interactable = modify && StageTurretInteractionRules.CanChangeUpgrade(row, fire, true);
-        View.FireMinus.interactable = modify && StageTurretInteractionRules.CanChangeUpgrade(row, fire, false);
         if (!View.Upgrade.interactable) View.UpgradeDrawer.gameObject.SetActive(false);
         View.Restriction.rectTransform.anchoredPosition = new Vector2(0, View.UpgradeDrawer.gameObject.activeSelf ? 242 : 126);
         View.DockStateHint.Card.anchoredPosition=new Vector2(104,View.UpgradeDrawer.gameObject.activeSelf?242:126);
@@ -136,18 +127,12 @@ public sealed partial class TacticalCommandController
         if (!CanOperate(row) || !row.CanModifyUpgrades || Pending(row) || !LevelTarget(row, increase, out _)) return;
         Submit(row, increase ? TurretCommandKind.UpgradeLevel : TurretCommandKind.DowngradeLevel);
     }
-    private void ChangeBranch(bool low, bool increase)
-    {
-        var row = Selected; var definition = Branch(low, row);
-        if (!CanOperate(row) || Pending(row) || !StageTurretInteractionRules.CanChangeUpgrade(row, definition, increase)) return;
-        Submit(row, increase ? TurretCommandKind.ApplyUpgrade : TurretCommandKind.DowngradeUpgrade, upgrade: definition);
-    }
-    private void Submit(TurretPresentationSnapshot row, TurretCommandKind kind, bool activate = false, FieldTurretUpgradeDefinition upgrade = null)
+    private void Submit(TurretPresentationSnapshot row, TurretCommandKind kind, bool activate = false)
     {
         if (row == null || !CanOperate(row)) return;
         if (Source.RequiresCommands)
         {
-            if (Source.Commands == null || !Source.Commands.TrySubmit(kind, row.EntityId, activate, upgrade != null ? new DefinitionId(upgrade.Id) : default))
+            if (Source.Commands == null || !Source.Commands.TrySubmit(kind, row.EntityId, activate))
                 StageTurretAlertFeedback.Show("Request unavailable or already pending.");
         }
         else if (_locals.TryGetValue(row.EntityId, out var turret) && turret != null)
@@ -160,8 +145,6 @@ public sealed partial class TacticalCommandController
                 else if (IsOpen && result == FieldTurretActivationResult.Deactivated) ShowPowerPopup(row, returning: true);
                 feedback = StageTurretUIText.Activation(result);
             }
-            else if (kind == TurretCommandKind.ApplyUpgrade || kind == TurretCommandKind.DowngradeUpgrade)
-                feedback = StageTurretUIText.Upgrade(kind == TurretCommandKind.ApplyUpgrade ? turret.ApplyUpgrade(upgrade) : turret.DowngradeUpgrade(upgrade));
             else if (LevelTarget(row, kind == TurretCommandKind.UpgradeLevel, out var prefab))
                 feedback = StageTurretUIText.Level(kind == TurretCommandKind.UpgradeLevel ? turret.RequestLevelUpgrade(prefab, out _) : turret.RequestLevelDowngrade(prefab, out _));
             else feedback = "No available level change.";

@@ -97,8 +97,6 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ToggleMap.onClick.AddListener(Toggle); View.Close.onClick.AddListener(Close);
         View.ToggleTurret.onClick.AddListener(ToggleSelected); View.Upgrade.onClick.AddListener(ToggleUpgrade);
         View.LevelUp.onClick.AddListener(() => ChangeLevel(true)); View.LevelDown.onClick.AddListener(() => ChangeLevel(false));
-        View.LowPlus.onClick.AddListener(() => ChangeBranch(true, true)); View.LowMinus.onClick.AddListener(() => ChangeBranch(true, false));
-        View.FirePlus.onClick.AddListener(() => ChangeBranch(false, true)); View.FireMinus.onClick.AddListener(() => ChangeBranch(false, false));
         View.AutoActivate.onClick.AddListener(AutoActivate); View.BatchActivate.onClick.AddListener(() => BatchActivation(true));
         View.BatchDeactivate.onClick.AddListener(() => BatchActivation(false));
         View.SelectMultiple.onClick.AddListener(() => { MultipleSelection = !MultipleSelection; RefreshDock(); EventSystem.current?.SetSelectedGameObject(null); });

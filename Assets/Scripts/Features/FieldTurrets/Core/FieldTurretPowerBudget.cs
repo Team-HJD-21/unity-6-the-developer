@@ -28,6 +28,7 @@ namespace TeamHJD.Game.FieldTurrets
             int reserved = ReservedPower;
             MaximumPower = maximumPower;
             PendingRecovery = Math.Min(PendingRecovery, maximumPower - reserved);
+            if (PendingRecovery == 0) _recoveryElapsed = 0;
             CurrentPower = maximumPower - reserved - PendingRecovery;
             NotifyChanged();
             return true;

@@ -111,9 +111,9 @@ namespace TeamHJD.Game.Tests.EditMode
         {
             var context = new MatchRequestContext(Match, Guid.NewGuid(), Player);
             Assert.Throws<ArgumentException>(() => new TurretCommandRequest(context, TurretCommandKind.StartAutoActivation, Target));
-            Assert.Throws<ArgumentException>(() => new TurretCommandRequest(context, TurretCommandKind.ApplyUpgrade, Target));
+            foreach (int retired in new[] { 4, 5 })
+                Assert.Throws<ArgumentOutOfRangeException>(() => new TurretCommandRequest(context, (TurretCommandKind)retired, Target));
             Assert.Throws<ArgumentException>(() => new TurretCommandRequest(context, TurretCommandKind.UpgradeLevel, Target, true));
-            Assert.Throws<ArgumentException>(() => new TurretCommandRequest(context, TurretCommandKind.SetActivation, Target, false, new DefinitionId("irrelevant")));
         }
     }
 }

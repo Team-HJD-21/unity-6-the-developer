@@ -15,7 +15,6 @@ namespace TeamHJD.Game.Infrastructure.Tests
                 rows.Add(new TurretPresentationSnapshot(new EntityId(maximumText ? index.ToString("D4") + new string('가', 124) : "turret/" + index),
                     new DefinitionId(maximumText ? new string('나', 128) : "canon"), maximumText ? new string('다', 256) : "캐논",
                     new BattlefieldPoint(index, -index), 3, 91, 100, 10, 12, 14.5, 2.3,
-                    new DefinitionId(maximumText ? new string('라', 128) : "power"), 5,
                     TurretPresentationFlags.Initialized | TurretPresentationFlags.Activated | TurretPresentationFlags.Operational));
             return new TurretPresentationFrame(new MatchId("match"), Guid.NewGuid(), 9,
                 new TurretControllerPresentationSnapshot(100, 60, 30, 10, 900, 1000, new BattlefieldPoint(1, 2), true, 12.5, RegionPolicyMode.Dynamic, false, Guid.NewGuid(), 6), rows, 17);
