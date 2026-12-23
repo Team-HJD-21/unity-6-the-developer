@@ -45,11 +45,18 @@ test('push excludes archive, main-only files, old lines and unchanged files', as
   assert.equal(findingAnchor(files, [{ ...delta, patch: '@@ -0,0 +2 @@\n+mismatch' }])('A.cs', 2), undefined);
 });
 
-test('no repeated review at the same head or silent fallback on force push or truncation', async () => {
+test('same head is skipped and a divergent compare still requires explicit full review', async () => {
   assert.deepEqual(await reviewFiles({}, {}, files, head, head), []);
-  for (const data of [{ status: 'diverged' }, { merge_base_commit: { sha: 'other' } }, { files: Array(300) }]) {
+  for (const data of [{ status: 'diverged' }, { merge_base_commit: { sha: 'other' } }]) {
     await assert.rejects(reviewFiles(api(data), {}, files, from, head), /full-review/);
   }
+});
+
+test('the compare limit signals that a full PR review is needed', async () => {
+  const capped = api({ files: Array(300).fill(delta) });
+  assert.equal(await reviewFiles(capped, {}, files, from, head), null);
+  const belowCap = api({ files: Array(299).fill(delta) });
+  assert.equal((await reviewFiles(belowCap, {}, files, from, head)).length, 299);
 });
 
 test('reads the same review baseline with the KST timestamp', () => {

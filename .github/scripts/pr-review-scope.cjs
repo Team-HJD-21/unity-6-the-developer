@@ -17,10 +17,10 @@ async function reviewFiles(github, repo, files, from, head) {
   if (!from) return visible;
   if (from === head) return [];
   const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...repo, basehead: from + '...' + head });
-  if (data.status !== 'ahead' || data.merge_base_commit?.sha !== from || !Array.isArray(data.files)
-      || data.files.length >= 300) {
+  if (data.status !== 'ahead' || data.merge_base_commit?.sha !== from || !Array.isArray(data.files)) {
     throw new Error('Incomplete or divergent review comparison. Request a full review with the full-review label.');
   }
+  if (data.files.length >= 300) return null;
   const paths = new Set(visible.map(file => file.filename));
   return data.files.filter(file => paths.has(file.filename));
 }
