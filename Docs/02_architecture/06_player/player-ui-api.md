@@ -174,8 +174,6 @@ InitialStagePlayerHUD (Canvas)
    ├─ StatsText
    ├─ StatusText
    ├─ FeedbackText
-   ├─ LowPowerText / LowPowerMinus / LowPowerPlus
-   ├─ HighFirepowerText / HighFirepowerMinus / HighFirepowerPlus
    ├─ UpgradeRestrictionText
    └─ CloseButton
 ```
@@ -194,9 +192,6 @@ Canvas를 잠시 켜고, 터렛 창은 해당 GameObject를 잠시 켠다. 미�
   CU 체력 Fill/Text, 전력 Fill/Percent/Details Text 및 체력 칸 색상.
 - TurretControlPanel의 `StageTurretControlView`: 제목·레벨·수치·상태·결과·활성화 Text,
   Activate·Up·Down·Close Button, `upgradeView`, `upgradeRestrictionText`와 활성화 상태 색상.
-- 같은 패널의 `StageTurretUpgradeView`: 두 강화 분기의 Text·Plus·Minus Button,
-  `lowPowerUpgrades`와 `highFirepowerUpgrades`. 기본 배열에는 Canon/Missile의 기존
-  UpgradeDefinitions 에셋을 연결한다. 선택 터렛 Definition ID와 호환되는 에셋을 사용한다.
 - Arrow의 `StageLevelArrowGraphic`: 왼쪽·오른쪽 Stroke RectTransform과 위/아래 방향.
   두 Stroke는 프리팹에 배치된 기본 Image다.
 
@@ -220,8 +215,7 @@ Button의 Inspector OnClick에 요청 메서드를 중복 연결하지 않는다
 | `StageTurretSelection` | 클릭·빈 공간·Escape 입력, 씬 소속 터렛 ID 유지와 사거리 표시. `CanSelect`는 거리와 무관하게 같은 씬의 활성·등록 터렛을 허용한다. `CanInteractWith`는 조작 가능 거리까지 검사한다. `Resolve`로 교체된 인스턴스를 조회하고 `Clear`로 표시를 해제한다. UI 위 클릭은 제외한다. |
 | `StageTurretControlView` | 프리팹의 Text/Button 참조를 보관하고 표시·버튼 상태·입력 이벤트만 담당한다. `Show`, `Hide`, `SetFeedback`을 제공한다. |
 | `StageTurretPresenter` | 선택 변경 및 SnapshotChanged에 따른 갱신, 활성화·레벨·강화 API 호출과 결과 표시. 요청 시에도 거리와 조작 허용 조건을 검사한다. `Dispose`로 이벤트를 해제한다. |
-| `StageTurretUpgradeView` | 호환되는 두 강화 분기의 단계와 버튼 상태를 표시하고 입력 이벤트를 전달한다. API 명령을 실행하지 않는다. |
-| `StageTurretInteractionRules` | 표시와 클릭 직전 검증이 공유하는 활성화·강화 조작 조건. 강화 분기·최대 단계와 최신 API 허용 상태를 검사한다. |
+| `StageTurretInteractionRules` | 표시와 클릭 직전 검증이 공유하는 활성화 조건. 레벨 변경은 CanModifyUpgrades와 대상 프리팹을 확인한다. |
 | `StageTurretUIText` | 기존 터렛 API 결과를 영어 문구로 변환한다. |
 | `StageLevelArrowGraphic` | 프리팹에 배치된 두 선의 회전으로 화살표 방향을 맞춘다. 오브젝트를 생성하지 않는다. |
 | `StageUIReferenceValidation` | 필수 참조 조건으로부터 누락된 Inspector 필드 이름을 수집한다. 각 View의 `IsConfigured`와 `MissingReferences`가 같은 검사 기준을 사용한다. |
@@ -264,12 +258,7 @@ Button의 Inspector OnClick에 요청 메서드를 중복 연결하지 않는다
   자동 활성화와 냉각이 동시에 진행되면 상태·강화 안내에 두 조건을 함께 표시한다.
   예: `Automatic activation - manual controls disabled | Cooling 3.2s`.
   냉각이 끝나면 냉각 문구만 사라지고, 자동 활성화가 진행 중이면 수동 조작 제한은 유지한다.
-- 프리팹 레벨 변경과 세부 강화는 `CanModifyUpgrades`를 기준으로 허용한다.
-  활성화·냉각·자동 활성화 중에는 차단하고, 제한 사유를 강화 안내에 표시한다.
-- Low Power / High Firepower는 `ApplyUpgrade`와 `DowngradeUpgrade`로 조정한다.
-  단계는 0~5다. 0일 때 둘 중 하나를 고르고, 이후에는 선택한 분기만 변경한다.
-  0까지 되돌리면 다른 분기를 선택할 수 있다. 버튼 표시와 요청 직전에 모두 검사하고
-  API 결과 enum을 처리한다. 수치 계산·전력 예약·강화 상태 변경은 API에 맡긴다.
+- 프리팹 승급·강등은 `CanModifyUpgrades`를 기준으로 허용한다.
 - 터렛 클릭·선택에는 플레이어와의 거리 제한이 없다. 클릭한 위치에 겹치는 Collider2D의
   부모 터렛 중 같은 씬의 활성·등록 터렛을 선택한다. 빈 공간·Escape·Close로 선택을 해제한다.
 - 플레이어와 터렛 중심 사이의 XY 거리가 `interactionDistance`(기본 10)보다 멀면
@@ -300,8 +289,7 @@ main에 병합된 PR #525의 냉각·조작 제한 변경을 사용한다.
 9. 자물쇠 조작이 없는지 확인하고, Core가 잠근 터렛의 Activate와 강화가 제한되는지 확인한다.
 10. 켜진 터렛과 냉각 중 터렛의 레벨·강화 버튼이 비활성인지, 냉각 종료 시 별도 클릭 없이
     다시 활성화되는지 확인한다. 과열 중 OFF는 가능해야 한다.
-11. 각 강화 분기를 0→5→0으로 조정한다. 다른 분기 선택 제한, 최대 단계,
-    0에서 분기 초기화 및 교체 후 강화 상태 승계를 확인한다.
+11. 전술지도의 레벨 패널에 승급·강등 버튼만 보이는지 확인하고 프리팹 교체 후에도 캠페인 연구가 반영되는지 확인한다.
 12. 기본 거리 10 밖의 터렛을 클릭하면 창·사거리·접근 안내가 표시되고 조작 버튼은 비활성인지 확인한다.
     선택을 유지한 채 범위 안으로 접근하면 안내가 사라지고 조작 가능 상태로 바뀌는지,
     다시 멀어지면 창은 유지되고 버튼만 차단되는지 확인한다. 잠금·냉각 등 기존 제한은 계속 적용돼야 한다.

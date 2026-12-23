@@ -39,7 +39,7 @@ public sealed class FieldLaserCheckpointTests
         var controller = new GameObject("Laser checkpoint controller").AddComponent<FieldTurretController>();
         var matchId = new MatchId("laser-checkpoint-test");
         using var match = controller.BindMatchScope(matchId, () => true);
-        controller.ConfigureCheckpointContent(catalog, null);
+        controller.ConfigureCheckpointContent(catalog);
         var original = (FieldLaserTurret)FieldTurretFactory.Create(prefab,
             FieldTurretInitializationData.CreateDefault(prefab.Definition), controller, Vector3.zero, Quaternion.identity);
         var actorId = CheckpointActorFactory.EnsureIdentity(original.gameObject);

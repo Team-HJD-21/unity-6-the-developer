@@ -26,10 +26,10 @@ public sealed class StageTurretCommandBinding : IDisposable
         Presentation.Changed += OnPresentationChanged;
     }
     public bool HasPending(EntityId entityId) => _pending.Values.Any(request => request.TargetId == entityId);
-    public bool TrySubmit(TurretCommandKind kind, EntityId target = default, bool activate = false, DefinitionId upgrade = default)
+    public bool TrySubmit(TurretCommandKind kind, EntityId target = default, bool activate = false)
     {
         if (_disposed || _pending.Count >= 64 || HasPending(target)) return false;
-        var request = new TurretCommandRequest(new MatchRequestContext(MatchId, Guid.NewGuid(), PlayerId), kind, target, activate, upgrade);
+        var request = new TurretCommandRequest(new MatchRequestContext(MatchId, Guid.NewGuid(), PlayerId), kind, target, activate);
         _pending.Add(request.Context.RequestId, request);
         if (_requester.TrySubmit(request)) return true;
         _pending.Remove(request.Context.RequestId); return false;

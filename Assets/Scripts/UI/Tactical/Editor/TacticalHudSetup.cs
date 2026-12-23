@@ -150,14 +150,8 @@ public static class TacticalHudSetup
             v.Upgrade = Button("Upgrade",v.Dock,new Vector2(-12,-68),new Vector2(124,32),"강화",out _,new Vector2(1,1));
             ButtonIcon(v.ToggleTurret,style.PowerGlyph,true); ButtonIcon(v.Upgrade,style.UpgradeGlyph);
             v.Restriction = Text("Restriction",v.Dock,new Vector2(0,126),new Vector2(576,24),15,new Vector2(0,0)); v.Restriction.color = _common.Power;v.Restriction.gameObject.SetActive(false);
-            v.UpgradeDrawer = Panel("Upgrade drawer",command,new Vector2(24,166),new Vector2(576,94),Vector2.zero);
+            v.UpgradeDrawer = Panel("Upgrade drawer",command,new Vector2(24,166),new Vector2(172,94),Vector2.zero);
             v.UpgradeDrawer.GetComponent<Image>().raycastTarget=true;
-            v.LowLabel=Text("Low power",v.UpgradeDrawer,new Vector2(16,-12),new Vector2(138,26),16,new Vector2(0,1));
-            v.FireLabel=Text("Firepower",v.UpgradeDrawer,new Vector2(16,-53),new Vector2(138,26),16,new Vector2(0,1));
-            v.LowMinus=Button("Low minus",v.UpgradeDrawer,new Vector2(162,-10),new Vector2(34,30),"−",out _,new Vector2(0,1));
-            v.LowPlus=Button("Low plus",v.UpgradeDrawer,new Vector2(206,-10),new Vector2(34,30),"+",out _,new Vector2(0,1));
-            v.FireMinus=Button("Fire minus",v.UpgradeDrawer,new Vector2(162,-51),new Vector2(34,30),"−",out _,new Vector2(0,1));
-            v.FirePlus=Button("Fire plus",v.UpgradeDrawer,new Vector2(206,-51),new Vector2(34,30),"+",out _,new Vector2(0,1));
             v.LevelUp=Button("Level up",v.UpgradeDrawer,new Vector2(-16,-10),new Vector2(140,30),"레벨 상승",out _,new Vector2(1,1));
             v.LevelDown=Button("Level down",v.UpgradeDrawer,new Vector2(-16,-51),new Vector2(140,30),"레벨 하강",out _,new Vector2(1,1));
 
@@ -234,8 +228,6 @@ public static class TacticalHudSetup
         try
         {
             var hud=hudRoot.GetComponent<InitialStagePlayerHUD>();
-            var old= hudRoot.GetComponentInChildren<StageTurretUpgradeView>(true);
-            if(old!=null) { var so=new SerializedObject(old); style.LowPower=Definitions(so,"lowPowerUpgrades"); style.Firepower=Definitions(so,"highFirepowerUpgrades"); }
             var tactical=hudRoot.GetComponent<TacticalCommandController>() ?? hudRoot.AddComponent<TacticalCommandController>();
             tactical.Source=hud; tactical.Style=style; hud.Tactical=tactical;
             var hudSo=new SerializedObject(hud); var oldView=hudSo.FindProperty("turretView").objectReferenceValue as Component;
@@ -248,8 +240,6 @@ public static class TacticalHudSetup
         EditorUtility.SetDirty(style); AssetDatabase.SaveAssetIfDirty(style);
         Debug.Log("TACTICAL_HUD_AUTHORED");
     }
-    private static FieldTurretUpgradeDefinition[] Definitions(SerializedObject so,string name)
-    { var p=so.FindProperty(name); return Enumerable.Range(0,p.arraySize).Select(i=>p.GetArrayElementAtIndex(i).objectReferenceValue as FieldTurretUpgradeDefinition).ToArray(); }
     private static TacticalHealthGraphic Health(string name,Transform parent,Vector2 size,Vector2 pos)
     {var h=Rect(name,parent,size,pos,new Vector2(0,1)).gameObject.AddComponent<TacticalHealthGraphic>();h.color=_common.Text;h.raycastTarget=false;return h;}
     private static TacticalSymbolGraphic Symbol(string name,Transform parent,Vector2 size,Vector2 pos,Vector2 anchor,TacticalSymbolGraphic.Symbol shape)

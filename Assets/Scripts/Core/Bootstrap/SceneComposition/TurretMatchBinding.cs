@@ -19,7 +19,6 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField] private FieldTurretController _controller;
         [SerializeField] private FieldTurretBattlefieldInputSource _battlefieldSource;
         [SerializeField] private FieldTurretLevelUpgradeCatalog _commandLevelCatalog;
-        [SerializeField] private FieldTurretUpgradeDefinition[] _commandUpgrades = Array.Empty<FieldTurretUpgradeDefinition>();
         private MatchEntityRegistry<int> _registry;
         private TurretCommandService _commands;
         private IDisposable _featureScope;
@@ -35,7 +34,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_registry == null || _commands != null) throw new InvalidOperationException("Bind one command service to a ready Match identity scope.");
             if (isAuthority == null || isMatchRunning == null) throw new ArgumentNullException(isAuthority == null ? nameof(isAuthority) : nameof(isMatchRunning));
-            var executor = new TurretFeatureCommandExecutor(_controller, this, _commandLevelCatalog, _commandUpgrades,
+            var executor = new TurretFeatureCommandExecutor(_controller, this, _commandLevelCatalog,
                 () => _registry != null && isAuthority() && isMatchRunning());
             _commands = new TurretCommandService(BoundMatchId, isAuthority, isMatchRunning, isParticipant, authorization, executor);
         }
@@ -58,7 +57,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
                 _registry = registry;
                 _featureScope = _controller.BindMatchScope(matchId, mayWrite ?? (() => true));
-                _controller.ConfigureCheckpointContent(_commandLevelCatalog, _commandUpgrades);
+                _controller.ConfigureCheckpointContent(_commandLevelCatalog);
                 FieldTurretInstanceRegistry.Registered += OnRegistered;
                 FieldTurretInstanceRegistry.Unregistered += OnUnregistered;
                 FieldTurretInstanceRegistry.LevelUpgraded += OnLevelReplaced;

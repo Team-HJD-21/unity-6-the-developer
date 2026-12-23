@@ -103,13 +103,6 @@ public static class HudUiReviewSetup
         activation.GetComponent<TeamHJD.Game.Presentation.UiButtonFeedback>().PreserveLabelColor = true;
         var close = (Button)serialized.FindProperty("closeButton").objectReferenceValue;
         ((RectTransform)close.transform).sizeDelta = new Vector2(70, 40);
-        foreach (string branch in new[] { "LowPower", "HighFirepower" })
-        {
-            var label = turret.transform.Find(branch + "Text").GetComponent<TMP_Text>();
-            Text(label, new Vector2(132, 28), new Vector2(200, branch == "LowPower" ? 24 : -24), 15);
-            foreach (string action in new[] { "Minus", "Plus" })
-                Place((RectTransform)turret.transform.Find(branch + action), 40, 40, action == "Minus" ? 293 : 341, branch == "LowPower" ? 24 : -24);
-        }
     }
     private static void ApplyFieldVitalsLayout(GameObject root)
     {

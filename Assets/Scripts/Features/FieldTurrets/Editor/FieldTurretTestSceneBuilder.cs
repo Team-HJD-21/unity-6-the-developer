@@ -24,10 +24,6 @@ namespace TeamHJD.Game.Editor
         private const string RequestPath = "Temp/FieldTurretTestSceneBuilder.request";
         private const string BackupDirectory = "Temp/FieldTurretTestSceneBuilder/Backups";
         private const string ControlUnitPrefabPath = "Assets/Prefabs/FieldTurrets/ControlUnit.prefab";
-        private const string HighFirepowerPath = "Assets/Data/FieldTurrets/UpgradeDefinitions/Canon_HighFirepower.asset";
-        private const string LowPowerPath = "Assets/Data/FieldTurrets/UpgradeDefinitions/Canon_LowPower.asset";
-        private const string MissileHighFirepowerPath = "Assets/Data/FieldTurrets/UpgradeDefinitions/Missile_HighFirepower.asset";
-        private const string MissileLowPowerPath = "Assets/Data/FieldTurrets/UpgradeDefinitions/Missile_LowPower.asset";
         private const string LevelUpgradeCatalogPath = "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset";
 
         private static readonly (string Path, string Name, Vector3 Position)[] TurretPlacements =
@@ -201,28 +197,6 @@ namespace TeamHJD.Game.Editor
         {
             SerializedObject serializedController = new(controller);
             serializedController.Update();
-
-            SerializedProperty upgrades = serializedController.FindProperty("sampleUpgrades");
-            if (upgrades != null)
-            {
-                foreach (string path in new[] { HighFirepowerPath, LowPowerPath, MissileHighFirepowerPath, MissileLowPowerPath })
-                {
-                    UnityEngine.Object asset = AssetDatabase.LoadMainAssetAtPath(path);
-                    if (asset == null)
-                    {
-                        Debug.LogWarning($"[FieldTurretTestSceneBuilder] Sample upgrade asset was not found: {path}");
-                        continue;
-                    }
-                    bool exists = false;
-                    for (int index = 0; index < upgrades.arraySize; index++)
-                        exists |= upgrades.GetArrayElementAtIndex(index).objectReferenceValue == asset;
-                    if (!exists)
-                    {
-                        int index = upgrades.arraySize++;
-                        upgrades.GetArrayElementAtIndex(index).objectReferenceValue = asset;
-                    }
-                }
-            }
 
             SerializedProperty catalog = serializedController.FindProperty("levelUpgradeCatalog");
             if (catalog != null && catalog.objectReferenceValue == null)

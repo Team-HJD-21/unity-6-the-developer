@@ -1089,13 +1089,7 @@ public sealed class StageTurretCommandHudTests
         Assert.That(pause.Snapshot.IsPaused, Is.True);
         double stoppedAt = pause.ElapsedSeconds;
         Click(view.Upgrade);
-        Assert.That(view.LowPlus.interactable, Is.True, "가동 중이어도 정지된 지도에서 강화합니다.");
-        Click(view.LowPlus);
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-        float refreshBy = Time.realtimeSinceStartup + 2;
-        while (!view.LowMinus.interactable && Time.realtimeSinceStartup < refreshBy) yield return null;
-        Click(view.LowMinus);
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.Zero);
+        Assert.That(view.UpgradeDrawer.gameObject.activeInHierarchy, Is.True);
         yield return new WaitForSecondsRealtime(.2f);
         Assert.That(turret.IsActivated, Is.True);
         Assert.That(pause.ElapsedSeconds, Is.EqualTo(stoppedAt));
@@ -1112,8 +1106,6 @@ public sealed class StageTurretCommandHudTests
         Assert.That(turret.Definition.Level, Is.EqualTo(level + 1));
         Assert.That(network.TurretPresentation.Snapshot.TryGet(id, out state), Is.True); Assert.That(state.Level, Is.EqualTo(level + 1));
         Click(view.LevelDown); yield return new WaitForSecondsRealtime(.2f); turret = Resolve(entities, id); Assert.That(turret.Definition.Level, Is.EqualTo(level));
-        Click(view.LowPlus); yield return new WaitForSecondsRealtime(.2f); Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-        Click(view.LowMinus); yield return new WaitForSecondsRealtime(.2f); Assert.That(turret.RuntimeState.UpgradeLevel, Is.Zero);
 
         var controls = player.GetComponent<PlayerControlState>(); controls.SetInputBlocked(true);
         long sequence = network.TurretPresentation.Snapshot.ConfirmedCommandSequence;

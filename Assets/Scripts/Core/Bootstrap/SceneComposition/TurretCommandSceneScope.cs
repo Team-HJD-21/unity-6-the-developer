@@ -68,8 +68,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     foreach (var actor in localActors) _localActors.Add(RegisterAuthorityActor(actor.Key, actor.Value));
                     // 사용자 확정 정책: 이 여섯 공용 명령 모두 참가자가 요청하고 Host가 검증합니다.
                     var shared = new[] { TurretCommandKind.SetActivation, TurretCommandKind.StartAutoActivation,
-                        TurretCommandKind.UpgradeLevel, TurretCommandKind.DowngradeLevel,
-                        TurretCommandKind.ApplyUpgrade, TurretCommandKind.DowngradeUpgrade };
+                        TurretCommandKind.UpgradeLevel, TurretCommandKind.DowngradeLevel };
                     var policy = new TurretInteractionAuthorization(localPlayer, _actors, CaptureTurretPosition,
                         CaptureControlPosition, interactionDistance, shared, CanOperateOccupiedTurret);
                     turrets.BindCommands(IsAuthority, IsRunning, IsParticipant, policy);

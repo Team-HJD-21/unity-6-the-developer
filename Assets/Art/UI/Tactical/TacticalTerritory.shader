@@ -2,6 +2,10 @@ Shader "The Developer/UI/TacticalTerritory"
 {
  Properties
  {
+  [HideInInspector] _LandMask("Land", 2D) = "white" {}
+        [HideInInspector] _LandBounds("Land XY", Vector) = (0,0,0,0)
+  [HideInInspector] _EdgeMotion("Edge motion",Float)=0
+  [HideInInspector] _EdgeMode("Edge mode",Float)=0
   [PerRendererData] _MainTex("Region masks",2D)="black" {}
   _Captured("Captured",Color)=(.31,.64,.45,.27)
   _Available("Available",Color)=(.52,.67,.63,.11)
@@ -35,6 +39,9 @@ Shader "The Developer/UI/TacticalTerritory"
    #include "UnityUI.cginc"
    struct a2v {float4 vertex:POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;};
    struct v2f {float4 vertex:SV_POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;float4 world:TEXCOORD1;};
+   sampler2D _LandMask;
+   float4 _LandBounds;
+   float _EdgeMode, _EdgeMotion;
    sampler2D _MainTex, _FieldSight;
    float4 _MainTex_TexelSize,_ClipRect,_Captured,_Available,_Capturing,_Unoccupied;
    float4 _RegionBounds, _VisionBounds, _SightCircle;
@@ -42,6 +49,32 @@ Shader "The Developer/UI/TacticalTerritory"
    v2f vert(a2v i){v2f o;o.world=i.vertex;o.vertex=UnityObjectToClipPos(i.vertex);o.uv=i.uv;o.color=i.color;return o;}
    fixed4 frag(v2f i):SV_Target
    {
+    if (_EdgeMode > .5)
+    {
+     if (i.uv.x > .5)
+     {
+      float2 land = i.uv - float2(2,0);
+      if (any(land < 0) || any(land >= 1)) discard;
+      clip(tex2D(_LandMask,land).r - .5);
+     }
+     fixed4 edge = i.color;
+     if (i.uv.x > .5 && edge.a > .7)
+     {
+      float2 xy = (i.uv - float2(2,0)) * _LandBounds.zw + _LandBounds.xy;
+      float sweep = pow(saturate(.5 + .5*cos(dot(xy,float2(.39,.31)) - _Time.y*1.6)),9);
+      edge.rgb = lerp(edge.rgb, float3(.92,1,1), sweep*.48*_EdgeMotion);
+     }
+     #ifdef UNITY_UI_CLIP_RECT
+     edge.a *= UnityGet2DClipping(i.world.xy,_ClipRect);
+     #endif
+     return edge;
+    }
+    if (_LandBounds.z > 0)
+    {
+     float2 land = (_RegionBounds.xy + i.uv * _RegionBounds.zw - _LandBounds.xy) / _LandBounds.zw;
+     if (any(land < 0) || any(land >= 1)) discard;
+     clip(tex2D(_LandMask,land).r - .5);
+    }
     if (_ApplyFieldSight > .5)
     {
      float2 worldXY = _RegionBounds.xy + i.uv * _RegionBounds.zw;

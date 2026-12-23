@@ -60,7 +60,7 @@ Stage 조립부는 직접 실행과 NGO Host에 같은 Stage ID, 콘텐츠 버�
 | NetworkObjectId | 실제 NGO 객체 수명. PlayerId/EntityId와 동일시하지 않음 |
 | RequestId | 명령의 GUID. 재전송과 충돌 구분 |
 
-터렛 요청은 `ITurretCommandRequester`를 주입받아 제출한다. Gateway가 SDK 실제 발신자를 참가자와 대조하고, Host가 Match/gameplay·거리·생존·상태를 확인한 뒤 FieldTurret API를 실행한다. UI는 pending/거부/확정 결과를 표시한다. 지원 의도는 ON/OFF, CU 자동 활성화, 레벨 승급/강등, 세부 강화/강등이다. Repair/Restore는 아직 이 명령 집합에 없다.
+터렛 요청은 `ITurretCommandRequester`를 주입받아 제출한다. Gateway가 SDK 실제 발신자를 참가자와 대조하고, Host가 Match/gameplay·거리·생존·상태를 확인한 뒤 FieldTurret API를 실행한다. UI는 pending/거부/확정 결과를 표시한다. 지원 의도는 ON/OFF, CU 자동 활성화, 레벨 승급/강등이다. Repair/Restore는 아직 이 명령 집합에 없다.
 
 ## 협동 출격에서 Host가 읽는 Player
 

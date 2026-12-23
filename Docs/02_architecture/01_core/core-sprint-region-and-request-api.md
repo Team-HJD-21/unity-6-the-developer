@@ -160,7 +160,7 @@ NGO 연결을 종료했다가 다시 시작할 때도 같은 Port를 유지할 �
 
 Core의 `TurretMatchBinding.BindCommands`에는 현재 권한/실행 상태·참가자 검사와 필수 `ITurretCommandAuthorization`을 주입한다. 정식 Scene은 아래의 확정된 공용 명령/Host 거리 정책을 사용한다. `Commands.Submit(request, verifiedIssuer)`의 verifiedIssuer는 실제 연결 매핑 결과여야 하며 payload의 IssuerId를 그대로 복사해 인증하지 않는다.
 
-`TurretCommandRequest`는 SetActivation, StartAutoActivation, UpgradeLevel/DowngradeLevel, ApplyUpgrade/DowngradeUpgrade를 표현한다. 실제 FieldTurret 처리 결과는 `TurretCommandResult`로 돌려준다. 같은 요청 GUID를 재전송하면 최초 확정 결과를 재사용한다. 다른 의도를 같은 GUID로 보내면 RequestConflict다. Accepted는 CU 자동 작업의 시작, Applied는 즉시 적용이며 두 상태를 혼동하지 않는다. 체력 수리·임의 피해·생성 명령은 이 API에 포함하지 않았다.
+`TurretCommandRequest`는 SetActivation, StartAutoActivation, UpgradeLevel/DowngradeLevel를 표현한다. 실제 FieldTurret 처리 결과는 `TurretCommandResult`로 돌려준다. 명령 번호 4·5는 폐기했으며 재사용하지 않는다. 기존 패킷의 강화 ID 슬롯은 비워 보내고 값이 들어오면 거부한다. 같은 요청 GUID를 재전송하면 최초 확정 결과를 재사용한다. 다른 의도를 같은 GUID로 보내면 RequestConflict다. Accepted는 CU 자동 작업의 시작, Applied는 즉시 적용이며 두 상태를 혼동하지 않는다. 체력 수리·임의 피해·생성 명령은 이 API에 포함하지 않았다.
 
 Host의 FieldTurret 제어 lease는 `BindMatchScope`로 조립하고 Match 해제 시 Dispose한다. Client/종료 상태에서 직접 FieldTurret 쓰기·공격은 허용하지 않는다. 자동 큐/예약 해제와 개체 체력·강화 초기화는 다른 책임이며 후자를 이 lease가 수행하지 않는다. 독립 FieldTurret 테스트 Scene은 기존 로컬 동작을 유지한다. 원격 명령 전송·HUD 입력·표시 Frame 전송과 실제 Windows 두 프로세스 검증을 수행했다. 개발 actor fixture/실제 Player/UI 연계의 구분과 인수 상태는 [이슈 감사](../../99_archive/planning-links/2026-10-15-core-sprint-review-handoff.md)를 따른다.
 

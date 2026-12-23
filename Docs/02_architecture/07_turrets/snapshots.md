@@ -14,7 +14,6 @@
 | `CurrentHealth` / `MaxHealth` | 현재 / 최대 체력 |
 | `EffectiveDamage` / `EffectivePower` | 보정 적용 공격력 / 요구 전력 |
 | `Range` | 보정 적용 외부 사거리 |
-| `SelectedUpgradeId` / `UpgradeLevel` | 선택한 세부 업그레이드 / 단계 |
 
 `IsActivated`가 true여도 과열 중이라면 작동하지 않을 수 있다. `Range`는 외부 사거리이며 최소 사거리 필드를 포함하지 않는다. 현재 스냅샷에는 `FieldTurretKind`도 포함되지 않는다.
 
@@ -52,4 +51,4 @@ Laser의 조준·빔 전개·수축과 열 누적은 필드 시계를 따른다.
 
 ### 화력 효율
 
-`TheoreticalDps`는 유효 공격력 × 초당 발사 횟수 × 발사당 최대 탄환 수다. `DpsPerPower`는 이 값을 활성화 전력 `EffectivePower`로 나눈 값이며 전력 0이면 0이다. 업그레이드 후 유효 공격력과 전력 변경을 반영한다. 과열과 명중률 및 폭발 다중 피해는 계산에 포함하지 않는다.
+`TheoreticalDps`는 유효 공격력 × 초당 발사 횟수 × 발사당 최대 탄환 수다. `DpsPerPower`는 이 값을 활성화 전력 `EffectivePower`로 나눈 값이며 전력 0이면 0이다. 승급과 캠페인 연구 적용 후 유효 공격력과 전력 변경을 반영한다. 과열과 명중률 및 폭발 다중 피해는 계산에 포함하지 않는다.

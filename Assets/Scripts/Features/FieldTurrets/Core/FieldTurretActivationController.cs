@@ -111,6 +111,12 @@ namespace TeamHJD.Game.FieldTurrets
             return PowerCostChangeResult.Changed;
         }
 
+        internal void ApplyResearchCost(int powerCost)
+        {
+            _powerCost = powerCost;
+            if (_runtimeState.IsActivated) _reservedPower = powerCost;
+        }
+
         internal void DetachReservationForLevelUpgrade()
         {
             _reservedPower = 0;
