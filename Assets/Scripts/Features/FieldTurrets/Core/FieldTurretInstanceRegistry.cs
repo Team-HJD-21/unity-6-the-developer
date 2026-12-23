@@ -18,8 +18,6 @@ namespace TeamHJD.Game.FieldTurrets
         public static event Action<FieldTurretBase, int, int> HealthChanged;
         public static event Action<FieldTurretBase> Destroyed;
         public static event Action<FieldTurretBase> Restored;
-        public static event Action<FieldTurretBase, FieldTurretUpgradeDefinition> UpgradeApplied;
-        public static event Action<FieldTurretBase, FieldTurretUpgradeDefinition> UpgradeDowngraded;
         public static event Action<FieldTurretBase, FieldTurretBase> LevelUpgraded;
         public static event Action<FieldTurretBase, FieldTurretBase> LevelDowngraded;
         // The ID is the only event payload. Query again for the latest values.
@@ -42,8 +40,6 @@ namespace TeamHJD.Game.FieldTurrets
             HealthChanged = null;
             Destroyed = null;
             Restored = null;
-            UpgradeApplied = null;
-            UpgradeDowngraded = null;
             LevelUpgraded = null;
             LevelDowngraded = null;
             SnapshotChanged = null;
@@ -214,24 +210,10 @@ namespace TeamHJD.Game.FieldTurrets
             Restored?.Invoke(turret);
         }
 
-        internal static void NotifyUpgradeApplied(
-            FieldTurretBase turret,
-            FieldTurretUpgradeDefinition upgrade)
-        {
-            NotifySnapshotChanged(turret);
-            UpgradeApplied?.Invoke(turret, upgrade);
-        }
-
         internal static void NotifyLevelUpgraded(FieldTurretBase previous, FieldTurretBase current)
         {
             NotifySnapshotChanged(current);
             LevelUpgraded?.Invoke(previous, current);
-        }
-
-        internal static void NotifyUpgradeDowngraded(FieldTurretBase turret, FieldTurretUpgradeDefinition upgrade)
-        {
-            NotifySnapshotChanged(turret);
-            UpgradeDowngraded?.Invoke(turret, upgrade);
         }
 
         internal static void NotifyLevelDowngraded(FieldTurretBase previous, FieldTurretBase current)
@@ -283,8 +265,6 @@ namespace TeamHJD.Game.FieldTurrets
                 turret.EffectiveDamage,
                 turret.EffectiveRange,
                 turret.EffectivePower,
-                turret.RuntimeState.SelectedUpgradeId,
-                turret.RuntimeState.UpgradeLevel,
                 turret.TheoreticalDps);
         }
 

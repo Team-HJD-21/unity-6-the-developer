@@ -35,6 +35,45 @@ public sealed class StageTurretCommandHudTests
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
     [UnityTest]
+    public IEnumerator StageOneStartsWithConnectedCellsAndPublishesFrontierAndCapture()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var regions = stage.RegionBinding;
+        var tactical = Object.FindAnyObjectByType<InitialStagePlayerHUD>().Tactical;
+        var start = regions.Source.Snapshot;
+        Assert.That(regions.UsesConnectedCellCapture, Is.True);
+        Assert.That(regions.CaptureSettings.HoldSeconds, Is.EqualTo(30));
+        Assert.That(start.CapturedCellCount, Is.EqualTo(1));
+        int seed = Enumerable.Range(0, start.CapturedCells.Count).Single(i => start.CapturedCells[i]);
+        int[] eligible = Enumerable.Range(0, start.CapturedCells.Count).Where(i => start.Definition.CapturableCells[i]).ToArray();
+        Assert.That(RegionGridConnectivity.RetainConnected(start.Definition, eligible, seed).Count,
+            Is.EqualTo(start.Definition.CapturableCellCount), "Every Stage_1 objective cell is connected to CU.");
+
+        float deadline = Time.realtimeSinceStartup + 5;
+        while (tactical.CaptureMarkers.Count == 0 && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(tactical.CaptureMarkers, Is.Not.Empty);
+        var settings = regions.CaptureSettings;
+        regions.ConfigureCapture(new StaticRegionCaptureSettings(.45, settings.AbandonSeconds,
+            settings.LossSeconds, settings.MinimumTeamDamage, settings.EnemiesPerParticipant));
+        deadline = Time.realtimeSinceStartup + 5;
+        while (regions.Source.Snapshot.CapturedCellCount <= 1 && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(regions.Source.Snapshot.CapturedCellCount, Is.GreaterThan(1));
+        var expanded = regions.Source.Snapshot;
+        var previousPolicy = new RegionSpawnPolicy(start);
+        var currentPolicy = new RegionSpawnPolicy(expanded);
+        int[] newlySecured = expanded.Definition.RegionIds.Distinct().Where(id =>
+            !previousPolicy.IsRegionCaptured(id) && currentPolicy.IsRegionCaptured(id)).OrderBy(id => id).ToArray();
+        Assert.That(expanded.Change.Kind, Is.EqualTo(newlySecured.Length > 0
+            ? RegionChangeKind.StaticSecured : RegionChangeKind.AdjacentCapture));
+        Assert.That(expanded.Change.SecuredRegionIds, Is.EqualTo(newlySecured));
+        Assert.That(regions.Source.Snapshot.UnlockedRegionIds, Does.Contain(1));
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
     public IEnumerator FieldEntryBlocksMapButtonMAndDirectOpenUntilTheHudScanFinishes()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
@@ -1089,13 +1128,7 @@ public sealed class StageTurretCommandHudTests
         Assert.That(pause.Snapshot.IsPaused, Is.True);
         double stoppedAt = pause.ElapsedSeconds;
         Click(view.Upgrade);
-        Assert.That(view.LowPlus.interactable, Is.True, "가동 중이어도 정지된 지도에서 강화합니다.");
-        Click(view.LowPlus);
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-        float refreshBy = Time.realtimeSinceStartup + 2;
-        while (!view.LowMinus.interactable && Time.realtimeSinceStartup < refreshBy) yield return null;
-        Click(view.LowMinus);
-        Assert.That(turret.RuntimeState.UpgradeLevel, Is.Zero);
+        Assert.That(view.UpgradeDrawer.gameObject.activeInHierarchy, Is.True);
         yield return new WaitForSecondsRealtime(.2f);
         Assert.That(turret.IsActivated, Is.True);
         Assert.That(pause.ElapsedSeconds, Is.EqualTo(stoppedAt));
@@ -1112,8 +1145,6 @@ public sealed class StageTurretCommandHudTests
         Assert.That(turret.Definition.Level, Is.EqualTo(level + 1));
         Assert.That(network.TurretPresentation.Snapshot.TryGet(id, out state), Is.True); Assert.That(state.Level, Is.EqualTo(level + 1));
         Click(view.LevelDown); yield return new WaitForSecondsRealtime(.2f); turret = Resolve(entities, id); Assert.That(turret.Definition.Level, Is.EqualTo(level));
-        Click(view.LowPlus); yield return new WaitForSecondsRealtime(.2f); Assert.That(turret.RuntimeState.UpgradeLevel, Is.EqualTo(1));
-        Click(view.LowMinus); yield return new WaitForSecondsRealtime(.2f); Assert.That(turret.RuntimeState.UpgradeLevel, Is.Zero);
 
         var controls = player.GetComponent<PlayerControlState>(); controls.SetInputBlocked(true);
         long sequence = network.TurretPresentation.Snapshot.ConfirmedCommandSequence;

@@ -11,6 +11,7 @@ public sealed partial class TacticalCommandController
 {
     private IRegionGridSource _territorySource;
     private FieldTerritoryRenderer _territoryRenderer;
+    internal FieldTerritoryRenderer TerritorySurface => _territoryRenderer;
     private readonly TerritoryCaptureNotices _territoryNotices = new();
     private RegionGridSnapshot _previousTerritory;
     private readonly List<int> _recentlyLostCells = new();

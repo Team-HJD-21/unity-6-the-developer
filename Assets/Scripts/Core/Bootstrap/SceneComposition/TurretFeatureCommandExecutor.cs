@@ -13,19 +13,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly FieldTurretController _controller;
         private readonly ITurretEntityIdResolver _entities;
         private readonly FieldTurretLevelUpgradeCatalog _levels;
-        private readonly Dictionary<string, FieldTurretUpgradeDefinition> _upgrades = new Dictionary<string, FieldTurretUpgradeDefinition>(StringComparer.Ordinal);
         private readonly Func<bool> _mayExecute;
         public TurretFeatureCommandExecutor(FieldTurretController controller, ITurretEntityIdResolver entities,
-            FieldTurretLevelUpgradeCatalog levels, IEnumerable<FieldTurretUpgradeDefinition> upgrades, Func<bool> mayExecute)
+            FieldTurretLevelUpgradeCatalog levels, Func<bool> mayExecute)
         {
             _controller = controller != null ? controller : throw new ArgumentNullException(nameof(controller));
             _entities = entities ?? throw new ArgumentNullException(nameof(entities));
             _levels = levels != null ? levels : throw new ArgumentNullException(nameof(levels));
             _mayExecute = mayExecute ?? throw new ArgumentNullException(nameof(mayExecute));
-            if (upgrades == null) throw new ArgumentNullException(nameof(upgrades));
-            foreach (FieldTurretUpgradeDefinition upgrade in upgrades)
-                if (upgrade == null || string.IsNullOrWhiteSpace(upgrade.Id) || upgrade.Id.Length > 128 || !_upgrades.TryAdd(upgrade.Id, upgrade))
-                    throw new ArgumentException("Upgrade definitions must have unique valid IDs.", nameof(upgrades));
         }
         public TurretCommandExecutionResult Execute(TurretCommandRequest request)
         {
@@ -61,12 +56,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 return Result(status == FieldTurretLevelUpgradeResult.Upgraded || status == FieldTurretLevelUpgradeResult.Downgraded
                     ? TurretCommandStatus.Applied : TurretCommandStatus.FeatureRejected, status.ToString());
             }
-            if (!_upgrades.TryGetValue(request.UpgradeId.Value, out FieldTurretUpgradeDefinition definition) || definition == null)
-                return Result(TurretCommandStatus.FeatureRejected, "UpgradeDefinitionUnavailable");
-            FieldTurretUpgradeResult upgradeResult = request.Kind == TurretCommandKind.ApplyUpgrade
-                ? turret.ApplyUpgrade(definition) : turret.DowngradeUpgrade(definition);
-            return Result(upgradeResult == FieldTurretUpgradeResult.Applied || upgradeResult == FieldTurretUpgradeResult.Downgraded
-                ? TurretCommandStatus.Applied : TurretCommandStatus.FeatureRejected, upgradeResult.ToString());
+            return Result(TurretCommandStatus.FeatureRejected, "UnsupportedCommand");
         }
         private static TurretCommandExecutionResult Result(TurretCommandStatus status, string code, string reason = "")
             => new TurretCommandExecutionResult(status, code, reason);

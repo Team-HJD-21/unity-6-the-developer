@@ -43,7 +43,9 @@ FieldTurret Factory의 동적 생성 개체는 주입받은 `ITurretEntityRegist
 | --- | --- |
 | `RequestActivation(int instanceId, bool shouldActivate)` | `FieldTurretActivationResult`. 해당 컨트롤러 소속 터렛에 요청 |
 | `GetSnapshot()` | 컨트롤러 전력과 터렛 집계 복사본 |
-| `TrySetMaximumPower(int)` | `bool`. 사용 중인 예약을 보존하며 용량 변경 |
+| `TrySetMaximumPower(int)` | `bool`. 사용 중인 예약을 보존하며 연구 보정 전 기본 용량 변경 |
+| `BaseMaximumPower` | 연구 보정 전 공용 기본 전력 |
+| `TryApplyResearch(FieldTurretResearchProgress, IFieldTurretResearchControlUnit)` | `bool`. Host가 연구 스냅샷을 적용하고 살아 있는 터렛의 활성 예약을 일괄 재계산 |
 | `DestructionPowerReturnPercent` | 파괴 시 반환 비율(0~100), 기본 50 |
 | `TrySetDestructionPowerReturnPercent(float)` | `bool`. 유효한 반환 비율만 적용. 이미 파괴된 터렛은 재정산하지 않음 |
 
@@ -78,14 +80,12 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | `Restore()` | `bool` |
 | `Repair(int amount)` | `bool`. 살아 있는 터렛을 부분 회복. 최대 체력 제한, 실제 회복 시 체력·Snapshot 변경 통지 |
 | `SetLocked(bool)` | `bool` |
-| `ApplyUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
-| `DowngradeUpgrade(FieldTurretUpgradeDefinition)` | `FieldTurretUpgradeResult` |
 
-해금되고 살아 있는 터렛은 가동·냉각·자동 활성화 여부와 관계없이 세부 강화와 레벨 변경을 할 수 있다. 전술지도 정지 중에도 Host가 같은 강화 명령을 처리한다. 가동 중에는 강화 후 비용으로 예약을 조정하고, 추가 전력이 부족하면 강화는 적용하면서 터렛을 OFF로 두고 기존 예약을 회수한다. 새 레벨의 터렛에는 기존 냉각 종료 시각을 넘긴다. 꺼진 터렛은 다음 활성화에서 새 비용을 예약한다. 잠금·파괴·단계 한도와 원격 명령 권한은 기존 규칙을 적용한다.
+해금되고 살아 있는 터렛은 가동·냉각·자동 활성화 여부와 관계없이 레벨 변경을 할 수 있다. 전술지도 정지 중에도 Host가 같은 강화 명령을 처리한다. 가동 중에는 강화 후 비용으로 예약을 조정하고, 추가 전력이 부족하면 강화는 적용하면서 터렛을 OFF로 두고 기존 예약을 회수한다. 새 레벨의 터렛에는 기존 냉각 종료 시각을 넘긴다. 꺼진 터렛은 다음 활성화에서 새 비용을 예약한다. 잠금·파괴·단계 한도와 원격 명령 권한은 기존 규칙을 적용한다.
 
-UI는 `CanModifyUpgrades`로 승급·강등 및 세부 업그레이드 버튼을 활성화하고, 요청 시 API 결과도 확인한다. `IsOperational == false`는 과열 중 켜진 터렛도 포함하므로 업그레이드 허용 조건으로 사용하지 않는다.
+UI는 `CanModifyUpgrades`로 승급·강등 버튼을 활성화하고, 요청 시 API 결과도 확인한다. `IsOperational == false`는 과열 중 켜진 터렛도 포함하므로 업그레이드 허용 조건으로 사용하지 않는다.
 
-`IsManualOperationBlocked`는 해당 전력 공급자의 자동 활성화가 진행 중인지 나타낸다. 이때 개별 활성화, 세부/레벨 변경, `SetLocked`, `Repair`, `Restore`, 공격력 보너스 변경을 거부한다. 기존 `IsManualActivationBlocked`는 같은 값을 반환하는 호환 속성이다. bool API는 `false`, void 보너스 API는 미적용으로 처리하며 Console에 거부 로그를 남긴다. `Repair`는 매 프레임 호출할 수 있으므로 거부 로그 없이 결과값으로 알린다. 적의 `ApplyDamage`, 자동 처리 내부 활성화 및 게임 규칙의 구역 해금 호출은 계속 처리한다. 개발 UI에서 피해 주입·구역 변경 등 시스템 API를 수동으로 호출하는 버튼도 진행 중에는 비활성화한다.
+`IsManualOperationBlocked`는 해당 전력 공급자의 자동 활성화가 진행 중인지 나타낸다. 이때 개별 활성화, `SetLocked`, `Repair`, `Restore`, 공격력 보너스 변경을 거부한다. 기존 `IsManualActivationBlocked`는 같은 값을 반환하는 호환 속성이다. bool API는 `false`, void 보너스 API는 미적용으로 처리하며 Console에 거부 로그를 남긴다. `Repair`는 매 프레임 호출할 수 있으므로 거부 로그 없이 결과값으로 알린다. 적의 `ApplyDamage`, 자동 처리 내부 활성화 및 게임 규칙의 구역 해금 호출은 계속 처리한다. 개발 UI에서 피해 주입·구역 변경 등 시스템 API를 수동으로 호출하는 버튼도 진행 중에는 비활성화한다.
 
 체력이 0이면 파괴되고 비활성화된다. ON 상태 파괴는 실제 예약 전력의 기본 50%만 정수 내림하여 반환 대기로 넘기고 나머지는 해당 터렛에 예약한다. `FieldTurretController.DestructionPowerReturnPercent`로 읽고 Inspector의 `Destruction Power Return Percent` 또는 `TrySetDestructionPowerReturnPercent(float percent)`로 0~100%를 설정한다. 잘못된 값은 false를 반환하고 설정을 유지한다. 다른 `IFieldTurretPowerSource` 주입 시에도 기본 50%다. `FieldTurretBase.ReservedPower`는 이 터렛이 소유한 예약량이다.
 
@@ -142,21 +142,45 @@ if (FieldTurretInstanceRegistry.TryGet(targetTurretId, out var turret))
 | --- | --- |
 | `IsCoolingDown` / `CoolingDownRemaining` | 활성 과열 회복과 OFF 후 냉각을 함께 조회한다. 남은 시간은 게임 시간이며 표시 주기로 재조회한다. |
 | `IsManualOperationBlocked` | 자동 활성화 중에는 수동 가동·정지, 수리·복구와 잠금 변경을 제한한다. 강화 허용 여부는 `CanModifyUpgrades`로 따로 확인한다. |
-| `CanModifyUpgrades` | 세부 강화와 프리팹 레벨 변경의 공통 허용 조건이다. |
+| `CanModifyUpgrades` | 프리팹 레벨 변경의 허용 조건이다. |
 | `CanRepair` | 현재 터렛 상태에서 지속 수리를 받을 수 있는지 확인한다. |
-| `RuntimeState.SelectedUpgradeId` / `UpgradeLevel` | 선택한 강화 분기와 0~5 단계를 읽는다. 외부에서 직접 변경하지 않는다. |
 
 OFF는 활성 과열 중에도 요청할 수 있다. 일반 OFF가 성공하면 즉시 비활성화하고 예약 전력을 반환 대기로 옮긴다. 전력 반환은 기존 0.1초당 1 회복 경로를 따르며 남은 과열의 냉각과 동시에 진행한다. 냉각 완료까지 반환을 미루지 않는다(2026-10-29 황재동 정정).
 ON은 꺼진 터렛의 냉각·잠금·파괴 또는
 자동 활성화 중에는 차단한다. 비활성 버튼의 사유는 별도 상태 텍스트나 툴팁에 표시한다.
 냉각 종료와 Transform 이동을 `SnapshotChanged` 이벤트만으로 감지한다고 가정하지 않는다.
 
-강화 0에서는 두 분기를 모두 선택할 수 있다. 1~5에서는 같은 분기만 증가·감소하며
-5에서는 증가를 막는다. `HasAppliedUpgrade(asset.Id)`인 분기만 감소할 수 있고,
-0으로 되돌리면 분기 선택이 초기화된다. 데이터와 허용 조건은 매 요청 직전에 재검사한다.
 
 ### 이벤트 수명
 
 `SnapshotChanged`에서 받은 ID를 다시 조회한다. 등록 해제된 ID라면 `TryGetSnapshot`은 false이므로 소비자의 캐시에서도 제거한다. 이벤트 하나를 게임 규칙상의 변경 한 번과 동일하게 취급하지 않는다. 같은 요청에서 여러 번 통지될 수 있다.
 
 Unity 메인 스레드에서 조회한다. 구독한 소비자는 종료 시 구독을 해제한다.
+
+## 터렛 연구 연동과 테스트
+
+실제 출격 경로는 `Assets/Scenes/Bootstrap/Startup.unity`에서 우주선을 거쳐 `Stage_1`으로 진입한다. `TurretCommandIntegrationTests`는 이 경로로 출격한 뒤 필드에서 승급·강등과 호스트 명령 처리를 확인한다.
+
+우주선에서 호스트 캠페인의 `FieldTurretResearchSession.TryPurchase(string node)`에 카탈로그의 `Id`를 전달한다. 예를 들어 `"CAN_R"`은 캐논 구동부다. ID는 대소문자를 구분하며 저장된 ID를 변경하거나 재사용하지 않는다. 저장 항목은 기존 `nodeId`와 `rank`를 유지한다. 알 수 없는 ID와 중복 ID는 복원할 수 없다.
+
+`FieldTurretResearchEffect`는 적용할 효과를 지정한다. `CU_H1`, `CU_H2`, `CU_H3`는 서로 다른 선행 조건과 구매 상태를 가지며 모두 `ControlUnitHealth`에 합산된다. 같은 효과의 노드를 추가하려면 기존 효과와 같은 단위로 노드 에셋을 만들고 카탈로그에 등록한다. 새 효과를 도입할 때만 효과 종류와 적용 계산을 추가한다.
+
+필드와 전술맵은 터렛 레벨만 변경한다. 이전 저장의 개별 강화 ID와 배율은 읽을 때 버리며 승급 및 별도 공격력 보너스는 보존한다.
+
+연구 규칙은 Assets/Data/FieldTurrets/Research/Nodes의 노드별 ScriptableObject에 둔다. 한 노드 에셋에 고정 ID, 선행 노드와 필요 단계, 구매 단계별 개방 Stage·비용·효과를 담는다. FieldTurretResearchCatalog는 전체 26개 노드를 제공한다. FieldTurretTest에서 Stage 완료를 눌러 Stage 8까지 진행하고 108 테스트 토큰으로 CU·공통·캐논·미사일·레이저 연구를 구매할 수 있다. Stage 7의 테슬라 4개 노드는 확인만 할 수 있다. 현재 레이저 집중은 빔 사격 중 유지하며 체크포인트 복원 시 초기화된다.
+
+`GetRankLimit`, `IsEligibleForStage`, `GetPurchaseStatus`, `TryPurchase`의 `stage`에는 캠페인에서 해금한 최고 Stage 번호(`int`, 1~8)를 전달한다. 시작 시 1이고 Stage 1 최초 클리어 후 2가 된다.
+
+`FieldTurretResearchProgress.Empty.TryPurchase(node, stage, tokens, out next, out remainingTokens)`는 연구 결과와 차감 후 잔액을 반환한다. 호출자가 두 값을 같이 확정한다. 실패하면 입력 단계와 잔액을 돌려준다. 저장에서 읽은 노드 단계는 생성자와 `IsEligibleForStage(stage)`로 검증한다.
+
+`TryApplyResearch`에는 권한을 가진 Host가 캠페인의 연구 스냅샷과 같은 씬의 CU를 넘긴다. 빈 스냅샷이나 null로도 옛 강화는 재개되지 않는다.  최대 체력 변경은 현재 HP 비율을 보존한다. 전력 변경 시 활성 예약과 반환 대기를 검증하며, 새 용량이 예약을 감당하지 못하면 전체 적용을 거절한다.
+
+### 우주선 터렛 연구와 호스트 캠페인
+
+- 캠페인마다 `FieldTurretResearchSession(snapshot, isHost, canPurchase, tryCommit)`을 구성한다. `isHost`는 현재 호스트 권한을, `canPurchase`는 우주선에서 연구 구매가 가능한 상태를 실시간으로 확인한다. 게스트에게는 호스트의 스냅샷을 읽기 전용으로 제공한다. 캠페인이나 호스트가 바뀌면 이전 창을 닫고 해당 캠페인 데이터로 다시 구성한다.
+- `FieldTurretResearchSnapshot.Create(stage, balance, progress)`와 `session.Capture()`는 해금된 최고 Stage, 연구 토큰 잔액, 구매한 노드의 고정 ID와 단계만 담는다. 새 캠페인은 Stage 1과 `FieldTurretResearchProgress.Empty`로 시작한다. 초기 토큰 수는 캠페인에서 정한다. 복원 시 잘못된 ID, 중복, 선행 조건 누락, 단계 초과는 거절한다.
+- `session.TryPurchase(node)` 및 최초 클리어 시의 `session.TryAdvanceStage(nextStage, awardedTokens)`는 후보 스냅샷을 `tryCommit`에 전달한다. 호스트 저장 계층은 캠페인과 잔액을 검증하고 한 번에 확정한 경우에만 true를 반환한다. 실패 시 false를 반환하면 기존 상태가 유지된다. 성공하면 `Changed`가 발생한다. Stage 진행은 8까지 한 단계씩만 허용한다.
+- 우주선에서는 `FieldTurretResearchPanel.Open(session)`으로 창을 열고 `Close()`와 `Closed`로 모달 입력을 정리한다. 테스트용 Stage 완료, 초기화, 108토큰은 FieldTurretTest에서만 제공한다. 우주선에서는 실제 터렛 없이 노드별 누적 효과와 다음 단계 효과를 확인할 수 있다.
+- 출격 시 호스트가 Match 쓰기 권한을 얻은 뒤 월드 체크포인트 복원 전에 `session.TryApplyToField(controller, unit)`에 같은 씬의 컨트롤러와 CU를 넘기고 성공 여부를 확인한다. 실패하면 적용 완료로 처리하지 않는다.
+
+실제 캠페인 저장과 첫 클리어 보상, 네트워크 동기화, 출격 초기화 호출, 우주선 메뉴 연결은 후속 통합 범위다. 노드별 효과와 가격은 [선행 조건 표](../../01_planning/00_turrets/00_skill-tree/turret-cu-skill-tree-prerequisites.md#노드-명세)를 따른다.

@@ -31,7 +31,7 @@ namespace TeamHJD.Game.Infrastructure
                 WriteText(writer, row.EntityId.Value, 512); WriteText(writer, row.DefinitionId.Value, 512); WriteText(writer, row.DisplayName, 1024);
                 writer.Write(row.Position.X); writer.Write(row.Position.Y); writer.Write(row.Level); writer.Write(row.CurrentHealth); writer.Write(row.MaxHealth);
                 writer.Write(row.Damage); writer.Write(row.Power); writer.Write(row.Range); writer.Write(row.CoolingRemaining);
-                WriteText(writer, row.SelectedUpgradeId.Value, 512); writer.Write(row.UpgradeLevel); writer.Write((byte)row.Flags);
+                WriteText(writer, string.Empty, 512); writer.Write(0); writer.Write((byte)row.Flags);
             }
             if (stream.Length > MaximumMessageBytes) throw new ArgumentException("Presentation exceeds its wire limit.");
             return stream.ToArray();
@@ -58,9 +58,9 @@ namespace TeamHJD.Game.Infrastructure
                     var id = new EntityId(ReadText(reader, 512)); var definition = new DefinitionId(ReadText(reader, 512)); string name = ReadText(reader, 1024);
                     var point = new BattlefieldPoint(reader.ReadDouble(), reader.ReadDouble());
                     int level = reader.ReadInt32(), hp = reader.ReadInt32(), maxHp = reader.ReadInt32(), damage = reader.ReadInt32(), power = reader.ReadInt32();
-                    double range = reader.ReadDouble(), cooling = reader.ReadDouble(); var upgrade = new DefinitionId(ReadText(reader, 512));
-                    int upgradeLevel = reader.ReadInt32(); var flags = (TurretPresentationFlags)reader.ReadByte();
-                    rows.Add(new TurretPresentationSnapshot(id, definition, name, point, level, hp, maxHp, damage, power, range, cooling, upgrade, upgradeLevel, flags));
+                    double range = reader.ReadDouble(), cooling = reader.ReadDouble(); ReadText(reader, 512); // 이전 프레임의 강화 ID와 단계는 소비만 한다.
+                    reader.ReadInt32(); var flags = (TurretPresentationFlags)reader.ReadByte();
+                    rows.Add(new TurretPresentationSnapshot(id, definition, name, point, level, hp, maxHp, damage, power, range, cooling, flags));
                 }
                 if (stream.Position != stream.Length) throw new FormatException("Unexpected presentation data.");
                 return new TurretPresentationFrame(matchId, descriptorId, revision, controller, rows, confirmed);

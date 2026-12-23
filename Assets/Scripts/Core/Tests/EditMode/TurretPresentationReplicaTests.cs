@@ -12,7 +12,7 @@ namespace TeamHJD.Game.Tests.EditMode
         private static readonly MatchId Match = new MatchId("match");
         private static TurretPresentationSnapshot Row(string id = "turret/1", int hp = 100)
             => new TurretPresentationSnapshot(new EntityId(id), new DefinitionId("canon"), "Canon", default, 1, hp, 100, 5, 10,
-                12, 0, default, 0, TurretPresentationFlags.Initialized);
+                12, 0, TurretPresentationFlags.Initialized);
         private static TurretControllerPresentationSnapshot Controller() => new TurretControllerPresentationSnapshot(100, 90, 10, 0, 1000, 1000, default, false, 0, RegionPolicyMode.Static);
         private static TurretPresentationFrame Frame(Guid descriptor, long revision, long confirmed = 0, int hp = 100)
             => new TurretPresentationFrame(Match, descriptor, revision, Controller(), new[] { Row(hp: hp) }, confirmed);
@@ -41,14 +41,14 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.Throws<ArgumentException>(() => new TurretPresentationFrame(Match, Guid.NewGuid(), 1, Controller(), new[] { Row(), Row() }));
             Assert.Throws<ArgumentException>(() => new TurretControllerPresentationSnapshot(100, 90, 50, 0, 100, 100, default, false, 0, RegionPolicyMode.Static));
             Assert.Throws<ArgumentException>(() => new TurretPresentationSnapshot(new EntityId("id"), new DefinitionId("def"), "name", default,
-                1, 100, 100, 5, 10, double.NaN, 0, default, 0, TurretPresentationFlags.Initialized));
+                1, 100, 100, 5, 10, double.NaN, 0, TurretPresentationFlags.Initialized));
         }
         [Test]
         public void UIEligibilityUsesHostFlagsNotLocalWriteAuthority()
         {
             var row = Row(); Assert.That(row.CanModifyUpgrades, Is.True);
             var active = new TurretPresentationSnapshot(row.EntityId, row.DefinitionId, row.DisplayName, row.Position, row.Level,
-                row.CurrentHealth, row.MaxHealth, row.Damage, row.Power, row.Range, 0, default, 0, row.Flags | TurretPresentationFlags.Activated);
+                row.CurrentHealth, row.MaxHealth, row.Damage, row.Power, row.Range, 0, row.Flags | TurretPresentationFlags.Activated);
             Assert.That(active.CanModifyUpgrades, Is.True);
         }
     }

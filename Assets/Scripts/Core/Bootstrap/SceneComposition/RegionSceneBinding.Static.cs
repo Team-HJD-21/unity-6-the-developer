@@ -60,7 +60,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void OnEnemyDamage(EnemyDamageObservation damage)
         {
-            if (!HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Static ||
+            if (_cellCapture != null || !HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Static ||
                 damage.MatchId != _source.Snapshot.MatchId ||
                 (damage.Contributor != EnemyDamageContributor.Player && damage.Contributor != EnemyDamageContributor.Turret) ||
                 !_definition.TryGetCellIndex(damage.Position, out int cell)) return;
@@ -74,6 +74,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _lastStaticLoss = null;
             _lastStaticLostRegions = Array.Empty<int>();
             _staticCapture.Clear();
+            _cellCapture = UsesConnectedCellCapture
+                ? new AdjacentCellCapture(definition, InitialControlUnitCells(definition)[0]) : null;
+            if (_cellCapture != null) return;
             foreach (int id in definition.RegionIds.Distinct().Where(id => id > 0))
                 if (Enumerable.Range(0, definition.RegionIds.Count).Any(i => definition.RegionIds[i] == id && definition.CapturableCells[i]))
                     _staticCapture.Add(id, new StaticRegionCapture(id));
@@ -99,6 +102,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (!HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Static) return;
             if (_source.Snapshot.UnlockedRegionIds.Count == 0) InitializeStaticCapture();
+            if (_cellCapture != null)
+            {
+                TickConnectedCells(gameSeconds, livingEnemies);
+                return;
+            }
             var participants = new Dictionary<int, int>();
             var enemies = new Dictionary<int, int>();
             foreach (var player in livingPlayers) CountRegion(player.Position, participants);

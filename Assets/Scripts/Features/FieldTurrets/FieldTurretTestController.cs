@@ -16,7 +16,7 @@ namespace TeamHJD.Game.Debugging
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-1000)]
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "TeamHJD.Game.Debugging", sourceAssembly: "Assembly-CSharp", sourceClassName: "TurretTestController")]
-    public sealed class FieldTurretTestController : MonoBehaviour
+    public sealed partial class FieldTurretTestController : MonoBehaviour
     {
         private const float PanelWidth = 360f;
         private const float TurretWindowWidth = 540f;
@@ -26,7 +26,6 @@ namespace TeamHJD.Game.Debugging
         {
             public FieldTurretActivationResult? Activation;
             public string Durability;
-            public string Upgrade;
             public string LevelChange;
             public string Lock;
         }
@@ -39,8 +38,6 @@ namespace TeamHJD.Game.Debugging
         [SerializeField, Min(1)] private int unlockGridCellsX = FieldTurretGridConfiguration.DefaultCellsX;
         [SerializeField, Min(1)] private int unlockGridCellsY = FieldTurretGridConfiguration.DefaultCellsY;
 
-        [Header("Sample Upgrades")]
-        [SerializeField] private FieldTurretUpgradeDefinition[] sampleUpgrades;
         [SerializeField] private FieldTurretLevelUpgradeCatalog levelUpgradeCatalog;
 
         [Header("Camera Movement")]
@@ -86,6 +83,7 @@ namespace TeamHJD.Game.Debugging
             FieldTurretInstanceRegistry.Registered += HandleRegistryChanged;
             FieldTurretInstanceRegistry.Unregistered += HandleRegistryChanged;
             RefreshReferences();
+            InitializeResearch();
         }
 
         private void ConfigureTestUnlockZones()
@@ -187,10 +185,16 @@ namespace TeamHJD.Game.Debugging
             FieldTurretInstanceRegistry.Unregistered -= HandleRegistryChanged;
             _showAllRanges = false;
             CloseTurretWindow();
+            if (_researchPanel != null) _researchPanel.Close();
         }
 
         private void Update()
         {
+            if (_researchPanel != null && _researchPanel.IsOpen)
+            {
+                if (GameInput.WasPressedThisFrame(GameKey.Escape)) _researchPanel.Close();
+                return;
+            }
             HandleTurretSelection();
             if (!IsPointerOverDebugUi(GameInput.PointerPosition))
                 AdjustCameraMoveSpeed();
@@ -210,6 +214,8 @@ namespace TeamHJD.Game.Debugging
             float appliedUiScale = Mathf.Max(1f, uiScale);
             try
             {
+                if (_researchPanel != null && _researchPanel.IsOpen) return;
+
                 GUI.matrix = Matrix4x4.Scale(new Vector3(appliedUiScale, appliedUiScale, 1f));
                 DrawUnlockZoneOverlay(appliedUiScale);
                 if (_isPanelVisible)
@@ -255,6 +261,8 @@ namespace TeamHJD.Game.Debugging
             }
             GUILayout.EndHorizontal();
 
+            if (GUILayout.Button("Open Research Tree", GUILayout.Height(30f)))
+                _researchPanel.Open(ResearchSession);
             showUnlockZones = GUILayout.Toggle(showUnlockZones, "Show Unlock Grid");
             _scrollPosition = GUILayout.BeginScrollView(_scrollPosition);
             DrawWrappedLabel("Click a turret in the map to open its controls.");
@@ -460,7 +468,6 @@ namespace TeamHJD.Game.Debugging
             if (!_turretFeedback.TryGetValue(turret.InstanceId, out FieldTurretFeedback feedback)) return;
             if (feedback.Activation.HasValue) DrawWrappedLabel($"Last activation: {feedback.Activation.Value}");
             if (!string.IsNullOrEmpty(feedback.Durability)) DrawWrappedLabel(feedback.Durability);
-            if (!string.IsNullOrEmpty(feedback.Upgrade)) DrawWrappedLabel(feedback.Upgrade);
             if (!string.IsNullOrEmpty(feedback.LevelChange)) DrawWrappedLabel(feedback.LevelChange);
             if (!string.IsNullOrEmpty(feedback.Lock)) DrawWrappedLabel(feedback.Lock);
         }
@@ -604,7 +611,6 @@ namespace TeamHJD.Game.Debugging
                 DrawWrappedLabel(
                     $"HP {snapshot.CurrentHealth}/{snapshot.MaxHealth}  |  Damage {snapshot.EffectiveDamage}  |  " +
                     $"Range {snapshot.Range:F1}  |  Power {snapshot.EffectivePower}");
-                DrawWrappedLabel($"Spec Branch: {snapshot.SelectedUpgradeId} / Rank {snapshot.UpgradeLevel}/5");
             }
             else
             {
@@ -685,17 +691,11 @@ namespace TeamHJD.Game.Debugging
                     $"Damage {before.EffectiveDamage} / Range {before.Range:F1} / Power {before.EffectivePower}");
                 DrawWrappedLabel($"Before: Active {before.IsActivated} / Locked {before.IsLocked} / " +
                     $"Destroyed {before.IsDestroyed}");
-                DrawWrappedLabel($"Before: Branch {before.SelectedUpgradeId} / Rank {before.UpgradeLevel}/5");
             }
 
-            DrawUpgradeButtons(turret);
             DrawLevelChangeButtons(turret);
             if (turret.IsManualOperationBlocked)
                 DrawWrappedLabel("Manual operations blocked during automatic activation.");
-            else if (turret.IsActivated)
-                DrawWrappedLabel("Deactivate and finish cooling before changing upgrades.");
-            else if (turret.IsCoolingDown)
-                DrawWrappedLabel($"Cooling: {turret.CoolingDownRemaining:F1}s. Upgrades unavailable.");
             GUILayout.EndVertical();
         }
 
@@ -707,7 +707,7 @@ namespace TeamHJD.Game.Debugging
             GUILayout.BeginHorizontal();
             GUI.enabled = turret.CanModifyUpgrades;
             if (levelUpgradeCatalog.TryGetNext(turret.Definition, out FieldTurretBase nextPrefab) &&
-                GUILayout.Button($"Level Up: LV {nextPrefab.Definition.Level}"))
+                DrawTestPromotionButton(turret.Kind, nextPrefab.Definition.Level))
             {
                 string previousName = turret.name;
                 int previousId = turret.InstanceId;
@@ -732,46 +732,21 @@ namespace TeamHJD.Game.Debugging
             GUILayout.EndHorizontal();
         }
 
-        private void DrawUpgradeButtons(FieldTurretBase turret)
+        private bool DrawTestPromotionButton(FieldTurretKind kind, int level)
         {
-            if (sampleUpgrades == null || sampleUpgrades.Length == 0)
+            int requiredStage = kind switch
             {
-                return;
-            }
-
-            foreach (FieldTurretUpgradeDefinition upgrade in sampleUpgrades)
-            {
-                if (upgrade == null || !upgrade.IsCompatibleWith(turret.Definition?.Id))
-                {
-                    continue;
-                }
-
-                FieldTurretRuntimeState state = turret.RuntimeState;
-                bool branchAvailable = state.UpgradeLevel == 0 || state.SelectedUpgradeId == upgrade.Id;
-                GUILayout.BeginHorizontal();
-                DrawWrappedLabel(upgrade.DisplayName, GUILayout.Width(150f));
-                GUI.enabled = turret.CanModifyUpgrades && branchAvailable &&
-                    state.UpgradeLevel < FieldTurretRuntimeState.MaximumUpgradeLevel;
-                if (GUILayout.Button("+1", GUILayout.Width(50f)))
-                {
-                    FieldTurretUpgradeResult result = turret.ApplyUpgrade(upgrade);
-                    FeedbackFor(turret).Upgrade = $"{turret.name} / {upgrade.DisplayName}: {result}";
-                }
-                GUI.enabled = turret.CanModifyUpgrades && state.HasAppliedUpgrade(upgrade.Id);
-                if (GUILayout.Button("-1", GUILayout.Width(50f)))
-                {
-                    FieldTurretUpgradeResult result = turret.DowngradeUpgrade(upgrade);
-                    FeedbackFor(turret).Upgrade = $"{turret.name} / {upgrade.DisplayName}: {result}";
-                }
-                GUI.enabled = true;
-                if (!branchAvailable)
-                    DrawWrappedLabel("LOCKED");
-                GUILayout.EndHorizontal();
-                DrawWrappedLabel($"Per step: Damage {upgrade.DamageModifierRatio:+0%;-0%;0%} / " +
-                    $"Power {upgrade.PowerModifierRatio:+0%;-0%;0%} / Range {upgrade.RangeModifierRatio:+0%;-0%;0%}");
-            }
-
-            GUI.enabled = true;
+                FieldTurretKind.Canon or FieldTurretKind.Missile => level == 2 ? 3 : 5,
+                FieldTurretKind.Laser => 5,
+                FieldTurretKind.Tesla => 7,
+                _ => 1
+            };
+            bool canPromote = ResearchSession.UnlockedStage >= requiredStage;
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && canPromote;
+            bool pressed = GUILayout.Button(canPromote ? $"Level Up: LV {level}" : $"LV {level} · Stage {requiredStage}");
+            GUI.enabled = enabled;
+            return pressed;
         }
 
         private void RefreshReferences()
