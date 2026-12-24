@@ -91,8 +91,14 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         for (int i = 0; i < tiles.Length; i++)
         {
             int d = Mathf.Clamp(Mathf.RoundToInt(distance[i] * 64), 0, ushort.MaxValue);
+            byte flow = ocean[i] ? (byte)255 : (byte)128;
+            if (mode == WaterFlowProfile.WaterMode.River)
+            {
+                var cell = new Vector2(bounds.xMin + i % width + .5f, bounds.yMin + i / width + .5f);
+                flow = (byte)Mathf.RoundToInt(255f * RiverWeight(cell));
+            }
             pixels[i] = new Color32((byte)(d >> 8), (byte)(d & 255),
-                (byte)(!ground[i] && tiles[i] == waterTile ? 255 : 0), (byte)(ocean[i] ? 255 : 128));
+                (byte)(!ground[i] && tiles[i] == waterTile ? 255 : 0), flow);
         }
         field = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
             { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
