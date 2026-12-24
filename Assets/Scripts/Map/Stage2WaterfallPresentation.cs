@@ -48,10 +48,10 @@ namespace Map
                 var puff = new GameObject("Waterfall Mist");
                 puff.transform.SetParent(transform, false);
                 puff.transform.position = falls.GetCellCenterWorld(waterfallFeet[i]) + new Vector3(0f, .55f, 0f);
-                puff.transform.localScale = new Vector3(2.2f, 1.05f, 1f);
+                puff.transform.localScale = new Vector3(3.0f, 1.2f, 1f);
                 mist[i] = puff.AddComponent<SpriteRenderer>();
                 if (mistMaterial) mist[i].sharedMaterial = mistMaterial;
-                mist[i].color = new Color(.88f, .96f, 1f, .88f);
+                mist[i].color = new Color(.88f, .96f, 1f, 1f);
                 mist[i].sortingLayerName = "Default";
 
             }
