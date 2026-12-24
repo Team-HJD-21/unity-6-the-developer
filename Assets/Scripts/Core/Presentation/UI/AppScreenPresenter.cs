@@ -207,6 +207,7 @@ namespace TeamHJD.Game.Presentation
             private readonly AppScreenPresenter _owner;
             private readonly ScreenState _state;
             private readonly AppPanelView _view;
+            private readonly AppPanelView _underlay;
             private GameObject _previousSelection;
             private GameObject _lastSelection;
             private readonly string _menuTitle, _menuPrimary;
@@ -223,6 +224,9 @@ namespace TeamHJD.Game.Presentation
                 bool recovery = state.Kind == ScreenKind.MissionRecovery;
                 _view = UnityEngine.Object.Instantiate(menu ? owner._style.MenuPrefab : recovery ? owner._style.RecoveryPrefab : owner._style.ResultPrefab, owner._canvas.Screens, false);
                 _view.name = "Screen:" + state.Kind;
+                if (state.Kind == ScreenKind.MainMenuConfirmation && owner._screens.Top is ScreenState previous &&
+                    owner._views.TryGetValue(previous.Id, out var previousView) && previousView is View menuView)
+                    _underlay = menuView._view;
                 var illustration = state.Completion?.Result.EndReason == TeamHJD.Game.Domain.MatchEndReason.ControlUnitDestroyed
                     ? owner._style.ControlUnitIllustration : null;
                 _view.ApplyMissionLayout(state.Kind, illustration);
@@ -259,11 +263,10 @@ namespace TeamHJD.Game.Presentation
             private void ConfigureConfirmation()
             {
                 bool departure = _state.Kind == ScreenKind.DepartureConfirmation;
-                _view.Title.text = departure ? "임무 출격" : "메인 화면으로";
-                _view.Body.text = departure ? "출격할까요? 준비를 마친 뒤 진행하세요." :
-                    _owner._screens.BoundMatchId.IsEmpty ? "메인 화면으로 이동할까요?" :
-                    "현재 임무에서 나갑니다.\n메인 화면으로 이동할까요?";
-                _primaryLabel.text = departure ? "출격" : "메인으로";
+                _view.Title.text = departure ? "임무 출격" : _owner._screens.BoundMatchId.IsEmpty
+                    ? "메인 화면으로 이동할까요?" : "현재 임무에서 나갈까요?";
+                if (departure) _view.Body.text = "출격할까요? 준비를 마친 뒤 진행하세요.";
+                _primaryLabel.text = departure ? "출격" : "메인 화면으로";
                 _view.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true).text = "취소";
                 _view.SetSecondaryVisible(true);
                 if (_view.Status != null) _view.Status.gameObject.SetActive(false);
@@ -398,6 +401,9 @@ namespace TeamHJD.Game.Presentation
                     if (selected != null && selected.transform.IsChildOf(_view.transform)) _lastSelection = selected;
                 }
                 _view.SetFocused(focused);
+                // 모달 뒤에는 Pause의 마지막 화면을 표시하고 포인터와 선택 입력은 모달에만 둡니다.
+                if (focused) _underlay?.ShowCovered();
+                else _underlay?.SetFocused(false);
                 if (focused)
                 {
                     EnsureEventSystem();

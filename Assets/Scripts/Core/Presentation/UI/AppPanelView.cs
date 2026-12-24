@@ -29,7 +29,7 @@ namespace TeamHJD.Game.Presentation
         private Canvas _canvas;
         private Vector2 _fullSize, _statusHome, _mainHome;
         private float _value, _from, _target, _elapsed;
-        private bool _initialized, _closing;
+        private bool _initialized, _closing, _covered;
         private bool _secondarySet, _secondaryVisible;
         public bool IsConfigured => Group != null && Panel != null && Title != null && Primary != null;
         protected virtual void Awake() => EnsureInitialized();
@@ -37,12 +37,37 @@ namespace TeamHJD.Game.Presentation
         internal void ApplyMissionLayout(ScreenKind kind, Sprite illustration = null)
         {
             bool menu = kind == ScreenKind.Menu;
-            bool confirmation = kind is ScreenKind.DepartureConfirmation or ScreenKind.MainMenuConfirmation;
+            bool departure = kind == ScreenKind.DepartureConfirmation;
             Panel.sizeDelta = new Vector2(1584, 660);
             if (TryGetComponent<Image>(out var scrim)) scrim.color = new Color(.045f, .065f, .067f, .78f);
             foreach (string decoration in new[] { "Surface", "Edge", "Opaque Interior", "Rule" })
                 if (Panel.Find(decoration) is Transform part) part.gameObject.SetActive(false);
             if (OutcomeAccent != null) OutcomeAccent.gameObject.SetActive(false);
+
+            if (kind == ScreenKind.MainMenuConfirmation)
+            {
+                Panel.anchorMin = Panel.anchorMax = Panel.pivot = Vector2.one * .5f;
+                Panel.anchoredPosition = Vector2.zero;
+                Panel.sizeDelta = new Vector2(560, 198);
+                if (scrim != null) scrim.color = new Color(.025f, .042f, .048f, .60f);
+                if (Panel.Find("Surface") is Transform face && face.TryGetComponent<Image>(out var surface))
+                {
+                    MissionUiArt.UseSprite(surface, MissionUiArt.Shell, Color.white);
+                    face.gameObject.SetActive(true);
+                }
+                Title.fontSize = 34;
+                Title.color = MissionUiArt.Paper;
+                Title.alignment = TextAlignmentOptions.Center;
+                Place(Title.rectTransform, 26, 26, 508, 66);
+                Body.gameObject.SetActive(false);
+                MissionUiArt.SkinButton(Secondary);
+                MissionUiArt.SkinButton(Primary, MissionUiArt.KeyFace.Brass);
+                PlaceButton(Secondary, 28, 111, 240);
+                PlaceButton(Primary, 292, 111, 240);
+                _initialized = false;
+                EnsureInitialized();
+                return;
+            }
 
             float titleY = menu ? 180 : 272;
             Title.fontSize = menu ? 64 : 68;
@@ -59,8 +84,8 @@ namespace TeamHJD.Game.Presentation
             MissionUiArt.SkinButton(Settings);
             MissionUiArt.SkinButton(MainMenu);
             const float actionWidth = 214, secondAction = 254;
-            PlaceButton(Primary, confirmation ? secondAction : 28, buttonY, actionWidth);
-            PlaceButton(Secondary, menu || confirmation ? 28 : secondAction, menu ? 399 : buttonY, actionWidth);
+            PlaceButton(Primary, departure ? secondAction : 28, buttonY, actionWidth);
+            PlaceButton(Secondary, menu || departure ? 28 : secondAction, menu ? 399 : buttonY, actionWidth);
             PlaceButton(Settings, 28, 337, actionWidth);
             PlaceButton(MainMenu, 28, 461, actionWidth);
             if (menu) SecondaryRowHeight = 62;
@@ -77,7 +102,7 @@ namespace TeamHJD.Game.Presentation
                 image.sprite = illustration; image.preserveAspect = true; image.raycastTarget = false;
                 image.color = new Color(.77f, .83f, .82f);
             }
-            if (confirmation || kind is ScreenKind.MatchResult or ScreenKind.MissionRecovery)
+            if (departure || kind is ScreenKind.MatchResult or ScreenKind.MissionRecovery)
                 MissionFocusGradient.Mount(Panel, new Color(.62f, .57f, .39f, .24f));
             _initialized = false;
             EnsureInitialized();
@@ -133,11 +158,28 @@ namespace TeamHJD.Game.Presentation
         public void SetFocused(bool focused)
         {
             if (_closing) return;
+            Group.blocksRaycasts = Group.interactable = focused;
             gameObject.SetActive(focused);
             if (!focused) return;
+            if (_covered)
+            {
+                _covered = false;
+                return;
+            }
             EnsureInitialized();
             _from = _value = 0; _target = 1; _elapsed = 0;
-            Group.alpha = 0; Group.blocksRaycasts = Group.interactable = true;
+            Group.alpha = 0;
+        }
+        internal void ShowCovered()
+        {
+            if (_closing) return;
+            EnsureInitialized();
+            _covered = true;
+            Group.blocksRaycasts = Group.interactable = false;
+            _from = _target = _value = Group.alpha = 1;
+            _elapsed = TransitionSeconds;
+            Panel.anchoredPosition = _home;
+            gameObject.SetActive(true);
         }
         public void CloseAndDestroy()
         {

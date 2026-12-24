@@ -1,7 +1,11 @@
 // 공용 낮밤 원본과 로컬 Player의 실제 감속 상태를 읽습니다. 확정되지 않은 점유 분모/효과 시간을 만들지 않습니다.
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
+using TeamHJD.Game.Presentation;
+using TeamHJD.Game.Presentation.Scene;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public sealed class CombatHudHeader : MonoBehaviour
 {
@@ -21,7 +25,10 @@ public sealed class CombatHudHeader : MonoBehaviour
     private MonoBehaviour _clockObject;
     private float _nextClockSearch;
     private PlayerSkillController _owner;
+    private PlayerMatchPresence _presence;
     private PlayerSlowEffects _slow;
+    private RectTransform _spaceshipReadout;
+    private TMP_Text _spaceshipClock, _spaceshipOccupancy;
     private readonly CombatHudTransition _slowVisibility = new();
     private int _lastSeconds = int.MinValue;
     private string _lastPhase;
@@ -81,10 +88,12 @@ public sealed class CombatHudHeader : MonoBehaviour
         if (_owner != PlayerHud.Owner)
         {
             _owner = PlayerHud.Owner; _slow = _owner != null ? _owner.GetComponent<PlayerSlowEffects>() : null;
+            _presence = _owner != null ? _owner.GetComponent<PlayerMatchPresence>() : null;
             _regionSource=null;
             _slowVisibility.Snap(0);
         }
         RefreshConfirmedOccupancy();
+        RefreshSpaceshipReadout();
         int count = _slow != null && _slow.isActiveAndEnabled ? _slow.ActiveEffectCount : 0;
         _slowVisibility.Set(count > 0 ? 1 : 0, Style.SlideSeconds);
         SlowGroup.alpha = _slowVisibility.Tick(Time.unscaledDeltaTime); SlowGroup.blocksRaycasts = count > 0;
@@ -106,6 +115,61 @@ public sealed class CombatHudHeader : MonoBehaviour
             SetConfirmedOccupancy(regions.CapturedCellCount,regions.Definition.CapturableCellCount);
         else SetConfirmedOccupancy(-1,0);
     }
+
+    private void RefreshSpaceshipReadout()
+    {
+        var tactical = _regionSource != null ? _regionSource.Tactical : null;
+        bool visible = _presence != null && _presence.CanReport &&
+            _presence.Location == MatchPlayerLocation.Spaceship &&
+            tactical != null && tactical.View != null && _hasConfirmedOccupancy && _lastSeconds >= 0 &&
+            !HudPresentationVisibility.IsSuppressed;
+        if (!visible)
+        {
+            if (_spaceshipReadout != null) _spaceshipReadout.gameObject.SetActive(false);
+            return;
+        }
+
+        // 임무 방문 중에는 전투 Canvas가 꺼집니다. 같은 전황 수치를 전술 Canvas의 읽기 전용 줄에 표시합니다.
+        if (_spaceshipReadout == null) MountSpaceshipReadout(tactical.View.Canvas.transform);
+        _spaceshipReadout.localScale = Vector3.one * PlayerHud.DisplayScale;
+        _spaceshipReadout.gameObject.SetActive(true);
+        _spaceshipClock.text = ClockLabel.text;
+        _spaceshipClock.color = ClockLabel.color;
+        _spaceshipOccupancy.text = OccupancyLabel.text;
+    }
+
+    private void MountSpaceshipReadout(Transform canvas)
+    {
+        var readout = new GameObject("Spaceship Mission Status", typeof(RectTransform), typeof(Image));
+        _spaceshipReadout = (RectTransform)readout.transform;
+        _spaceshipReadout.SetParent(canvas, false);
+        _spaceshipReadout.anchorMin = _spaceshipReadout.anchorMax = _spaceshipReadout.pivot = new Vector2(.5f, 1);
+        _spaceshipReadout.anchoredPosition = new Vector2(0, -18);
+        _spaceshipReadout.sizeDelta = new Vector2(412, 55);
+        var face = readout.GetComponent<Image>();
+        MissionUiArt.UseSprite(face, MissionUiArt.Shell, Color.white);
+        face.raycastTarget = false;
+        _spaceshipClock = CopyLabel(ClockLabel, "Clock", -97, 175);
+        var title = OccupancyTitle != null ? OccupancyTitle.GetComponentInChildren<TMP_Text>(true) : null;
+        var occupancyTitle = CopyLabel(title != null ? title : ClockLabel, "Occupancy title", 32, 58);
+        occupancyTitle.text = "점유";
+        _spaceshipOccupancy = CopyLabel(OccupancyLabel, "Occupancy", 121, 102);
+
+        TMP_Text CopyLabel(TMP_Text source, string name, float x, float width)
+        {
+            var label = Instantiate(source, _spaceshipReadout, false);
+            label.name = name;
+            var rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(x, 0);
+            rect.localScale = Vector3.one;
+            rect.sizeDelta = new Vector2(width, 42);
+            label.raycastTarget = false;
+            label.gameObject.SetActive(true);
+            return label;
+        }
+    }
+
     private void ApplyClock(int seconds, string phase)
     {
         IsTimeWarning = seconds >= 0 && seconds <= 5;
@@ -119,5 +183,13 @@ public sealed class CombatHudHeader : MonoBehaviour
         float pulse = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((Time.unscaledTime - _warningAt) / .32f));
         ClockLabel.rectTransform.localScale = Vector3.one * (1 + (IsTimeWarning ? .12f * pulse : 0));
     }
-    private void OnDisable() { _owner = null; _slow = null; _clock = null; _clockObject = null; _regionSource=null; }
+    private void OnDisable()
+    {
+        _owner = null; _presence = null; _slow = null; _clock = null; _clockObject = null; _regionSource=null;
+        if (_spaceshipReadout != null) _spaceshipReadout.gameObject.SetActive(false);
+    }
+    private void OnDestroy()
+    {
+        if (_spaceshipReadout != null) Destroy(_spaceshipReadout.gameObject);
+    }
 }

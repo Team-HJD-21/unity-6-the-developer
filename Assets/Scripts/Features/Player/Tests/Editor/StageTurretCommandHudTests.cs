@@ -832,16 +832,32 @@ public sealed class StageTurretCommandHudTests
         Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.MainMenuConfirmation));
         Assert.That(stage.MatchTime.Snapshot.IsPaused, Is.True);
         Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, Is.SameAs(dialog.Secondary.gameObject));
-        Assert.That(dialog.Body.text, Does.Contain("현재 임무에서 나갑니다"));
+        Assert.That(dialog.Title.text, Is.EqualTo("현재 임무에서 나갈까요?"));
+        Assert.That(dialog.Panel.anchoredPosition.x, Is.Zero);
+        Assert.That(dialog.Panel.anchorMin, Is.EqualTo(Vector2.one * .5f));
+        Assert.That(dialog.Panel.sizeDelta.x, Is.LessThan(menu.Panel.sizeDelta.x * .5f));
+        Assert.That(menu.gameObject.activeInHierarchy, Is.True);
+        Assert.That(menu.MainMenu.IsInteractable() || menu.Group.blocksRaycasts, Is.False);
 
         Click(dialog.Secondary);
         Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.Menu));
+        Assert.That(menu.MainMenu.IsInteractable() && menu.Group.blocksRaycasts, Is.True);
         Assert.That(app.Screens.BoundMatchId, Is.EqualTo(match));
         Assert.That(stage.MatchTime.Snapshot.IsPaused, Is.True);
         Assert.That(app.LocalInput.IsBlocked, Is.True);
 
         Click(menu.MainMenu);
-        Assert.That(app.Screens.Back(), Is.True, "Escape와 같은 Back 경로는 확인창만 닫습니다.");
+        var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+        try
+        {
+            keyboard.MakeCurrent();
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
+                new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.Escape));
+            float escDeadline = Time.realtimeSinceStartup + 1;
+            while (app.Screens.Top.Kind == ScreenKind.MainMenuConfirmation && Time.realtimeSinceStartup < escDeadline)
+                yield return null;
+        }
+        finally { UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard); }
         Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.Menu));
         Assert.That(app.Screens.BoundMatchId, Is.EqualTo(match));
 
@@ -1176,7 +1192,14 @@ public sealed class StageTurretCommandHudTests
         yield return new EnterPlayMode();
         yield return EnterFieldThroughTheSpaceshipExit();
         var app = Object.FindAnyObjectByType<AppRoot>();
-        var player = Object.FindAnyObjectByType<InitialStagePlayerHUD>().LocalPlayer;
+        var stageHud = Object.FindAnyObjectByType<InitialStagePlayerHUD>();
+        var player = stageHud.LocalPlayer;
+        var skillHud = Object.FindAnyObjectByType<PlayerSkillHud>();
+        var header = skillHud.GetComponentInChildren<CombatHudHeader>(true);
+        var tacticalCanvas = stageHud.Tactical.View.Canvas.transform;
+        Assert.That(tacticalCanvas.Find("Spaceship Mission Status"), Is.Null);
+        Assert.That(header.OccupancyLabel.text, Is.Not.Empty);
+        string fieldOccupation = header.OccupancyLabel.text;
         var presence = player.GetComponent<TeamHJD.Game.Presentation.Scene.PlayerMatchPresence>();
         var match = presence.MatchId;
         var body = player.GetComponentsInChildren<Collider2D>().First(item => item.enabled && !item.isTrigger);
@@ -1191,6 +1214,19 @@ public sealed class StageTurretCommandHudTests
         Assert.That(player.gameObject.scene.path, Is.EqualTo(AppRoot.DefaultStage1Scene));
         var hub = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(AppRoot.DefaultHubScene);
         Assert.That(hub.isLoaded, Is.True);
+        yield return null;
+        var readout = tacticalCanvas.Find("Spaceship Mission Status");
+        Assert.That(readout, Is.Not.Null);
+        Assert.That(readout.gameObject.activeInHierarchy, Is.True);
+        Assert.That(skillHud.GetComponent<Canvas>().enabled, Is.False);
+        var clock = readout.Find("Clock").GetComponent<TMP_Text>();
+        var occupancy = readout.Find("Occupancy").GetComponent<TMP_Text>();
+        Assert.That(clock.text, Does.Match(@"^(DAY|NIGHT) \d{2}:\d{2}$"));
+        Assert.That(clock.text, Is.EqualTo(header.ClockLabel.text));
+        Assert.That(occupancy.text, Is.EqualTo(fieldOccupation));
+        string clockAtArrival = clock.text;
+        yield return new WaitForSecondsRealtime(1.1f);
+        Assert.That(clock.text, Is.EqualTo(clockAtArrival), "우주선에서 기존 임무 타이머의 정지 값을 표시합니다.");
         var exit = hub.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<SpaceshipExit>()).First();
         var leave = exit.ExitAsync(body);
         deadline = Time.realtimeSinceStartup + 14;
@@ -1201,9 +1237,12 @@ public sealed class StageTurretCommandHudTests
         Assert.That(presence.Location, Is.EqualTo(MatchPlayerLocation.Field));
         Assert.That(presence.TimeSource.Snapshot.IsPaused, Is.False);
         Assert.That(hub.isLoaded, Is.False);
+        yield return null;
+        Assert.That(readout.gameObject.activeInHierarchy, Is.False);
         Assert.That(player.transform.position.y, Is.LessThan(entrance.GetComponent<Collider2D>().bounds.min.y));
         yield return new ExitPlayMode();
     }
+
 
     [UnityTest]
     public IEnumerator ActualButtonsUseTypedCommandsHostStateAndOneSubscriptionAfterReenable()
