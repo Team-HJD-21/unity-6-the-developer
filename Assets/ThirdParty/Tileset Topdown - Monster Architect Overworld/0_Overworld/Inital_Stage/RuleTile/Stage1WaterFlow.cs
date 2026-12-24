@@ -2,32 +2,61 @@ using UnityEngine;
 using UnityEngine.Tilemaps;
 using UnityEngine.Serialization;
 
-[DisallowMultipleComponent, RequireComponent(typeof(Tilemap))]
+[ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(Tilemap), typeof(TilemapRenderer))]
+[AddComponentMenu("The Developer/Water Flow Surface")]
 public sealed class Stage1WaterFlow : MonoBehaviour
 {
     [SerializeField] private Tilemap land;
     [SerializeField] private TileBase water;
     [FormerlySerializedAs("framesPerSecond")]
     [SerializeField, Min(0.1f)] private float cellsPerSecond = 1.5f;
+    [SerializeField] private WaterFlowProfile profile;
+    [SerializeField] private bool previewInEditMode;
+    [SerializeField] private RectInt[] stillWaterAreas = System.Array.Empty<RectInt>();
+    [SerializeField, Min(0)] private float stillWaterFeather = 3f;
+    private bool rebuildPending;
+    private bool propertiesPending;
     private Texture2D field;
     private Sprite surface;
     private Material waves;
     private SpriteRenderer overlay;
 
-    private void Start()
+    private void Update()
+    {
+        if (rebuildPending)
+        {
+            rebuildPending = false;
+            ReleaseOverlay();
+            if (Application.IsPlaying(gameObject) || previewInEditMode) BuildOverlay();
+        }
+        if (propertiesPending)
+        {
+            propertiesPending = false;
+            if (waves && profile) profile.Apply(waves);
+        }
+    }
+
+    private void BuildOverlay()
     {
         var map = GetComponent<Tilemap>();
         var bounds = map.cellBounds;
-        if (!land || !water || bounds.size.z != 1) return;
+        if (bounds.size.z != 1 || bounds.size.x <= 0 || bounds.size.y <= 0 ||
+            bounds.size.x > SystemInfo.maxTextureSize || bounds.size.y > SystemInfo.maxTextureSize) return;
+        Tilemap groundMap = land ? land : FindLand(map);
+        if (!groundMap) return;
+        var mode = profile ? profile.Mode : WaterFlowProfile.WaterMode.Stage1Automatic;
+        builtMode = mode;
         var shader = Resources.Load<Shader>("Stage1ShoreWaves");
         if (!shader) return;
         var tiles = map.GetTilesBlock(bounds);
-        var ground = land.GetTilesBlock(bounds);
+        TileBase[] ground = groundMap.GetTilesBlock(bounds);
+        TileBase waterTile = water ? water : System.Array.Find(tiles, tile => tile && tile.name == "Water_Pool");
+        if (!waterTile) return;
         int width = bounds.size.x;
         int height = bounds.size.y;
         var distance = new float[tiles.Length];
         for (int i = 0; i < tiles.Length; i++)
-            distance[i] = ground[i] ? 0 : width + height;
+            distance[i] = ground[i] || (mode == WaterFlowProfile.WaterMode.River && tiles[i] != waterTile) ? 0 : width + height;
 
         // 대각선 거리도 반영해 계단형 해안에서 파동이 꺾이는 현상을 줄인다.
         for (int i = 0; i < distance.Length; i++) Relax(i, -1);
@@ -36,16 +65,19 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         // 맵 밖에서 육지를 통과하지 않고 닿는 칸만 바다로 분류한다.
         var ocean = new bool[tiles.Length];
         var queue = new System.Collections.Generic.Queue<int>();
-        for (int i = 0; i < tiles.Length; i++)
-            if (i < width || i >= tiles.Length - width || i % width == 0 || i % width == width - 1)
-                Visit(i);
-        while (queue.Count > 0)
+        if (mode == WaterFlowProfile.WaterMode.Stage1Automatic)
         {
-            int i = queue.Dequeue();
-            if (i % width > 0) Visit(i - 1);
-            if (i % width < width - 1) Visit(i + 1);
-            if (i >= width) Visit(i - width);
-            if (i + width < tiles.Length) Visit(i + width);
+            for (int i = 0; i < tiles.Length; i++)
+                if (i < width || i >= tiles.Length - width || i % width == 0 || i % width == width - 1)
+                    Visit(i);
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                if (i % width > 0) Visit(i - 1);
+                if (i % width < width - 1) Visit(i + 1);
+                if (i >= width) Visit(i - width);
+                if (i + width < tiles.Length) Visit(i + width);
+            }
         }
 
         void Visit(int index)
@@ -58,9 +90,9 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         var pixels = new Color32[tiles.Length];
         for (int i = 0; i < tiles.Length; i++)
         {
-            int d = Mathf.RoundToInt(distance[i] * 64);
+            int d = Mathf.Clamp(Mathf.RoundToInt(distance[i] * 64), 0, ushort.MaxValue);
             pixels[i] = new Color32((byte)(d >> 8), (byte)(d & 255),
-                (byte)(!ground[i] && tiles[i] == water ? 255 : 0), (byte)(ocean[i] ? 255 : 128));
+                (byte)(!ground[i] && tiles[i] == waterTile ? 255 : 0), (byte)(ocean[i] ? 255 : 128));
         }
         field = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
             { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
@@ -69,7 +101,10 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         surface = Sprite.Create(field, new Rect(0, 0, width, height), Vector2.zero, 1, 0, SpriteMeshType.FullRect);
         waves = new Material(shader);
         waves.SetFloat("_Speed", cellsPerSecond);
+        if (profile) profile.Apply(waves);
         var layer = new GameObject("Shore Waves", typeof(SpriteRenderer));
+        layer.hideFlags = HideFlags.DontSave;
+        waves.hideFlags = surface.hideFlags = field.hideFlags = HideFlags.DontSave;
         layer.layer = gameObject.layer;
         layer.transform.SetParent(transform, false);
         layer.transform.localPosition = map.CellToLocal(bounds.min);
@@ -93,14 +128,101 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         }
     }
 
-    private void OnEnable() { if (overlay) overlay.enabled = true; }
-    private void OnDisable() { if (overlay) overlay.enabled = false; }
-
-    private void OnDestroy()
+    private static Tilemap FindLand(Tilemap map)
     {
-        if (overlay) Destroy(overlay.gameObject);
-        if (waves) Destroy(waves);
-        if (surface) Destroy(surface);
-        if (field) Destroy(field);
+        var grid = map.layoutGrid;
+        if (!grid) return null;
+        foreach (Tilemap candidate in grid.GetComponentsInChildren<Tilemap>())
+            if (candidate != map && (candidate.name == "Field_Map_Base" || candidate.name == "Initial_Overworld_Base"))
+                return candidate;
+        return null;
+    }
+
+    private float RiverWeight(Vector2 cell)
+    {
+        float weight = 1f;
+        foreach (RectInt area in stillWaterAreas)
+        {
+            if (area.width <= 0 || area.height <= 0) continue;
+            var outside = new Vector2(Mathf.Max(0f, Mathf.Max(area.xMin - cell.x, cell.x - area.xMax)),
+                Mathf.Max(0f, Mathf.Max(area.yMin - cell.y, cell.y - area.yMax)));
+            float distance = outside.magnitude;
+            float blend = stillWaterFeather > 0f
+                ? Mathf.SmoothStep(0f, 1f, distance / stillWaterFeather)
+                : (distance > 0f ? 1f : 0f);
+            weight = Mathf.Min(weight, blend);
+        }
+        return weight;
+    }
+
+    private void OnEnable()
+    {
+        Tilemap.tilemapPositionsChanged += OnTilesChanged;
+        WaterFlowProfile.Changed += OnProfileChanged;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.update += UpdateEditPreview;
+#endif
+        QueueRebuild();
+    }
+
+    private void OnDisable()
+    {
+        Tilemap.tilemapPositionsChanged -= OnTilesChanged;
+        WaterFlowProfile.Changed -= OnProfileChanged;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.update -= UpdateEditPreview;
+#endif
+        ReleaseOverlay();
+    }
+
+    private void OnValidate() => QueueRebuild();
+
+    private void OnTilesChanged(Tilemap map, Unity.Collections.NativeArray<Vector3Int> positions)
+    {
+        if (map == GetComponent<Tilemap>() || map == (land ? land : FindLand(GetComponent<Tilemap>())))
+            QueueRebuild();
+    }
+
+    private void OnProfileChanged(WaterFlowProfile changed)
+    {
+        if (changed != profile) return;
+        propertiesPending = true;
+        if (builtMode != changed.Mode) QueueRebuild();
+
+    }
+
+    private WaterFlowProfile.WaterMode builtMode;
+
+    private void QueueRebuild() => rebuildPending = true;
+
+#if UNITY_EDITOR
+    private void UpdateEditPreview()
+    {
+        if (Application.IsPlaying(gameObject) || (!rebuildPending && !propertiesPending)) return;
+        Update();
+        UnityEditor.SceneView.RepaintAll();
+    }
+#endif
+    private void ReleaseOverlay()
+    {
+        if (overlay)
+        {
+            overlay.enabled = false;
+            Release(overlay.gameObject);
+        }
+        Release(waves);
+        Release(surface);
+        Release(field);
+        overlay = null;
+        waves = null;
+        surface = null;
+        field = null;
+    }
+
+    private static void Release(Object item)
+    {
+        if (!item) return;
+        if (Application.isPlaying) Destroy(item);
+        else DestroyImmediate(item);
     }
 }
