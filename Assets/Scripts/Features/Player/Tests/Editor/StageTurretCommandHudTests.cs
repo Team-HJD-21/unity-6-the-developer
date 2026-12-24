@@ -861,6 +861,9 @@ public sealed class StageTurretCommandHudTests
     [UnityTest]
     public IEnumerator ExperiencePopupMovesClearOfTheVisibleFieldTurretCard()
     {
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            Assert.Ignore("Requires a graphics device for camera and pointer hit testing.");
+
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
         yield return new EnterPlayMode();
         yield return EnterFieldThroughTheSpaceshipExit();
