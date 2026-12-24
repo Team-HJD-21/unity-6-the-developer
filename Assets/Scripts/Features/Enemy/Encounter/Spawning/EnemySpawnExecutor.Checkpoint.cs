@@ -28,7 +28,7 @@ public partial class EnemySpawnExecutor
         private readonly EnemySpawnExecutor _owner;
         public EnemyCheckpointWriter(EnemySpawnExecutor owner) => _owner = owner;
         public string Key => "world/enemies";
-        public int Version => 7;
+        public int Version => 15;
         public CheckpointSectionKind Kind => CheckpointSectionKind.World;
         public int RestoreOrder => 160;
         public CheckpointSection Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec)
@@ -85,7 +85,8 @@ public partial class EnemySpawnExecutor
                 targetRules.Add(enemy.Squad.TargetRule);
             }
             actors.Add(new SavedEnemy(enemy.NetworkController.GetComponent<SceneEntityIdentity>().EntityId, enemy.EnemyType,
-                enemy.SpawnPointId, group, enemy.NetworkController.CaptureCheckpoint()));
+                enemy.SpawnPointId, group, enemy.NetworkController.CaptureCheckpoint(),
+                SavedSlime.Capture(enemy.NetworkController)));
         }
         var projectiles = CheckpointProjectiles().Select(p => new SavedProjectile(p.CheckpointEnemyType, p.CaptureCheckpoint())).ToArray();
         var world = new SavedWorld(actors.ToArray(), targets.ToArray(), projectiles, targetRules.ToArray());
@@ -128,13 +129,41 @@ public partial class EnemySpawnExecutor
                 (saved.State.Exploded && prefab.GetComponent<EnemyExplosionAbility>() == null))
                 throw new InvalidDataException("Saved enemy identity, group or authored configuration changed.");
         }
+        var slimes = world.Enemies.Where(e => e.Slime != null).ToDictionary(e => e.Id.Value, StringComparer.Ordinal);
         foreach (var saved in world.Enemies)
         {
-            var ranged = ResolveCheckpointEnemy(saved.Type).Prefab.GetComponent<EnemyProjectileAbility>();
+            var prefab = ResolveCheckpointEnemy(saved.Type).Prefab;
+            if (saved.Slime is { } slime)
+            {
+                bool king = prefab.TryGetComponent<SlimeKingSpikeAbility>(out _);
+                if (!prefab.TryGetComponent<SlimeMidbossEnrage>(out _) ||
+                    !double.IsFinite(slime.SpecialCooldown) || slime.SpecialCooldown < 0d ||
+                    slime.SpecialCooldown > (king ? 10d : 3d) ||
+                    (slime.Pools.Areas.Length > 0 && !prefab.TryGetComponent<SlimeQueenSplitGel>(out _)) ||
+                    !double.IsFinite(slime.Cooldown) || slime.Cooldown < 0 ||
+                    !double.IsFinite(slime.LeapCooldown) || slime.LeapCooldown < 0 ||
+                    (slime.LeapCooldown > 0 && (!king ||
+                        !prefab.TryGetComponent<SlimeKingLeap>(out _))) ||
+                    (!king && (slime.Cooldown != 0 || slime.TrackingNext)) ||
+                    (slime.TrackingNext && !slime.Enraged) ||
+                    (slime.OpeningPending && (!slime.Enraged || slime.TrackingNext)))
+                    throw new InvalidDataException("Invalid saved slime attack state.");
+                if (slime.PartnerId.Length > 0 &&
+                    (slime.Enraged || !slimes.TryGetValue(slime.PartnerId, out var partner) ||
+                     partner.Type == saved.Type || partner.Slime.PartnerId != saved.Id.Value))
+                    throw new InvalidDataException("Invalid saved slime pair.");
+            }
+            var ranged = prefab.GetComponent<EnemyProjectileAbility>();
             if (saved.State.Ranged != null)
             {
                 if (ranged == null)
                     throw new InvalidDataException("Saved ranged ability is missing from its prefab.");
+                if (ranged is SlimeQueenVolleyAbility && saved.State.Ranged.Volley.HasValue)
+                {
+                    if (saved.Slime is not { OpeningPending: false } queen ||
+                        !SlimeQueenVolleyAbility.AllowsSavedVolley(saved.State.Ranged, queen.Enraged))
+                        throw new InvalidDataException("Saved Slime Queen volley differs from her attack phase.");
+                }
                 ranged.ValidateAttackState(saved.State.Ranged);
             }
             else if (ranged != null)
@@ -175,6 +204,7 @@ public partial class EnemySpawnExecutor
             _squads.Add(squad);
             _restoredSquads.Add((squad, world.Targets[i]));
         }
+        var restoredSlimes = new Dictionary<string, SlimeMidbossEnrage>(StringComparer.Ordinal);
         foreach (var saved in world.Enemies)
         {
             // 저장 형식에 집계 플래그를 추가하지 않고 복원할 적의 Definition에서 다시 읽는다.
@@ -187,8 +217,31 @@ public partial class EnemySpawnExecutor
             var squad = _squads[saved.Group];
             controller.JoinSquad(squad, definition.IsIncludedInAttackerLimit);
             var ngo = actor.GetComponent<Unity.Netcode.NetworkObject>();
+            if (saved.Slime is { } slime)
+            {
+                var enrage = actor.GetComponent<SlimeMidbossEnrage>();
+                if (slime.Enraged) enrage.RestoreEnrage(slime.OpeningPending);
+                if (slime.PartnerId.Length > 0)
+                {
+                    if (restoredSlimes.TryGetValue(slime.PartnerId, out var partner))
+                        enrage.BindPartner(partner);
+                    else
+                        restoredSlimes.Add(saved.Id.Value, enrage);
+                }
+            }
             ngo.Spawn();
             network.RestoreCheckpoint(saved.State);
+            if (saved.Slime != null && actor.TryGetComponent<SlimeKingSpikeAbility>(out var king))
+            {
+                king.RestorePairCooldown(saved.Slime.SpecialCooldown);
+                king.RestoreGroundPattern(saved.Slime.TrackingNext, saved.Slime.Cooldown);
+                actor.GetComponent<SlimeKingLeap>()?.RestoreCooldown(saved.Slime.LeapCooldown);
+            }
+            if (saved.Slime != null && actor.TryGetComponent<SlimeQueenVolleyAbility>(out var queen))
+            {
+                queen.RestoreDodge(saved.Slime.SpecialCooldown);
+                actor.GetComponent<SlimeQueenSplitGel>().RestorePools(saved.Slime.Pools);
+            }
             var context = new EncounterExecutionContext(_fieldTime.Snapshot.MatchId, 0, 0, EncounterRequestSource.Unspecified,
                 spawnCancellation: _gameplay);
             _spawnedEnemies.Add(ngo.NetworkObjectId, new TrackedEnemy(ngo, controller, network, squad, context, saved.Type, saved.Point));
@@ -259,6 +312,26 @@ public partial class EnemySpawnExecutor
             codec.WriteText(w, enemy.Point);
             w.Write(enemy.Group);
             enemy.State.Write(w);
+            w.Write(enemy.Slime != null);
+            if (enemy.Slime is { } slime)
+            {
+                codec.WriteText(w, slime.PartnerId);
+                w.Write(slime.Enraged);
+                w.Write(slime.TrackingNext);
+                w.Write(slime.Cooldown);
+                w.Write(slime.OpeningPending);
+                w.Write(slime.LeapCooldown);
+                w.Write(slime.SpecialCooldown);
+                w.Write(slime.Pools.Areas.Length);
+                foreach (var pool in slime.Pools.Areas)
+                {
+                    w.Write(pool.Center.x);
+                    w.Write(pool.Center.y);
+                    w.Write(pool.EndsAt);
+                }
+            }
+            // v11부터 슬라임 데이터 뒤에 추가 주문 상태의 유무를 기록한다.
+            w.Write(false);
         }
         w.Write(state.Projectiles.Length);
         foreach (var projectile in state.Projectiles)
@@ -281,8 +354,17 @@ public partial class EnemySpawnExecutor
             targets[i] = codec.ReadText(r);
         var enemies = new SavedEnemy[codec.ReadCount(r, 16384)];
         for (int i = 0; i < enemies.Length; i++)
+        {
             enemies[i] = new SavedEnemy(new EntityId(codec.ReadText(r)), codec.ReadText(r), codec.ReadText(r),
-            r.ReadInt32(), EnemyNetworkController.State.Read(r, codec, version));
+                r.ReadInt32(), EnemyNetworkController.State.Read(r, codec, version),
+                version >= 8 && r.ReadBoolean()
+                    ? new SavedSlime(codec.ReadText(r), r.ReadBoolean(), r.ReadBoolean(), r.ReadDouble(),
+                        version >= 9 && r.ReadBoolean(), version >= 10 ? r.ReadDouble() : 0d,
+                        version >= 15 ? r.ReadDouble() : 0d, version >= 15 ? SavedSlime.ReadPools(r) : default)
+                    : null);
+            if (version >= 11 && r.ReadBoolean())
+                throw new InvalidDataException("Unsupported enemy spell state.");
+        }
         var projectiles = new SavedProjectile[codec.ReadCount(r, 16384)];
         for (int i = 0; i < projectiles.Length; i++)
             projectiles[i] = new SavedProjectile(codec.ReadText(r), EnemyDamageProjectile.State.Read(r, version >= 5));
@@ -311,15 +393,75 @@ public partial class EnemySpawnExecutor
     private sealed class SavedEnemy
     {
         public readonly EntityId Id; public readonly string Type, Point; public readonly int Group; public readonly EnemyNetworkController.State State;
-        public SavedEnemy(EntityId id, string type, string point, int group, EnemyNetworkController.State state)
+        public readonly SavedSlime Slime;
+        public SavedEnemy(EntityId id, string type, string point, int group, EnemyNetworkController.State state,
+            SavedSlime slime)
         {
             Id = id;
             Type = type;
             Point = point;
             Group = group;
             State = state;
+            Slime = slime;
         }
     }
+
+    /// <summary>킹과 퀸의 연결과 광폭화 여부, 개별 공격 대기시간과 점액 지대를 보관한다.</summary>
+    private sealed class SavedSlime
+    {
+        public readonly string PartnerId;
+        public readonly bool Enraged, TrackingNext, OpeningPending;
+        public readonly double Cooldown, LeapCooldown, SpecialCooldown;
+        public readonly SlimeQueenSplitGel.PoolState Pools;
+
+        /// <summary>저장된 점액 지대의 수와 위치, 남은 시간을 검사하며 읽는다.</summary>
+        internal static SlimeQueenSplitGel.PoolState ReadPools(BinaryReader reader)
+        {
+            int count = reader.ReadInt32();
+            if (count < 0 || count > SlimeQueenSplitGel.MaxPools)
+                throw new InvalidDataException("Invalid slime pool count.");
+            SlimeQueenSplitGel.PoolState pools = default;
+            for (int i = 0; i < count; i++)
+            {
+                var center = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                double remaining = reader.ReadDouble();
+                if (!float.IsFinite(center.x) || !float.IsFinite(center.y) ||
+                    !double.IsFinite(remaining) || remaining <= 0d || remaining > 4d)
+                    throw new InvalidDataException("Invalid slime pool.");
+                pools.Areas.Add(new SlimeQueenSplitGel.Pool { Center = center, EndsAt = remaining });
+            }
+            return pools;
+        }
+
+        /// <summary>상대 식별자와 각 슬라임의 공격 진행 상태를 저장한다.</summary>
+        public SavedSlime(string partnerId, bool enraged, bool trackingNext, double cooldown, bool openingPending,
+            double leapCooldown, double specialCooldown, SlimeQueenSplitGel.PoolState pools)
+        {
+            PartnerId = partnerId;
+            Enraged = enraged;
+            TrackingNext = trackingNext;
+            Cooldown = cooldown;
+            OpeningPending = openingPending;
+            LeapCooldown = leapCooldown;
+            SpecialCooldown = specialCooldown;
+            Pools = pools;
+        }
+
+        /// <summary>광폭화 전환 중에는 저장을 보류하고 전환이 끝난 뒤의 상태만 기록한다.</summary>
+        public static SavedSlime Capture(EnemyNetworkController enemy)
+        {
+            if (!enemy.TryGetComponent<SlimeMidbossEnrage>(out var slime)) return null;
+            if (slime.TransitionPending)
+                throw new InvalidOperationException("Retry after the slime enrage transition finishes.");
+            var king = enemy.GetComponent<SlimeKingSpikeAbility>();
+            return new SavedSlime(slime.PartnerId, slime.IsEnraged,
+                king != null && king.TrackingNext, king != null ? king.RemainingGroundCooldown : 0d,
+                slime.OpeningPending, enemy.GetComponent<SlimeKingLeap>()?.RemainingCooldown ?? 0d,
+                king != null ? king.PairRemaining : enemy.GetComponent<SlimeQueenVolleyAbility>().DodgeRemaining,
+                enemy.GetComponent<SlimeQueenSplitGel>()?.CapturePools() ?? default);
+        }
+    }
+
     private sealed class SavedProjectile
     {
         public readonly string Type; public readonly EnemyDamageProjectile.State State;

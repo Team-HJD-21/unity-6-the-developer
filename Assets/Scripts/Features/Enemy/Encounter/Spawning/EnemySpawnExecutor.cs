@@ -306,7 +306,8 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
 
         bool world = spawnInstruction.Placement?.Area != null;
         SpawnPoint spawnPoint = null;
-        if (world && (battlefield == null || context == null || _spawnRandom?.IsAvailable != true ||
+        var spawnRandom = _placement.Source;
+        if (world && (battlefield == null || context == null || spawnRandom?.IsAvailable != true ||
             spawnInstruction.Placement.Origin.Delivery != SpawnDeliveryMode.Immediate))
             return Fail("World placement requires the current Match snapshot/seed and a supported delivery adapter.", observeFailure);
         // World origin은 제작 지점 조회를 거치지 않으며 같은 공통 생성/추적 경로를 사용합니다.
@@ -346,10 +347,13 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             definitions.Add(enemy);
         }
 
+        // 개별 분대로 행동해도 같은 세트의 킹과 퀸만 연결한다. 생성 실패 시 해당 자리만 비운다.
+        var slimePairs = spawnInstruction.SquadOrder == "MidbossSlimePair"
+            ? new Dictionary<int, SlimeMidbossEnrage>() : null;
         EnemySquad sharedSquad = null;
         List<EnemySquad> createdSquads = new();
 
-        if (_spawnRandom != null && !_spawnRandom.IsAvailable)
+        if (spawnRandom != null && !spawnRandom.IsAvailable)
             return Fail("The Match random binding is no longer available.", observeFailure);
         RegionGridSnapshot checkedRegion = null;
         int spawnedCount = 0;
@@ -385,7 +389,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                 Vector3 spawnPosition;
                 if (world)
                 {
-                    if (!EnemySpawnPlacementPolicy.TryResolve(spawnInstruction.Placement.Area, battlefield, _spawnRandom,
+                    if (!EnemySpawnPlacementPolicy.TryResolve(spawnInstruction.Placement.Area, battlefield, spawnRandom,
                             out spawnPosition, out string reason, filter.agentTypeID, filter.areaMask))
                     {
                         Fail(reason, observeFailure);
@@ -394,7 +398,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                 }
                 else
                 {
-                    if (!EnemySpawnPlacementPolicy.TryResolvePoint(spawnPoint, _spawnRandom, battlefield,
+                    if (!EnemySpawnPlacementPolicy.TryResolvePoint(spawnPoint, spawnRandom, battlefield,
                             out spawnPosition, out string reason, filter.agentTypeID, filter.areaMask))
                     {
                         Fail(reason, observeFailure);
@@ -418,8 +422,23 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                     memberSquad = sharedSquad;
                 }
 
+                // 같은 편성 안에서도 소환 세트가 같은 킹과 퀸만 서로 연결한다.
+                Action<EnemyNetworkController> bindSlime = null;
+                if (slimePairs != null)
+                {
+                    int setIndex = i;
+                    bindSlime = actor =>
+                    {
+                        if (!actor.TryGetComponent<SlimeMidbossEnrage>(out var slime)) return;
+                        if (slimePairs.TryGetValue(setIndex, out var partner))
+                            slime.BindPartner(partner);
+                        else
+                            slimePairs.Add(setIndex, slime);
+                    };
+                }
                 if (!TrySpawnActor(enemy, spawnPosition, world ? Quaternion.identity : spawnPoint.Rotation,
-                        memberSquad, context, spawnInstruction.SpawnPointId, observeSpawn, observeFailure))
+                        memberSquad, context, spawnInstruction.SpawnPointId, observeSpawn, observeFailure,
+                        onSpawned: bindSlime))
                     continue;
                 spawnedCount++;
             }
