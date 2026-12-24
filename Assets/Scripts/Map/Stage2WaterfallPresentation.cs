@@ -51,7 +51,7 @@ namespace Map
                 puff.transform.localScale = new Vector3(2.2f, 1.05f, 1f);
                 mist[i] = puff.AddComponent<SpriteRenderer>();
                 if (mistMaterial) mist[i].sharedMaterial = mistMaterial;
-                mist[i].color = new Color(.88f, .96f, 1f, .72f);
+                mist[i].color = new Color(.88f, .96f, 1f, .88f);
                 mist[i].sortingLayerName = "Default";
 
             }
