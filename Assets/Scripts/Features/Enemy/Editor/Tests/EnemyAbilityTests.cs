@@ -16,6 +16,8 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public sealed class EnemyAbilityTests
 {
+    private static readonly System.Type StrikeLayout =
+        typeof(BossSkillNetworkView).Assembly.GetType("GroundStrikeLayout", true);
     private Scene _scene;
 
     [SetUp]
@@ -202,6 +204,48 @@ public sealed class EnemyAbilityTests
         Assert.That(ability.CheckCondition(), Is.False);
     }
 
+    [TestCase(-1f, false)]
+    [TestCase(1f, false)]
+    [TestCase(-1f, true)]
+    [TestCase(1f, true)]
+    public void SlimeKingBodySpikes_CheckSurfaceDistanceAtImpact(float side, bool dodge)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemies/Runtime/Boss/SlimeKing.prefab");
+        var king = (GameObject)PrefabUtility.InstantiatePrefab(prefab, _scene);
+        var ability = king.GetComponent<SlimeKingSpikeAbility>();
+        typeof(BossCloseRangeAbility).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(ability, null);
+        var body = king.transform.Find("HitBox").GetComponent<Collider2D>();
+        GameObject player = Create("Player");
+        player.layer = LayerMask.NameToLayer("PlayerHurtbox");
+        player.AddComponent<CircleCollider2D>().radius = 0.25f;
+        var trigger = player.AddComponent<CircleCollider2D>();
+        trigger.radius = 0.25f;
+        trigger.isTrigger = true;
+        var receiver = player.AddComponent<EnemyAbilityDamageReceiver>();
+        var targetable = player.AddComponent<TargetableComponent>();
+        targetable.SetTargetType(TargetType.Player);
+        targetable.SetHealth(100, 100);
+        king.GetComponent<EnemyTargeting>().SetTarget(player.transform);
+
+        Physics2D.SyncTransforms();
+        Vector3 direction = Vector3.right * side;
+        player.transform.position = body.bounds.center + direction * (body.bounds.extents.x + 0.25f + 0.5f);
+        Physics2D.SyncTransforms();
+        Assert.That(ability.TryUse(), Is.True);
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(100));
+
+        if (dodge)
+        {
+            player.transform.position += direction * 0.1f;
+            Physics2D.SyncTransforms();
+        }
+        ability.OnBossMeleeHit();
+        ability.OnBossMeleeHit();
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(dodge ? 100 : 76));
+    }
+
     [TestCase("Assets/Prefabs/Enemies/Base/MeleeEnemy.prefab", 0.4f)]
     [TestCase("Assets/Prefabs/Enemies/Runtime/Melee/Slime.prefab", 1f)]
     [TestCase("Assets/Prefabs/Enemies/Runtime/Slime.prefab", 1f)]
@@ -333,6 +377,912 @@ public sealed class EnemyAbilityTests
         var state = type.GetMethod("Read").Invoke(null, new object[] { reader, version >= 5 });
         Assert.That(type.GetField("SuppressesSecondaryEffects").GetValue(state), Is.EqualTo(suppress));
         Assert.That(reader.ReadInt32(), Is.EqualTo(0x12345678));
+    }
+
+    [TestCase(7)]
+    [TestCase(10)]
+    [TestCase(15)]
+    public void SlimeCheckpoint_ReadsVersionedFieldsAndRoundTripsPools(int version)
+    {
+        var actor = Create("SavedEnemy");
+        var codec = new TeamHJD.Game.Infrastructure.BinaryCheckpointPayloadCodec();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(0); // 대상 수
+        writer.Write(1); // 적 수
+        codec.WriteText(writer, "saved-enemy");
+        codec.WriteText(writer, version >= 8 ? "SlimeQueen" : "Slime");
+        codec.WriteText(writer, "spawn");
+        writer.Write(-1);
+        CheckpointTransformState.Capture(actor.transform).Write(writer);
+        CheckpointRigidbody2DState.Capture(actor.AddComponent<Rigidbody2D>()).Write(writer);
+        writer.Write(100);
+        writer.Write(90);
+        writer.Write(true);
+        writer.Write(0d);
+        writer.Write(false); // 자폭
+        writer.Write(false); // 이동 상태
+        CheckpointAnimatorState.Capture(null).Write(writer);
+        writer.Write(false); // 원거리 공격 상태
+        writer.Write(false); // 제거 대기
+        if (version >= 8)
+        {
+            writer.Write(true);
+            codec.WriteText(writer, string.Empty);
+            writer.Write(true); // 광폭화
+            writer.Write(false);
+            writer.Write(0d);
+            if (version >= 9) writer.Write(false);
+            if (version >= 10) writer.Write(0d);
+            if (version >= 15)
+            {
+                writer.Write(1.5d); // 회피 대기시간
+                writer.Write(1); // 저장한 점액 지대 한 곳
+                writer.Write(3f);
+                writer.Write(-2f);
+                writer.Write(2.25d);
+            }
+        }
+        if (version >= 11) writer.Write(false); // 추가 주문 없음
+        writer.Write(0); // 투사체 수
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream);
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var type = typeof(EnemySpawnExecutor);
+        var world = type.GetMethod("ReadWorld", flags).Invoke(null, new object[] { reader, codec, version });
+        Assert.That(stream.Position, Is.EqualTo(stream.Length));
+        if (version < 15) return;
+
+        using var restored = new MemoryStream();
+        using var output = new BinaryWriter(restored);
+        type.GetMethod("WriteWorld", flags).Invoke(null, new object[] { output, world, codec });
+        Assert.That(restored.ToArray(), Is.EqualTo(stream.ToArray()));
+    }
+
+    [TestCase("SlimeKing", .54f)]
+    [TestCase("SlimeQueen", .48f)]
+    public void SlimeWalk_SlowsOnlyTheMoveStateAndKeepsOriginalPoses(string name, float duration)
+    {
+        var slime = CreateSlime(name);
+        var animator = slime.GetComponent<Animator>();
+        animator.Rebind();
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        animator.SetBool("IsMoving", true);
+        animator.SetFloat("MoveAnimSpeed", 1f);
+        animator.SetFloat("MoveX", 1f);
+        animator.SetFloat("MoveY", 0f);
+        animator.Play("Base Layer.Move", 0, 0f);
+        animator.Update(0f);
+        animator.Update(duration * .5f);
+        Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.EqualTo(.325f).Within(.005f));
+        Assert.That(animator.speed, Is.EqualTo(1f));
+
+        var visual = slime.GetComponent<SlimeMidbossVisual>();
+        var pose = typeof(SlimeMidbossVisual).GetField("walkSquash", BindingFlags.Instance | BindingFlags.NonPublic);
+        var shadow = slime.transform.Find("Shadow");
+        foreach (string direction in new[] { "Left", "Right", "Up", "Down" })
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+                $"Assets/Art/Animations/Enemies/Runtime/Boss/{name}/{name}_{direction}Walk.anim");
+            Assert.That(clip.length, Is.EqualTo(duration).Within(.001f), clip.name);
+            Assert.That(clip.isLooping, Is.True);
+            var shapes = new HashSet<Vector2>();
+            var sprites = new HashSet<Sprite>();
+            float widest = 0f;
+            float landingTime = 0f;
+            for (int frame = 0; frame < Mathf.RoundToInt(clip.length * clip.frameRate); frame++)
+            {
+                float time = frame / clip.frameRate;
+                clip.SampleAnimation(slime, time);
+                shapes.Add((Vector2)pose.GetValue(visual));
+                sprites.Add(slime.GetComponent<SpriteRenderer>().sprite);
+                Assert.That(slime.transform.position, Is.EqualTo(Vector3.zero));
+                if (shadow.localScale.x <= widest) continue;
+                widest = shadow.localScale.x;
+                landingTime = time;
+            }
+            Assert.That(shapes.Count, Is.GreaterThanOrEqualTo(8), clip.name);
+            bool horizontal = direction is "Left" or "Right";
+            Assert.That(sprites.Count, Is.EqualTo(horizontal ? 3 : 6), clip.name);
+            float expected = name == "SlimeKing" ? (horizontal ? .24f : .34f) : (horizontal ? .22f : .32f);
+            Assert.That(landingTime, Is.EqualTo(expected).Within(.021f), clip.name);
+        }
+    }
+
+    [TestCase("SlimeKing", 1f, 0f)]
+    [TestCase("SlimeKing", -1f, 0f)]
+    [TestCase("SlimeKing", 0f, 1f)]
+    [TestCase("SlimeKing", 0f, -1f)]
+    [TestCase("SlimeQueen", 1f, 0f)]
+    [TestCase("SlimeQueen", -1f, 0f)]
+    [TestCase("SlimeQueen", 0f, 1f)]
+    [TestCase("SlimeQueen", 0f, -1f)]
+    public void SlimeWalk_MovesAheadInAirAndKeepsShadowOnGround(string name, float x, float y)
+    {
+        var slime = CreateSlime(name);
+        bool isKing = name == "SlimeKing";
+        var visual = slime.GetComponent<SlimeMidbossVisual>();
+        var renderer = slime.GetComponent<SpriteRenderer>();
+        var shadow = slime.transform.Find("Shadow");
+        Vector3 rest = shadow.position;
+        var properties = new MaterialPropertyBlock();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var direction = typeof(SlimeMidbossVisual).GetField("_travelDirection", flags);
+        var hop = typeof(SlimeMidbossVisual).GetMethod("ApplyWalkHop", flags);
+        var forward = new Vector2(x, y);
+        direction.SetValue(visual, forward);
+
+        Vector2 Sample(float phase, bool hit = false)
+        {
+            hop.Invoke(visual, new object[] { phase, hit, .3f });
+            renderer.GetPropertyBlock(properties);
+            return (Vector3)properties.GetMatrix("_HitRendererLocalToWorld").GetColumn(3) - shadow.position + rest;
+        }
+
+        Assert.That(Sample(isKing ? .4f : .32f).sqrMagnitude, Is.LessThan(.0001f));
+        Assert.That(Vector2.Dot(shadow.position - rest, forward), Is.LessThan(0f));
+        Vector2 airborne = Sample(isKing ? .7f : .66f, hit: true);
+        Assert.That(airborne.y, Is.EqualTo(isKing ? .76f : .86f).Within(.001f));
+        Assert.That(airborne.x, Is.EqualTo(0f).Within(.001f));
+        Assert.That(Sample(1f).sqrMagnitude, Is.LessThan(.0001f));
+        Assert.That(Vector2.Dot(shadow.position - rest, forward), Is.GreaterThan(0f));
+        Assert.That(slime.transform.position, Is.EqualTo(Vector3.zero));
+        typeof(SlimeMidbossVisual).GetMethod("OnDisable", flags).Invoke(visual, null);
+        Assert.That(shadow.position, Is.EqualTo(rest));
+    }
+
+    [TestCase("SlimeKing", "SlimeQueen", 5.2f, 7f)]
+    [TestCase("SlimeQueen", "SlimeKing", 4.2f, 5.8f)]
+    public void SlimePair_OnlyPartnerDeathBoostsMovementAndStillAllowsSlow(
+        string survivorName, string partnerName, float baseSpeed, float speed)
+    {
+        var survivor = CreateSlime(survivorName);
+        var partner = CreateSlime(partnerName);
+        var stranger = CreateSlime(partnerName);
+        var movement = survivor.GetComponent<EnemyMovement>();
+        var enrage = survivor.GetComponent<SlimeMidbossEnrage>();
+        typeof(SlimeMidbossEnrage).GetMethod("BindPartner", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(enrage, new object[] { partner.GetComponent<SlimeMidbossEnrage>() });
+
+        var health = survivor.GetComponent<EnemyHealth>();
+        health.TakeDamage(health.MaxHealth - 1);
+        stranger.GetComponent<EnemyHealth>().TakeDamage(10000);
+        Assert.That(health.CurrentHealth, Is.EqualTo(1));
+        Assert.That(movement.BaseMoveSpeed, Is.EqualTo(baseSpeed).Within(.001f));
+        Assert.That(movement.MoveSpeed, Is.EqualTo(movement.BaseMoveSpeed));
+
+        partner.GetComponent<EnemyHealth>().TakeDamage(10000);
+        Assert.That(movement.MoveSpeed, Is.EqualTo(speed).Within(.001f));
+        movement.ApplySlow(.5f, 1f);
+        Assert.That(movement.MoveSpeed, Is.EqualTo(speed * .5f).Within(.001f));
+    }
+
+    [Test]
+    public void KingEnrage_FinishesTelegraphedAttackThenOpensWithFiveSpikesEvenAtMeleeRange()
+    {
+        var king = CreateSlime("SlimeKing");
+        var queen = CreateSlime("SlimeQueen");
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var enrage = king.GetComponent<SlimeMidbossEnrage>();
+        typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags)
+            .Invoke(enrage, new object[] { queen.GetComponent<SlimeMidbossEnrage>() });
+        var player = Create("Player");
+        player.layer = LayerMask.NameToLayer("PlayerFeetBox");
+        player.transform.position = Vector3.right * 7f;
+        player.AddComponent<CircleCollider2D>();
+        var target = player.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        var receiver = player.AddComponent<EnemyAbilityDamageReceiver>();
+        king.GetComponent<EnemyTargeting>().SetTarget(player.transform);
+        Physics2D.SyncTransforms();
+
+        var attack = king.GetComponent<SlimeKingSpikeAbility>();
+        Assert.That(attack.TryUse(), Is.True);
+        queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        attack.OnBossMeleeHit();
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(76));
+        attack.OnBossMeleeAttackFinished();
+        typeof(SlimeMidbossEnrage).GetMethod("Update", flags).Invoke(enrage, null);
+        Assert.That(attack.IsExecuting, Is.True);
+        Assert.That(attack.TryUse(), Is.False);
+
+        player.transform.position = Vector3.right;
+        Physics2D.SyncTransforms();
+        typeof(SlimeMidbossEnrage).GetField("_endsAt", flags).SetValue(enrage, 0d);
+        Assert.That(attack.TryUse(), Is.True);
+        Assert.That(typeof(BossCloseRangeAbility).GetField("_groundAttackCount", flags).GetValue(attack),
+            Is.EqualTo(5));
+        Assert.That(typeof(BossCloseRangeAbility).GetField("_groundAttackCenter", flags).GetValue(attack),
+            Is.EqualTo(Vector2.right));
+        attack.OnBossMeleeHit();
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(44));
+        Assert.That(typeof(SlimeMidbossEnrage).GetProperty("OpeningPending", flags).GetValue(enrage), Is.False);
+    }
+
+    [Test]
+    public void QueenEnrage_ReservesChargedVolleyUntilTargetIsInRange()
+    {
+        var queen = CreateSlime("SlimeQueen");
+        var king = CreateSlime("SlimeKing");
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var enrage = queen.GetComponent<SlimeMidbossEnrage>();
+        typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags)
+            .Invoke(enrage, new object[] { king.GetComponent<SlimeMidbossEnrage>() });
+        var player = Create("Player");
+        player.transform.position = Vector3.right * 30f;
+        player.AddComponent<CircleCollider2D>();
+        var target = player.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        queen.GetComponent<EnemyTargeting>().SetTarget(player.transform);
+        Physics2D.SyncTransforms();
+        var attack = queen.GetComponent<SlimeQueenVolleyAbility>();
+        king.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(attack.IsExecuting, Is.True);
+        typeof(SlimeMidbossEnrage).GetField("_endsAt", flags).SetValue(enrage, 0d);
+        Assert.That(attack.TryUse(), Is.False);
+        player.transform.position = Vector3.right * 7f;
+        Physics2D.SyncTransforms();
+        Assert.That(attack.TryUse(), Is.True);
+        Assert.That(typeof(SlimeQueenVolleyAbility).GetField("_isVolley", flags).GetValue(attack), Is.True);
+    }
+
+    [Test]
+    public void QueenShots_UseDistinctSpeedsForDirectPredictedAndFan()
+    {
+        var ability = CreateQueenWithTarget(out _, null);
+        for (int i = 0; i < 3; i++) FireQueenAttack(ability);
+        var shots = QueenShots();
+        Assert.That(shots.Count, Is.EqualTo(9));
+        Assert.That(shots.FindAll(s => Mathf.Abs(s.linearVelocity.magnitude - 18f) < .01f).Count, Is.EqualTo(1));
+        Assert.That(shots.FindAll(s => Mathf.Abs(s.linearVelocity.magnitude - 15f) < .01f).Count, Is.EqualTo(3));
+        Assert.That(shots.FindAll(s => Mathf.Abs(s.linearVelocity.magnitude - 12f) < .01f).Count, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void QueenEnrage_CrossfireKeepsFirstAimAcrossAnimationEndAndRestore()
+    {
+        var attack = CreateQueenWithTarget(out var player, true);
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(SlimeQueenVolleyAbility);
+        var update = type.GetMethod("Update", flags);
+        var deadline = type.GetField("_followUpTime", flags);
+        FireQueenAttack(attack);
+        var shots = QueenShots();
+        Assert.That(shots.Count, Is.EqualTo(9));
+        Assert.That(attack.IsExecuting, Is.True);
+        Assert.That((double)deadline.GetValue(attack) - Time.timeAsDouble, Is.EqualTo(.55d).Within(.01d));
+        Vector2 origin = shots[0].position;
+        Vector2 aim = (Vector2)player.position - origin;
+        player.position = Vector3.up * 8f;
+        var saved = type.GetMethod("CaptureAttackState", flags, null, System.Type.EmptyTypes, null)
+            .Invoke(attack, null);
+        type.GetMethod("OnDisable", flags).Invoke(attack, null);
+        Assert.That(attack.IsExecuting, Is.False);
+        type.GetMethod("RestoreAttackState", flags).Invoke(attack, new[] { saved });
+        update.Invoke(attack, null);
+        Assert.That(QueenShots().Count, Is.EqualTo(9));
+
+        deadline.SetValue(attack, Time.timeAsDouble);
+        update.Invoke(attack, null);
+        update.Invoke(attack, null);
+        shots = QueenShots();
+        Assert.That(attack.IsExecuting, Is.False);
+        Assert.That(shots.Count, Is.EqualTo(17));
+        var angles = new List<float>();
+        foreach (var shot in shots)
+        {
+            Assert.That(shot.position, Is.EqualTo(origin));
+            Assert.That(shot.linearVelocity.magnitude, Is.EqualTo(15f).Within(.01f));
+            angles.Add(Vector2.SignedAngle(aim, shot.linearVelocity));
+        }
+        angles.Sort();
+        for (int i = 0; i < angles.Count; i++)
+            Assert.That(angles[i], Is.EqualTo((i - 8) * 5.5f).Within(.01f));
+    }
+
+    [TestCase(0f, 0f)]
+    [TestCase(2f, 1.6f)]
+    [TestCase(12f, 4f)]
+    public void QueenEnrage_OnlySecondTripleShotLeadsPlayer(float speed, float expectedLead)
+    {
+        var attack = CreateQueenWithTarget(out var player, false);
+        var body = player.gameObject.AddComponent<Rigidbody2D>();
+        body.linearVelocity = Vector2.up * speed;
+        FireQueenAttack(attack);
+        var first = QueenShots();
+        Assert.That(first.Count, Is.EqualTo(3));
+        AssertQueenFan(first, player.position);
+        FireQueenAttack(attack);
+        var second = QueenShots();
+        second.RemoveAll(first.Contains);
+        Assert.That(second.Count, Is.EqualTo(3));
+        AssertQueenFan(second, player.position + Vector3.up * expectedLead);
+        FireQueenAttack(attack);
+        Assert.That(QueenShots().Count, Is.EqualTo(6));
+        Assert.That(attack.IsExecuting, Is.True);
+    }
+
+    [TestCase(false, 4, 10f)]
+    [TestCase(true, 12, 13f)]
+    public void QueenSplitGel_LocksDestinationAndRestoresOnlyRemainingBursts(bool enraged, int count, float speed)
+    {
+        var attack = CreateQueenWithTarget(out var player, enraged ? false : null);
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(SlimeQueenVolleyAbility);
+        var split = attack.GetComponent<SlimeQueenSplitGel>();
+        var update = type.GetMethod("Update", flags);
+        FireQueenAttack(attack);
+        FireQueenAttack(attack);
+        if (!enraged) FireQueenAttack(attack);
+        var previous = QueenShots();
+        Vector2 destination = player.position;
+        FireQueenAttack(attack);
+        player.position = Vector3.up * 9f;
+        var capture = type.GetMethod("CaptureAttackState", flags, null, System.Type.EmptyTypes, null);
+        var saved = capture.Invoke(attack, null);
+        var allowsVolley = type.GetMethod("AllowsSavedVolley", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(allowsVolley.Invoke(null, new object[] { saved, enraged }), Is.True);
+        Assert.That(allowsVolley.Invoke(null, new object[] { saved, !enraged }), Is.False);
+        type.GetMethod("OnDisable", flags).Invoke(attack, null);
+        Assert.That(attack.IsExecuting, Is.False);
+        type.GetMethod("RestoreAttackState", flags).Invoke(attack, new[] { saved });
+        update.Invoke(attack, null);
+        Assert.That(attack.IsExecuting, Is.True);
+        Assert.That(QueenShots().Count, Is.EqualTo(previous.Count));
+
+        var local = split.GetType().GetField("_local", flags);
+        var flight = local.GetValue(split);
+        flight.GetType().GetField("BurstAt").SetValue(flight, Time.timeAsDouble);
+        local.SetValue(split, flight);
+        update.Invoke(attack, null);
+        update.Invoke(attack, null);
+        Assert.That(attack.IsExecuting, Is.EqualTo(enraged));
+        var fragments = QueenShots();
+        fragments.RemoveAll(previous.Contains);
+        Assert.That(fragments.Count, Is.EqualTo(count));
+        var angles = new List<float>();
+        foreach (var fragment in fragments)
+        {
+            Assert.That(Vector2.Distance(fragment.position, destination), Is.LessThan(.001f));
+            Assert.That(fragment.linearVelocity.magnitude, Is.EqualTo(speed).Within(.01f));
+            angles.Add(Vector2.SignedAngle(Vector2.right, fragment.linearVelocity));
+        }
+        angles.Sort();
+        for (int i = 0; i < angles.Count; i++)
+            Assert.That(Mathf.Repeat(angles[(i + 1) % count] - angles[i], 360f), Is.EqualTo(360f / count).Within(.01f));
+        if (enraged)
+        {
+            var deadline = type.GetField("_followUpTime", flags);
+            Assert.That((double)deadline.GetValue(attack) - Time.timeAsDouble, Is.EqualTo(.42d).Within(.01d));
+            var secondBurst = capture.Invoke(attack, null);
+            Assert.That(allowsVolley.Invoke(null, new[] { secondBurst, true }), Is.True);
+            Assert.That(allowsVolley.Invoke(null, new[] { secondBurst, false }), Is.False);
+            type.GetMethod("OnDisable", flags).Invoke(attack, null);
+            update.Invoke(attack, null);
+            Assert.That(attack.IsExecuting, Is.False);
+            type.GetMethod("RestoreAttackState", flags).Invoke(attack, new[] { secondBurst });
+            update.Invoke(attack, null);
+            Assert.That(QueenShots().Count, Is.EqualTo(previous.Count + count));
+            deadline.SetValue(attack, Time.timeAsDouble);
+            update.Invoke(attack, null);
+            update.Invoke(attack, null);
+            var second = QueenShots();
+            second.RemoveAll(previous.Contains);
+            second.RemoveAll(fragments.Contains);
+            Assert.That(second.Count, Is.EqualTo(12));
+            foreach (var shot in second)
+            {
+                Assert.That(Vector2.Distance(shot.position, destination), Is.LessThan(.001f));
+                Assert.That(shot.linearVelocity.magnitude, Is.EqualTo(speed).Within(.01f));
+                angles.Add(Vector2.SignedAngle(Vector2.right, shot.linearVelocity));
+            }
+            angles.Sort();
+            for (int i = 0; i < angles.Count; i++)
+                Assert.That(Mathf.Repeat(angles[(i + 1) % angles.Count] - angles[i], 360f), Is.EqualTo(15f).Within(.01f));
+        }
+        Assert.That(attack.IsExecuting, Is.False);
+        FireQueenAttack(attack);
+        Assert.That(QueenShots().Count, Is.EqualTo(previous.Count + count + (enraged ? 12 + 9 : 1)));
+    }
+
+    [TestCase(false, 17f, 4.5f)]
+    [TestCase(true, 17f, 6f)]
+    [TestCase(true, 42.5f, 0f)]
+    public void QueenSplitGel_PredictsWalkingAtReleaseAndIgnoresDashSpeed(bool enraged, float speed, float lead)
+    {
+        var attack = CreateQueenWithTarget(out var player, enraged ? false : null);
+        FireQueenAttack(attack);
+        FireQueenAttack(attack);
+        if (!enraged) FireQueenAttack(attack);
+        player.gameObject.AddComponent<Rigidbody2D>().linearVelocity = Vector2.up * speed;
+        FireQueenAttack(attack);
+        var flight = typeof(SlimeQueenSplitGel).GetField("_local", BindingFlags.NonPublic | BindingFlags.Instance)
+            .GetValue(attack.GetComponent<SlimeQueenSplitGel>());
+        Vector3 destination = (Vector3)flight.GetType().GetProperty("Destination").GetValue(flight);
+        Assert.That(Vector2.Distance(destination, player.position + Vector3.up * lead), Is.LessThan(.001f));
+    }
+
+    [Test]
+    public void QueenNormal_PredictsSecondShotThenFiresFiveAndLaunchesSplitGel()
+    {
+        var attack = CreateQueenWithTarget(out var player, null);
+        player.gameObject.AddComponent<Rigidbody2D>().linearVelocity = Vector2.up * 12f;
+        FireQueenAttack(attack);
+        var first = QueenShots();
+        Assert.That(first.Count, Is.EqualTo(1));
+        FireQueenAttack(attack);
+        var triple = QueenShots();
+        triple.RemoveAll(first.Contains);
+        Assert.That(triple.Count, Is.EqualTo(3));
+        AssertQueenFan(triple, player.position + Vector3.up * 4f);
+        FireQueenAttack(attack);
+        Assert.That(QueenShots().Count, Is.EqualTo(9));
+        FireQueenAttack(attack);
+        Assert.That(QueenShots().Count, Is.EqualTo(9));
+        Assert.That(attack.IsExecuting, Is.True);
+    }
+
+    private SlimeQueenVolleyAbility CreateQueenWithTarget(out Transform player, bool? openingPending)
+    {
+        var queen = CreateSlime("SlimeQueen");
+        var animator = queen.GetComponent<Animator>();
+        animator.Rebind();
+        animator.SetFloat("MoveX", 1f);
+        animator.SetFloat("MoveY", 0f);
+        if (openingPending.HasValue)
+            typeof(SlimeMidbossEnrage).GetMethod("RestoreEnrage", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(queen.GetComponent<SlimeMidbossEnrage>(), new object[] { openingPending.Value });
+        player = Create("Player").transform;
+        player.position = Vector3.right * 10f;
+        player.gameObject.AddComponent<CircleCollider2D>();
+        var target = player.gameObject.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        queen.GetComponent<EnemyTargeting>().SetTarget(player);
+        Physics2D.SyncTransforms();
+        return queen.GetComponent<SlimeQueenVolleyAbility>();
+    }
+
+    private static void FireQueenAttack(SlimeQueenVolleyAbility attack)
+    {
+        typeof(EnemyAbility).GetMethod("ResetCooldown", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(attack, null);
+        Assert.That(attack.TryUse(), Is.True);
+        attack.OnProjectileFireAnimationEvent();
+        attack.OnProjectileAttackAnimationFinished();
+    }
+
+    private List<Rigidbody2D> QueenShots()
+    {
+        var shots = new List<Rigidbody2D>();
+        foreach (var root in _scene.GetRootGameObjects())
+            if (root.TryGetComponent<SlimeQueenGelProjectile>(out _))
+                shots.Add(root.GetComponent<Rigidbody2D>());
+        return shots;
+    }
+
+    private static void AssertQueenFan(List<Rigidbody2D> shots, Vector2 target)
+    {
+        var angles = shots.ConvertAll(shot => Vector2.SignedAngle(target - shot.position, shot.linearVelocity));
+        angles.Sort();
+        for (int i = 0; i < angles.Count; i++)
+            Assert.That(angles[i], Is.EqualTo((i - 1) * 15f).Within(.01f));
+    }
+
+    [TestCase(17f, false)]
+    [TestCase(17f, true)]
+    [TestCase(42.5f, true)]
+    public void KingSpikes_BlockThePredictedPathAndNeverChaseAfterWarning(float speed, bool dodge)
+    {
+        var king = CreateSlime("SlimeKing");
+        var player = Create("Player");
+        player.layer = LayerMask.NameToLayer("PlayerFeetBox");
+        player.transform.position = Vector3.up * 6f;
+        var body = player.AddComponent<Rigidbody2D>();
+        body.gravityScale = 0f;
+        body.linearVelocity = Vector2.right * speed;
+        player.AddComponent<CircleCollider2D>().radius = .25f;
+        var receiver = player.AddComponent<EnemyAbilityDamageReceiver>();
+        var target = player.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        king.GetComponent<EnemyTargeting>().SetTarget(player.transform);
+        Physics2D.SyncTransforms();
+
+        var ability = king.GetComponent<SlimeKingSpikeAbility>();
+        Assert.That(ability.TryUse(), Is.True);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(BossCloseRangeAbility);
+        if (speed == 17f)
+        {
+            var warning = typeof(SlimeKingSpikeAbility).GetMethod("UpdateSpikeWarning", flags);
+            warning.Invoke(ability, new object[] { Time.timeAsDouble + .32d });
+            Assert.That(type.GetField("_groundAttackCount", flags).GetValue(ability), Is.Zero);
+            player.transform.position += Vector3.right * (speed * .33f);
+            body.linearVelocity = Vector2.up * speed;
+            warning.Invoke(ability, new object[] { Time.timeAsDouble + .331d });
+        }
+        var center = (Vector2)type.GetField("_groundAttackCenter", flags).GetValue(ability);
+        Assert.That(center, Is.EqualTo((Vector2)player.transform.position));
+        int count = (int)type.GetField("_groundAttackCount", flags).GetValue(ability);
+        Assert.That(count, Is.InRange(2, 5));
+        int layout = (int)type.GetField("_groundAttackSeed", flags).GetValue(ability);
+        var strike = StrikeLayout.GetMethod("GetGroundStrikeCenter",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        var positions = new List<Vector2>();
+        for (int i = 0; i < count; i++)
+        {
+            var point = (Vector2)strike.Invoke(null, new object[] { center, 1.9f, count, layout, i });
+            if (i == 0) Assert.That(point, Is.EqualTo(center));
+            if (speed == 17f)
+            {
+                Assert.That(Vector2.Distance(center, point), Is.LessThanOrEqualTo(5.201f));
+                if (i == 1) Assert.That(point.y, Is.EqualTo(center.y + 5.2f).Within(.001f));
+            }
+            foreach (var other in positions)
+                Assert.That(Vector2.Distance(point, other), Is.GreaterThanOrEqualTo(4.049f));
+            positions.Add(point);
+        }
+        player.transform.position = center + (dodge ? Vector2.right * 9f : Vector2.up * (speed * .33f));
+        Physics2D.SyncTransforms();
+        ability.OnBossMeleeHit();
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(dodge ? 100 : 76));
+    }
+
+    [TestCase(0f, 0f)]
+    [TestCase(10f, 3.3f)]
+    [TestCase(17f, 5.5f)]
+    public void KingSpikes_TrackingLeadStaysNearPlayer(float speed, float lead)
+    {
+        var tracking = typeof(SlimeKingSpikeAbility).GetMethod("TrackingCenter",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        var origin = new Vector2(21f, -4f);
+        var velocity = new Vector2(-.6f, .8f) * speed;
+        var center = (Vector2)tracking.Invoke(null, new object[] { origin, velocity });
+        Assert.That(Vector2.Distance(origin, center), Is.EqualTo(lead).Within(.001f));
+    }
+
+    [Test]
+    public void KingSpikes_LockFirstStrikeToPlayerEvenWhenTargetingTurret()
+    {
+        var king = CreateSlime("SlimeKing");
+        var turret = Create("Turret");
+        turret.transform.position = Vector3.right * 8f;
+        turret.AddComponent<BoxCollider2D>();
+        var turretTarget = turret.AddComponent<TargetableComponent>();
+        turretTarget.SetTargetType(TargetType.Turret);
+        turretTarget.SetHealth(100, 100);
+        king.GetComponent<EnemyTargeting>().SetTarget(turret.transform);
+
+        var player = Create("Player");
+        player.layer = LayerMask.NameToLayer("PlayerFeetBox");
+        player.AddComponent<CircleCollider2D>();
+        var target = player.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        Vector2 initial = new(-6f, 2f);
+        player.transform.position = initial;
+        Physics2D.SyncTransforms();
+        var ability = king.GetComponent<SlimeKingSpikeAbility>();
+        Assert.That(ability.TryUse(), Is.True);
+        player.transform.position = Vector3.left * 10f;
+        Physics2D.SyncTransforms();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var center = (Vector2)typeof(BossCloseRangeAbility).GetField("_groundAttackCenter", flags).GetValue(ability);
+        var strike = StrikeLayout.GetMethod("GetGroundStrikeCenter",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(strike.Invoke(null, new object[] { center, 1.9f, 5, 137, 0 }), Is.EqualTo(initial));
+        Assert.That(king.GetComponent<EnemyTargeting>().Target, Is.EqualTo(turret.transform));
+    }
+
+    [TestCase(false, 0f, 76)]
+    [TestCase(false, 2.21f, 100)]
+    [TestCase(false, 3f, 100)]
+    [TestCase(true, 0f, 68)]
+    [TestCase(true, 4f, 84)]
+    [TestCase(true, 11f, 84)]
+    [TestCase(true, 11.1f, 84)]
+    [TestCase(true, 14f, 84)]
+    [TestCase(true, 14.1f, 100)]
+    [TestCase(true, 8.32f, 84, true)]
+    public void KingLeap_LocksLandingAndHitsOnceUnlessDodged(bool enraged, float distance, int expectedHealth,
+        bool crossBetweenSteps = false)
+    {
+        var king = CreateSlime("SlimeKing");
+        var ability = king.GetComponent<SlimeKingSpikeAbility>();
+        var leap = king.GetComponent<SlimeKingLeap>();
+        var shockwave = king.transform.Find("Landing Shockwave").GetComponent<BossGroundRuptureVisual>();
+        var ring = shockwave.GetComponent<SpriteRenderer>();
+        var foot = king.transform.Find("Foot").GetComponent<Collider2D>();
+        var contact = king.GetComponentInChildren<EnemyContactDamage>();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        foreach (var component in new MonoBehaviour[] { king.GetComponent<EnemyMovement>(),
+                     king.GetComponent<BossSkillNetworkView>(), leap, shockwave })
+            component.GetType().GetMethod("Awake", flags).Invoke(component, null);
+        var player = Create("Player");
+        player.layer = LayerMask.NameToLayer("PlayerFeetBox");
+        player.AddComponent<CircleCollider2D>().radius = .25f;
+        player.AddComponent<CircleCollider2D>().isTrigger = true;
+        var receiver = player.AddComponent<EnemyAbilityDamageReceiver>();
+        var target = player.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        Vector2 landing = Vector2.right * (enraged ? 9f : 6f);
+        player.transform.position = landing;
+        Physics2D.SyncTransforms();
+
+        // 경로 선택을 마친 상태에서 필드 시각만 진행한다. 설치된 NavMesh에 의존하지 않는다.
+        if (enraged)
+            typeof(SlimeMidbossEnrage).GetMethod("RestoreEnrage", flags)
+                .Invoke(king.GetComponent<SlimeMidbossEnrage>(), new object[] { false });
+        typeof(SlimeKingSpikeAbility).GetField("_groundCenter", flags).SetValue(ability, landing);
+        typeof(SlimeKingSpikeAbility).GetField("_useLeap", flags).SetValue(ability, true);
+        typeof(SlimeKingSpikeAbility).GetMethod("Activate", flags).Invoke(ability, null);
+        var state = typeof(SlimeKingLeap).GetField("_local", flags);
+        void Advance(float elapsed)
+        {
+            object value = state.GetValue(leap);
+            value.GetType().GetField("Start").SetValue(value, Time.timeAsDouble - elapsed / (enraged ? 1f : 1.5f));
+            state.SetValue(leap, value);
+            typeof(SlimeKingSpikeAbility).GetMethod("FixedUpdate", flags).Invoke(ability, null);
+        }
+
+        Advance(.65f);
+        Assert.That(ring.enabled, Is.False);
+        Assert.That(king.transform.position.x, Is.EqualTo(landing.x * .5f).Within(.01f));
+        Assert.That(foot.enabled || contact.enabled, Is.False);
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(100));
+        // 착지점을 기준으로 충격파 끝에 선 경우와 그 바깥까지 피한 경우를 구분한다.
+        player.transform.position += Vector3.right * distance;
+        Physics2D.SyncTransforms();
+        Advance(1.01f);
+        Assert.That(ring.enabled, Is.EqualTo(enraged));
+        if (enraged)
+        {
+            Assert.That((Vector2)ring.transform.position, Is.EqualTo(landing));
+            Assert.That(ring.bounds.size.x, Is.EqualTo(9.92f).Within(.01f));
+        }
+        Advance(1.03f);
+        Assert.That((Vector2)king.transform.position, Is.EqualTo(landing));
+        Assert.That(foot.enabled && contact.enabled, Is.True);
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(distance > 0f ? 100 : expectedHealth));
+        Advance(1.21f);
+        if (crossBetweenSteps)
+        {
+            // 반경 8.24 → 8.48 사이에 플레이어가 8.32 → 8.15로 이동해 고리를 통과한다.
+            Assert.That(receiver.CurrentHealth, Is.EqualTo(100));
+            player.transform.position += Vector3.left * .17f;
+            Physics2D.SyncTransforms();
+            Advance(1.22f);
+            Assert.That(receiver.CurrentHealth, Is.EqualTo(84));
+        }
+        if (enraged)
+        {
+            Assert.That(ability.IsExecuting, Is.True);
+            Advance(1.3f);
+            typeof(SlimeKingLeap).GetMethod("DrawPose", flags)
+                .Invoke(leap, new object[] { king.GetComponent<EnemyHitDeathVisual>() });
+            var wave = king.transform.Find("Landing Wave").GetComponent<LineRenderer>();
+            Assert.That(wave.enabled, Is.True);
+            Assert.That(wave.GetPosition(0).x - landing.x, Is.EqualTo(10.4f).Within(.01f));
+            Advance(1.46f);
+        }
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(expectedHealth));
+        Assert.That(ability.IsExecuting, Is.False);
+    }
+
+    [TestCase(4f, 4.8f, 1.5f)]
+    [TestCase(5f, 1.5f, 3.5f)]
+    public void QueenDodge_PrefersTheSideOppositeHerPartner(float distance, float retreat, float strafe)
+    {
+        var offset = typeof(SlimeQueenVolleyAbility).GetMethod("DodgeOffset", BindingFlags.Static | BindingFlags.NonPublic);
+        Vector2 Choose(bool alternate) => (Vector2)offset.Invoke(null,
+            new object[] { Vector2.right * distance, Vector2.up, alternate });
+        Assert.That(Choose(false), Is.EqualTo(new Vector2(retreat, -strafe)));
+        Assert.That(Choose(true), Is.EqualTo(new Vector2(retreat, strafe)));
+    }
+
+    [Test]
+    public void QueenPools_OverlapOnceRestoreAndClearOnExit()
+    {
+        var queen = CreateQueenWithTarget(out var player, null);
+        var gel = queen.GetComponent<SlimeQueenSplitGel>();
+        player.gameObject.layer = LayerMask.NameToLayer("PlayerHurtbox");
+        player.gameObject.AddComponent<CircleCollider2D>().isTrigger = true;
+        var receiver = player.gameObject.AddComponent<SlimeAreaSlowProbe>();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        object Call(string name, params object[] args) =>
+            typeof(SlimeQueenSplitGel).GetMethod(name, flags).Invoke(gel, args);
+        Physics2D.SyncTransforms();
+        Call("AddPool", (Vector2)player.position, false);
+        Call("AddPool", (Vector2)player.position, true);
+        Call("FixedUpdate");
+        Call("FixedUpdate");
+        Assert.That(receiver.AreaSets, Is.EqualTo(1));
+        Assert.That(receiver.LastSpeedMultiplier, Is.EqualTo(.8f));
+        object saved = Call("CapturePools");
+        Call("ClearPools");
+        Assert.That(receiver.AreaClears, Is.EqualTo(1));
+        Call("RestorePools", saved);
+        Call("FixedUpdate");
+        Assert.That(receiver.AreaSets, Is.EqualTo(2));
+        player.position += Vector3.up * 3f;
+        Physics2D.SyncTransforms();
+        Call("FixedUpdate");
+        Assert.That(receiver.AreaClears, Is.EqualTo(2));
+        for (int i = 0; i < 4; i++) Call("AddPool", Vector2.right * i, false);
+        Call("DrawPools");
+        int active = 0;
+        foreach (Transform child in queen.transform)
+            if (child.name == "Slime Gel Pool" && child.GetComponent<MeshRenderer>().enabled) active++;
+        Assert.That(active, Is.EqualTo(3));
+        Call("ClearPools");
+    }
+
+    [Test]
+    public void SlimePair_QueenBurstPassesLockedPoolAndLivePlayerToKing()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var queen = CreateQueenWithTarget(out var player, null);
+        var king = CreateSlime("SlimeKing").GetComponent<SlimeKingSpikeAbility>();
+        typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags).Invoke(king.GetComponent<SlimeMidbossEnrage>(),
+            new object[] { queen.GetComponent<SlimeMidbossEnrage>() });
+        var pending = typeof(SlimeKingSpikeAbility).GetField("_pairTarget", flags);
+        player.gameObject.AddComponent<Rigidbody2D>().linearVelocity = Vector2.up * 17f;
+        for (int i = 0; i < 4; i++) FireQueenAttack(queen);
+        Assert.That(pending.GetValue(king), Is.Null);
+        Vector2 expectedPool = player.position + Vector3.up * 4.5f;
+        player.position += Vector3.up * 7f;
+        var gel = queen.GetComponent<SlimeQueenSplitGel>();
+        var local = typeof(SlimeQueenSplitGel).GetField("_local", flags);
+        var flight = local.GetValue(gel);
+        flight.GetType().GetField("BurstAt").SetValue(flight, Time.timeAsDouble);
+        local.SetValue(gel, flight);
+        typeof(SlimeQueenVolleyAbility).GetMethod("Update", flags).Invoke(queen, null);
+        Assert.That(pending.GetValue(king), Is.SameAs(player.GetComponent<TargetableComponent>()));
+        var center = (Vector2)typeof(SlimeKingSpikeAbility).GetField("_pairPoolCenter", flags).GetValue(king);
+        Assert.That(Vector2.Distance(center, expectedPool), Is.LessThan(.001f));
+    }
+
+    [TestCase(false, false, 17f, 3f)]
+    [TestCase(false, true, 17f, 5.5f)]
+    [TestCase(true, false, 17f, 6f)]
+    [TestCase(true, false, -12f, 0f)]
+    [TestCase(true, false, 0f, 0f)]
+    public void KingLeap_LeadsEscapeWithoutAimingBackIntoQueensPool(bool paired, bool enraged, float speed, float expected)
+    {
+        var method = typeof(SlimeKingSpikeAbility).GetMethod("LeapLead", BindingFlags.Static | BindingFlags.NonPublic);
+        var lead = (Vector2)method.Invoke(null, new object[]
+            { Vector2.right * 5f, Vector2.right * speed, paired, enraged, Vector2.zero });
+        Assert.That(lead.x, Is.EqualTo(expected).Within(.001f));
+        Assert.That(lead.y, Is.Zero);
+    }
+
+    [Test]
+    public void KingPairLeap_RequiresLivingPartnerAndRespectsCooldown()
+    {
+        var queen = CreateQueenWithTarget(out var player, null);
+        var king = CreateSlime("SlimeKing");
+        var ability = king.GetComponent<SlimeKingSpikeAbility>();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var request = typeof(SlimeKingSpikeAbility).GetMethod("RequestPairLeap", flags);
+        var pending = typeof(SlimeKingSpikeAbility).GetField("_pairTarget", flags);
+        var target = player.GetComponent<TargetableComponent>();
+        void Request() => request.Invoke(ability, new object[] { target, Vector2.zero, Time.timeAsDouble });
+        Request();
+        Assert.That(pending.GetValue(ability), Is.Null);
+        typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags).Invoke(king.GetComponent<SlimeMidbossEnrage>(),
+            new object[] { queen.GetComponent<SlimeMidbossEnrage>() });
+        var cooldown = typeof(SlimeKingSpikeAbility).GetMethod("RestorePairCooldown", flags);
+        cooldown.Invoke(ability, new object[] { 5d });
+        Request();
+        Assert.That(pending.GetValue(ability), Is.Null);
+        cooldown.Invoke(ability, new object[] { 0d });
+        Request();
+        Assert.That(pending.GetValue(ability), Is.SameAs(target));
+        queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(typeof(SlimeKingSpikeAbility).GetMethod("TryPairLeap", flags).Invoke(ability, null), Is.False);
+        Assert.That(pending.GetValue(ability), Is.Null);
+    }
+
+    [Test]
+    public void KingSpikeWall_CrossesThePathWithGaps()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var seed = StrikeLayout.GetMethod("SpikeWallLayout", flags).Invoke(null, new object[] { Vector2.right });
+        var strike = StrikeLayout.GetMethod("GetGroundStrikeCenter", flags);
+        var points = new List<Vector2>();
+        for (int i = 0; i < 5; i++)
+        {
+            var point = (Vector2)strike.Invoke(null, new object[] { Vector2.zero, 1.9f, 5, seed, i });
+            Assert.That(point.x, Is.EqualTo(5.2f).Within(.001f));
+            foreach (var previous in points) Assert.That(Vector2.Distance(previous, point), Is.GreaterThan(3.8f));
+            points.Add(point);
+        }
+    }
+
+    [TestCase("SlimeKing")]
+    [TestCase("SlimeQueen")]
+    public void MidbossPresentation_HasWorldBarAndSeparateSparkPresets(string name)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Runtime/Boss/{name}.prefab");
+        var settings = new SerializedObject(prefab.GetComponent<MidbossPresentation>());
+        var bar = (Canvas)settings.FindProperty("healthBarPrefab").objectReferenceValue;
+        Assert.That(bar.renderMode, Is.EqualTo(RenderMode.WorldSpace));
+        Assert.That(bar.transform.Find("BossName").GetComponent<TMPro.TextMeshProUGUI>().font, Is.Not.Null);
+        Assert.That(bar.transform.Find("Current").GetComponent<UnityEngine.UI.Image>().type,
+            Is.EqualTo(UnityEngine.UI.Image.Type.Filled));
+
+        var sparks = (ParticleSystem)settings.FindProperty("sparkSource").objectReferenceValue;
+        var embers = (ParticleSystem)settings.FindProperty("emberSource").objectReferenceValue;
+        Assert.That(sparks.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.Local));
+        Assert.That(sparks.textureSheetAnimation.GetSprite(0), Is.Not.Null);
+        Assert.That(embers.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+        Assert.That(embers.textureSheetAnimation.enabled, Is.False);
+
+        var hitVisual = new SerializedObject(prefab.GetComponent<EnemyHitDeathVisual>());
+        var hit = (ParticleSystem)hitVisual.FindProperty("hitParticles").objectReferenceValue;
+        Assert.That(hit.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+        Assert.That(hit.emission.enabled || hit.shape.enabled, Is.False);
+    }
+
+    [Test]
+    public void QueenChargePrefab_HasCoreBeforeOrbitingDroplets()
+    {
+        var queen = CreateSlime("SlimeQueen").GetComponent<SlimeQueenVolleyAbility>();
+        var charge = (Transform)new SerializedObject(queen).FindProperty("chargePrefab").objectReferenceValue;
+        var sprites = charge.GetComponentsInChildren<SpriteRenderer>(true);
+        Assert.That(sprites, Has.Length.EqualTo(6));
+        Assert.That(sprites[0].name, Is.EqualTo("Gel Charge Core"));
+        foreach (var sprite in sprites)
+            Assert.That(sprite.sprite, Is.Not.Null);
+    }
+
+    [Test]
+    public void QueenPool_UsesAuthoredMeshWithVertexColors()
+    {
+        var gel = CreateSlime("SlimeQueen").GetComponent<SlimeQueenSplitGel>();
+        var pool = (MeshRenderer)new SerializedObject(gel).FindProperty("poolPrefab").objectReferenceValue;
+        Assert.That(pool.sortingOrder, Is.EqualTo(-2));
+        var mesh = pool.GetComponent<MeshFilter>().sharedMesh;
+        Assert.That(AssetDatabase.Contains(mesh), Is.True);
+        Assert.That(mesh.vertexCount, Is.Positive);
+        Assert.That(mesh.colors32, Has.Length.EqualTo(mesh.vertexCount));
+    }
+
+    [Test]
+    public void KingGroundWarnings_RenderBelowPlayer()
+    {
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var playerGroup = player.GetComponent<UnityEngine.Rendering.SortingGroup>();
+        int playerLayer = SortingLayer.GetLayerValueFromID(playerGroup.sortingLayerID);
+        var view = CreateSlime("SlimeKing").GetComponent<BossSkillNetworkView>();
+        var settings = new SerializedObject(view);
+        foreach (string field in new[] { "warningCircle", "warningFill", "warningSprite" })
+        {
+            var warning = (Renderer)settings.FindProperty(field).objectReferenceValue;
+            Assert.That(SortingLayer.GetLayerValueFromID(warning.sortingLayerID), Is.LessThan(playerLayer), field);
+        }
+    }
+
+    private GameObject CreateSlime(string name)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Runtime/Boss/{name}.prefab");
+        var slime = (GameObject)PrefabUtility.InstantiatePrefab(prefab, _scene);
+        slime.transform.position = Vector3.zero;
+        slime.GetComponent<EnemyHealth>().Initialize();
+        // 미리보기 씬에서는 예고선 정점과 가시 렌더러 버퍼도 직접 초기화한다.
+        foreach (var visual in new MonoBehaviour[] { slime.GetComponent<BossSkillNetworkView>(),
+                     slime.GetComponent<BossGroundRuptureVisual>() })
+            if (visual != null)
+                visual.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(visual, null);
+        foreach (var component in new MonoBehaviour[] { slime.GetComponent<EnemyHitDeathVisual>(),
+                     slime.GetComponent<SlimeMidbossVisual>(), slime.GetComponent<SlimeMidbossEnrage>(),
+                     slime.GetComponent<EnemyAbility>() })
+            component.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(component, null);
+        return slime;
     }
 
     private GameObject Create(string name)
