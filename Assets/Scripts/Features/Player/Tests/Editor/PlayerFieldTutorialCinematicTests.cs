@@ -64,20 +64,32 @@ public sealed class PlayerFieldTutorialCinematicTests
         var control = Field<CombatVitalsGroup>("_controlUnitVitals").Slide;
         var weapon = Field<CombatWeaponStack>("_weaponHud");
         var timer = Field<CombatHudHeader>("_header");
-        var dash = Field<RectTransform>("_dashHud");
+        var dash = skills.GetComponentInChildren<PlayerDashHud>(true);
+        Assert.That(dash.GetComponent<CanvasGroup>().alpha, Is.Zero);
+        Assert.That(timer.OccupancyLabel.text, Is.EqualTo("33%"));
+        var minimap = hud.Tactical.GetComponentInChildren<LocalMinimapGraphic>(true);
+        Assert.That(minimap, Is.Not.Null);
+        var mini = minimap.rectTransform;
+        var slots = Field<CombatSkillPicker>("_bombPicker").CompactRect;
         var focus = Field<PlayerFieldTutorialHudFocus>("_hudFocus");
         var corners = new Vector3[4];
         Call("NextHudPage");
         foreach (var (target, panel) in new[]
         {
             (player, player), (control, control), ((RectTransform)timer.transform, timer.HeaderBackplate),
-            ((RectTransform)weapon.transform, weapon.PanelRect), (dash, dash)
+            (mini, mini), ((RectTransform)weapon.transform, weapon.PanelRect), (slots, slots)
         })
         {
             var scale = target.localScale;
             var position = target.anchoredPosition;
             Call("NextHudPage");
             yield return new WaitForSecondsRealtime(.5f);
+            if (panel == mini && !mini.gameObject.activeInHierarchy)
+            {
+                Assert.That(focus.isActiveAndEnabled, Is.False);
+                Assert.That(Field<TMP_Text>("_hudDetails").text, Does.Contain("설정"));
+                continue;
+            }
             Assert.That(focus.isActiveAndEnabled, Is.True, panel.name);
             panel.GetWorldCorners(corners);
             foreach (var corner in corners) CheckInside(corner, panel.name);
@@ -90,7 +102,7 @@ public sealed class PlayerFieldTutorialCinematicTests
             var mesh = focus.canvasRenderer.GetMesh();
             Assert.That(mesh.vertexCount, Is.GreaterThan(16));
             foreach (var vertex in mesh.vertices) CheckInside(focus.transform.TransformPoint(vertex), panel.name);
-            if (panel == dash) Assert.That(dash.GetComponent<CanvasGroup>().alpha, Is.GreaterThan(.9f));
+            Assert.That(dash.GetComponent<CanvasGroup>().alpha, Is.Zero);
             focus.enabled = false;
             Assert.That(Vector2.Distance(target.anchoredPosition, position), Is.LessThan(.1f), panel.name);
             Assert.That(Vector3.Distance(target.localScale, scale), Is.LessThan(.001f), panel.name);
@@ -165,7 +177,7 @@ public sealed class PlayerFieldTutorialCinematicTests
         yield return CheckReturn("이동");
 
         // 조작 실습 자체는 건너뛰고 실제 HUD의 마지막 버튼과 각 완료 조건을 통과시킵니다.
-        for (int i = 0; i < 6; i++) Call("NextHudPage");
+        for (int i = 0; i < 7; i++) Call("NextHudPage");
         Field<Button>("_hudNext").onClick.Invoke();
         CheckLine("개발이나");
         yield return Press(Key.Enter);

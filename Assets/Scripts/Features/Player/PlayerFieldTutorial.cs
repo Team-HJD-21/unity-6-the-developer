@@ -20,18 +20,19 @@ using UnityEngine.UI;
 public sealed class PlayerFieldTutorial : MonoBehaviour
 {
     private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Briefing, Defend, Complete, Failed }
-    private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Ammo, Dash }
+    private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Minimap, Ammo, Skills }
 
     // 필드에서는 화면 표시와 전투 중 확인할 정보만 설명합니다.
     private static readonly (string Title, string Details)[] HudPages =
     {
         ("플레이어 상태창", "I를 눌러 레벨, 경험치, 능력치와 받을 수 있는 보상을 확인하세요. 상태창을 닫으면 다음 안내로 넘어가요."),
         ("전술지도", "M을 눌러 제어장치와 포탑의 위치를 확인하세요. 지도가 열린 뒤 닫으면 다음 안내로 넘어가요."),
-        ("플레이어 체력", "왼쪽은 플레이어의 남은 체력이에요. 적에게 맞으면 줄고, 전부 떨어지면 쓰러져요."),
-        ("제어장치와 전력", "오른쪽 두 바는 지켜야 할 제어장치의 체력과 남은 전력이에요. 포탑을 켜면 전력이 줄어요."),
-        ("낮·밤 타이머", "상단 중앙의 DAY와 NIGHT는 현재 시간대를 뜻해요. 옆의 숫자는 다음 시간대로 바뀌기까지 남은 시간이에요."),
-        ("무기와 탄약", "왼쪽 아래는 현재 무기와 잔탄이에요. 기본총은 남은 탄약/최대 탄약, 냉각총은 %, 스패너는 ∞로 표시돼요. R로 재장전해요."),
-        ("대시 상태", "왼쪽 아래 게이지가 가득 차면 Space로 다시 대시할 수 있어요.")
+        ("플레이어 체력", "왼쪽 아래는 내 체력이에요. 체력이 다 떨어지면 쓰러져요. 이동 중 Space로 적의 공격을 피하세요."),
+        ("제어장치와 전력", "오른쪽 아래에서 제어장치의 체력과 남은 전력을 확인하세요. 포탑을 가동하면 전력을 사용해요."),
+        ("낮·밤과 점유율", "남은 시간이 지나면 낮과 밤이 바뀌어요. 옆의 점유율은 제어장치에서 시작해 확보한 칸의 비율이에요."),
+        ("미니맵", "오른쪽 위에서 주변을 확인하세요. 휠로 확대·축소하고, 한 번 클릭해 배율을 되돌리거나 더블클릭해 전술지도를 열어요."),
+        ("무기와 탄약", "왼쪽 아래에서 장착 무기와 남은 탄약을 확인하세요. 숫자 키로 무기를 바꾸고 R로 재장전해요."),
+        ("스킬 슬롯", "Q와 E에 장착한 스킬과 남은 사용 횟수를 확인하세요. 다음 실습에서 빈 칸에 시한폭탄을 장착할 거예요.")
     };
 
     private const string BombEquipInstruction =
@@ -83,7 +84,6 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private CombatVitalsGroup _controlUnitVitals;
     private CombatHudHeader _header;
     private CombatWeaponStack _weaponHud;
-    private RectTransform _dashHud;
     private RandomService _random;
     private IDisposable _powerRandom;
     private MatchClock _clock;
@@ -130,6 +130,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
         // 필드 HUD를 이 훈련장의 로컬 플레이어에 연결합니다.
         _capture = new PlayerTutorialCapture(TutorialScope, _power, _controlUnit.transform.position);
+        _stageHud.Tactical.StandaloneFieldSight = true;
         _stageHud.BindLocalActor(TutorialScope, LocalPlayer, _player);
         _skillHud.BindLocalPlayer(_skills);
         // 전장 진입 암전과 안내 문구 대신 시뮬레이터의 첫 대화를 보여 줍니다.
@@ -145,12 +146,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         var dayNight = gameObject.AddComponent<MatchDayNightCycle>();
         _clock = new MatchClock(TutorialScope, new UnityTimestampSource());
         _dayNightBinding = dayNight.BindAuthority(TutorialScope, _clock, 1, () => true, default);
-        _header.ClockLabel.gameObject.SetActive(true);
-        _header.HeaderBackplate.gameObject.SetActive(true);
         _weaponHud = _skillHud.GetComponentInChildren<CombatWeaponStack>(true);
-        var dash = _skillHud.GetComponentInChildren<PlayerDashHud>(true);
-        dash.ShowInTutorial = true;
-        _dashHud = (RectTransform)dash.transform;
         _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
         _hudNext.onClick.AddListener(AdvanceHudPage);
         Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
@@ -458,7 +454,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         Enter(Step.HudOverview, "실습 2 / 7   전투 HUD", $"{page.Title}   ({pageIndex + 1} / {HudPages.Length})");
         _hudDetails.text = page.Details;
         _hudNext.gameObject.SetActive(!IsHudPanelPage);
-        _hudNextLabel.text = _hudPage == HudPage.Dash ? "폭탄 실습" : "다음";
+        _hudNextLabel.text = _hudPage == HudPage.Skills ? "폭탄 실습" : "다음";
     }
 
     private void AdvanceHudPage()
@@ -468,7 +464,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void NextHudPage()
     {
-        if (_hudPage != HudPage.Dash)
+        if (_hudPage != HudPage.Skills)
         {
             _hudPage++;
             ShowHudPage();
@@ -492,12 +488,26 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
                 _hudFocus.PointAt((RectTransform)_header.transform, _header.HeaderBackplate, Vector2.left,
                     keepAbove: (RectTransform)_title.transform.parent);
                 break;
+            case HudPage.Minimap:
+                var mini = _stageHud.Tactical.LocalMinimap;
+                if (mini != null && mini.gameObject.activeInHierarchy)
+                {
+                    _hudDetails.text = HudPages[(int)HudPage.Minimap].Details;
+                    _hudFocus.PointAt(mini, mini, Vector2.right, Vector2.one);
+                }
+                else
+                {
+                    _hudFocus.Clear();
+                    _hudDetails.text = "미니맵은 설정의 화면 탭에서 켤 수 있어요. M으로 전술지도를 열어 주변을 확인할 수도 있어요.";
+                }
+                break;
             case HudPage.Ammo:
                 // 체력바 오른쪽의 빈 공간에서 잔탄 수를 가리킵니다.
                 _hudFocus.PointAt((RectTransform)_weaponHud.transform, _weaponHud.PanelRect, Vector2.down, Vector2.up, .29f);
                 break;
-            case HudPage.Dash:
-                _hudFocus.PointAt(_dashHud, _dashHud, Vector2.down, Vector2.zero);
+            case HudPage.Skills:
+                var slots = _bombPicker.CompactRect;
+                _hudFocus.PointAt(slots, slots, Vector2.down);
                 break;
             default:
                 _hudFocus.Clear();
