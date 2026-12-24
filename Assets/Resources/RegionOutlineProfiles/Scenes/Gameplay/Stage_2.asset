@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c16ff472c394546ba738fef6093411c, type: 3}
+  m_Name: Stage_2
+  m_EditorClassIdentifier:
+  useUpperCliffSurface: 1
+  southBankInset: 0.575
+  shoreInset: {x: 2.55, y: 0.93}
+  showShoreline: 1
+  showFacilities: 1
+  positionOffset: {x: 0, y: 0}
+  shorelineOffset: {x: -0.23, y: -0.21}
+  facilityOffset: {x: 0, y: 0}
+  lineWidth: 0.7
+  facilityLineWidth: 0.5
+  capturedColor: {r: 0.32, g: 0.94, b: 0.69, a: 1}
+  availableColor: {r: 0.35, g: 0.78, b: 1, a: 1}
+  lockedColor: {r: 1, g: 0.68, b: 0.28, a: 1}
+  cornerMiterLimit: 1.479
+  coreWidth: 0.34
+  coreOpacity: 0.78
+  glowStrength: 0.703
+  glowFalloff: 1.96
+  sweepStrength: 0.871
+  sweepSpeed: 4.18
+  sweepDirection: {x: 0.39, y: 0.31}
+  mapWidthMultiplier: 1
+  mapGlowWidth: 2.5
+  mapGlowOpacity: 0.19
+  groundBoundaries:
+    OverrideAppearance: 1
+    ShowCaptured: 1
+    ShowAvailable: 1
+    ShowLocked: 1
+    PositionOffset: {x: 0, y: 0}
+    CapturedInsideWidth: 0.01
+    CapturedOutsideWidth: 1.7
+    AvailableWidth: 0.5
+    LockedWidth: 0.5
+    CapturedLineColor: {r: 0.32, g: 0.94, b: 0.69, a: 1}
+    AvailableLineColor: {r: 0.35, g: 0.78, b: 1, a: 1}
+    LockedLineColor: {r: 1, g: 0.68, b: 0.28, a: 1}
+    CapturedStrokeWidth: 0.078
+    AccessStrokeWidth: 0.127
+    AccessLinePlacement: 0.624
+    AccessCornerGap: 0.22
+    AccessEndFadeStart: 0.83
+    SweepSpeed: 4.18
+    SweepStrength: 0.927
+    CapturedSweepMode: 2
+    CapturedSweepDirection: {x: 0.39, y: 0.31}
+    AvailableSweepDirection: {x: 0.39, y: 0.31}
+    LockedSweepDirection: {x: 0.39, y: 0.31}
