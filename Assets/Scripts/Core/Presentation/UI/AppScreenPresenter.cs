@@ -213,6 +213,8 @@ namespace TeamHJD.Game.Presentation
             private readonly TMPro.TMP_Text _primaryLabel;
             private readonly IDisposable _matchPause;
             private bool _disposed;
+            private bool IsConfirmation => _state.Kind is ScreenKind.DepartureConfirmation or ScreenKind.MainMenuConfirmation;
+
             public View(AppScreenPresenter owner, ScreenState state)
             {
                 _owner = owner; _state = state;
@@ -225,9 +227,9 @@ namespace TeamHJD.Game.Presentation
                     ? owner._style.ControlUnitIllustration : null;
                 _view.ApplyMissionLayout(state.Kind, illustration);
                 _primaryLabel = _view.Primary.GetComponentInChildren<TMPro.TMP_Text>(true);
-                if (state.Kind == ScreenKind.DepartureConfirmation)
+                if (IsConfirmation)
                 {
-                    ConfigureDeparture();
+                    ConfigureConfirmation();
                     return;
                 }
                 if (menu)
@@ -254,11 +256,14 @@ namespace TeamHJD.Game.Presentation
                 Refresh();
             }
 
-            private void ConfigureDeparture()
+            private void ConfigureConfirmation()
             {
-                _view.Title.text = "임무 출격";
-                _view.Body.text = "출격할까요? 준비를 마친 뒤 진행하세요.";
-                _primaryLabel.text = "출격";
+                bool departure = _state.Kind == ScreenKind.DepartureConfirmation;
+                _view.Title.text = departure ? "임무 출격" : "메인 화면으로";
+                _view.Body.text = departure ? "출격할까요? 준비를 마친 뒤 진행하세요." :
+                    _owner._screens.BoundMatchId.IsEmpty ? "메인 화면으로 이동할까요?" :
+                    "현재 임무에서 나갑니다.\n메인 화면으로 이동할까요?";
+                _primaryLabel.text = departure ? "출격" : "메인으로";
                 _view.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true).text = "취소";
                 _view.SetSecondaryVisible(true);
                 if (_view.Status != null) _view.Status.gameObject.SetActive(false);
@@ -266,8 +271,9 @@ namespace TeamHJD.Game.Presentation
                 if (_view.Settings != null) _view.Settings.gameObject.SetActive(false);
                 SetNeighbor(_view.Primary, _view.Secondary);
                 SetNeighbor(_view.Secondary, _view.Primary);
-                _view.Primary.onClick.AddListener(AcceptDeparture);
-                _view.Secondary.onClick.AddListener(CancelDeparture);
+                _view.Primary.onClick.AddListener(AcceptConfirmation);
+                _view.Secondary.onClick.AddListener(CancelConfirmation);
+                Refresh();
 
                 static void SetNeighbor(UnityEngine.UI.Button button, UnityEngine.UI.Button neighbor)
                 {
@@ -279,8 +285,19 @@ namespace TeamHJD.Game.Presentation
                     };
                 }
             }
-            private void AcceptDeparture() => _owner._screens.AcceptDeparture(_state.Id);
-            private void CancelDeparture() => _owner._screens.Close(_state.Id);
+            private void AcceptConfirmation()
+            {
+                if (_disposed || _owner._screens.Top?.Id != _state.Id) return;
+                if (_state.Kind == ScreenKind.DepartureConfirmation)
+                {
+                    _owner._screens.AcceptDeparture(_state.Id);
+                    return;
+                }
+                if (!CanTravelToMain()) return;
+                if (_owner._screens.Close(_state.Id)) _owner.Travel(_owner._returnToMainMenu);
+            }
+
+            private void CancelConfirmation() => _owner._screens.Close(_state.Id);
             private void Resume()
             {
                 if (_owner.HasRecoveryFailure) _owner.RetryRecovery(_state.Id);
@@ -293,11 +310,23 @@ namespace TeamHJD.Game.Presentation
                 if (_state.Kind == ScreenKind.Menu && !_owner.CanReturnToHubFromRecovery) return;
                 _owner.Travel(_owner._returnToHub);
             }
-            private void ReturnToMain() => _owner.Travel(_owner._returnToMainMenu);
+            private bool CanTravelToMain() => !_owner._actionPending && string.IsNullOrEmpty(_owner._travelRestriction());
+
+            private void ReturnToMain()
+            {
+                if (_disposed || _owner._screens.Top?.Id != _state.Id || !CanTravelToMain()) return;
+                if (_state.Kind == ScreenKind.Menu) _owner._screens.ShowMainMenuConfirmation();
+                else _owner.Travel(_owner._returnToMainMenu);
+            }
             private void UseSafety() => _owner.RetryRecovery(_state.Id);
             public void Refresh()
             {
-                if (_disposed || _state.Kind == ScreenKind.DepartureConfirmation) return;
+                if (_disposed) return;
+                if (IsConfirmation)
+                {
+                    if (_state.Kind == ScreenKind.MainMenuConfirmation) _view.Primary.interactable = CanTravelToMain();
+                    return;
+                }
                 string restriction = _owner._travelRestriction();
                 if (_view.MainMenu != null) _view.MainMenu.interactable = !_owner._actionPending && string.IsNullOrEmpty(restriction);
                 if (_state.Kind == ScreenKind.Menu)
@@ -374,7 +403,7 @@ namespace TeamHJD.Game.Presentation
                     EnsureEventSystem();
                     var selectable = _lastSelection != null ? _lastSelection.GetComponent<UnityEngine.UI.Selectable>() : null;
                     EventSystem.current.SetSelectedGameObject(selectable != null && selectable.IsActive() && selectable.IsInteractable()
-                        ? _lastSelection : _state.Kind == ScreenKind.DepartureConfirmation ? _view.Secondary.gameObject :
+                        ? _lastSelection : IsConfirmation ? _view.Secondary.gameObject :
                         _view.Primary.interactable ? _view.Primary.gameObject : null);
                 }
                 else ClearSelection(false);
@@ -391,12 +420,12 @@ namespace TeamHJD.Game.Presentation
                 try
                 {
                     _view.Primary.onClick.RemoveListener(Resume); _view.Primary.onClick.RemoveListener(Restart);
-                    _view.Primary.onClick.RemoveListener(UseSafety); _view.Primary.onClick.RemoveListener(AcceptDeparture);
+                    _view.Primary.onClick.RemoveListener(UseSafety); _view.Primary.onClick.RemoveListener(AcceptConfirmation);
                     if (_view.Secondary != null)
                     {
                         _view.Secondary.onClick.RemoveListener(ReturnToHub);
                         _view.Secondary.onClick.RemoveListener(Restart);
-                        _view.Secondary.onClick.RemoveListener(CancelDeparture);
+                        _view.Secondary.onClick.RemoveListener(CancelConfirmation);
                     }
                     if (_view.MainMenu != null) _view.MainMenu.onClick.RemoveListener(ReturnToMain);
                     if (_view.Settings != null) _view.Settings.onClick.RemoveListener(Settings);

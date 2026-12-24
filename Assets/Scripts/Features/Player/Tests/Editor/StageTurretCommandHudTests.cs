@@ -815,6 +815,124 @@ public sealed class StageTurretCommandHudTests
         yield return new ExitPlayMode();
     }
     [UnityTest]
+    public IEnumerator PauseMainMenuConfirmationCancelsWithoutLeavingAndConfirmsOnce()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var match = app.Screens.BoundMatchId;
+        Assert.That(match.IsEmpty, Is.False);
+        app.Screens.ShowMenu();
+        var menu = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None).Single(view => view.name == "Screen:Menu");
+        Click(menu.MainMenu);
+        var dialog = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
+            .Single(view => view.name == "Screen:MainMenuConfirmation");
+        Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.MainMenuConfirmation));
+        Assert.That(stage.MatchTime.Snapshot.IsPaused, Is.True);
+        Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, Is.SameAs(dialog.Secondary.gameObject));
+        Assert.That(dialog.Body.text, Does.Contain("현재 임무에서 나갑니다"));
+
+        Click(dialog.Secondary);
+        Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.Menu));
+        Assert.That(app.Screens.BoundMatchId, Is.EqualTo(match));
+        Assert.That(stage.MatchTime.Snapshot.IsPaused, Is.True);
+        Assert.That(app.LocalInput.IsBlocked, Is.True);
+
+        Click(menu.MainMenu);
+        Assert.That(app.Screens.Back(), Is.True, "Escape와 같은 Back 경로는 확인창만 닫습니다.");
+        Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.Menu));
+        Assert.That(app.Screens.BoundMatchId, Is.EqualTo(match));
+
+        Click(menu.MainMenu);
+        dialog = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
+            .Single(view => view.name == "Screen:MainMenuConfirmation" && view.Group.interactable);
+        Click(dialog.Primary);
+        const string startup = "Assets/Scenes/Bootstrap/Startup.unity";
+        float deadline = Time.realtimeSinceStartup + 10;
+        while (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != startup && Time.realtimeSinceStartup < deadline)
+            yield return null;
+        Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path, Is.EqualTo(startup));
+        Assert.That(app.Screens.BoundMatchId, Is.Not.EqualTo(match));
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator ExperiencePopupMovesClearOfTheVisibleFieldTurretCard()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var hud = Object.FindAnyObjectByType<InitialStagePlayerHUD>();
+        var tactical = hud.Tactical;
+        var player = hud.LocalPlayer;
+        player.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        var turret = FindInactive(Object.FindAnyObjectByType<FieldTurretController>(), default);
+        var indicators = Object.FindAnyObjectByType<CombatPlayerIndicators>();
+        var display = Object.FindAnyObjectByType<AppRoot>().DisplaySettings;
+        display.TurretInfo = FieldTurretInfoMode.Hover;
+        var camera = tactical.OutputCamera;
+        SetPlayerPosition(turret.transform.position + new Vector3(3.5f, -4.3f, 0));
+        yield return Hover(.8f);
+        Assert.That(tactical.View.Tooltip.gameObject.activeInHierarchy, Is.True);
+
+        float scale = indicators.GetComponentInParent<Canvas>().scaleFactor * indicators.SkillHud.DisplayScale;
+        Vector2 popupOffset = new Vector2(-65, 90) * scale;
+        Rect card = ScreenRect(tactical.View.Tooltip, null);
+        Vector2 playerScreen = card.center - popupOffset;
+        float depth = camera.WorldToScreenPoint(player.transform.position).z;
+        Vector3 next = camera.ScreenToWorldPoint(new Vector3(playerScreen.x, playerScreen.y, depth));
+        SetPlayerPosition(next);
+        yield return Hover(.55f);
+        Assert.That(tactical.View.Tooltip.gameObject.activeInHierarchy, Is.True);
+        card = ScreenRect(tactical.View.Tooltip, null);
+        Vector2 preferred = (Vector2)camera.WorldToScreenPoint(player.transform.position) + popupOffset;
+        Vector2 size = indicators.PopupPrefab.Label.rectTransform.rect.size * scale;
+        Assert.That(card.Overlaps(new Rect(preferred - size * .5f, size)), Is.True, "The original XP position must overlap the card.");
+
+        Assert.That(player.GetComponent<PlayerExperience>().AddExperience(10), Is.True);
+        yield return Hover(.18f);
+        var popup = Object.FindObjectsByType<CombatExperiencePopup>(FindObjectsSortMode.None)
+            .Single(view => view.Group.alpha > .01f);
+        Assert.That(popup.Label.text, Is.EqualTo("+10 XP"));
+        Assert.That(tactical.View.Tooltip.gameObject.activeInHierarchy, Is.True);
+        Assert.That(ScreenRect(popup.Label.rectTransform, camera).Overlaps(ScreenRect(tactical.View.Tooltip, null)), Is.False);
+
+        yield return new ExitPlayMode();
+
+        void SetPlayerPosition(Vector3 position)
+        {
+            position.z = player.transform.position.z;
+            player.GetComponent<Rigidbody2D>().position = position;
+            player.transform.position = position;
+            Physics2D.SyncTransforms();
+            camera.GetComponent<TeamHJD.Game.Presentation.Scene.MatchCameraFollow>().SnapToTarget();
+        }
+
+        IEnumerator Hover(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                UnityEngine.InputSystem.InputSystem.QueueDeltaStateEvent(_fixturePointer.position,
+                    (Vector2)camera.WorldToScreenPoint(turret.transform.position));
+                yield return null;
+            }
+        }
+
+        static Rect ScreenRect(RectTransform element, Camera view)
+        {
+            var corners = new Vector3[4];
+            element.GetWorldCorners(corners);
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(view, corners[0]);
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(view, corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator SkillCarouselThroughStartupCommitsAndClearsOnlyTheSelectedSlot()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap/Startup.unity");
