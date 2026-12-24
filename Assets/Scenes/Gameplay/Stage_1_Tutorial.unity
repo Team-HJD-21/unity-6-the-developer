@@ -7180,10 +7180,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 1549232819928629638, guid: 3fa690f85741a6b4dbd0262c93b7dc81, type: 3}
-      propertyPath: maxHealth
-      value: 26
-      objectReference: {fileID: 0}
     - target: {fileID: 4752013470548416468, guid: 3fa690f85741a6b4dbd0262c93b7dc81, type: 3}
       propertyPath: m_Name
       value: Target Slime

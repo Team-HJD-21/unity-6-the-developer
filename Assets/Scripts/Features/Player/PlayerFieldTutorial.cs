@@ -1,10 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Infrastructure;
 using TeamHJD.Game.Presentation.Scene;
@@ -180,9 +182,8 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             case Step.Bomb:
                 UpdateBombPractice();
                 break;
-            case Step.Shoot when _target.IsDead:
+            case Step.Shoot when _target.IsDead && !_target.gameObject.activeSelf:
                 if (IsPanelOpen) break;
-                _target.gameObject.SetActive(false);
                 Enter(Step.Activate, "실습 5 / 7   포탑 가동", "포탑 가까이에서 F를 눌러 전력을 공급하세요.", _turret.transform);
                 _cinematic.PlayTurret(_turret.transform);
                 break;
@@ -200,10 +201,12 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void UpdateBombPractice()
     {
+        // 사망 연출이 끝나기 전에 같은 자리에 새 표적을 겹쳐 놓지 않습니다.
+        if (Array.Exists(_bombTargets, slime => slime != null && slime.IsDead && slime.gameObject.activeSelf)) return;
         if (_bombPracticeComplete)
         {
             EndBombPractice();
-            _target.gameObject.SetActive(true);
+            ActivateSlime(_target, stationary: true);
             Enter(Step.Shoot, "실습 4 / 7   사격", "무기를 사용하여 슬라임을 처치하세요.", _target.transform);
             return;
         }
@@ -245,11 +248,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             Vector3 position = _target.transform.position + (Vector3)BombTargetOffsets[i];
             var slime = Instantiate(_target, position, _target.transform.rotation, transform);
             slime.gameObject.name = $"Bomb Practice Slime {i + 1}";
-            // 배치와 체력은 연습 전용으로 설정하고 기존 피격 콜라이더를 사용합니다.
-            if (slime.TryGetComponent(out EnemyNetworkController controller)) controller.enabled = false;
-            foreach (var body in slime.GetComponentsInChildren<Rigidbody2D>(true)) body.constraints = RigidbodyConstraints2D.FreezeAll;
-            slime.gameObject.SetActive(true);
-            slime.Initialize();
+            ActivateSlime(slime, stationary: true);
             _bombTargets[i] = slime;
         }
         _goal = _target.transform;
@@ -317,7 +316,49 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
         _remainingAttackers = _defenseWave.Length;
         Enter(Step.Defend, "실습 7 / 7   방어", DefenseInstruction(), _attacker.transform);
-        foreach (var enemy in _defenseWave) enemy.gameObject.SetActive(true);
+        foreach (var enemy in _defenseWave) ActivateSlime(enemy, stationary: false);
+    }
+
+    // 훈련장은 서버에 스폰하지 않으므로 같은 슬라임 프리팹의 로컬 피격·사망 연출을 연결합니다.
+    private void ActivateSlime(EnemyHealth slime, bool stationary)
+    {
+        if (stationary)
+        {
+            slime.GetComponent<EnemyNetworkController>().enabled = false;
+            slime.GetComponent<Rigidbody2D>().constraints = RigidbodyConstraints2D.FreezeAll;
+        }
+        slime.gameObject.SetActive(true);
+        if (stationary) slime.Initialize();
+        slime.DamageApplied += ShowSlimeHit;
+        slime.Died += OnSlimeDied;
+    }
+
+    private static void ShowSlimeHit(EnemyHealth slime, int damage, AttackSourceType source)
+    {
+        var visual = slime.GetComponent<EnemyHitDeathVisual>();
+        if (!slime.IsDead) visual.PlayHitFlash();
+        visual.PlayHitParticles();
+        EnemyDamageNumbers.Show(slime, unchecked((uint)slime.GetInstanceID()), damage);
+    }
+
+    private void OnSlimeDied(EnemyHealth slime)
+    {
+        slime.DamageApplied -= ShowSlimeHit;
+        slime.Died -= OnSlimeDied;
+        slime.Deactivate();
+        slime.GetComponent<EnemyMovement>().DisableAgentMovement();
+        slime.GetComponent<EnemyAnimation>().StopMovementAnimation();
+        foreach (var ability in slime.GetComponents<EnemyAbility>()) ability.enabled = false;
+        var visual = slime.GetComponent<EnemyHitDeathVisual>();
+        visual.BeginDeathFade(Time.timeAsDouble, Time.timeAsDouble);
+        if (_goal == slime.transform) _marker.gameObject.SetActive(false);
+        StartCoroutine(HideSlimeAfterFade(slime, visual.DeathFadeDuration));
+    }
+
+    private static IEnumerator HideSlimeAfterFade(EnemyHealth slime, float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        if (slime != null) slime.gameObject.SetActive(false);
     }
 
     private void UpdateDefense()

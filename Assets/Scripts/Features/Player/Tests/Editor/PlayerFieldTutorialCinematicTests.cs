@@ -7,6 +7,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
@@ -169,12 +170,38 @@ public sealed class PlayerFieldTutorialCinematicTests
         CheckLine("시한폭탄");
         yield return Press(Key.Escape);
         yield return CheckReturn("폭탄");
-        typeof(PlayerFieldTutorial).GetField("_bombPracticeComplete", Private).SetValue(_tutorial, true);
-        yield return null;
         var target = Field<EnemyHealth>("_target");
+        // 장착과 위치 입력만 건너뛰고, 실습용 표적 세 마리와 실제 폭탄의 처치·퇴장 경로를 거칩니다.
+        Call("SpawnBombTargets");
+        var practice = (EnemyHealth[])Field<EnemyHealth[]>("_bombTargets").Clone();
+        var bomb = Field<PlayerBomb>("_bomb");
+        var place = typeof(PlayerBomb).GetMethod("TryPlace", Private);
+        Assert.That(place.Invoke(bomb, new object[] { target.transform.position, false }), Is.True);
+        foreach (var slime in practice)
+        {
+            Assert.That(slime.GetComponent<NavMeshAgent>().enabled, Is.False);
+            Assert.That(slime.GetComponent<Rigidbody2D>().constraints, Is.EqualTo(RigidbodyConstraints2D.FreezeAll));
+        }
+        float bombDeadline = Time.realtimeSinceStartup + 9f;
+        while (!target.gameObject.activeSelf && Time.realtimeSinceStartup < bombDeadline) yield return null;
+        Assert.That(Field<bool>("_bombPracticeComplete"), Is.True);
+        Assert.That(target.gameObject.activeSelf, Is.True);
+        Assert.That(System.Array.TrueForAll(practice, slime => slime == null || !slime.gameObject.activeSelf), Is.True);
         yield return null;
-        target.TakeDamage(100000);
+        var template = AssetDatabase.LoadAssetAtPath<EnemyDefinition>("Assets/Data/Enemies/Spawning/Definitions/Slime.asset");
+        Assert.That(target.MaxHealth, Is.EqualTo(template.Prefab.GetComponent<EnemyHealth>().MaxHealth));
+        var startPosition = target.transform.position;
+        yield return Shoot(target, 10);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth - 10));
+        Assert.That(target.GetComponent<NavMeshAgent>().enabled, Is.False);
+        Assert.That(target.transform.position, Is.EqualTo(startPosition));
+        yield return Shoot(target, target.MaxHealth);
         Assert.That(target.IsDead, Is.True);
+        foreach (var hitbox in target.GetComponentsInChildren<Collider2D>())
+            Assert.That(hitbox.enabled, Is.False);
+        float fadeDeadline = Time.realtimeSinceStartup + 3;
+        while (target.gameObject.activeSelf && Time.realtimeSinceStartup < fadeDeadline) yield return null;
+        Assert.That(target.gameObject.activeSelf, Is.False);
         yield return null;
         CheckLine("선발대");
         yield return Press(Key.Enter);
@@ -200,6 +227,19 @@ public sealed class PlayerFieldTutorialCinematicTests
         CheckLine("여섯 번째");
         yield return Press(Key.Enter);
         yield return CheckReturn("실습 완료");
+    }
+
+    private static IEnumerator Shoot(EnemyHealth target, int damage)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerBullet.prefab");
+        var hitbox = System.Array.Find(target.GetComponentsInChildren<Collider2D>(),
+            hit => hit.gameObject.layer == LayerMask.NameToLayer("EnemyHurtbox"));
+        var start = hitbox.bounds.center - Vector3.right * (hitbox.bounds.extents.x + 1);
+        var bullet = Object.Instantiate(prefab, start, Quaternion.identity).GetComponent<PlayerBullet>();
+        Assert.That(bullet.Initialize(Color.white, damage, Vector2.right), Is.True);
+        int initial = target.CurrentHealth;
+        float deadline = Time.realtimeSinceStartup + 2f;
+        while (target.CurrentHealth == initial && Time.realtimeSinceStartup < deadline) yield return null;
     }
 
     [UnityTest]
