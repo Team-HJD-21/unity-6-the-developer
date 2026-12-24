@@ -176,26 +176,26 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         var surface = Owner.TerritorySurface;
         if (surface != null)
         {
-            foreach (var facility in surface.Facilities)
+            if (surface.ShowFacilities) foreach (var facility in surface.Facilities)
             {
                 if (Overview || facility.State == TacticalPresentationRules.CellState.Unoccupied ||
                     !Owner.CanPresentFieldPoint(facility.Center)) continue;
-                foreach (var edge in facility.Edges) DrawOutline(edge, facility.State);
+                foreach (var edge in facility.Edges) DrawOutline(edge, facility.State, false);
             }
-            foreach (var (edge, state) in surface.ShoreLines) DrawOutline(edge, state);
+            if (surface.ShowShoreline) foreach (var (edge, state) in surface.ShoreLines) DrawOutline(edge, state, true);
 
-            void DrawOutline(RegionBoundarySegment edge, TacticalPresentationRules.CellState state)
+            void DrawOutline(RegionBoundarySegment edge, TacticalPresentationRules.CellState state, bool shoreline)
             {
-                Color tint = state == TacticalPresentationRules.CellState.Captured ? capture :
-                    state == TacticalPresentationRules.CellState.Available ? available : locked;
-                Draw(edge, tint, true, true);
+                Vector2 offset = surface.OutlinePositionOffset(shoreline);
+                Draw(new RegionBoundarySegment(edge.Start + offset, edge.End + offset),
+                    surface.OutlineColor(state), true, true, shoreline);
             }
         }
         foreach (var edge in _availableBoundary) Draw(edge, available, false, false);
         foreach (var edge in _lockedBoundary) Draw(edge, locked, false, false);
         foreach (var edge in _boundary) Draw(edge, capture, true, false);
 
-        void Draw(RegionBoundarySegment edge, Color tint, bool centered, bool shore)
+        void Draw(RegionBoundarySegment edge, Color tint, bool centered, bool outline, bool shoreline = true)
         {
             Vector2 a = Project(edge.Start);
             Vector2 b = Project(edge.End);
@@ -211,15 +211,11 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                 a += inward + along * (offset * 1.24f);
                 b += inward - along * (offset * 1.24f);
             }
-            if (shore)
-            {
-                a -= along * (.48f * scale);
-                b += along * (.48f * scale);
-            }
-            float width = (shore ? 1.6f : centered ? 2f : 1.35f) * scale;
+            float width = (outline ? 1.6f * (surface.OutlineWidth(shoreline) / .36f) * surface.OutlineMapWidthMultiplier : centered ? 2f : 1.35f) * scale;
             var glow = tint;
-            glow.a = .19f;
-            Line(a, b, width + 2.5f * scale, glow);
+            glow.a = outline ? surface.OutlineMapGlowOpacity * tint.a : .19f;
+            if (width <= 0f) return;
+            Line(a, b, width + (outline ? surface.OutlineMapGlowWidth : 2.5f) * scale, glow);
             Line(a, b, width, tint);
         }
     }

@@ -18,6 +18,20 @@ Shader "The Developer/World/FieldTerritory"
         _BoundaryFar("Boundary fade-out distance", Float) = 17
         _LockWidth("Locked-side markings width (world)", Float) = 1.02
         _LockTint("Locked boundary", Color) = (.84,.71,.39,1)
+        _OutlineCapturedColor("Captured outline", Color) = (.32,.94,.69,1)
+        _OutlineAvailableColor("Available outline", Color) = (.35,.78,1,1)
+        _OutlineLockedColor("Locked outline", Color) = (1,.68,.28,1)
+        _OutlineStroke("Outline stroke", Vector) = (.34,.78,.23,2)
+        _OutlineSweep("Outline sweep", Vector) = (.39,.31,1.6,.44)
+        [HideInInspector] _GroundOverride("Ground profile enabled", Float) = 0
+        [HideInInspector] _GroundCapturedColor("Ground captured", Color) = (.32,.94,.69,1)
+        [HideInInspector] _GroundAvailableColor("Ground available", Color) = (.35,.78,1,1)
+        [HideInInspector] _GroundLockedColor("Ground locked", Color) = (1,.68,.28,1)
+        [HideInInspector] _GroundStroke("Ground stroke settings", Vector) = (.039,.065,.48,.83)
+        [HideInInspector] _GroundSweep("Ground sweep speed and strength", Vector) = (1.6,.44,0,0)
+        [HideInInspector] _GroundCapturedSweep("Ground captured sweep direction and mode", Vector) = (.39,.31,0,0)
+        [HideInInspector] _GroundAccessSweepDirections("Ground available and locked sweep directions", Vector) = (.39,.31,.39,.31)
+        [HideInInspector] _GroundVisibility("Ground visibility", Vector) = (1,1,1,0)
         _AvailableWidth("Available-side markings width (world)", Float) = 1.23
         _AvailableTint("Available boundary", Color) = (.64,.79,.77,1)
         _SignalColor("Capture scan light", Color) = (.96,.88,.61,1)
@@ -58,6 +72,10 @@ Shader "The Developer/World/FieldTerritory"
             TEXTURE2D(_ExpansionField); SAMPLER(sampler_ExpansionField);
             CBUFFER_START(UnityPerMaterial)
                 float4 _InsideColor, _OutsideColor, _ExpansionColor, _ExpansionPixelSize, _ExpansionField_TexelSize;
+                float4 _OutlineCapturedColor, _OutlineAvailableColor, _OutlineLockedColor, _OutlineStroke, _OutlineSweep;
+                float4 _GroundCapturedColor, _GroundAvailableColor, _GroundLockedColor, _GroundStroke, _GroundVisibility;
+                float4 _GroundSweep, _GroundCapturedSweep, _GroundAccessSweepDirections;
+                float _GroundOverride;
                 float4 _BoundaryViewer, _BattlefieldCells, _LockTint, _AvailableTint, _SignalColor;
                 float _InnerWidth, _OuterWidth, _Falloff, _LineOpacity, _FlowIntensity, _FlowSpeed;
                 float _BoundaryNear, _BoundaryFar, _LockWidth, _AvailableWidth, _ShowAccess, _Motion;
@@ -95,31 +113,54 @@ Shader "The Developer/World/FieldTerritory"
                 return step(abs(p.x), halfExtent.x) * step(abs(p.y), halfExtent.y);
             }
 
+            float WorldSweep(float2 world, float2 direction, float speed)
+            {
+                float phase = dot(world, direction) - _Time.y * speed;
+                return pow(saturate(.5 + .5 * cos(phase)), 9) * _Motion;
+            }
+
             half4 AccessLine(float4 uv, float2 world, float proximity)
             {
                 bool coast = uv.z > 3.5;
                 bool capture = coast && uv.z < 4.5;
                 bool available = coast ? uv.z < 5.5 : uv.z > 2.5;
-                float3 tint = capture ? float3(.32,.94,.69) :
+                float4 outline = capture ? _OutlineCapturedColor :
+                    available ? _OutlineAvailableColor : _OutlineLockedColor;
+                float3 tint = coast ? outline.rgb :
                     available ? float3(.35,.78,1) : lerp(_LockTint.rgb,float3(1,.68,.28),.72);
-                float sweep = pow(saturate(.5 + .5*cos(dot(world,float2(.39,.31)) - _Time.y*1.6)),9) * _Motion;
-                float x = coast ? abs(uv.x) : abs(uv.x - .48);
-                float coreStroke = Stroke(x, 0, coast ? .34 : .065);
+                bool customGround = !coast && _GroundOverride > .5;
+                half4 groundColor = available ? _GroundAvailableColor : _GroundLockedColor;
+                if (customGround) tint = groundColor.rgb;
+                float2 accessDirection = available ? _GroundAccessSweepDirections.xy : _GroundAccessSweepDirections.zw;
+                float2 sweepDirection = coast ? _OutlineSweep.xy : (customGround ? accessDirection : float2(.39,.31));
+                float sweepSpeed = coast ? _OutlineSweep.z : (customGround ? _GroundSweep.x : 1.6);
+                float sweep = WorldSweep(world, sweepDirection, sweepSpeed);
+                float x = coast ? abs(uv.x) : abs(uv.x - (customGround ? _GroundStroke.z : .48));
+                float coreStroke = Stroke(x, 0, coast ? _OutlineStroke.x : (customGround ? _GroundStroke.y : .065));
                 float glow = saturate(1 - x * (coast ? 1 : 2.6));
-                float ends = coast ? 1 : 1 - smoothstep(.83,1,abs(uv.y));
-                float opacity = coreStroke * (.78 + .18*sweep) + glow*glow*.23;
-                return half4(lerp(tint, float3(.9,1,1), sweep*.44), saturate(opacity) * ends * proximity * (capture ? _BoundaryBlend : _ShowAccess));
+                float ends = coast ? 1 : 1 - smoothstep(customGround ? _GroundStroke.w : .83, 1, abs(uv.y));
+                float coreOpacity = coast ? _OutlineStroke.y : .78;
+                float glowStrength = coast ? _OutlineStroke.z : .23;
+                float glowFalloff = coast ? _OutlineStroke.w : 2;
+                float sweepStrength = coast ? _OutlineSweep.w : (customGround ? _GroundSweep.y : .44);
+                float opacity = coreStroke * (coreOpacity + .18 * sweep * sweepStrength / .44)
+                                + pow(glow, glowFalloff) * glowStrength;
+                float alpha = coast ? outline.a : customGround
+                    ? groundColor.a * (available ? _GroundVisibility.y : _GroundVisibility.z) : 1;
+                return half4(lerp(tint, float3(.9,1,1), sweep*sweepStrength),
+                    saturate(opacity) * alpha * ends * proximity * (capture ? _BoundaryBlend : _ShowAccess));
             }
 
             half4 CapturedRail(float signedWidth, float flow)
             {
                 half4 tone = lerp(_OutsideColor, _InsideColor, step(0, signedWidth));
-                float rail = Stroke(signedWidth, 0, .039);
+                bool customGround = _GroundOverride > .5;
+                float rail = Stroke(signedWidth, 0, customGround ? _GroundStroke.x : .039);
                 float halo = pow(saturate(1 - abs(signedWidth)*2.4), 3);
-                float3 mint = lerp(float3(.32,.94,.69), float3(.87,1,.93), flow*.72);
+                float3 mint = lerp(customGround ? _GroundCapturedColor.rgb : float3(.32,.94,.69), float3(.87,1,.93), flow*.72);
                 float alpha = tone.a * pow(saturate(1 - abs(signedWidth)), _Falloff);
                 return half4(lerp(tone.rgb, mint, saturate(rail+halo)),
-                    saturate(alpha + halo*.21 + rail*(_LineOpacity + flow*_FlowIntensity)));
+                    saturate(alpha + halo*.21 + rail*(_LineOpacity + flow*_FlowIntensity)) * (customGround ? _GroundCapturedColor.a : 1));
             }
 
             void Layer(inout float4 result, float3 color, float alpha)
@@ -212,8 +253,18 @@ Shader "The Developer/World/FieldTerritory"
                 }
                 float proximity = Proximity(input.world);
                 if (input.uv.z > 1.5) return AccessLine(input.uv, input.world, proximity);
+                if (_GroundOverride > .5 && _GroundVisibility.x < .5) return 0;
                 if (input.uv.z > .5) return Expansion(input.uv.xy, input.world, proximity);
-                float flow = pow(saturate(.5+.5*cos(6.2831853*(input.uv.y-_Time.y*_FlowSpeed))),10) * _Motion;
+                // Keep the captured rail's existing cycle and intensity at the default profile values.
+                bool customGround = _GroundOverride > .5;
+                float capturedMode = customGround ? _GroundCapturedSweep.z : 0;
+                float2 flowScale = customGround ? _GroundSweep.xy / float2(1.6,.44) : float2(1,1);
+                float travelSign = capturedMode == 1 ? -1 : 1;
+                float phase = input.uv.y - _Time.y * _FlowSpeed * flowScale.x * travelSign;
+                float flow = capturedMode == 2
+                    ? WorldSweep(input.world, _GroundCapturedSweep.xy, _GroundSweep.x)
+                    : pow(saturate(.5+.5*cos(6.2831853*phase)),10) * _Motion;
+                flow *= flowScale.y;
                 half4 color = CapturedRail(input.uv.x, flow);
                 return half4(color.rgb, color.a * _BoundaryBlend * proximity);
             }
