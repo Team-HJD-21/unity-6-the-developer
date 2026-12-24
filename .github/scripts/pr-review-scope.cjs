@@ -48,4 +48,40 @@ function findingAnchor(files, scoped) {
   };
 }
 
-module.exports = { reviewFrom, reviewFiles, findingAnchor };
+
+function gitReviewScope(base, head, from) {
+  const { execFileSync } = require('node:child_process');
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  for (const sha of [base, head, ...(from ? [from] : [])]) {
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Invalid review commit SHA.');
+  }
+  const auth = Buffer.from('x-access-token:' + process.env.REVIEW_GIT_TOKEN).toString('base64');
+  execFileSync('git', ['--config-env=http.extraheader=REVIEW_GIT_AUTH', 'fetch', '--no-tags',
+    '--no-recurse-submodules', 'origin', head, ...(from ? [from] : [])], {
+    env: { ...process.env, REVIEW_GIT_AUTH: 'AUTHORIZATION: basic ' + auth }, stdio: 'ignore'
+  });
+  const start = git('merge-base', base, head).trim();
+  if (from && git('merge-base', from, head).trim() !== from) {
+    throw new Error('Divergent review comparison. Request a full review with the full-review label.');
+  }
+  const list = source => {
+    const paths = git('diff', '--name-status', '-z', '--no-renames', source, head, '--',
+      ':(exclude,glob,icase)**/*.unity', ':(exclude)Docs/archive', ':(exclude)Docs/99_archive').split('\0');
+    const files = [];
+    for (let i = 0; i + 1 < paths.length; i += 2) {
+      const [status, filename] = paths.slice(i, i + 2);
+      let patch = '';
+      if (status !== 'D' && !filename.endsWith('.meta')) {
+        patch = git('--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv', '--no-renames',
+          '--unified=3', source, head, '--', filename);
+      }
+      files.push({ status, filename, patch });
+    }
+    return files;
+  };
+  const full = list(start);
+  const paths = new Set(full.map(file => file.filename));
+  return { full, scoped: from ? list(from).filter(file => paths.has(file.filename)) : full };
+}
+
+module.exports = { reviewFrom, reviewFiles, findingAnchor, gitReviewScope };
