@@ -14,12 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TacticalHudStyle
   Common: {fileID: 11400000, guid: 6fb698c845a419e408c3046d432e76ae, type: 2}
   ViewPrefab: {fileID: 3530878250725260126, guid: ada8f58d9fd825c4aac92e4a6a475ca7, type: 3}
-  LowPower:
-  - {fileID: 11400000, guid: c06e3f4b14b64fc59f64b72cb642cd93, type: 2}
-  - {fileID: 11400000, guid: b28a795f5a364f249b632692a760317c, type: 2}
-  Firepower:
-  - {fileID: 11400000, guid: ed4eb21118c1461caba77c381399f6d1, type: 2}
-  - {fileID: 11400000, guid: a710a35a5d3c49b794d2f387d53dce10, type: 2}
   CannonGlyph: {fileID: 21300000, guid: 2605cafdc85e81046a026082b4e5b183, type: 2}
   MissileGlyph: {fileID: 21300000, guid: af9eddbcef7f34e4e891d496801a0b50, type: 2}
   EnemyGlyph: {fileID: 21300000, guid: 7abfc11f888029b419d78ed7d500782b, type: 2}

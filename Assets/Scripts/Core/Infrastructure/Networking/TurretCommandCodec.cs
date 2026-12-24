@@ -18,7 +18,7 @@ namespace TeamHJD.Game.Infrastructure
             using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, Utf8, true);
             WriteHeader(writer, descriptorId, 0, request.Context.MatchId, request.Context.RequestId, request.Kind, request.TargetId);
             WriteText(writer, request.Context.IssuerId.Value);
-            writer.Write(request.ShouldActivate); WriteText(writer, request.UpgradeId.Value, 512);
+            writer.Write(request.ShouldActivate); WriteText(writer, string.Empty, 512);
             return Finish(stream);
         }
         public static byte[] Encode(Guid descriptorId, TurretCommandResult result)
@@ -53,8 +53,9 @@ namespace TeamHJD.Game.Infrastructure
                 if (tag == 0)
                 {
                     var context = new MatchRequestContext(match, id, new PlayerId(ReadText(reader)));
-                    bool on = ReadBoolean(reader); var upgrade = new DefinitionId(ReadText(reader, 512));
-                    request = new TurretCommandRequest(context, command, target, on, upgrade);
+                    bool on = ReadBoolean(reader);
+                    if (!string.IsNullOrEmpty(ReadText(reader, 512))) throw new FormatException("Unexpected turret command payload.");
+                    request = new TurretCommandRequest(context, command, target, on);
                 }
                 else if (tag == 1)
                 {

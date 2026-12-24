@@ -19,7 +19,6 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     private IReadOnlyList<RegionBoundarySegment> _boundary = Array.Empty<RegionBoundarySegment>();
     private IReadOnlyList<RegionBoundarySegment> _availableBoundary = Array.Empty<RegionBoundarySegment>();
     private IReadOnlyList<RegionBoundarySegment> _lockedBoundary = Array.Empty<RegionBoundarySegment>();
-    private readonly List<Vector2> _lockSymbols = new();
     private void LateUpdate()
     {
         if (!Overview && !Field && Owner != null) Owner.RenderVisuals();
@@ -56,6 +55,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
 
             DrawTerritoryEdges();
             DrawTerritoryLoss(regions);
+            MapTerritoryVertices(mesh, owner.TerritorySurface);
         }
 
         if (!Overview) DrawRanges();
@@ -149,87 +149,79 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         }
     }
 
-    private void DrawTerritoryEdges()
+    // 경계와 상실 연출까지만 마스크 좌표를 넣고 이후 아이콘은 UV 0으로 유지한다.
+    private void MapTerritoryVertices(VertexHelper mesh, FieldTerritoryRenderer surface)
     {
-        var capture = new Color(.48f, .83f, .63f, .96f);
-        var available = new Color(.64f, .79f, .77f, .87f);
-        Color locked = Owner.Style.Common.Power;
-        locked.a = .84f;
-        float scale = Overview ? .7f : PixelScale;
-
-        // 월드 변의 두 상태를 구별할 수 있도록 유도선과 잠금 표시는 각자의 셀 쪽으로 치웁니다.
-        foreach (var edge in _availableBoundary)
+        if (surface == null || surface.LandMask == null) return;
+        var bounds = surface.LandBounds;
+        Vector2 min = Project(new Vector2(bounds.x, bounds.y));
+        Vector2 size = Project(new Vector2(bounds.x + bounds.z, bounds.y + bounds.w)) - min;
+        if (Mathf.Abs(size.x) < .001f || Mathf.Abs(size.y) < .001f) return;
+        var v = default(UIVertex);
+        for (int i = 0; i < mesh.currentVertCount; i++)
         {
-            Vector2 start = Project(edge.Start);
-            Vector2 end = Project(edge.End);
-            if (!IntersectsView(start, end, 7 * scale)) continue;
-            Vector2 along = end - start;
-            float length = along.magnitude;
-            if (length < .01f) continue;
-            Vector2 inward = new Vector2(-along.y, along.x) / length;
-            Vector2 offset = inward * (2.75f * scale);
-            int groups = Mathf.Clamp(Mathf.RoundToInt(length / (25 * scale)), 1, 32);
-            for (int i = 0; i < groups; i++)
-            {
-                Vector2 a = start + along * ((i + .16f) / groups) + offset;
-                Vector2 b = start + along * ((i + .84f) / groups) + offset;
-                Vector2 tips = inward * (2.5f * scale);
-                Line(a, b, 3 * scale, MarkerShadow);
-                Line(a, b, 1.15f * scale, available);
-                Line(a, a + tips, 1.35f * scale, available);
-                Line(b, b + tips, 1.35f * scale, available);
-            }
-        }
-
-        _lockSymbols.Clear();
-        foreach (var edge in _lockedBoundary)
-        {
-            Vector2 start = Project(edge.Start);
-            Vector2 end = Project(edge.End);
-            if (!IntersectsView(start, end, 9 * scale)) continue;
-            Vector2 along = end - start;
-            float length = along.magnitude;
-            if (length < .01f) continue;
-            Vector2 inward = new Vector2(-along.y, along.x) / length;
-            Vector2 offset = inward * (2.25f * scale);
-
-            int dashCount = Mathf.Clamp(Mathf.RoundToInt(length / (13 * scale)), 1, 48);
-            for (int i = 0; i < dashCount; i++)
-            {
-                Vector2 a = start + along * ((i + .19f) / dashCount) + offset;
-                Vector2 b = start + along * ((i + .76f) / dashCount) + offset;
-                Line(a, b, 3.8f * scale, MarkerShadow);
-                Line(a, b, 1.65f * scale, locked);
-            }
-            if (!Overview) DrawBoundaryLock((start + end) * .5f + inward * (8 * scale), scale, locked);
-        }
-
-        // 실선의 중심은 Field와 같은 확정 외곽선 위에 놓습니다.
-        foreach (var edge in _boundary)
-        {
-            Vector2 start = Project(edge.Start);
-            Vector2 end = Project(edge.End);
-            if (!IntersectsView(start, end, 4 * scale)) continue;
-            Line(start, end, 4.4f * scale, MarkerShadow);
-            Line(start, end, 2 * scale, capture);
+            mesh.PopulateUIVertex(ref v, i);
+            Vector2 uv = ((Vector2)v.position - min) / size;
+            v.uv0 = new Vector4(2 + Mathf.Clamp(uv.x, -1, 2), uv.y, 0, 0);
+            mesh.SetUIVertex(v, i);
         }
     }
 
-    private void DrawBoundaryLock(Vector2 center, float scale, Color color)
+    private void DrawTerritoryEdges()
     {
-        if (!rectTransform.rect.Contains(center)) return;
-        float spacing = 69 * scale;
-        foreach (Vector2 placed in _lockSymbols)
-            if ((placed - center).sqrMagnitude < spacing * spacing) return;
-        _lockSymbols.Add(center);
+        var capture = new Color(.32f, .94f, .69f, .98f);
+        var available = new Color(.35f, .78f, 1f, .95f);
+        var locked = new Color(1f, .68f, .28f, .89f);
+        float scale = Overview ? .7f : PixelScale;
+        var surface = Owner.TerritorySurface;
+        if (surface != null)
+        {
+            foreach (var facility in surface.Facilities)
+            {
+                if (Overview || facility.State == TacticalPresentationRules.CellState.Unoccupied ||
+                    !Owner.CanPresentFieldPoint(facility.Center)) continue;
+                foreach (var edge in facility.Edges) DrawOutline(edge, facility.State);
+            }
+            foreach (var (edge, state) in surface.ShoreLines) DrawOutline(edge, state);
 
-        Disc(center, 10 * scale, MarkerShadow);
-        Vector2 At(float x, float y) => center + new Vector2(x, y) * scale;
-        Frame(At(-4.5f, -5), At(4.5f, 1), 1.3f * scale, color);
-        Line(At(-2.7f, 1), At(-2.7f, 5), 1.3f * scale, color);
-        Line(At(-2.7f, 5), At(2.7f, 5), 1.3f * scale, color);
-        Line(At(2.7f, 5), At(2.7f, 1), 1.3f * scale, color);
-        Line(At(0, -1), At(0, -3), 1.3f * scale, color);
+            void DrawOutline(RegionBoundarySegment edge, TacticalPresentationRules.CellState state)
+            {
+                Color tint = state == TacticalPresentationRules.CellState.Captured ? capture :
+                    state == TacticalPresentationRules.CellState.Available ? available : locked;
+                Draw(edge, tint, true, true);
+            }
+        }
+        foreach (var edge in _availableBoundary) Draw(edge, available, false, false);
+        foreach (var edge in _lockedBoundary) Draw(edge, locked, false, false);
+        foreach (var edge in _boundary) Draw(edge, capture, true, false);
+
+        void Draw(RegionBoundarySegment edge, Color tint, bool centered, bool shore)
+        {
+            Vector2 a = Project(edge.Start);
+            Vector2 b = Project(edge.End);
+            if (!IntersectsView(a, b, 8 * scale)) return;
+            Vector2 delta = b - a;
+            float length = delta.magnitude;
+            if (length < .01f) return;
+            Vector2 along = delta / length;
+            if (!centered)
+            {
+                float offset = Mathf.Min(3.7f * scale, length * .18f);
+                Vector2 inward = new Vector2(-along.y, along.x) * offset;
+                a += inward + along * (offset * 1.24f);
+                b += inward - along * (offset * 1.24f);
+            }
+            if (shore)
+            {
+                a -= along * (.48f * scale);
+                b += along * (.48f * scale);
+            }
+            float width = (shore ? 1.6f : centered ? 2f : 1.35f) * scale;
+            var glow = tint;
+            glow.a = .19f;
+            Line(a, b, width + 2.5f * scale, glow);
+            Line(a, b, width, tint);
+        }
     }
 
     private bool IntersectsView(Vector2 a, Vector2 b, float margin)

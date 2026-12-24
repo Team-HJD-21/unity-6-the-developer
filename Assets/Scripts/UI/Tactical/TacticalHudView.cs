@@ -14,7 +14,7 @@ public sealed class TacticalHudView : MonoBehaviour
     public RectTransform CommandRoot, Dock, UpgradeDrawer, Overview, Tooltip, Prompt, Goal;
     public RectTransform WorldClip;
     public RectTransform[] ViewportMatte;
-    public Button ToggleMap, Close, ToggleTurret, Upgrade, LevelUp, LevelDown, LowPlus, LowMinus, FirePlus, FireMinus;
+    public Button ToggleMap, Close, ToggleTurret, Upgrade, LevelUp, LevelDown;
     public Button AutoActivate, BatchActivate, BatchDeactivate, SelectMultiple, FocusPlayer, FocusCU;
     [HideInInspector] public Button Back;
     public Button MapSettings, Ranges, Scenery, ClearGoal;
@@ -30,7 +30,7 @@ public sealed class TacticalHudView : MonoBehaviour
     public TMP_Text RangeLabel, SceneryLabel;
     public Button[] Incidents;
     public TMP_Text[] IncidentLabels, EnemyLabels;
-    public TMP_Text Title, Stats, Restriction, ToggleLabel, SelectionLabel, LowLabel, FireLabel, TooltipLabel, PromptLabel, GoalLabel;
+    public TMP_Text Title, Stats, Restriction, ToggleLabel, SelectionLabel, TooltipLabel, PromptLabel, GoalLabel;
     public Image TurretIcon, TooltipIcon, PlayerMarker;
     public Image ControlMarker, GoalPin, PromptAction;
     public Image[] TurretGlyphs, EnemyIcons;
@@ -84,8 +84,7 @@ public sealed class TacticalHudView : MonoBehaviour
         if (ThreatIcon != null) ThreatIcon.rectTransform.anchoredPosition = new Vector2(302, -76);
         if (ThreatValue != null) ThreatValue.rectTransform.anchoredPosition = new Vector2(331, -74);
         if (DockHealth != null) DockHealth.rectTransform.sizeDelta = new Vector2(272, 11);
-        foreach (var button in new[] { ToggleMap, Close, Upgrade, LevelUp, LevelDown, LowPlus,
-            LowMinus, FirePlus, FireMinus, AutoActivate, BatchActivate, BatchDeactivate, SelectMultiple,
+        foreach (var button in new[] { ToggleMap, Close, Upgrade, LevelUp, LevelDown, AutoActivate, BatchActivate, BatchDeactivate, SelectMultiple,
             FocusPlayer, FocusCU, MapSettings, Ranges, Scenery, ClearGoal })
             MissionUiArt.SkinButton(button);
         MissionUiArt.SkinButton(ToggleTurret, MissionUiArt.KeyFace.Brass);

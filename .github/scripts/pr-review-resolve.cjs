@@ -29,7 +29,7 @@ async function openThreads(github, context) {
 async function readSource(github, repo, ref, path) {
   const { data } = await github.rest.repos.getContent({ ...repo, ref, path });
   if (data.type !== 'file' || data.path !== path || data.encoding !== 'base64'
-      || !Number.isSafeInteger(data.size) || data.size > 24_000) return;
+      || !Number.isSafeInteger(data.size) || data.size > 64_000) return;
   const bytes = Buffer.from(data.content, 'base64');
   if (bytes.length !== data.size || bytes.includes(0)) return;
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -48,18 +48,22 @@ async function optionalEvidence(request) {
   }
 }
 
-function addedLines(patch, expectedAdditions, expectedDeletions) {
+function changedLines(patch, expectedAdditions, expectedDeletions) {
   const added = new Map();
-  let removed = 0;
+  const removed = new Map();
+  let oldLine = 0;
   let line = 0;
   for (const row of patch.split('\n')) {
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
-    if (hunk) line = Number(hunk[1]);
+    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
+    if (hunk) {
+      oldLine = Number(hunk[1]);
+      line = Number(hunk[2]);
+    }
     else if (row.startsWith('+') && line > 0) added.set(line++, row.slice(1).trim());
-    else if (row.startsWith('-')) removed++;
-    else if (row.startsWith(' ')) line++;
+    else if (row.startsWith('-') && oldLine > 0) removed.set(oldLine++, row.slice(1).trim());
+    else if (row.startsWith(' ')) { oldLine++; line++; }
   }
-  if (added.size === expectedAdditions && removed === expectedDeletions) return added;
+  if (added.size === expectedAdditions && removed.size === expectedDeletions) return { added, removed };
 }
 
 async function collectCandidates(github, context) {
@@ -94,7 +98,9 @@ async function collectCandidates(github, context) {
     }
     const file = comparisons.get(originalSha)?.find(file => file.filename === thread.path);
     if (file?.status !== 'modified' || !file.patch || file.patch.length > 12_000
-        || !addedLines(file.patch, file.additions, file.deletions)?.size) continue;
+        || !changedLines(file.patch, file.additions, file.deletions)) continue;
+    if (!file.additions && (!file.deletions || comment.side !== 'RIGHT' ||
+        !Number.isSafeInteger(comment.original_line))) continue;
 
     const [before, after] = await Promise.all([originalSha, sha].map(ref =>
       optionalEvidence(() => readSource(github, context.repo, ref, thread.path))));
@@ -114,7 +120,7 @@ async function collectCandidates(github, context) {
       after,
     };
     const length = JSON.stringify(candidate).length;
-    if (inputSize + length > 120_000) continue;
+    if (inputSize + length > 240_000) continue;
     inputSize += length;
     candidates.push(candidate);
   }
@@ -126,9 +132,19 @@ function hasChangedCode(candidate, fix) {
       || typeof fix.reason !== 'string' || !fix.reason.trim()) return false;
   const code = fix.code.trim();
   if (!/\w/.test(code) || /^(\/\/|\/\*|\*|#|<!--)/.test(code)) return false;
-  const added = addedLines(candidate.patch, candidate.additions, candidate.deletions);
+  const changes = changedLines(candidate.patch, candidate.additions, candidate.deletions);
+  if (!changes) return false;
   const normalized = code.replace(/\s+/g, '');
-  return added?.get(fix.line) === code && candidate.after.split('\n')[fix.line - 1]?.trim() === code
+  if (!candidate.additions) {
+    if (fix.line !== candidate.originalLine || changes.removed.get(fix.line) !== code) return false;
+    const before = candidate.before.split('\n');
+    for (const [line, text] of changes.removed) {
+      if (before[line - 1]?.trim() !== text) return false;
+    }
+    const remaining = before.filter((_, i) => !changes.removed.has(i + 1)).join('\n');
+    return remaining === candidate.after && !candidate.after.replace(/\s+/g, '').includes(normalized);
+  }
+  return changes.added.get(fix.line) === code && candidate.after.split('\n')[fix.line - 1]?.trim() === code
     && !candidate.before.split('\n').some(line => line.replace(/\s+/g, '') === normalized);
 }
 

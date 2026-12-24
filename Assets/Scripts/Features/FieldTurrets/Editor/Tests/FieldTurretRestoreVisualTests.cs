@@ -2,9 +2,11 @@
 // 저장소 파일은 쓰지 않고 실제 제작 프리팹과 Feature writer를 메모리에서 왕복합니다.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using TeamHJD.Game.Content;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.FieldTurrets;
@@ -14,73 +16,237 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 public sealed class FieldTurretRestoreVisualTests
 {
     private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    [TestCase(100)]
-    [TestCase(1000)]
-    public void FixedCapacityOverridesSerializedDefaultAndRejectsChanges(int serializedCapacity)
+    [Test]
+    public void ResearchCatalogLoadsAllNodesWithStageRanksAndValidPrerequisites()
     {
-        var owner = new GameObject("Fixed power test");
-        owner.SetActive(false);
-        try
+        var nodes = FieldTurretResearchCatalog.Default.Nodes;
+        Assert.That(nodes.Count, Is.EqualTo(26));
+        Assert.That(nodes.All(node => node != null && !string.IsNullOrWhiteSpace(node.Id)), Is.True);
+        Assert.That(nodes.Select(node => node.Id), Is.Unique);
+
+        var stages = new int[7];
+        int totalTokens = 0;
+        foreach (var node in nodes)
         {
-            var controller = owner.AddComponent<FieldTurretController>();
-            typeof(FieldTurretController).GetField("maximumPower", Fields).SetValue(controller, serializedCapacity);
-            typeof(FieldTurretController).GetField("fixedMaximumPower", Fields).SetValue(controller, 500);
-            Assert.That(controller.MaximumPower, Is.EqualTo(500));
-            Assert.That(controller.CurrentPower, Is.EqualTo(500));
-            Assert.That(controller.TrySetMaximumPower(serializedCapacity), Is.False);
-            Assert.That(controller.TrySetMaximumPower(500), Is.True);
-            Assert.That(controller.MaximumPower, Is.EqualTo(500));
+            Assert.That(FieldTurretResearchCatalog.Default.Find(node.Id), Is.SameAs(node));
+            Assert.That(node.MaxRank, Is.InRange(1, 3));
+            int previousStage = 1;
+            for (int rank = 1; rank <= node.MaxRank; rank++)
+            {
+                var definition = node.GetRank(rank);
+                Assert.That(definition.UnlockStage, Is.InRange(previousStage, 7), node.Id);
+                Assert.That(definition.TokenCost, Is.Positive, node.Id);
+                stages[definition.UnlockStage - 1]++;
+                totalTokens += definition.TokenCost;
+                previousStage = definition.UnlockStage;
+            }
+
+            if (node.Prerequisite == null) continue;
+            Assert.That(nodes.Contains(node.Prerequisite), Is.True, node.Id);
+            Assert.That(node.PrerequisiteRank, Is.InRange(1, node.Prerequisite.MaxRank), node.Id);
+            Assert.That(node.Prerequisite.GetRank(node.PrerequisiteRank).UnlockStage,
+                Is.LessThanOrEqualTo(node.GetRank(1).UnlockStage), node.Id);
         }
-        finally { Object.DestroyImmediate(owner); }
+
+        Assert.That(stages, Is.EqualTo(new[] { 6, 9, 9, 6, 9, 9, 10 }));
+        Assert.That(totalTokens, Is.EqualTo(108));
     }
 
     [UnityTest]
-    public IEnumerator FixedCapacitySurvivesLegacyGrowthAndWorldRestore()
+    public IEnumerator FieldTurretTestStageButtonUnlocksAndAppliesEveryAvailableResearch()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Tests/FieldTurretTest.unity", OpenSceneMode.Single);
+        yield return new EnterPlayMode();
+        yield return null;
+        var tester = Object.FindFirstObjectByType<TeamHJD.Game.Debugging.FieldTurretTestController>();
+        Assert.That(tester, Is.Not.Null);
+        var controller = FieldTurretController.FindForScene(tester.gameObject.scene);
+        Assert.That(controller, Is.Not.Null);
+        var session = tester.ResearchSession;
+        var panel = tester.GetComponent<FieldTurretResearchPanel>();
+        panel.Open(session);
+        yield return null;
+        Assert.That(panel.IsOpen, Is.True);
+        var catalog = FieldTurretResearchCatalog.Default;
+        for (int expected = 1; expected <= 8; expected++)
+        {
+            Assert.That(session.UnlockedStage, Is.EqualTo(expected));
+            foreach (var node in catalog.Nodes)
+            {
+                if (!FieldTurretResearchProgress.CanApplyEffect(node.Id)) continue;
+                while ((controller.Research?.GetRank(node.Id) ?? 0) < node.GetRankLimit(expected))
+                {
+                    int before = controller.Research?.GetRank(node.Id) ?? 0;
+                    Assert.That(session.TryPurchase(node.Id), Is.True, node.Id);
+                    Assert.That(controller.Research?.GetRank(node.Id), Is.EqualTo(before + 1), node.Id);
+                }
+            }
+            if (expected < 8) tester.CompleteResearchStage();
+        }
+        tester.CompleteResearchStage();
+        Assert.That(session.UnlockedStage, Is.EqualTo(8));
+        Assert.That(session.Tokens, Is.EqualTo(19));
+        Assert.That(controller.Research.GetPurchaseStatus("TES_D", 8, 19),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.EffectUnavailable));
+        Assert.That(controller.MaximumPower, Is.EqualTo((int)Math.Ceiling(controller.BaseMaximumPower * 1.3d)));
+        var laser = Object.FindFirstObjectByType<FieldLaserTurret>();
+        Assert.That(laser, Is.Not.Null);
+        Assert.That(laser.EffectiveDamage, Is.EqualTo((int)Math.Ceiling(laser.Definition.Damage * 1.3d)));
+        Assert.That(laser.EffectiveRange, Is.EqualTo(laser.Definition.Range * 1.1f).Within(.01f));
+        var cannon = Object.FindFirstObjectByType<DefaultFieldCanonTurret>();
+        var missile = Object.FindFirstObjectByType<DefaultFieldMissileTurret>();
+        Assert.That(cannon, Is.Not.Null);
+        Assert.That(missile, Is.Not.Null);
+        Assert.That(cannon.EffectiveFireRate, Is.EqualTo(cannon.Definition.FireRate * 1.15f).Within(.01f));
+        Assert.That(missile.EffectiveFireRate, Is.EqualTo(missile.Definition.FireRate * 1.15f).Within(.01f));
+        Assert.That(cannon.EffectivePower, Is.EqualTo((int)Math.Ceiling(cannon.Definition.Power * .85d)));
+        Assert.That(typeof(DefaultFieldCanonTurret).GetProperty("OverHeatTime", Fields).GetValue(cannon),
+            Is.EqualTo(cannon.Definition.OverHeatTime * 1.3f).Within(.01f));
+        Assert.That(typeof(DefaultFieldCanonTurret).GetProperty("CoolTime", Fields).GetValue(cannon),
+            Is.EqualTo(cannon.Definition.CoolTime * .9f).Within(.01f));
+        Assert.That(typeof(DefaultFieldMissileTurret).GetProperty("OverHeatMissileCount", Fields).GetValue(missile),
+            Is.EqualTo(missile.Definition.OverHeatMissileCount + 3));
+        Assert.That(typeof(DefaultFieldMissileTurret).GetProperty("CoolTime", Fields).GetValue(missile),
+            Is.EqualTo(missile.Definition.CoolTime * .9f).Within(.01f));
+        var unit = Object.FindFirstObjectByType<ControlUnitHealth>();
+        Assert.That(unit, Is.Not.Null);
+        var restored = new FieldTurretResearchSession(session.Capture(), () => false, () => false, _ => false);
+        Assert.That(restored.TryApplyToField(controller, unit), Is.False);
+        var host = new FieldTurretResearchSession(session.Capture(), () => true, () => false, _ => false);
+        Assert.That(host.TryApplyToField(controller, unit), Is.True);
+        Assert.That(controller.Research, Is.SameAs(host.Progress));
+        Assert.That(unit.MaxHealth, Is.EqualTo((int)Math.Ceiling(unit.Definition.MaxHealth * 1.5d)));
+        Assert.That(controller.Research.LaserFocusTime, Is.EqualTo(1.05f).Within(.01f));
+        Assert.That(controller.Research.LaserMaxFocusBonus, Is.EqualTo(25f));
+        Assert.That(controller.Research.LaserFocusGrace, Is.EqualTo(.3f).Within(.01f));
+        yield return new ExitPlayMode();
+    }
+
+    [Test]
+    public void ResearchHonorsStageRankLimitTokenCostAndCapacitorPrerequisite()
+    {
+        var empty = FieldTurretResearchProgress.Empty;
+        Assert.That(empty.TryPurchase("CU_E1", 1, 6, out _, out _),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.StageLocked));
+        Assert.That(empty.TryPurchase("CU_E1", 2, 6, out _, out _),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.MissingPrerequisite));
+        Assert.That(empty.TryPurchase("CU_C1", 2, 1, out var unchanged, out int unchangedTokens),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.InsufficientTokens));
+        Assert.That(unchanged, Is.SameAs(empty));
+        Assert.That(unchangedTokens, Is.EqualTo(1));
+        Assert.That(empty.TryPurchase("CU_C1", 1, 6, out var withCapacitor, out int tokens),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
+        Assert.That(tokens, Is.EqualTo(4));
+        Assert.That(withCapacitor.TryPurchase("CU_E1", 2, tokens, out var withRectifier, out tokens),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
+        Assert.That(tokens, Is.EqualTo(2));
+        Assert.That(withRectifier.IsEligibleForStage(1), Is.False);
+        Assert.That(empty.TryPurchase("ALL_H", 1, tokens, out var firstRank, out tokens),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
+        Assert.That(firstRank.TryPurchase("ALL_H", 1, tokens, out _, out _),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.RankLimit));
+        Assert.That(firstRank.TryPurchase("ALL_H", 2, tokens, out var secondRank, out tokens),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
+        Assert.That(secondRank.GetRank("ALL_H"), Is.EqualTo(2));
+        Assert.That(tokens, Is.Zero);
+
+        const string frame = "ALL_H";
+        Assert.That(secondRank.GetPurchaseStatus(frame, 2, 1), Is.EqualTo(FieldTurretResearchPurchaseResult.RankLimit));
+        Assert.That(FieldTurretResearchProgress.GetRankLimit(frame, 3), Is.EqualTo(3));
+        Assert.That(secondRank.TryPurchase(frame, 3, 1, out var thirdRank, out int remaining),
+            Is.EqualTo(FieldTurretResearchPurchaseResult.Purchased));
+        Assert.That(remaining, Is.Zero);
+        Assert.That(thirdRank.GetRank(frame), Is.EqualTo(3));
+        Assert.That(thirdRank.IsEligibleForStage(2), Is.False);
+        Assert.That(thirdRank.IsEligibleForStage(3), Is.True);
+        Assert.That(thirdRank.IsEligibleForStage(8), Is.True);
+    }
+
+    [UnityTest]
+    public IEnumerator ResearchReconcilesActivePowerAndKeepsLatestModifiersAcrossRestore()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
-        using var fixture = new Fixture(fixedCapacity: 500);
+        using var fixture = new Fixture(baseCapacity: 500);
         var actors = fixture.CreateActors(false);
-        actors[0].SetDamageBonus(17);
+        var cannon = actors.Single(a => a.Definition.Id.StartsWith("canon_"));
+        cannon.SetDamageBonus(17);
         foreach (var actor in actors) Assert.That(actor.RequestActivation(true), Is.EqualTo(
             TeamHJD.Game.FieldTurrets.Contracts.FieldTurretActivationResult.Activated));
         yield return null;
+
         var codec = new BinaryCheckpointPayloadCodec();
         var growth = fixture.Controller.CreateGrowthParticipant();
         ICheckpointParticipant world = fixture.Controller;
-        var growthSection = growth.Capture(fixture.Context, codec);
-        var worldSection = world.Capture(fixture.Context, codec);
-        int reserved = fixture.Controller.Budget.ReservedPower;
-        foreach (int oldCapacity in new[] { 100, 1000 })
+        var oldGrowth = growth.Capture(fixture.Context, codec);
+        var oldWorld = world.Capture(fixture.Context, codec);
+        var controlUnit = fixture.CreateControlUnit();
+        int baseHealth = controlUnit.MaxHealth;
+        int damage = baseHealth / 2;
+        Assert.That(controlUnit.ApplyDamage(damage), Is.True);
+        var rotation = typeof(FieldTurretBase).GetProperty("RotationSpeed", Fields);
+        var missile = actors.Single(a => a.Definition.Id.StartsWith("missile_"));
+        var research = new FieldTurretResearchProgress(new Dictionary<string, int>
         {
-            // 실제 writer의 나머지 내용은 유지하고, 과거 저장의 용량/잔여 전력만 재현합니다.
-            var oldGrowth = WithLegacyCapacity(growthSection, oldCapacity);
-            using (var step = growth.PrepareRestore(fixture.Restore(oldGrowth), oldGrowth, codec)) step.Apply();
-            Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(500));
-            Assert.That(fixture.Controller.CurrentPower, Is.EqualTo(500 - reserved));
-            Assert.That(fixture.Controller.GrowthRestoreWarnings.Any(w => w.Contains("고정 전력 500")), Is.True);
-            var oldWorld = WithLegacyCapacity(worldSection, oldCapacity, reserved);
-            using (var step = world.PrepareRestore(fixture.Restore(oldWorld), oldWorld, codec))
-            {
-                step.Apply();
-                ((ICheckpointReferenceRestoreStep)step).ResolveReferences();
-            }
-            Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(500));
-            Assert.That(fixture.Controller.Budget.ReservedPower, Is.EqualTo(reserved));
-            var cannon = fixture.Actors.Single(a => a.Definition.Id.StartsWith("canon_"));
-            Assert.That(cannon.EffectiveDamage, Is.EqualTo(cannon.Definition.Damage + 17));
+            ["CU_H1"] = 1,
+            ["CAN_R"] = 2,
+            ["MIS_R"] = 1,
+            ["CU_C1"] = 1,
+            ["CU_E1"] = 1,
+            ["ALL_D"] = 1,
+            ["ALL_H"] = 2
+        });
+        Assert.That(fixture.Controller.TryApplyResearch(research, controlUnit), Is.True);
+        int expectedUnitHealth = (int)Math.Ceiling(baseHealth * 110d / 100d);
+        int expectedCurrentHealth = Mathf.RoundToInt((baseHealth - damage) / (float)baseHealth * expectedUnitHealth);
+        Assert.That(controlUnit.MaxHealth, Is.EqualTo(expectedUnitHealth));
+        Assert.That(controlUnit.CurrentHealth, Is.EqualTo(expectedCurrentHealth));
+        Assert.That((float)rotation.GetValue(cannon), Is.EqualTo(600f).Within(0.01f));
+        Assert.That((float)rotation.GetValue(missile), Is.EqualTo(275f).Within(0.01f));
+        Assert.That(fixture.Controller.BaseMaximumPower, Is.EqualTo(500));
+        Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(550));
+        Assert.That(cannon.MaxHealth, Is.EqualTo(600));
+        Assert.That(cannon.CurrentHealth, Is.EqualTo(600));
+        Assert.That(cannon.EffectiveDamage, Is.EqualTo(24));
+        Assert.That(cannon.ReservedPower, Is.EqualTo(19));
+        int expectedReservedPower = actors.Sum(actor => (int)Math.Ceiling(actor.Definition.Power * .95d));
+        Assert.That(fixture.Controller.Budget.ReservedPower, Is.EqualTo(expectedReservedPower));
+
+        var researchedWorld = world.Capture(fixture.Context, codec);
+        var researchedGrowth = growth.Capture(fixture.Context, codec);
+        Assert.That(fixture.Controller.TrySetMaximumPower(600), Is.True);
+        Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(660));
+
+        foreach (var section in new[] { oldGrowth, researchedGrowth })
+        {
+            using var step = growth.PrepareRestore(fixture.Restore(section), section, codec);
+            step.Apply();
+            Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(550));
+        }
+
+        foreach (var section in new[] { oldWorld, researchedWorld })
+        {
+            using var step = world.PrepareRestore(fixture.Restore(section), section, codec);
+            step.Apply();
+            ((ICheckpointReferenceRestoreStep)step).ResolveReferences();
+            cannon = fixture.Actors.Single(a => a.Definition.Id.StartsWith("canon_"));
+            Assert.That(cannon.CurrentHealth, Is.EqualTo(600));
+            Assert.That(cannon.EffectiveDamage, Is.EqualTo(24));
+            Assert.That(cannon.ReservedPower, Is.EqualTo(19));
+            Assert.That(fixture.Controller.Budget.ReservedPower, Is.EqualTo(expectedReservedPower));
             yield return null;
         }
     }
 
     [UnityTest]
-    public IEnumerator UnfixedCapacityStillRestoresSavedGrowthCapacity()
+    public IEnumerator LegacyGrowthRestoresBaseCapacity()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
@@ -96,6 +262,65 @@ public sealed class FieldTurretRestoreVisualTests
             using var step = growth.PrepareRestore(fixture.Restore(old), old, codec);
             step.Apply();
             Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(capacity));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator StageOneLegacyGrowthKeepsLevelAndIgnoresRetiredBranch()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture(baseCapacity: 500, stageId: "initial-stage");
+        var cannon = fixture.CreateActors(false).Single(actor => actor.Definition.Id == "canon_stage1_lv1");
+        string cannonId = cannon.CaptureActorState().EntityId.Value;
+        var catalog = AssetDatabase.LoadAssetAtPath<FieldTurretLevelUpgradeCatalog>(
+            "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset");
+        fixture.Controller.ConfigureCheckpointContent(catalog);
+        yield return null;
+
+        var codec = new BinaryCheckpointPayloadCodec();
+        var growth = fixture.Controller.CreateGrowthParticipant();
+        var capacitor = new FieldTurretResearchProgress(new Dictionary<string, int>
+        {
+            ["CU_C1"] = 1
+        });
+
+        foreach (int oldCapacity in new[] { 100, 1000 })
+        {
+            var legacy = codec.Write(growth.Key, 1, growth.Kind, writer =>
+            {
+                writer.Write(oldCapacity);
+                writer.Write(1);
+                codec.WriteText(writer, cannonId);
+                codec.WriteText(writer, "canon_stage1_lv2");
+                codec.WriteText(writer, "canon_high_firepower");
+                writer.Write(1);
+                writer.Write(17);
+            });
+            foreach (var research in new[] { null, capacitor })
+            {
+                Assert.That(fixture.Controller.TryApplyResearch(research), Is.True);
+                Assert.That(fixture.Controller.TrySetMaximumPower(600), Is.True);
+                using var step = growth.PrepareRestore(fixture.Restore(legacy), legacy, codec);
+                step.Apply();
+
+                Assert.That(fixture.Controller.BaseMaximumPower, Is.EqualTo(500));
+                Assert.That(fixture.Controller.MaximumPower, Is.EqualTo(research == null ? 500 : 550));
+                var restored = fixture.Actors.Single(actor => actor.Definition.Id == "canon_stage1_lv2");
+                Assert.That(restored.EffectiveDamage, Is.EqualTo(restored.Definition.Damage + 17));
+                Assert.That(restored.EffectivePower, Is.EqualTo(restored.Definition.Power));
+                Assert.That(restored.EffectiveRange, Is.EqualTo(restored.Definition.Range));
+                var runtime = restored.CaptureActorState().Runtime;
+                Assert.That(runtime.DamageBonus, Is.EqualTo(17));
+                var recaptured = growth.Capture(fixture.Context, codec);
+                Assert.That(codec.Read(recaptured, 1, reader =>
+                {
+                    int basePower = reader.ReadInt32();
+                    reader.BaseStream.Position = reader.BaseStream.Length;
+                    return basePower;
+                }), Is.EqualTo(500));
+                yield return null;
+            }
         }
     }
 
@@ -407,6 +632,65 @@ public sealed class FieldTurretRestoreVisualTests
         Assert.That(gun.sprite, Is.EqualTo(offSprite));
     }
 
+    [UnityTest]
+    public IEnumerator LedLightFollowsLockedActivatedAndDestroyedStates()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture();
+        var actors = fixture.CreateActors(true);
+        yield return null;
+
+        var indicators = actors.Select(actor => actor.GetComponentInChildren<FieldTurretLedIndicator>()).ToArray();
+        var lights = indicators.Select(indicator => indicator.GetComponentInChildren<Light2D>(true)).ToArray();
+        Assert.That(lights, Is.Not.Empty);
+        foreach (var indicator in indicators)
+            Assert.That(indicator.GetComponent<SpriteRenderer>().sprite.name, Does.Contain("Black"));
+        foreach (var light in lights) Assert.That(light.enabled, Is.False);
+
+        foreach (var actor in actors) Assert.That(actor.SetLocked(false), Is.True);
+        yield return null;
+        var offColors = lights.Select(light => light.color).ToArray();
+        foreach (var indicator in indicators)
+            Assert.That(indicator.GetComponent<SpriteRenderer>().sprite.name, Does.Contain("RED"));
+        foreach (var light in lights)
+        {
+            Assert.That(light.isActiveAndEnabled, Is.True);
+            Assert.That(light.color.r, Is.GreaterThan(light.color.g));
+        }
+
+        foreach (var actor in actors) Assert.That(actor.RequestActivation(true), Is.EqualTo(
+            TeamHJD.Game.FieldTurrets.Contracts.FieldTurretActivationResult.Activated));
+        yield return null;
+        foreach (var light in lights)
+        {
+            Assert.That(light.isActiveAndEnabled, Is.True);
+            Assert.That(light.color.g, Is.GreaterThan(light.color.r));
+        }
+
+        foreach (var actor in actors) actor.RequestActivation(false);
+        yield return null;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            Assert.That(lights[i].isActiveAndEnabled, Is.True);
+            Assert.That(lights[i].color, Is.EqualTo(offColors[i]));
+        }
+
+        foreach (var actor in actors) Assert.That(actor.SetLocked(true), Is.True);
+        yield return null;
+        foreach (var light in lights) Assert.That(light.enabled, Is.False);
+
+        foreach (var actor in actors)
+        {
+            Assert.That(actor.SetLocked(false), Is.True);
+            Assert.That(actor.RequestActivation(true), Is.EqualTo(
+                TeamHJD.Game.FieldTurrets.Contracts.FieldTurretActivationResult.Activated));
+            Assert.That(actor.ApplyDamage(actor.MaxHealth), Is.True);
+        }
+        yield return null;
+        foreach (var light in lights) Assert.That(light.enabled, Is.False);
+    }
+
     private static SpriteRenderer Gun(FieldTurretBase actor)
         => (SpriteRenderer)typeof(FieldTurretBase).GetField("gunRenderer", Fields).GetValue(actor);
 
@@ -432,21 +716,33 @@ public sealed class FieldTurretRestoreVisualTests
         private readonly IDisposable _scope, _simulation;
         public FieldTurretBase[] Actors => FieldTurretInstanceRegistry.GetAll().Where(Controller.OwnsTurret).ToArray();
 
-        public Fixture(int fixedCapacity = 0)
+        public Fixture(int baseCapacity = 250, string stageId = "visual-test")
         {
             var owner = new GameObject("Turret restore visual owner");
             owner.SetActive(false);
             Controller = owner.AddComponent<FieldTurretController>();
-            typeof(FieldTurretController).GetField("fixedMaximumPower", Fields).SetValue(Controller, fixedCapacity);
+            typeof(FieldTurretController).GetField("maximumPower", Fields).SetValue(Controller, baseCapacity);
             owner.SetActive(true);
             _scope = Controller.BindMatchScope(_match, () => true);
             Controller.ConfigureCheckpointContent(AssetDatabase.LoadAssetAtPath<FieldTurretLevelUpgradeCatalog>(
-                "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset"), null);
+                "Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset"));
             Clock = new FieldClock(_match);
             _simulation = Controller.BindFieldSimulation(Clock, default);
-            var config = new MatchConfig(_match, MatchMode.Story, new StageId("visual-test"), new DefinitionId("test"),
+            var config = new MatchConfig(_match, MatchMode.Story, new StageId(stageId), new DefinitionId("test"),
                 "test", 1, Array.Empty<PlayerLoadoutSnapshot>());
             Context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
+        }
+
+        public ControlUnitHealth CreateControlUnit()
+        {
+            var obj = new GameObject("Research test CU");
+            obj.transform.SetParent(Controller.transform);
+            obj.SetActive(false);
+            var unit = obj.AddComponent<ControlUnitHealth>();
+            typeof(ControlUnitHealth).GetField("_definition", Fields).SetValue(unit,
+                AssetDatabase.LoadAssetAtPath<FieldTurretDefinition>("Assets/Data/FieldTurrets/ControlUnit.asset"));
+            obj.SetActive(true);
+            return unit;
         }
 
         public FieldTurretBase[] CreateActors(bool locked)

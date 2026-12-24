@@ -22,8 +22,6 @@ namespace TeamHJD.Game.FieldTurrets
         public int EffectivePower { get; }
         public float TheoreticalDps { get; }
         public float DpsPerPower => EffectivePower > 0 ? TheoreticalDps / EffectivePower : 0f;
-        public string SelectedUpgradeId { get; }
-        public int UpgradeLevel { get; }
 
         internal FieldTurretSnapshot(
             int instanceId,
@@ -38,8 +36,6 @@ namespace TeamHJD.Game.FieldTurrets
             int effectiveDamage,
             float range,
             int effectivePower,
-            string selectedUpgradeId,
-            int upgradeLevel,
             float theoreticalDps = 0f)
         {
             InstanceId = instanceId;
@@ -54,8 +50,6 @@ namespace TeamHJD.Game.FieldTurrets
             EffectiveDamage = effectiveDamage;
             Range = range;
             EffectivePower = effectivePower;
-            SelectedUpgradeId = selectedUpgradeId;
-            UpgradeLevel = upgradeLevel;
             TheoreticalDps = theoreticalDps;
         }
     }

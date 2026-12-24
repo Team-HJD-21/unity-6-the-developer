@@ -150,7 +150,7 @@ public sealed partial class TacticalCommandController
             _rows.Add(new TurretPresentationSnapshot(item.Key, new DefinitionId(t.Definition.Id),
                 string.IsNullOrWhiteSpace(t.DisplayName) ? t.Definition.Id : t.DisplayName, new BattlefieldPoint(p.x, p.y),
                 t.Definition.Level, t.CurrentHealth, t.MaxHealth, t.EffectiveDamage, t.EffectivePower, t.EffectiveRange,
-                t.CoolingDownRemaining, new DefinitionId(t.RuntimeState.SelectedUpgradeId), t.RuntimeState.UpgradeLevel, flags));
+                t.CoolingDownRemaining, flags));
         }
         _rows.Sort((a, b) => string.CompareOrdinal(a.EntityId.Value, b.EntityId.Value));
     }

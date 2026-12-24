@@ -4,6 +4,8 @@ Shader "The Developer/World/FieldTerritory"
 {
     Properties
     {
+        [HideInInspector] _LandMask("Land", 2D) = "white" {}
+        [HideInInspector] _LandBounds("Land XY", Vector) = (0,0,0,0)
         _InsideColor("Captured side", Color) = (.29,.74,.51,.18)
         _OutsideColor("Uncaptured side", Color) = (.69,.35,.31,.09)
         _InnerWidth("Inside width (world)", Float) = 2.4
@@ -51,6 +53,8 @@ Shader "The Developer/World/FieldTerritory"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             struct Attributes { float3 positionOS:POSITION; float4 uv:TEXCOORD0; };
             struct Varyings { float4 positionCS:SV_POSITION; float4 uv:TEXCOORD0; float2 world:TEXCOORD1; };
+            TEXTURE2D(_LandMask); SAMPLER(sampler_LandMask);
+            float4 _LandBounds;
             TEXTURE2D(_ExpansionField); SAMPLER(sampler_ExpansionField);
             CBUFFER_START(UnityPerMaterial)
                 float4 _InsideColor, _OutsideColor, _ExpansionColor, _ExpansionPixelSize, _ExpansionField_TexelSize;
@@ -91,47 +95,31 @@ Shader "The Developer/World/FieldTerritory"
                 return step(abs(p.x), halfExtent.x) * step(abs(p.y), halfExtent.y);
             }
 
-            // 이 표시는 각각 자기 셀 쪽에 그려져, 같은 변의 해금과 잠금이 겹치지 않습니다.
-            half4 AccessLine(float4 uv, float proximity)
+            half4 AccessLine(float4 uv, float2 world, float proximity)
             {
-                const float3 graphite = float3(.055,.071,.065);
-                if (uv.z > 2.5)
-                {
-                    float across = uv.x;
-                    float along = abs(frac(uv.y / 3.8 + .5) - .5);
-                    float stem = Stroke(across, .44, .045) * (1 - smoothstep(.27,.31,along));
-                    float openEnds = Stroke(along, .28, .027) * step(.44, across) * step(across, .7);
-                    float base = Stroke(across, .47, .15) * (1 - smoothstep(.30,.34,along));
-                    float mark = max(stem, openEnds);
-                    return half4(lerp(graphite, _AvailableTint.rgb, mark), max(base * .52, mark * .88) * proximity * _ShowAccess);
-                }
-
-                float phase = abs(frac((uv.y + uv.x * .6) / 3.2 + .5) - .5);
-                float plate = (1 - smoothstep(.28,.32,phase)) * Stroke(uv.x, .38, .18);
-                float stripe = (1 - smoothstep(.19,.23,phase)) * Stroke(uv.x, .36, .062);
-                // 잠금 표시는 월드 변의 중점에 고정합니다. 지도도 같은 변의 중점을 씁니다.
-                float2 lockUV = float2(uv.w * 2.7, (uv.x - .66) * 5.6);
-                float plaque = Box(lockUV, float2(1.12,.94)) * step(abs(lockUV.x) + abs(lockUV.y), 1.82);
-                float body = Box(lockUV + float2(0,.23), float2(.52,.35));
-                float cutout = Box(lockUV + float2(0,.26), float2(.075,.14));
-                float handle = Box(lockUV - float2(0,.30), float2(.35,.36))
-                    * (1 - Box(lockUV - float2(0,.28), float2(.17,.25)));
-                float glyph = max(body * (1 - cutout), handle);
-                return half4(lerp(graphite, _LockTint.rgb, max(stripe * (1 - plaque), glyph)),
-                    max(max(plate * .74, stripe * .7), plaque * .92) * proximity * _ShowAccess);
+                bool coast = uv.z > 3.5;
+                bool capture = coast && uv.z < 4.5;
+                bool available = coast ? uv.z < 5.5 : uv.z > 2.5;
+                float3 tint = capture ? float3(.32,.94,.69) :
+                    available ? float3(.35,.78,1) : lerp(_LockTint.rgb,float3(1,.68,.28),.72);
+                float sweep = pow(saturate(.5 + .5*cos(dot(world,float2(.39,.31)) - _Time.y*1.6)),9) * _Motion;
+                float x = coast ? abs(uv.x) : abs(uv.x - .48);
+                float coreStroke = Stroke(x, 0, coast ? .34 : .065);
+                float glow = saturate(1 - x * (coast ? 1 : 2.6));
+                float ends = coast ? 1 : 1 - smoothstep(.83,1,abs(uv.y));
+                float opacity = coreStroke * (.78 + .18*sweep) + glow*glow*.23;
+                return half4(lerp(tint, float3(.9,1,1), sweep*.44), saturate(opacity) * ends * proximity * (capture ? _BoundaryBlend : _ShowAccess));
             }
 
             half4 CapturedRail(float signedWidth, float flow)
             {
                 half4 tone = lerp(_OutsideColor, _InsideColor, step(0, signedWidth));
-                float fade = pow(saturate(1 - abs(signedWidth)), _Falloff);
-                float bed = Stroke(signedWidth, 0, .079);
-                float rail = Stroke(signedWidth, 0, .028);
-                float guide = Stroke(signedWidth, .125, .028);
-                float3 pigment = lerp(tone.rgb, float3(.049,.079,.069), bed * (1 - rail));
-                pigment = lerp(pigment, lerp(_InsideColor.rgb, _AvailableTint.rgb, .48), saturate(rail + guide * flow));
-                float alpha = max(max(tone.a * fade, bed * .64), rail * _LineOpacity);
-                return half4(pigment, saturate(alpha + guide * (.08 + flow * _FlowIntensity)));
+                float rail = Stroke(signedWidth, 0, .039);
+                float halo = pow(saturate(1 - abs(signedWidth)*2.4), 3);
+                float3 mint = lerp(float3(.32,.94,.69), float3(.87,1,.93), flow*.72);
+                float alpha = tone.a * pow(saturate(1 - abs(signedWidth)), _Falloff);
+                return half4(lerp(tone.rgb, mint, saturate(rail+halo)),
+                    saturate(alpha + halo*.21 + rail*(_LineOpacity + flow*_FlowIntensity)));
             }
 
             void Layer(inout float4 result, float3 color, float alpha)
@@ -216,8 +204,14 @@ Shader "The Developer/World/FieldTerritory"
             }
             half4 Frag(Varyings input):SV_Target
             {
+                if (_LandBounds.z > 0)
+                {
+                    float2 land = (input.world - _LandBounds.xy) / _LandBounds.zw;
+                    if (any(land < 0) || any(land >= 1)) discard;
+                    clip(SAMPLE_TEXTURE2D(_LandMask,sampler_LandMask,land).r - .5);
+                }
                 float proximity = Proximity(input.world);
-                if (input.uv.z > 1.5) return AccessLine(input.uv, proximity);
+                if (input.uv.z > 1.5) return AccessLine(input.uv, input.world, proximity);
                 if (input.uv.z > .5) return Expansion(input.uv.xy, input.world, proximity);
                 float flow = pow(saturate(.5+.5*cos(6.2831853*(input.uv.y-_Time.y*_FlowSpeed))),10) * _Motion;
                 half4 color = CapturedRail(input.uv.x, flow);

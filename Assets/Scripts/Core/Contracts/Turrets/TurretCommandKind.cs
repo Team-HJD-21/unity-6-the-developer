@@ -3,6 +3,6 @@ namespace TeamHJD.Game.Contracts
 {
     public enum TurretCommandKind
     {
-        SetActivation, StartAutoActivation, UpgradeLevel, DowngradeLevel, ApplyUpgrade, DowngradeUpgrade
+        SetActivation = 0, StartAutoActivation = 1, UpgradeLevel = 2, DowngradeLevel = 3 // 4, 5는 폐기한 명령 번호
     }
 }

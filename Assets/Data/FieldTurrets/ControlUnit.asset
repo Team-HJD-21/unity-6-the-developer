@@ -21,7 +21,7 @@ MonoBehaviour:
   _rotationSpeed: 0
   _targetingAngle: 0
   _fireRate: 1
-  _maxHealth: 1500
+  _maxHealth: 10000
   _power: 0
   _overHeatTime: 0
   _overHeatMissileCount: 0

@@ -14,8 +14,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
             foreach (TurretCommandKind kind in Enum.GetValues(typeof(TurretCommandKind)))
             {
                 var target = kind == TurretCommandKind.StartAutoActivation ? default : new EntityId("turret/대상");
-                var upgrade = kind == TurretCommandKind.ApplyUpgrade || kind == TurretCommandKind.DowngradeUpgrade ? new DefinitionId("강화") : default;
-                var request = new TurretCommandRequest(context, kind, target, kind == TurretCommandKind.SetActivation, upgrade);
+                var request = new TurretCommandRequest(context, kind, target, kind == TurretCommandKind.SetActivation);
                 TurretCommandCodec.Decode(TurretCommandCodec.Encode(descriptor, request), out var copyDescriptor, out var copy, out var none);
                 Assert.That(copyDescriptor, Is.EqualTo(descriptor)); Assert.That(none, Is.Null);
                 Assert.That(copy.Context.RequestId, Is.EqualTo(context.RequestId)); Assert.That(copy.Context.IssuerId, Is.EqualTo(context.IssuerId));

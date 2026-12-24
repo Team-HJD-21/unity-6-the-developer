@@ -28,7 +28,7 @@ internal static class StageTurretUIText
         if (turret == null || !turret.IsInitialized) return "Upgrades: waiting for Host state";
         if (turret.IsDestroyed) return "Upgrades: turret destroyed";
         if (turret.IsLocked) return "Upgrades: zone locked";
-        return turret.UpgradeLevel == 0 ? "" : "Reduce the selected branch to 0 to switch";
+        return "";
     }
     public static string WithCooling(string message, FieldTurretBase turret) => turret.IsCoolingDown
         ? $"{message} | Cooling {turret.CoolingDownRemaining:0.0}s"
@@ -40,8 +40,7 @@ internal static class StageTurretUIText
         if (!turret.HasStateAuthority) return "Upgrades: requires server authority";
         if (turret.IsDestroyed) return "Upgrades: turret destroyed";
         if (turret.IsLocked) return "Upgrades: zone locked";
-        return turret.RuntimeState.UpgradeLevel == 0
-            ? "" : "Reduce the selected branch to 0 to switch";
+        return "";
     }
 
     public static string Activation(FieldTurretActivationResult result) => result switch
@@ -78,26 +77,4 @@ internal static class StageTurretUIText
         _ => "Unable to process level change request."
     };
 
-    public static string Upgrade(FieldTurretUpgradeResult result) => result switch
-    {
-        FieldTurretUpgradeResult.Applied => "Upgrade increased.",
-        FieldTurretUpgradeResult.Downgraded => "Upgrade decreased.",
-        FieldTurretUpgradeResult.RequiresDeactivation => "Deactivate the turret before upgrading.",
-        FieldTurretUpgradeResult.CoolingDown => "Wait until cooling finishes before upgrading.",
-        FieldTurretUpgradeResult.AutoActivationInProgress => "Automatic activation is in progress.",
-        FieldTurretUpgradeResult.BranchLocked => "Reduce the selected branch to 0 to switch.",
-        FieldTurretUpgradeResult.MaximumLevel => "Maximum upgrade level reached.",
-        FieldTurretUpgradeResult.MinimumLevel => "No upgrade to remove.",
-        FieldTurretUpgradeResult.Locked => "This turret is locked.",
-        FieldTurretUpgradeResult.Destroyed => "This turret is destroyed.",
-        FieldTurretUpgradeResult.NotInitialized => "Waiting for turret initialization.",
-        FieldTurretUpgradeResult.IncompatibleDefinition => "Upgrade incompatible with this turret.",
-        FieldTurretUpgradeResult.MissingDefinition => "Upgrade definition unavailable.",
-        FieldTurretUpgradeResult.InvalidUpgradeId => "Invalid upgrade ID.",
-        FieldTurretUpgradeResult.InsufficientPower => "Not enough available power.",
-        FieldTurretUpgradeResult.PowerSourceUnavailable => "Turret power source unavailable.",
-        FieldTurretUpgradeResult.InvalidPowerCost => "Invalid turret power cost.",
-        FieldTurretUpgradeResult.AlreadyApplied => "Already in the requested upgrade state.",
-        _ => "Unable to process upgrade request."
-    };
 }

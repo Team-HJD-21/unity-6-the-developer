@@ -8,28 +8,30 @@ namespace TeamHJD.Game.FieldTurrets
     public sealed partial class FieldTurretRuntimeState
     {
         /// <summary>Host의 터렛 writer가 현재 원본을 복사합니다. 초기화 전/피해 처리 중간 상태는 거부합니다.</summary>
-        public State CaptureState(FieldTurretDefinition definition)
+        public State CaptureState(FieldTurretDefinition definition) => CaptureState(definition, definition?.MaxHealth ?? 0);
+
+        internal State CaptureState(FieldTurretDefinition definition, int maximumHealth)
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             if (!_healthInitialized) throw new InvalidOperationException("The turret has not initialized its health.");
-            return new State(definition.Id, definition.MaxHealth, _currentHealth, _isDestroyed,
+            return new State(definition.Id, maximumHealth, _currentHealth, _isDestroyed,
                 _isActivated, _isLocked, _isTemporarilySuspended, _damageBonus,
-                SelectedUpgradeId, _upgradeLevel, _upgradeDamageModifierRatio, _upgradePowerModifierRatio,
-                _upgradeRangeModifierRatio, _pendingRepairHealth, _hasEverActivated);
+                _pendingRepairHealth, _hasEverActivated);
         }
 
         // 개별 공개 복원은 전력 예산과 활성 예약을 분리시킬 수 있어 동일 Feature 내부에만 허용합니다.
-        internal void RestoreState(State state, FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade)
+        internal void RestoreState(State state, FieldTurretDefinition definition) =>
+            RestoreState(state, definition, definition?.MaxHealth ?? 0);
+
+        internal void RestoreState(State state, FieldTurretDefinition definition, int maximumHealth)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            state.ValidateFor(definition, upgrade);
+            state.ValidateFor(definition, maximumHealth);
             _currentHealth = state.CurrentHealth; _healthInitialized = true;
             _isDestroyed = state.IsDestroyed; _isActivated = state.IsActivated;
             _hasEverActivated = state.HasEverActivated;
             _isLocked = state.IsLocked; _isTemporarilySuspended = state.IsTemporarilySuspended;
-            _damageBonus = state.DamageBonus; _selectedUpgradeId = state.UpgradeId;
-            _upgradeLevel = state.UpgradeLevel; _upgradeDamageModifierRatio = state.DamageModifierRatio;
-            _upgradePowerModifierRatio = state.PowerModifierRatio; _upgradeRangeModifierRatio = state.RangeModifierRatio;
+            _damageBonus = state.DamageBonus;
             _pendingRepairHealth = state.PendingRepairHealth;
         }
 
@@ -45,52 +47,56 @@ namespace TeamHJD.Game.FieldTurrets
             public bool IsLocked { get; }
             public bool IsTemporarilySuspended { get; }
             public int DamageBonus { get; }
-            public string UpgradeId { get; }
-            public int UpgradeLevel { get; }
-            public float DamageModifierRatio { get; }
-            public float PowerModifierRatio { get; }
-            public float RangeModifierRatio { get; }
             public double PendingRepairHealth { get; }
 
             public State(string definitionId, int maximumHealth, int currentHealth, bool isDestroyed,
                 bool isActivated, bool isLocked, bool isTemporarilySuspended, int damageBonus,
-                string upgradeId, int upgradeLevel, float damageModifierRatio, float powerModifierRatio,
-                float rangeModifierRatio, double pendingRepairHealth, bool hasEverActivated = false)
+                double pendingRepairHealth, bool hasEverActivated = false)
             {
                 if (string.IsNullOrWhiteSpace(definitionId) || maximumHealth < 1 || currentHealth < 0 || currentHealth > maximumHealth ||
                     isDestroyed != (currentHealth == 0) || (isActivated && (isDestroyed || isLocked)) ||
-                    (isTemporarilySuspended && !isActivated) || upgradeLevel < 0 || upgradeLevel > MaximumUpgradeLevel ||
-                    !Finite(damageModifierRatio) || !Finite(powerModifierRatio) || !Finite(rangeModifierRatio) ||
+                    (isTemporarilySuspended && !isActivated) ||
                     double.IsNaN(pendingRepairHealth) || double.IsInfinity(pendingRepairHealth) || pendingRepairHealth < 0 || pendingRepairHealth >= 1 ||
-                    ((isDestroyed || currentHealth == maximumHealth) && pendingRepairHealth != 0) ||
-                    (upgradeLevel == 0 && (!string.IsNullOrEmpty(upgradeId) || damageModifierRatio != 0 || powerModifierRatio != 0 || rangeModifierRatio != 0)) ||
-                    (upgradeLevel > 0 && string.IsNullOrWhiteSpace(upgradeId)))
+                    ((isDestroyed || currentHealth == maximumHealth) && pendingRepairHealth != 0))
                     throw new ArgumentException("Invalid saved turret runtime state.");
                 DefinitionId = definitionId; MaximumHealth = maximumHealth; CurrentHealth = currentHealth;
                 IsDestroyed = isDestroyed; IsActivated = isActivated; IsLocked = isLocked;
                 HasEverActivated = hasEverActivated || isActivated;
                 IsTemporarilySuspended = isTemporarilySuspended; DamageBonus = damageBonus;
-                UpgradeId = upgradeId ?? string.Empty; UpgradeLevel = upgradeLevel;
-                DamageModifierRatio = damageModifierRatio; PowerModifierRatio = powerModifierRatio;
-                RangeModifierRatio = rangeModifierRatio; PendingRepairHealth = pendingRepairHealth;
+                PendingRepairHealth = pendingRepairHealth;
             }
 
-            /// <summary>복원 준비 시 ID로 해석한 콘텐츠가 저장 정의·강화 계수와 같은지 상태 변경 전에 확인합니다.</summary>
-            public void ValidateFor(FieldTurretDefinition definition, FieldTurretUpgradeDefinition upgrade)
+            /// <summary>복원 준비 시 ID로 해석한 콘텐츠가 저장 정의·최대 체력와 같은지 상태 변경 전에 확인합니다.</summary>
+            public void ValidateFor(FieldTurretDefinition definition) =>
+                ValidateFor(definition, definition?.MaxHealth ?? 0);
+
+            internal void ValidateFor(FieldTurretDefinition definition, int? expectedMaximum)
             {
-                if (definition == null || definition.Id != DefinitionId || definition.MaxHealth != MaximumHealth)
+                if (definition == null || definition.Id != DefinitionId ||
+                    (expectedMaximum.HasValue ? MaximumHealth != expectedMaximum.Value :
+                        !FieldTurretResearchProgress.IsSupportedSavedHealth(definition.MaxHealth, MaximumHealth)))
                     throw new ArgumentException("The saved turret definition does not match current content.", nameof(definition));
-                _ = new FieldTurretInitializationData(definition, CurrentHealth, IsLocked, false, DamageBonus, upgrade, UpgradeLevel);
-                if ((upgrade != null ? upgrade.Id : string.Empty) != UpgradeId ||
-                    !MatchesModifier(upgrade != null ? upgrade.DamageModifierRatio : 0, UpgradeLevel, DamageModifierRatio) ||
-                    !MatchesModifier(upgrade != null ? upgrade.PowerModifierRatio : 0, UpgradeLevel, PowerModifierRatio) ||
-                    !MatchesModifier(upgrade != null ? upgrade.RangeModifierRatio : 0, UpgradeLevel, RangeModifierRatio))
-                    throw new ArgumentException("The saved upgrade does not match current content.", nameof(upgrade));
+                _ = new FieldTurretInitializationData(definition, Math.Min(CurrentHealth, definition.MaxHealth), IsLocked,
+                    false, DamageBonus);
             }
 
-            // Mono의 중간 연산 정밀도 대신 실제 저장 필드와 같은 32비트 float로 비교합니다.
-            private static bool MatchesModifier(float perRank, int rank, float saved) =>
-                BitConverter.SingleToInt32Bits(perRank * rank) == BitConverter.SingleToInt32Bits(saved);
+            internal static State FromSavedFields(string definitionId, int maximumHealth, int currentHealth,
+                bool isDestroyed, bool isActivated, bool isLocked, bool suspended, int damageBonus,
+                string branch, int rank, float damage, float power, float range, double repair, bool everActivated = false)
+            {
+                if (!ValidSavedBranch(branch, rank) || !Finite(damage) || !Finite(power) || !Finite(range) ||
+                    (rank == 0 && (damage != 0 || power != 0 || range != 0)))
+                    throw new ArgumentException("Invalid saved turret modifiers.");
+                return new State(definitionId, maximumHealth, currentHealth, isDestroyed, isActivated, isLocked,
+                    suspended, damageBonus, repair, everActivated);
+            }
+
+            internal static bool ValidSavedBranch(string id, int rank) =>
+                rank == 0 ? string.IsNullOrEmpty(id) : rank is >= 1 and <= 5 && IsRetiredBranch(id);
+
+            private static bool IsRetiredBranch(string id) => id is
+                "canon_high_firepower" or "canon_low_power" or "missile_high_firepower" or "missile_low_power";
+
             private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         }
     }

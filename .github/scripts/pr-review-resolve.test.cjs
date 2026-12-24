@@ -120,3 +120,45 @@ test('checks the current PR head again before the mutation', async () => {
   await run.resolve();
   assert.deepEqual(run.mutations, []);
 });
+
+const deletion = {
+  comment: { side: 'RIGHT', original_line: 2, body: marker + 'Remove obsolete overload.' },
+  before: 'class A {\nvoid Buy(bool cleared) => Buy(cleared ? 2 : 1);\nvoid Buy(int stage) {}\n}',
+  after: 'class A {\nvoid Buy(int stage) {}\n}',
+  file: { additions: 0, deletions: 1,
+    patch: '@@ -1,4 +1,3 @@\n class A {\n-void Buy(bool cleared) => Buy(cleared ? 2 : 1);\n void Buy(int stage) {}\n }' },
+};
+const removed = { commentId, line: 2, code: 'void Buy(bool cleared) => Buy(cleared ? 2 : 1);',
+  reason: 'The obsolete overload is gone and only the stage number API remains.' };
+
+test('accepts a confirmed deletion of the original bot anchor', async () => {
+  const run = setup(deletion);
+  assert.equal((await run.candidates()).length, 1);
+  await run.resolve([removed]);
+  assert.deepEqual(run.mutations, ['thread']);
+});
+
+test('deletion alone is insufficient without the exact original anchor and a decision', async () => {
+  for (const options of [
+    { comment: { original_line: 3 } }, { comment: { side: 'LEFT' } },
+    { comment: { user: { login: 'human' } } }, { stale: true },
+    { file: { deletions: 2 } }, { file: { status: 'removed' } }, { after: 'different source' },
+    { before: deletion.before + '\n' + removed.code, after: deletion.after + '\n' + removed.code.replaceAll(' ', '') },
+  ]) {
+    const run = setup({ ...deletion, ...options, comment: { ...deletion.comment, ...options.comment },
+      file: { ...deletion.file, ...options.file } });
+    await run.resolve([removed]);
+    assert.deepEqual(run.mutations, []);
+  }
+  for (const results of [[], [removed, removed], [{ ...removed, reason: '' }], [{ ...removed, code: 'wrong' }]]) {
+    const run = setup(deletion);
+    await run.resolve(results);
+    assert.deepEqual(run.mutations, []);
+  }
+});
+
+test('includes large turret sources but still bounds file size', async () => {
+  const source = 'x'.repeat(49522);
+  assert.equal((await setup({before: source, after: fix.code + '\n' + source}).candidates()).length, 1);
+  assert.equal((await setup({before: 'x'.repeat(64001)}).candidates()).length, 0);
+});
