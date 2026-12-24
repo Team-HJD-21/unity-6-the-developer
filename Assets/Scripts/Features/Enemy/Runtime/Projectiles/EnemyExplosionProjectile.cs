@@ -43,18 +43,29 @@ public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
         _damagedTargets.Add(directTarget);
         ApplyDamage(directTarget);
 
-        ContactFilter2D filter = new ContactFilter2D
+        float radiusSquared = explosionRadius * explosionRadius;
+        // 퀸의 점액탄은 폭발 범위에 플레이어의 발이 들어왔는지 확인한다.
+        bool useFootPivot = this is SlimeQueenGelProjectile;
+        if (useFootPivot)
         {
-            useLayerMask = false,
-            useDepth = false,
-            useTriggers = true
-        };
+            gameObject.scene.GetPhysicsScene2D().OverlapCircle(
+                position, explosionRadius, EnemyAreaQuery.Explosions, _overlapResults);
+        }
+        else
+        {
+            ContactFilter2D filter = new ContactFilter2D
+            {
+                useLayerMask = false,
+                useDepth = false,
+                useTriggers = true
+            };
 
-        Physics2D.OverlapCircle(
-            position,
-            explosionRadius,
-            filter,
-            _overlapResults);
+            Physics2D.OverlapCircle(
+                position,
+                explosionRadius,
+                filter,
+                _overlapResults);
+        }
 
         foreach (Collider2D hit in _overlapResults)
         {
@@ -71,7 +82,8 @@ public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
                 continue;
             }
 
-            if (!_damagedTargets.Add(target))
+            if ((useFootPivot && !EnemyAreaQuery.Contains(target, hit, position, radiusSquared)) ||
+                !CanHitTarget(target) || !_damagedTargets.Add(target))
                 continue;
 
             ApplyDamage(target);
