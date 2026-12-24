@@ -39,6 +39,18 @@
 
 ## 고유 동작과 연결 조건
 
+### 원형 범위 피해
+
+[`EnemyAreaQuery`](../../../Assets/Scripts/Features/Enemy/Runtime/Abilities/EnemyAreaQuery.cs)는 공격과 같은 물리 씬에서 후보를 찾을 때 플레이어의 `PlayerHurtbox` 대신 `PlayerFeetBox`를 사용한다. 폭발 순간 비트리거 발 콜라이더가 원과 겹치고 플레이어 루트의 발 피벗이 반경 이내일 때만 적중한다. 암살자 감지 트리거는 피해 대상에서 제외한다. 시설은 기존 레이어와 콜라이더 겹침 기준을 유지한다.
+
+범위 공격은 `CreateFilter`로 후보를 수집하고 `IsFieldTarget`으로 소속 씬과 매치, 필드 참여 상태를 확인한 뒤 `Contains`에 반경의 제곱을 전달한다. 이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`로 정리한다.
+
+### 원거리 공격과 저장
+
+`EnemyProjectileAbility`는 공격을 준비할 때 조준 방향을 정하고 발사 이벤트에서 예약한 공격을 실행한다. 기존 공격은 기본 발사 속도와 부가 효과를 유지한다. `EnemyProjectileGenerator`의 속도 배율과 발사별 배율은 서로 곱하며 기본값은 모두 1이다. 단발 전용 모션을 사용하는 능력만 `SingleShot` 트리거를 선택하며 일반 공격은 `Attack`을 사용한다.
+
+적 체크포인트는 v5부터 투사체의 부가 효과 억제 여부, v6부터 단발 횟수와 모션 여부, v7부터 선택적인 탄막 진행 상태를 기록한다. 이전 버전에서 없는 값은 억제 안 함, 0회, 일반 모션, 탄막 없음으로 복원한다. 공격 도중 복원해도 발사 이벤트를 새로 만들지 않는다.
+
 ### 피격과 사망 연출
 
 `EnemyHealth`가 피격 연출에 전달한 실제 피해량을 `EnemyNetworkController`가 피격 RPC로 보낸다. 각 클라이언트는 피격마다 피해 숫자를 띄우고, 생존한 적은 `EnemyHitDeathVisual`의 피격 셰이딩도 재생한다. 호스트는 자신의 화면에서 한 번만 재생한다.
