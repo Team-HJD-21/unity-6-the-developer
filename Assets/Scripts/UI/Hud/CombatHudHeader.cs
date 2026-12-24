@@ -29,6 +29,7 @@ public sealed class CombatHudHeader : MonoBehaviour
     private PlayerSlowEffects _slow;
     private RectTransform _spaceshipReadout;
     private TMP_Text _spaceshipClock, _spaceshipOccupancy;
+    private Canvas _fieldCanvas, _spaceshipCanvas;
     private readonly CombatHudTransition _slowVisibility = new();
     private int _lastSeconds = int.MinValue;
     private string _lastPhase;
@@ -121,7 +122,7 @@ public sealed class CombatHudHeader : MonoBehaviour
         var tactical = _regionSource != null ? _regionSource.Tactical : null;
         bool visible = _presence != null && _presence.CanReport &&
             _presence.Location == MatchPlayerLocation.Spaceship &&
-            tactical != null && tactical.View != null && _hasConfirmedOccupancy && _lastSeconds >= 0 &&
+            tactical != null && tactical.View != null && _hasConfirmedOccupancy && _lastSeconds >= 0 && !_battleMode &&
             !HudPresentationVisibility.IsSuppressed;
         if (!visible)
         {
@@ -129,45 +130,40 @@ public sealed class CombatHudHeader : MonoBehaviour
             return;
         }
 
-        // 임무 방문 중에는 전투 Canvas가 꺼집니다. 같은 전황 수치를 전술 Canvas의 읽기 전용 줄에 표시합니다.
-        if (_spaceshipReadout == null) MountSpaceshipReadout(tactical.View.Canvas.transform);
-        _spaceshipReadout.localScale = Vector3.one * PlayerHud.DisplayScale;
+        // 방문 중 전투 Canvas가 꺼지므로 같은 상단바 그래픽을 전술 Canvas에서 표시합니다.
+        if (_spaceshipReadout == null) MountSpaceshipReadout(tactical.View.Canvas);
+        _spaceshipReadout.localScale = transform.localScale *
+            (_fieldCanvas.scaleFactor / Mathf.Max(.001f, _spaceshipCanvas.scaleFactor));
         _spaceshipReadout.gameObject.SetActive(true);
         _spaceshipClock.text = ClockLabel.text;
         _spaceshipClock.color = ClockLabel.color;
+        _spaceshipClock.rectTransform.localScale = ClockLabel.rectTransform.localScale;
         _spaceshipOccupancy.text = OccupancyLabel.text;
     }
 
-    private void MountSpaceshipReadout(Transform canvas)
+    private void MountSpaceshipReadout(Canvas canvas)
     {
-        var readout = new GameObject("Spaceship Mission Status", typeof(RectTransform), typeof(Image));
+        var fieldHeader = (RectTransform)transform;
+        _fieldCanvas = PlayerHud.GetComponent<Canvas>().rootCanvas;
+        _spaceshipCanvas = canvas.rootCanvas;
+        var readout = new GameObject("Spaceship Mission Status", typeof(RectTransform));
         _spaceshipReadout = (RectTransform)readout.transform;
-        _spaceshipReadout.SetParent(canvas, false);
-        _spaceshipReadout.anchorMin = _spaceshipReadout.anchorMax = _spaceshipReadout.pivot = new Vector2(.5f, 1);
-        _spaceshipReadout.anchoredPosition = new Vector2(0, -18);
-        _spaceshipReadout.sizeDelta = new Vector2(412, 55);
-        var face = readout.GetComponent<Image>();
-        MissionUiArt.UseSprite(face, MissionUiArt.Shell, Color.white);
-        face.raycastTarget = false;
-        _spaceshipClock = CopyLabel(ClockLabel, "Clock", -97, 175);
-        var title = OccupancyTitle != null ? OccupancyTitle.GetComponentInChildren<TMP_Text>(true) : null;
-        var occupancyTitle = CopyLabel(title != null ? title : ClockLabel, "Occupancy title", 32, 58);
-        occupancyTitle.text = "점유";
-        _spaceshipOccupancy = CopyLabel(OccupancyLabel, "Occupancy", 121, 102);
+        _spaceshipReadout.SetParent(canvas.transform, false);
+        _spaceshipReadout.anchorMin = fieldHeader.anchorMin;
+        _spaceshipReadout.anchorMax = fieldHeader.anchorMax;
+        _spaceshipReadout.pivot = fieldHeader.pivot;
+        _spaceshipReadout.anchoredPosition = fieldHeader.anchoredPosition;
+        _spaceshipReadout.sizeDelta = fieldHeader.sizeDelta;
 
-        TMP_Text CopyLabel(TMP_Text source, string name, float x, float width)
+        // 상단바의 그래픽 자식만 복제하고 시계·점유를 읽는 컴포넌트는 기존 한 개를 유지합니다.
+        foreach (RectTransform source in fieldHeader)
         {
-            var label = Instantiate(source, _spaceshipReadout, false);
-            label.name = name;
-            var rect = label.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
-            rect.anchoredPosition = new Vector2(x, 0);
-            rect.localScale = Vector3.one;
-            rect.sizeDelta = new Vector2(width, 42);
-            label.raycastTarget = false;
-            label.gameObject.SetActive(true);
-            return label;
+            var copy = Instantiate(source, _spaceshipReadout, false);
+            copy.name = source.name;
+            if (source == ClockLabel.rectTransform) _spaceshipClock = copy.GetComponent<TMP_Text>();
+            if (source == OccupancyLabel.rectTransform) _spaceshipOccupancy = copy.GetComponent<TMP_Text>();
         }
+        foreach (var graphic in readout.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
     }
 
     private void ApplyClock(int seconds, string phase)

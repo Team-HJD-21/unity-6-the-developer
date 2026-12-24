@@ -30,7 +30,7 @@ flowchart TD
 
 방문 중에도 필드가 플레이어의 소유 Scene이며, 기존 `PlayerMatchPresence`와 카메라를 재사용한다. 목적지 좌표와 기존 카메라를 암전 중 동기화한다.
 
-진행 중인 1인 임무에서 내부를 방문하면 화면 상단에 같은 임무의 낮·밤 남은 시간과 확정 점유율을 표시한다. `CombatHudHeader`가 Field와 같은 값을 읽고, 기존 방문 정책으로 정지된 시간도 그대로 보여준다. 복귀하면 전장 HUD로 돌아간다. 출격 전과 결과 후의 새 허브에서는 현재 임무가 없어 이 줄을 표시하지 않는다. [우주선 방문 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-spaceship-mission-status.png)
+진행 중인 1인 임무에서 내부를 방문하면 Field와 같은 상단바에 낮·밤 남은 시간과 확정 점유율을 표시한다. `CombatHudHeader`가 같은 배경·폰트·배치와 전황 수치를 사용하고, 기존 방문 정책으로 정지된 시간도 그대로 보여준다. 복귀하면 전장 HUD로 돌아간다. 출격 전과 결과 후의 새 허브에서는 현재 임무가 없어 이 줄을 표시하지 않는다. [Field 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-field-mission-status.png) · [우주선 방문 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-spaceship-mission-status.png)
 
 ## 우주선 내부 벽 표시
 

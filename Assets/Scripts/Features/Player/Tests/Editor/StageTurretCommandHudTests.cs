@@ -1224,6 +1224,17 @@ public sealed class StageTurretCommandHudTests
         Assert.That(clock.text, Does.Match(@"^(DAY|NIGHT) \d{2}:\d{2}$"));
         Assert.That(clock.text, Is.EqualTo(header.ClockLabel.text));
         Assert.That(occupancy.text, Is.EqualTo(fieldOccupation));
+        var fieldPlate = header.HeaderBackplate.GetComponent<CombatHudShape>();
+        var shipPlate = readout.Find(header.HeaderBackplate.name).GetComponent<CombatHudShape>();
+        Assert.That(shipPlate.Shape, Is.EqualTo(fieldPlate.Shape));
+        Assert.That(shipPlate.Face, Is.EqualTo(fieldPlate.Face));
+        Assert.That(clock.font, Is.SameAs(header.ClockLabel.font));
+        Assert.That(occupancy.font, Is.SameAs(header.OccupancyLabel.font));
+        Assert.That(clock.rectTransform.anchoredPosition, Is.EqualTo(header.ClockLabel.rectTransform.anchoredPosition));
+        Assert.That(occupancy.rectTransform.anchoredPosition, Is.EqualTo(header.OccupancyLabel.rectTransform.anchoredPosition));
+        Assert.That(((RectTransform)readout).anchoredPosition, Is.EqualTo(((RectTransform)header.transform).anchoredPosition));
+        Assert.That(readout.localScale.x * stageHud.Tactical.View.Canvas.rootCanvas.scaleFactor,
+            Is.EqualTo(header.transform.localScale.x * skillHud.GetComponent<Canvas>().rootCanvas.scaleFactor).Within(.001f));
         string clockAtArrival = clock.text;
         yield return new WaitForSecondsRealtime(1.1f);
         Assert.That(clock.text, Is.EqualTo(clockAtArrival), "우주선에서 기존 임무 타이머의 정지 값을 표시합니다.");
@@ -1242,7 +1253,6 @@ public sealed class StageTurretCommandHudTests
         Assert.That(player.transform.position.y, Is.LessThan(entrance.GetComponent<Collider2D>().bounds.min.y));
         yield return new ExitPlayMode();
     }
-
 
     [UnityTest]
     public IEnumerator ActualButtonsUseTypedCommandsHostStateAndOneSubscriptionAfterReenable()
