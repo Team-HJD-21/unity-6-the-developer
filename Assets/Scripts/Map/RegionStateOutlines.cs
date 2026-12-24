@@ -310,8 +310,10 @@ namespace Map
             if (snapshot == null || !snapshot.Definition.TryGetCellIndex(new BattlefieldPoint(position.x, position.y), out int index))
                 return Outside;
             if (snapshot.CapturedCells[index]) return Captured;
+            if (!snapshot.Definition.CapturableCells[index]) return Outside;
+            if (snapshot.Mode == RegionPolicyMode.Dynamic) return Uncaptured;
             int region = snapshot.Definition.RegionIds[index];
-            if (region <= 0 || !snapshot.Definition.CapturableCells[index]) return Outside;
+            if (region <= 0) return Outside;
             return snapshot.IsRegionUnlocked(region) ? Unlocked : Uncaptured;
         }
 
