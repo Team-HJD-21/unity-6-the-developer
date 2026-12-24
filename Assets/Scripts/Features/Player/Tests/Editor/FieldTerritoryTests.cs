@@ -3,10 +3,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Map;
 using NUnit.Framework;
 using TeamHJD.Game.Domain;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 public sealed class FieldTerritoryTests
 {
@@ -141,6 +143,76 @@ public sealed class FieldTerritoryTests
         Assert.That(outside.r, Is.GreaterThan(outside.g));
         Assert.That(inside.a, Is.InRange(.01f, .5f));
         Assert.That(outside.a, Is.InRange(.01f, .5f));
+    }
+
+    [TestCase(1f, 1f)]
+    [TestCase(2f, .5f)]
+    public void ShoreInsetKeepsSingleTileAboveWaterClosed(float cellWidth, float cellHeight)
+    {
+        var gridObject = new GameObject("Shore test grid", typeof(Grid));
+        var tile = ScriptableObject.CreateInstance<Tile>();
+        try
+        {
+            gridObject.GetComponent<Grid>().cellSize = new Vector3(cellWidth, cellHeight, 1f);
+            var land = CreateMap("Field_Map_Base", Vector3Int.zero);
+            CreateMap("Field_Map_Water", Vector3Int.down);
+
+            var renderer = gridObject.AddComponent<FieldTerritoryRenderer>();
+            var type = typeof(FieldTerritoryRenderer);
+            const System.Reflection.BindingFlags members =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var profile = Resources.Load<RegionOutlineSettings>("RegionOutlineProfiles/Scenes/Gameplay/Stage_2");
+            Assert.That(profile, Is.Not.Null);
+            type.GetField("_outlineSettings", members).SetValue(renderer, profile);
+            type.GetField("_shoreMap", members).SetValue(renderer, land);
+            type.GetField("_shoreLand", members).SetValue(renderer, new byte[] { 255 });
+            type.GetProperty("LandBounds", members).SetValue(renderer, new Vector4(0, 0, cellWidth, cellHeight));
+            type.GetMethod("TraceShore", members).Invoke(renderer, null);
+
+            var edges = (List<RegionBoundarySegment>)type.GetField("_shore", members).GetValue(renderer);
+            Assert.That(edges.Count, Is.EqualTo(4));
+            Assert.That(edges.Select(edge => edge.End), Is.EquivalentTo(edges.Select(edge => edge.Start)));
+            Assert.That(edges.Min(edge => Vector2.Distance(edge.Start, edge.End)), Is.GreaterThan(.01f));
+
+            Tilemap CreateMap(string name, Vector3Int position)
+            {
+                var map = new GameObject(name, typeof(Tilemap)).GetComponent<Tilemap>();
+                map.transform.SetParent(gridObject.transform, false);
+                map.SetTile(position, tile);
+                map.CompressBounds();
+                return map;
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(gridObject);
+            UnityEngine.Object.DestroyImmediate(tile);
+        }
+    }
+
+    [TestCase("RegionOutlineSettings")]
+    [TestCase("RegionOutlineProfiles/Scenes/Gameplay/Stage_2")]
+    public void ShoreProfileStoresOnlyEffectiveInsets(string key)
+    {
+        var source = Resources.Load<RegionOutlineSettings>(key);
+        Assert.That(source, Is.Not.Null);
+        var sourceInset = new SerializedObject(source).FindProperty("shoreInset").vector2Value;
+        Assert.That(sourceInset.x, Is.InRange(0f, .45f));
+        Assert.That(sourceInset.y, Is.InRange(0f, .45f));
+
+        var copy = UnityEngine.Object.Instantiate(source);
+        try
+        {
+            var serialized = new SerializedObject(copy);
+            serialized.FindProperty("shoreInset").vector2Value = new Vector2(2f, -.2f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            serialized.Update();
+            Assert.That(serialized.FindProperty("shoreInset").vector2Value, Is.EqualTo(new Vector2(.45f, 0f)));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(copy);
+        }
     }
 
     private static int CountLoops(IReadOnlyList<RegionBoundarySegment> edges)

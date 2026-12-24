@@ -8,6 +8,7 @@ namespace Map
     public sealed class RegionOutlineSettings : ScriptableObject
     {
         internal const float DefaultSouthBankInset = .83f;
+        private const float MaximumShoreInset = .45f;
 
         [Header("Shoreline placement")]
         [SerializeField, Tooltip("Draw the south-facing shoreline outline on the land above the cliff face.")]
@@ -16,7 +17,7 @@ namespace Map
         [SerializeField, Range(0f, .9f), Tooltip("How far to move the south-facing outline into the land, in tile cells.")]
         private float southBankInset = DefaultSouthBankInset;
 
-        [SerializeField, Tooltip("Inset from vertical and horizontal edges, respectively, in tile cells.")]
+        [SerializeField, Tooltip("Inset from vertical and horizontal edges, respectively. Each axis ranges from 0 to 0.45 tile cells.")]
         private Vector2 shoreInset = new Vector2(.22f, .22f);
 
         [Header("Visibility and placement")]
@@ -112,7 +113,8 @@ namespace Map
 
         internal bool ShowShoreline => showShoreline;
         internal bool ShowFacilities => showFacilities;
-        internal Vector2 ShoreInset => new Vector2(Mathf.Clamp(shoreInset.x, 0f, .45f), Mathf.Clamp(shoreInset.y, 0f, .45f));
+        internal Vector2 ShoreInset => new Vector2(Mathf.Clamp(shoreInset.x, 0f, MaximumShoreInset),
+            Mathf.Clamp(shoreInset.y, 0f, MaximumShoreInset));
         internal Vector2 Offset(bool shoreline) => positionOffset + (shoreline ? shorelineOffset : facilityOffset);
         internal float Width(bool shoreline) => Mathf.Max(.01f, shoreline ? lineWidth : facilityLineWidth);
         internal float MapWidthMultiplier => Mathf.Max(0f, mapWidthMultiplier);
@@ -144,6 +146,10 @@ namespace Map
         internal float SouthBankInset => Mathf.Clamp(southBankInset, 0f, .9f);
         internal int Revision => Volatile.Read(ref revision);
 
-        private void OnValidate() => Interlocked.Increment(ref revision);
+        private void OnValidate()
+        {
+            shoreInset = ShoreInset;
+            Interlocked.Increment(ref revision);
+        }
     }
 }

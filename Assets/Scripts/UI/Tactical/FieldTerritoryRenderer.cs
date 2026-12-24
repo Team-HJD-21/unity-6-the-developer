@@ -107,15 +107,54 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 
         float joinLimit = _outlineSettings ? _outlineSettings.CornerMiterLimit : 1.5f;
         Vector2 insetDistance = (_outlineSettings ? _outlineSettings.ShoreInset : Vector2.one * .22f) * step;
-        foreach (var edge in rawEdges)
+        var joins = new (Vector2 Start, Vector2 End)[rawEdges.Count];
+        var cornerScales = new Dictionary<(Vector2 Point, Vector2 Join), Vector2>();
+        for (int i = 0; i < rawEdges.Count; i++)
         {
+            var edge = rawEdges[i];
             Vector2 startJoin = Join(edge, edge.Start, ends, true);
             Vector2 endJoin = Join(edge, edge.End, starts, false);
+            joins[i] = (startJoin, endJoin);
+
+            Vector2 delta = edge.End - edge.Start;
+            Vector2 direction = delta.normalized;
+            float startInset = Mathf.Max(0f, Vector2.Dot(startJoin * insetDistance, direction));
+            float endInset = Mathf.Max(0f, Vector2.Dot(endJoin * insetDistance, -direction));
+            float shrink = startInset + endInset;
+            float budget = delta.magnitude * .75f;
+            if (shrink <= budget) continue;
+
+            // Keep a visible segment and apply each corner limit to both adjoining edges.
+            float scale = budget / shrink;
+            bool horizontal = delta.y == 0f;
+            if (startInset > 0f) LimitCorner(edge.Start, startJoin, horizontal, scale);
+            if (endInset > 0f) LimitCorner(edge.End, endJoin, horizontal, scale);
+        }
+
+        for (int i = 0; i < rawEdges.Count; i++)
+        {
+            var edge = rawEdges[i];
+            var (startJoin, endJoin) = joins[i];
             var inset = new RegionBoundarySegment(
-                edge.Start + startJoin * insetDistance, edge.End + endJoin * insetDistance);
-            if (Vector2.Dot(inset.End - inset.Start, edge.End - edge.Start) <= 0f) continue;
+                InsetCorner(edge.Start, startJoin), InsetCorner(edge.End, endJoin));
             _shore.Add(inset);
             _shoreJoins[inset] = (startJoin, endJoin);
+        }
+
+        void LimitCorner(Vector2 point, Vector2 join, bool horizontal, float limit)
+        {
+            var key = (point, join);
+            if (!cornerScales.TryGetValue(key, out var scale)) scale = Vector2.one;
+            if (horizontal) scale.x = Mathf.Min(scale.x, limit);
+            else scale.y = Mathf.Min(scale.y, limit);
+            cornerScales[key] = scale;
+        }
+
+        Vector2 InsetCorner(Vector2 point, Vector2 join)
+        {
+            var inset = join * insetDistance;
+            if (cornerScales.TryGetValue((point, join), out var scale)) inset *= scale;
+            return point + inset;
         }
 
         Vector2 Join(RegionBoundarySegment edge, Vector2 point, Dictionary<Vector2, List<int>> lookup, bool before)

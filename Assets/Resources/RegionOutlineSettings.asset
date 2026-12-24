@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   useUpperCliffSurface: 0
   southBankInset: 0.024
-  shoreInset: {x: 2.04, y: 0.24}
+  shoreInset: {x: 0.45, y: 0.24}
   showShoreline: 1
   showFacilities: 1
   positionOffset: {x: 0, y: 0}
