@@ -9,6 +9,7 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using TMPro;
 using UnityEngine;
@@ -79,6 +80,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private CombatSkillPicker _bombPicker;
     private PlayerStatusPanel _status;
     private PlayerFieldTutorialHudFocus _hudFocus;
+    private TacticalGoalArrow _objectiveArrow;
     private PlayerFieldTutorialCinematic _cinematic;
     private CombatVitalsGroup _playerVitals;
     private CombatVitalsGroup _controlUnitVitals;
@@ -148,6 +150,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         _dayNightBinding = dayNight.BindAuthority(TutorialScope, _clock, 1, () => true, default);
         _weaponHud = _skillHud.GetComponentInChildren<CombatWeaponStack>(true);
         _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
+        _objectiveArrow = CreateObjectiveArrow();
         _hudNext.onClick.AddListener(AdvanceHudPage);
         Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
         _stageHud.Tactical.TryGetAuthoredCameraBounds(out var mapBounds);
@@ -258,7 +261,6 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             _bombTargets[i] = slime;
         }
         _goal = _target.transform;
-        _marker.gameObject.SetActive(true);
     }
 
     private void RemoveBombTargets()
@@ -371,7 +373,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         foreach (var ability in slime.GetComponents<EnemyAbility>()) ability.enabled = false;
         var visual = slime.GetComponent<EnemyHitDeathVisual>();
         visual.BeginDeathFade(Time.timeAsDouble, Time.timeAsDouble);
-        if (_goal == slime.transform) _marker.gameObject.SetActive(false);
+        if (_goal == slime.transform) _goal = null;
         StartCoroutine(HideSlimeAfterFade(slime, visual.DeathFadeDuration));
     }
 
@@ -392,7 +394,6 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             SpawnDefenseWave();
         _capture.Tick(now, _attackers);
         _goal = _capture.Target;
-        _marker.gameObject.SetActive(_goal != null);
         _title.text = $"점유 모의전   ·   공세 {_waveNumber}/{WaveCount}   ·   {_capture.Owned}/{_capture.Total}칸 확보";
         _instruction.text = _capture.Instruction;
         if (_waveNumber == WaveCount && _capture.Complete)
@@ -420,19 +421,59 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         }
         else
             _hudFocus.Clear();
-        if (_guide.enabled && _goal != null)
+    }
+
+    private TacticalGoalArrow CreateObjectiveArrow()
+    {
+        var arrow = new GameObject("Objective Direction", typeof(RectTransform)).AddComponent<TacticalGoalArrow>();
+        var rect = arrow.rectTransform;
+        rect.SetParent(_marker.parent, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+        rect.sizeDelta = new Vector2(24, 28);
+        arrow.color = new Color(.584f, .886f, .8f);
+        arrow.raycastTarget = false;
+        var outline = arrow.gameObject.AddComponent<Outline>();
+        outline.effectDistance = Vector2.one * 1.5f;
+        outline.effectColor = new Color(.08f, .18f, .19f);
+        arrow.gameObject.SetActive(false);
+        return arrow;
+    }
+
+    // 카메라 추적이 끝난 뒤 목표 위의 월드 좌표를 화면에 표시합니다.
+    private void RefreshObjectiveMarker()
+    {
+        if (_objectiveArrow == null) return;
+        bool show = _player != null && _guide.enabled && _goal != null;
+        var camera = _cameraFollow.Manager.OutputCamera;
+        Vector3 screen = show ? camera.WorldToScreenPoint(_goal.position + Vector3.up * 1.6f) : default;
+        show &= screen.z > 0;
+
+        var canvas = (RectTransform)_marker.parent;
+        Rect viewport = camera.pixelRect;
+        bool onScreen = show && viewport.Contains(screen);
+        _marker.gameObject.SetActive(onScreen);
+        _objectiveArrow.gameObject.SetActive(show && !onScreen);
+        if (!show) return;
+
+        if (onScreen)
         {
-            var camera = _cameraFollow.GetComponent<Camera>();
-            Vector3 screen = camera.WorldToScreenPoint(_goal.position + Vector3.up * 1.6f);
-            var canvas = (RectTransform)_marker.parent;
-            // 먼 목표도 찾을 수 있도록 안내 카드 아래의 화면 가장자리에 마커를 유지합니다.
-            Rect viewport = camera.pixelRect;
-            float sideInset = viewport.width * .02f;
-            screen.x = Mathf.Clamp(screen.x, viewport.xMin + sideInset, viewport.xMax - sideInset);
-            screen.y = Mathf.Clamp(screen.y, viewport.yMin + viewport.height * .12f, viewport.yMax - viewport.height * .22f);
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out var point))
                 _marker.anchoredPosition = point;
+            return;
         }
+
+        // 안내 문구와 하단 HUD를 피한 화면 가장자리까지 목표 방향의 직선을 연장합니다.
+        Vector2 direction = (Vector2)screen - viewport.center;
+        Rect safe = Rect.MinMaxRect(viewport.xMin + viewport.width * .04f, viewport.yMin + viewport.height * .12f,
+            viewport.xMax - viewport.width * .04f, viewport.yMax - viewport.height * .22f);
+        float horizontal = direction.x < 0 ? viewport.center.x - safe.xMin : safe.xMax - viewport.center.x;
+        float vertical = direction.y < 0 ? viewport.center.y - safe.yMin : safe.yMax - viewport.center.y;
+        float travel = Mathf.Min(horizontal / Mathf.Max(.001f, Mathf.Abs(direction.x)),
+            vertical / Mathf.Max(.001f, Mathf.Abs(direction.y)));
+        Vector2 edge = viewport.center + direction * travel;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, edge, null, out var arrowPoint))
+            _objectiveArrow.rectTransform.anchoredPosition = arrowPoint;
+        _objectiveArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90);
     }
 
     private bool IsHudPanelPage => _hudPage is HudPage.Status or HudPage.Tactical;
@@ -507,7 +548,15 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
                 break;
             case HudPage.Skills:
                 var slots = _bombPicker.CompactRect;
-                _hudFocus.PointAt(slots, slots, Vector2.down);
+                var dock = _bombPicker.Hud.DisplaySettings?.SkillDock ?? SkillDockPosition.Left;
+                Vector2 arrow = dock switch
+                {
+                    SkillDockPosition.Left => Vector2.left,
+                    SkillDockPosition.Right => Vector2.right,
+                    _ => Vector2.down
+                };
+                _hudFocus.PointAt(slots, _bombPicker.Hud.SlotRect(0), arrow,
+                    secondFrame: _bombPicker.Hud.SlotRect(1));
                 break;
             default:
                 _hudFocus.Clear();
@@ -528,12 +577,16 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         _goal = goal;
         _title.text = title;
         _instruction.text = instruction;
-        _marker.gameObject.SetActive(goal != null);
         _hudDetails.transform.parent.gameObject.SetActive(step == Step.HudOverview);
     }
 
+    private void OnEnable() => Canvas.preWillRenderCanvases += RefreshObjectiveMarker;
+
     private void OnDisable()
     {
+        Canvas.preWillRenderCanvases -= RefreshObjectiveMarker;
+        if (_marker != null) _marker.gameObject.SetActive(false);
+        if (_objectiveArrow != null) _objectiveArrow.gameObject.SetActive(false);
         _cinematic?.Stop();
         if (_hudFocus != null) _hudFocus.Clear();
     }

@@ -50,6 +50,63 @@ public sealed class PlayerFieldTutorialCinematicTests
     }
 
     [UnityTest]
+    public IEnumerator ObjectiveMarkerStaysOverTargetAndArrowPointsOffscreen()
+    {
+        yield return Press(Key.Escape);
+        yield return CheckReturn("이동");
+
+        var marker = Field<RectTransform>("_marker");
+        var arrow = Field<TacticalGoalArrow>("_objectiveArrow");
+        var goal = Field<Transform>("_goal");
+        var player = Field<GameObject>("_player").transform;
+        var follow = Field<MatchCameraFollow>("_cameraFollow");
+        var camera = _camera.OutputCamera;
+        Vector3 target = goal.position + Vector3.up * 1.6f;
+        Vector3 original = player.position;
+        try
+        {
+            // 화면 위·아래 가장자리 근처에서도 마름모는 같은 월드 지점에 표시됩니다.
+            foreach (var offset in new[] { new Vector2(-.6f, .8f), new Vector2(.6f, -.8f) })
+            {
+                MovePlayer(offset);
+                Assert.That(marker.gameObject.activeInHierarchy, Is.True);
+                Assert.That(arrow.gameObject.activeSelf, Is.False);
+                Vector2 expected = camera.WorldToScreenPoint(target);
+                Vector2 actual = RectTransformUtility.WorldToScreenPoint(null, marker.position);
+                Assert.That(Vector2.Distance(actual, expected), Is.LessThan(1f));
+            }
+
+            foreach (var offset in new[] { new Vector2(1.4f, 0), new Vector2(-1.4f, .6f), new Vector2(0, 1.4f), new Vector2(0, -1.4f) })
+            {
+                MovePlayer(offset);
+                Assert.That(marker.gameObject.activeSelf, Is.False);
+                Assert.That(arrow.gameObject.activeInHierarchy, Is.True);
+                Vector2 actual = RectTransformUtility.WorldToScreenPoint(null, arrow.rectTransform.position);
+                Assert.That(camera.pixelRect.Contains(actual), Is.True);
+                Vector2 direction = ((Vector2)camera.WorldToScreenPoint(target) - actual).normalized;
+                Assert.That(Vector2.Dot(arrow.rectTransform.up, direction), Is.GreaterThan(.999f));
+            }
+
+            MovePlayer(new Vector2(.2f, .2f));
+            Assert.That(marker.gameObject.activeInHierarchy, Is.True);
+            Assert.That(arrow.gameObject.activeSelf, Is.False);
+        }
+        finally
+        {
+            player.position = original;
+            follow.SnapToTarget();
+        }
+
+        void MovePlayer(Vector2 offset)
+        {
+            player.position = new Vector3(target.x - offset.x * camera.orthographicSize * camera.aspect,
+                target.y - offset.y * camera.orthographicSize, original.z);
+            follow.SnapToTarget();
+            Canvas.ForceUpdateCanvases();
+        }
+    }
+
+    [UnityTest]
     public IEnumerator EnlargedPanelsAndArrowsStayOnScreen()
     {
         yield return Press(Key.Escape);
@@ -70,14 +127,17 @@ public sealed class PlayerFieldTutorialCinematicTests
         var minimap = hud.Tactical.GetComponentInChildren<LocalMinimapGraphic>(true);
         Assert.That(minimap, Is.Not.Null);
         var mini = minimap.rectTransform;
-        var slots = Field<CombatSkillPicker>("_bombPicker").CompactRect;
+        var picker = Field<CombatSkillPicker>("_bombPicker");
+        var slots = picker.CompactRect;
+        var qSlot = picker.Hud.SlotRect(0);
+        var eSlot = picker.Hud.SlotRect(1);
         var focus = Field<PlayerFieldTutorialHudFocus>("_hudFocus");
         var corners = new Vector3[4];
         Call("NextHudPage");
         foreach (var (target, panel) in new[]
         {
             (player, player), (control, control), ((RectTransform)timer.transform, timer.HeaderBackplate),
-            (mini, mini), ((RectTransform)weapon.transform, weapon.PanelRect), (slots, slots)
+            (mini, mini), ((RectTransform)weapon.transform, weapon.PanelRect), (slots, qSlot)
         })
         {
             var scale = target.localScale;
@@ -102,6 +162,18 @@ public sealed class PlayerFieldTutorialCinematicTests
             var mesh = focus.canvasRenderer.GetMesh();
             Assert.That(mesh.vertexCount, Is.GreaterThan(16));
             foreach (var vertex in mesh.vertices) CheckInside(focus.transform.TransformPoint(vertex), panel.name);
+            CheckBorderMatches(focus, target == slots ? new[] { qSlot, eSlot } : new[] { panel });
+            if (target == slots)
+            {
+                // Q/E의 좌·중·우 배치를 바꿔도 실제 슬롯 두 개를 함께 둘러싸야 합니다.
+                foreach (var dock in new[] { SkillDockPosition.Center, SkillDockPosition.Right, SkillDockPosition.Left })
+                {
+                    settings.SkillDock = dock;
+                    yield return null;
+                    yield return new WaitForSecondsRealtime(.1f);
+                    CheckBorderMatches(focus, new[] { qSlot, eSlot });
+                }
+            }
             Assert.That(dash.GetComponent<CanvasGroup>().alpha, Is.Zero);
             focus.enabled = false;
             Assert.That(Vector2.Distance(target.anchoredPosition, position), Is.LessThan(.1f), panel.name);
@@ -113,6 +185,35 @@ public sealed class PlayerFieldTutorialCinematicTests
             Assert.That(point.x, Is.InRange(0f, (float)Screen.width), label);
             Assert.That(point.y, Is.InRange(0f, (float)Screen.height), label);
         }
+    }
+
+    private static void CheckBorderMatches(PlayerFieldTutorialHudFocus focus, RectTransform[] panels)
+    {
+        var corners = new Vector3[4];
+        Vector2 expectedMin = Vector2.positiveInfinity, expectedMax = Vector2.negativeInfinity;
+        foreach (var panel in panels)
+        {
+            panel.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                Vector2 point = focus.rectTransform.InverseTransformPoint(corner);
+                expectedMin = Vector2.Min(expectedMin, point);
+                expectedMax = Vector2.Max(expectedMax, point);
+            }
+        }
+        var mesh = focus.canvasRenderer.GetMesh();
+        var vertices = mesh.vertices;
+        Assert.That(vertices.Length, Is.GreaterThan(16));
+        Vector2 actualMin = Vector2.positiveInfinity, actualMax = Vector2.negativeInfinity;
+        // 테두리는 네 개의 사각형(16 정점)으로 구성되고 그 뒤에 화살표가 이어집니다.
+        for (int i = 0; i < 16; i++)
+        {
+            actualMin = Vector2.Min(actualMin, vertices[i]);
+            actualMax = Vector2.Max(actualMax, vertices[i]);
+        }
+        const float borderMargin = 7f;
+        Assert.That(Vector2.Distance(actualMin, expectedMin - Vector2.one * borderMargin), Is.LessThan(.5f), panels[0].name);
+        Assert.That(Vector2.Distance(actualMax, expectedMax + Vector2.one * borderMargin), Is.LessThan(.5f), panels[0].name);
     }
 
     [UnitySetUp]

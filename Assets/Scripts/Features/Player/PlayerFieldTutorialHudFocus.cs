@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>HUD 안내 중 실제 패널을 확대하고 움직이는 화살표로 가리킵니다.</summary>
-[DefaultExecutionOrder(1000)]
+// 전술 HUD의 LateUpdate(1100)에서 미니맵 배치까지 확정한 뒤 강조합니다.
+[DefaultExecutionOrder(1200)]
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
 {
@@ -14,6 +15,7 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
     private readonly Vector3[] _corners = new Vector3[4];
     private RectTransform _target;
     private RectTransform _frame;
+    private RectTransform _secondFrame;
     private RectTransform _keepAbove;
     private Vector2? _fixedCorner;
     private Vector2 _normalPosition, _appliedPosition;
@@ -21,7 +23,6 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
     private Vector3 _appliedScale;
     private Vector2 _direction;
     private float _arrowOffset;
-    private Rect _bounds;
     private float _startedAt;
     private float _arrowGap;
 
@@ -39,12 +40,22 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
     }
 
     internal void PointAt(RectTransform target, RectTransform frame, Vector2 direction, Vector2? fixedCorner = null,
-        float arrowOffset = 0, RectTransform keepAbove = null)
+        float arrowOffset = 0, RectTransform keepAbove = null, RectTransform secondFrame = null)
     {
-        if (_target == target) return;
+        if (_target == target)
+        {
+            _frame = frame;
+            _secondFrame = secondFrame;
+            _direction = direction;
+            _fixedCorner = fixedCorner;
+            _arrowOffset = arrowOffset;
+            _keepAbove = keepAbove;
+            return;
+        }
         Clear();
         _target = target;
         _frame = frame;
+        _secondFrame = secondFrame;
         _fixedCorner = fixedCorner;
         _keepAbove = keepAbove;
         _normalPosition = _appliedPosition = target.anchoredPosition;
@@ -67,7 +78,8 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
             _target.anchoredPosition = _normalPosition;
         }
         _target = null;
-        _bounds = default;
+        _frame = null;
+        _secondFrame = null;
         base.OnDisable();
     }
 
@@ -123,7 +135,6 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
         _appliedPosition = _target.anchoredPosition +
             (Vector2)_target.parent.InverseTransformVector(rectTransform.TransformVector(offset));
         _target.anchoredPosition = _appliedPosition;
-        _bounds = new Rect(panel.min + offset - Vector2.one * 6, panel.size + Vector2.one * 12);
         float phase = Mathf.Repeat(elapsed, ArrowCycleSeconds) / ArrowCycleSeconds;
         _arrowGap = ArrowNearestGap + ArrowTravel * (.5f + .5f * Mathf.Cos(phase * 2f * Mathf.PI));
         SetVerticesDirty();
@@ -133,23 +144,34 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
     {
         Vector2 min = Vector2.positiveInfinity;
         Vector2 max = Vector2.negativeInfinity;
-        _frame.GetWorldCorners(_corners);
+        ExpandBounds(_frame, ref min, ref max);
+        if (_secondFrame != null) ExpandBounds(_secondFrame, ref min, ref max);
+        return new Rect(min, max - min);
+    }
+
+    private void ExpandBounds(RectTransform frame, ref Vector2 min, ref Vector2 max)
+    {
+        frame.GetWorldCorners(_corners);
         foreach (Vector3 corner in _corners)
         {
             var point = (Vector2)rectTransform.InverseTransformPoint(corner);
             min = Vector2.Min(min, point);
             max = Vector2.Max(max, point);
         }
-        return new Rect(min, max - min);
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
-        if (_bounds.width <= 0 || _bounds.height <= 0) return;
+        if (_frame == null || !_frame.gameObject.activeInHierarchy) return;
 
-        Vector2 min = _bounds.min;
-        Vector2 max = _bounds.max;
+        // Canvas 레이아웃이 끝난 실제 카드 모서리를 다시 읽어 테두리와 화살표를 맞춥니다.
+        Rect panel = Measure();
+        if (panel.width <= 0 || panel.height <= 0) return;
+        Rect bounds = new(panel.min - Vector2.one * 6, panel.size + Vector2.one * 12);
+
+        Vector2 min = bounds.min;
+        Vector2 max = bounds.max;
         Vector2 topLeft = new(min.x, max.y);
         Vector2 bottomRight = new(max.x, min.y);
         var border = new Color(color.r, color.g, color.b, .6f);
@@ -158,9 +180,9 @@ public sealed class PlayerFieldTutorialHudFocus : MaskableGraphic
         Line(mesh, max, bottomRight, 2, border);
         Line(mesh, bottomRight, min, 2, border);
 
-        float radius = Mathf.Abs(_direction.x) * _bounds.width * .5f + Mathf.Abs(_direction.y) * _bounds.height * .5f;
-        Vector2 tip = _bounds.center - _direction * (radius + _arrowGap);
-        tip.x += _bounds.width * _arrowOffset;
+        float radius = Mathf.Abs(_direction.x) * bounds.width * .5f + Mathf.Abs(_direction.y) * bounds.height * .5f;
+        Vector2 tip = bounds.center - _direction * (radius + _arrowGap);
+        tip.x += bounds.width * _arrowOffset;
         Vector2 back = -_direction * 14f;
         Vector2 side = Vector2.Perpendicular(_direction) * 11f;
         Line(mesh, tip, tip - _direction * 47f, 5, color);
