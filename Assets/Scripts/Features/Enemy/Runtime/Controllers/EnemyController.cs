@@ -140,7 +140,7 @@ public abstract class EnemyController : MonoBehaviour
         if (enemyAbility == null || !enemyAbility.TryUse(conditionAlreadyChecked))
             return false;
 
-        enemyAnimation.PlayAbilityAnimation();
+        enemyAnimation.PlayAbilityAnimation(enemyAbility is EnemyProjectileAbility { UsesSingleShotAnimation: true });
         return true;
     }
 
