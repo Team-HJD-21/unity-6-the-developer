@@ -26,9 +26,9 @@ Shader "Field/Stage1ShoreWaves"
             float4 _PlungeZones[8];
             int _PlungeCount;
 
-            float2 waterfallProfile(float2 cell)
+            float3 waterfallProfile(float2 cell, float fallTime)
             {
-                float2 profile = 0;
+                float3 profile = 0;
                 [unroll] for (int i = 0; i < 8; i++)
                 {
                     float activeZone = i < _PlungeCount ? 1 : 0;
@@ -41,7 +41,9 @@ Shader "Field/Stage1ShoreWaves"
                                          * (1 - smoothstep(.58, 1.15, alongFall));
                     float landing = span * (1 - smoothstep(-.7, .5, delta.y))
                                          * smoothstep(-7.5, -.65, delta.y);
-                    profile = max(profile, float2(cascade, landing) * activeZone);
+                    float spread = length(float2(delta.x * .72, delta.y));
+                    float ripple = .5 + .5 * sin(spread * 7.4 - fallTime);
+                    profile = max(profile, float3(cascade, landing, landing * ripple) * activeZone);
                 }
                 return profile;
             }
@@ -156,16 +158,14 @@ Shader "Field/Stage1ShoreWaves"
                 float bankFoam = foamBand * foamBreaks * coverage * (1 - smoothstep(.15, .58, footprint));
 
                 half3 stillLight = lake(p, bankDistance, edge, footprint).rgb;
-                float2 fall = waterfallProfile(cell);
+                float fallTime = _Time.y * (_Speed * 3.8);
+                float3 fall = waterfallProfile(cell, fallTime);
                 float plunge = fall.y;
                 half3 currentLight = half3(.74, 1, 1.08) * downstreamRipples(p, footprint)
                                    * strength * .81;
                 half3 light = lerp(stillLight, currentLight, smoothstep(0, 1, flow)) * (1 - .66 * plunge);
 
-                float fallTime = _Time.y * (_Speed * 3.8);
-                float spread = length(float2(cell.x * .72, cell.y));
-                float ripple = .5 + .5 * sin(spread * 7.4 + fallTime);
-                float landingLight = plunge * coverage * (.012 + .066 * foamBreaks * ripple);
+                float landingLight = coverage * (.012 * plunge + .066 * foamBreaks * fall.z);
                 light += half3(.62,.90,1.08) * landingLight;
                 half3 waterColor = half3(.055,.10,.091) * shallow
                                  + half3(0,.025,.068) * deep
