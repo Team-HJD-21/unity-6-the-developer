@@ -55,8 +55,26 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         int width = bounds.size.x;
         int height = bounds.size.y;
         var distance = new float[tiles.Length];
+        bool river = mode == WaterFlowProfile.WaterMode.River;
         for (int i = 0; i < tiles.Length; i++)
-            distance[i] = ground[i] || (mode == WaterFlowProfile.WaterMode.River && tiles[i] != waterTile) ? 0 : width + height;
+        {
+            if (ground[i] || (river && tiles[i] != waterTile))
+            {
+                distance[i] = 0f;
+                continue;
+            }
+
+            distance[i] = width + height;
+            if (!river) continue;
+            int x = i % width;
+            int y = i / width;
+            var cell = new Vector3Int(bounds.xMin + x, bounds.yMin + y, bounds.zMin);
+            if ((x == 0 && groundMap.HasTile(cell + Vector3Int.left)) ||
+                (x == width - 1 && groundMap.HasTile(cell + Vector3Int.right)) ||
+                (y == 0 && groundMap.HasTile(cell + Vector3Int.down)) ||
+                (y == height - 1 && groundMap.HasTile(cell + Vector3Int.up)))
+                distance[i] = 1f;
+        }
 
         // 대각선 거리도 반영해 계단형 해안에서 파동이 꺾이는 현상을 줄인다.
         for (int i = 0; i < distance.Length; i++) Relax(i, -1);
