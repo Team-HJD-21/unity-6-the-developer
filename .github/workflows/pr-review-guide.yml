@@ -29,6 +29,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout: |
             /AGENTS.md
@@ -45,6 +46,8 @@ jobs:
       # This workflow has a secret. Check out the trusted base only and read the PR as data.
       - name: Prepare the PR diff as review input
         id: prepare
+        env:
+          REVIEW_GIT_TOKEN: ${{ github.token }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
@@ -55,12 +58,11 @@ jobs:
             if (current.state !== 'open' || current.draft || current.head.sha !== eventPr.head.sha) return;
 
             if (current.base.sha !== context.sha) return;
-            const { reviewFrom, reviewFiles } = require('./.github/scripts/pr-review-scope.cjs');
+            const { reviewFrom, gitReviewScope } = require('./.github/scripts/pr-review-scope.cjs');
             const comments = await github.paginate(github.rest.issues.listComments,
               { ...context.repo, issue_number: eventPr.number, per_page: 100 });
             const from = reviewFrom(context.payload.action, comments, current);
-            const all = await github.paginate(github.rest.pulls.listFiles, { ...params, per_page: 100 });
-            const files = await reviewFiles(github, context.repo, all, from, current.head.sha);
+            const { scoped: files } = gitReviewScope(current.base.sha, current.head.sha, from);
             if (!files.length) return;
             core.setOutput('review_from', from);
             const { data: after } = await github.rest.pulls.get(params);
@@ -120,6 +122,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout: /.github/scripts/
           sparse-checkout-cone-mode: false
@@ -129,6 +132,7 @@ jobs:
           REVIEW: ${{ needs.generate.outputs.review }}
           REVIEW_FROM: ${{ needs.generate.outputs.review_from }}
           REVIEW_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          REVIEW_GIT_TOKEN: ${{ github.token }}
         with:
           script: |
             const eventPr = context.payload.pull_request;
@@ -158,10 +162,7 @@ jobs:
             const body = `${marker}\n## PR 리뷰 가이드\n\n**PR 요약**\n\n${summary}\n\n검토 범위 · ${from ? from.slice(0, 7) + " 이후 변경" : "PR 전체"}\n\n기준 커밋 [\`${sha.slice(0, 7)}\`](${commitUrl}) · 기준 시각 ${committedAt} KST${reviewResult}\n\n${guide}`;
             async function publishFindings() {
               const pull = { ...context.repo, pull_number: eventPr.number };
-              const [files, prior] = await Promise.all([
-                github.paginate(github.rest.pulls.listFiles, { ...pull, per_page: 100 }),
-                github.paginate(github.rest.pulls.listReviewComments, { ...pull, per_page: 100 }),
-              ]);
+              const prior = await github.paginate(github.rest.pulls.listReviewComments, { ...pull, per_page: 100 });
               const { data: latest } = await github.rest.pulls.get(pull);
               if (latest.state !== 'open' || latest.draft || latest.head.sha !== sha || latest.base.sha !== current.base.sha || latest.head.repo?.id !== context.payload.repository.id) return;
 
@@ -177,9 +178,9 @@ jobs:
                 }
               }
 
-              const { reviewFiles, findingAnchor } = require('./.github/scripts/pr-review-scope.cjs');
-              const scoped = await reviewFiles(github, context.repo, files, from, sha);
-              const anchorAt = findingAnchor(files, scoped);
+              const { gitReviewScope, findingAnchor } = require('./.github/scripts/pr-review-scope.cjs');
+              const { full, scoped } = gitReviewScope(current.base.sha, sha, from);
+              const anchorAt = findingAnchor(full, scoped);
               const commentsToPost = [];
               for (const finding of result.findings.slice(0, 15)) {
                 if (!finding || typeof finding.path !== 'string' || !Number.isSafeInteger(finding.line) || finding.line < 1) continue;
@@ -238,6 +239,8 @@ jobs:
 
       - name: Collect bot findings and the before and after code
         id: prepare
+        env:
+          REVIEW_GIT_TOKEN: ${{ github.token }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
