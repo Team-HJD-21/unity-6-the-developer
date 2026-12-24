@@ -14,12 +14,12 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>축소 훈련장에서 이동, 스킬 장착과 사용, 사격, 포탑 가동과 수리를 연습합니다.</summary>
+/// <summary>축소 훈련장에서 이동, 스킬, 사격, 포탑 운용과 제어장치 주변 점유를 연습합니다.</summary>
 // 대화 건너뛰기에 쓴 Esc를 AppRoot의 메뉴 처리보다 먼저 소비합니다.
 [DefaultExecutionOrder(-400)]
 public sealed class PlayerFieldTutorial : MonoBehaviour
 {
-    private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Defend, Complete, Failed }
+    private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Briefing, Defend, Complete, Failed }
     private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Ammo, Dash }
 
     // 필드에서는 화면 표시와 전투 중 확인할 정보만 설명합니다.
@@ -40,10 +40,11 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     // 가운데를 비워 폭탄 한 발의 범위에 슬라임 세 마리를 넣습니다.
     private static readonly Vector2[] BombTargetOffsets = { new(-2.6f, 0f), new(1.8f, 2.1f), new(1.8f, -2.1f) };
 
-    // 기존 방어 등장 지점을 기준으로 좌우 간격을 두고 함께 등장합니다.
+    private const int WaveCount = 3;
+    private const double SecondWaveDelay = 6;
     private static readonly Vector2[] DefenseSpawnOffsets =
     {
-        Vector2.zero, new(-1.75f, 2.25f), new(-1.75f, -2.25f), new(-3.5f, 1.1f), new(-3.5f, -1.1f)
+        Vector2.zero, new(-1.75f, 2.25f), new(-1.75f, -2.25f)
     };
 
     [SerializeField] private GameObject _playerPrefab;
@@ -88,8 +89,12 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private MatchClock _clock;
     private IDisposable _dayNightBinding;
     private Step _step;
-    private EnemyHealth[] _defenseWave;
-    private int _remainingAttackers;
+    private readonly List<EnemyHealth> _attackers = new();
+    private int _waveNumber;
+    private double _defenseStartedAt;
+    private PlayerTutorialCapture _capture;
+    private double _nextCaptureSample;
+    private double _finishAt;
     private HudPage _hudPage;
     private bool _hudPanelOpened;
     private Transform _goal;
@@ -124,6 +129,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         FieldTurretInstanceRegistry.LevelDowngraded += OnTurretReplaced;
 
         // 필드 HUD를 이 훈련장의 로컬 플레이어에 연결합니다.
+        _capture = new PlayerTutorialCapture(TutorialScope, _power, _controlUnit.transform.position);
         _stageHud.BindLocalActor(TutorialScope, LocalPlayer, _player);
         _skillHud.BindLocalPlayer(_skills);
         // 전장 진입 암전과 안내 문구 대신 시뮬레이터의 첫 대화를 보여 줍니다.
@@ -191,6 +197,10 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
                 Enter(Step.Repair, "실습 6 / 7   포탑 수리", "1번으로 스패너를 들고 좌클릭으로 포탑 체력을 가득 채우세요.", _turret.transform);
                 break;
             case Step.Repair when _turret.CurrentHealth >= _turret.MaxHealth:
+                if (IsPanelOpen) break;
+                BeginCaptureBriefing();
+                break;
+            case Step.Briefing:
                 StartDefense();
                 break;
             case Step.Defend:
@@ -303,20 +313,34 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         RemoveBombTargets();
     }
 
+    private void BeginCaptureBriefing()
+    {
+        Enter(Step.Briefing, "실습 7 / 7   점유 모의전", "제어장치에서 포탑까지 전선을 이으세요.");
+        _cinematic.PlayCapture(_turret.transform);
+    }
+
     private void StartDefense()
     {
-        _defenseWave = new EnemyHealth[DefenseSpawnOffsets.Length];
-        _defenseWave[0] = _attacker;
-        for (int i = 1; i < _defenseWave.Length; i++)
-        {
-            Vector3 position = _attacker.transform.position + (Vector3)DefenseSpawnOffsets[i];
-            _defenseWave[i] = Instantiate(_attacker, position, _attacker.transform.rotation, transform);
-            _defenseWave[i].gameObject.name = $"Defense Slime {i + 1}";
-        }
+        _defenseStartedAt = FieldSimulationTime.Seconds(this);
+        Enter(Step.Defend, "실습 7 / 7   점유 모의전", "슬라임을 막고 포탑까지 연결하세요.");
+        SpawnDefenseWave();
+        UpdateDefense();
+    }
 
-        _remainingAttackers = _defenseWave.Length;
-        Enter(Step.Defend, "실습 7 / 7   방어", DefenseInstruction(), _attacker.transform);
-        foreach (var enemy in _defenseWave) ActivateSlime(enemy, stationary: false);
+    private void SpawnDefenseWave()
+    {
+        _waveNumber++;
+        // 마지막 무리는 이미 확보한 가운데 칸 대신 포탑 쪽 미점유 칸에서 출발합니다.
+        Vector3 origin = _attacker.transform.position;
+        if (_waveNumber == WaveCount)
+            origin.x -= (float)_power.Regions.Snapshot.Definition.Geometry.CellWidth;
+        foreach (var offset in DefenseSpawnOffsets)
+        {
+            var slime = Instantiate(_attacker, origin + (Vector3)offset, _attacker.transform.rotation, transform);
+            slime.gameObject.name = $"Defense Slime {_attackers.Count + 1}";
+            _attackers.Add(slime);
+            ActivateSlime(slime, stationary: false);
+        }
     }
 
     // 훈련장은 서버에 스폰하지 않으므로 같은 슬라임 프리팹의 로컬 피격·사망 연출을 연결합니다.
@@ -363,28 +387,27 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void UpdateDefense()
     {
-        int alive = 0;
-        Transform firstAlive = null;
-        foreach (var enemy in _defenseWave)
+        double now = FieldSimulationTime.Seconds(this);
+        // 표본 사이의 게임 시간은 점유 규칙이 누적하므로 안내 문구는 초당 열 번만 갱신합니다.
+        if (now < _nextCaptureSample) return;
+        _nextCaptureSample = now + .1;
+        if ((_waveNumber == 1 && now - _defenseStartedAt >= SecondWaveDelay) ||
+            (_waveNumber == 2 && _capture.Owned >= 2))
+            SpawnDefenseWave();
+        _capture.Tick(now, _attackers);
+        _goal = _capture.Target;
+        _marker.gameObject.SetActive(_goal != null);
+        _title.text = $"점유 모의전   ·   공세 {_waveNumber}/{WaveCount}   ·   {_capture.Owned}/{_capture.Total}칸 확보";
+        _instruction.text = _capture.Instruction;
+        if (_waveNumber == WaveCount && _capture.Complete)
         {
-            if (enemy == null || enemy.IsDead) continue;
-            alive++;
-            if (firstAlive == null) firstAlive = enemy.transform;
-        }
-        if (alive == 0)
-        {
-            if (IsPanelOpen) return;
-            Enter(Step.Complete, "실습 완료", "전투 HUD를 확인하고 제어장치를 방어했습니다.");
+            // 마지막 칸이 칠해지는 동안 전장을 보여 준 뒤 엔딩 대화로 넘어갑니다.
+            if (_finishAt == 0) _finishAt = now + 1.5;
+            if (IsPanelOpen || now < _finishAt) return;
+            Enter(Step.Complete, "실습 완료", "제어장치를 지키고 포탑까지 점유했습니다.");
             _cinematic.PlayEnding();
-            return;
         }
-        if (alive == _remainingAttackers) return;
-        _remainingAttackers = alive;
-        _goal = firstAlive;
-        _instruction.text = DefenseInstruction();
     }
-
-    private string DefenseInstruction() => $"제어장치를 지키세요. 남은 슬라임 {_remainingAttackers}마리";
 
     private bool IsPanelOpen => _stageHud.Tactical.IsOpen || _status.IsOpen || _bossEntrance.IsPlaying;
 
@@ -508,6 +531,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private void OnDestroy()
     {
         _cinematic?.Dispose();
+        _capture?.Dispose();
         if (_bomb != null) _bomb.Placed -= OnPracticeBombPlaced;
         EndBombPractice();
         FieldTurretInstanceRegistry.LevelUpgraded -= OnTurretReplaced;

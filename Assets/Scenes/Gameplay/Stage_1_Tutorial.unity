@@ -939,13 +939,13 @@ MonoBehaviour:
   maximumPower: 250
   fixedMaximumPower: 0
   destructionPowerReturnPercent: 50
-  unlockGridOrigin: {x: 0, y: 0}
+  unlockGridOrigin: {x: -63, y: 18}
   unlockGridOriginZ: 0
-  unlockGridMapWidth: 275
-  unlockGridMapHeight: 275
-  unlockGridCellsX: 16
-  unlockGridCellsY: 16
-  unlockZoneCount: 4
+  unlockGridMapWidth: 45
+  unlockGridMapHeight: 20
+  unlockGridCellsX: 3
+  unlockGridCellsY: 1
+  unlockZoneCount: 1
 --- !u!4 &200109729
 Transform:
   m_ObjectHideFlags: 0

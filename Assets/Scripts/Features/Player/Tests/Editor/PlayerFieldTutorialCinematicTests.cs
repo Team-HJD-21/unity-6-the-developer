@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using TMPro;
@@ -148,7 +150,7 @@ public sealed class PlayerFieldTutorialCinematicTests
         yield return Press(Key.Enter);
         CheckLine("특전사");
         yield return Press(Key.Enter);
-        CheckLine("통신");
+        CheckLine("전역한 지가 오래돼서요");
         var mouse = InputSystem.AddDevice<Mouse>();
         try
         {
@@ -209,15 +211,64 @@ public sealed class PlayerFieldTutorialCinematicTests
         yield return Press(Key.Escape);
         yield return CheckReturn("포탑 가동");
 
-        Call("StartDefense");
-        // 오프라인 슬라임은 활성화 다음 프레임의 Start에서 체력을 초기화합니다.
+        var turret = Field<FieldTurretBase>("_turret");
+        turret.RequestActivation(true);
         yield return null;
-        foreach (var enemy in Field<EnemyHealth[]>("_defenseWave"))
+        Assert.That(turret.IsActivated, Is.True);
+        Assert.That(turret.Repair(turret.MaxHealth), Is.True);
+        yield return null;
+        CheckLine("입자");
+        var power = Field<FieldTurretController>("_power");
+        Assert.That(power.Regions.Snapshot.CapturedCellCount, Is.EqualTo(1));
+        Assert.That(turret.IsActivated, Is.True);
+        yield return Press(Key.Enter);
+        CheckLine("2초");
+        yield return Press(Key.Enter);
+        CheckLine("30초");
+        CheckLine("10초");
+        var attackers = Field<List<EnemyHealth>>("_attackers");
+        Assert.That(attackers, Is.Empty);
+        yield return Press(Key.Enter);
+        yield return CheckReturn("점유 모의전");
+        float deadline = Time.realtimeSinceStartup + 40f;
+        double startedAt = Time.timeAsDouble;
+        var instruction = Field<TMP_Text>("_instruction");
+        var center = Field<ControlUnitHealth>("_controlUnit").transform.position;
+        center.z = 0;
+        Assert.That(NavMesh.SamplePosition(center, out var hit, 10f, NavMesh.AllAreas), Is.True);
+        var path = new NavMeshPath();
+        for (int wave = 1; wave <= 3; wave++)
         {
-            enemy.TakeDamage(100000);
-            Assert.That(enemy.IsDead, Is.True, enemy.name);
+            while (attackers.Count < wave * 3 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(attackers, Has.Count.EqualTo(wave * 3));
+            Assert.That(power.Regions.Snapshot.CapturedCellCount, Is.EqualTo(wave == 3 ? 2 : 1));
+            if (wave == 2) Assert.That(Time.timeAsDouble - startedAt, Is.GreaterThan(5.5));
+            if (wave == 3) Assert.That(Time.timeAsDouble - startedAt, Is.GreaterThan(9.5));
+            // 3번째 공세도 포탑 왼쪽에서 제어장치까지 실제 이동 경로가 있어야 합니다.
+            yield return null;
+            for (int i = (wave - 1) * 3; i < wave * 3; i++)
+            {
+                var enemy = attackers[i];
+                if (wave == 3) Assert.That(enemy.transform.position.x, Is.LessThan(turret.transform.position.x));
+                Assert.That(enemy.GetComponent<NavMeshAgent>().isOnNavMesh, Is.True, enemy.name);
+                Assert.That(NavMesh.CalculatePath(enemy.transform.position, hit.position, NavMesh.AllAreas, path), Is.True);
+                Assert.That(path.status, Is.EqualTo(NavMeshPathStatus.PathComplete), enemy.name);
+                enemy.TakeDamage(100000);
+                Assert.That(enemy.IsDead, Is.True, enemy.name);
+            }
+            while (attackers[wave * 3 - 1].gameObject.activeSelf && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(attackers.TrueForAll(enemy => !enemy.gameObject.activeSelf), Is.True);
+            Assert.That(_screen.gameObject.activeSelf, Is.False, "적 처치만으로 점유를 건너뛸 수 없습니다.");
+            Assert.That(instruction.text, Does.Contain("칸 밖에서도"));
+            Assert.That(instruction.preferredWidth, Is.LessThanOrEqualTo(instruction.rectTransform.rect.width));
         }
-        yield return null;
+        while (!_screen.gameObject.activeSelf && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(Time.timeAsDouble - startedAt, Is.GreaterThan(19.5));
+        Assert.That(attackers, Has.Count.EqualTo(9));
+        Assert.That(power.Regions.Snapshot.CapturedCellCount, Is.EqualTo(3));
+        var tactical = Field<InitialStagePlayerHUD>("_stageHud").Tactical;
+        Assert.That(tactical.Regions?.CapturedCellCount, Is.EqualTo(3));
+        Assert.That(tactical.DisplayedRegions?.CapturedCellCount, Is.EqualTo(3));
         CheckLine("훈련 끝");
         yield return Press(Key.Enter);
         CheckLine("풍향계");
@@ -240,6 +291,36 @@ public sealed class PlayerFieldTutorialCinematicTests
         int initial = target.CurrentHealth;
         float deadline = Time.realtimeSinceStartup + 2f;
         while (target.CurrentHealth == initial && Time.realtimeSinceStartup < deadline) yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator TrainingSlimesReachTheControlUnitPerimeterAndContestTheNextCell()
+    {
+        yield return Press(Key.Escape);
+        yield return CheckReturn("이동");
+        Call("BeginCaptureBriefing");
+        yield return Press(Key.Escape);
+        yield return CheckReturn("점유 모의전");
+        var wave = Field<List<EnemyHealth>>("_attackers");
+        Assert.That(wave, Has.Count.EqualTo(3));
+        var controlUnit = Field<ControlUnitHealth>("_controlUnit");
+        Vector3 center = controlUnit.transform.position;
+        center.z = 0;
+        Assert.That(NavMesh.SamplePosition(center, out var hit, 10f, NavMesh.AllAreas), Is.True);
+        Assert.That(hit.distance, Is.GreaterThan(4f).And.LessThanOrEqualTo(10f));
+        // 실제 필드에서 적이 다음 칸을 2초간 막은 뒤 제어장치 외곽에 도달해 공격할 수 있어야 합니다.
+        var instruction = Field<TMP_Text>("_instruction");
+        float deadline = Time.realtimeSinceStartup + 15f;
+        while (!instruction.text.Contains("점유 중단") && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(instruction.text, Does.Contain("점유 중단"));
+        foreach (var slime in wave)
+        {
+            var agent = slime.GetComponent<NavMeshAgent>();
+            Assert.That(agent.hasPath, Is.True, slime.name);
+            Assert.That(agent.isStopped, Is.False, slime.name);
+        }
+        while (controlUnit.CurrentHealth == controlUnit.MaxHealth && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(controlUnit.CurrentHealth, Is.LessThan(controlUnit.MaxHealth));
     }
 
     [UnityTest]

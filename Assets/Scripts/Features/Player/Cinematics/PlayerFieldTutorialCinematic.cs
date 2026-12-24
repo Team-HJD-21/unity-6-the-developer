@@ -37,11 +37,11 @@ internal sealed class PlayerFieldTutorialCinematic : IDisposable
 
     // 스토리 3~4장. 착륙 전이므로 훈련을 마쳐도 실제 대피소가 복구되지는 않습니다.
     internal void PlayOpening() => Play(
-        ("조종사", "닷새 동안 고치신 지도, 시뮬레이터에 올렸습니다.", _controlUnit, 14f),
+        ("조종사", "닷새 동안 고치신 지도, 시뮬레이터에 올렸습니다.\n후보지가 세 군데 남았네요.", _controlUnit, 14f),
         ("개발자", "산사태에 관측기 세 대가 묻혔는데도 저 제어장치엔 전부 정상으로 떠요.", _controlUnit, 9f),
-        ("개발자", "제가 짠 프로그램이니 제가 가서 고쳐야죠.\n대피소에 세 사람이 기다리고 있어요.", _player, 8f),
-        ("조종사", "그럼 훈련 시작하죠. 특전사 출신이시니까 이동은 건너뛸까요?", _player, 6f),
-        ("개발자", "그때도 제 주특기는 통신이었는데요.", _player, 4.5f));
+        ("개발자", "내일 내리면 대피소부터 연결하죠.\n세 사람이 난방을 줄여 가며 버티고 있어요.", _player, 8f),
+        ("조종사", "특전사 출신이시니까 이동은 건너뛸까요?", _player, 6f),
+        ("개발자", "전역한 지가 오래돼서요. 이동 조작도 가물가물합니다. 처음부터 하죠.", _player, 4.5f));
 
     internal void PlayBomb() => Play(
         ("개발자", "아휴. 개발이나 하고 싶었는데. 이거 뭐부터였더라?", _player, 5f),
@@ -51,11 +51,16 @@ internal sealed class PlayerFieldTutorialCinematic : IDisposable
         ("호위병", "선발대가 설치해 둔 포탑입니다. 산사태 때 전력이 끊겼어요.", turret, 8f),
         ("개발자", "전력부터 연결하죠. 나머지는… 스패너 하나면 되겠는데요?", turret, 5.5f));
 
+    internal void PlayCapture(Transform turret) => Play(
+        ("개발자", "제어장치에서 포탑까지 입자를 보내 볼게요.\n확보한 칸의 상하좌우가 비면 자동으로 퍼집니다.", _controlUnit, 13f),
+        ("호위병", "적이 2초 동안 버티면 점유가 멈춰요.\n적을 몰아내면 멈춘 지점부터 다시 차오릅니다.", turret, 14f),
+        ("조종사", $"실전에서는 한 칸에 30초, 이번 훈련은 {PlayerTutorialCapture.HoldSeconds}초예요.\n슬라임이 세 차례 몰려옵니다. 포탑까지 연결해 보세요.", turret, 14f));
+
     internal void PlayEnding() => Play(
-        ("개발자", "훈련 끝난 거죠? 아휴, 장갑 안이 땀으로 다 젖었네.", _player, 6f),
+        ("개발자", "포탑까지 연결됐네요. 훈련 끝난 거죠?\n아휴, 장갑 안이 땀으로 다 젖었네.", _player, 6f),
         ("조종사", "대피소에서 다섯 번째 풍향계 사진이 왔습니다.\n오늘도 해가 지니까 바람이 바뀌네요.", _controlUnit, 12f),
         ("개발자", "내일은 사진 안 보내셔도 된다고 전해 주세요.", _player, 7f),
-        ("개발자", "여섯 번째는 제가 거기서 보겠다고 약속했거든요.", _player, 4.5f));
+        ("개발자", "여섯 번째는 제가 거기서 보겠습니다.", _player, 4.5f));
 
     private void Play(params (string Speaker, string Text, Transform Subject, float Size)[] lines)
     {
