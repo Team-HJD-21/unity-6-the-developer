@@ -246,6 +246,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 presentation.Controller.RegionGridId != snapshot.GridId || presentation.Controller.RegionRevision != snapshot.Revision ||
                 presentation.Controller.RegionMode != snapshot.Mode) return;
             var actors = Object.FindObjectsByType<PlayerActorIdentity>(FindObjectsSortMode.None);
+            var partner = _binding.FieldPartner;
+            if (!partner.HasValue || partner.Value.MaxHealth <= 0 ||
+                partner.Value.Player != descriptor.Participants.Single(member => member.IsHost).PlayerId) return;
             if (!_binding.Matches.TryResolveParticipant(_session.LocalConnectionId, out PlayerId player) ||
                 actors.Length != 1 || actors[0].PlayerId != player) return;
             var localCamera = CameraManager.Current;

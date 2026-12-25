@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using TeamHJD.Game.Infrastructure;
 using TeamHJD.Game.Presentation.Scene;
@@ -28,6 +29,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private uint _sequence;
         private uint _localDashSequence;
         private uint _receivedState;
+        private uint _actionSequence;
+        private IFieldCombatBinding _localCombat;
+        private IDamageableTarget _hostHealth;
+        private readonly MatchParticipantBinding _host;
+        private double _lastStateAt;
+        private FieldPartnerState? _partner;
+        public FieldPartnerState? Partner => IsCurrent && Time.unscaledTimeAsDouble - _lastStateAt < 1 ? _partner : null;
         private bool _disposed;
 
         private sealed class RemotePlayer
@@ -35,6 +43,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public GameObject Actor;
             public IFieldPlayerNetworkBinding Input;
             public IDamageableTarget Health;
+            public PlayerId Id;
+            public IFieldCombatBinding Combat;
             public IDisposable Registration;
             public uint InputSequence;
             public uint DashSequence;
@@ -47,11 +57,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _matches = binding.Matches;
             _descriptor = _matches.Descriptor;
             _fieldScene = scene.gameObject.scene;
-            _transport = new NgoFieldPlayerTransport(manager, _descriptor.DescriptorId);
+            foreach (var participant in _descriptor.Participants)
+                if (participant.IsHost) _host = participant;
+            _transport = new NgoFieldPlayerTransport(manager, _descriptor.DescriptorId, _host.PlayerId);
             try
             {
                 if (manager.IsServer)
                 {
+                    _localActor = scene.LocalPlayerActors[_host.PlayerId];
+                    _hostHealth = _localActor.GetComponent<IDamageableTarget>();
+                    _localCombat = _localActor.GetComponent<IFieldCombatBinding>();
+                    if (_localCombat != null) _localCombat.Performed += ConfirmHostAction;
                     _authorityActors = scene.SpawnRemoteAuthorityPlayers(_descriptor, manager.LocalClientId);
                     foreach (var peer in _descriptor.Participants)
                     {
@@ -63,12 +79,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                             throw new InvalidOperationException("The field Player prefab must provide movement and health on the Host.");
                         input.BindRemoteAuthority();
                         var registration = binding.RegisterAuthorityPlayerActor(_descriptor.Config.MatchId, peer.PlayerId, actor);
-                        _remotePlayers.Add(peer.ConnectionId, new RemotePlayer
+                        var remote = new RemotePlayer
                         {
+                            Id = peer.PlayerId, Combat = actor.GetComponent<IFieldCombatBinding>(),
                             Actor = actor, Input = input, Health = health, Registration = registration
-                        });
+                        };
+                        _remotePlayers.Add(peer.ConnectionId, remote);
+                        if (remote.Combat != null) remote.Combat.Performed += ConfirmGuestAction;
                     }
                     _transport.InputReceived += ReceiveInput;
+                    _transport.RequestReceived += ReceiveAction;
                 }
                 else
                 {
@@ -79,6 +99,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _localReplica = actor.GetComponent<IFieldPlayerNetworkBinding>() ??
                         throw new InvalidOperationException("The field Player prefab must accept Host position and health.");
                     _localReplica.BindLocalReplica();
+                    _localCombat = actor.GetComponent<IFieldCombatBinding>();
+                    if (_localCombat != null) _localCombat.Requested += RequestAction;
+                    _transport.ConfirmationReceived += ReceiveConfirmation;
                     _transport.StateReceived += ReceiveState;
                 }
             }
@@ -106,11 +129,52 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private bool HasLocalFieldActor => _localActor != null && _localActor.activeInHierarchy && _localActor.scene == _fieldScene;
 
-        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth)
+        private void RequestAction(FieldCombatAction action)
+        {
+            if (IsCurrent && HasLocalFieldActor) _transport.SendRequest(++_actionSequence, action);
+        }
+
+        private void ReceiveAction(ulong sender, FieldCombatAction action)
+        {
+            if (!IsCurrent || !_remotePlayers.TryGetValue(sender, out var player) || player.Combat == null ||
+                player.Actor == null || !player.Actor.activeInHierarchy || player.Actor.scene != _fieldScene ||
+                player.Health.CurrentHealth <= 0) return;
+            // 발사 가능 여부와 탄약·쿨다운 검사는 해당 캐릭터가 담당합니다. 수신만으로 성공을 전파하지 않습니다.
+            player.Combat.QueueRemoteRequest(action);
+        }
+
+        private void ConfirmHostAction(FieldCombatAction action) => ConfirmAction(true, action);
+        private void ConfirmGuestAction(FieldCombatAction action) => ConfirmAction(false, action);
+
+        private void ConfirmAction(bool host, FieldCombatAction action)
+        {
+            if (!IsCurrent) return;
+            foreach (var peer in _remotePlayers)
+                _transport.SendConfirmation(peer.Key, host ? _host.ConnectionId : peer.Key, ++_actionSequence, action);
+        }
+
+        private void ReceiveConfirmation(ulong actor, FieldCombatAction action)
+        {
+            if (IsCurrent && HasLocalFieldActor && _matches.TryResolveParticipant(actor, out var id))
+                _localCombat?.PresentConfirmed(id, action);
+        }
+
+        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth, FieldPartnerState? partner)
         {
             if (!IsCurrent || sequence <= _receivedState || !HasLocalFieldActor) return;
             _receivedState = sequence;
+            _partner = partner;
+            _lastStateAt = Time.unscaledTimeAsDouble;
             _localReplica.ApplyAuthorityState(position, health, maximumHealth);
+        }
+
+        private FieldPartnerState? Observe(PlayerId id, GameObject actor, IDamageableTarget health)
+        {
+            if (actor == null || actor.scene != _fieldScene || !actor.activeInHierarchy || health == null ||
+                health.MaxHealth <= 0) return null;
+            var p = actor.transform.position;
+            if (!float.IsFinite(p.x) || !float.IsFinite(p.y)) return null;
+            return new FieldPartnerState(id, new BattlefieldPoint(p.x, p.y), health.CurrentHealth, health.MaxHealth);
         }
 
         public void Pump()
@@ -132,6 +196,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             foreach (var peer in _remotePlayers)
             {
                 var player = peer.Value;
+                _partner = Observe(player.Id, player.Actor, player.Health);
+                _lastStateAt = now;
                 if (player.Actor == null)
                 {
                     var registration = player.Registration;
@@ -147,7 +213,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
-                        player.Health.CurrentHealth, player.Health.MaxHealth);
+                        player.Health.CurrentHealth, player.Health.MaxHealth, Observe(_host.PlayerId, _localActor, _hostHealth));
             }
         }
 
@@ -163,11 +229,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_disposed) return;
             _disposed = true;
+            if (_localCombat != null)
+            {
+                if (_localReplica == null) _localCombat.Performed -= ConfirmHostAction;
+                else _localCombat.Requested -= RequestAction;
+            }
             _transport.Dispose();
             try
             {
                 foreach (var player in _remotePlayers.Values)
+                {
+                    if (player.Combat != null) player.Combat.Performed -= ConfirmGuestAction;
                     player.Registration?.Dispose();
+                }
             }
             finally
             {
