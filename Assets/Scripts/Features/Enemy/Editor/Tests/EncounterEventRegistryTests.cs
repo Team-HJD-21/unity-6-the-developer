@@ -9,6 +9,7 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.Enemies.Encounter;
 using TeamHJD.Game.Infrastructure;
 
+/// <summary>이벤트의 등록과 취소, 저장 데이터 검증 및 복원 실패 시 백업 적용을 검사합니다.</summary>
 public sealed class EncounterEventRegistryTests
 {
     private readonly BinaryCheckpointPayloadCodec _codec = new();
@@ -35,6 +36,7 @@ public sealed class EncounterEventRegistryTests
         }
     }
 
+    /// <summary>등록 순서를 바꿔도 기존 정책은 ID별 값으로, 새 정책은 초기값으로 복원하며 롤백하면 세 정책 모두 이전 값으로 돌아가야 합니다.</summary>
     [Test]
     public void Restore_UsesIdsAcrossRegistrationOrderAndResetsNewPolicy()
     {
@@ -68,6 +70,7 @@ public sealed class EncounterEventRegistryTests
         Assert.That((first.Value, second.Value, added.Value), Is.EqualTo((31, 71, 10)));
     }
 
+    /// <summary>취소가 연달아 들어오면 한 번만 처리하되 다음 검사에서 생긴 대기는 다시 취소할 수 있어야 합니다.</summary>
     [Test]
     public void CancelPending_CanCancelNewWorkAfterAnotherCheck()
     {
@@ -82,6 +85,7 @@ public sealed class EncounterEventRegistryTests
         Assert.That(counter.Cancellations, Is.EqualTo(2));
     }
 
+    /// <summary>잘못된 저장 ID를 거절해도 검사 일정과 저장 목록은 그대로이며 한글 128자 키는 등록할 수 있어야 합니다.</summary>
     [Test]
     public void Register_UsesCheckpointKeyLimitsBeforeChangingSchedule()
     {
@@ -95,6 +99,9 @@ public sealed class EncounterEventRegistryTests
         Assert.That(registry.Capture(0, null, _codec).Single().Key, Is.EqualTo(maxId));
     }
 
+    /// <summary>v6에서 잘못된 정책 ID나 버전을 읽으면 정책에 전달하기 전에 저장 데이터 오류로 처리합니다.</summary>
+    /// <param name="id">저장 섹션에 기록할 정책 ID입니다.</param>
+    /// <param name="schema">1 이상이어야 하는 정책별 저장 버전입니다.</param>
     [TestCase("", 1)]
     [TestCase(" ", 1)]
     [TestCase("bad\tkey", 1)]
@@ -113,6 +120,7 @@ public sealed class EncounterEventRegistryTests
             reader => EncounterEventRegistry.ReadStates(reader, 6, _codec)));
     }
 
+    /// <summary>중복 ID, 미등록 ID, 지원하지 않는 버전이나 손상된 데이터를 거절할 때 기존 정책의 값과 예약을 유지해야 합니다.</summary>
     [Test]
     public void DuplicateRegistrationAndInvalidStatesAreRejectedBeforeMutation()
     {
@@ -132,6 +140,8 @@ public sealed class EncounterEventRegistryTests
         Assert.That(counter.Value, Is.EqualTo(4));
     }
 
+    /// <summary>v5의 늑대 기습 대기 시간을 새 정책 형식으로 변환한 뒤에도 유효성 검사가 적용되는지 확인합니다.</summary>
+    /// <param name="remaining">음수 또는 유한하지 않은 잔여 시간입니다.</param>
     [TestCase(-1d)]
     [TestCase(double.NaN)]
     [TestCase(double.PositiveInfinity)]

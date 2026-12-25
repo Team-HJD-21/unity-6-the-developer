@@ -1,5 +1,5 @@
-// Planner의 예산·지역 배분·편성·최종 명령 구성을 순서대로 조율합니다.
-// 기존 비용/분산/선택 Policy를 재사용하며 Scene 수집과 실제 생성은 하지 않습니다.
+// 일반 편성은 예산과 지역별 배분으로 분대를 고릅니다. 이벤트 요청은 정책이 지정한 편성과 세트 수로 배치를 검사합니다.
+// Wave와 Tick의 발동 조건 및 계획 목록은 EncounterPlanner.Events.cs에서 처리합니다.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -10,6 +10,7 @@ using TeamHJD.Game.Domain;
 using Debug = UnityEngine.Debug;
 namespace TeamHJD.Game.Enemies.Encounter
 {
+    /// <summary>매치별 예산과 생성 이력, 이벤트 정책을 관리하고 실행기에 전달할 스폰 계획을 만듭니다.</summary>
     public sealed partial class EncounterPlanner
     {
         private readonly MatchId _matchId;
@@ -40,7 +41,22 @@ namespace TeamHJD.Game.Enemies.Encounter
             _enemies = enemies;
         }
 
-        /// <summary>Pipeline 전용 계획 Step입니다. 예산 결정 뒤 기존 분배·선택 정책이 명령을 구성합니다.</summary>
+        /// <summary>
+        /// 일반 요청은 예산을 결정한 뒤 편성과 위치를 고릅니다. 이벤트 요청은 예산을 갱신하지 않고 지정 위치에 배치합니다.
+        /// 일반 편성에서 예고할 분대는 따로 떼어 예약하고, 독립적으로 발동한 Wave 이벤트는 계획에 그대로 담습니다.
+        /// </summary>
+        /// <param name="situation">수집한 전장과 스폰 후보, 이번 Wave에서 이미 확정한 이벤트입니다.</param>
+        /// <param name="fixedPreset">지정한 분대 ID입니다. 자동 편성 요청이면 <see langword="null"/>입니다.</param>
+        /// <param name="maximumCount">일반 요청의 최대 생성 마릿수입니다.</param>
+        /// <param name="settings">자동 편성 선택 규칙과 선택 과정의 기록 설정입니다.</param>
+        /// <param name="random">자동 편성에서 분대를 고를 때 사용하는 매치 난수입니다.</param>
+        /// <param name="context">요청의 출현 위치와 환경, 점유율 변화 정보입니다.</param>
+        /// <param name="environmentProfile">일반 편성에 적용할 환경별 선택 규칙입니다.</param>
+        /// <param name="plan">실행 명령과 선택 근거입니다. 예산 결정 단계에서 거절되면 <see langword="null"/>입니다.</param>
+        /// <param name="reason">계획을 만들지 못한 이유입니다. 성공하면 비어 있습니다.</param>
+        /// <param name="allowDeferred">일반 자동 편성 중 한 세트를 예고 후 출현시킬 수 있는지 나타냅니다.</param>
+        /// <param name="eventPresetSetCount">이벤트가 지정한 프리셋 세트 수입니다. 0이면 일반 예산을 적용합니다.</param>
+        /// <returns>현재 요청의 편성을 계획했는지 나타냅니다. 거절돼도 독립적인 Wave 이벤트는 남습니다.</returns>
         internal bool TryPlan(EncounterSituation situation, string fixedPreset, int maximumCount,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
             EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false,

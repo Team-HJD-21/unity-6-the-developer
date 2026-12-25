@@ -1,4 +1,5 @@
-// 현재 Encounter의 예약 요청·실제 분산 이력을 저장합니다. 정규 생산 예약은 Core가 별도로 저장합니다.
+// world/encounter에 지연 요청, 생성 이력, 예산과 정책별 상태를 저장합니다. 정규 생산 예약은 Core가 따로 저장합니다.
+// 복원에 실패하면 적용 전에 준비한 백업으로 되돌립니다. 이벤트는 양쪽 모두 필드 시계와 적 개체가 준비된 뒤 복원합니다.
 // 진단 기록과 이미 처리한 요청 장부는 실행 세대의 관측/중복 방지 자료로 유지합니다.
 // 동적 source의 개체 복원은 해당 Feature writer가 제공되어야 합니다.
 using System;
@@ -11,7 +12,7 @@ using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 
 /// <summary>
-/// 지연 요청, 분산 이력과 이벤트 정책별 상태의 저장·복원 연결을 제공한다.
+/// 매치의 스폰 기록과 이벤트 상태를 하나의 체크포인트 섹션으로 묶어 저장하고 복원합니다.
 /// </summary>
 public sealed partial class EncounterSceneBinding : ICheckpointParticipant, ICheckpointParticipantProvider
 {
@@ -35,6 +36,11 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
         return codec.Write("world/encounter", EncounterVersion, CheckpointSectionKind.World, w => WriteEncounter(w, saved, codec));
     }
 
+    /// <summary>적용할 저장 데이터와 현재 매치의 백업을 함께 준비합니다. 검증 중에는 실행 중인 정책을 변경하지 않습니다.</summary>
+    /// <param name="context">저장 데이터를 적용할 현재 매치 정보입니다.</param>
+    /// <param name="section">복원할 world/encounter 섹션입니다. v1부터 v6까지 읽을 수 있습니다.</param>
+    /// <param name="codec">섹션을 읽고 현재 상태의 백업을 작성하는 코덱입니다.</param>
+    /// <returns>예약과 이력을 적용한 뒤 적 개체와 연결하고, 실패하면 백업으로 복구할 복원 단계입니다.</returns>
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointMatch(context.Current.Config.MatchId);
@@ -57,8 +63,8 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 대기 중인 Encounter 요청과 생성 분산 이력, 재발동 대기 시간을 저장한다.
-    /// 이벤트별 상태는 등록된 정책의 저장 계약에 맡긴다.
+    /// 지연 요청과 재발동 대기는 저장 시점부터 남은 초로 기록합니다.
+    /// 이벤트별로 이어갈 상태는 등록된 각 정책이 결정합니다.
     /// </summary>
     private SavedEncounter CaptureEncounter(ICheckpointPayloadCodec codec)
     {
@@ -76,7 +82,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 예약 요청과 분산 이력, 일반 편성의 추가 출현 대기를 복원한다. 이벤트 상태는 참조 연결 단계에서 적용한다.
+    /// 예약 요청과 분산 이력, 일반 편성의 추가 출현 대기를 복원합니다. 이벤트 상태는 참조 연결 단계에서 적용합니다.
     /// </summary>
     private void ApplyEncounter(SavedEncounter saved)
     {
@@ -100,7 +106,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 분산 이력과 예산, 추가 출현 대기 시간, 이벤트 상태, 예약 요청 순서로 기록한다.
+    /// 분산 이력과 예산, 추가 출현 대기 시간, 이벤트 상태, 예약 요청 순서로 기록합니다.
     /// </summary>
     private static void WriteEncounter(BinaryWriter w, SavedEncounter saved, ICheckpointPayloadCodec codec)
     {
@@ -130,7 +136,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 저장 버전에 맞춰 분산 이력, 예산과 대기 시간, 이벤트 상태 및 예약 요청을 읽는다.
+    /// 저장 버전에 맞춰 분산 이력, 예산과 대기 시간, 이벤트 상태 및 예약 요청을 읽습니다.
     /// </summary>
     private SavedEncounter ReadEncounter(BinaryReader r, ICheckpointPayloadCodec codec, int version)
     {

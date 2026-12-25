@@ -1,4 +1,5 @@
-// Host가 미점유 지역의 플레이어에게 기습을 예고하고 유예 시간이 지나면 늑대 한 세트의 출현을 계획합니다.
+// Host는 밤에 미점유 셀의 생존 플레이어를 골라 출현 위치가 있으면 한 번 경고합니다.
+// 기본 5필드초 동안 대상이 유효하면 위치를 다시 찾아 AssassinSquad 한 세트를 요청합니다.
 // 마지막 늑대가 사라진 시점부터 재발동 대기 시간을 계산하므로 낮에도 생존 여부를 확인합니다.
 using System;
 using System.IO;
@@ -8,6 +9,7 @@ using TeamHJD.Game.Presentation.Scene;
 
 namespace TeamHJD.Game.Enemies.Encounter
 {
+    /// <summary>정규 Wave와 독립적으로 기습 대상을 추적하고 경고, 출현, 재발동 대기를 순서대로 처리합니다.</summary>
     internal sealed class NightAssassinSpawnPolicy : IEncounterEventPolicy, IEncounterEventLifecycle, IEncounterEventState
     {
         /// <summary>저장된 야간 기습 상태를 찾는 키입니다. 이전 버전의 대기 시간을 옮길 때도 사용합니다.</summary>
@@ -36,7 +38,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         private bool _wereAlive;
 
         public EncounterEventTrigger Trigger => EncounterEventTrigger.Tick;
-        /// <summary>Host가 늑대 생존 여부와 기습 조건을 확인하는 간격입니다. 단위는 필드 게임초입니다.</summary>
+        /// <summary>필드 시간으로 0.2초마다 늑대 생존 여부와 기습 조건을 확인합니다. 필드가 멈추면 유예와 대기도 멈춥니다.</summary>
         public double IntervalSeconds => 0.2;
 
         public NightAssassinSpawnPolicy(
@@ -48,7 +50,7 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         /// <summary>늑대 생존 상태와 재발동 대기를 갱신하고 기존 기습 예약을 유지할 수 있는지 확인합니다.</summary>
         /// <param name="context">현재 필드 시각과 점유 격자, 낮밤 정보를 제공하는 검사 자료입니다.</param>
-        /// <returns>밤에 살아 있는 늑대가 없고 대기가 끝났으면 플레이어 위치를 요청합니다.</returns>
+        /// <returns>유효한 격자에서 밤이고 생존 늑대와 남은 대기가 없으면 플레이어 위치를 요청합니다. 그 외에는 경고를 취소하고 이번 계획을 건너뜁니다.</returns>
         public EncounterEventData GetRequirements(EncounterEventContext context)
         {
             // 직전 검사에서 살아 있던 마지막 늑대가 사라졌을 때만 대기를 시작합니다.
@@ -63,6 +65,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             bool coolingDown = Remaining(context.Now) > 0;
             if (!coolingDown) _cooldownStartedAt = null;
             Guid grid = context.Region?.GridId ?? Guid.Empty;
+            // 격자가 바뀌면 이전 경고를 취소합니다. 새 격자에서도 조건이 맞으면 같은 검사에서 다시 경고할 수 있습니다.
             if (_grid != grid) CancelWarning();
             _grid = grid;
             if (grid == Guid.Empty || context.Environment?.TimeOfDayId.Value != "night" ||
@@ -84,7 +87,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         {
             if (_target.IsEmpty)
             {
-                // 여러 명이 동시에 조건을 만족해도 씬 오브젝트 조회 순서에 따라 대상이 바뀌지 않도록 합니다.
+                // 대상이 여러 명이면 씬 조회 순서에 관계없이 ID의 문자열 순서가 가장 앞선 한 명을 고정합니다.
                 foreach (var (id, player) in context.Players)
                 {
                     if (!player.IsInUncapturedCell) continue;
@@ -95,6 +98,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                 if (_target.IsEmpty) return null;
             }
 
+            // 사망하거나 필드를 떠난 플레이어는 이번 목록에서 빠집니다. 기존 경고를 다른 플레이어에게 넘기지 않습니다.
             if (!context.Players.TryGetValue(_target, out var target) ||
                 !ReferenceEquals(target.Presence, _presence) || !target.IsInUncapturedCell)
             {
@@ -102,12 +106,14 @@ namespace TeamHJD.Game.Enemies.Encounter
                 return null;
             }
             var settings = _settings();
+            // 유예 중에는 매번 대상을 확인합니다. 경고 시각에 현재 유예 시간을 더한 시점부터 위치를 다시 찾습니다.
             if (_warningStartedAt.HasValue && context.Now < _warningStartedAt.Value + settings.Delay) return null;
 
             EncounterSpawnOrigin FindOrigin(EncounterSpawnOrigin excluded) =>
                 context.Source.FindOrigin(context, EnemyId, PresetId, target.Position,
                     settings.MinDistance, settings.MaxDistance, excluded);
 
+            // 예고할 때 위치를 예약하지 않습니다. 출현 직전에 후보가 모두 사라졌다면 다음 기회에 경고부터 다시 시작합니다.
             var origin = FindOrigin(null);
             if (origin == null)
             {
@@ -118,10 +124,12 @@ namespace TeamHJD.Game.Enemies.Encounter
             {
                 _warningStartedAt = context.Now;
                 _warn();
+                // 유예가 0초이면 경고를 보낸 검사에서 바로 출현을 요청합니다.
                 if (settings.Delay > 0) return null;
             }
 
             CancelWarning();
+            // 생성 직후 생존 사실을 기록해 다음 검사 전에 모두 사라져도 재발동 대기를 시작할 수 있게 합니다.
             return new EncounterEventSpawnPlan(new DefinitionId(PresetId), 1, origin,
                 () => FindOrigin(origin), result => _wereAlive = result.HasSpawned || context.Source.HasLivingEnemy(EnemyId));
         }
@@ -138,9 +146,12 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         string IEncounterEventState.StateId => Key;
 
+        /// <summary>재발동까지 남은 초만 저장합니다. 예고 중인 대상과 경고 시각은 복원 후 새로 판단합니다.</summary>
         CheckpointSection IEncounterEventState.Capture(double now, IEncounterEventSource source, ICheckpointPayloadCodec codec)
             => codec.Write(Key, 1, CheckpointSectionKind.World, w => w.Write(CooldownRemaining(now, source)));
 
+        /// <summary>이전 저장에 기습 상태가 없으면 대기를 0초로 준비하고 음수나 유한하지 않은 시간은 거절합니다.</summary>
+        /// <returns>복원된 필드 시각을 기준으로 대기 종료 시각과 생존 기록을 다시 설정하는 함수입니다.</returns>
         Action<double, IEncounterEventSource> IEncounterEventState.PrepareRestore(
             CheckpointSection section, ICheckpointPayloadCodec codec)
         {

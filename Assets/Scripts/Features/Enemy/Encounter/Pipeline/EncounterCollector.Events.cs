@@ -12,8 +12,11 @@ namespace TeamHJD.Game.Enemies.Encounter
 {
     internal sealed partial class EncounterCollector : IEncounterEventSource
     {
+        /// <summary>현재 매치에 속한 플레이어와 적만 조회할 때 비교하는 ID입니다.</summary>
         private readonly MatchId _matchId;
+        /// <summary>위치를 찾기 전에 요청한 분대 편성이 등록돼 있는지 확인할 카탈로그입니다.</summary>
         private readonly EnemySquadPresetCatalog _squads;
+        /// <summary>이번 검사에 전장 정보가 없을 때 최신 스냅샷을 가져오는 함수입니다.</summary>
         private readonly Func<BattlefieldSpatialSnapshot> _snapshot;
 
         public EncounterCollector(EnemySpawnExecutor executor, MatchId matchId, EnemySquadPresetCatalog squads,
@@ -52,6 +55,7 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         /// <summary>현재 씬과 매치에서 위치를 보고할 수 있는 살아 있는 필드 플레이어의 위치와 점유 상태를 수집합니다.</summary>
         /// <param name="regionSnapshot">월드 좌표를 셀로 바꾸고 점유 여부를 읽는 현재 매치의 격자입니다.</param>
+        /// <returns>플레이어 ID별 캐릭터와 위치, 미점유 셀 여부입니다. 격자가 없으면 빈 목록을 반환합니다.</returns>
         private Dictionary<PlayerId, EventPlayer> CapturePlayerLocations(RegionGridSnapshot regionSnapshot)
         {
             var players = new Dictionary<PlayerId, EventPlayer>();
@@ -66,6 +70,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                     !actor.TryCaptureInteraction(out var player) || !player.IsAlive)
                     continue;
 
+                // 점유 지역에 있는 플레이어도 거리 검사에 필요하므로 대상 선정에 쓸 미점유 여부만 따로 표시합니다.
                 bool isInUncapturedCell = regionSnapshot.Definition.TryGetCellIndex(player.Position, out int cellIndex) &&
                     regionSnapshot.Definition.CapturableCells[cellIndex] && !regionSnapshot.CapturedCells[cellIndex];
                 players[presence.PlayerId] = new EventPlayer(presence, player.Position, isInUncapturedCell);
@@ -108,6 +113,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             {
                 string pointId = spawnPoint.SpawnPointId;
                 var spawnCenter = new BattlefieldPoint(spawnPoint.Position.x, spawnPoint.Position.y);
+                // 플레이어나 터렛이 있는 셀은 제외합니다. 대체 지점을 찾을 때는 직전 요청의 지점 ID도 제외합니다.
                 if (string.IsNullOrWhiteSpace(pointId) || pointId.Length > 128 || excludedOrigin?.PointId.Value == pointId ||
                     !battlefield.Grid.TryGetCellAt(spawnCenter, out var cell) || cell.PlayerCount > 0 || cell.TurretCount > 0)
                     continue;
@@ -150,6 +156,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             double nearestDistanceSquared = maxDistanceSquared;
             SpawnArea nearestArea = null;
             int excludedCellIndex = -1;
+            // 월드 영역은 고정 ID가 없으므로 재시도 시 직전 영역의 중심이 속했던 점유 격자 셀 전체를 제외합니다.
             if (excludedArea != null && regionSnapshot.Definition.TryGetCellIndex(excludedArea.Center, out int previousCellIndex))
                 excludedCellIndex = previousCellIndex;
             for (int cellIndex = 0; cellIndex < geometry.TotalCellCount; cellIndex++)

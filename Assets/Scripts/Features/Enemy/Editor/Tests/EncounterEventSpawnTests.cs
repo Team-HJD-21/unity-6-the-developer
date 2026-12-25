@@ -1,5 +1,6 @@
 // 필드 시각과 늑대 생존 상태를 직접 지정해 기습 예고, 취소와 재발동 시점을 검사합니다.
 // 요청 결과를 바꿔 가며 대체 위치 재시도와 같은 검사에서 발동한 다른 이벤트의 실행을 확인합니다.
+// 파일 아래의 Stage_1 통합 테스트는 별도로 실행하며 실제 자동 생산을 확인한 뒤 성공·거절 Wave를 각각 검증합니다.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEditor.SceneManagement;
 
+/// <summary>필드 시간과 요청 응답을 직접 지정해 씬을 실행하지 않고 이벤트 발동 조건과 제출 결과를 검증합니다.</summary>
 public sealed class EncounterEventSpawnTests
 {
     private readonly MatchId _match = new("event-test");
@@ -71,6 +73,7 @@ public sealed class EncounterEventSpawnTests
         return _ambush.Plan(context);
     }
 
+    /// <summary>첫 검사에서 한 번만 경고하고 5초 유예가 끝날 때까지 위치를 다시 찾지 않는지 확인합니다.</summary>
     [Test]
     public void Ambush_WarnsOnceAndChecksPlacementOnlyAtWarningAndDeadline()
     {
@@ -84,6 +87,8 @@ public sealed class EncounterEventSpawnTests
         Assert.That(plan.SetCount, Is.EqualTo(1));
     }
 
+    /// <summary>첫 경고 2초 뒤 예약을 취소하면 기존 출현 시각인 5초에는 생성하지 않고 새 경고의 유예가 끝난 뒤에만 출현을 계획해야 합니다.</summary>
+    /// <param name="cause">낮 전환, 점유 셀 복귀, 격자 교체 중 예약을 취소할 조건입니다.</param>
     [TestCase("day")]
     [TestCase("return")]
     [TestCase("grid")]
@@ -97,6 +102,7 @@ public sealed class EncounterEventSpawnTests
         Assert.That(Check(10), Is.Not.Null);
     }
 
+    /// <summary>낮에 마지막 늑대가 사라져도 대기가 시작되고 복원 후 남은 40초와 새 경고 유예 5초를 차례로 적용하는지 확인합니다.</summary>
     [Test]
     public void Ambush_TracksLastDeathDuringDayAndRestoresRemainingFieldTime()
     {
@@ -113,6 +119,7 @@ public sealed class EncounterEventSpawnTests
         Assert.That(_warnings, Is.EqualTo(1));
     }
 
+    /// <summary>유예와 대기를 줄이면 기존 시작 시각에 새 값을 적용하고 다음 위치 탐색에는 변경된 거리를 사용하는지 확인합니다.</summary>
     [Test]
     public void Ambush_ReadsLiveSettingsDuringWarningAndCooldown()
     {
@@ -134,6 +141,7 @@ public sealed class EncounterEventSpawnTests
         Assert.That(_source.Distances, Is.EqualTo((15d, 25d)));
     }
 
+    /// <summary>한 검사에서 읽은 플레이어 위치와 점유 경계 여유 거리가 다음 검사의 자료와 섞이지 않는지 확인합니다.</summary>
     [Test]
     public void Collector_KeepsPlayerLocationsLocalToEachObservation()
     {
@@ -169,6 +177,7 @@ public sealed class EncounterEventSpawnTests
                 FindAlternative, OnExecuted);
     }
 
+    /// <summary>0.2초와 1초 주기의 정책을 따로 검사하고, 시간이 크게 뛰어도 검사 횟수를 몰아서 채우거나 Wave를 실행하지 않는지 확인합니다.</summary>
     [Test]
     public void Planner_SeparatesWaveAndTickIntervalsAndDoesNotCatchUpMissedTicks()
     {
@@ -216,6 +225,10 @@ public sealed class EncounterEventSpawnTests
         }
     }
 
+    /// <summary>재시도 여부와 관계없이 정책이 마지막 응답의 요청 ID와 상태를 정확히 한 번 받는지 확인합니다.</summary>
+    /// <param name="first">첫 요청에 반환할 생성 또는 거절 상태입니다.</param>
+    /// <param name="replay">이미 처리한 요청의 결과를 다시 전달하는 경우입니다.</param>
+    /// <param name="retry">대체 요청에 반환할 상태입니다. 비어 있으면 재시도를 허용하지 않는 경우입니다.</param>
     [TestCase(EncounterRequestStatus.Spawned, false, null)]
     [TestCase(EncounterRequestStatus.PartialSpawn, false, null)]
     [TestCase(EncounterRequestStatus.ExecutionFailed, false, null)]
@@ -249,6 +262,9 @@ public sealed class EncounterEventSpawnTests
         finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
+    /// <summary>대체 위치 처리 중 오류가 나면 첫 응답을 한 번 전달하고 같은 Tick의 다음 이벤트를 제출해야 합니다.</summary>
+    /// <param name="lookupThrows">참이면 탐색 중 예외를 던지고, 거짓이면 자동 위치를 반환해 재요청 생성 단계에서 실패시킵니다.</param>
+    /// <param name="expectedError">Pipeline이 기록해야 하는 예외의 형식 이름입니다.</param>
     [TestCase(true, nameof(InvalidOperationException))]
     [TestCase(false, nameof(ArgumentException))]
     public void Tick_AlternativeErrorReportsFirstResultOnceAndContinues(bool lookupThrows, string expectedError)
@@ -283,6 +299,7 @@ public sealed class EncounterEventSpawnTests
         finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
+    /// <summary>먼저 제출한 이벤트가 생성에 실패해도 다른 정책이 자기 주기에 맞춰 독립된 원인 ID와 요청 ID로 실행되는지 확인합니다.</summary>
     [Test]
     public void Tick_SubmitsEveryDuePolicyEvenWhenEarlierRequestFails()
     {
@@ -310,6 +327,9 @@ public sealed class EncounterEventSpawnTests
         finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
+    /// <summary>새 위치로 재시도할 때 같은 기습의 원인 ID는 유지하고 요청 ID만 새로 발급하는지 확인합니다.</summary>
+    /// <param name="status">요청 서비스가 반환할 실행 상태입니다.</param>
+    /// <param name="expected">위치 불가와 생성 실패는 총 두 번, 부분 생성이나 실행 수량 불명, 권한 거절은 한 번입니다.</param>
     [TestCase(EncounterRequestStatus.SpawnFailed, 2)]
     [TestCase(EncounterRequestStatus.OriginUnavailable, 2)]
     [TestCase(EncounterRequestStatus.PartialSpawn, 1)]
@@ -351,6 +371,7 @@ public sealed class Stage1WaveEventIntegrationTests
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
 
+    /// <summary>실제 플레이어 주변에서 늑대 한 세트를 요청하고 해당 Wave에 연결된 출현 위치와 응답을 보관합니다.</summary>
     private sealed class WolfWave : IEncounterEventPolicy
     {
         public EncounterEventTrigger Trigger => EncounterEventTrigger.Wave;
@@ -377,12 +398,15 @@ public sealed class Stage1WaveEventIntegrationTests
         }
     }
 
+    /// <summary>성공과 실패에 관계없이 통합 테스트에서 시작한 플레이 모드를 종료합니다.</summary>
     [UnityTearDown]
     public System.Collections.IEnumerator StopHost()
     {
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
 
+    /// <summary>첫 자동 생산을 확인한 뒤 일반 편성 성공과 거절을 한 번씩 유도합니다. 각 Wave에서 이벤트 두 건으로 늑대 네 마리씩, 총 여덟 마리가 생성돼야 합니다.</summary>
+    /// <returns>Stage_1의 플레이 모드 진입과 첫 정규 생산을 기다리는 실행 순서입니다.</returns>
     [UnityTest, Explicit("Stage_1 NGO Host에서 정규 생산과 복수 이벤트를 함께 검증")]
     public System.Collections.IEnumerator Stage1_RegularWaveAndRejectedWaveBothSubmitIndependentEvents()
     {

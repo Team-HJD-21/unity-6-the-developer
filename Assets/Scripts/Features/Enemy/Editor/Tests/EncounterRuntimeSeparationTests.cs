@@ -82,6 +82,8 @@ public sealed class EncounterRuntimeSeparationTests
         public void CancelPending() => Cancellations++;
     }
 
+    /// <summary>다른 매치의 해제 요청은 무시하고 현재 매치의 두 정책은 각각 한 번씩만 취소하는지 확인합니다.</summary>
+    /// <param name="disableFirst">매치 해제 직전에 씬 비활성화가 먼저 발생한 경우를 재현합니다.</param>
     [TestCase(false)]
     [TestCase(true)]
     public void UnbindMatch_CancelsAllPoliciesOnceEvenAfterDisable(bool disableFirst)
@@ -168,6 +170,8 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(_binding.IsListening, Is.True);
     }
 
+    /// <summary>이전 저장을 v6으로 다시 기록할 때 옛 테스트 예약은 비우고 v5의 야간 기습 잔여 시간만 해당 정책에 전달하는지 확인합니다.</summary>
+    /// <param name="legacyVersion">기존 저장 형식을 재현할 world/encounter 버전입니다. v1부터 v4까지는 기습 대기가 0초로 복원됩니다.</param>
     [TestCase(1)]
     [TestCase(2)]
     [TestCase(3)]

@@ -1,4 +1,5 @@
 // 매치마다 이벤트 정책을 등록하고 정책별 검사 시각과 체크포인트 상태를 관리합니다.
+// 새 정책은 RegisterDefaults에서 연결합니다. 검사와 제출은 등록 순서를 따르고 저장 상태는 고유 ID로 찾습니다.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,6 +30,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             Register(new NightAssassinSpawnPolicy(settings.Ambush, executor.BroadcastAssassinSpawnWarning));
         }
 
+        /// <summary>한 정책의 다음 검사 시각을 따로 보관해 검사 간격이 다른 정책이 서로를 지연시키지 않도록 합니다.</summary>
         private sealed class ScheduledPolicy
         {
             public readonly IEncounterEventPolicy Policy;
@@ -46,6 +48,8 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         /// <summary>검사 주기와 저장 ID를 확인한 뒤 이벤트 정책을 실행 순서대로 등록합니다.</summary>
         /// <param name="policy">현재 매치에서 조건과 실행 결과를 추적할 정책입니다.</param>
+        /// <exception cref="ArgumentException">정책이 없거나 저장 키가 유효하지 않거나 Tick 간격이 유한한 양수가 아니면 등록을 거절합니다.</exception>
+        /// <exception cref="InvalidOperationException">저장 ID가 중복되거나 저장 정책이 128개를 초과하면 등록을 거절합니다.</exception>
         internal void Register(IEncounterEventPolicy policy)
         {
             if (policy == null) throw new ArgumentNullException(nameof(policy));
@@ -69,8 +73,9 @@ namespace TeamHJD.Game.Enemies.Encounter
             _pendingCancelled = false;
         }
 
-        /// <summary>이번 프레임에 검사할 Tick 정책이 하나 이상 있는지 확인합니다.</summary>
+        /// <summary>정책별 목록을 순회하기 전에 가장 빠른 검사 시각을 확인합니다.</summary>
         /// <param name="now">현재 필드 시계의 경과 초입니다.</param>
+        /// <returns>이번 프레임에 검사할 Tick 정책이 하나 이상이면 <see langword="true"/>입니다.</returns>
         internal bool IsCheckDue(double now) => now >= _nextEventCheck;
 
         /// <summary>복원 전의 검사 시각을 비워 다음 프레임부터 복원된 필드 시계로 다시 검사합니다.</summary>
@@ -111,6 +116,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                 }
 
                 EncounterEventData data;
+                // 조건 확인에 실패한 정책만 건너뜁니다. 앞서 모은 수집 항목과 다음 정책의 검사 기회는 유지합니다.
                 try { data = policy.GetRequirements(context); }
                 catch (Exception error)
                 {
@@ -124,7 +130,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             return required;
         }
 
-        /// <summary>각 정책에 남아 있는 경고와 대기 중인 요청을 취소합니다.</summary>
+        /// <summary>정책별 경고와 대기를 취소합니다. 한 정책이 취소 중 예외를 던져도 나머지 정책은 계속 정리합니다.</summary>
         internal void CancelPending()
         {
             if (_pendingCancelled) return;
@@ -161,6 +167,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <param name="source">복원된 매치의 적을 조회할 때 사용합니다.</param>
         /// <param name="codec">정책별 저장 데이터를 읽을 코덱입니다.</param>
         /// <returns>적 개체가 복원된 뒤 필드 시각을 전달받아 정책 상태를 적용할 함수입니다.</returns>
+        /// <exception cref="InvalidDataException">현재 매치에 등록되지 않은 ID가 있거나 같은 ID가 두 번 저장됐습니다.</exception>
         internal Action<double> PrepareRestore(CheckpointSection[] sections, IEncounterEventSource source,
             ICheckpointPayloadCodec codec)
         {
@@ -172,11 +179,13 @@ namespace TeamHJD.Game.Enemies.Encounter
             var restores = new List<Action<double, IEncounterEventSource>>();
             foreach (var (id, state) in _states)
             {
+                // 저장 후 새로 추가된 정책은 저장값이 없으므로 빈 입력을 전달해 초기 상태로 되돌립니다.
                 byId.TryGetValue(id, out var section);
                 restores.Add(state.PrepareRestore(section, codec));
             }
             return now =>
             {
+                // 복원 전 시각을 그대로 사용하면 필드 시간이 과거로 돌아갔을 때 다음 검사가 늦어집니다.
                 CancelPending();
                 ResetSchedule();
                 _pendingCancelled = false;
@@ -198,7 +207,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         }
 
         /// <summary>Encounter 저장 버전에 맞춰 예약 요청 목록 앞에 기록된 이벤트 상태를 읽습니다.</summary>
-        /// <param name="reader">해당 버전의 이벤트 상태 또는 예약 요청 개수를 읽을 위치에 놓인 입력입니다.</param>
+        /// <param name="reader">이벤트 상태를 읽을 입력입니다. v4 이하는 바로 뒤의 예약 개수를 읽도록 위치를 유지합니다.</param>
         /// <param name="version">world/encounter 섹션의 저장 버전입니다.</param>
         /// <param name="codec">상태 ID와 이전 형식의 기습 대기 시간을 처리할 코덱입니다.</param>
         /// <returns>정책별 복원에 사용할 상태 목록입니다. v1부터 v4까지는 빈 목록입니다.</returns>
