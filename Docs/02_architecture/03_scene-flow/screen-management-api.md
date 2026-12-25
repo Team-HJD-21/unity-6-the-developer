@@ -23,6 +23,7 @@ AppServices가 화면/입력 수명을 소유하고 AppRoot가 실제 Presenter 
 | --- | --- |
 | `ShowMenu()` / `ShowLoading()` | 중복 화면·입력 lease를 만들지 않음 |
 | `ShowPlatformFailure()` / `ClosePlatformFailure()` | 매치 시작 전 로그인 실패 화면을 하나만 열고 재시도 성공 시 로딩 아래에서도 해당 화면만 닫음 |
+| `LastOpenedId` | 마지막으로 연 화면의 번호. 시작 버튼을 누른 뒤 로그인 대기 중 설정을 열었다 닫아도 번호가 달라져 이전 시작 요청을 취소한다. 로그인 결과는 다음 시작에 재사용한다. |
 | `ShowSettings()` | 메인 또는 메뉴 위에서 설정을 열며, 로딩/결과 위에서는 거부. 중복 생성 없음 |
 | `Close(id)` | 자기 화면/Presenter/입력만 해제 |
 | `Back()` | 맨 위 개인 메뉴/설정만 닫음. 최종 결과/commit된 로딩을 임의 취소하지 않음 |

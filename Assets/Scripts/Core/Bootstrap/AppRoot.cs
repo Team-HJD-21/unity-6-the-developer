@@ -681,8 +681,11 @@ namespace TeamHJD.Game.Bootstrap
 
         internal async Task StartFromMainMenuAsync()
         {
+            long screenId = Screens.LastOpenedId;
             await _platformSignIn;
             if (_isDisposed || GameFlow?.Phase != GameFlowPhase.MainMenu || GameFlow.IsTransitioning) return;
+            // 설정을 열었다가 닫은 경우도 이전 시작 요청은 취소한다. 로그인 결과는 다음 시작에 재사용한다.
+            if (Screens.LastOpenedId != screenId) return;
             if (Services.IsPlatformReadyForPlay) await GameFlow.EnterSpaceshipAsync();
             else Screens.ShowPlatformFailure();
         }

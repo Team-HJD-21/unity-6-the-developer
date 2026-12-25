@@ -64,12 +64,11 @@ namespace TeamHJD.Game.Tests.EditMode
             AppBootstrap.NextPlayModeTestPlatform = new Login();
         }
 
-        [UnitySetUp]
-        public IEnumerator OpenStage()
+        private static EnterPlayMode OpenScene(string scene)
         {
-            EditorSceneManager.OpenScene(AppRoot.DefaultStage1Scene);
+            EditorSceneManager.OpenScene(scene);
             SessionState.SetBool(Armed, true);
-            yield return new EnterPlayMode();
+            return new EnterPlayMode();
         }
 
         [UnityTearDown]
@@ -91,8 +90,38 @@ namespace TeamHJD.Game.Tests.EditMode
                 .Single(view => view.name == "Screen:PlatformFailure" && view.Group.interactable);
 
         [UnityTest]
+        public IEnumerator OpeningSettingsWhileSigningInCancelsTheOriginalStart([Values(false, true)] bool closeBeforeLogin)
+        {
+            yield return OpenScene("Assets/Scenes/Bootstrap/Startup.unity");
+            var app = Object.FindAnyObjectByType<AppRoot>();
+            var login = (Login)app.Platform;
+            var menu = Object.FindAnyObjectByType<StartupControlsView>();
+            yield return WaitUntil(() => menu.IsRevealed && menu.Start.IsInteractable() && menu.Settings.IsInteractable());
+            menu.Start.onClick.Invoke();
+            menu.Settings.onClick.Invoke();
+            Assert.That(app.Screens.Top?.Kind, Is.EqualTo(ScreenKind.Settings));
+            if (closeBeforeLogin) Assert.That(app.Screens.Back(), Is.True);
+            var pending = app.RetryPlatformAsync();
+            login.Succeed();
+            yield return WaitUntil(() => pending.IsCompleted);
+            yield return null;
+            Assert.That(app.GameFlow.IsTransitioning, Is.False);
+            Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.MainMenu));
+            if (!closeBeforeLogin)
+            {
+                Assert.That(app.Screens.Top?.Kind, Is.EqualTo(ScreenKind.Settings));
+                Assert.That(app.Screens.Back(), Is.True);
+            }
+            Assert.That(app.Screens.Top, Is.Null);
+            menu.Start.onClick.Invoke();
+            yield return WaitUntil(() => app.GameFlow.Phase == GameFlowPhase.Spaceship && !app.GameFlow.IsTransitioning);
+            Assert.That(login.Attempts, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator DirectEntryWaitsForSignInAndOnlyResumesAfterExplicitSuccessfulRetry()
         {
+            yield return OpenScene(AppRoot.DefaultStage1Scene);
             var app = Object.FindAnyObjectByType<AppRoot>();
             var binding = Object.FindAnyObjectByType<InitialStageNetworkBinding>();
             var login = (Login)app.Platform;
@@ -131,6 +160,7 @@ namespace TeamHJD.Game.Tests.EditMode
         [UnityTest]
         public IEnumerator CancelReturnsToStartupWithoutSigningInOrStartingMatch()
         {
+            yield return OpenScene(AppRoot.DefaultStage1Scene);
             var app = Object.FindAnyObjectByType<AppRoot>();
             var login = (Login)app.Platform;
             login.Fail();
@@ -143,11 +173,9 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(Object.FindAnyObjectByType<InitialStageNetworkBinding>(), Is.Null);
 
             // 메인 화면에서 다시 시작해도 플랫폼 확인 전에는 우주선으로 이동할 수 없다.
-            using (var menu = new SerializedObject(Object.FindAnyObjectByType<StartMenuPresenter>()))
-            {
-                var start = (UnityEngine.UI.Button)menu.FindProperty("_start").objectReferenceValue;
-                start.onClick.Invoke();
-            }
+            var menu = Object.FindAnyObjectByType<StartupControlsView>();
+            yield return WaitUntil(() => menu.IsRevealed && menu.Start.IsInteractable());
+            menu.Start.onClick.Invoke();
             yield return WaitUntil(() => app.Screens.Top?.Kind == ScreenKind.PlatformFailure);
             Assert.That(login.Attempts, Is.EqualTo(1));
             FailurePanel().Primary.onClick.Invoke();
