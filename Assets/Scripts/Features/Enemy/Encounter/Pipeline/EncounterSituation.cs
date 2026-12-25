@@ -8,6 +8,7 @@ namespace TeamHJD.Game.Enemies.Encounter
 {
     internal sealed class EncounterSituation
     {
+        public IReadOnlyList<EncounterEventSpawnPlan> EventSpawns { get; set; } = System.Array.Empty<EncounterEventSpawnPlan>();
         public EncounterCollection Collection { get; }
         public List<SpatialSpawnCandidate> Candidates { get; } = new List<SpatialSpawnCandidate>();
         public List<BattlefieldPoint> PlayerPositions { get; } = new List<BattlefieldPoint>();

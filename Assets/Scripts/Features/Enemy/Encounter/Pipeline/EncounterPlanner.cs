@@ -10,7 +10,7 @@ using TeamHJD.Game.Domain;
 using Debug = UnityEngine.Debug;
 namespace TeamHJD.Game.Enemies.Encounter
 {
-    public sealed class EncounterPlanner
+    public sealed partial class EncounterPlanner
     {
         private readonly MatchId _matchId;
         private readonly EncounterBudgetSettings _budgetSettings;
@@ -93,7 +93,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             var observations = situation.ExcludedPoints.Concat(_composition.LastCandidates)
                 .GroupBy(candidate => candidate.Id, StringComparer.Ordinal).Select(group => group.First()).ToArray();
             plan = new EncounterPlan(snapshot, instructions, observations, policy,
-                _composition.LastEnvironmentPolicy, timer.Elapsed.TotalMilliseconds, deferred, situation.Targets);
+                _composition.LastEnvironmentPolicy, timer.Elapsed.TotalMilliseconds, deferred, situation.Targets, situation.EventSpawns);
             reason = planned ? null : _composition.LastRejectionReason ??
                 "No spawn plan satisfies eligible regions, spatial limits, composition and budget.";
             return planned;

@@ -7,11 +7,9 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Enemies.Encounter
 {
-    internal sealed class EncounterCollector
+    internal sealed partial class EncounterCollector
     {
         private readonly EnemySpawnExecutor _executor;
-
-        public EncounterCollector(EnemySpawnExecutor executor) => _executor = executor;
 
         public EncounterCollection Collect(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region, double margin, bool collectInternalAreas = false, double playerDistance = 8)
         {

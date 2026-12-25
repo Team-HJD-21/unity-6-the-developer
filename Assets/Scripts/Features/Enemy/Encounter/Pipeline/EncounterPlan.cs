@@ -14,12 +14,13 @@ namespace TeamHJD.Game.Enemies.Encounter
         public string Policy { get; }
         public string EnvironmentPolicy { get; }
         public double PlanningMilliseconds { get; }
+        public IReadOnlyList<EncounterEventSpawnPlan> EventSpawns { get; }
         public EncounterDeferredSpawn Deferred { get; }
         public IReadOnlyDictionary<string, ITargetable> Targets { get; }
 
         public EncounterPlan(BattlefieldSpatialSnapshot battlefield, IReadOnlyList<SpawnInstruction> instructions,
             IReadOnlyList<SpawnDecisionSnapshot.Candidate> candidates, string policy, string environmentPolicy, double milliseconds, EncounterDeferredSpawn deferred = null,
-            IReadOnlyDictionary<string, ITargetable> targets = null)
+            IReadOnlyDictionary<string, ITargetable> targets = null, IReadOnlyList<EncounterEventSpawnPlan> eventSpawns = null)
         {
             Battlefield = battlefield;
             Instructions = instructions;
@@ -27,6 +28,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             Policy = policy;
             EnvironmentPolicy = environmentPolicy;
             PlanningMilliseconds = milliseconds;
+            EventSpawns = eventSpawns ?? System.Array.Empty<EncounterEventSpawnPlan>();
             Deferred = deferred;
             Targets = targets;
         }
