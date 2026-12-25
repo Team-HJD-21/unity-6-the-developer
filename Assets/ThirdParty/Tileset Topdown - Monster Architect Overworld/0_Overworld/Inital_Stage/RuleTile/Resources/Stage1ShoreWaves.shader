@@ -17,6 +17,7 @@ Shader "Field/Stage1ShoreWaves"
         _DepthDistance ("Depth distance", Float) = 36
         _WaveTint ("Wave tint", Color) = (1,1,1,1)
         _DepthTint ("Depth tint", Color) = (1,1,1,1)
+        _Downstream ("Downstream mode", Float) = 0
     }
     SubShader
     {
@@ -40,6 +41,31 @@ Shader "Field/Stage1ShoreWaves"
             float _DepthStrength, _DepthDistance;
             float _RiverBankWaveStrength, _RiverBankWaveRange;
             half4 _WaveTint, _DepthTint;
+            float _Downstream;
+            float4 _PlungeZones[8];
+            int _PlungeCount;
+
+            float3 waterfallProfile(float2 cell, float fallTime)
+            {
+                float3 profile = 0;
+                [unroll] for (int i = 0; i < 8; i++)
+                {
+                    float activeZone = i < _PlungeCount ? 1 : 0;
+                    float4 zone = _PlungeZones[i];
+                    float2 delta = cell - zone.xy;
+                    float crossFall = abs(delta.x) / max(zone.z, .001);
+                    float span = 1 - smoothstep(.58, 1.1, crossFall);
+                    float alongFall = delta.y / max(zone.w, .001);
+                    float cascade = span * smoothstep(-.12, .13, alongFall)
+                                         * (1 - smoothstep(.58, 1.15, alongFall));
+                    float landing = span * (1 - smoothstep(-.7, .5, delta.y))
+                                         * smoothstep(-7.5, -.65, delta.y);
+                    float spread = length(float2(delta.x * .72, delta.y));
+                    float ripple = .5 + .5 * sin(spread * 7.4 - fallTime);
+                    profile = max(profile, float3(cascade, landing, landing * ripple) * activeZone);
+                }
+                return profile;
+            }
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
             Varyings vert(float3 positionOS : POSITION, float2 uv : TEXCOORD0)
             {
@@ -116,8 +142,95 @@ Shader "Field/Stage1ShoreWaves"
                 return band * foam;
             }
 
+            float downstreamRipples(float2 pixel, float footprint)
+            {
+                // Advect the whole pattern in -Y, including its gaps and highlights.
+                float time = floor(_Time.y * 14) / 14;
+                float2 samplePoint = pixel + float2(0, time * _Speed * .84);
+                float2 spacing = float2(2.7, 4.4);
+                float2 patch = floor(samplePoint / spacing);
+                float seed = hashLake(patch + 43);
+                float2 center = spacing * (.32 + .36 * float2(seed, hashLake(patch + 71)));
+                float2 local = samplePoint - patch * spacing - center;
+                float sway = .21 * sin(local.y * 2.1 + seed * 6.28) + local.y * (seed - .5) * .34;
+                float shape = length(float2((local.x + sway) / (.09 + seed * .12),
+                                            local.y / (.30 + seed * .71)));
+                float rippleShape = 1 - smoothstep(.55, 1, shape);
+                float pulse = .68 + .32 * sin(time * .73 + seed * 30);
+                return rippleShape * pulse * smoothstep(.17, .57, seed) *
+                       (1 - smoothstep(.10, .45, footprint));
+            }
+
+            half4 downstreamFrag(Varyings i) : SV_Target
+            {
+                float2 size = _MainTex_TexelSize.zw;
+                float2 cell = i.uv * size;
+                float footprint = max(fwidth(cell.x), fwidth(cell.y));
+                float2 p = (floor(cell * 8) + 0.5) / 8;
+                float4 cellData = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, (floor(p)+0.5)/size);
+                clip(cellData.b - 0.5);
+                float4 field = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, p/size);
+                bool river = _Downstream > .5;
+                float4 smoothField = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
+                float d = river ? smoothField.r * 48 : dot(field.rg, float2(256,1)) * (255.0/64.0);
+                float edge = smoothstep(.56, 1.0, field.b);
+                float flow = river ? smoothField.a : step(.75, cellData.a);
+                if (!river && flow <= 0) return lake(p, d, edge, footprint);
+                float variation = sin(dot(p,float2(.43,.27))) + sin(dot(p,float2(-.29,.51)));
+                float travel = floor(_Time.y * _Speed * 8) / 8;
+                float bankDistance = river ? smoothField.g * 8 : d;
+                float phasePosition = d;
+                float crest = frac((phasePosition + travel + variation * .24) / 5.8);
+                float offset = abs(crest - .5) * 5.8;
+                float band = 1 - step(.125, offset);
+                float foam = variation + .55*sin(dot(p,float2(1.7,-1.1)));
+                foam = .45 * step(-.45, foam) + .55 * step(.24, foam);
+                // 축소 시 한 화면 픽셀보다 작은 물결의 깜빡임을 줄인다.
+                float width = max(.125, footprint);
+                float filtered = (1 - smoothstep(0, width * 1.5, offset)) * (.125 / width);
+                band = lerp(band, filtered, smoothstep(.08,.18,footprint));
+                // 물가 장식 타일 앞에서 파도가 한 줄로 끊기지 않도록 위치마다 소멸 거리를 달리한다.
+                float breakup = .18 * sin(dot(p, float2(4.1, 2.7))) + .12 * sin(dot(p, float2(-2.5, 5.3)));
+                float shore = river ? smoothstep(.55, 1.65, bankDistance + breakup)
+                                    : smoothstep(1.25, 2.75, d + breakup);
+                float strength = lerp(.32,.09,smoothstep(1,18,bankDistance)) * shore * edge;
+                float depth = smoothstep(2.0, 36.0, d) * edge;
+                half3 highlight = half3(1.1,1,.8) * (band * foam * strength);
+                if (!river)
+                    return half4(highlight + half3(0,.04,.10) * depth, .38 * depth);
+
+                // Keep one continuous color field under both kinds of ripples.
+                float coverage = smoothstep(.5, .94, smoothField.b);
+                float shallow = (1 - smoothstep(.35, 2.6, bankDistance)) * coverage;
+                float deep = smoothstep(1.5, 30, d) * coverage;
+                float shoreNoise = sin(dot(cell, float2(1.31, .87)))
+                                 + .55 * sin(dot(cell, float2(-.77, 1.63)));
+                float foamDistance = bankDistance - (.62 + .11 * shoreNoise);
+                float foamWidth = max(.07, min(.22, footprint * .55));
+                float foamBand = 1 - smoothstep(.035, .035 + foamWidth, abs(foamDistance));
+                float foamBreaks = smoothstep(.16, 1.05, shoreNoise + .22 * sin(_Time.y * 1.15 + cell.y * .67));
+                float bankFoam = foamBand * foamBreaks * coverage * (1 - smoothstep(.15, .58, footprint));
+
+                half3 stillLight = lake(p, bankDistance, edge, footprint).rgb;
+                float fallTime = _Time.y * (_Speed * 3.8);
+                float3 fall = waterfallProfile(cell, fallTime);
+                float plunge = fall.y;
+                half3 currentLight = half3(.74, 1, 1.08) * downstreamRipples(p, footprint)
+                                   * strength * .81;
+                half3 light = lerp(stillLight, currentLight, smoothstep(0, 1, flow)) * (1 - .66 * plunge);
+
+                float landingLight = coverage * (.012 * plunge + .066 * foamBreaks * fall.z);
+                light += half3(.62,.90,1.08) * landingLight;
+                half3 waterColor = half3(.055,.10,.091) * shallow
+                                 + half3(0,.025,.068) * deep
+                                 + half3(.76,.96,1.02) * (.064 * bankFoam * (1 - .7 * plunge));
+                float depthOpacity = .26 * deep + .065 * plunge * coverage;
+                return half4(light + waterColor, depthOpacity);
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
+                if (_Downstream > .5) return downstreamFrag(i);
                 float2 size = _MainTex_TexelSize.zw;
                 float2 cell = i.uv * size;
                 float footprint = max(fwidth(cell.x), fwidth(cell.y));

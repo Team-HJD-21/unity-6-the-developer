@@ -20,6 +20,23 @@ public sealed class Stage1WaterFlow : MonoBehaviour
     private Sprite surface;
     private Material waves;
     private SpriteRenderer overlay;
+    private System.Func<Vector2Int, float> flowArea;
+    private System.Func<Vector2Int, float, float> shapeDepth;
+    private const int MaxPlungeZones = 8;
+    private Vector4[] plungeZones;
+    private int overlaySortingOrder;
+
+    public void Configure(Tilemap groundMap, TileBase waterTile,
+        System.Func<Vector2Int, float> flow, System.Func<Vector2Int, float, float> depth, Vector4[] zones, int sortingOrder)
+    {
+        land = groundMap;
+        water = waterTile;
+        flowArea = flow;
+        shapeDepth = depth;
+        plungeZones = zones;
+        overlaySortingOrder = sortingOrder;
+    }
+
 
     private void Update()
     {
@@ -58,7 +75,7 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         bool river = mode == WaterFlowProfile.WaterMode.River;
         for (int i = 0; i < tiles.Length; i++)
         {
-            if (ground[i] || (river && tiles[i] != waterTile))
+            if (ground[i] || ((river || flowArea != null) && tiles[i] != waterTile))
             {
                 distance[i] = 0f;
                 continue;
@@ -83,7 +100,7 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         // 맵 밖에서 육지를 통과하지 않고 닿는 칸만 바다로 분류한다.
         var ocean = new bool[tiles.Length];
         var queue = new System.Collections.Generic.Queue<int>();
-        if (mode == WaterFlowProfile.WaterMode.Stage1Automatic)
+        if (mode == WaterFlowProfile.WaterMode.Stage1Automatic && flowArea == null)
         {
             for (int i = 0; i < tiles.Length; i++)
                 if (i < width || i >= tiles.Length - width || i % width == 0 || i % width == width - 1)
@@ -108,15 +125,19 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         var pixels = new Color32[tiles.Length];
         for (int i = 0; i < tiles.Length; i++)
         {
-            int d = Mathf.Clamp(Mathf.RoundToInt(distance[i] * 64), 0, ushort.MaxValue);
-            byte flow = ocean[i] ? (byte)255 : (byte)128;
-            if (mode == WaterFlowProfile.WaterMode.River)
+            var cell = new Vector2Int(bounds.xMin + i % width, bounds.yMin + i / width);
+            byte wet = (byte)(!ground[i] && tiles[i] == waterTile ? 255 : 0);
+            if (flowArea == null)
             {
-                var cell = new Vector2(bounds.xMin + i % width + .5f, bounds.yMin + i / width + .5f);
-                flow = (byte)Mathf.RoundToInt(255f * RiverWeight(cell));
+                int d = Mathf.Clamp(Mathf.RoundToInt(distance[i] * 64), 0, ushort.MaxValue);
+                byte flow = river ? (byte)Mathf.RoundToInt(255f * RiverWeight(new Vector2(cell.x + .5f, cell.y + .5f))) : ocean[i] ? (byte)255 : (byte)128;
+                pixels[i] = new Color32((byte)(d >> 8), (byte)(d & 255), wet, flow);
             }
-            pixels[i] = new Color32((byte)(d >> 8), (byte)(d & 255),
-                (byte)(!ground[i] && tiles[i] == waterTile ? 255 : 0), flow);
+            else
+            {
+                float depth = shapeDepth?.Invoke(cell, distance[i]) ?? distance[i];
+                pixels[i] = new Color32(Encode(depth / 48f), Encode(distance[i] / 8f), wet, Encode(flowArea(cell)));
+            }
         }
         field = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
             { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
@@ -126,6 +147,15 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         waves = new Material(shader);
         waves.SetFloat("_Speed", cellsPerSecond);
         if (profile) profile.Apply(waves);
+        waves.SetFloat("_Downstream", flowArea != null ? 1f : 0f);
+        if (plungeZones is { Length: > 0 })
+        {
+            int count = Mathf.Min(plungeZones.Length, MaxPlungeZones);
+            var zones = new Vector4[MaxPlungeZones];
+            System.Array.Copy(plungeZones, zones, count);
+            waves.SetVectorArray("_PlungeZones", zones);
+            waves.SetInt("_PlungeCount", count);
+        }
         var layer = new GameObject("Shore Waves", typeof(SpriteRenderer));
         layer.hideFlags = HideFlags.DontSave;
         waves.hideFlags = surface.hideFlags = field.hideFlags = HideFlags.DontSave;
@@ -137,7 +167,9 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         overlay.sharedMaterial = waves;
         var renderer = GetComponent<TilemapRenderer>();
         overlay.sortingLayerID = renderer.sortingLayerID;
-        overlay.sortingOrder = renderer.sortingOrder + 1;
+        overlay.sortingOrder = flowArea == null ? renderer.sortingOrder + 1 : overlaySortingOrder;
+
+        static byte Encode(float value) => (byte)Mathf.RoundToInt(Mathf.Clamp01(value) * 255f);
 
         void Relax(int i, int step)
         {
