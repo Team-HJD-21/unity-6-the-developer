@@ -78,6 +78,12 @@ NGO 프로토콜 2부터 Host와 Guest는 같은 빌드를 사용한다. NGO가 
 
 `NgoFieldPlayerTransportTests`는 같은 프로세스의 UTP 두 연결을 사용한다. 중복·이전 세대·잘못된 발신 방향을 거부하고 Host의 명시적 확인이 오기 전에는 결과가 없음을 확인한다. 개발 빌드의 `CoreNetworkBuild.ObserveClient`도 동료의 정상적인 체력과 Host ID를 받은 뒤에만 다음 단계로 넘어간다. 실제 장비·적 피격은 별도로 두 PC에서 확인한다.
 
+### 개발 빌드 검사에서 환경과 배속이 도착하는 순서
+
+`CoreNetworkBuild.ObserveClient`는 2배속을 보고한 뒤 1배속과 새 환경 버전을 모두 기다린다. 환경이 먼저 도착하면 다음 프레임에도 배속은 2일 수 있다. 이때 비교 기준을 덮어쓰면 이미 도착한 갱신을 계속 기다리게 된다. `SendOnce`에서 실제 2배속 확인을 보낸 시점의 버전을 한 번만 기록한다. 게임의 시계나 판정은 바꾸지 않는다.
+
+2026-12-25 Windows 개발 빌드에서 같은 PC의 UTP 2프로세스로 세 번 연속 검사했다. 두 번째 실행의 Client 로그에는 `CORE_NETWORK_PROBE_ENV_BEFORE_CLOCK 2 -> 3`이 기록됐다. 2배속 시 환경 버전 2, 1배속 복귀 시 버전 3과 낮 잔여 299.96초를 확인했다. 매번 11단계 및 터렛 7건을 통과했고 두 프로세스가 정상 종료했다. Steam을 통한 두 PC 검수는 남아 있다.
+
 ## 협동 출격에서 Host가 읽는 Player
 
 Stage_1 조립이 끝나면 `InitialStageNetworkBinding.OnStarted`가 `NetworkFieldPlayerScope`를 엽니다. Host는 Descriptor의 원격 참가자마다 같은 씬의 제작된 `PlayerStart`와 실제 Player 프리팹으로 actor를 생성합니다. 각 actor의 PlayerId·슬롯을 설정한 뒤 기존 `RegisterAuthorityPlayerActor(matchId, playerId, actor)`로 등록합니다. 등록 lease는 터렛 명령, `PlayerMatchPresence`, 구조와 체크포인트 연결을 함께 닫습니다. 참가자가 끊기거나 Match·Scene이 종료되면 이 범위를 해제합니다.

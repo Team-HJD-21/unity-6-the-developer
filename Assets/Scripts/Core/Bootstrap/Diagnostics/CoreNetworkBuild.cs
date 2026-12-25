@@ -56,6 +56,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private long _dynamicRevision;
         private ulong _firstAnchor;
         private long _rateEnvironmentRevision;
+        private bool _observedEarlyEnvironment;
         private bool _terminal;
         private string _environmentDescriptor;
         private readonly Dictionary<long, string> _environmentHashes = new Dictionary<long, string>();
@@ -269,7 +270,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_sent.Contains(_lastMatch + "/ClockRate") && matchTime.Snapshot.Rate == 1 &&
                     environment.Revision > _rateEnvironmentRevision) phaseName = "ClockReset";
             }
-            if (phaseName == "ClockRate") _rateEnvironmentRevision = environment.Revision;
+            // 환경과 게임 시계는 서로 다른 채널로 도착합니다. 먼저 수신한 환경 갱신을 진단 기록에 남깁니다.
+            if (phaseName == "ClockRate" && _sent.Contains(_lastMatch + "/ClockRate") &&
+                environment.Revision > _rateEnvironmentRevision && !_observedEarlyEnvironment)
+            {
+                _observedEarlyEnvironment = true;
+                Debug.Log($"CORE_NETWORK_PROBE_ENV_BEFORE_CLOCK {_rateEnvironmentRevision} -> {environment.Revision}");
+            }
             if ((phaseName == "Dynamic" || phaseName == "Release") && cycle.Phase != DayNightPhase.Night) return;
             if (phaseName == "Dynamic") { _dynamicCount = snapshot.CapturedCellCount; _dynamicRevision = snapshot.Revision; }
             SendOnce(new Probe
@@ -294,6 +301,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_sent.Contains(key)) return;
             value.Run = _run;
             if (!_probe.TrySend(0, Encoding.UTF8.GetBytes(JsonUtility.ToJson(value)))) return;
+            // Host가 받은 2배속 시점과 같은 기준을 보존해야 먼저 온 환경 갱신도 판별할 수 있습니다.
+            if (value.Phase == "ClockRate") _rateEnvironmentRevision = value.EnvironmentRevision;
             _sent.Add(key); _observations.Add(value);
             Debug.Log("CORE_NETWORK_PROBE_CLIENT " + value.Phase + " " + value.Match);
         }
