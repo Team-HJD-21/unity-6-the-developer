@@ -21,7 +21,9 @@ namespace TeamHJD.Game.Infrastructure
         public string Provider => "steam";
         public uint ApplicationId { get; }
         public bool IsInitialized { get; private set; }
-        public PlatformUser CurrentUser { get; private set; }
+        // 백그라운드 저장에서는 SDK를 호출하지 않고 메인 스레드가 확인한 계정만 읽습니다.
+        private volatile PlatformUser _currentUser;
+        public PlatformUser CurrentUser { get => _currentUser; private set => _currentUser = value; }
         public string LastError { get; private set; }
 
         public SteamPlatformService(uint appId)
@@ -41,7 +43,7 @@ namespace TeamHJD.Game.Infrastructure
             cancellationToken.ThrowIfCancellationRequested();
             if (IsInitialized)
             {
-                RequireOnline();
+                RequireReady();
                 return Task.FromResult(CurrentUser);
             }
 
@@ -88,9 +90,29 @@ namespace TeamHJD.Game.Infrastructure
             RequireThread();
             if (!IsInitialized)
                 return;
+            RefreshAccount();
             foreach (var call in _calls.ToArray())
                 call.CheckDeadline();
             SteamAPI.RunCallbacks();
+        }
+
+        private void RefreshAccount()
+        {
+            if (CurrentUser != null)
+                ObserveAccount(SteamUser.BLoggedOn() ? SteamUser.GetSteamID().m_SteamID : 0UL);
+        }
+
+        private void ObserveAccount(ulong id)
+        {
+            var user = CurrentUser;
+            if (user == null || (id != 0 && ulong.TryParse(user.PlatformId, NumberStyles.None,
+                    CultureInfo.InvariantCulture, out ulong previous) && id == previous)) return;
+
+            // 다른 계정에 기존 세션의 성장이 넘어가지 않도록 재시작 전에는 다시 바인딩하지 않습니다.
+            CurrentUser = null;
+            LastError = "Steam 연결 또는 계정이 변경되었습니다. 로그인 후 게임을 다시 시작하세요.";
+            CurrentLobby = null;
+            foreach (var call in _calls.ToArray()) call.Abandon();
         }
 
         private void RequireOnline()
@@ -104,7 +126,8 @@ namespace TeamHJD.Game.Infrastructure
             RequireThread();
             if (!IsInitialized)
                 throw new InvalidOperationException("Initialize the Steam platform first.");
-            RequireOnline();
+            RefreshAccount();
+            if (CurrentUser == null) throw new InvalidOperationException(LastError);
         }
 
         private void RequireThread()

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -24,6 +25,31 @@ namespace TeamHJD.Game.Tests.EditMode
         public void TearDown()
         {
             if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+        }
+
+        [TestCase(0)]
+        [TestCase(99)]
+        public void SteamObservationInvalidatesSaveAccessUntilRestart(int nextAccount)
+        {
+            // SDK 없이 Pump가 읽은 Steam ID부터 실제 저장소까지 실행합니다. 0은 로그아웃입니다.
+            using var steam = new SteamPlatformService(42);
+            var type = typeof(SteamPlatformService);
+            var initialized = type.GetProperty(nameof(steam.IsInitialized));
+            var observe = type.GetMethod("ObserveAccount", BindingFlags.Instance | BindingFlags.NonPublic);
+            type.GetProperty(nameof(steam.CurrentUser)).SetValue(steam, new PlatformUser("steam", "12", "alias"));
+            using var store = new AccountCheckpointStore(new BinaryCheckpointStore(_folder), steam);
+            try
+            {
+                initialized.SetValue(steam, true);
+                observe.Invoke(steam, new object[] { 12UL });
+                store.SaveAsync(_personal, Data()).GetAwaiter().GetResult();
+                observe.Invoke(steam, new object[] { (ulong)nextAccount });
+                observe.Invoke(steam, new object[] { 12UL });
+                Assert.That(steam.CurrentUser, Is.Null);
+                Assert.Throws<InvalidOperationException>(() => Read(store, _personal));
+                Assert.Throws<InvalidOperationException>(() => store.SaveAsync(_personal, Data()).GetAwaiter().GetResult());
+            }
+            finally { initialized.SetValue(steam, false); }
         }
 
         [Test]
