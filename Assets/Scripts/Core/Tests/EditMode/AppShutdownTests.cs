@@ -7,7 +7,6 @@ using TeamHJD.Game.Application;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
-using TeamHJD.Game.Infrastructure.Fakes;
 using TeamHJD.Game.Presentation;
 using UnityEngine;
 
@@ -23,9 +22,8 @@ namespace TeamHJD.Game.Tests.EditMode
             var root = owner.AddComponent<AppRoot>();
             var scenes = new ProbeScenes { FailOnDispose = failSceneFlow };
             var network = new ProbeNetwork();
-            var services = new AppServices(
-                new FakePlatformService(new PlatformUser(new PlayerId("test"), "Test")),
-                scenes, network);
+            var platform = new ProbePlatform(network);
+            var services = new AppServices(scenes, network, platform: platform);
             root.Initialize(services);
             var transport = new ProbeTransport();
             root.AttachNetworkMatchTransport(transport);
@@ -44,6 +42,8 @@ namespace TeamHJD.Game.Tests.EditMode
                 else Assert.DoesNotThrow(() => root.Dispose());
                 Assert.That(scenes.DisposedCount, Is.EqualTo(1));
                 Assert.That(network.DisposedCount, Is.EqualTo(1));
+                Assert.That(platform.SignIns, Is.EqualTo(1));
+                Assert.That(platform.NetworkDisposedFirst, Is.True);
                 Assert.That(root.NetworkSession, Is.Null);
                 Assert.That(root.NetworkMatches, Is.Null);
                 Assert.That(transport.Pumps, Is.EqualTo(1));
@@ -59,6 +59,7 @@ namespace TeamHJD.Game.Tests.EditMode
                 Assert.That(presentationTransport.Disposals, Is.EqualTo(1));
                 Assert.That(root.CurrentMatchId.IsEmpty, Is.True);
                 Assert.DoesNotThrow(() => root.Dispose());
+                Assert.That(platform.Disposals, Is.EqualTo(1));
                 Assert.That(scenes.DisposedCount, Is.EqualTo(1));
                 Assert.Throws<ObjectDisposedException>(() => root.ReconfigureBattlefieldGrid(BattlefieldGridConfiguration.Default));
             }
@@ -76,8 +77,7 @@ namespace TeamHJD.Game.Tests.EditMode
             var music = new GameplayMusicPlayer(library, owner.transform, null, new System.Random(1));
             var scenes = new ProbeScenes();
             var network = new ProbeNetwork();
-            var services = new AppServices(
-                new FakePlatformService(new PlatformUser(new PlayerId("test"), "Test")), scenes, network);
+            var services = new AppServices(scenes, network);
             root.Initialize(services);
             var gameplayMusic = typeof(GameAudioManager).GetProperty(nameof(GameAudioManager.GameplayMusic));
             gameplayMusic.SetValue(audio, music);
@@ -97,6 +97,69 @@ namespace TeamHJD.Game.Tests.EditMode
                 services.Dispose();
                 UnityEngine.Object.DestroyImmediate(owner);
                 UnityEngine.Object.DestroyImmediate(library);
+            }
+        }
+
+        [Test]
+        public void LocalSession_CanTravelWithoutAPlatformAccount()
+        {
+            var owner = new GameObject("Local app");
+            try
+            {
+                var root = owner.AddComponent<AppRoot>();
+                var scenes = new FakeSceneFlow();
+                root.Initialize(new AppServices(scenes, new ProbeNetwork()));
+                Assert.That(root.Platform, Is.Null);
+                Assert.DoesNotThrowAsync(() => root.ReplaceGameplaySceneAsync("stage"));
+                Assert.That(scenes.IsLoaded("stage"), Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void UnreadyPlatform_BlocksTravelWithoutSwitchingToLocal(bool sdkInitialized)
+        {
+            var owner = new GameObject("Online app");
+            try
+            {
+                var root = owner.AddComponent<AppRoot>();
+                var scenes = new FakeSceneFlow();
+                var network = new ProbeNetwork();
+                var platform = new ProbePlatform(network) { IsInitialized = sdkInitialized, CurrentUser = null };
+                root.Initialize(new AppServices(scenes, network, platform: platform));
+                Assert.ThrowsAsync<InvalidOperationException>(() => root.ReplaceGameplaySceneAsync("stage"));
+                Assert.That(scenes.LoadedScenes, Is.Empty);
+                Assert.That(root.Platform, Is.SameAs(platform));
+                platform.IsInitialized = true;
+                platform.CurrentUser = new PlatformUser(platform.Provider, "account", "Test");
+                Assert.DoesNotThrowAsync(() => root.ReplaceGameplaySceneAsync("stage"));
+                Assert.That(scenes.IsLoaded("stage"), Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
+        }
+
+        private sealed class ProbePlatform : IPlatformRuntime
+        {
+            private readonly ProbeNetwork _network;
+            public ProbePlatform(ProbeNetwork network) => _network = network;
+            public int SignIns, Disposals;
+            public bool NetworkDisposedFirst;
+            public string Provider => "test";
+            public uint ApplicationId => 1;
+            public bool IsInitialized { get; set; } = true;
+            public PlatformUser CurrentUser { get; set; } = new PlatformUser("test", "account", "Test");
+            public string LastError => null;
+            public void Pump() { }
+            public Task<PlatformUser> SignInAsync(CancellationToken cancellationToken)
+            {
+                SignIns++;
+                return Task.FromResult(CurrentUser);
+            }
+            public void Dispose()
+            {
+                Disposals++;
+                NetworkDisposedFirst = _network.DisposedCount == 1;
             }
         }
 

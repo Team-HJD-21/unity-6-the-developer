@@ -22,7 +22,7 @@ namespace TeamHJD.Game.Bootstrap
 
         /// <summary>UI 조립부가 로컬 연출 소비자에게 주입하는 App 수명 난수입니다. 게임 판정에 사용하지 않습니다.</summary>
         public IRandomStreams PresentationRandom => Services?.PresentationRandom;
-        /// <summary>앱 화면/접속 흐름이 사용하는 플랫폼 Port입니다. SDK 구체 타입이나 AppServices 전체를 노출하지 않습니다.</summary>
+        /// <summary>온라인 접속 흐름에서 사용하는 플랫폼입니다. 로컬 실행과 앱 종료 후에는 null입니다.</summary>
         public IPlatformService Platform => Services?.Platform;
         private readonly HashSet<int> _composedSceneHandles = new HashSet<int>();
         private MatchSession _currentMatch;
@@ -163,7 +163,7 @@ namespace TeamHJD.Game.Bootstrap
         {
             if (!_isDisposed && Services != null)
             {
-                (Services.Platform as IPlatformRuntime)?.Pump();
+                Services.Platform?.Pump();
                 Services.PumpNetwork();
                 RenderGameplaySoundtrack();
                 Audio?.SetPauseMusicMix(Services.Screens.IsMenuOpen);
@@ -215,7 +215,7 @@ namespace TeamHJD.Game.Bootstrap
                 }
             }
             _spaceshipTravel = new SpaceshipTravelService(this);
-            if (Services.Platform is IPlatformRuntime) InitializePlatform();
+            if (Services.Platform != null) InitializePlatform();
             if (UnityEngine.Application.isPlaying)
                 _screenPresenter = new AppScreenPresenter(transform, Services.Screens, Services.SceneTransitions,
                     RestartMissionFromScreenAsync, ReturnToHubFromScreenAsync, ReturnToMainMenuFromScreenAsync, GetSceneTravelRestriction,
@@ -653,7 +653,7 @@ namespace TeamHJD.Game.Bootstrap
                 return "App is stopping.";
             if (_spaceshipTravel?.IsTransitioning == true && !_spaceshipTravel.IsLaunchingMission)
                 return "우주선 출입 중입니다. 이동이 끝난 뒤 요청하세요.";
-            if (Services.Platform is IPlatformRuntime platform && !platform.IsInitialized)
+            if (!Services.IsPlatformReadyForPlay)
                 return "Steam 플랫폼이 준비되지 않았습니다. Game Debugger에서 초기화 상태를 확인하세요.";
             if (Services.SceneTransitions.IsTransitioning)
                 return "Scene transition in progress.";

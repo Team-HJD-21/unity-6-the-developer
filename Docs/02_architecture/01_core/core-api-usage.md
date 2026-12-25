@@ -88,7 +88,9 @@ Player adapter와 Scene은 해제 콜백 전에 이전 소유/입력 참조를 �
 
 `IProfileService`는 추후 Backend 프로필 연동을 위한 계약이다. 실제 플레이어 성장과 토큰은 현재 [성장 저장 API](growth-save-api.md)의 로컬 저장 경로를 사용한다. Backend를 연결할 때 `LoadAsync(playerId, cancellationToken)`과 `SaveAsync(profile, cancellationToken)`의 호출자는 Scene·화면·App 수명에 맞춰 취소 토큰을 소유한다. 화면이 닫혔거나 Match가 바뀐 뒤 완료된 응답은 버린다. 조회 결과가 없는 경우와 통신 오류를 구분한다.
 
-Bootstrap은 `UnitySceneFlow`와 `BinaryCheckpointStore`를 구성한다. 플랫폼은 Steam 설정에 따라 `SteamPlatformService` 또는 개발용 `FakePlatformService`를 선택한다. 현재 Match 설정은 Scene 조립부의 참가자와 Stage 설정에서 구성한다. Backend 프로필 어댑터는 추후 실제 조회·저장 기능을 조립할 때 추가한다.
+Bootstrap은 `UnitySceneFlow`와 `BinaryCheckpointStore`를 구성한다. `new AppServices(sceneFlow)`로 실행하면 `AppRoot.Platform`은 null이고 로컬 플레이와 NGO 연결을 사용할 수 있다. Steam을 선택하면 `platform: steamRuntime`을 전달한다. 초기화 실패 시에도 이 인스턴스를 유지해 출격을 차단하고 재시도를 받는다.
+
+`PlatformUser`는 플랫폼 계정만 나타낸다. Host가 실제 연결을 `MatchParticipantBinding`의 매치 참가자와 대응시킨다. 로비 인원, NGO 연결 수, 매치 준비 인원을 각각 확인한다. [Steam 실행과 수명](../04_networking/steam-api.md)도 함께 참고한다.
 
 ## 현재 Network 경계
 

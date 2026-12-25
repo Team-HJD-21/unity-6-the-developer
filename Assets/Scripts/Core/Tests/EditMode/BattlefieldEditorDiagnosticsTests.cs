@@ -6,7 +6,6 @@ using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Editor;
-using TeamHJD.Game.Infrastructure.Fakes;
 using UnityEditor;
 using UnityEngine;
 
@@ -25,9 +24,7 @@ namespace TeamHJD.Game.Tests.EditMode
             _displayBefore = JsonUtility.ToJson(BattlefieldDebugSession.Display);
             _rootObject = new GameObject("Editor Diagnostic Test");
             _root = _rootObject.AddComponent<AppRoot>();
-            _root.Initialize(new AppServices(
-                new FakePlatformService(new PlatformUser(new PlayerId("test"), "Test")),
-                new FakeSceneFlow()));
+            _root.Initialize(new AppServices(new FakeSceneFlow()));
             var id = new MatchId("diagnostic-test");
             _root.StartMatch(new MatchConfig(id, MatchMode.Story, new StageId("test"),
                 new DefinitionId("test"), "test", 1, Array.Empty<PlayerLoadoutSnapshot>()),

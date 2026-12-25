@@ -15,21 +15,21 @@ Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b8
 1. `Assets/Resources/Core/SteamAppSettings.asset`에서 AppID를 확인하고 **Use Steam**을 켠다. 기본은 기존 개발 실행을 보존하도록 꺼져 있다.
 2. 프로젝트 root의 개발용 `steam_appid.txt`에도 같은 번호를 둔다. 이 로컬 파일은 Git에서 제외한다. 후보 번호를 넣어두었으며 잘못된 번호를480으로 조용히 바꾸지 않는다.
 3. Play를 새로 시작한다. AppRoot가 초기화를 한 번 시도하고 `Game Debugger > Overview > PLATFORM · STEAM`에 READY 또는 실제 실패 이유를 표시한다.
-4. 초기화 실패는 개발용 Fake로 대체하지 않는다. Steam 모드의 미준비 상태에서는 앱의 Scene 출격을 차단한다. 계정/설정 수정 후 진단창의 재시도 버튼을 사용한다.
+4. 로컬 모드는 플랫폼 SDK 없이 시작한다. Steam 모드에서 초기화에 실패하면 같은 모드를 유지하고 출격을 차단한다. 계정 문제를 해결한 뒤 진단창에서 재시도한다.
 5. 로비 만들기 → 다른 계정에서 로비 ID 참가 또는 친구 초대 Overlay →2인 멤버 확인 →나가기 순서로 시험한다. 초대 callback은 참가할 ID를 표시하고 명시 참가 버튼을 사용한다.
 
 같은 설정으로 Standalone에 `-teamhjd-steam`을 주면 공유 에셋의 Use Steam을 바꾸지 않고 실제 SDK 모드를 선택할 수 있다. 개발용 직접 실행에는 EXE 옆/실행 작업 디렉터리의 AppID 파일과 native library가 필요하다. `steam_appid.txt`는 Steam depot에 배포하지 않는다. [Valve SDK 초기화/개발 실행](https://partner.steamgames.com/doc/sdk/api)
 
 ## 호출 예시
 
-앱 화면/접속 흐름은 주입받은 `IPlatformService`를 사용한다. 게임 Feature에서 AppRoot를 전역 검색하는 방식은 쓰지 않는다.
+앱 화면/접속 흐름은 주입받은 `IPlatformService`를 사용한다. 로컬 모드에서는 이 값이 null이다. 게임 Feature가 AppRoot를 전역 검색하지 않는다.
 
 ```csharp
+if (platform is not IPlatformLobbyService lobbies) return;
 PlatformUser user = await platform.SignInAsync(cancellation);
 // user.Provider == "steam", user.PlatformId == 실제 Steam ID 문자열
 // 이 값은 NGO 연결 번호·Match 슬롯이나 Backend 인증 완료가 아닙니다.
 
-IPlatformLobbyService lobbies = (IPlatformLobbyService)platform;
 PlatformLobby lobby = await lobbies.CreateLobbyAsync(cancellation);
 PlatformLobby joined = await lobbies.JoinLobbyAsync(lobbyId, cancellation);
 lobbies.OpenInviteOverlay();
@@ -41,7 +41,8 @@ lobbies.LeaveLobby();
 ## 수명과 실패 처리
 
 - App이 SDK를 한 번 소유하고 매 Update `IPlatformRuntime.Pump()`로 callback을 처리한다. 필드 정지·배속과 무관하게 계속 진행한다. Feature가 SDK를 따로 종료하지 않는다.
-- 초기화는 AppID 일치·Steam 온라인 사용자·앱 이용 권한을 검사한다. 설치/라이선스/로그인 실패를 READY로 표시하지 않는다. PlatformUser의 기존 PlayerId 속성은 호환 정보이며 실제 참가자 배정은 별도로 한다.
+- 초기화는 AppID 일치·Steam 온라인 사용자·앱 이용 권한을 검사한다. 설치/라이선스/로그인 실패를 READY로 표시하지 않는다. `PlatformUser`는 Provider, PlatformId, DisplayName만 제공하며 매치용 PlayerId를 만들지 않는다.
+- 종료 시 AppServices가 메시지 채널과 세션의 Dispose를 먼저 호출한 뒤 플랫폼을 해제한다. 실제 Steam 전송의 종료 완료 시점은 전송 어댑터를 연결한 뒤 따로 검증한다.
 - 로비 생성·참가는 SDK 요청 하나씩 처리한다. Task가 취소되거나 실시간 20초 제한을 넘겨도 SDK 호출은 남아 있으므로, 늦은 callback이 만든/참가한 로비를 정리할 때까지 다음 생성·참가 요청을 거절한다. 같은 로비를 다시 요청해도 동일하다. 이렇게 해야 이전 응답의 `LeaveLobby`가 새 참가를 취소하지 않는다.
 - 취소/시간 초과를 받은 호출부는 `Pump()`를 계속 유지하고 SDK 응답 정리 후 재요청한다. SDK가 끝내 응답하지 않으면 해당 플랫폼 인스턴스에서는 계속 대기 상태이며, App의 플랫폼 종료·재초기화가 필요하다. 정상 성공·실패는 callback과 대기 슬롯을 먼저 정리한 다음 Task에 전달하므로 완료 직후 이어지는 호출은 가능하다.
 - 친구 초대 Overlay의 실제 표시·초대 수락은 Steam을 통한 Standalone 환경에서 인수한다.

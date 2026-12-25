@@ -2,8 +2,6 @@
 
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
-using TeamHJD.Game.Domain;
-using TeamHJD.Game.Infrastructure.Fakes;
 using TeamHJD.Game.Infrastructure;
 using System.IO;
 using UnityEngine;
@@ -43,31 +41,41 @@ namespace TeamHJD.Game.Bootstrap
 
         private static AppServices CreateServices()
         {
-            var localUser = new PlatformUser(new PlayerId("local-player"), "Local Player");
-
             var steam = Resources.Load<SteamAppSettings>(SteamAppSettings.ResourceKey);
-            bool useSteam = (steam != null && steam.UseSteam) || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-teamhjd-steam") >= 0;
-            IPlatformService platform = useSteam
-                ? new SteamPlatformService(steam != null ? steam.AppId : throw new System.InvalidOperationException("Configure the Steam AppID first."))
-                : new FakePlatformService(localUser);
-
+            string[] arguments = System.Environment.GetCommandLineArgs();
             return new AppServices(
-                platform,
                 new UnitySceneFlow(),
-                checkpointStore: CreateCheckpointStore(),
-                checkpointPayloads: new BinaryCheckpointPayloadCodec());
+                checkpointStore: CreateCheckpointStore(arguments),
+                checkpointPayloads: new BinaryCheckpointPayloadCodec(),
+                platform: CreatePlatform(steam, arguments));
         }
 
-        // Editor는 프로젝트별 임시 저장을 사용합니다. 빌드의 기존 저장은 읽거나 지우지 않습니다.
-        private static BinaryCheckpointStore CreateCheckpointStore()
+        // 로컬 실행은 계정을 만들지 않는다. Steam을 요청한 경우에는 설정 오류도 그대로 전달한다.
+        private static IPlatformRuntime CreatePlatform(SteamAppSettings settings, string[] arguments)
         {
-            string directory = Path.Combine(UnityEngine.Application.persistentDataPath, "Checkpoints");
+            bool requested = System.Array.IndexOf(arguments, "-teamhjd-steam") >= 0;
+            if (!requested && (settings == null || !settings.UseSteam)) return null;
+            if (settings == null) throw new System.InvalidOperationException("Configure the Steam AppID first.");
+            return new SteamPlatformService(settings.AppId);
+        }
+
+        // 같은 PC의 Host와 Client 검사가 일반 플레이 저장이나 서로의 저장 파일을 열지 않도록 분리한다.
+        private static BinaryCheckpointStore CreateCheckpointStore(string[] arguments)
+        {
 #if UNITY_EDITOR
             string project = Hash128.Compute(Path.GetFullPath(UnityEngine.Application.dataPath)).ToString();
-            directory = Path.Combine(UnityEngine.Application.persistentDataPath, "EditorPlayMode", project, "Checkpoints");
+            string directory = Path.Combine(UnityEngine.Application.persistentDataPath, "EditorPlayMode", project, "Checkpoints");
             return new BinaryCheckpointStore(directory, deleteOnDispose: true);
 #else
-            return new BinaryCheckpointStore(directory);
+#if DEVELOPMENT_BUILD
+            if (System.Array.IndexOf(arguments, "--core-network-role") >= 0)
+            {
+                string probe = Path.Combine(UnityEngine.Application.temporaryCachePath, "CoreNetworkValidation",
+                    System.Guid.NewGuid().ToString("N"));
+                return new BinaryCheckpointStore(probe, deleteOnDispose: true);
+            }
+#endif
+            return new BinaryCheckpointStore(Path.Combine(UnityEngine.Application.persistentDataPath, "Checkpoints"));
 #endif
         }
     }

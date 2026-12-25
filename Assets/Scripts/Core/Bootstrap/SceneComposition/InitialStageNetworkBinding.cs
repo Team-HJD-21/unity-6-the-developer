@@ -1,4 +1,4 @@
-// Initial_Stage의 실제 연결과 Host/Client Scene 조립을 App 서비스에 연결합니다.
+// Stage의 실제 연결과 Host/Client Scene 조립을 App 서비스에 연결합니다.
 // 연결 시작·참가자 준비·Match 시작은 별도 API이며 접속 수로 자동 시작하지 않습니다.
 // 싱글 진입만 같은 명시 API를 순서대로 호출합니다. Feature 객체 복제는 각 담당의 책임입니다.
 using System;
@@ -178,6 +178,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryStartHost()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             bool started = _session.TryStartHost();
             EnsureTransports();
             return started;
@@ -196,6 +197,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryStartClient()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             bool started = _session.TryStartClient();
             EnsureTransports();
             return started;
@@ -205,6 +207,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryPrepareMatch()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             EnsureTransports();
             if (!_session.IsServer || _matches == null || _matches.Phase == NetworkMatchPhase.Running)
                 return false;
@@ -516,7 +519,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 TeamPings?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
-            if (!_entryPending || _disposed || _app == null)
+            // 직접 실행한 Stage도 Steam 확인을 건너뛰지 않는다. 재시도 성공 후 진입 의도를 한 번 소비한다.
+            if (!_entryPending || _disposed || _app == null || _app.Services?.IsPlatformReadyForPlay != true)
                 return;
             _entryPending = false;
             try

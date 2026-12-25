@@ -25,7 +25,9 @@ namespace TeamHJD.Game.Editor
                 Selection.activeObject = Resources.Load<UnityEngine.Object>("Core/SteamAppSettings");
             if (runtime == null)
             {
-                EditorGUILayout.HelpBox("현재는 개발용 플랫폼입니다. SteamAppSettings의 Use Steam을 선택하고 Play를 다시 시작하세요. 후보 AppID: 4336820.", MessageType.Info);
+                EditorGUILayout.HelpBox(app == null
+                    ? "Play에서 현재 플랫폼을 확인할 수 있습니다."
+                    : "로컬 실행 중입니다. Steam 연결을 확인하려면 SteamAppSettings의 Use Steam을 켜고 Play를 다시 시작하세요.", MessageType.Info);
                 return;
             }
 
