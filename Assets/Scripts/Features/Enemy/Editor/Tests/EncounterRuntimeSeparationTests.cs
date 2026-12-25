@@ -71,6 +71,7 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(_binding.RecentDiagnostics.Last().Kind, Is.EqualTo(GameDiagnosticKind.MatchEnded));
     }
 
+    /// <summary>씬 비활성화 직후 매치를 해제해도 같은 대기를 한 번만 취소하는지 확인하는 정책입니다.</summary>
     private sealed class PendingEvent : IEncounterEventPolicy, IEncounterEventLifecycle
     {
         public int Cancellations;
@@ -188,6 +189,7 @@ public sealed class EncounterRuntimeSeparationTests
             writer.Write(0);
             if (legacyVersion >= 2) writer.Write(20);
             if (legacyVersion >= 3) writer.Write(12d);
+            // v5에만 있던 늑대 기습의 잔여 시간을 정책별 저장 형식으로 옮긴 뒤 다시 읽습니다.
             if (legacyVersion == 5) writer.Write(37.5d);
             writer.Write(0); // 예약 개수
         });

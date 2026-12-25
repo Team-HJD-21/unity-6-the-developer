@@ -1,3 +1,4 @@
+// 기존 씬에 저장된 야간 기습 설정을 유지하고 정책에서 검사 시점의 값을 읽을 수 있도록 연결합니다.
 using TeamHJD.Game.Enemies.Encounter;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -18,7 +19,7 @@ public sealed partial class EncounterSceneBinding
     [SerializeField, Min(0f), FormerlySerializedAs("wolfAmbushMaximumDistance"), FormerlySerializedAs("wolfAmbuㅋshMaximumDistance"), FormerlySerializedAs("ambushMaxSpawnDistance")]
     private float assassinSpawnMaxDistance = 60f;
 
-    // 기존 Scene 직렬화 경로를 유지하면서 현재 Inspector 값만 제공한다.
+    /// <summary>플레이 중 변경한 유예 시간과 재발동 대기 시간, 출현 거리 설정을 조회하는 함수를 제공합니다.</summary>
     private EncounterEventSettings EventSettings => new()
     {
         Ambush = () => (assassinSpawnDelaySeconds, assassinSpawnCooldownSeconds,

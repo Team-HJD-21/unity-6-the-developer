@@ -11,11 +11,12 @@ using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 
 /// <summary>
-/// 지연 요청과 분산 이력의 저장·복원 연결을 제공한다.
+/// 지연 요청, 분산 이력과 이벤트 정책별 상태의 저장·복원 연결을 제공한다.
 /// </summary>
 public sealed partial class EncounterSceneBinding : ICheckpointParticipant, ICheckpointParticipantProvider
 {
     string ICheckpointParticipant.Key => "world/encounter";
+    /// <summary>v6부터 야간 기습의 고정 대기 시간 슬롯을 정책별 저장 상태 목록으로 교체합니다.</summary>
     private const int EncounterVersion = 6;
     int ICheckpointParticipant.Version => EncounterVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.World;
@@ -42,7 +43,8 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
         var restoreEvents = _pipeline.PrepareEventRestore(target.Events, codec);
         var backup = CaptureEncounter(codec);
         var rollbackEvents = _pipeline.PrepareEventRestore(backup.Events, codec);
-        // 역순 롤백에서는 적이 Encounter보다 늦게 복원되므로 양쪽 모두 참조 연결 단계에서 적용한다.
+        // 역순 롤백에서는 적이 Encounter보다 늦게 복원됩니다.
+        // 복원과 롤백 모두 적이 다시 생성된 뒤 정책이 생존 여부를 읽도록 참조 연결 단계에서 적용합니다.
         return new CheckpointRestoreStep(() => ApplyEncounter(target), () => ApplyEncounter(backup),
             resolveReferences: () => restoreEvents(GameSeconds),
             resolveRollbackReferences: () => rollbackEvents(GameSeconds));
@@ -74,7 +76,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 저장된 요청 대기 상태와 분산 이력, 재발동 대기 시간을 현재 Match에 다시 연결한다.
+    /// 예약 요청과 분산 이력, 일반 편성의 추가 출현 대기를 복원한다. 이벤트 상태는 참조 연결 단계에서 적용한다.
     /// </summary>
     private void ApplyEncounter(SavedEncounter saved)
     {
@@ -98,7 +100,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 기존 형식의 예약·분산 이력을 기록한다. 첫 두 값은 옛 테스트 슬롯이다.
+    /// 분산 이력과 예산, 추가 출현 대기 시간, 이벤트 상태, 예약 요청 순서로 기록한다.
     /// </summary>
     private static void WriteEncounter(BinaryWriter w, SavedEncounter saved, ICheckpointPayloadCodec codec)
     {
@@ -128,7 +130,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     }
 
     /// <summary>
-    /// 저장 payload에서 Encounter의 요청 대기 상태와 분산 이력을 읽는다.
+    /// 저장 버전에 맞춰 분산 이력, 예산과 대기 시간, 이벤트 상태 및 예약 요청을 읽는다.
     /// </summary>
     private SavedEncounter ReadEncounter(BinaryReader r, ICheckpointPayloadCodec codec, int version)
     {

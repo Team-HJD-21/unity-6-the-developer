@@ -1,3 +1,4 @@
+// 매치마다 이벤트 정책을 등록하고 정책별 검사 시각과 체크포인트 상태를 관리합니다.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,17 +7,23 @@ using TeamHJD.Game.Domain;
 
 namespace TeamHJD.Game.Enemies.Encounter
 {
+    /// <summary>플레이 중 변경되는 Inspector 설정을 정책이 검사 시점에 읽을 수 있도록 연결합니다.</summary>
     internal sealed class EncounterEventSettings
     {
+        /// <summary>야간 기습의 유예·재발동 시간은 필드 게임초, 최소·최대 출현 거리는 월드 단위입니다.</summary>
         public Func<(double Delay, double Cooldown, double MinDistance, double MaxDistance)> Ambush;
     }
 
-    // Planner가 Match마다 소유하는 정책 목록이다. 런타임 등록과 저장 연결은 동일 인스턴스를 사용한다.
+    /// <summary>Planner가 소유한 정책 인스턴스를 조건 검사, 예약 취소와 저장·복원에 함께 사용합니다.</summary>
     internal sealed class EncounterEventRegistry
     {
+        /// <summary>한 매치의 체크포인트에 저장할 수 있는 이벤트 상태의 최대 개수입니다.</summary>
         private const int MaxStates = 128;
         private readonly Dictionary<string, IEncounterEventState> _states = new(StringComparer.Ordinal);
 
+        /// <summary>매치 시작 시 기본 정책에 씬 설정과 적 생성기의 경고 기능을 연결합니다.</summary>
+        /// <param name="settings">정책이 현재 Inspector 값을 조회하는 데 사용할 설정입니다.</param>
+        /// <param name="executor">이 매치의 플레이어에게 경고를 전달할 적 생성기입니다.</param>
         internal void RegisterDefaults(EncounterEventSettings settings, EnemySpawnExecutor executor)
         {
             Register(new NightAssassinSpawnPolicy(settings.Ambush, executor.BroadcastAssassinSpawnWarning));
@@ -25,15 +32,20 @@ namespace TeamHJD.Game.Enemies.Encounter
         private sealed class ScheduledPolicy
         {
             public readonly IEncounterEventPolicy Policy;
+            /// <summary>이 Tick 정책을 다시 검사할 수 있는 가장 이른 필드 시각입니다.</summary>
             public double NextCheck;
 
             public ScheduledPolicy(IEncounterEventPolicy policy) => Policy = policy;
         }
 
         private readonly List<ScheduledPolicy> _policies = new();
+        /// <summary>등록된 Tick 정책 중 가장 빠른 다음 검사 시각입니다. Tick 정책이 없으면 양의 무한대입니다.</summary>
         private double _nextEventCheck = double.PositiveInfinity;
+        /// <summary>씬 비활성화 직후 매치가 해제될 때 같은 예약을 두 번 취소하지 않도록 취소 여부를 기록합니다.</summary>
         private bool _pendingCancelled;
 
+        /// <summary>검사 주기와 저장 ID를 확인한 뒤 이벤트 정책을 실행 순서대로 등록합니다.</summary>
+        /// <param name="policy">현재 매치에서 조건과 실행 결과를 추적할 정책입니다.</param>
         internal void Register(IEncounterEventPolicy policy)
         {
             if (policy == null) throw new ArgumentNullException(nameof(policy));
@@ -41,7 +53,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             string id = state?.StateId;
             if (state != null)
             {
-                // Core의 체크포인트 등록과 같은 키 규칙을 스케줄 변경 전에 확인한다.
+                // Core에서 읽을 수 없는 키가 저장 단계까지 넘어가지 않도록 등록할 때 확인합니다.
                 _ = new CheckpointSection(id, 1, CheckpointSectionKind.World, Array.Empty<byte>());
                 if (_states.ContainsKey(id)) throw new InvalidOperationException($"Duplicate event state ID: {id}");
                 if (_states.Count >= MaxStates) throw new InvalidOperationException("Too many event states.");
@@ -57,8 +69,11 @@ namespace TeamHJD.Game.Enemies.Encounter
             _pendingCancelled = false;
         }
 
+        /// <summary>이번 프레임에 검사할 Tick 정책이 하나 이상 있는지 확인합니다.</summary>
+        /// <param name="now">현재 필드 시계의 경과 초입니다.</param>
         internal bool IsCheckDue(double now) => now >= _nextEventCheck;
 
+        /// <summary>복원 전의 검사 시각을 비워 다음 프레임부터 복원된 필드 시계로 다시 검사합니다.</summary>
         internal void ResetSchedule()
         {
             _nextEventCheck = double.PositiveInfinity;
@@ -70,7 +85,11 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
         }
 
-        // 시간을 놓친 검사도 한 번만 실행하고, 같은 시각에 필요한 자료를 한 번만 요청한다.
+        /// <summary>이번에 검사할 정책을 고르고 여러 정책이 요청한 수집 항목을 합칩니다.</summary>
+        /// <param name="trigger">정규 Wave 또는 필드 시계에 따른 Tick입니다.</param>
+        /// <param name="context">검사 시점의 필드 시각과 지역, 환경 정보입니다.</param>
+        /// <param name="eligible">기존 내용을 비운 뒤 계획을 만들 정책을 등록 순서대로 채울 목록입니다.</param>
+        /// <returns>Collector가 이번 검사에서 수집할 항목입니다.</returns>
         internal EncounterEventData CollectRequirements(EncounterEventTrigger trigger, EncounterEventContext context,
             List<IEncounterEventPolicy> eligible)
         {
@@ -85,6 +104,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                 if (trigger == EncounterEventTrigger.Tick)
                 {
                     bool due = context.Now >= entry.NextCheck;
+                    // 긴 프레임으로 놓친 검사는 한 번만 실행하고 현재 시각부터 다음 간격을 계산합니다.
                     if (due) entry.NextCheck = context.Now + policy.IntervalSeconds;
                     _nextEventCheck = Math.Min(_nextEventCheck, entry.NextCheck);
                     if (!due) continue;
@@ -104,9 +124,9 @@ namespace TeamHJD.Game.Enemies.Encounter
             return required;
         }
 
+        /// <summary>각 정책에 남아 있는 경고와 대기 중인 요청을 취소합니다.</summary>
         internal void CancelPending()
         {
-            // 비활성화 직후 Match가 해제돼도 같은 대기는 한 번만 취소한다.
             if (_pendingCancelled) return;
             _pendingCancelled = true;
             foreach (var entry in _policies)
@@ -117,6 +137,11 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
         }
 
+        /// <summary>저장에 참여하는 정책의 상태만 고유 ID와 버전별로 기록합니다.</summary>
+        /// <param name="now">저장 시점의 필드 시계 경과 초입니다.</param>
+        /// <param name="source">마지막 검사 이후 변경된 적의 생존 상태를 확인할 때 사용합니다.</param>
+        /// <param name="codec">정책별 저장 데이터를 작성할 코덱입니다.</param>
+        /// <returns>Encounter 체크포인트에 포함할 이벤트별 상태입니다.</returns>
         internal CheckpointSection[] Capture(double now, IEncounterEventSource source, ICheckpointPayloadCodec codec)
         {
             var result = new CheckpointSection[_states.Count];
@@ -131,7 +156,11 @@ namespace TeamHJD.Game.Enemies.Encounter
             return result;
         }
 
-        // 모든 정책의 payload를 먼저 검증한다. 실제 적용은 Field 시각과 적 개체가 복원된 뒤에 한다.
+        /// <summary>저장 순서와 관계없이 ID로 정책을 찾고 모든 상태를 적용 전에 검증합니다.</summary>
+        /// <param name="sections">저장된 이벤트 상태입니다. 이 목록에 없는 정책은 초기 상태로 준비합니다.</param>
+        /// <param name="source">복원된 매치의 적을 조회할 때 사용합니다.</param>
+        /// <param name="codec">정책별 저장 데이터를 읽을 코덱입니다.</param>
+        /// <returns>적 개체가 복원된 뒤 필드 시각을 전달받아 정책 상태를 적용할 함수입니다.</returns>
         internal Action<double> PrepareRestore(CheckpointSection[] sections, IEncounterEventSource source,
             ICheckpointPayloadCodec codec)
         {
@@ -155,6 +184,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             };
         }
 
+        /// <summary>이벤트 개수에 이어 각 정책의 ID, 버전, 데이터 길이와 내용을 순서대로 기록합니다.</summary>
         internal static void WriteStates(BinaryWriter writer, CheckpointSection[] sections, ICheckpointPayloadCodec codec)
         {
             writer.Write(sections.Length);
@@ -167,12 +197,17 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
         }
 
+        /// <summary>Encounter 저장 버전에 맞춰 예약 요청 목록 앞에 기록된 이벤트 상태를 읽습니다.</summary>
+        /// <param name="reader">해당 버전의 이벤트 상태 또는 예약 요청 개수를 읽을 위치에 놓인 입력입니다.</param>
+        /// <param name="version">world/encounter 섹션의 저장 버전입니다.</param>
+        /// <param name="codec">상태 ID와 이전 형식의 기습 대기 시간을 처리할 코덱입니다.</param>
+        /// <returns>정책별 복원에 사용할 상태 목록입니다. v1부터 v4까지는 빈 목록입니다.</returns>
         internal static CheckpointSection[] ReadStates(BinaryReader reader, int version, ICheckpointPayloadCodec codec)
         {
             if (version < 5) return Array.Empty<CheckpointSection>();
             if (version == 5)
             {
-                // v5의 고정 double 슬롯을 첫 정책의 독립 상태로 이관한다.
+                // v5에서 별도로 기록한 늑대 기습의 남은 대기 시간을 야간 암살자 정책의 v1 형식으로 옮깁니다.
                 double remaining = reader.ReadDouble();
                 return new[] { codec.Write(NightAssassinSpawnPolicy.Key, 1, CheckpointSectionKind.World,
                     writer => writer.Write(remaining)) };

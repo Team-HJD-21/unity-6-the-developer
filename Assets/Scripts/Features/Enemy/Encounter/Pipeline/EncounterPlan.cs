@@ -14,6 +14,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         public string Policy { get; }
         public string EnvironmentPolicy { get; }
         public double PlanningMilliseconds { get; }
+        /// <summary>일반 편성 실행 후 별도 요청으로 제출할 Wave 이벤트 목록입니다.</summary>
         public IReadOnlyList<EncounterEventSpawnPlan> EventSpawns { get; }
         public EncounterDeferredSpawn Deferred { get; }
         public IReadOnlyDictionary<string, ITargetable> Targets { get; }

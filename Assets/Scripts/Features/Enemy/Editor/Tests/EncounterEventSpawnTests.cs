@@ -1,3 +1,5 @@
+// 필드 시각과 늑대 생존 상태를 직접 지정해 기습 예고, 취소와 재발동 시점을 검사합니다.
+// 요청 결과를 바꿔 가며 대체 위치 재시도와 같은 검사에서 발동한 다른 이벤트의 실행을 확인합니다.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,6 +23,7 @@ public sealed class EncounterEventSpawnTests
     private Observations _source;
     private int _warnings;
 
+    /// <summary>실제 씬의 NavMesh를 조회하지 않고 최초 위치와 재시도 위치를 구분하는 관측 자료입니다.</summary>
     private sealed class Observations : IEncounterEventSource
     {
         public bool Alive;
@@ -55,6 +58,11 @@ public sealed class EncounterEventSpawnTests
         return new EncounterEventContext(now, _region, environment, _source);
     }
 
+    /// <summary>지정한 필드 시각에 야간 기습 조건을 검사하고 미점유 여부에 따른 스폰 계획을 반환합니다.</summary>
+    /// <param name="now">테스트에서 지정한 필드 시계의 경과 초입니다.</param>
+    /// <param name="uncaptured">대상 플레이어가 점유 가능한 미점유 셀 안에 있는지 나타냅니다.</param>
+    /// <param name="night">현재 검사 시점이 밤인지 나타냅니다.</param>
+    /// <returns>기습 유예가 끝나 출현할 수 있으면 스폰 계획, 그 외에는 <see langword="null"/>입니다.</returns>
     private EncounterEventSpawnPlan Check(double now, bool uncaptured = true, bool night = true)
     {
         var context = Context(now, night);
@@ -187,6 +195,7 @@ public sealed class EncounterEventSpawnTests
         Assert.That(planner.Events.IsCheckDue(0), Is.True);
     }
 
+    /// <summary>제출 순서와 요청 ID를 기록하고 첫 요청과 두 번째 요청에 지정된 결과를 반환합니다.</summary>
     private sealed class Requests : IEncounterRequestService
     {
         public EncounterRequestStatus Status;
@@ -337,7 +346,7 @@ public sealed class EncounterEventSpawnTests
     }
 }
 
-// 실제 Host 요청 서비스와 NGO 생성을 사용하는 명시적 통합 검사.
+/// <summary>Stage_1의 실제 Host에서 일반 편성의 성공과 거절이 독립 이벤트의 생성에 미치는 영향을 검사합니다.</summary>
 public sealed class Stage1WaveEventIntegrationTests
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -358,7 +367,7 @@ public sealed class Stage1WaveEventIntegrationTests
 
         public EncounterEventSpawnPlan Plan(EncounterEventContext context)
         {
-            // 거리 검사는 Players를 미리 요청하지 않아도 현재 위치를 확보해야 한다.
+            // 전장만 요청한 정책도 출현 거리를 검사할 때는 플레이어 위치를 확보해야 합니다.
             var player = UnityEngine.Object.FindAnyObjectByType<TeamHJD.Game.Presentation.Scene.PlayerMatchPresence>();
             var position = player.transform.position;
             Origin = context.Source.FindOrigin(context, "BlackWolf", "AssassinSquad",
@@ -378,7 +387,7 @@ public sealed class Stage1WaveEventIntegrationTests
     public System.Collections.IEnumerator Stage1_RegularWaveAndRejectedWaveBothSubmitIndependentEvents()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
-        // 다른 에디터의 Host와 충돌하지 않도록 테스트에서만 빈 로컬 포트를 할당받는다.
+        // 다른 에디터의 Host와 충돌하지 않도록 테스트에서만 빈 로컬 포트를 할당받습니다.
         var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
         Assert.That(transport, Is.Not.Null, "Stage_1에서 UnityTransport를 찾지 못했습니다.");
         transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
@@ -389,6 +398,9 @@ public sealed class Stage1WaveEventIntegrationTests
         VerifyWaves(binding);
     }
 
+    /// <summary>테스트가 직접 보낸 요청을 자동 생산 성공으로 오인하지 않도록 첫 정규 생산을 먼저 확인합니다.</summary>
+    /// <param name="binding">현재 Stage_1 매치의 요청 완료 기록을 제공하는 연결부입니다.</param>
+    /// <returns>정규 생산에 성공할 때까지 프레임마다 대기합니다. 실제 시간으로 30초가 지나면 검사를 실패로 처리합니다.</returns>
     private static System.Collections.IEnumerator WaitForRegularWave(EncounterSceneBinding binding)
     {
         const int timeoutSeconds = 30;
@@ -403,6 +415,8 @@ public sealed class Stage1WaveEventIntegrationTests
         Assert.Fail($"Stage_1에서 {timeoutSeconds}초 안에 정규 자동 생산 성공을 확인하지 못했습니다.");
     }
 
+    /// <summary>일반 편성 성공과 예산 부족 거절 시 각각 두 이벤트를 실행하고 같은 요청을 다시 보내 중복 생성을 검사합니다.</summary>
+    /// <param name="binding">실제 스폰 요청과 생성 기록을 확인할 Stage_1의 Host 연결부입니다.</param>
     internal static void VerifyWaves(EncounterSceneBinding binding)
     {
         Assert.That(binding.IsServer, Is.True);

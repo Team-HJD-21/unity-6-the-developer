@@ -75,17 +75,20 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         return RandomBinding.Bind(random, "enemy/squad-selection", ref _squadRandom);
     }
 
+    /// <summary>Host에서 필드 시간이 흐르는 동안 현재 시각을 전달합니다. 실제 검사 간격은 이벤트 정책마다 다릅니다.</summary>
     private void Update()
     {
         if (IsServer && _spawnClock != null && FieldCanAdvance)
             _pipeline?.TickEvents(_spawnClock.ElapsedSeconds, _environmentProvider);
     }
 
+    /// <summary>이벤트를 검사하거나 요청하기 전에 Host 권한과 현재 씬의 적 생성기 연결을 확인합니다.</summary>
+    /// <returns>매치가 진행 중이고 현재 씬에서 적을 생성할 수 있으면 <see langword="true"/>입니다.</returns>
     private bool CanSubmitEvent() => isActiveAndEnabled && IsServer && FieldCanAdvance &&
         !_spawnGameplay.IsCancellationRequested && _requests != null && _spawnSources != null &&
         _sceneExecutor != null && _pipeline?.Executor == _sceneExecutor && _sceneExecutor.CanSpawn;
 
-    /// <summary>바인딩이 비활성화되면 경계 이탈 기록과 대기 중인 스폰 요청을 정리합니다.</summary>
+    /// <summary>바인딩이 비활성화되면 이벤트별 예고와 대기 중인 스폰 요청을 취소합니다.</summary>
     private void OnDisable()
     {
         _pipeline?.Events.CancelPending();
@@ -428,6 +431,7 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         }
         _pipeline = new EncounterPipeline(_boundMatchId, _spawnExecutor, _squadCatalog, _runtimeBudgetSettings,
             () => regionBinding?.Source?.Snapshot, this, _snapshotProvider);
+        // 이벤트도 일반 요청과 같은 Host 권한과 요청 장부를 사용하도록 현재 매치의 연결을 전달합니다.
         _pipeline.BindEvents(this, _authorityIssuer, CanSubmitEvent, EventSettings);
         _pipeline.Executor?.SpawnPointList.ResetRegionGroups();
         TryReadRegion(out _, out _);

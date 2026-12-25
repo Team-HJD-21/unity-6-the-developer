@@ -1,4 +1,5 @@
-// Collector → Processor → Planner → Executor의 호출 순서만 조율합니다.
+// 일반 편성은 Collector → Processor → Planner → Executor 순서로 처리합니다.
+// 이벤트는 정규 Wave 또는 독립 Tick에서 계획한 뒤 각 편성을 공통 요청 서비스에 제출합니다.
 // Match/Host 검증 전에는 조회·예산·난수를 사용하지 않으며 실제 결과만 이력에 반영합니다.
 // 게임·디버그 요청은 공통 요청 서비스를 거쳐 이 진입점에 도착합니다.
 using System;
@@ -16,10 +17,15 @@ namespace TeamHJD.Game.Enemies.Encounter
         private readonly EncounterProcessor _processor = new EncounterProcessor();
         private readonly EncounterPlanner _planner;
         private readonly EncounterExecutorStep _execution;
+        /// <summary>이벤트를 계획할 때와 실제 생성 직전에 현재 매치의 점유 격자를 조회합니다.</summary>
         private readonly Func<RegionGridSnapshot> _currentRegion;
+        /// <summary>이벤트 요청의 권한과 중복 여부를 검사하고 실제 생성 결과를 반환하는 서비스입니다.</summary>
         private IEncounterRequestService _eventRequests;
+        /// <summary>Host에서 이벤트 스폰을 요청하는 권한자의 플레이어 ID입니다.</summary>
         private PlayerId _issuer;
+        /// <summary>검사와 요청 제출 시점에 매치가 유지되고 적을 생성할 수 있는지 확인합니다.</summary>
         private Func<bool> _canSubmitEvent;
+        /// <summary>현재 매치의 Planner가 조건 검사와 저장·복원에 사용하는 정책 목록입니다.</summary>
         internal EncounterEventRegistry Events => _planner.Events;
         private double _capturedSpawnMargin;
         private readonly IEncounterDeferredSpawnSink _deferred;
@@ -65,6 +71,11 @@ namespace TeamHJD.Game.Enemies.Encounter
             _execution = new EncounterExecutorStep(executor, currentRegion);
         }
 
+        /// <summary>매치의 요청 서비스와 실행 권한을 연결하고 Inspector 설정을 기본 정책에 전달합니다.</summary>
+        /// <param name="requests">일반 스폰과 이벤트 스폰이 함께 사용하는 요청 서비스입니다.</param>
+        /// <param name="issuer">요청을 제출할 Host의 플레이어 ID입니다.</param>
+        /// <param name="canSubmit">현재 매치에서 스폰 요청을 제출할 수 있는지 확인하는 함수입니다.</param>
+        /// <param name="settings">기본 정책에 전달할 설정입니다. 생략하면 기본 정책을 등록하지 않습니다.</param>
         internal void BindEvents(IEncounterRequestService requests, PlayerId issuer, Func<bool> canSubmit,
             EncounterEventSettings settings = null)
         {
@@ -74,12 +85,17 @@ namespace TeamHJD.Game.Enemies.Encounter
             if (settings != null) Events.RegisterDefaults(settings, _executor);
         }
 
+        /// <summary>현재 필드 시각을 기준으로 저장에 참여하는 이벤트의 상태를 수집합니다.</summary>
         internal CheckpointSection[] CaptureEvents(double now, ICheckpointPayloadCodec codec)
             => Events.Capture(now, _collector, codec);
 
+        /// <summary>이벤트별 저장 내용을 검증하고 필드 시계와 적 개체가 복원된 뒤 호출할 함수를 반환합니다.</summary>
         internal Action<double> PrepareEventRestore(CheckpointSection[] states, ICheckpointPayloadCodec codec)
             => Events.PrepareRestore(states, _collector, codec);
 
+        /// <summary>정규 Wave 사이에도 검사 시각이 된 Tick 정책이 있으면 필요한 정보만 수집하고 스폰을 요청합니다.</summary>
+        /// <param name="now">현재 필드 시계의 경과 초입니다.</param>
+        /// <param name="environment">검사 시점의 낮밤과 날씨를 조회하는 함수입니다.</param>
         internal void TickEvents(double now, Func<MatchEnvironmentSnapshot> environment)
         {
             if (!Events.IsCheckDue(now) || !_canSubmitEvent()) return;
@@ -90,6 +106,10 @@ namespace TeamHJD.Game.Enemies.Encounter
             SubmitEvents(PlanEvents(EncounterEventTrigger.Tick, context));
         }
 
+        /// <summary>Planner가 요청한 정보를 한 번 수집한 뒤 같은 검사 자료로 각 정책의 계획을 만듭니다.</summary>
+        /// <param name="trigger">이번에 검사할 Wave 또는 Tick입니다.</param>
+        /// <param name="context">현재 매치의 시각과 지역, 환경을 담은 검사 자료입니다.</param>
+        /// <returns>이번 검사에서 발동한 이벤트의 스폰 계획입니다.</returns>
         private IReadOnlyList<EncounterEventSpawnPlan> PlanEvents(EncounterEventTrigger trigger, EncounterEventContext context)
         {
             var requirements = _planner.GetRequirements(trigger, context);
@@ -98,16 +118,21 @@ namespace TeamHJD.Game.Enemies.Encounter
             return _planner.PlanEvents(context);
         }
 
+        /// <summary>이벤트를 등록 순서대로 제출합니다. 한 계획에서 예외가 발생해도 다음 계획을 처리합니다.</summary>
+        /// <param name="plans">Planner가 이번 검사에서 확정한 이벤트 목록입니다.</param>
+        /// <param name="waveId">같은 Wave의 이벤트가 공유하는 부모 요청 ID입니다. Tick은 이벤트마다 새 원인 ID를 발급합니다.</param>
         private void SubmitEvents(IReadOnlyList<EncounterEventSpawnPlan> plans, Guid waveId = default)
         {
             foreach (var plan in plans)
             {
-                // Wave는 부모 요청을 공유하고 독립 Tick 사건은 각각 별도의 원인을 갖는다.
                 try { SubmitEvent(plan, waveId == Guid.Empty ? Guid.NewGuid() : waveId); }
                 catch (Exception error) { UnityEngine.Debug.LogException(error); }
             }
         }
 
+        /// <summary>이벤트 편성을 지정 위치에 요청하고 마지막으로 확정된 실행 결과를 정책에 한 번 전달합니다.</summary>
+        /// <param name="plan">프리셋과 세트 수, 최초 위치 및 대체 위치 탐색 방법을 담은 계획입니다.</param>
+        /// <param name="cause">최초 요청과 대체 위치 요청이 공유하는 원인 ID입니다. 요청 ID는 매번 새로 발급합니다.</param>
         internal void SubmitEvent(EncounterEventSpawnPlan plan, Guid cause)
         {
             if (!_canSubmitEvent()) return;
@@ -121,6 +146,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             var response = Submit(plan.Origin);
             try
             {
+                // 일부라도 생성됐거나 생성 수가 불명확한 경우 같은 편성을 다시 요청하지 않습니다.
                 if (!response.HasSpawned && !response.IsReplay &&
                     (response.Status is EncounterRequestStatus.OriginUnavailable or EncounterRequestStatus.SpawnFailed) &&
                     _canSubmitEvent())
@@ -131,7 +157,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
             finally
             {
-                // 대체 위치 탐색이나 재요청 생성에 실패해도 첫 응답은 정책에 전달한다.
+                // 대체 위치 탐색이나 재요청 생성에 실패해도 첫 응답은 정책에 전달합니다.
                 plan.OnExecuted?.Invoke(response);
             }
         }
@@ -234,7 +260,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             collected = _collector.Collect(battlefield, region, CapturedSpawnMargin,
                 collectInternal, _settings.additionalSpawns?.minimumPlayerDistance ?? 8);
             EncounterSituation situation = _processor.Process(collected);
-            // 정규 자동 요청에만 추가 계획을 붙인다. 자식 ForEvent 요청은 이 분기에 진입하지 않는다.
+            // 정규 자동 편성에서만 Wave 조건을 검사해 자식 ForEvent 요청이 새 Wave를 일으키지 않도록 합니다.
             if (preset == null && context.Source == EncounterRequestSource.MatchProduction &&
                 context.RequestGuid != Guid.Empty && _eventRequests != null)
             {
@@ -252,6 +278,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                     new SpawnDecisionSnapshot(battlefield, plan.Candidates, Array.Empty<SpawnDecisionSnapshot.Plan>(),
                         Array.Empty<SpawnDecisionSnapshot.Actual>(), result, plan.Policy, context.Environment,
                         plan.EnvironmentPolicy, context.Placement, plan.PlanningMilliseconds));
+                // 일반 편성이 예산 부족 등으로 거절돼도 독립적으로 확정한 이벤트는 실행합니다.
                 SubmitEvents(situation.EventSpawns, context.RequestGuid);
                 return false;
             }

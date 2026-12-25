@@ -8,6 +8,7 @@ namespace TeamHJD.Game.Enemies.Encounter
 {
     internal sealed class EncounterSituation
     {
+        /// <summary>일반 편성의 예산 판정 전에 확정한 Wave 이벤트입니다. 일반 계획이 없어도 제출할 수 있습니다.</summary>
         public IReadOnlyList<EncounterEventSpawnPlan> EventSpawns { get; set; } = System.Array.Empty<EncounterEventSpawnPlan>();
         public EncounterCollection Collection { get; }
         public List<SpatialSpawnCandidate> Candidates { get; } = new List<SpatialSpawnCandidate>();

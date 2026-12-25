@@ -1,3 +1,5 @@
+// 이벤트 정책에서 요청한 플레이어와 전장 정보를 같은 검사 안에서 공유합니다.
+// 출현 위치가 필요할 때 지정 스폰 지점을 먼저 확인하고 후보가 없으면 미점유 셀의 NavMesh를 탐색합니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -23,8 +25,15 @@ namespace TeamHJD.Game.Enemies.Encounter
             _snapshot = snapshot;
         }
 
+        /// <summary>현재 매치에서 지정한 종류의 적이 실제로 생성돼 살아 있는지 확인합니다.</summary>
+        /// <param name="enemyId">생존 여부를 확인할 적의 Definition ID입니다.</param>
+        /// <returns>생성기가 추적하는 생존 개체가 하나 이상이면 <see langword="true"/>입니다.</returns>
         public bool HasLivingEnemy(string enemyId) => _executor.HasLivingEnemy(_matchId, enemyId);
 
+        /// <summary>이번 검사에서 필요한 항목만 채우고 Wave에서 전달받은 전장 스냅샷은 그대로 사용합니다.</summary>
+        /// <param name="context">정책들이 공유할 관측 자료입니다.</param>
+        /// <param name="requirements">검사 대상 정책들이 요청한 수집 항목입니다.</param>
+        /// <param name="margin">점유 지역 경계에서 추가로 확보할 월드 거리입니다.</param>
         internal void CollectEvents(EncounterEventContext context, EncounterEventData requirements, double margin)
         {
             context.CapturedSpawnMargin = margin;
@@ -34,6 +43,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                 context.Battlefield ??= ReadBattlefield();
         }
 
+        /// <summary>현재 매치의 전장 스냅샷을 읽습니다. 매치가 바뀌었거나 조회할 수 없으면 <see langword="null"/>을 반환합니다.</summary>
         private BattlefieldSpatialSnapshot ReadBattlefield()
         {
             var snapshot = _snapshot?.Invoke();
@@ -63,7 +73,15 @@ namespace TeamHJD.Game.Enemies.Encounter
             return players;
         }
 
-        // 위치 탐색은 경고와 실행 직전에만 요청한다. 같은 검사에서 전장 조회 결과를 공유한다.
+        /// <summary>거리와 점유, 이동 가능 조건을 만족하는 가장 가까운 지정 지점을 고르고 없으면 월드 영역을 찾습니다.</summary>
+        /// <param name="context">이번 검사에서 확인한 점유 격자와 전장, 플레이어 위치입니다.</param>
+        /// <param name="enemyId">NavMesh 탐색에 사용할 적의 Definition ID입니다.</param>
+        /// <param name="presetId">출현할 분대 프리셋의 카탈로그 ID입니다.</param>
+        /// <param name="playerPosition">출현 위치를 찾을 기준 플레이어의 전장 XY 좌표입니다.</param>
+        /// <param name="minDistance">각 플레이어부터 스폰 영역의 가장자리까지 확보할 최소 월드 거리입니다.</param>
+        /// <param name="maxDistance">기준 플레이어부터 스폰 영역의 중심까지 허용할 최대 월드 거리입니다.</param>
+        /// <param name="excludedOrigin">재시도에서 제외할 이전 지점 또는 월드 영역입니다. 첫 탐색에서는 비어 있습니다.</param>
+        /// <returns>조건을 만족하는 지정 지점이나 월드 영역입니다. 후보가 없으면 <see langword="null"/>입니다.</returns>
         public EncounterSpawnOrigin FindOrigin(EncounterEventContext context, string enemyId, string presetId,
             BattlefieldPoint playerPosition, double minDistance, double maxDistance, EncounterSpawnOrigin excludedOrigin)
         {
@@ -74,7 +92,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                 !_executor.Catalog.TryGetDefinition(enemyId, out var definition) || definition.Prefab == null)
                 return null;
 
-            // 전장만 요청한 정책도 거리 판정 전에는 이번 검사 시점의 위치를 확보한다.
+            // 전장만 요청한 정책도 거리 판정 전에는 이번 검사 시점의 플레이어 위치를 확보합니다.
             context.Players ??= CapturePlayerLocations(regionSnapshot);
             var movement = definition.Prefab.GetComponent<EnemyMovement>();
             var filter = movement != null ? movement.GetNavigationFilter(_executor.gameObject.scene)

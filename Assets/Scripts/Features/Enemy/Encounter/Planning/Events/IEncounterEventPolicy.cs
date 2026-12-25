@@ -1,3 +1,5 @@
+// 이벤트가 언제 어떤 정보를 확인하고 어떤 편성을 요청할지 정의합니다.
+// 경고 취소나 체크포인트 저장이 필요한 정책만 해당 계약을 함께 구현합니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -10,42 +12,66 @@ using TeamHJD.Game.Presentation.Scene;
 
 namespace TeamHJD.Game.Enemies.Encounter
 {
+    /// <summary>정규 자동 편성 요청에 맞춰 검사하는 Wave와 필드 시계에 맞춰 검사하는 Tick을 구분합니다.</summary>
     internal enum EncounterEventTrigger { Wave, Tick }
 
+    /// <summary>이번 검사에서 Collector가 수집할 정보입니다. 여러 항목을 함께 요청할 수 있습니다.</summary>
     [Flags]
     internal enum EncounterEventData
     {
+        /// <summary>이번 검사에서는 이 정책의 스폰 계획을 만들지 않습니다.</summary>
         None = 0,
+        /// <summary>위치를 보고할 수 있는 생존 플레이어의 전장 좌표와 점유 여부입니다.</summary>
         Players = 1,
+        /// <summary>플레이어와 터렛의 점유 정보를 포함한 현재 매치의 전장 스냅샷입니다.</summary>
         Battlefield = 2
     }
 
-    // 같은 Match 안에서만 보관한다. 간격은 Tick 정책에만 적용한다.
+    /// <summary>한 매치에서 이벤트 발동 조건을 확인하고 출현할 편성과 위치를 결정합니다.</summary>
     internal interface IEncounterEventPolicy
     {
+        /// <summary>이벤트의 발동 조건을 확인할 시점입니다.</summary>
         EncounterEventTrigger Trigger { get; }
+        /// <summary>Tick 검사 사이에 기다릴 필드 게임초입니다. Wave에서는 사용하지 않습니다.</summary>
         double IntervalSeconds { get; }
+        /// <summary>추가 정보를 수집하기 전에 현재 시각과 지역, 환경으로 발동 조건을 먼저 확인합니다.</summary>
+        /// <param name="context">이번 검사에 참여하는 정책이 공유하는 관측 자료입니다.</param>
+        /// <returns>계획에 필요한 정보입니다. <see cref="EncounterEventData.None"/>이면 이번 검사를 건너뜁니다.</returns>
         EncounterEventData GetRequirements(EncounterEventContext context);
+        /// <summary>요청한 정보를 바탕으로 이번에 제출할 스폰 계획을 만듭니다.</summary>
+        /// <param name="context">Collector가 요청받은 정보를 채운 검사 자료입니다.</param>
+        /// <returns>스폰을 요청할 계획입니다. 조건이 맞지 않거나 유예 중이면 <see langword="null"/>입니다.</returns>
         EncounterEventSpawnPlan Plan(EncounterEventContext context);
     }
 
     internal interface IEncounterEventLifecycle
     {
+        /// <summary>씬 비활성화, 매치 해제 또는 상태 복원 전에 진행 중인 예고와 예약을 취소합니다.</summary>
         void CancelPending();
     }
 
-    // 저장에 참여하는 정책만 구현한다. 준비 단계에서는 검증만 하고, 누락된 상태는 초기값으로 복원한다.
+    /// <summary>이벤트별로 체크포인트에 저장할 상태와 복원 방법을 정의합니다.</summary>
     internal interface IEncounterEventState
     {
+        /// <summary>등록 순서와 관계없이 저장된 상태를 찾는 고유 ID입니다.</summary>
         string StateId { get; }
+        /// <summary>현재 필드 시각과 적의 상태를 기준으로 정책별 저장 데이터를 작성합니다.</summary>
         CheckpointSection Capture(double now, IEncounterEventSource source, ICheckpointPayloadCodec codec);
+        /// <summary>현재 상태를 변경하기 전에 저장 데이터의 버전과 내용을 검증합니다.</summary>
+        /// <param name="section">해당 정책의 저장 데이터입니다. 이전 저장에 없으면 <see langword="null"/>이며 초기 상태를 준비합니다.</param>
+        /// <param name="codec">정책별 버전에 맞춰 저장 데이터를 읽는 코덱입니다.</param>
+        /// <returns>필드 시계와 적 개체가 복원된 뒤 호출할 적용 함수입니다.</returns>
         Action<double, IEncounterEventSource> PrepareRestore(CheckpointSection section, ICheckpointPayloadCodec codec);
     }
 
+    /// <summary>한 번의 검사에서 확인한 플레이어의 캐릭터 참조, 월드 위치와 점유 상태입니다.</summary>
     internal readonly struct EventPlayer
     {
+        /// <summary>위치를 보고한 캐릭터의 매치 참가 정보입니다.</summary>
         public readonly PlayerMatchPresence Presence;
+        /// <summary>스폰 거리 계산에 사용하는 전장 XY 좌표입니다.</summary>
         public readonly BattlefieldPoint Position;
+        /// <summary>점유 가능한 미점유 셀 안에 있는지 나타냅니다.</summary>
         public readonly bool IsInUncapturedCell;
 
         public EventPlayer(PlayerMatchPresence presence, BattlefieldPoint position, bool isInUncapturedCell)
@@ -56,22 +82,29 @@ namespace TeamHJD.Game.Enemies.Encounter
         }
     }
 
-    // 스폰 위치는 경고 직전과 실제 요청 시점에만 조회한다.
+    /// <summary>정책에서 적의 생존 여부와 출현 가능한 위치를 필요할 때 조회합니다.</summary>
     internal interface IEncounterEventSource
     {
+        /// <summary>현재 매치에서 지정한 종류의 적이 한 마리 이상 살아 있는지 확인합니다.</summary>
         bool HasLivingEnemy(string enemyId);
+        /// <summary>대상 주변에서 거리와 점유, 이동 가능 조건을 만족하는 출현 위치를 찾습니다.</summary>
         EncounterSpawnOrigin FindOrigin(EncounterEventContext context, string enemyId, string presetId,
             BattlefieldPoint target, double minDistance, double maxDistance, EncounterSpawnOrigin excluded);
     }
 
+    /// <summary>같은 Wave 또는 Tick 검사에 참여하는 정책이 공유하는 자료입니다. 다음 검사에서는 새로 수집합니다.</summary>
     internal sealed class EncounterEventContext
     {
+        /// <summary>검사 시점의 필드 시계 경과 초입니다.</summary>
         public readonly double Now;
         public readonly RegionGridSnapshot Region;
         public readonly MatchEnvironmentSnapshot Environment;
         public readonly IEncounterEventSource Source;
+        /// <summary>점유 지역 경계에서 스폰 영역까지 추가로 확보할 월드 거리입니다.</summary>
         public double CapturedSpawnMargin;
+        /// <summary>Wave에서 전달받거나 이번 검사에서 처음 조회한 전장 스냅샷입니다.</summary>
         public BattlefieldSpatialSnapshot Battlefield;
+        /// <summary>플레이어 ID별 위치와 점유 상태입니다. 수집 전에는 <see langword="null"/>입니다.</summary>
         public IReadOnlyDictionary<PlayerId, EventPlayer> Players;
 
         public EncounterEventContext(double now, RegionGridSnapshot region, MatchEnvironmentSnapshot environment,

@@ -1,3 +1,5 @@
+// 정책 등록 순서가 달라지거나 새 정책이 추가돼도 저장 ID로 상태를 복원하는지 검사합니다.
+// 잘못된 저장 데이터는 현재 정책과 검사 시각을 변경하기 전에 거절해야 합니다.
 using System;
 using System.IO;
 using System.Linq;
@@ -11,6 +13,7 @@ public sealed class EncounterEventRegistryTests
 {
     private readonly BinaryCheckpointPayloadCodec _codec = new();
 
+    /// <summary>실제 적을 생성하지 않고 저장값과 예약 취소 횟수로 복원 및 롤백을 확인하는 정책입니다.</summary>
     private sealed class Counter : IEncounterEventPolicy, IEncounterEventState, IEncounterEventLifecycle
     {
         public string StateId { get; }
@@ -47,6 +50,7 @@ public sealed class EncounterEventRegistryTests
         var first = new Counter("first", 31);
         var second = new Counter("second", 71);
         var added = new Counter("new", 10);
+        // 저장 당시와 반대 순서로 등록하고 이전 저장에 없는 정책을 하나 추가합니다.
         planner.Events.Register(second);
         planner.Events.Register(first);
         planner.Events.Register(added);
@@ -136,6 +140,7 @@ public sealed class EncounterEventRegistryTests
         var registry = new EncounterEventRegistry();
         registry.Register(new NightAssassinSpawnPolicy(() => (5, 60, 42, 60), () => { }));
         var v5 = _codec.Write("world/encounter", 5, CheckpointSectionKind.World, w => w.Write(remaining));
+        // v5의 고정 슬롯은 읽은 뒤 야간 기습 정책의 복원 준비 단계에서 유효성을 검사합니다.
         var states = _codec.Read(v5, 5, r => EncounterEventRegistry.ReadStates(r, 5, _codec));
         Assert.Throws<InvalidDataException>(() => registry.PrepareRestore(states, null, _codec));
     }
