@@ -297,8 +297,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 EnvironmentHash = Hash(EnvironmentReplicationCodec.Encode(new EnvironmentReplicationFrame(descriptor.DescriptorId, environment)))
             });
         }
-        // 재시작 검사의 마지막 프레임에서만 양쪽 로컬 캐릭터의 이탈과 재진입을 확인합니다.
-        private void CheckPartnerVisibility(GameObject actor)
+        // 각 매치 마지막 프레임에 Host의 원격 캐릭터와 양쪽 로컬 캐릭터를 차례로 검사합니다.
+        private void CheckPartnerVisibility(GameObject actor, bool remote = false)
         {
             if (!_binding.FieldPartner.HasValue)
                 throw new InvalidOperationException("Missing field partner before leaving.");
@@ -307,7 +307,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             actor.SetActive(true);
             if (_binding.FieldPartner.HasValue)
                 throw new InvalidOperationException("Stale partner reappeared before a new observation.");
-            Debug.Log("CORE_NETWORK_PROBE_PARTNER_REENTRY " + _role);
+            Debug.Log("CORE_NETWORK_PROBE_PARTNER_REENTRY " + _role + (remote ? " remote" : " local"));
         }
 
         private void SendOnce(Probe value)
@@ -416,6 +416,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     {
                         var host = _binding.Matches.Descriptor.Participants.Single(member => member.IsHost);
                         CheckPartnerVisibility(_binding.GetComponent<InitialStageCompositionRoot>().LocalPlayerActors[host.PlayerId]);
+                    }
+                    else
+                    {
+                        if (!_binding.TryGetRemoteAuthorityActor(sender, out var remote))
+                            throw new InvalidOperationException("Missing remote actor before field exit.");
+                        CheckPartnerVisibility(remote, remote: true);
                     }
                     _lastMatch = packet.Match;
                     if (!_binding.TryEndMatch()) throw new InvalidOperationException("Host end rejected.");

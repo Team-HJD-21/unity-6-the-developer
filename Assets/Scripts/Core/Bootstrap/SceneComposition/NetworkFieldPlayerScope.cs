@@ -89,6 +89,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                             Actor = actor, Input = input, Health = health, Registration = registration
                         };
                         _remotePlayers.Add(peer.ConnectionId, remote);
+                        remote.Presence.LeftField += ClearPartner;
                         if (remote.Combat != null) remote.Combat.Performed += ConfirmGuestAction;
                     }
                     _transport.InputReceived += ReceiveInput;
@@ -221,9 +222,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _lastStateAt = now;
                 if (player.Actor == null)
                 {
-                    var registration = player.Registration;
-                    player.Registration = null;
-                    registration?.Dispose();
+                    ReleaseRemote(player);
                     continue;
                 }
                 if (player.Actor.scene != _fieldScene) continue;
@@ -235,7 +234,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
                         player.Health.CurrentHealth, player.Health.MaxHealth,
-                        localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
+                        localInField && InField(player.Presence) ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
             }
         }
 
@@ -245,6 +244,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (!_remotePlayers.TryGetValue(connection, out var player) || player.Actor == null) return false;
             actor = player.Actor;
             return true;
+        }
+
+        private void ReleaseRemote(RemotePlayer player)
+        {
+            var registration = player.Registration;
+            if (registration == null) return;
+            player.Registration = null;
+            // 네이티브 actor가 먼저 사라져도 관리 이벤트 구독은 한 번만 정리합니다.
+            if (!ReferenceEquals(player.Presence, null)) player.Presence.LeftField -= ClearPartner;
+            if (player.Combat != null) player.Combat.Performed -= ConfirmGuestAction;
+            ClearPartner();
+            registration.Dispose();
         }
 
         public void Dispose()
@@ -260,11 +271,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _transport.Dispose();
             try
             {
-                foreach (var player in _remotePlayers.Values)
-                {
-                    if (player.Combat != null) player.Combat.Performed -= ConfirmGuestAction;
-                    player.Registration?.Dispose();
-                }
+                foreach (var player in _remotePlayers.Values) ReleaseRemote(player);
             }
             finally
             {
