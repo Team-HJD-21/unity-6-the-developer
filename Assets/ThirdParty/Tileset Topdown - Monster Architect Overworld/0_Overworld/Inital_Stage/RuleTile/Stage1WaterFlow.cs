@@ -35,6 +35,7 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         shapeDepth = depth;
         plungeZones = zones;
         overlaySortingOrder = sortingOrder;
+        QueueRebuild();
     }
 
 
