@@ -22,6 +22,7 @@ AppServices가 화면/입력 수명을 소유하고 AppRoot가 실제 Presenter 
 | API | 동작 |
 | --- | --- |
 | `ShowMenu()` / `ShowLoading()` | 중복 화면·입력 lease를 만들지 않음 |
+| `ShowPlatformFailure()` / `ClosePlatformFailure()` | 매치 시작 전 로그인 실패 화면을 하나만 열고 재시도 성공 시 로딩 아래에서도 해당 화면만 닫음 |
 | `ShowSettings()` | 메인 또는 메뉴 위에서 설정을 열며, 로딩/결과 위에서는 거부. 중복 생성 없음 |
 | `Close(id)` | 자기 화면/Presenter/입력만 해제 |
 | `Back()` | 맨 위 개인 메뉴/설정만 닫음. 최종 결과/commit된 로딩을 임의 취소하지 않음 |
@@ -31,6 +32,8 @@ AppServices가 화면/입력 수명을 소유하고 AppRoot가 실제 Presenter 
 | `IScreenPresenter.SetFocused / Dispose` | 실제 View 선택/표현·구독 수명 |
 
 초기화/해제 실패에도 입력 lease와 다른 Presenter 정리를 시도한다. Presenter의 설정/정리 중 재진입은 거부한다. 새 화면은 표시 자료·Back/입력 정책과 실제 Presenter를 함께 연결한다. 화면 관리자는 승패·Scene 로딩·전투 HP를 소유하지 않는다.
+
+로그인 실패 화면에서는 **다시 시도**가 기본 선택이다. Esc로 화면만 닫으면 연결이 없는 스테이지에 남으므로 **메인 화면**을 눌러 복귀한다. Pause에서 나가는 확인창은 기존대로 **취소**가 기본이다. [로그인 실패와 재진입](../04_networking/steam-api.md#로그인-실패와-재진입)
 
 ## 결과 → 재시작/복귀
 
@@ -57,6 +60,8 @@ AppRoot가 소유하는 `UiDisplaySettings`를 `IUiDisplaySettingsConsumer`에 �
 `SettingsScreen`은 배율 70–125%, Q/E 위치와 교체 입력 방식을 화면에 바로 반영한다. 오른쪽 미리보기는 Stage_1 지형 텍스처와 제작된 HUD 요소를 사용하고, 화면 표시 옵션을 바꾸면 같은 레이아웃으로 갱신한다. 적용에는 기존 로컬 설정 저장소를 쓰고, 취소하면 열린 시점 값으로 복원한다.
 
 솔로 Pause에서는 Host의 Match·Field 시계를 멈춘다. 협동에서 개인 메뉴를 열어도 서버 시계는 계속 흐른다. `ScreenManager.IsMenuOpen`은 설정이 위에 열린 상태를 포함하며, `GameAudioManager`가 이 상태를 읽어 현재 재생 곡을 감쇠한다. 전장 첫 진입에서는 `CombatHudIntro`의 검은 화면이 걷히는 동안에만 입력을 잠근다. 안내와 HUD 스캔의 나머지 구간은 기존 조작·보스 전환 계약을 사용한다.
+
+Pause의 메인 화면 버튼은 `ScreenManager.ShowMainMenuConfirmation`으로 중앙 확인 모달을 연다. Pause는 어둡게 뒤에 남고 포인터와 선택 입력은 모달에서만 받는다. 기본 선택은 취소이며 취소 버튼과 Esc는 Pause로 돌아간다. 솔로에서는 모달을 연 동안에도 시계가 정지하며, 이동 권한을 통과한 확인 입력에서만 기존 메인 이동을 요청한다. [Stage_1 확인 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-pause-modal.png)
 
 `AppRoot`는 실제 GameFlow의 Mission/Faulted 여부(독립 Feature 경로는 진행 중 Match 여부)를 메뉴의 복귀 표시 조건으로 전달한다. 복귀가 없는 메뉴는 해당 행·높이·키보드 순환을 함께 줄인다. Presenter는 이전 화면 선택을 생성 시 보관하고, 가려졌다 돌아올 때에는 메뉴 안의 마지막 선택을 복원한다. 설정을 한 번 열었다는 이유로 원래 메인 버튼 선택을 잃지 않는다.
 
