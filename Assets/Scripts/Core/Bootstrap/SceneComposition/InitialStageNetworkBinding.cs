@@ -519,9 +519,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 TeamPings?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
-            // 직접 실행한 Stage도 Steam 확인을 건너뛰지 않는다. 재시도 성공 후 진입 의도를 한 번 소비한다.
-            if (!_entryPending || _disposed || _app == null || _app.Services?.IsPlatformReadyForPlay != true)
+            if (!_entryPending || _disposed || _app == null || !_app.IsInitialized) return;
+            // 로그인 중에는 기다리되 실패한 요청은 매 프레임 다시 검사하지 않는다.
+            if (_app.IsPlatformSigningIn) return;
+            if (!_app.Services.IsPlatformReadyForPlay)
+            {
+                _entryPending = false;
+                if (_entry == InitialStageNetworkEntry.Manual) return;
+                LastFailure = string.IsNullOrEmpty(_app.PlatformSignInError)
+                    ? "Steam 사용자를 확인하지 못했습니다." : _app.PlatformSignInError;
+                _app.PlatformReady += ResumeEntry;
+                _app.Screens.ShowPlatformFailure();
                 return;
+            }
             _entryPending = false;
             try
             {
@@ -536,11 +546,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); }
         }
 
+        private void ResumeEntry()
+        {
+            _app.PlatformReady -= ResumeEntry;
+            if (_disposed || _app.SceneTransitions.IsTransitioning) return;
+            LastFailure = string.Empty;
+            _entryPending = true;
+        }
+
         private void OnDestroy()
         {
             if (_disposed)
                 return;
             _disposed = true;
+            if (_app != null) _app.PlatformReady -= ResumeEntry;
             if (_session != null)
             {
                 _session.StateChanged -= OnConnectionState;

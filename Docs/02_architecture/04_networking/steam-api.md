@@ -15,8 +15,15 @@ Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b8
 1. `Assets/Resources/Core/SteamAppSettings.asset`에서 AppID를 확인하고 **Use Steam**을 켠다. 기본은 기존 개발 실행을 보존하도록 꺼져 있다.
 2. 프로젝트 root의 개발용 `steam_appid.txt`에도 같은 번호를 둔다. 이 로컬 파일은 Git에서 제외한다. 후보 번호를 넣어두었으며 잘못된 번호를480으로 조용히 바꾸지 않는다.
 3. Play를 새로 시작한다. AppRoot가 초기화를 한 번 시도하고 `Game Debugger > Overview > PLATFORM · STEAM`에 READY 또는 실제 실패 이유를 표시한다.
-4. 로컬 모드는 플랫폼 SDK 없이 시작한다. Steam 모드에서 초기화에 실패하면 같은 모드를 유지하고 출격을 차단한다. 계정 문제를 해결한 뒤 진단창에서 재시도한다.
+4. 로컬 모드는 플랫폼 SDK 없이 시작한다. Steam 모드에서는 초기화와 사용자 확인이 끝나야 연결과 출격을 시작한다.
 5. 로비 만들기 → 다른 계정에서 로비 ID 참가 또는 친구 초대 Overlay →2인 멤버 확인 →나가기 순서로 시험한다. 초대 callback은 참가할 ID를 표시하고 명시 참가 버튼을 사용한다.
+
+### 로그인 실패와 재진입
+
+- `Stage_1` 직접 시작 시 초기화 중에는 연결을 기다린다. 실패하면 `InitialStageNetworkBinding`이 자동 진입을 중단하고 `LastFailure`에 원인을 기록한다. 자동 재시도와 로컬 모드 전환은 하지 않는다.
+- **다시 시도**를 누르면 `AppRoot.RetryPlatformAsync`가 로그인 한 건만 실행한다. Game Debugger도 같은 요청을 공유한다. 실패하면 선택 화면을 유지하고 성공하면 해당 스테이지의 진입을 한 번 재개한다.
+- **메인 화면**은 매치와 연결이 없는 상태에서 로그인 없이 `Startup`으로 돌아간다. 시작 버튼을 다시 눌러도 인증을 거치며, 재시도에 성공하면 우주선으로 이동한다. 닫힌 스테이지의 진입 요청은 이어지지 않는다.
+- `PlatformEntryTests`는 Editor에서 Steam 응답만 제어한다. 실제 계정의 로그인, 게임 이용 권한과 두 PC 사이의 접속 검증은 별도로 진행한다.
 
 같은 설정으로 Standalone에 `-teamhjd-steam`을 주면 공유 에셋의 Use Steam을 바꾸지 않고 실제 SDK 모드를 선택할 수 있다. 개발용 직접 실행에는 EXE 옆/실행 작업 디렉터리의 AppID 파일과 native library가 필요하다. `steam_appid.txt`는 Steam depot에 배포하지 않는다. [Valve SDK 초기화/개발 실행](https://partner.steamgames.com/doc/sdk/api)
 

@@ -47,8 +47,12 @@ namespace TeamHJD.Game.Editor
 
             using (new EditorGUI.DisabledScope(_pending))
             {
-                if (!runtime.IsInitialized && GUILayout.Button("Steam 초기화 다시 시도"))
-                    Run(() => runtime.SignInAsync(CancellationToken.None));
+                if ((!runtime.IsInitialized || runtime.CurrentUser == null) && GUILayout.Button("Steam 초기화 다시 시도"))
+                    Run(async () =>
+                    {
+                        await app.RetryPlatformAsync();
+                        if (runtime.CurrentUser == null) throw new InvalidOperationException(runtime.LastError ?? "Steam 로그인 실패");
+                    });
                 if (runtime.IsInitialized && lobbies != null)
                 {
                     var lobby = lobbies.CurrentLobby;

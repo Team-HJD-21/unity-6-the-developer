@@ -11,11 +11,18 @@ namespace TeamHJD.Game.Bootstrap
     public static class AppBootstrap
     {
         private static bool _hasBootstrapped;
+#if UNITY_EDITOR
+        // 다음 Play 진입의 플랫폼만 교체한다. 실제 SDK 설정과 저장 경로는 변경하지 않는다.
+        public static IPlatformRuntime NextPlayModeTestPlatform { private get; set; }
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetForNewRuntimeSession()
         {
             _hasBootstrapped = false;
+#if UNITY_EDITOR
+            NextPlayModeTestPlatform = null;
+#endif
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -53,6 +60,13 @@ namespace TeamHJD.Game.Bootstrap
         // 로컬 실행은 계정을 만들지 않는다. Steam을 요청한 경우에는 설정 오류도 그대로 전달한다.
         private static IPlatformRuntime CreatePlatform(SteamAppSettings settings, string[] arguments)
         {
+#if UNITY_EDITOR
+            if (NextPlayModeTestPlatform is IPlatformRuntime testPlatform)
+            {
+                NextPlayModeTestPlatform = null;
+                return testPlatform;
+            }
+#endif
             bool requested = System.Array.IndexOf(arguments, "-teamhjd-steam") >= 0;
             if (!requested && (settings == null || !settings.UseSteam)) return null;
             if (settings == null) throw new System.InvalidOperationException("Configure the Steam AppID first.");

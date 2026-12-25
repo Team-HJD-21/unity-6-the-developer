@@ -55,6 +55,18 @@ namespace TeamHJD.Game.Application
             return Find(ScreenKind.Menu) ?? Open(ScreenKind.Menu);
         }
         public ScreenState ShowLoading() { ThrowIfUnavailable(); return Find(ScreenKind.Loading) ?? Open(ScreenKind.Loading); }
+        public void ShowPlatformFailure()
+        {
+            ThrowIfUnavailable();
+            if (BoundMatchId.IsEmpty && Find(ScreenKind.PlatformFailure) == null)
+                Open(ScreenKind.PlatformFailure);
+        }
+
+        public void ClosePlatformFailure()
+        {
+            // 재시도 중에는 로딩 화면이 더 위에 있을 수 있다.
+            if (Find(ScreenKind.PlatformFailure) is ScreenState failure) Close(failure.Id);
+        }
         public ScreenState ShowSettings()
         {
             ThrowIfUnavailable();
