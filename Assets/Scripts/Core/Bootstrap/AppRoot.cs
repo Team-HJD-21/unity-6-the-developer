@@ -203,6 +203,7 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("AppRoot has already been initialized.");
 
             Services = services ?? throw new ArgumentNullException(nameof(services));
+            if (Services.Platform is SteamPlatformService steam) steam.SignedIn += OnSteamSignedIn;
             DisplaySettings = new UiDisplaySettings();
             AudioSettings = new GameAudioSettings();
             if (UnityEngine.Application.isPlaying)
@@ -520,7 +521,11 @@ namespace TeamHJD.Game.Bootstrap
             finally { Audio = null; }
 
             AppServices services = Services;
-            if (services?.Platform is SteamPlatformService steam) steam.JoinRequested -= AcceptSteamInvite;
+            if (services?.Platform is SteamPlatformService steam)
+            {
+                steam.SignedIn -= OnSteamSignedIn;
+                steam.JoinRequested -= AcceptSteamInvite;
+            }
             if (services?.NetworkMatches != null)
             {
                 services.NetworkMatches.Started -= OnNetworkMatchStarted;
@@ -644,17 +649,7 @@ namespace TeamHJD.Game.Bootstrap
 
         private async void InitializePlatform()
         {
-            try
-            {
-                await Services.Platform.SignInAsync(CancellationToken.None);
-                if (_isDisposed || !(Platform is SteamPlatformService steam)) return;
-                // Editor에서는 Game Debugger가 초대 ID를 표시하고 개발자가 명시적으로 참가합니다.
-                if (!UnityEngine.Application.isEditor) steam.JoinRequested += AcceptSteamInvite;
-                string lobby = steam.GetLaunchLobby();
-                if (!string.IsNullOrEmpty(lobby)) AcceptSteamInvite(lobby);
-                else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-teamhjd-invite") >= 0)
-                    await InviteSteamFriendAsync();
-            }
+            try { await Services.Platform.SignInAsync(CancellationToken.None); }
             catch (Exception error) { Debug.LogWarning("플랫폼 초기화 실패: " + error.Message, this); }
         }
 

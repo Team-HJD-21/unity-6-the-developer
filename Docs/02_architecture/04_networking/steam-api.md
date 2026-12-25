@@ -56,6 +56,8 @@ lobbies.LeaveLobby();
 
 ### Windows 2인 출격 확인 순서
 
+앱은 로그인 전 `SteamPlatformService.SignedIn`을 구독한다. 첫 성공 시 `AppRoot.OnSteamSignedIn`에서 구독을 해제한 뒤 실행 인자와 초대를 한 번만 처리한다. 로그인 실패·취소 시에는 초대를 시작하지 않으며 재시도에 성공하면 같은 경로를 사용한다. 초대 처리 실패는 로그인 실패와 구분해 기록한다.
+
 1. 같은 버전의 **Startup으로 시작하는 빌드**를 양쪽에서 쓴다. Stage_1부터 여는 개발용 네트워크 검사 빌드는 UTP 회귀 검사에만 쓴다. 두 계정에 앱 권한이 있는지 확인한다.
 2. 두 PC에서 Steam을 실행한다. Host는 `-teamhjd-steam -teamhjd-invite`, Guest는 `-teamhjd-steam`으로 시작한다. Host가 Overlay에서 초대하고 Guest가 Steam에서 수락한다. AppRoot는 실행 중의 `JoinRequested` 및 시작 시 `+connect_lobby`를 받는다. 미실행 상태에서 초대받는 빌드도 Steam 모드를 활성화해야 한다. 일반 메뉴의 전용 초대 버튼은 후속 UI에서 `AppRoot.InviteSteamFriendAsync()`에 연결할 수 있다.
 3. 두 사람이 각자 우주선에서 출격을 확인한다. 로비장과 상대가 고정되며 실제 출격 확인 대기 한도는 60초다. Guest는 이번 준비 ID를 자기 멤버 데이터에 쓴다. Host가 Stage_1에서 수신을 연 뒤 같은 ID를 응답해야 Guest가 이동한다. 이전 준비 ID는 재사용하지 않는다. [Valve 로비 데이터](https://partner.steamgames.com/doc/api/ISteamMatchmaking)와 [초대 처리](https://partner.steamgames.com/doc/features/multiplayer/matchmaking)를 참고한다.

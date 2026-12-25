@@ -13,6 +13,24 @@ namespace TeamHJD.Game.Bootstrap
         private bool _waitingForPartner;
         private bool HasConnection => NetworkSession != null && NetworkSession.State != NetworkConnectionState.Disconnected;
 
+        // 최초 성공 시 한 번만 실행한다. 실패 뒤 재시도해도 초대를 놓치거나 중복 구독하지 않는다.
+        private async void OnSteamSignedIn()
+        {
+            if (_isDisposed || Platform is not SteamPlatformService steam) return;
+            steam.SignedIn -= OnSteamSignedIn;
+            // Editor에서는 Game Debugger가 초대 ID를 표시하고 개발자가 명시적으로 참가한다.
+            if (!UnityEngine.Application.isEditor) steam.JoinRequested += AcceptSteamInvite;
+            try
+            {
+                string lobby = steam.GetLaunchLobby();
+                if (!string.IsNullOrEmpty(lobby)) AcceptSteamInvite(lobby);
+                else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-teamhjd-invite") >= 0)
+                    await InviteSteamFriendAsync();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { Debug.LogWarning("Steam 시작 초대 처리 실패: " + error.Message, this); }
+        }
+
         /// <summary>우주선의 초대 버튼 또는 개발 실행 옵션에서 사용합니다. 로비 생성은 출격과 별개입니다.</summary>
         public async Task InviteSteamFriendAsync()
         {

@@ -1,12 +1,27 @@
 using System;
+using System.Threading;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Infrastructure;
 
 namespace TeamHJD.Game.Tests
 {
     public sealed class LobbyDepartureTests
     {
         private static PlatformLobby Party(string owner, params string[] members) => new PlatformLobby("90", owner, members);
+
+        [Test]
+        public void CancelledSignInDoesNotDispatchSteamLaunch()
+        {
+            using var steam = new SteamPlatformService(1);
+            int launches = 0;
+            steam.SignedIn += () => launches++;
+            // 취소는 네이티브 SDK 호출 전에 처리되어야 한다.
+            Assert.Throws<OperationCanceledException>(() => steam.SignInAsync(new CancellationToken(true)));
+            Assert.That(launches, Is.Zero);
+            Assert.That(steam.CurrentUser, Is.Null);
+            Assert.That(steam.IsInitialized, Is.False);
+        }
 
         [TestCase("52", true, 67)]
         [TestCase("67", false, 52)]

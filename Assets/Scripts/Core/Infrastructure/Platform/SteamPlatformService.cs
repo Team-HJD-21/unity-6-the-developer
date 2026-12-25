@@ -23,6 +23,8 @@ namespace TeamHJD.Game.Infrastructure
         public bool IsInitialized { get; private set; }
         public PlatformUser CurrentUser { get; private set; }
         public string LastError { get; private set; }
+        /// <summary>SDK가 사용자와 이용 권한을 확인한 뒤에만 알린다.</summary>
+        public event Action SignedIn;
 
         public SteamPlatformService(uint appId)
         {
@@ -42,6 +44,7 @@ namespace TeamHJD.Game.Infrastructure
             if (IsInitialized)
             {
                 RequireOnline();
+                SignedIn?.Invoke();
                 return Task.FromResult(CurrentUser);
             }
 
@@ -73,7 +76,6 @@ namespace TeamHJD.Game.Infrastructure
                         RefreshLobby();
                 });
                 LastError = null;
-                return Task.FromResult(CurrentUser);
             }
             catch (Exception error)
             {
@@ -81,6 +83,9 @@ namespace TeamHJD.Game.Infrastructure
                 ShutdownSdk();
                 throw;
             }
+            // 초대 처리 오류가 이미 성공한 SDK 초기화를 되돌리지 않도록 로그인 예외 처리와 분리한다.
+            SignedIn?.Invoke();
+            return Task.FromResult(CurrentUser);
         }
 
         public void Pump()
@@ -158,6 +163,7 @@ namespace TeamHJD.Game.Infrastructure
                 if (IsInitialized && CurrentLobby != null)
                     SteamMatchmaking.LeaveLobby(new CSteamID(ulong.Parse(CurrentLobby.LobbyId, CultureInfo.InvariantCulture)));
                 CurrentLobby = null;
+                SignedIn = null;
                 JoinRequested = null;
             }
             finally
