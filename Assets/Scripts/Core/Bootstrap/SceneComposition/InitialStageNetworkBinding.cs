@@ -151,6 +151,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (createdConnection)
                 app.SceneTransitions.SetSceneFlow(new NgoSceneFlow(_manager, app.Services.SceneFlow,
                     () => app.NetworkMatches == null || app.NetworkMatches.Descriptor == null));
+            // Steam 2인 출격은 AppGameFlowHost에서 연결합니다. 한 프레임 먼저 싱글로 시작하지 않습니다.
+            if (app.Platform is SteamPlatformService steam && steam.Departure != null) return;
             _entryPending = _session.State == NetworkConnectionState.Disconnected ||
                 (_entry == InitialStageNetworkEntry.SinglePlayerHost && _session.IsServer &&
                  _session.ConnectedPeerIds.Count == 1 && _matches.Descriptor == null);
@@ -209,6 +211,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (!_session.IsServer || _matches == null || _matches.Phase == NetworkMatchPhase.Running)
                 return false;
             ulong[] connections = _session.ConnectedPeerIds.OrderBy(id => id).ToArray();
+            if (_manager.NetworkConfig.NetworkTransport is SteamLobbyTransport && connections.Length != 2)
+                return false;
             if (connections.Length < 1 || connections.Length > 2 || !connections.Contains(_session.LocalConnectionId))
                 return false;
             if (!connections.SequenceEqual(_manager.ConnectedClientsIds.OrderBy(id => id)))
@@ -228,10 +232,40 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             return _matches.TryPrepare(config, definition, region.InitialMode, participants);
         }
 
+        private async Task ConnectLobbyAsync(SteamPlatformService steam, CancellationToken cancellation)
+        {
+            var pair = steam.Departure;
+            var sockets = _manager.GetComponent<SteamLobbyTransport>();
+            if (sockets == null) sockets = _manager.gameObject.AddComponent<SteamLobbyTransport>();
+            sockets.Configure(steam, _manager);
+            try
+            {
+                if (!(pair.IsHost ? TryStartHost() : TryStartClient()))
+                    throw new InvalidOperationException("Steam 연결을 시작하지 못했습니다.");
+                if (pair.IsHost) steam.PublishListening();
+                while (pair.IsHost ? _session.ConnectedPeerIds.Count != 2 : _session.State != NetworkConnectionState.ConnectedClient)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    if (_disposed || !_session.IsListening || !pair.Matches(steam.CurrentLobby) ||
+                        _session.State == NetworkConnectionState.Faulted)
+                        throw new InvalidOperationException("Steam 연결 준비 중 로비 또는 세션이 종료됐습니다.");
+                    await Task.Yield();
+                }
+            }
+            catch
+            {
+                if (!_disposed) _session.Shutdown();
+                if (!_session.IsListening && _manager != null && !_manager.ShutdownInProgress) sockets.Shutdown();
+                throw;
+            }
+        }
+
         /// <summary>Host의 명시 출격 흐름이 NGO 전체 Scene 로드 완료 후 호출합니다. 전원 준비가 끝나야 시작합니다.</summary>
         internal async Task StartAfterSceneTravelAsync(CancellationToken cancellation)
         {
             ThrowIfUnavailable();
+            if (_app.Platform is SteamPlatformService steam && steam.Departure != null && !_session.IsListening)
+                await ConnectLobbyAsync(steam, cancellation);
             if (!_session.IsServer)
                 return;
             _entryPending = false;

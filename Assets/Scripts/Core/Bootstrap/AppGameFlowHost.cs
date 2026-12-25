@@ -56,7 +56,8 @@ namespace TeamHJD.Game.Bootstrap
                         throw new InvalidOperationException("Mission Scene composition failed: " + error.Message, error);
                     if (!IsLoaded(sceneKey))
                         throw new InvalidOperationException("The Mission Scene was unloaded before readiness.");
-                    if (_app.IsCurrentMatchRunning)
+                    // Client는 로컬 권위 Match를 생성하지 않습니다. 조립된 네트워크 Match가 준비 완료 기준입니다.
+                    if (_app.IsCurrentMatchRunning || binding?.Matches?.IsGameplayRunning == true)
                         return;
                     await Task.Yield();
                 }

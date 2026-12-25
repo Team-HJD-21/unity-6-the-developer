@@ -117,6 +117,10 @@ namespace TeamHJD.Game.Infrastructure
 
         private void ShutdownSdk()
         {
+            // NGO 종료가 다음 프레임까지 미뤄져도 네이티브 소켓은 SDK보다 먼저 닫습니다.
+            Stopping?.Invoke();
+            Stopping = null;
+            ClearDeparture();
             _joinRequested?.Dispose();
             _joinRequested = null;
             _membersChanged?.Dispose();
