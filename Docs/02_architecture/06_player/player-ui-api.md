@@ -12,6 +12,8 @@ CU는 생존하고 사용할 수 있는 동안 고정 터렛과 동일한 플레
 
 확보 완료·상실 때 실제 확보 마스크가 변한 경우에만 기존 `TerritoryExpansionState.SignedDistance`로 거리장을 갱신한다. 플레이어 이동과 해금만으로 거리장을 다시 만들지 않는다. `FieldVisibility.At`, 탐사 기록, 지도 점유색과 시설·적 정보의 표시 조건은 실제 점유 및 시야 범위를 유지한다.
 
+**분리 시점의 리뷰 항목**  플레이어 원형 시야와 확보 지형이 감쇠 폭 2.2보다 얕게 겹치면 두 영역의 내부에 안개 띠가 남는 조건이 보고됐다. 합쳐진 시야의 바깥 경계와 얕은 겹침의 내부 알파를 함께 검증해야 한다. [원래 리뷰](https://github.com/Team-HJD-21/unity-6-the-developer/pull/795#discussion_r5036151522)
+
 ## 2026-11-13 전술 화면
 
 `InitialStagePlayerHUD.prefab`의 기존 `StageTurretControlView`를 제거하고 `TacticalCommandController`로 연결했다. 아래 과거 기록의 일반 클릭 선택·상세 패널보다 이 절을 우선한다. 실제 검증 결과와 제한은 [전술 화면 구현 기록](../../01_planning/02_implementation-records/2026/11/2026-11-13-tactical-command-view.md)을 확인한다.
