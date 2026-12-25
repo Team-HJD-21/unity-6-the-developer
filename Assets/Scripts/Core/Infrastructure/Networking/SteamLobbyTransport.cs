@@ -27,7 +27,8 @@ namespace TeamHJD.Game.Infrastructure
 
         public override ulong ServerClientId => 0;
         private ulong RemoteId => _pair.IsHost ? 1UL : ServerClientId;
-        private bool PairIsCurrent => _steam != null && _steam.IsInitialized &&
+        public bool IsPartnerConnected => _connected && PairIsCurrent;
+        private bool PairIsCurrent => _steam != null && _steam.IsInitialized && _steam.CurrentUser != null &&
             _pair == _steam.Departure && _pair != null && _pair.Matches(_steam.CurrentLobby);
 
         public void Configure(SteamPlatformService steam, NetworkManager manager)

@@ -46,24 +46,46 @@ namespace TeamHJD.Game.Bootstrap
             if (_openingLobby || _waitingForPartner) throw new InvalidOperationException("친구 참가나 출격 요청이 진행 중입니다.");
             Task Launch() => GameFlow.LaunchMissionAsync(scene, cancellation);
             Task Travel() => fade ? FadeSpaceshipTravelAsync(Launch) : Launch();
-            if (!(Platform is SteamPlatformService steam) || steam.CurrentLobby == null)
+            if (!(Platform is SteamPlatformService steam))
             {
                 await Travel();
                 return;
             }
-            if (HasConnection)
+            if (steam.CurrentUser == null) throw new InvalidOperationException("Steam 로그인 상태를 확인하세요.");
+            if (steam.CurrentLobby == null && steam.Departure == null)
             {
-                if (steam.Departure == null || !steam.Departure.Matches(steam.CurrentLobby))
-                    throw new InvalidOperationException("기존 연결을 종료한 뒤 친구와 출격하세요.");
                 await Travel();
                 return;
             }
-            if (steam.CurrentLobby.MemberIds.Count != 2)
-                throw new InvalidOperationException("친구가 로비에 입장한 뒤 출격하세요.");
-
             _waitingForPartner = true;
             try
             {
+                var previous = steam.Departure;
+                if (previous != null)
+                {
+                    var ngo = NetworkSession as NgoNetworkSession;
+                    var transport = ngo?.Manager?.NetworkConfig.NetworkTransport as SteamLobbyTransport;
+                    if (previous.Matches(steam.CurrentLobby) && transport != null && transport.IsPartnerConnected)
+                    {
+                        if (!previous.IsHost && ngo.State == NetworkConnectionState.ConnectedClient) return;
+                        if (previous.IsHost && ngo.HasSynchronizedPair)
+                        {
+                            await Travel();
+                            return;
+                        }
+                    }
+
+                    // 친구가 로비에 남아도 소켓만 끊길 수 있습니다. 이전 Host를 닫고 새 준비 신호부터 기다립니다.
+                    ngo?.Shutdown();
+                    using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                    stop.CancelAfter(TimeSpan.FromSeconds(5));
+                    while (ngo != null && (ngo.IsListening || ngo.Manager != null && ngo.Manager.ShutdownInProgress))
+                        await Task.Delay(50, stop.Token);
+                    steam.EndDeparture(previous);
+                }
+                if (HasConnection) throw new InvalidOperationException("기존 연결을 종료한 뒤 친구와 출격하세요.");
+                if (steam.CurrentLobby?.MemberIds.Count != 2)
+                    throw new InvalidOperationException("친구가 로비에 입장한 뒤 출격하세요.");
                 using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 wait.CancelAfter(TimeSpan.FromSeconds(60));
                 await steam.PrepareDepartureAsync(wait.Token);
@@ -71,10 +93,10 @@ namespace TeamHJD.Game.Bootstrap
             }
             catch
             {
-                if (!_isDisposed && steam.IsInitialized && steam.CurrentLobby != null)
+                if (!_isDisposed && steam.IsInitialized && steam.Departure != null)
                 {
                     NetworkSession?.Shutdown();
-                    steam.LeaveLobby();
+                    if (steam.CurrentUser != null && steam.CurrentLobby != null) steam.LeaveLobby();
                 }
                 throw;
             }

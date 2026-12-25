@@ -62,6 +62,7 @@ lobbies.LeaveLobby();
 4. `InitialStageNetworkBinding.ConnectLobbyAsync`가 로비장만 Host로 연다. `SteamLobbyTransport`는 기존 SDK의 [CreateListenSocketP2P와 ConnectP2P](https://partner.steamgames.com/doc/api/ISteamNetworkingSockets)를 호출한다. 네이티브 연결에서 받은 ID가 고정된 상대와 같아야 수락한다. Steam ID를 NGO 연결 번호로 직접 쓰지 않는다. 로비가 없는 기존 로컬 출격에는 기존 전송을 유지한다.
 5. Host의 로비 인원 2, NGO 씬 동기화 완료 2, 같은 Descriptor에 대한 준비 2를 각각 확인한다. 준비 제한은 GameFlow 기본 30초다. Host의 `TryPrepareMatch`와 `TryStartMatch`가 모두 통과해야 전투를 시작한다. Guest는 권위 Match를 만들지 않는다.
 6. 준비 도중 퇴장·로비장 변경·준비 시간 초과에서 단독 출격이 일어나지 않는지 확인한다. 복귀 후 재출격, 연결 종료, 역할 교대 후 다시 초대를 확인한다. 실패 시 두 빌드의 버전·실패 단계·예외만 공유하고 티켓이나 계정 ID는 남기지 않는다.
+7. 우주선 복귀 뒤 같은 로비와 소켓이 유지되면 Host가 NGO 연결 두 명과 동기화가 끝난 두 명의 ID가 같은지 확인한 뒤 함께 이동한다. Guest의 소켓만 끊어진 경우 기존 세션 종료를 최대 5초 기다린 뒤 양쪽에서 다시 출격을 준비한다. 새 준비 신호가 오기 전에 Host 혼자 장면을 이동하지 않는지 확인한다.
 
 로비 프로토콜은 2다. SDK가 보고한 상대와 로비 멤버의 대조는 Backend에서 보상 권한을 판정하는 절차와 별개다. 초대 시점에는 전장 자료를 보내지 않는다.
 
