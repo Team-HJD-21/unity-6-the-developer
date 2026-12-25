@@ -46,6 +46,11 @@ namespace TeamHJD.Game.Tests.EditMode
                 observe.Invoke(steam, new object[] { (ulong)nextAccount });
                 observe.Invoke(steam, new object[] { 12UL });
                 Assert.That(steam.CurrentUser, Is.Null);
+                // 취소한 로비 요청이 뒤늦게 실패해도 로그인 문제의 해결 방법은 그대로 노출합니다.
+                type.GetProperty(nameof(steam.LastError)).SetValue(steam, "Lobby request failed.");
+                Assert.That(steam.LastError, Does.Contain("다시 시작"));
+                var retry = Assert.Throws<InvalidOperationException>(() => steam.SignInAsync(default).GetAwaiter().GetResult());
+                Assert.That(retry.Message, Is.EqualTo(steam.LastError));
                 Assert.Throws<InvalidOperationException>(() => Read(store, _personal));
                 Assert.Throws<InvalidOperationException>(() => store.SaveAsync(_personal, Data()).GetAwaiter().GetResult());
             }

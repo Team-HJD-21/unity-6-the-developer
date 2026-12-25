@@ -24,7 +24,15 @@ namespace TeamHJD.Game.Infrastructure
         // 백그라운드 저장에서는 SDK를 호출하지 않고 메인 스레드가 확인한 계정만 읽습니다.
         private volatile PlatformUser _currentUser;
         public PlatformUser CurrentUser { get => _currentUser; private set => _currentUser = value; }
-        public string LastError { get; private set; }
+        // 이미 취소된 로비 요청의 실패 콜백이 늦게 와도 계정 복구 절차가 우선입니다.
+        private string _lastError;
+        public string LastError
+        {
+            get => IsInitialized && CurrentUser == null
+                ? "Steam 연결 또는 계정이 변경되었습니다. 로그인 후 게임을 다시 시작하세요."
+                : _lastError;
+            private set => _lastError = value;
+        }
 
         public SteamPlatformService(uint appId)
         {
@@ -110,7 +118,6 @@ namespace TeamHJD.Game.Infrastructure
 
             // 다른 계정에 기존 세션의 성장이 넘어가지 않도록 재시작 전에는 다시 바인딩하지 않습니다.
             CurrentUser = null;
-            LastError = "Steam 연결 또는 계정이 변경되었습니다. 로그인 후 게임을 다시 시작하세요.";
             CurrentLobby = null;
             foreach (var call in _calls.ToArray()) call.Abandon();
         }
