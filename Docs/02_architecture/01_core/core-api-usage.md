@@ -6,6 +6,8 @@
 
 ## 호출 방향과 상태 소유권
 
+개발 빌드에서 `CoreNetworkBuild.ReadRole`은 `--core-network-role host`와 `--core-network-role client`만 검사 실행으로 인식한다. 이 두 경우에만 실행별 임시 저장소를 만들고 종료 시 삭제한다. 역할값이 없거나 알 수 없으면 일반 저장 경로를 유지한다. Editor의 Play Mode는 별도의 프로젝트별 임시 저장 규칙을 따른다.
+
 2026-11-11 추가: 로컬 컷씬은 [CameraManager 사용법](../03_scene-flow/camera-manager-api.md)의 `PushView`와 반환 lease를 사용합니다. 기존 출력 Camera를 보존하며 Weather/입력 소스를 임의 교체하지 않습니다. Client 낮밤 표시는 [공용 구간 기준](../09_world/day-night-api.md)을 사용하고 개인 타이머를 추가하지 않습니다.
 
 2026-11-05 추가: [범용 Random API와 6개 파일의 교체 위치](core-random-api.md), [우주선 출입 보고 API](core-presence-report-api.md). 진태는 Core 난수를 주입받아 사용하고 Host의 실제 이동 완료 시 출입 결과를 보고한다. 난수 원본 보존과 전체 정지 판단은 Core가 소유한다. 기존 Feature 호출부 교체는 이번 변경에 포함하지 않았다.

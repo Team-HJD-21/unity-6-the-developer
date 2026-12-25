@@ -60,12 +60,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private string _environmentDescriptor;
         private readonly Dictionary<long, string> _environmentHashes = new Dictionary<long, string>();
 
+        /// <summary>검사 실행과 임시 저장소 선택에서 같은 역할만 인정합니다.</summary>
+        public static string ReadRole(string[] args)
+        {
+            string role = Option(args, "--core-network-role");
+            return role == "host" || role == "client" ? role : null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void LaunchIfRequested()
         {
             string[] args = Environment.GetCommandLineArgs();
-            string role = Option(args, "--core-network-role");
-            if (string.IsNullOrEmpty(role)) return;
+            string role = ReadRole(args);
+            if (role == null) return;
             var binding = Object.FindAnyObjectByType<InitialStageNetworkBinding>();
             if (binding == null) throw new InvalidOperationException("The build probe requires the Stage_1 network binding.");
             binding.ConfigureEntry(InitialStageNetworkEntry.Manual);
@@ -74,7 +81,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var runner = owner.AddComponent<CoreNetworkBuild>();
             runner._role = role; runner._run = Option(args, "--core-network-run");
             runner._path = Option(args, "--core-network-result");
-            if ((role != "host" && role != "client") || string.IsNullOrEmpty(runner._run) ||
+            if (string.IsNullOrEmpty(runner._run) ||
                 string.IsNullOrEmpty(runner._path) || !ushort.TryParse(Option(args, "--core-network-port"), out runner._port))
             { runner.Fail("Invalid development probe arguments."); return; }
             runner._binding = binding; runner.Move("Connect");

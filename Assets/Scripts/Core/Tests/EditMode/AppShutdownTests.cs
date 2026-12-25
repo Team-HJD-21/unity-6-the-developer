@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Bootstrap;
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation;
@@ -14,6 +15,18 @@ namespace TeamHJD.Game.Tests.EditMode
 {
     public sealed class AppShutdownTests
     {
+        [TestCase(null, null)]
+        [TestCase("", null)]
+        [TestCase("--core-network-port", null)]
+        [TestCase("guest", null)]
+        [TestCase("host", "host")]
+        [TestCase("client", "client")]
+        public void OnlyExplicitProbeRolesSelectTemporarySaves(string role, string expected)
+        {
+            string[] args = role == null ? new[] { "--core-network-role" } : new[] { "--core-network-role", role };
+            Assert.That(CoreNetworkBuild.ReadRole(args), Is.EqualTo(expected));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void Dispose_CleansRemainingServicesAndIsIdempotent(bool failSceneFlow)
