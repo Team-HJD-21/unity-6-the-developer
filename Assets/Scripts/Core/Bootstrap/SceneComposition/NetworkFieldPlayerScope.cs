@@ -24,6 +24,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly Dictionary<ulong, RemotePlayer> _remotePlayers = new();
         private MatchPlayerActorScope _authorityActors;
         private GameObject _localActor;
+        private PlayerMatchPresence _localPresence;
         private IFieldPlayerNetworkBinding _localReplica;
         private double _nextSendAt;
         private uint _sequence;
@@ -35,20 +36,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly MatchParticipantBinding _host;
         private double _lastStateAt;
         private FieldPartnerState? _partner;
-        public FieldPartnerState? Partner
-        {
-            get
-            {
-                if (!IsCurrent || !HasLocalFieldActor || Time.unscaledTimeAsDouble - _lastStateAt >= 1)
-                    _partner = null;
-                return _partner;
-            }
-        }
+        public FieldPartnerState? Partner => IsCurrent && HasLocalFieldActor &&
+            Time.unscaledTimeAsDouble - _lastStateAt < 1 ? _partner : null;
         private bool _disposed;
 
         private sealed class RemotePlayer
         {
             public GameObject Actor;
+            public PlayerMatchPresence Presence;
             public IFieldPlayerNetworkBinding Input;
             public IDamageableTarget Health;
             public PlayerId Id;
@@ -90,6 +85,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         var remote = new RemotePlayer
                         {
                             Id = peer.PlayerId, Combat = actor.GetComponent<IFieldCombatBinding>(),
+                            Presence = actor.GetComponent<PlayerMatchPresence>(),
                             Actor = actor, Input = input, Health = health, Registration = registration
                         };
                         _remotePlayers.Add(peer.ConnectionId, remote);
@@ -112,6 +108,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _transport.ConfirmationReceived += ReceiveConfirmation;
                     _transport.StateReceived += ReceiveState;
                 }
+                // Client의 시계가 나중에 도착하면 MatchFieldReplicaScope가 같은 컴포넌트에 바인딩합니다.
+                _localPresence = _localActor.GetComponent<PlayerMatchPresence>() ?? _localActor.AddComponent<PlayerMatchPresence>();
+                _localPresence.LeftField += ClearPartner;
             }
             catch
             {
@@ -135,7 +134,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             player.Input.ApplyRemoteMovement(direction, dashPressed);
         }
 
-        private bool HasLocalFieldActor => _localActor != null && _localActor.activeInHierarchy && _localActor.scene == _fieldScene;
+        // 우주선 임시 방문은 Scene 소속을 그대로 두고 위치만 변경할 수 있습니다.
+        private bool HasLocalFieldActor => InField(_localPresence);
+        private bool InField(PlayerMatchPresence presence) => presence != null && presence.isActiveAndEnabled &&
+            presence.Location == MatchPlayerLocation.Field && presence.gameObject.scene == _fieldScene;
+
+        private void ClearPartner() => _partner = null;
 
         private void RequestAction(FieldCombatAction action)
         {
@@ -213,7 +217,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 var player = peer.Value;
                 // Host가 우주선에 있어도 전장에 남은 Guest의 입력과 상태 전송은 계속합니다.
-                if (localInField) _partner = Observe(player.Id, player.Actor, player.Health);
+                _partner = localInField && InField(player.Presence) ? Observe(player.Id, player.Actor, player.Health) : null;
                 _lastStateAt = now;
                 if (player.Actor == null)
                 {
@@ -230,7 +234,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
-                        player.Health.CurrentHealth, player.Health.MaxHealth, Observe(_host.PlayerId, _localActor, _hostHealth));
+                        player.Health.CurrentHealth, player.Health.MaxHealth,
+                        localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
             }
         }
 
@@ -246,6 +251,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_disposed) return;
             _disposed = true;
+            if (_localPresence != null) _localPresence.LeftField -= ClearPartner;
             if (_localCombat != null)
             {
                 if (_localReplica == null) _localCombat.Performed -= ConfirmHostAction;

@@ -302,13 +302,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (!_binding.FieldPartner.HasValue)
                 throw new InvalidOperationException("Missing field partner before leaving.");
-            try
-            {
-                actor.SetActive(false);
-                if (_binding.FieldPartner.HasValue)
-                    throw new InvalidOperationException("Partner stayed visible outside the field.");
-            }
-            finally { actor.SetActive(true); }
+            // 비활성 중 조회나 Pump 없이 복귀해도 이전 관측이 살아나면 안 됩니다.
+            actor.SetActive(false);
+            actor.SetActive(true);
             if (_binding.FieldPartner.HasValue)
                 throw new InvalidOperationException("Stale partner reappeared before a new observation.");
             Debug.Log("CORE_NETWORK_PROBE_PARTNER_REENTRY " + _role);
