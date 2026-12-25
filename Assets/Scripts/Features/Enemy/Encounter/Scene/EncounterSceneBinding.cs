@@ -75,13 +75,20 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         return RandomBinding.Bind(random, "enemy/squad-selection", ref _squadRandom);
     }
 
-    /// <summary>Unity 프레임 갱신에서 야간 기습의 Host 판정을 호출합니다.</summary>
-    private void Update() => UpdateNightAssassinSpawn();
+    private void Update()
+    {
+        if (IsServer && _spawnClock != null && FieldCanAdvance)
+            _pipeline?.TickEvents(_spawnClock.ElapsedSeconds, _environmentProvider);
+    }
+
+    private bool CanSubmitEvent() => isActiveAndEnabled && IsServer && FieldCanAdvance &&
+        !_spawnGameplay.IsCancellationRequested && _requests != null && _spawnSources != null &&
+        _sceneExecutor != null && _pipeline?.Executor == _sceneExecutor && _sceneExecutor.CanSpawn;
 
     /// <summary>바인딩이 비활성화되면 경계 이탈 기록과 대기 중인 스폰 요청을 정리합니다.</summary>
     private void OnDisable()
     {
-        ResetAssassinSpawnTracking();
+        _pipeline?.Events.CancelPending();
         CancelScheduledEncounters();
     }
 
@@ -146,6 +153,7 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
     public void UnbindMatch(MatchId matchId)
     {
         if (_snapshotProvider == null || _boundMatchId != matchId) return;
+        _pipeline?.Events.CancelPending();
         CancelScheduledEncounters();
         _requests?.Dispose();
         _requests = null;
@@ -168,7 +176,6 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             UnbindEnvironment(matchId);
             UnbindSpawnContext(matchId);
             _boundMatchId = default;
-            RestoreNightAssassinSpawnState(0);
         }
     }
 
@@ -420,7 +427,8 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             if (ReferenceEquals(_pipeline.Executor.SummonRequests, this)) _pipeline.Executor.SummonRequests = null;
         }
         _pipeline = new EncounterPipeline(_boundMatchId, _spawnExecutor, _squadCatalog, _runtimeBudgetSettings,
-            () => regionBinding?.Source?.Snapshot, this);
+            () => regionBinding?.Source?.Snapshot, this, _snapshotProvider);
+        _pipeline.BindEvents(this, _authorityIssuer, CanSubmitEvent, EventSettings);
         _pipeline.Executor?.SpawnPointList.ResetRegionGroups();
         TryReadRegion(out _, out _);
         if (_pipeline.Executor != null)

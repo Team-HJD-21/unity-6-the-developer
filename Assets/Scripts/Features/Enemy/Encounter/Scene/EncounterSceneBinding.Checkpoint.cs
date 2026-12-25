@@ -16,7 +16,8 @@ using TeamHJD.Game.Domain;
 public sealed partial class EncounterSceneBinding : ICheckpointParticipant, ICheckpointParticipantProvider
 {
     string ICheckpointParticipant.Key => "world/encounter";
-    int ICheckpointParticipant.Version => 5;
+    private const int EncounterVersion = 6;
+    int ICheckpointParticipant.Version => EncounterVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.World;
     int ICheckpointParticipant.RestoreOrder => 300;
 
@@ -29,17 +30,22 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     CheckpointSection ICheckpointParticipant.Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointMatch(context.Config.MatchId);
-        var saved = CaptureEncounter();
-        return codec.Write("world/encounter", 5, CheckpointSectionKind.World, w => WriteEncounter(w, saved, codec));
+        var saved = CaptureEncounter(codec);
+        return codec.Write("world/encounter", EncounterVersion, CheckpointSectionKind.World, w => WriteEncounter(w, saved, codec));
     }
 
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointMatch(context.Current.Config.MatchId);
-        if (section.Version is not (1 or 2 or 3 or 4 or 5)) throw new InvalidDataException("Unsupported Encounter checkpoint version.");
+        if (section.Version < 1 || section.Version > EncounterVersion) throw new InvalidDataException("Unsupported Encounter checkpoint version.");
         var target = codec.Read(section, section.Version, r => ReadEncounter(r, codec, section.Version));
-        var backup = CaptureEncounter();
-        return new CheckpointRestoreStep(() => ApplyEncounter(target), () => ApplyEncounter(backup));
+        var restoreEvents = _pipeline.PrepareEventRestore(target.Events, codec);
+        var backup = CaptureEncounter(codec);
+        var rollbackEvents = _pipeline.PrepareEventRestore(backup.Events, codec);
+        // 역순 롤백에서는 적이 Encounter보다 늦게 복원되므로 양쪽 모두 참조 연결 단계에서 적용한다.
+        return new CheckpointRestoreStep(() => ApplyEncounter(target), () => ApplyEncounter(backup),
+            resolveReferences: () => restoreEvents(GameSeconds),
+            resolveRollbackReferences: () => rollbackEvents(GameSeconds));
     }
 
     private void RequireCheckpointMatch(MatchId match)
@@ -50,9 +56,9 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
 
     /// <summary>
     /// 대기 중인 Encounter 요청과 생성 분산 이력, 재발동 대기 시간을 저장한다.
-    /// 야간 기습 예약은 복원된 필드의 현재 플레이어 위치를 기준으로 새로 판단한다.
+    /// 이벤트별 상태는 등록된 정책의 저장 계약에 맡긴다.
     /// </summary>
-    private SavedEncounter CaptureEncounter()
+    private SavedEncounter CaptureEncounter(ICheckpointPayloadCodec codec)
     {
         var requests = _pendingSpawns.Values.Where(p => p.Reservation.IsPending).Select(p =>
         {
@@ -64,7 +70,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
         // v1~v3 payload의 옛 테스트 첫 요청 슬롯은 형식 호환을 위해 false/0으로 유지합니다.
         return new SavedEncounter(requests,
             _pipeline.CaptureCheckpoint(), _pipeline.CapturedBudget, _pipeline.AdditionalCooldownRemaining(GameSeconds),
-            CaptureAssassinSpawnCooldownRemainingSeconds());
+            _pipeline.CaptureEvents(GameSeconds, codec));
     }
 
     /// <summary>
@@ -77,7 +83,6 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
         _pipeline.RestoreBudget(saved.Budget);
         _pipeline.RestoreAdditionalCooldown(GameSeconds, saved.AdditionalCooldown,
             (_spawnClock as IMatchTime)?.Snapshot.Epoch ?? Guid.Empty, regionBinding.Source.Snapshot.GridId);
-        RestoreNightAssassinSpawnState(saved.AssassinSpawnCooldown);
         // 과거 테스트 첫 요청은 재시작하지 않습니다. 정규 예약은 world/encounter-production이 복원합니다.
         foreach (var pending in saved.Pending)
         {
@@ -99,7 +104,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
     {
         // 옛 테스트 첫 요청 bool/double 슬롯은 유지하지만 실행 상태로 복원하지 않습니다.
         w.Write(false); w.Write(0d); saved.History.Write(w, codec); w.Write(saved.Budget); w.Write(saved.AdditionalCooldown);
-        w.Write(saved.AssassinSpawnCooldown);
+        EncounterEventRegistry.WriteStates(w, saved.Events, codec);
         w.Write(saved.Pending.Length);
         foreach (var p in saved.Pending)
         {
@@ -134,9 +139,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
         if (budget < 0) throw new InvalidDataException("Invalid Encounter budget state.");
         double additionalCooldown = version >= 3 ? r.ReadDouble() : 0;
         if (!double.IsFinite(additionalCooldown) || additionalCooldown < 0) throw new InvalidDataException("Invalid additional spawn cooldown.");
-        double assassinSpawnCooldown = version >= 5 ? r.ReadDouble() : 0;
-        if (!double.IsFinite(assassinSpawnCooldown) || assassinSpawnCooldown < 0)
-            throw new InvalidDataException("Invalid night assassin spawn cooldown.");
+        var events = EncounterEventRegistry.ReadStates(r, version, codec);
         var pending = new SavedPending[codec.ReadCount(r, 64)];
         for (int i = 0; i < pending.Length; i++)
         {
@@ -188,19 +191,19 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
             }
             pending[i] = new SavedPending(preset, maximum, source, origin, new Guid(cause), delay, automatic, prepared);
         }
-        return new SavedEncounter(pending, history, budget, additionalCooldown, assassinSpawnCooldown);
+        return new SavedEncounter(pending, history, budget, additionalCooldown, events);
     }
 
     private sealed class SavedEncounter
     {
         public readonly int Budget; public readonly double AdditionalCooldown;
-        public readonly double AssassinSpawnCooldown;
+        public readonly CheckpointSection[] Events;
         public readonly SavedPending[] Pending; public readonly SpawnDistributionHistory.State History;
         public SavedEncounter(SavedPending[] pending, SpawnDistributionHistory.State history, int budget,
-            double additionalCooldown, double assassinSpawnCooldown)
+            double additionalCooldown, CheckpointSection[] events)
         {
             Pending = pending; History = history; Budget = budget; AdditionalCooldown = additionalCooldown;
-            AssassinSpawnCooldown = assassinSpawnCooldown;
+            Events = events;
         }
     }
     private sealed class SavedPending

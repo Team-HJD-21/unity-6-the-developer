@@ -6,6 +6,7 @@ using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemies.Encounter;
 using TeamHJD.Game.Infrastructure;
 using Unity.Netcode;
 using UnityEditor.SceneManagement;
@@ -70,6 +71,42 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(_binding.RecentDiagnostics.Last().Kind, Is.EqualTo(GameDiagnosticKind.MatchEnded));
     }
 
+    private sealed class PendingEvent : IEncounterEventPolicy, IEncounterEventLifecycle
+    {
+        public int Cancellations;
+        public EncounterEventTrigger Trigger => EncounterEventTrigger.Wave;
+        public double IntervalSeconds => 0;
+        public EncounterEventData GetRequirements(EncounterEventContext context) => EncounterEventData.None;
+        public EncounterEventSpawnPlan Plan(EncounterEventContext context) => null;
+        public void CancelPending() => Cancellations++;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void UnbindMatch_CancelsAllPoliciesOnceEvenAfterDisable(bool disableFirst)
+    {
+        var match = new MatchId("event-lifecycle");
+        _binding.BindMatch(match, () => null);
+        var pipeline = (EncounterPipeline)typeof(EncounterSceneBinding)
+            .GetField("_pipeline", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_binding);
+        var first = new PendingEvent();
+        var second = new PendingEvent();
+        pipeline.Events.Register(first);
+        pipeline.Events.Register(second);
+        _binding.UnbindMatch(new MatchId("different"));
+        Assert.That((first.Cancellations, second.Cancellations), Is.EqualTo((0, 0)));
+        if (disableFirst)
+        {
+            typeof(EncounterSceneBinding).GetMethod("OnDisable", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(_binding, null);
+            Assert.That((first.Cancellations, second.Cancellations), Is.EqualTo((1, 1)));
+        }
+        _binding.UnbindMatch(match);
+        _binding.UnbindMatch(match);
+        Assert.That(_binding.BoundMatchId.IsEmpty, Is.True);
+        Assert.That((first.Cancellations, second.Cancellations), Is.EqualTo((1, 1)));
+    }
+
     [Test]
     public void AppOwnership_IsExplicitAndCannotBeTransferredAfterStandaloneBinding()
     {
@@ -130,8 +167,11 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(_binding.IsListening, Is.True);
     }
 
+    [TestCase(1)]
+    [TestCase(2)]
     [TestCase(3)]
     [TestCase(4)]
+    [TestCase(5)]
     public void OldCheckpoint_TestStartupSlotsRemainReadableButAreNotSavedAsRuntimeState(int legacyVersion)
     {
         _binding.BindMatch(new MatchId("legacy-test-slots"), () => null);
@@ -146,13 +186,15 @@ public sealed class EncounterRuntimeSeparationTests
             writer.Write(false); // 빈 분산 이력의 Grid, 셀, 지점
             writer.Write(0);
             writer.Write(0);
-            writer.Write(20); // 예산
-            writer.Write(12d); // 기존 내부 추가 스폰 대기 시간
+            if (legacyVersion >= 2) writer.Write(20);
+            if (legacyVersion >= 3) writer.Write(12d);
+            if (legacyVersion == 5) writer.Write(37.5d);
             writer.Write(0); // 예약 개수
         });
         var decoded = codec.Read(legacy, legacyVersion,
             reader => read.Invoke(_binding, new object[] { reader, codec, legacyVersion }));
         int currentVersion = ((ICheckpointParticipant)_binding).Version;
+        Assert.That(currentVersion, Is.EqualTo(6));
         var rewritten = codec.Write(legacy.Key, currentVersion, legacy.Kind,
             writer => write.Invoke(null, new[] { writer, decoded, codec }));
 
@@ -163,9 +205,14 @@ public sealed class EncounterRuntimeSeparationTests
             Assert.That(reader.ReadBoolean(), Is.False);
             Assert.That(reader.ReadInt32(), Is.Zero);
             Assert.That(reader.ReadInt32(), Is.Zero);
-            Assert.That(reader.ReadInt32(), Is.EqualTo(20));
-            Assert.That(reader.ReadDouble(), Is.EqualTo(12d));
-            Assert.That(reader.ReadDouble(), Is.Zero, "이전 저장의 늑대 기습 대기 시간은 기본값으로 복원합니다.");
+            Assert.That(reader.ReadInt32(), Is.EqualTo(legacyVersion >= 2 ? 20 : 0));
+            Assert.That(reader.ReadDouble(), Is.EqualTo(legacyVersion >= 3 ? 12d : 0d));
+            var states = EncounterEventRegistry.ReadStates(reader, currentVersion, codec);
+            var pipeline = (EncounterPipeline)type.GetField("_pipeline", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(_binding);
+            pipeline.PrepareEventRestore(states, codec)(10);
+            var restored = pipeline.CaptureEvents(10, codec).Single(s => s.Key == NightAssassinSpawnPolicy.Key);
+            Assert.That(codec.Read(restored, 1, r => r.ReadDouble()), Is.EqualTo(legacyVersion == 5 ? 37.5d : 0d));
             Assert.That(reader.ReadInt32(), Is.Zero);
             return true;
         });
