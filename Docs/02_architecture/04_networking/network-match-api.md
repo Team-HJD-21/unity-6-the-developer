@@ -68,7 +68,7 @@ NGO 프로토콜 2부터 Host와 Guest는 같은 빌드를 사용한다. NGO가 
 
 | 경로 | 자료와 확인할 동작 |
 |---|---|
-| `InitialStageNetworkBinding.FieldPartner` | Host는 원격 캐릭터를 직접 읽고, Guest는 기존 위치·체력 메시지에 함께 온 Host 상태를 읽는다. 위치, 현재·최대 체력과 참가자 ID를 제공한다. 이탈·종료 또는 1초간 미수신 시 null이다. 이 값으로 충돌체나 두 번째 로컬 Player를 생성하지 않는다. |
+| `InitialStageNetworkBinding.FieldPartner` | Host는 원격 캐릭터를 직접 읽고, Guest는 기존 위치·체력 메시지에 함께 온 Host 상태를 읽는다. 위치, 현재·최대 체력과 참가자 ID를 제공한다. 로컬 캐릭터 이탈·비활성화, 매치 종료 또는 1초간 미수신 시 null이다. 복귀 시 새 관측 전까지 이전 값을 표시하지 않는다. 이 값으로 충돌체나 두 번째 로컬 Player를 생성하지 않는다. |
 | `IFieldCombatBinding.Requested` | Guest가 1~4 무기 슬롯, 사격, Q/E와 목표 좌표를 전달한다. 입력에 행위자나 피해량을 싣지 않는다. |
 | `NgoFieldPlayerTransport.OnCombat` | 고정 2인 연결의 발신자, 세대, 순번, 자료 크기와 값 범위를 확인한다. 중복·과거 요청은 폐기한다. |
 | `NetworkFieldPlayerScope.ReceiveAction` | 해당 연결의 살아 있는 Field 캐릭터에만 `QueueRemoteRequest`로 넘긴다. 실제 수행한 Player가 `Performed`를 발행해야만 Host가 수행자와 결과를 전송한다. |

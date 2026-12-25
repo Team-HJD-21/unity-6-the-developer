@@ -279,6 +279,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
             if ((phaseName == "Dynamic" || phaseName == "Release") && cycle.Phase != DayNightPhase.Night) return;
             if (phaseName == "Dynamic") { _dynamicCount = snapshot.CapturedCellCount; _dynamicRevision = snapshot.Revision; }
+            if (phaseName == "Restart" && !_sent.Contains(_lastMatch + "/Restart"))
+                CheckPartnerVisibility(actors[0].gameObject);
             SendOnce(new Probe
             {
                 Phase = phaseName, Match = snapshot.MatchId.Value, Descriptor = _lastDescriptor,
@@ -295,6 +297,23 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 EnvironmentHash = Hash(EnvironmentReplicationCodec.Encode(new EnvironmentReplicationFrame(descriptor.DescriptorId, environment)))
             });
         }
+        // 재시작 검사의 마지막 프레임에서만 양쪽 로컬 캐릭터의 이탈과 재진입을 확인합니다.
+        private void CheckPartnerVisibility(GameObject actor)
+        {
+            if (!_binding.FieldPartner.HasValue)
+                throw new InvalidOperationException("Missing field partner before leaving.");
+            try
+            {
+                actor.SetActive(false);
+                if (_binding.FieldPartner.HasValue)
+                    throw new InvalidOperationException("Partner stayed visible outside the field.");
+            }
+            finally { actor.SetActive(true); }
+            if (_binding.FieldPartner.HasValue)
+                throw new InvalidOperationException("Stale partner reappeared before a new observation.");
+            Debug.Log("CORE_NETWORK_PROBE_PARTNER_REENTRY " + _role);
+        }
+
         private void SendOnce(Probe value)
         {
             string key = value.Match + "/" + value.Phase;
@@ -397,6 +416,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     bool restart = packet.Phase == "Restart";
                     if (restart && packet.Anchor == _firstAnchor) throw new InvalidOperationException("Restart reused the old live anchor.");
+                    if (restart)
+                    {
+                        var host = _binding.Matches.Descriptor.Participants.Single(member => member.IsHost);
+                        CheckPartnerVisibility(_binding.GetComponent<InitialStageCompositionRoot>().LocalPlayerActors[host.PlayerId]);
+                    }
                     _lastMatch = packet.Match;
                     if (!_binding.TryEndMatch()) throw new InvalidOperationException("Host end rejected.");
                     Move(restart ? "WaitFinalEndedAck" : "WaitEndedAck");

@@ -35,7 +35,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly MatchParticipantBinding _host;
         private double _lastStateAt;
         private FieldPartnerState? _partner;
-        public FieldPartnerState? Partner => IsCurrent && Time.unscaledTimeAsDouble - _lastStateAt < 1 ? _partner : null;
+        public FieldPartnerState? Partner
+        {
+            get
+            {
+                if (!IsCurrent || !HasLocalFieldActor || Time.unscaledTimeAsDouble - _lastStateAt >= 1)
+                    _partner = null;
+                return _partner;
+            }
+        }
         private bool _disposed;
 
         private sealed class RemotePlayer
@@ -161,8 +169,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth, FieldPartnerState? partner)
         {
-            if (!IsCurrent || sequence <= _receivedState || !HasLocalFieldActor) return;
+            if (!IsCurrent || sequence <= _receivedState) return;
             _receivedState = sequence;
+            if (!HasLocalFieldActor)
+            {
+                _partner = null;
+                return;
+            }
             _partner = partner;
             _lastStateAt = Time.unscaledTimeAsDouble;
             _localReplica.ApplyAuthorityState(position, health, maximumHealth);
@@ -179,14 +192,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         public void Pump()
         {
-            if (!IsCurrent) return;
+            bool running = IsCurrent;
+            bool localInField = running && HasLocalFieldActor;
+            if (!localInField) _partner = null;
+            if (!running) return;
             double now = Time.unscaledTimeAsDouble;
             bool send = now >= _nextSendAt;
             if (send) _nextSendAt = now + SendInterval;
 
             if (_localReplica != null)
             {
-                if (!HasLocalFieldActor) return;
+                if (!localInField) return;
                 Vector2 movement = Vector2.ClampMagnitude(_localReplica.ReadLocalMovement(out bool dashPressed), 1f);
                 if (dashPressed) _localDashSequence++;
                 if (send) _transport.SendInput(++_sequence, movement, _localDashSequence);
@@ -196,7 +212,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             foreach (var peer in _remotePlayers)
             {
                 var player = peer.Value;
-                _partner = Observe(player.Id, player.Actor, player.Health);
+                // Host가 우주선에 있어도 전장에 남은 Guest의 입력과 상태 전송은 계속합니다.
+                if (localInField) _partner = Observe(player.Id, player.Actor, player.Health);
                 _lastStateAt = now;
                 if (player.Actor == null)
                 {
