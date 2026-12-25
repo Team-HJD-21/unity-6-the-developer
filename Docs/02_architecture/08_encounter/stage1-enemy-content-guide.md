@@ -43,7 +43,7 @@
 
 [`EnemyAreaQuery`](../../../Assets/Scripts/Features/Enemy/Runtime/Abilities/EnemyAreaQuery.cs)는 공격과 같은 물리 씬에서 후보를 찾을 때 플레이어의 `PlayerHurtbox` 대신 `PlayerFeetBox`를 사용한다. 폭발 순간 비트리거 발 콜라이더가 원과 겹치고 플레이어 루트의 발 피벗이 반경 이내일 때만 적중한다. 암살자 감지 트리거는 피해 대상에서 제외한다. 시설은 기존 레이어와 콜라이더 겹침 기준을 유지한다.
 
-범위 공격은 `CreateFilter`로 후보를 수집하고 `IsFieldTarget`으로 소속 씬과 매치, 필드 참여 상태를 확인한 뒤 `Contains`에 반경의 제곱을 전달한다. 이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`로 정리한다.
+범위 공격은 `CreateFilter`로 후보를 수집하고 `IsFieldTarget`으로 소속 씬과 매치, 필드 참여 상태를 확인한 뒤 `Contains`에 반경의 제곱을 전달한다. 이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`를 호출한다. `FinishStep` 전에 중단해도 이전 틱의 대상과 이번 틱에 새로 감속한 대상 모두에게 출처별로 한 번씩 해제를 전달한다.
 
 ### 원거리 공격과 저장
 

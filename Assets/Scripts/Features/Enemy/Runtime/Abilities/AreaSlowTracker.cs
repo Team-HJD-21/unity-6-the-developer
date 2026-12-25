@@ -55,6 +55,8 @@ internal sealed class AreaSlowTracker
     /// <summary>이 출처가 적용한 감속을 모두 해제한다.</summary>
     internal void Clear()
     {
+        // FinishStep 전에 중단되면 이번 틱에 처음 감속된 대상은 _inside에만 있다.
+        _active.UnionWith(_inside);
         _inside.Clear();
         FinishStep();
     }

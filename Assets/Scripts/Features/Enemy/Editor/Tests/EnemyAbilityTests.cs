@@ -2,6 +2,7 @@ using NUnit.Framework;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using UnityEditor;
@@ -27,6 +28,44 @@ public sealed class EnemyAbilityTests
     public void TearDown()
     {
         EditorSceneManager.ClosePreviewScene(_scene);
+    }
+
+    [Test]
+    public void AreaSlow_ClearBeforeFinishStep_ReleasesPreviousAndNewPlayersOnce()
+    {
+        var owner = Create("Owner").AddComponent<EnemyAbilityTestProbe>();
+        var type = typeof(EnemyAbility).Assembly.GetType("AreaSlowTracker", true);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var tracker = System.Activator.CreateInstance(type, flags, null, new object[] { owner, 42, null }, null);
+        void Call(string name, params object[] args) => type.GetMethod(name, flags).Invoke(tracker, args);
+
+        SlimeAreaSlowProbe AddPlayer(float x)
+        {
+            var player = Create("Player");
+            player.layer = LayerMask.NameToLayer("PlayerHurtbox");
+            player.transform.position = Vector3.right * x;
+            player.AddComponent<CircleCollider2D>().isTrigger = true;
+            var target = player.AddComponent<TargetableComponent>();
+            target.SetTargetType(TargetType.Player);
+            target.SetHealth(100, 100);
+            return player.AddComponent<SlimeAreaSlowProbe>();
+        }
+
+        var previous = AddPlayer(0f);
+        var staying = AddPlayer(2f);
+        var entering = AddPlayer(4f);
+        Physics2D.SyncTransforms();
+        Call("Collect", Vector2.right, 1.5f, 0.8f);
+        Call("FinishStep");
+        Call("Collect", Vector2.right * 3f, 1.5f, 0.8f);
+        Call("Clear");
+        Call("Clear");
+
+        foreach (var player in new[] { previous, staying, entering })
+        {
+            Assert.That(player.AreaSets, Is.EqualTo(1));
+            Assert.That(player.AreaClears, Is.EqualTo(1));
+        }
     }
 
     [Test]
@@ -355,4 +394,21 @@ public sealed class EnemyAbilityDamageReceiver : MonoBehaviour, IDamageableTarge
         CurrentHealth -= damage;
         return true;
     }
+}
+
+/// <summary>겹친 점액 지대의 감속 요청과 해제 횟수를 확인한다.</summary>
+public sealed class SlimeAreaSlowProbe : MonoBehaviour, IMovementEffectReceiver
+{
+    public int AreaSets { get; private set; }
+    public int AreaClears { get; private set; }
+    public float LastSpeedMultiplier { get; private set; }
+
+    public void SetAreaSlow(int sourceId, float speedMultiplier)
+    {
+        AreaSets++;
+        LastSpeedMultiplier = speedMultiplier;
+    }
+
+    public void ClearAreaSlow(int sourceId) => AreaClears++;
+    public bool TryApplyRoot(float durationSeconds, float immunityAfterRootSeconds) => false;
 }
