@@ -25,24 +25,29 @@ foreach ($id in @($all.Match | Select-Object -Unique)) {
     $remote = @($h | Where-Object Step -eq 'remote-bound')
     $owner = @($h | Where-Object Step -eq 'host-bound')
     if ($guest.Count -ne 1 -or $remote.Count -ne 1 -or $owner.Count -ne 1 -or
-        $guest[0].Actor -ne $remote[0].Actor -or $guest[0].Actor -eq $owner[0].Actor) {
+        $guest[0].Actor -cne $remote[0].Actor -or $guest[0].Actor -ceq $owner[0].Actor) {
         throw "Invalid player bindings for $id"
     }
     if (($h + $c).Step -like '*-rejected') { throw "Transport rejected an action for $id" }
     $requests = @($c | Where-Object Step -eq 'request')
     $inputs = @($h | Where-Object Step -in @('queue','input-blocked'))
+    # 입력 요청은 Guest만 보낸다. 양쪽에 똑같이 잘못된 ID가 기록돼도 실제 참가자와 대조한다.
+    $guestId = $guest[0].Actor
+    foreach ($inputEvent in ($requests + $inputs)) {
+        if ($inputEvent.Actor -cne $guestId) { throw "Unexpected actor for Guest input in $id" }
+    }
     $performed = @($h | Where-Object Step -eq 'performed')
     $presented = @($c | Where-Object Step -eq 'present')
     foreach ($pair in @(@{A=$requests; B=$inputs}, @{A=$performed; B=$presented})) {
         if ($pair.A.Count -ne $pair.B.Count) { throw "Incomplete or duplicated delivery for $id" }
         for ($i=0; $i -lt $pair.A.Count; $i++) {
-            if ($pair.A[$i].Actor -ne $pair.B[$i].Actor -or $pair.A[$i].Payload -cne $pair.B[$i].Payload) {
+            if ($pair.A[$i].Actor -cne $pair.B[$i].Actor -or $pair.A[$i].Payload -cne $pair.B[$i].Payload) {
                 throw "Different actor, action or order at event $i for $id"
             }
         }
     }
-    $shots = @($performed | Where-Object { $_.Actor -eq $guest[0].Actor -and $_.Payload -like 'kind=Fire *' })
-    if ($ExpectSingleShot -and ($shots.Count -ne 1 -or @($requests.Payload -like 'kind=Fire *').Count -ne 1 -or
+    $shots = @($performed | Where-Object { $_.Actor -ceq $guestId -and $_.Payload -like 'kind=Fire *' })
+    if ($ExpectSingleShot -and ($shots.Count -ne 1 -or @($requests | Where-Object Payload -like 'kind=Fire *').Count -ne 1 -or
         @($inputs | Where-Object { $_.Step -eq 'queue' -and $_.Payload -like 'kind=Fire *' }).Count -ne 1)) {
         throw "Expected a single Guest shot in $id"
     }
