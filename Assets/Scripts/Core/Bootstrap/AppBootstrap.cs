@@ -67,6 +67,17 @@ namespace TeamHJD.Game.Bootstrap
             directory = Path.Combine(UnityEngine.Application.persistentDataPath, "EditorPlayMode", project, "Checkpoints");
             return new BinaryCheckpointStore(directory, deleteOnDispose: true);
 #else
+#if DEVELOPMENT_BUILD
+            // 같은 PC에서 실행하는 두 개발용 프로세스가 서로의 저장이나 개인 저장을 덮어쓰지 않게 한다.
+            string[] arguments = System.Environment.GetCommandLineArgs();
+            if (SceneComposition.CoreNetworkBuild.ReadRole(arguments) != null ||
+                SceneComposition.LocalFieldPair.TryRead(arguments, out _, out _))
+            {
+                string probe = Path.Combine(UnityEngine.Application.temporaryCachePath, "CoreNetworkValidation",
+                    System.Guid.NewGuid().ToString("N"));
+                return new BinaryCheckpointStore(probe, deleteOnDispose: true);
+            }
+#endif
             return new BinaryCheckpointStore(directory);
 #endif
         }

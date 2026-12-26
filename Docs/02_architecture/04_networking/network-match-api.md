@@ -85,6 +85,8 @@ NGO 프로토콜 2부터 Host와 Guest는 같은 빌드를 사용한다. NGO가 
 
 2026-12-25 Windows 개발 빌드에서 같은 PC의 UTP 2프로세스로 세 번 연속 검사했다. 두 번째 실행의 Client 로그에는 `CORE_NETWORK_PROBE_ENV_BEFORE_CLOCK 2 -> 3`이 기록됐다. 2배속 시 환경 버전 2, 1배속 복귀 시 버전 3과 낮 잔여 299.96초를 확인했다. 매번 11단계 및 터렛 7건을 통과했고 두 프로세스가 정상 종료했다. Steam을 통한 두 PC 검수는 남아 있다.
 
+두 창에서 직접 재현하는 방법과 자동 검사의 범위는 [Stage_1 로컬 2인 실행](local-pair-play.md)에 정리했다.
+
 ## 협동 출격에서 Host가 읽는 Player
 
 Stage_1 조립이 끝나면 `InitialStageNetworkBinding.OnStarted`가 `NetworkFieldPlayerScope`를 엽니다. Host는 Descriptor의 원격 참가자마다 같은 씬의 제작된 `PlayerStart`와 실제 Player 프리팹으로 actor를 생성합니다. 각 actor의 PlayerId·슬롯을 설정한 뒤 기존 `RegisterAuthorityPlayerActor(matchId, playerId, actor)`로 등록합니다. 등록 lease는 터렛 명령, `PlayerMatchPresence`, 구조와 체크포인트 연결을 함께 닫습니다. 참가자가 끊기거나 Match·Scene이 종료되면 이 범위를 해제합니다.
