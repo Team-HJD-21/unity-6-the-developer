@@ -11,15 +11,15 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6c16ff472c394546ba738fef6093411c, type: 3}
   m_Name: Stage_2
-  m_EditorClassIdentifier:
-  useUpperCliffSurface: 1
-  southBankInset: 0.575
-  shoreInset: {x: 0.45, y: 0.45}
+  m_EditorClassIdentifier: 
   showShoreline: 1
+  useUpperCliffSurface: 1
+  southBankInset: 0.9
+  shoreInset: {x: 0.45, y: 0.03}
+  shorelineOffset: {x: -0.00999999, y: -0.45}
   showFacilities: 1
-  positionOffset: {x: 0, y: 0}
-  shorelineOffset: {x: -0.23, y: -0.21}
   facilityOffset: {x: 0, y: 0}
+  positionOffset: {x: 0, y: 0}
   lineWidth: 0.7
   facilityLineWidth: 0.5
   capturedColor: {r: 0.32, g: 0.94, b: 0.69, a: 1}
