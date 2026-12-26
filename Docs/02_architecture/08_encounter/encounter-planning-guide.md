@@ -29,7 +29,30 @@ flowchart TD
 - `EncounterPipeline`은 일반 C# 클래스다. Match ID·명시 Executor·SquadPresetCatalog·EncounterBudgetSettings를 생성자로 받는다. 씬에 컴포넌트로 붙이거나 Core가 이 구체 타입을 직접 참조한다고 설명하지 않는다.
 - `SpawnCompositionPlanner`는 Definition 비용과 편성·상황·배치 제약으로 생성 명령을 만든다. NGO 객체를 만들지 않는다.
 - `EnemySpawnExecutor`는 실행 시점의 지점 상태·정의·서버 권한을 다시 확인하고 생성·분대 등록·사망/제거를 추적한다. 실제 생성 결과만 Planner 이력에 반영한다.
-- 현재 연결부는 테스트런처다. 새 운영용 Bridge/자동 주기 요청기는 이번 코드에 없다. 초기 1회 요청 또는 외부 요청/버튼이 있어야 생성한다.
+- 정규 요청은 Host의 [MatchEncounterProduction](encounter-production-api.md)이 예약한다. SceneBinding은 Match 연결과 Field 시간 전달을 담당한다.
+
+## 이벤트 스폰
+
+`EncounterPlanner`는 Match마다 `EncounterEventRegistry`를 소유한다. SceneBinding은 Inspector 설정과 요청 서비스를 연결하고 Pipeline은 실행을 조율한다. 새 이벤트는 `IEncounterEventPolicy`를 구현하고 `EncounterEventRegistry.RegisterDefaults`에서 등록한다. 같은 인스턴스로 조건 검사, 대기 취소, 저장과 복원을 처리한다.
+
+Registry가 검사할 정책의 `GetRequirements`를 호출하고 Collector는 요청한 플레이어·전장 정보를 같은 검사 안에서 공유한다. 거리 판정에 필요한 플레이어 정보가 없으면 해당 검사에서 처음 위치를 탐색할 때 수집한다. `None`을 반환한 정책은 이번 검사를 건너뛴다.
+
+동시에 발동한 정책의 계획을 모두 확정하고 등록 순서대로 각각 제출한다. 각 요청의 ID는 고유하다. 같은 Wave의 이벤트는 부모 요청 ID를 원인으로 공유하고 Tick 이벤트는 각자 원인 ID를 발급한다. 한 요청이 실패해도 다음 요청의 권한과 배치 조건을 다시 확인해 실행한다.
+
+정책은 `EncounterEventSpawnPlan.OnExecuted`에서 최종 `EncounterRequestResult`를 한 번 받는다. 대체 위치로 재요청해 응답을 받으면 그 응답을 전달한다. 대체 위치 탐색이나 재요청 생성 중 예외가 발생하면 첫 응답을 전달하고 예외를 기록한 뒤 다음 이벤트를 처리한다. 각 정책은 실제 생성 수와 상태를 확인해 완료 여부를 정한다. 제출 전에 권한이 사라져 요청을 보내지 않은 계획에는 실행 결과가 없다.
+
+- `Wave`는 정규 자동 요청에서만 평가한다. 일반 스폰 처리 후 `EncounterPlan.EventSpawns`의 계획마다 `ForEvent`를 제출한다. 일반 편성이 거절돼도 독립 이벤트를 실행할 수 있다. 기존 `Deferred`는 일반 편성에서 한 세트를 떼어 예약한다.
+- `Tick`은 SceneBinding의 `Update`가 Field 시각을 전달한다. Planner는 각 정책의 `IntervalSeconds`를 기준으로 검사 시각이 된 정책만 평가한다. 긴 프레임 이후에도 지난 검사를 몰아서 실행하지 않는다. 현재 등록된 `NightAssassinSpawnPolicy`는 0.2필드초마다 늑대 생존을 확인하고 밤에 기습이 가능할 때만 플레이어를 조회한다. 위치 탐색은 경고 직전과 출현 시점에 진행한다.
+
+이벤트 요청은 공통 요청 서비스에서 Host 권한과 현재 배치를 확인하고 고정 프리셋 경로로 실행한다. 이벤트 실행은 정규 생산 회차나 일반 편성 예산을 소모하지 않는다.
+
+### 이벤트 상태와 체크포인트
+
+- 비활성화와 Match 해제 시 경고 등을 취소할 정책은 `IEncounterEventLifecycle.CancelPending`을 구현한다. 새 검사나 등록, 복원 없이 해제가 이어지면 같은 대기는 한 번만 취소한다.
+- 저장할 상태가 있는 정책은 `IEncounterEventState`를 구현하고 고유한 `StateId`와 정책별 버전을 유지한다. 등록할 때 Core의 `CheckpointSection` 키 규칙을 적용한다. ID는 128자 이내로 지정하며 빈 값, 공백만 있는 값, 제어 문자는 허용하지 않는다. 저장 데이터에서 유효하지 않은 ID나 1 미만의 버전을 읽으면 `InvalidDataException`으로 거절한다.
+- `world/encounter` v6은 정책별 ID, 버전, 길이, 데이터를 저장한다. 등록 순서가 달라져도 ID로 연결하며, 이전 저장에 없는 정책은 `PrepareRestore`에서 빈 입력을 받아 초기 상태를 준비한다. 중복 ID, 알 수 없는 ID, 지원하지 않는 버전이나 손상된 데이터는 적용 전에 거절한다.
+- v1~v4에는 이벤트 상태가 없다. v5의 고정 쿨다운 값은 `night-assassin` v1로 변환한다. 복원 및 롤백은 필드 시각과 적 개체가 복구된 후 참조 연결 단계에서 정책에 적용하고 검사 시각을 초기화한다.
+- 야간 기습은 기존 Inspector 필드와 씬 값을 유지한다. 플레이 중 유예·재발동 시간을 바꾸면 다음 검사부터 진행 중인 대기의 시작 시각에 새 값을 적용한다. 체크포인트에서 복원한 대기는 저장된 남은 시간을 유지한다. 최소·최대 거리는 매 위치 탐색 시점의 설정을 사용한다.
 
 ## 두 요청 경로
 
