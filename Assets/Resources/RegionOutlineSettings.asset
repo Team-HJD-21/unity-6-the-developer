@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c16ff472c394546ba738fef6093411c, type: 3}
+  m_Name: RegionOutlineSettings
+  m_EditorClassIdentifier:
+  useUpperCliffSurface: 0
+  southBankInset: 0.024
+  shoreInset: {x: 0.45, y: 0.24}
+  showShoreline: 1
+  showFacilities: 1
+  positionOffset: {x: 0, y: 0}
+  shorelineOffset: {x: 0, y: 0}
+  facilityOffset: {x: 0, y: 0}
+  lineWidth: 0.51
+  facilityLineWidth: 0.78
+  capturedColor: {r: 0.32, g: 0.94, b: 0.69, a: 1}
+  availableColor: {r: 0.35, g: 0.78, b: 1, a: 1}
+  lockedColor: {r: 1, g: 0.68, b: 0.28, a: 1}
+  cornerMiterLimit: 1.5
+  coreWidth: 0.34
+  coreOpacity: 0.78
+  glowStrength: 0.23
+  glowFalloff: 2
+  sweepStrength: 0.844
+  sweepSpeed: 3.6
+  sweepDirection: {x: 0.39, y: 0.31}
+  mapWidthMultiplier: 1
+  mapGlowWidth: 2.5
+  mapGlowOpacity: 0.19
