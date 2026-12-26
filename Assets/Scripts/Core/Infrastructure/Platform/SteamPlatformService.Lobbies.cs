@@ -13,7 +13,7 @@ namespace TeamHJD.Game.Infrastructure
 {
     public sealed partial class SteamPlatformService
     {
-        private const string ProtocolKey = "teamhjd.protocol", Protocol = "1";
+        private const string ProtocolKey = "teamhjd.protocol", Protocol = "2";
         private readonly List<ILobbyCall> _calls = new List<ILobbyCall>();
         public PlatformLobby CurrentLobby { get; private set; }
 
@@ -66,6 +66,7 @@ namespace TeamHJD.Game.Infrastructure
         public void LeaveLobby()
         {
             RequireReady();
+            ClearDeparture();
             // 진행 중 요청도 포기 처리합니다. 늦은 SDK 응답의 로비를 정리할 때까지 새 요청은 받지 않습니다.
             foreach (var call in _calls.ToArray())
                 call.Abandon();
