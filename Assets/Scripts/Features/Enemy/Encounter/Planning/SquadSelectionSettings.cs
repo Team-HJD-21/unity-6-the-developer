@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
 using UnityEngine;
 
-/// <summary>기준 타깃 주변 조사와 상황별 편성 선택·지역 예산 배분에 사용하는 조정값.</summary>
+/// <summary>자동 편성에서 스폰 시야 제한, 기준 타깃 주변 조사, 분대 선택과 지역 예산 배분에 사용하는 설정입니다.</summary>
 [Serializable]
 public sealed class SquadSelectionSettings
 {
@@ -38,6 +38,11 @@ public sealed class SquadSelectionSettings
     [Min(1)] public int preferredMultiplier = 3;
     [Min(1)] public int maxEnemiesPerCell = 20;
 
+    [Header("스폰 시야 제한")]
+    [InspectorName("시야 추가 제한 거리")]
+    [Tooltip("자동 편성에서 플레이어 화면의 각 변 바깥으로 추가 확보할 월드 거리입니다. 시야 정보가 없으면 적용하지 않습니다.")]
+    [Min(0f)] public float visibilityMargin = 2f;
+
     [Header("예산 배분")]
     [Min(1)] public int baseBudgetWeight = 1;
     [Min(0)] public int sparseBudgetBonus = 1;
@@ -48,6 +53,7 @@ public sealed class SquadSelectionSettings
 
     public bool IsValid => nearbyCellRadius >= 0 && sparseEnemyPercentage >= 0f &&
         sparseEnemyPercentage <= 100f && preferredMultiplier > 0 && maxEnemiesPerCell > 0 &&
+        float.IsFinite(visibilityMargin) && visibilityMargin >= 0f &&
         baseBudgetWeight >= 1 && sparseBudgetBonus >= 0 && playerBudgetBonus >= 0 && AreRoleWeightsValid();
 
     public int GetRoleWeight(EnemySquadRole role)
