@@ -99,6 +99,14 @@ try {
         Select-String -LiteralPath $_.FullName -Pattern '^.*Exception:|^.*Error:|LogError|LogException|Assertion failed|CORE_NETWORK_PROBE_FAILED'
     })
     if ($runtimeErrors.Count -ne 0) { throw 'Runtime error signatures found, including startup or shutdown; inspect endpoint logs.' }
+    # 비활성 중 조회 없이 즉시 복귀하는 세 경로를 모두 실행했는지도 검사한다.
+    $partnerReentry = @('host local', 'host remote', 'client local')
+    foreach ($probe in $partnerReentry) {
+        $log = Join-Path $runDirectory ($probe.Split(' ')[0] + '.log')
+        if (!(Select-String -LiteralPath $log -SimpleMatch "CORE_NETWORK_PROBE_PARTNER_REENTRY $probe" -Quiet)) {
+            throw "Missing partner reentry check: $probe"
+        }
+    }
     $shutdownWarnings = @(Get-ChildItem -LiteralPath $runDirectory -Filter '*.log' | ForEach-Object {
         Select-String -LiteralPath $_.FullName -SimpleMatch 'GarbageCollector disposing of ComputeBuffer'
     })
@@ -109,7 +117,8 @@ try {
         hostExit = $hostProcess.ExitCode; clientExit = $clientProcess.ExitCode; build = $hostResult.Build
         runtimeErrorSignatures = $runtimeErrors.Count; computeBufferShutdownWarnings = $shutdownWarnings.Count
         requiredPhases = $required; turretChecks = $hostResult.TurretChecks; turretFixtureScope = $hostResult.TurretFixtureScope
-        scope = 'Stage_1 loopback, HUD frame hashes and active cohort disconnect. Full combat replication and GUI acceptance are separate checks.'
+        partnerReentry = $partnerReentry
+        scope = 'Stage_1 loopback, partner reentry, replicated state and disconnect. Full combat and UI require separate checks.'
     }
     $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDirectory 'verified.json') -Encoding utf8
     $completed = $true
