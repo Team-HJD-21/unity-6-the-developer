@@ -22,8 +22,12 @@ namespace TeamHJD.Game.Bootstrap
 
         /// <summary>UI 조립부가 로컬 연출 소비자에게 주입하는 App 수명 난수입니다. 게임 판정에 사용하지 않습니다.</summary>
         public IRandomStreams PresentationRandom => Services?.PresentationRandom;
-        /// <summary>앱 화면/접속 흐름이 사용하는 플랫폼 Port입니다. SDK 구체 타입이나 AppServices 전체를 노출하지 않습니다.</summary>
+        /// <summary>온라인 접속 흐름에서 사용하는 플랫폼입니다. 로컬 실행과 앱 종료 후에는 null입니다.</summary>
         public IPlatformService Platform => Services?.Platform;
+        private Task _platformSignIn = Task.CompletedTask;
+        internal bool IsPlatformSigningIn => !_platformSignIn.IsCompleted;
+        internal string PlatformSignInError { get; private set; } = string.Empty;
+        internal event Action PlatformReady;
         private readonly HashSet<int> _composedSceneHandles = new HashSet<int>();
         private MatchSession _currentMatch;
         private MatchTimeService _currentMatchTime;
@@ -42,6 +46,7 @@ namespace TeamHJD.Game.Bootstrap
             get; private set;
         }
         internal bool IsCurrentMatchRunning => _currentMatch != null && !_currentMatch.IsDisposed && _currentMatch.IsGameplayRunning;
+        public MatchConfig CurrentMatchConfig => _currentMatch?.Config;
         internal string GameFlowTravelRestriction => GetSceneTravelRestriction();
         internal bool TryGetCompositionFailure(string sceneKey, out Exception error) => _compositionFailures.TryGetValue(sceneKey, out error);
         // Scene 준비/시작의 비동기 실패도 입장 대기자에게 즉시 전달합니다.
@@ -163,7 +168,7 @@ namespace TeamHJD.Game.Bootstrap
         {
             if (!_isDisposed && Services != null)
             {
-                (Services.Platform as IPlatformRuntime)?.Pump();
+                Services.Platform?.Pump();
                 Services.PumpNetwork();
                 RenderGameplaySoundtrack();
                 Audio?.SetPauseMusicMix(Services.Screens.IsMenuOpen);
@@ -188,7 +193,6 @@ namespace TeamHJD.Game.Bootstrap
 #if UNITY_EDITOR
         public event Action<BattlefieldSpatialSnapshot> BattlefieldSnapshotChanged;
         public BattlefieldSpatialSnapshot CurrentBattlefieldSnapshot => _currentMatch?.Battlefield;
-        public MatchConfig CurrentMatchConfig => _currentMatch?.Config;
 #endif
 
         public UiDisplaySettings DisplaySettings { get; private set; }
@@ -216,7 +220,7 @@ namespace TeamHJD.Game.Bootstrap
                 }
             }
             _spaceshipTravel = new SpaceshipTravelService(this);
-            if (Services.Platform is IPlatformRuntime) InitializePlatform();
+            if (Services.Platform != null) _platformSignIn = InitializePlatformAsync();
             if (UnityEngine.Application.isPlaying)
                 _screenPresenter = new AppScreenPresenter(transform, Services.Screens, Services.SceneTransitions,
                     RestartMissionFromScreenAsync, ReturnToHubFromScreenAsync, ReturnToMainMenuFromScreenAsync, GetSceneTravelRestriction,
@@ -226,7 +230,7 @@ namespace TeamHJD.Game.Bootstrap
                     Services.Alerts, AudioSettings,
                     () => LastMissionRecoveryError, RetryPendingMissionRecoveryAsync,
                     () => _activeMission?.Recovery, UseMissionSafetyAsync,
-                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning);
+                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync);
         }
 
         // Scene 조립부의 권위 시계를 현재 Match와 함께 보관합니다. 저장·복귀가 없어도 사용합니다.
@@ -238,11 +242,13 @@ namespace TeamHJD.Game.Bootstrap
         }
 
         private IDisposable TryPauseSoloMatchFromMenu() =>
-            IsCurrentMatchRunning && _currentMatch.Config.Players.Count == 1 && _currentMatchTime?.IsGameplayRunning == true
+            IsCurrentMatchRunning && _currentMatchTime?.IsGameplayRunning == true &&
+            (_currentMatch.Config.Players.Count == 1 || NetworkMatches?.IsGameplayRunning == true &&
+                NetworkMatches.ConnectedParticipantCount == 1)
                 ? _currentMatchTime.AcquirePause("LocalPauseMenu") : null;
 
         private bool IsSharedMatchRunning() => NetworkMatches?.IsGameplayRunning == true &&
-            NetworkMatches.Descriptor.Participants.Count > 1;
+            NetworkMatches.ConnectedParticipantCount > 1;
 
         private const string TacticalMapPause = "TacticalMap";
         /// <summary>전술지도가 열린 동안 사람 동료가 없는 권위 매치의 시계를 멈춥니다.</summary>
@@ -598,7 +604,7 @@ namespace TeamHJD.Game.Bootstrap
             token.ThrowIfCancellationRequested();
             if (!Services.SceneFlow.CanLoad(scenePath))
                 throw new ArgumentException("The Scene is unavailable in Build Settings.", nameof(scenePath));
-            string restriction = GetSceneTravelRestriction();
+            string restriction = GetSceneTravelRestriction(scenePath == DefaultMainMenuScene);
             if (!string.IsNullOrEmpty(restriction))
                 throw new InvalidOperationException(restriction);
             bool fadeMusic = !_sceneTravelMusicActive;
@@ -642,25 +648,76 @@ namespace TeamHJD.Game.Bootstrap
 
         private async Task ReturnToMainMenuFromScreenAsync()
         {
+            if (GameFlow?.Phase == GameFlowPhase.MainMenu && !Services.IsPlatformReadyForPlay)
+            {
+                Screens.ClosePlatformFailure();
+                return;
+            }
             if (GameFlow != null) await GameFlow.OpenMainMenuAsync();
             else await ReplaceGameplaySceneAsync(DefaultMainMenuScene);
             CompleteMissionRecovery();
         }
 
-        private async void InitializePlatform()
+        /// <summary>앱 시작, 실패 화면과 Game Debugger가 진행 중인 로그인 한 건을 공유합니다.</summary>
+        public Task RetryPlatformAsync()
         {
-            try { await Services.Platform.SignInAsync(CancellationToken.None); }
-            catch (Exception error) { Debug.LogWarning("플랫폼 초기화 실패: " + error.Message, this); }
+            ThrowIfUnavailable();
+            if (IsPlatformSigningIn || Services.IsPlatformReadyForPlay) return _platformSignIn;
+            return _platformSignIn = InitializePlatformAsync();
         }
 
-        private string GetSceneTravelRestriction()
+        private async Task InitializePlatformAsync()
+        {
+            PlatformSignInError = string.Empty;
+            try
+            {
+                await Services.Platform.SignInAsync(destroyCancellationToken);
+                if (_isDisposed) return;
+                if (!Services.IsPlatformReadyForPlay)
+                    throw new InvalidOperationException("Steam 사용자를 확인하지 못했습니다.");
+            }
+            catch (Exception error)
+            {
+                if (_isDisposed) return;
+                PlatformSignInError = "플랫폼 초기화 실패: " + error.Message;
+                Debug.LogWarning(PlatformSignInError, this);
+                return;
+            }
+            Screens.ClosePlatformFailure();
+            PlatformReady?.Invoke();
+        }
+
+        internal async Task StartFromMainMenuAsync()
+        {
+            long screenId = Screens.LastOpenedId;
+            await _platformSignIn;
+            if (_isDisposed || GameFlow?.Phase != GameFlowPhase.MainMenu || GameFlow.IsTransitioning) return;
+            // 설정을 열었다가 닫은 경우도 이전 시작 요청은 취소한다. 로그인 결과는 다음 시작에 재사용한다.
+            if (Screens.LastOpenedId != screenId) return;
+            if (Services.IsPlatformReadyForPlay) await GameFlow.EnterSpaceshipAsync();
+            else Screens.ShowPlatformFailure();
+        }
+
+        private async Task RetryPlatformFromScreenAsync()
+        {
+            await RetryPlatformAsync();
+            if (!_isDisposed && GameFlow?.Phase == GameFlowPhase.MainMenu)
+                await StartFromMainMenuAsync();
+        }
+
+        private string GetSceneTravelRestriction() => GetSceneTravelRestriction(false);
+
+        private string GetSceneTravelRestriction(bool returningToMainMenu)
         {
             if (_isDisposed || Services == null)
                 return "App is stopping.";
             if (_spaceshipTravel?.IsTransitioning == true && !_spaceshipTravel.IsLaunchingMission)
                 return "우주선 출입 중입니다. 이동이 끝난 뒤 요청하세요.";
-            if (Services.Platform is IPlatformRuntime platform && !platform.IsInitialized)
-                return "Steam 플랫폼이 준비되지 않았습니다. Game Debugger에서 초기화 상태를 확인하세요.";
+            // 직접 실행한 Stage에서 연결을 시작하기 전에는 로그인 없이도 시작 화면으로 나갈 수 있다.
+            bool leavingBeforeConnection = returningToMainMenu && CurrentMatchId.IsEmpty &&
+                (NetworkSession == null || NetworkSession.State == NetworkConnectionState.Disconnected);
+            if (!Services.IsPlatformReadyForPlay && !leavingBeforeConnection)
+                return string.IsNullOrEmpty(PlatformSignInError) ? "Steam 연결 중입니다." : PlatformSignInError;
             if (Services.SceneTransitions.IsTransitioning)
                 return "Scene transition in progress.";
             if (NetworkSession != null && NetworkSession.State == NetworkConnectionState.ConnectedClient)

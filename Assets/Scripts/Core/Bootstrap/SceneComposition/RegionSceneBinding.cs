@@ -176,7 +176,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_controlUnit == null) throw new InvalidOperationException("Static regions require a CU Transform.");
             FieldTurretUnlockZones zones = _controller.CreateUnlockZoneDefinition(_controlUnit.position);
             zoneCount = zones.ZoneCount;
-            return WithWalkableMask(FieldTurretRegionGridAdapter.CreateDefinition(zones));
+            var definition = FieldTurretRegionGridAdapter.CreateDefinition(zones);
+            if (gameObject.scene.name == "Stage_2")
+            {
+                var parent = definition.Geometry;
+                var finer = new BattlefieldGridConfiguration(parent.Origin, parent.OriginZ,
+                    parent.MapWidth, parent.MapHeight, parent.CellsX * 2, parent.CellsY * 2);
+                var ids = new int[finer.TotalCellCount];
+                for (int y = 0; y < finer.CellsY; y++)
+                for (int x = 0; x < finer.CellsX; x++)
+                    ids[y * finer.CellsX + x] = definition.RegionIds[definition.GetCellIndex(x / 2, y / 2)];
+                definition = new RegionGridDefinition(finer, ids);
+            }
+            return WithWalkableMask(definition);
         }
 
         private void OnTurretChanged(int instanceId) => _dirty = true;

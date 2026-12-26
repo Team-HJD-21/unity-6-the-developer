@@ -112,13 +112,23 @@ namespace TeamHJD.Game.Application
         {
             RequireThread();
             if (double.IsNaN(realSeconds) || double.IsInfinity(realSeconds) || realSeconds < 0) throw new ArgumentOutOfRangeException(nameof(realSeconds));
+            if (RetryAccountWrite) { CaptureAndQueue(); return; }
             if (!_dirty) { _due = null; return; }
             _due ??= realSeconds + _coalesceSeconds;
             if (realSeconds >= _due) CaptureAndQueue();
         }
 
+        // 직렬 쓰기 대기 중 계정이 미확인으로 바뀐 경우에만 재시도합니다. 디스크 오류는 그대로 보고합니다.
+        private bool RetryAccountWrite => _pending.IsFaulted && LastError is AccountCheckpointStore.AccountPendingException;
+
         private void CaptureAndQueue()
         {
+            // 끊긴 동안 발생한 여러 변경은 현재 Scene의 최신 상태 한 건으로 모읍니다.
+            if (_store is AccountCheckpointStore account && account.AwaitingAccount)
+            {
+                _due = 0;
+                return;
+            }
             var context = _context();
             var sections = _owners.Select(owner =>
             {
@@ -149,8 +159,9 @@ namespace TeamHJD.Game.Application
         public void Flush()
         {
             RequireThread(); if (!_initialized) return;
-            if (_dirty) CaptureAndQueue();
+            if (_dirty || RetryAccountWrite) CaptureAndQueue();
             _pending.GetAwaiter().GetResult();
+            if (_dirty) throw new AccountCheckpointStore.AccountPendingException();
         }
         private void RequireThread()
         {

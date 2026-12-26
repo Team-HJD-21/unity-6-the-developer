@@ -13,7 +13,11 @@ namespace TeamHJD.Game.Application
         /// <summary>HUD 흔들림 등 로컬 연출 전용 난수입니다. Match 판정/저장 흐름과 상태를 공유하지 않습니다.</summary>
         public IRandomStreams PresentationRandom => _presentationRandom;
 
-        public IPlatformService Platform { get; }
+        /// <summary>선택한 플랫폼 SDK의 앱 수명을 관리합니다. 로컬 실행은 SDK 없이 NGO를 사용할 수 있습니다.</summary>
+        public IPlatformRuntime Platform { get; }
+        /// <summary>로컬은 바로 진행하고, SDK를 선택한 실행은 실제 사용자 확인까지 기다립니다.</summary>
+        public bool IsPlatformReadyForPlay => !_isDisposed &&
+            (Platform == null || (Platform.IsInitialized && Platform.CurrentUser != null));
         public ISceneFlow SceneFlow { get; }
         public InputLockService InputLocks { get; }
         public ScreenManager Screens { get; }
@@ -32,13 +36,13 @@ namespace TeamHJD.Game.Application
         public ITurretCommandTransport NetworkTurretCommands { get; private set; }
         public ITurretPresentationTransport NetworkTurretPresentation { get; private set; }
 
-        public AppServices(IPlatformService platform, ISceneFlow sceneFlow,
-            INetworkSession networkSession = null, ICheckpointStore checkpointStore = null,
-            ICheckpointPayloadCodec checkpointPayloads = null, int? presentationRandomSeed = null)
+        public AppServices(ISceneFlow sceneFlow, INetworkSession networkSession = null,
+            ICheckpointStore checkpointStore = null, ICheckpointPayloadCodec checkpointPayloads = null,
+            int? presentationRandomSeed = null, IPlatformRuntime platform = null)
         {
             if ((checkpointStore == null) != (checkpointPayloads == null))
                 throw new ArgumentException("Provide checkpoint storage and payload codec together.");
-            Platform = platform ?? throw new ArgumentNullException(nameof(platform));
+            Platform = platform;
             SceneFlow = sceneFlow ?? throw new ArgumentNullException(nameof(sceneFlow));
             InputLocks = new InputLockService();
             Screens = new ScreenManager(InputLocks);
@@ -46,7 +50,10 @@ namespace TeamHJD.Game.Application
             SceneTransitions = new SceneFlowController(SceneFlow, InputLocks);
             MatchSessions = new MatchSessionFactory();
             NetworkSession = networkSession;
-            CheckpointStore = checkpointStore;
+            // 로컬 실행의 기존 파일 이름은 유지합니다. 플랫폼 저장은 초기화 실패 시 로컬 파일을 열지 않습니다.
+            CheckpointStore = checkpointStore != null && platform is IPlatformRuntime runtime
+                ? new AccountCheckpointStore(checkpointStore, runtime)
+                : checkpointStore;
             CheckpointPayloads = checkpointPayloads;
             _presentationRandom = new RandomService(presentationRandomSeed ?? System.Environment.TickCount, () => !_isDisposed);
         }
@@ -58,6 +65,8 @@ namespace TeamHJD.Game.Application
         {
             if (_isDisposed) throw new ObjectDisposedException(nameof(AppServices));
             if (CheckpointStore == null) throw new InvalidOperationException("Checkpoint storage is not configured for this app.");
+            if (NetworkSession != null && !NetworkSession.IsServer && NetworkSession.State != NetworkConnectionState.Disconnected)
+                throw new InvalidOperationException("공동 전장 체크포인트는 Host에서만 생성할 수 있습니다.");
             return new MatchCheckpointScope(runtime, CheckpointStore, CheckpointPayloads, participants, requiredParticipantKeys);
         }
 
@@ -167,13 +176,14 @@ namespace TeamHJD.Game.Application
             var presentationTransport = NetworkTurretPresentation; NetworkTurretPresentation = null;
             DisposeIfNeeded(presentationTransport, ref errors);
             DisposeIfNeeded(transport, ref errors);
-            DisposeIfNeeded(Platform, ref errors);
             DisposeIfNeeded(SceneFlow, ref errors);
             DisposeIfNeeded(CheckpointStore, ref errors);
             DisposeIfNeeded(InputLocks, ref errors);
             INetworkSession network = NetworkSession;
             NetworkSession = null;
             DisposeIfNeeded(network, ref errors);
+            // 플랫폼 전송을 쓰는 세션은 종료 요청에도 SDK가 필요하다.
+            DisposeIfNeeded(Platform, ref errors);
             if (errors != null) throw new AggregateException("One or more app services failed to dispose.", errors);
         }
 

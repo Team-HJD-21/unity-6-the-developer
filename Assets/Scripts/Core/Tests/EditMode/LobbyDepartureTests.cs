@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
@@ -21,6 +22,30 @@ namespace TeamHJD.Game.Tests
             Assert.That(launches, Is.Zero);
             Assert.That(steam.CurrentUser, Is.Null);
             Assert.That(steam.IsInitialized, Is.False);
+        }
+
+        [TestCase(0)]
+        [TestCase(99)]
+        public void LosingAccountClearsDepartureAndDoesNotReplayLaunch(int observedId)
+        {
+            using var steam = new SteamPlatformService(1);
+            var type = typeof(SteamPlatformService);
+            var lobby = Party("52", "52", "67");
+            type.GetProperty(nameof(steam.CurrentUser)).SetValue(steam, new PlatformUser("steam", "52", "Host"));
+            type.GetProperty(nameof(steam.CurrentLobby)).SetValue(steam, lobby);
+            type.GetProperty(nameof(steam.Departure)).SetValue(steam, new LobbyDeparture(lobby, "52"));
+            int launches = 0;
+            steam.SignedIn += () => launches++;
+
+            // Steam SDK 호출 없이 계정 관측만 재현합니다. 기존 계정으로 돌아와도 이전 출격은 끝난 상태입니다.
+            var observe = type.GetMethod("ObserveAccount", BindingFlags.NonPublic | BindingFlags.Instance);
+            observe.Invoke(steam, new object[] { (ulong)observedId });
+            Assert.That(steam.CurrentLobby, Is.Null);
+            Assert.That(steam.Departure, Is.Null);
+            observe.Invoke(steam, new object[] { 52UL });
+            Assert.That(steam.CurrentUser != null, Is.EqualTo(observedId == 0));
+            Assert.That(steam.Departure, Is.Null);
+            Assert.That(launches, Is.Zero);
         }
 
         [TestCase("52", true, 67)]

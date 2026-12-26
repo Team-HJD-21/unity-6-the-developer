@@ -1,4 +1,4 @@
-// Initial_Stage의 실제 연결과 Host/Client Scene 조립을 App 서비스에 연결합니다.
+// Stage의 실제 연결과 Host/Client Scene 조립을 App 서비스에 연결합니다.
 // 연결 시작·참가자 준비·Match 시작은 별도 API이며 접속 수로 자동 시작하지 않습니다.
 // 싱글 진입만 같은 명시 API를 순서대로 호출합니다. Feature 객체 복제는 각 담당의 책임입니다.
 using System;
@@ -24,6 +24,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField, Min(0.1f)] private float _turretInteractionDistance = 10f;
         private TurretCommandSceneScope _turretCommands;
         private NetworkFieldPlayerScope _fieldPlayers;
+        private FieldAllyHandoff _ally;
+        private bool _handoffAttempted;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
         public MatchTeamPings TeamPings { get; private set; }
@@ -180,6 +182,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryStartHost()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             bool started = _session.TryStartHost();
             EnsureTransports();
             return started;
@@ -198,6 +201,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryStartClient()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             bool started = _session.TryStartClient();
             EnsureTransports();
             return started;
@@ -207,6 +211,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryPrepareMatch()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             EnsureTransports();
             if (!_session.IsServer || _matches == null || _matches.Phase == NetworkMatchPhase.Running)
                 return false;
@@ -499,8 +504,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var commands = _turretCommands;
             _fieldPlayers = null;
             _turretCommands = null;
+            var ally = _ally;
+            _ally = null;
+            _handoffAttempted = false;
             try { players?.Dispose(); }
-            finally { commands?.Dispose(); }
+            finally
+            {
+                try { ally?.Dispose(); }
+                finally { commands?.Dispose(); }
+            }
         }
 
         internal bool TryGetRemoteAuthorityActor(ulong connection, out GameObject actor)
@@ -540,18 +552,53 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _manager.DisconnectClient(id);
         }
 
+        private void PumpFieldPlayers()
+        {
+            if (_fieldPlayers == null) return;
+            if (!_session.IsServer || !_matches.IsGameplayRunning || _matches.ConnectedParticipantCount != 1)
+            {
+                _fieldPlayers.Pump();
+                return;
+            }
+
+            // 최대 2인 출격에서 Host만 남았습니다. NGO의 연결 종료 콜백 밖에서 한 번만 교체합니다.
+            if (_handoffAttempted) return;
+            _handoffAttempted = true;
+            try { _ally = _fieldPlayers.HandOffGuest(_scene, this); }
+            catch (Exception error)
+            {
+                // 프리팹·복원 실패를 숨기지 않고, 기존 캐릭터를 정지한 채 Host의 전장은 유지합니다.
+                Debug.LogException(error, this);
+                return;
+            }
+            var players = _fieldPlayers;
+            _fieldPlayers = null;
+            players.Dispose();
+        }
+
         private void Update()
         {
             try
             {
                 _timeReplication?.Pump();
-                _fieldPlayers?.Pump();
+                PumpFieldPlayers();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
-            if (!_entryPending || _disposed || _app == null)
+            if (!_entryPending || _disposed || _app == null || !_app.IsInitialized) return;
+            // 로그인 중에는 기다리되 실패한 요청은 매 프레임 다시 검사하지 않는다.
+            if (_app.IsPlatformSigningIn) return;
+            if (!_app.Services.IsPlatformReadyForPlay)
+            {
+                _entryPending = false;
+                if (_entry == InitialStageNetworkEntry.Manual) return;
+                LastFailure = string.IsNullOrEmpty(_app.PlatformSignInError)
+                    ? "Steam 사용자를 확인하지 못했습니다." : _app.PlatformSignInError;
+                _app.PlatformReady += ResumeEntry;
+                _app.Screens.ShowPlatformFailure();
                 return;
+            }
             _entryPending = false;
             try
             {
@@ -566,11 +613,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); }
         }
 
+        private void ResumeEntry()
+        {
+            _app.PlatformReady -= ResumeEntry;
+            if (_disposed || _app.SceneTransitions.IsTransitioning) return;
+            LastFailure = string.Empty;
+            _entryPending = true;
+        }
+
         private void OnDestroy()
         {
             if (_disposed)
                 return;
             _disposed = true;
+            if (_app != null) _app.PlatformReady -= ResumeEntry;
             if (_session != null)
             {
                 _session.StateChanged -= OnConnectionState;
