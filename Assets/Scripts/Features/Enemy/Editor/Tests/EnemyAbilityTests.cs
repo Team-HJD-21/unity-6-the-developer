@@ -557,13 +557,71 @@ public sealed class EnemyAbilityTests
         Assert.That(movement.MoveSpeed, Is.EqualTo(speed * .5f).Within(.001f));
     }
 
+    /// <summary>사망 처리 중 짝이 먼저 디스폰되어도 생존자의 첫 강화 공격은 한 번만 예약됩니다.</summary>
+    /// <param name="survivorName">광폭화할 생존자 프리팹 이름입니다.</param>
+    /// <param name="partnerName">사망 즉시 디스폰할 짝의 프리팹 이름입니다.</param>
+    [TestCase("SlimeKing", "SlimeQueen")]
+    [TestCase("SlimeQueen", "SlimeKing")]
+    public void SlimePair_ImmediateDeathDespawnReservesOpeningOnce(string survivorName, string partnerName)
+    {
+        var survivor = CreateSlime(survivorName).GetComponent<SlimeMidbossEnrage>();
+        var partner = CreateSlime(partnerName).GetComponent<SlimeMidbossEnrage>();
+        var health = partner.GetComponent<EnemyHealth>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(SlimeMidbossEnrage);
+        var opening = type.GetProperty("OpeningPending", flags);
+        bool reservedAtDespawn = false;
+
+        // 페이드가 없는 경우처럼 네트워크 쪽 사망 처리가 짝의 사망 알림보다 먼저 실행되도록 구독합니다.
+        health.Died += _ =>
+        {
+            partner.OnNetworkDespawn();
+            reservedAtDespawn = (bool)opening.GetValue(survivor);
+            // 이미 수집된 사망 콜백이 첫 공격을 다시 예약하는지 확인하기 위해 여기서 예약을 소모합니다.
+            type.GetMethod("ConsumeOpening", flags).Invoke(survivor, null);
+        };
+        type.GetMethod("BindPartner", flags).Invoke(survivor, new object[] { partner });
+
+        health.TakeDamage(health.MaxHealth);
+
+        Assert.That(reservedAtDespawn, Is.True);
+        Assert.That(type.GetProperty("IsEnraged", flags).GetValue(survivor), Is.True);
+        Assert.That(opening.GetValue(survivor), Is.False);
+        Assert.That(type.GetProperty("Partner", flags).GetValue(survivor), Is.Null);
+        Assert.That(type.GetProperty("Partner", flags).GetValue(partner), Is.Null);
+    }
+
+    /// <summary>살아 있는 짝을 강제로 제거하면 연결만 해제되고 광폭화나 첫 공격은 예약되지 않습니다.</summary>
     [Test]
-    public void KingEnrage_FinishesTelegraphedAttackThenOpensWithFiveSpikesEvenAtMeleeRange()
+    public void SlimePair_DespawnWithoutDeathOnlyUnbindsPartners()
+    {
+        var king = CreateSlime("SlimeKing").GetComponent<SlimeMidbossEnrage>();
+        var queen = CreateSlime("SlimeQueen").GetComponent<SlimeMidbossEnrage>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(SlimeMidbossEnrage);
+        type.GetMethod("BindPartner", flags).Invoke(king, new object[] { queen });
+        Assert.That(type.GetProperty("Partner", flags).GetValue(king), Is.EqualTo(queen.transform));
+
+        queen.OnNetworkDespawn();
+
+        Assert.That(type.GetProperty("Partner", flags).GetValue(king), Is.Null);
+        Assert.That(type.GetProperty("Partner", flags).GetValue(queen), Is.Null);
+        Assert.That(type.GetProperty("IsEnraged", flags).GetValue(king), Is.False);
+        Assert.That(type.GetProperty("OpeningPending", flags).GetValue(king), Is.False);
+    }
+
+    /// <summary>퀸의 디스폰 시점에 관계없이 킹은 예고한 공격을 마친 뒤 첫 강화 공격으로 가시 다섯 개를 사용합니다.</summary>
+    /// <param name="immediateDespawn">true이면 킹이 사망 알림을 받기 전에 퀸을 디스폰합니다.</param>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void KingEnrage_FinishesTelegraphedAttackThenOpensWithFiveSpikesEvenAtMeleeRange(bool immediateDespawn)
     {
         var king = CreateSlime("SlimeKing");
         var queen = CreateSlime("SlimeQueen");
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var enrage = king.GetComponent<SlimeMidbossEnrage>();
+        if (immediateDespawn)
+            queen.GetComponent<EnemyHealth>().Died += _ => queen.GetComponent<SlimeMidbossEnrage>().OnNetworkDespawn();
         typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags)
             .Invoke(enrage, new object[] { queen.GetComponent<SlimeMidbossEnrage>() });
         var player = Create("Player");
@@ -580,6 +638,8 @@ public sealed class EnemyAbilityTests
         var attack = king.GetComponent<SlimeKingSpikeAbility>();
         Assert.That(attack.TryUse(), Is.True);
         queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(typeof(SlimeMidbossEnrage).GetProperty("IsEnraged", flags).GetValue(enrage), Is.False);
+        Assert.That(typeof(SlimeMidbossEnrage).GetProperty("OpeningPending", flags).GetValue(enrage), Is.False);
         attack.OnBossMeleeHit();
         Assert.That(receiver.CurrentHealth, Is.EqualTo(76));
         attack.OnBossMeleeAttackFinished();
