@@ -172,7 +172,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     {
                         var actor = member.IsHost ? stage.LocalPlayerActors[member.PlayerId] :
                             _binding.TryGetRemoteAuthorityActor(member.ConnectionId, out var remote) ? remote : null;
-                        if (actor == null || !views.Any(view => view.Contains(actor.transform.position)))
+                        // 이 2인 검사는 조회 순서(Host, Guest)대로 각자의 화면을 따로 검사합니다.
+                        int viewIndex = member.IsHost ? 0 : 1;
+                        if (actor == null || !views[viewIndex].Contains(actor.transform.position))
                             throw new InvalidOperationException("A field camera does not cover its player.");
                     }
                     Debug.Log("CORE_NETWORK_PROBE_FIELD_VIEWS count=2");
