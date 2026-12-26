@@ -6,7 +6,6 @@ using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Editor;
-using TeamHJD.Game.Infrastructure.Fakes;
 using UnityEngine;
 using EntityId = TeamHJD.Game.Domain.EntityId;
 
@@ -79,9 +78,7 @@ namespace TeamHJD.Game.Tests.EditMode
             var root = gameObject.AddComponent<AppRoot>();
             try
             {
-                root.Initialize(new AppServices(
-                    new FakePlatformService(new PlatformUser(new PlayerId("test"), "Test")),
-                    new FakeSceneFlow()));
+                root.Initialize(new AppServices(new FakeSceneFlow()));
                 var id = new MatchId("frontline-test");
                 root.StartMatch(new MatchConfig(id, MatchMode.Story, new StageId("test"),
                     new DefinitionId("test"), "test", 1, Array.Empty<PlayerLoadoutSnapshot>()),
