@@ -8,6 +8,8 @@
 2. `Tools > TeamHJD > The Developer > Enemy Test`를 열고 `Encounter 연결`에 씬의 `EncounterSceneBinding`이 지정됐는지 확인한다. 실행기는 이 Binding에 연결된 `Encounter Debug Spawner`를 사용한다.
 3. Play Mode에 들어가면 씬의 Core `InitialStageNetworkBinding`이 `SinglePlayerHost` 진입으로 네트워크 연결·Match 준비·시작을 진행한다. 테스트 창에서 Host/Client를 따로 시작하지 않는다. Match와 실행기 상태가 표시되면 연결·카탈로그 새로고침을 누른다. 시험 조건을 직접 구성할 수 있도록 이 씬의 Core 반복 편성 생성은 꺼 두었다.
 
+씬 루트의 `Light`는 강도 1의 흰색 Global Light 2D로 다섯 정렬 레이어를 비춘다. 조명에 반응하는 스프라이트가 어둡게 보이면 먼저 이 오브젝트의 활성 상태와 대상 레이어를 확인한다.
+
 씬에는 `EnemyTestAreas` 아래 `01_Turret`과 `02_Player` 구역이 있다. 두 구역 모두 SpawnPoint와 체력 1000인 시험 표적을 포함한다. Scene 뷰에서 보기 어렵다면 해당 구역을 선택하고 `선택 구역을 Scene 뷰에서 보기`를 누른다.
 
 ## 포탑 가동과 피해 보호
