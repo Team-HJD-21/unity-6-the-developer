@@ -24,6 +24,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField, Min(0.1f)] private float _turretInteractionDistance = 10f;
         private TurretCommandSceneScope _turretCommands;
         private NetworkFieldPlayerScope _fieldPlayers;
+        private FieldAllyHandoff _ally;
+        private bool _handoffAttempted;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
         public MatchTeamPings TeamPings { get; private set; }
@@ -468,8 +470,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var commands = _turretCommands;
             _fieldPlayers = null;
             _turretCommands = null;
+            var ally = _ally;
+            _ally = null;
+            _handoffAttempted = false;
             try { players?.Dispose(); }
-            finally { commands?.Dispose(); }
+            finally
+            {
+                try { ally?.Dispose(); }
+                finally { commands?.Dispose(); }
+            }
         }
 
         internal bool TryGetRemoteAuthorityActor(ulong connection, out GameObject actor)
@@ -509,12 +518,36 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _manager.DisconnectClient(id);
         }
 
+        private void PumpFieldPlayers()
+        {
+            if (_fieldPlayers == null) return;
+            if (!_session.IsServer || !_matches.IsGameplayRunning || _matches.ConnectedParticipantCount != 1)
+            {
+                _fieldPlayers.Pump();
+                return;
+            }
+
+            // 최대 2인 출격에서 Host만 남았습니다. NGO의 연결 종료 콜백 밖에서 한 번만 교체합니다.
+            if (_handoffAttempted) return;
+            _handoffAttempted = true;
+            try { _ally = _fieldPlayers.HandOffGuest(_scene, this); }
+            catch (Exception error)
+            {
+                // 프리팹·복원 실패를 숨기지 않고, 기존 캐릭터를 정지한 채 Host의 전장은 유지합니다.
+                Debug.LogException(error, this);
+                return;
+            }
+            var players = _fieldPlayers;
+            _fieldPlayers = null;
+            players.Dispose();
+        }
+
         private void Update()
         {
             try
             {
                 _timeReplication?.Pump();
-                _fieldPlayers?.Pump();
+                PumpFieldPlayers();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
             }
