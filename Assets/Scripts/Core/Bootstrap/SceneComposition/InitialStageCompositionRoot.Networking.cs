@@ -88,13 +88,30 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
         }
 
-        internal MatchPlayerActorScope SpawnRemoteAuthorityPlayers(NetworkMatchDescriptor descriptor, ulong localConnectionId)
+        internal MatchPlayerActorScope SpawnRemoteAuthorityPlayers(NetworkMatchDescriptor descriptor, ulong localConnectionId,
+            IFieldAllyProfile ally = null)
         {
             if (!_ownsMatch || !HasCurrentMatch || _matchSession == null)
                 throw new InvalidOperationException("Compose the Host Match before registering its remote players.");
-            return MatchPlayerActorScope.SpawnRemotePlayers(descriptor, localConnectionId, _matchSession,
-                new LocalPlayerActorSpawner(playerPrefab, actorParent, (_matchHost as AppRoot)?.PresentationRandom),
-                FindPlayerStarts());
+            var starts = FindPlayerStarts();
+            var prefab = ally == null ? playerPrefab : ally.Prefab;
+            var actors = MatchPlayerActorScope.SpawnRemotePlayers(descriptor, localConnectionId, _matchSession,
+                new LocalPlayerActorSpawner(prefab, actorParent, (_matchHost as AppRoot)?.PresentationRandom), starts);
+            try
+            {
+                if (ally != null)
+                {
+                    var actor = actors.Actors.Values.Single();
+                    int slot = actor.GetComponent<PlayerActorIdentity>().SlotIndex;
+                    ally.Bind(actor, this, starts.Single(start => start.SlotIndex == slot).transform);
+                }
+                return actors;
+            }
+            catch
+            {
+                actors.Dispose();
+                throw;
+            }
         }
 
         /// <summary>네트워크 Scene 어댑터가 준비 세대를 검증한 Client 시계를 연결/해제합니다. 권위 시계는 교체하지 않습니다.</summary>

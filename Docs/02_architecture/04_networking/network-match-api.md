@@ -64,11 +64,27 @@ Stage 조립부는 직접 실행과 NGO Host에 같은 Stage ID, 콘텐츠 버�
 
 ## 협동 출격에서 Host가 읽는 Player
 
-Stage_1 조립이 끝나면 `InitialStageNetworkBinding.OnStarted`가 `NetworkFieldPlayerScope`를 엽니다. Host는 Descriptor의 원격 참가자마다 같은 씬의 제작된 `PlayerStart`와 실제 Player 프리팹으로 actor를 생성합니다. 각 actor의 PlayerId·슬롯을 설정한 뒤 기존 `RegisterAuthorityPlayerActor(matchId, playerId, actor)`로 등록합니다. 등록 lease는 터렛 명령, `PlayerMatchPresence`, 구조와 체크포인트 연결을 함께 닫습니다. 참가자가 끊기거나 Match·Scene이 종료되면 이 범위를 해제합니다.
+Stage_1 조립이 끝나면 `InitialStageNetworkBinding.OnStarted`가 `NetworkFieldPlayerScope`를 엽니다. Host는 Descriptor의 원격 참가자마다 같은 씬의 제작된 `PlayerStart`와 실제 Player 프리팹으로 actor를 생성합니다. 각 actor의 PlayerId·슬롯을 설정한 뒤 기존 `RegisterAuthorityPlayerActor(matchId, playerId, actor)`로 등록합니다. 등록 lease는 터렛 명령, `PlayerMatchPresence`, 구조와 체크포인트 연결을 함께 닫습니다. 이탈한 Guest의 등록은 인계할 때, 남은 등록은 Match·Scene 종료 때 해제합니다.
 
 Client의 로컬 Player는 이동 방향과 대시 입력 순번을 보냅니다. Host는 NGO 연결 ID를 현재 Descriptor의 참가자와 대조하고, 같은 준비 세대의 최신 입력을 해당 actor에만 적용합니다. 일정 시간 새 입력이 없으면 움직임을 정지합니다. 육지 제한·충돌·대시·체력은 Host의 기존 Player 컴포넌트가 처리합니다. Client 카메라와 HUD는 기존 로컬 Player에 연결되며, 그 Player가 Host의 확정 위치와 체력을 받아 표시합니다.
 
-`IPlayerInteractionActor`가 읽는 위치·생존과 `PlayerMatchPresence`의 현장 여부는 야간 기습, 터렛 검증, Battlefield·정적 점유가 공유합니다. Enemy는 기존 미점유 셀 판정과 예약 취소 규칙을 사용합니다. UTP 협동 장면에 재접속하면 새 Descriptor와 Player actor가 등록됩니다. 발사·스킬·장비·원격 포털과 개인 성장의 동기화는 Player/UI의 별도 연결 범위입니다.
+`IPlayerInteractionActor`가 읽는 위치·생존과 `PlayerMatchPresence`의 현장 여부는 야간 기습, 터렛 검증, Battlefield·정적 점유가 공유합니다. Enemy는 기존 미점유 셀 판정과 예약 취소 규칙을 사용합니다. 새로 출격하면 새 Descriptor와 Player actor가 등록됩니다. 발사·스킬·장비·원격 포털과 개인 성장의 동기화는 Player/UI의 별도 연결 범위입니다.
+
+## 2인 전장에서 Guest가 나갈 때
+
+| 시점 | Host 처리 |
+| --- | --- |
+| 출격 준비 중 | 기존 준비를 종료한다. 인계할 캐릭터가 아직 없다. |
+| 전투 진행 중 | 같은 MatchId와 전장을 유지한다. Guest 슬롯은 기존 Ally Player가 이어받는다. |
+| 결과 확정 뒤 | 기존 종료 처리를 따른다. Ally를 새로 생성하지 않는다. |
+| Host 종료 | 매치를 정리한다. 다른 PC로 권한을 넘기지 않는다. |
+
+1. [NetworkMatchCoordinator](../../../Assets/Scripts/Core/Application/Networking/NetworkMatchCoordinator.cs)의 출격 명단은 고정한다. 현재 명령 권한은 `TryResolveParticipant`로, 사람 수는 `ConnectedParticipantCount`로 판단한다. 이탈한 연결은 입력·터렛 명령, 점유·환경·터렛 표시 전송과 결과 전달 대상에서 빠진다. Host만 남으면 일시정지·전술지도·상태창의 1인 정지 규칙을 적용한다.
+2. [InitialStageNetworkBinding](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/InitialStageNetworkBinding.cs)은 연결 종료 콜백이 끝난 뒤 한 번만 인계한다. 기존 캐릭터의 원격 전용 입력 잠금을 우회하지 않는다. [FieldAllyProfile](../../../Assets/Scripts/Core/FieldAllyProfile.cs)이 [Core 리소스](../../../Assets/Resources/Core/FieldAlly.asset)에 연결된 Ally 프리팹과 기존 행동 그래프에 지역·CU·경계 위치·난수를 전달한다. 별도의 테스트 생성기는 사용하지 않는다.
+3. [FieldAllyHandoff](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/FieldAllyHandoff.cs)는 Host가 보유한 해당 슬롯의 체크포인트 섹션만 메모리에서 옮긴다. 캐릭터 인스턴스가 바뀌어도 PlayerId와 슬롯은 유지한다. 위치·체력·무기 등은 각 작성기가 지원하는 범위에서 이어받는다. 이 과정에서 전장 저장을 불러오거나 Guest의 개인 저장을 쓰지 않는다. 복원에 실패하면 새 개체를 정리하고 기존 등록을 돌려놓는다. 오류를 기록하고 Host 전장은 유지한다.
+4. 지금은 같은 판의 재접속, 추가 모집, 이탈자 보상 확정이 범위 밖이다. Steam 로그인 상태만 일시적으로 끊긴 동안 NGO 연결이 살아 있으면 인계하지 않는다.
+
+Windows 검증 빌드에서 [2인 실행 도구](../../../tools/Test-CoreNetworkPair.ps1)를 기본 옵션으로 실행하면 CU 파괴·결과 수신 후 이탈을 검사한다. `-GuestLeave`로 실행하면 진행 중 Guest에게 피해를 준 뒤 실제 연결을 닫는다. Host에서 동일 매치·두 캐릭터·인계 위치와 체력·자율 이동·CU 파괴 후 결과와 정리를 확인한다. 두 실행 모두 같은 PC의 UTP 검증이다.
 
 ## 완료·표시·정리
 

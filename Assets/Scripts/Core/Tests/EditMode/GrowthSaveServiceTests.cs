@@ -17,7 +17,7 @@ namespace TeamHJD.Game.Tests
             new StageId("stage-1"), new DefinitionId("normal"), "v1", 1,
             new[] { new PlayerLoadoutSnapshot(new PlayerId("alice"), null) }), 10, Guid.NewGuid());
         private static readonly CheckpointSlot Slot = GrowthSaveService.SlotForOwner("player/alice");
-        private static GrowthSaveService Service(Store store, params Owner[] owners)
+        private static GrowthSaveService Service(ICheckpointStore store, params Owner[] owners)
             => new(store, new BinaryCheckpointPayloadCodec(), Slot, Context, owners);
 
         [Test]
@@ -47,6 +47,50 @@ namespace TeamHJD.Game.Tests
             Assert.That(store.Data.Sections[0].Kind, Is.EqualTo(CheckpointSectionKind.Progression));
             Assert.That(store.Data.Sections[0].Key, Is.EqualTo("experience"));
             Assert.That(GrowthSaveService.SlotForOwner("player/bob"), Is.Not.EqualTo(Slot));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void UnconfirmedAccountKeepsLatestGrowthUntilSameOwnerReturns(bool alreadyQueued)
+        {
+            var platform = new EditMode.AccountCheckpointStoreTests.Platform { IsInitialized = true };
+            var original = new PlatformUser("steam", "12", "alias");
+            platform.CurrentUser = original;
+            var disk = new Store();
+            using var account = new AccountCheckpointStore(disk, platform);
+            var xp = new Owner("experience");
+            using var service = Service(account, xp);
+            service.Load();
+
+            if (alreadyQueued)
+            {
+                disk.Gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                xp.Change(5, GrowthSaveUrgency.Immediate);
+                xp.Change(30, GrowthSaveUrgency.Immediate);
+                platform.CurrentUser = null;
+                disk.Gate.SetResult(true);
+            }
+            else
+            {
+                platform.CurrentUser = null;
+                xp.Change(20, GrowthSaveUrgency.Immediate);
+                xp.Change(30, GrowthSaveUrgency.Coalesced);
+            }
+
+            Assert.Catch<InvalidOperationException>(() => service.Flush());
+            Assert.That(service.HasPendingChanges, Is.True);
+            service.Pump(1);
+            Assert.That(disk.Writes, Is.EqualTo(alreadyQueued ? 1 : 0));
+
+            platform.CurrentUser = original;
+            service.Pump(2);
+            service.Pump(3);
+            Assert.That(service.HasPendingChanges, Is.False);
+            Assert.That(disk.Writes, Is.EqualTo(alreadyQueued ? 2 : 1));
+            var loaded = new Owner("experience");
+            using var restored = Service(account, loaded);
+            restored.Load();
+            Assert.That(loaded.Value, Is.EqualTo(30));
         }
 
         [Test]

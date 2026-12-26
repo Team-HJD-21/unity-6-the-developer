@@ -50,13 +50,17 @@ namespace TeamHJD.Game.Application
             if (LastPublishedFrame != null && snapshot.Revision <= LastPublishedFrame.Snapshot.Revision) return;
             LastPublishedFrame = new EnvironmentReplicationFrame(_descriptor.DescriptorId, snapshot);
             foreach (var participant in _descriptor.Participants)
-                if (participant.ConnectionId != _network.LocalConnectionId) _pending[participant.ConnectionId] = LastPublishedFrame;
+                if (participant.ConnectionId != _network.LocalConnectionId &&
+                    _matches.TryResolveParticipant(participant.ConnectionId, out _))
+                    _pending[participant.ConnectionId] = LastPublishedFrame;
         }
         public void FlushPending()
         {
             if (_disposed || !_network.IsServer || _descriptor == null) return;
             foreach (ulong connection in new List<ulong>(_pending.Keys))
-                if (_pending.TryGetValue(connection, out var frame) && _transport.TrySendFrame(connection, frame)) _pending.Remove(connection);
+                if (!_matches.TryResolveParticipant(connection, out _) ||
+                    (_pending.TryGetValue(connection, out var frame) && _transport.TrySendFrame(connection, frame)))
+                    _pending.Remove(connection);
         }
         private void OnFrame(ulong sender, EnvironmentReplicationFrame frame)
         {

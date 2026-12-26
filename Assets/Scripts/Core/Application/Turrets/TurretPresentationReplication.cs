@@ -41,7 +41,9 @@ namespace TeamHJD.Game.Application
         {
             if (!IsCurrent || !_network.IsServer || frame == null || frame.DescriptorId != _descriptorId || frame.MatchId != _matchId) return;
             foreach (var participant in _matches.Descriptor.Participants)
-                if (participant.ConnectionId != _network.LocalConnectionId) _pending[participant.ConnectionId] = frame;
+                if (participant.ConnectionId != _network.LocalConnectionId &&
+                    _matches.TryResolveParticipant(participant.ConnectionId, out _))
+                    _pending[participant.ConnectionId] = frame;
         }
         private void OnFrame(ulong sender, TurretPresentationFrame frame)
         {
@@ -55,7 +57,7 @@ namespace TeamHJD.Game.Application
             if (!IsCurrent || !_network.IsServer) { _pending.Clear(); return; }
             foreach (var pair in _pending.ToArray())
             {
-                if (!_transport.TrySendFrame(pair.Key, pair.Value)) continue;
+                if (_matches.TryResolveParticipant(pair.Key, out _) && !_transport.TrySendFrame(pair.Key, pair.Value)) continue;
                 if (_disposed) return;
                 if (_pending.TryGetValue(pair.Key, out var current) && ReferenceEquals(current, pair.Value)) _pending.Remove(pair.Key);
             }
