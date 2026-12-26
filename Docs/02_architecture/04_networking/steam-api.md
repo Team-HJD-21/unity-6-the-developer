@@ -1,6 +1,6 @@
 # Steam SDK 사용과 개발 테스트
 
-Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b811672ed32`를 UPM Git 의존성으로 고정했다. 플랫폼 초기화·사용자 식별·App 콜백/종료와 친구 공개2인 로비 API를 연결했다. 실제 NGO Steam transport·Backend ticket 검증·Steam 배포를 완료한 상태는 아니다.
+Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b811672ed32`를 UPM Git 의존성으로 고정했다. 실제 앱의 사용자와 친구 공개 2인 로비를 SteamNetworkingSockets 기반 NGO 연결에 사용한다. 서로 다른 두 계정의 인터넷 검수, Backend ticket 검증 및 Steam 배포가 남아 있다.
 
 ## 내가 준비할 것
 
@@ -51,10 +51,22 @@ lobbies.LeaveLobby();
 | 제공한 것 | 별도 단계 |
 | --- | --- |
 | 실제 SDK 초기화·Steam 사용자 식별·callback·종료 | Backend의 ticket 검증·계정/재화 권한 |
-|2인 로비 생성/명시 참가/초대 창 API | SteamNetworkingSockets NGO transport·검증 peer→연결 ID 대응 |
+| 2인 로비 생성·초대 수락·두 사람의 출격 확인·SteamLobbyTransport | 두 PC에서 로비 멤버와 실제 연결을 교차 확인하고 역할을 바꿔 반복 |
 | 개발 모드/Steam 모드 선택과 진단 | Steam depot/비공개 branch 업로드·실제2계정 인터넷 인수 |
 
-로비는 아직 UTP의 IP/port를 Steam 접속으로 바꾸지 않는다. 현재 NGO Match 준비/Scene 흐름과 연결할 transport는 다음 실제 접속 단계에서 검증한다. SDK 사용자 조회만으로 운영 온라인 인증이나 보상 검증 완료라고 표시하지 않는다.
+### Windows 2인 출격 확인 순서
+
+앱은 로그인 전 `SteamPlatformService.SignedIn`을 구독한다. 첫 성공 시 `AppRoot.OnSteamSignedIn`에서 구독을 해제한 뒤 실행 인자와 초대를 한 번만 처리한다. 로그인 실패·취소 시에는 초대를 시작하지 않으며 재시도에 성공하면 같은 경로를 사용한다. 초대 처리 실패는 로그인 실패와 구분해 기록한다.
+
+1. 같은 버전의 **Startup으로 시작하는 빌드**를 양쪽에서 쓴다. Stage_1부터 여는 개발용 네트워크 검사 빌드는 UTP 회귀 검사에만 쓴다. 두 계정에 앱 권한이 있는지 확인한다.
+2. 두 PC에서 Steam을 실행한다. Host는 `-teamhjd-steam -teamhjd-invite`, Guest는 `-teamhjd-steam`으로 시작한다. Host가 Overlay에서 초대하고 Guest가 Steam에서 수락한다. AppRoot는 실행 중의 `JoinRequested` 및 시작 시 `+connect_lobby`를 받는다. 미실행 상태에서 초대받는 빌드도 Steam 모드를 활성화해야 한다. 일반 메뉴의 전용 초대 버튼은 후속 UI에서 `AppRoot.InviteSteamFriendAsync()`에 연결할 수 있다.
+3. 두 사람이 각자 우주선에서 출격을 확인한다. 로비장과 상대가 고정되며 실제 출격 확인 대기 한도는 60초다. Guest는 이번 준비 ID를 자기 멤버 데이터에 쓴다. Host가 Stage_1에서 수신을 연 뒤 같은 ID를 응답해야 Guest가 이동한다. 이전 준비 ID는 재사용하지 않는다. [Valve 로비 데이터](https://partner.steamgames.com/doc/api/ISteamMatchmaking)와 [초대 처리](https://partner.steamgames.com/doc/features/multiplayer/matchmaking)를 참고한다.
+4. `InitialStageNetworkBinding.ConnectLobbyAsync`가 로비장만 Host로 연다. `SteamLobbyTransport`는 기존 SDK의 [CreateListenSocketP2P와 ConnectP2P](https://partner.steamgames.com/doc/api/ISteamNetworkingSockets)를 호출한다. 네이티브 연결에서 받은 ID가 고정된 상대와 같아야 수락한다. Steam ID를 NGO 연결 번호로 직접 쓰지 않는다. 로비가 없는 기존 로컬 출격에는 기존 전송을 유지한다.
+5. Host의 로비 인원 2, NGO 씬 동기화 완료 2, 같은 Descriptor에 대한 준비 2를 각각 확인한다. 준비 제한은 GameFlow 기본 30초다. Host의 `TryPrepareMatch`와 `TryStartMatch`가 모두 통과해야 전투를 시작한다. Guest는 권위 Match를 만들지 않는다.
+6. 준비 도중 퇴장·로비장 변경·준비 시간 초과에서 단독 출격이 일어나지 않는지 확인한다. 복귀 후 재출격, 연결 종료, 역할 교대 후 다시 초대를 확인한다. 실패 시 두 빌드의 버전·실패 단계·예외만 공유하고 티켓이나 계정 ID는 남기지 않는다.
+7. 우주선 복귀 뒤 같은 로비와 소켓이 유지되면 Host가 NGO 연결 두 명과 동기화가 끝난 두 명의 ID가 같은지 확인한 뒤 함께 이동한다. Guest의 소켓만 끊어진 경우 기존 세션 종료를 최대 5초 기다린 뒤 양쪽에서 다시 출격을 준비한다. 새 준비 신호가 오기 전에 Host 혼자 장면을 이동하지 않는지 확인한다.
+
+로비 프로토콜은 2다. SDK가 보고한 상대와 로비 멤버의 대조는 Backend에서 보상 권한을 판정하는 절차와 별개다. 초대 시점에는 전장 자료를 보내지 않는다.
 
 [도입 구조/후속 단계](steam-integration-design.md) · [제공자 설치](https://steamworks.github.io/installation/) · [고정 릴리스](https://github.com/rlabrecque/Steamworks.NET/releases/tag/2025.165.0)
 
