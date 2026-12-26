@@ -12,6 +12,7 @@ public partial class EnemyDamageProjectile : EnemyProjectile
 
     // Inspector 설정과 제작 참조
     [SerializeField] private float projectileSpeed = 1f;
+    internal float BaseProjectileSpeed => projectileSpeed;
     [SerializeField] private Rigidbody2D rigidbody2D;
     [SerializeField] private Collider2D collider2D;
     [SerializeField] private Animator animator;
@@ -22,6 +23,8 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     private bool _hasHit;
     private Vector2 _direction;
     private readonly NetworkVariable<Vector2> _directionState = new();
+    protected Animator ProjectileAnimator => animator;
+    protected bool SuppressesSecondaryEffects { get; private set; }
 
     // Unity 생명주기
 
@@ -59,20 +62,28 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     /// <summary>
     /// 피해량과 발사 방향을 설정하고 직선 이동 및 수명 계산을 시작한다.
     /// </summary>
-    public void Initialize(int projectileDamage, Vector2 direction)
+    public void Initialize(
+        int projectileDamage,
+        Vector2 direction,
+        bool suppressesSecondaryEffects = false,
+        float speedMultiplier = 1f)
     {
         _projectileDamage = projectileDamage;
+        SuppressesSecondaryEffects = suppressesSecondaryEffects;
         _direction = direction.normalized;
         _hasHit = false;
 
         rigidbody2D.simulated = true;
-        rigidbody2D.linearVelocity = _direction * projectileSpeed;
+        rigidbody2D.linearVelocity = _direction * (projectileSpeed * speedMultiplier);
 
         ApplyAnimationDirection(_direction);
         BeginLifetime();
     }
 
     // 파생 클래스 공통 처리
+
+    /// <summary>직격을 확정하기 전에 투사체별 대상 제한을 확인한다.</summary>
+    protected virtual bool CanHitTarget(ITargetable target) => true;
 
     /// <summary>
     /// 직격 피해를 적용한다. 범위 피해나 추가 효과는 파생 투사체에서 확장한다.
@@ -92,18 +103,18 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     /// <summary>
     /// 타깃의 공통 피해 수신자에 투사체 피해량을 전달한다.
     /// </summary>
-    protected void ApplyDamage(ITargetable target)
+    protected bool ApplyDamage(ITargetable target)
     {
         if (target == null || !target.CanBeTargeted)
-            return;
+            return false;
 
         Transform targetTransform = target.TargetTransform;
 
         if (targetTransform == null)
-            return;
+            return false;
 
         IDamageableTarget damageable = targetTransform.GetComponentInParent<IDamageableTarget>();
-        EnemyDamage.TryApply(damageable, _projectileDamage, _attacker);
+        return EnemyDamage.TryApply(damageable, _projectileDamage, _attacker);
     }
 
     // 내부 처리
@@ -111,7 +122,7 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     /// <summary>
     /// 연속적인 발사 방향에서 더 큰 축을 골라 상하좌우 애니메이션 방향을 적용한다.
     /// </summary>
-    private void ApplyAnimationDirection(Vector2 direction)
+    protected virtual void ApplyAnimationDirection(Vector2 direction)
     {
         Vector2 animationDirection;
 
@@ -144,6 +155,7 @@ public partial class EnemyDamageProjectile : EnemyProjectile
             target.TargetType != TargetType.Turret)
             return;
 
+        if (!CanHitTarget(target)) return;
         _hasHit = true;
         // 물리 충돌은 LateUpdate보다 먼저 발생하므로 명중 FX의 깊이도 갱신한다.
         UpdateDepth();

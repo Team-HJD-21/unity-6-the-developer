@@ -17,7 +17,7 @@ namespace TeamHJD.Game.Tests.EditMode
 {
     public sealed class CameraManagerRuntimeTests
     {
-        private const string Stage = "Assets/Scenes/Gameplay/Initial_Stage.unity";
+        private const string Stage = AppRoot.DefaultStage1Scene;
 
         [UnityTest, Explicit("실제 Stage와 GPU 프레임에서 카메라 수명을 확인할 때 실행합니다.")]
         public IEnumerator InitialStageCutsceneKeepsOutputAndWeatherThenRestoresPlayer()
@@ -70,7 +70,7 @@ namespace TeamHJD.Game.Tests.EditMode
                 Assert.That(manager.ActiveTarget, Is.SameAs(player));
                 Assert.That(Vector2.Distance(output.transform.position, player.position), Is.LessThan(.01f));
                 Assert.That(output.orthographicSize, Is.EqualTo(size).Within(.001));
-                TestContext.WriteLine($"Initial_Stage camera={output.GetInstanceID()}, Weather components={weather.Length}, same output=true, paused blend/restore=true.");
+                TestContext.WriteLine($"{Stage} camera={output.GetInstanceID()}, Weather components={weather.Length}, same output=true, paused blend/restore=true.");
             }
             finally { Time.timeScale = previousScale; Object.Destroy(marker); }
         }
@@ -107,7 +107,7 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Spaceship));
             Assert.That(CameraManager.Current?.ActiveTarget, Is.Not.Null);
             AssertSingleListener();
-            TestContext.WriteLine("Actual Startup→Hub→Initial_Stage→Hub: one active listener, live local camera target at each arrival.");
+            TestContext.WriteLine($"Actual Startup→Hub→{Stage}→Hub: one active listener, live local camera target at each arrival.");
         }
 
         private static IEnumerator Wait(Task task)

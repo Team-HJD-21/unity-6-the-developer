@@ -21,6 +21,7 @@ namespace TeamHJD.Game.Presentation
         private readonly Func<Task> _restartMission;
         private readonly Func<Task> _returnToHub;
         private readonly Func<Task> _returnToMainMenu;
+        private readonly Func<Task> _retryPlatform;
         private readonly Func<string> _travelRestriction;
         private readonly Func<bool> _isGameFlowTransitioning;
         private readonly Func<bool> _canReturnToHub;
@@ -51,13 +52,15 @@ namespace TeamHJD.Game.Presentation
             UiDisplaySettings display = null, Func<bool> canReturnToHub = null, AlertService alerts = null, GameAudioSettings audio = null,
             Func<string> recoveryError = null, Func<Task> retryRecovery = null,
             Func<MatchRecovery> missionRecovery = null, Func<Task> useSafety = null,
-            Func<IDisposable> pauseSoloMatch = null, Func<bool> isSharedMatchRunning = null)
+            Func<IDisposable> pauseSoloMatch = null, Func<bool> isSharedMatchRunning = null,
+            Func<Task> retryPlatform = null)
         {
             _screens = screens ?? throw new ArgumentNullException(nameof(screens));
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
             _restartMission = restartMission ?? throw new ArgumentNullException(nameof(restartMission));
             _returnToHub = returnToHub ?? throw new ArgumentNullException(nameof(returnToHub));
             _returnToMainMenu = returnToMainMenu ?? throw new ArgumentNullException(nameof(returnToMainMenu));
+            _retryPlatform = retryPlatform;
             _travelRestriction = travelRestriction ?? throw new ArgumentNullException(nameof(travelRestriction));
             _isGameFlowTransitioning = isGameFlowTransitioning ?? (() => false);
             _canReturnToHub = canReturnToHub ?? (() => true);
@@ -142,7 +145,7 @@ namespace TeamHJD.Game.Presentation
             }
             // 개인 메뉴/설정의 결과는 읽게 두고, Scene 전환/결과 화면에는 묵은 알림을 남기지 않습니다.
             bool covered = _sceneFade.IsVisible || _scenes.IsTransitioning || _isGameFlowTransitioning() || _actionPending ||
-                _screens.Top?.Kind == ScreenKind.Loading || _screens.Top?.Kind == ScreenKind.MatchResult || HasRecoveryFailure;
+                _screens.Top?.Kind is ScreenKind.Loading or ScreenKind.MatchResult or ScreenKind.PlatformFailure || HasRecoveryFailure;
             _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, covered);
             _canvas.Alerts.Render(_alerts);
             _sceneFade.KeepOnTop();
@@ -214,7 +217,8 @@ namespace TeamHJD.Game.Presentation
             private readonly TMPro.TMP_Text _primaryLabel;
             private readonly IDisposable _matchPause;
             private bool _disposed;
-            private bool IsConfirmation => _state.Kind is ScreenKind.DepartureConfirmation or ScreenKind.MainMenuConfirmation;
+            private bool IsConfirmation => _state.Kind is ScreenKind.DepartureConfirmation
+                or ScreenKind.MainMenuConfirmation or ScreenKind.PlatformFailure;
 
             public View(AppScreenPresenter owner, ScreenState state)
             {
@@ -262,12 +266,27 @@ namespace TeamHJD.Game.Presentation
 
             private void ConfigureConfirmation()
             {
-                bool departure = _state.Kind == ScreenKind.DepartureConfirmation;
-                _view.Title.text = departure ? "임무 출격" : _owner._screens.BoundMatchId.IsEmpty
-                    ? "메인 화면으로 이동할까요?" : "현재 임무에서 나갈까요?";
-                if (departure) _view.Body.text = "출격할까요? 준비를 마친 뒤 진행하세요.";
-                _primaryLabel.text = departure ? "출격" : "메인 화면으로";
-                _view.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true).text = "취소";
+                bool login = _state.Kind == ScreenKind.PlatformFailure;
+                if (login)
+                {
+                    _view.Title.text = "Steam 연결 실패";
+                    _view.Body.text = "Steam을 실행하고 로그인과 게임 이용 권한을 확인하세요.";
+                    _primaryLabel.text = "다시 시도";
+                    _view.Primary.interactable = _owner._retryPlatform != null;
+                }
+                else if (_state.Kind == ScreenKind.DepartureConfirmation)
+                {
+                    _view.Title.text = "임무 출격";
+                    _view.Body.text = "출격할까요? 준비를 마친 뒤 진행하세요.";
+                    _primaryLabel.text = "출격";
+                }
+                else
+                {
+                    _view.Title.text = _owner._screens.BoundMatchId.IsEmpty
+                        ? "메인 화면으로 이동할까요?" : "현재 임무에서 나갈까요?";
+                    _primaryLabel.text = "메인 화면으로";
+                }
+                _view.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true).text = login ? "메인 화면" : "취소";
                 _view.SetSecondaryVisible(true);
                 if (_view.Status != null) _view.Status.gameObject.SetActive(false);
                 if (_view.MainMenu != null) _view.MainMenu.gameObject.SetActive(false);
@@ -296,11 +315,28 @@ namespace TeamHJD.Game.Presentation
                     _owner._screens.AcceptDeparture(_state.Id);
                     return;
                 }
+                if (_state.Kind == ScreenKind.PlatformFailure)
+                {
+                    if (_owner._retryPlatform != null) _owner.Travel(RetryPlatformAsync);
+                    return;
+                }
                 if (!CanTravelToMain()) return;
                 if (_owner._screens.Close(_state.Id)) _owner.Travel(_owner._returnToMainMenu);
             }
 
-            private void CancelConfirmation() => _owner._screens.Close(_state.Id);
+            private async Task RetryPlatformAsync()
+            {
+                await _owner._retryPlatform();
+                if (!_disposed) _view.Body.text = "다시 연결하지 못했습니다.\nSteam 로그인과 게임 이용 권한을 확인하세요.";
+            }
+
+            private void CancelConfirmation()
+            {
+                if (_disposed || _owner._screens.Top?.Id != _state.Id) return;
+                // 연결 전 로그인 실패의 복귀 조건은 AppRoot에서 별도로 확인한다.
+                if (_state.Kind == ScreenKind.PlatformFailure) _owner.Travel(_owner._returnToMainMenu);
+                else _owner._screens.Close(_state.Id);
+            }
             private void Resume()
             {
                 if (_owner.HasRecoveryFailure) _owner.RetryRecovery(_state.Id);
@@ -409,7 +445,7 @@ namespace TeamHJD.Game.Presentation
                     EnsureEventSystem();
                     var selectable = _lastSelection != null ? _lastSelection.GetComponent<UnityEngine.UI.Selectable>() : null;
                     EventSystem.current.SetSelectedGameObject(selectable != null && selectable.IsActive() && selectable.IsInteractable()
-                        ? _lastSelection : IsConfirmation ? _view.Secondary.gameObject :
+                        ? _lastSelection : IsConfirmation && _state.Kind != ScreenKind.PlatformFailure ? _view.Secondary.gameObject :
                         _view.Primary.interactable ? _view.Primary.gameObject : null);
                 }
                 else ClearSelection(false);
