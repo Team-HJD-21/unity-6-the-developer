@@ -50,8 +50,9 @@ namespace TeamHJD.Game.Enemies.Encounter
                 ITargetable preferredTarget = null;
                 if (plan.Targets != null && !string.IsNullOrEmpty(instruction.SpawnPointId))
                     plan.Targets.TryGetValue(instruction.SpawnPointId, out preferredTarget);
+                // 후보를 거른 시점의 화면 경계를 전달해 같은 요청 안에서 시야를 다시 조회하지 않습니다.
                 int instructionSpawned = _spawnExecutor.Execute(instruction, context, actuals.Add,
-                    reason => failure = reason, snapshot, _region, margin, preferredTarget, collection.Targets);
+                    reason => failure = reason, snapshot, _region, margin, preferredTarget, collection.Targets, collection.Visibility);
                 foreach (EnemySpawnEntry entry in instruction.Enemies)
                     plans.Add(new SpawnDecisionSnapshot.Plan(instruction.SpawnPointId, entry.EnemyId, entry.Count, failure));
                 spawnedCount += instructionSpawned;
