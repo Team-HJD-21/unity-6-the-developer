@@ -60,7 +60,7 @@ namespace Map
 
         private void BuildWaterOverlay(Tilemap falls)
         {
-            if (!water || !land || !surface || !Resources.Load<Shader>("Stage1ShoreWaves")) return;
+            if (!water || !land || !surface || !Resources.Load<Shader>("WaterSurfaceWaves")) return;
             var plungeZones = new Vector4[waterfallFeet.Length];
             for (int i = 0; i < plungeZones.Length; i++)
             {
@@ -77,8 +77,8 @@ namespace Map
                 plungeZones[i] = new Vector4(center.x, center.y, halfWidth, top - foot.y + 1f);
             }
 
-            var renderer = water.GetComponent<Stage1WaterFlow>();
-            if (!renderer) renderer = water.gameObject.AddComponent<Stage1WaterFlow>();
+            var renderer = water.GetComponent<WaterFlowSurface>();
+            if (!renderer) renderer = water.gameObject.AddComponent<WaterFlowSurface>();
             int overlayOrder = Mathf.Max(falls.GetComponent<TilemapRenderer>().sortingOrder,
                 water.GetComponent<TilemapRenderer>().sortingOrder) + 1;
             renderer.Configure(land, surface, Flows, Depth, plungeZones, overlayOrder);
