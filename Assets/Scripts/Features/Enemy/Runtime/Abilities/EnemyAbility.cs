@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.Serialization;
 /// <summary>
-/// 능력의 공통 쿨타임과 실행 조건, 거리 판정을 제공한다.
+/// 적의 능력 실행 조건과 쿨타임을 관리합니다.
+/// 범위 효과의 후보를 검사할 때는 공격자의 매치 정보를 확인해 공통 대상 판정 규칙에 전달합니다.
 /// </summary>
 public abstract partial class EnemyAbility : MonoBehaviour
 {
@@ -21,11 +23,18 @@ public abstract partial class EnemyAbility : MonoBehaviour
     private EnemyNetworkController _networkController;
     private double _nextUseTime;
 
+    internal void ResetCooldown() => _nextUseTime = 0d;
+    protected bool IsOnCooldown => FieldSimulationTime.Seconds(this) < _nextUseTime;
+    internal virtual bool UsesAttackTrigger => true;
+
     /// <summary>능력 모션이나 지연 실행으로 행동이 잠겨 있는지 반환한다.</summary>
     public virtual bool IsExecuting => false;
+    protected virtual float AttackCooldown => cooldown;
 
     /// <summary>능력이 실행 중 이동·제동을 직접 처리하는지 반환한다.</summary>
     public virtual bool ControlsMovement => false;
+
+    internal virtual bool UsesSingleShotAnimation => false;
 
     /// <summary>
     /// 능력 사용 시 바라볼 대상. 없으면 컨트롤러에 배정된 타깃을 사용한다.
@@ -56,6 +65,54 @@ public abstract partial class EnemyAbility : MonoBehaviour
 
     /// <summary>컴포넌트 활성 상태·실행 권한·필드 시계가 능력 실행을 허용하는지 반환한다.</summary>
     protected bool CanAdvanceAbility => isActiveAndEnabled && HasAbilityAuthority && FieldSimulationTime.CanAdvance(this);
+
+    /// <summary>범위 탐색에서 수집한 콜라이더가 같은 필드의 공격 가능한 플레이어에게 속하는지 확인합니다.</summary>
+    /// <param name="hit">탐색에서 찾은 콜라이더입니다.</param>
+    /// <param name="player">콜라이더의 상위 대상입니다. 반환값이 true일 때만 플레이어로 사용합니다.</param>
+    /// <returns>공격할 수 있는 플레이어가 필드 참여 조건을 충족하면 true를 반환합니다.</returns>
+    internal bool TryGetFieldPlayer(Collider2D hit, out TargetableComponent player)
+    {
+        player = hit != null ? hit.GetComponentInParent<TargetableComponent>() : null;
+        return player != null && player.TargetType == TargetType.Player && player.CanBeTargeted &&
+               IsEligibleFieldTarget(player);
+    }
+
+    /// <summary>호출한 능력의 탐색 필터로 후보를 찾고, 발 피벗이 반경 안에 있는 가장 가까운 플레이어를 고른다.</summary>
+    protected bool TryFindNearestFieldPlayer(float radius, ContactFilter2D filter, List<Collider2D> hits,
+        out TargetableComponent nearest)
+    {
+        Vector2 origin = transform.position;
+        float closestSquared = radius * radius;
+        nearest = null;
+        hits.Clear();
+        gameObject.scene.GetPhysicsScene2D().OverlapCircle(origin, radius, filter, hits);
+        foreach (var hit in hits)
+        {
+            if (!TryGetFieldPlayer(hit, out var player)) continue;
+            float distanceSquared = ((Vector2)player.transform.position - origin).sqrMagnitude;
+            if (distanceSquared > closestSquared) continue;
+            closestSquared = distanceSquared;
+            nearest = player;
+        }
+        return nearest != null;
+    }
+
+    /// <summary>네트워크 또는 필드 시계에서 공격자의 매치 ID를 읽어 범위 효과의 대상 조건을 검사합니다.</summary>
+    /// <param name="target">능력이 탐색한 플레이어 또는 시설입니다.</param>
+    /// <returns>연결된 필드 시계를 읽을 수 없거나 대상이 필드 조건을 충족하지 않으면 false를 반환합니다.</returns>
+    protected bool IsEligibleFieldTarget(ITargetable target)
+    {
+        string matchId = _networkController != null && _networkController.IsSpawned
+            ? _networkController.SimulationMatchId : null;
+        // 네트워크 생성 전에도 필드 시계가 연결된 개체는 해당 매치로 제한합니다.
+        if (string.IsNullOrEmpty(matchId) && TryGetComponent<FieldSimulationActor>(out var actor) &&
+            actor.TimeSource != null)
+        {
+            if (!actor.TimeSource.IsAvailable) return false;
+            matchId = actor.TimeSource.Snapshot.MatchId.Value;
+        }
+        return EnemyAreaTargetRules.IsEligibleFieldTarget(target, gameObject.scene, matchId);
+    }
 
     // Unity 생명주기
 
@@ -101,7 +158,7 @@ public abstract partial class EnemyAbility : MonoBehaviour
     {
         if (!CanAdvanceAbility ||
             IsExecuting ||
-            FieldSimulationTime.Seconds(this) < _nextUseTime)
+            IsOnCooldown)
         {
             return false;
         }
@@ -115,14 +172,14 @@ public abstract partial class EnemyAbility : MonoBehaviour
         if (!Activate())
             return false;
 
-        _nextUseTime = FieldSimulationTime.Seconds(this) + cooldown;
+        _nextUseTime = FieldSimulationTime.Seconds(this) + AttackCooldown;
         return true;
     }
 
     /// <summary>
     /// 현재 능력의 범위 안에 대상 콜라이더가 있는지 확인한다.
     /// </summary>
-    public bool IsInRange(Collider2D[] targetColliders)
+    public virtual bool IsInRange(Collider2D[] targetColliders)
     {
         return IsInRange(targetColliders, activationRange);
     }
@@ -228,6 +285,23 @@ public abstract partial class EnemyAbility : MonoBehaviour
         }
 
         return false;
+    }
+
+    /// <summary>발동에 사용한 몸통 표면 거리를 타격 순간의 후보에도 적용한다.</summary>
+    protected void CollectBodyHits(float range, ContactFilter2D filter, List<Collider2D> hits)
+    {
+        hits.Clear();
+        if (_bodyCollider == null || !_bodyCollider.isActiveAndEnabled) return;
+
+        Bounds bounds = _bodyCollider.bounds;
+        Vector2 size = (Vector2)bounds.size + Vector2.one * (2f * range);
+        gameObject.scene.GetPhysicsScene2D().OverlapBox(bounds.center, size, 0f, filter, hits);
+        for (int i = hits.Count - 1; i >= 0; i--)
+        {
+            ColliderDistance2D gap = _bodyCollider.Distance(hits[i]);
+            if (!gap.isValid || gap.distance > range)
+                hits.RemoveAt(i);
+        }
     }
 
     // 에디터 표시
