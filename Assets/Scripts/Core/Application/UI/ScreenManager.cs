@@ -78,6 +78,14 @@ namespace TeamHJD.Game.Application
             return Find(ScreenKind.MissionRecovery) ?? Open(ScreenKind.MissionRecovery);
         }
         public bool Back() { ThrowIfUnavailable(); return Top != null && Top.CanGoBack && Close(Top.Id); }
+
+        /// <summary>메뉴와 정지 lease를 유지한 채 그 위에 메인 화면 이동 확인을 엽니다.</summary>
+        public ScreenState ShowMainMenuConfirmation()
+        {
+            ThrowIfUnavailable();
+            return Top?.Kind == ScreenKind.Menu ? Open(ScreenKind.MainMenuConfirmation) : null;
+        }
+
         /// <summary>허브에서 한 번만 판단을 받습니다. 취소, 상위 화면 교체, 수명 종료는 모두 false입니다.</summary>
         public Task<bool> ConfirmDepartureAsync()
         {
