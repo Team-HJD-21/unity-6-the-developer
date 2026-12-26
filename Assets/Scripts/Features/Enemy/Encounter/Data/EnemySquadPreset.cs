@@ -60,6 +60,8 @@ public sealed class EnemySquadCompositionEntry
     menuName = "The Developer/Enemy/Squad Preset")]
 public sealed class EnemySquadPreset : ScriptableObject
 {
+    // Inspector에는 Squad ID로 표시합니다. 기존 에셋과 편성 도구의 직렬화 경로를 유지합니다.
+    [Tooltip("카탈로그에서 이 분대를 식별하는 고유 ID입니다. ID가 중복되거나 앞뒤에 공백이 있으면 재생과 플레이어 빌드를 시작할 수 없습니다.")]
     [SerializeField] private string _squadOrder;
     [SerializeField] private List<EnemySquadCompositionEntry> _composition = new();
 
@@ -73,7 +75,7 @@ public sealed class EnemySquadPreset : ScriptableObject
     [Tooltip("같은 역할 안에서 이 분대를 뽑을 때 사용하는 가중치입니다. 0이면 자동 편성에서 제외됩니다.")]
     [SerializeField, Min(0)] private int selectionWeight = 1;
     [Tooltip("현재 점유율이 이 값 이상이면 자동 편성 후보가 됩니다. 0%이면 처음부터 허용합니다. 고정 편성과 이벤트는 이 조건을 적용하지 않습니다.")]
-    [SerializeField, Range(0, 100), InspectorName("최소 점유율 (%)")] private int minimumCapturePercent;
+    [SerializeField, Range(0, 100)] private int minimumCapturePercent;
 
     /// <summary>타깃 주변 상황을 반영해 먼저 추첨할 역할입니다.</summary>
     public EnemySquadRole Role => role;
@@ -84,8 +86,13 @@ public sealed class EnemySquadPreset : ScriptableObject
     /// <summary>일반 자동 추첨과 환경 규칙의 편성 지정에서 제외할지 반환합니다.</summary>
     public bool ExcludeFromProduction => excludeFromProduction;
 
-    /// <summary>카탈로그에서 이 분대를 찾거나 자동 편성 후보의 중복을 검사할 때 사용하는 분대 ID입니다.</summary>
+    /// <summary>카탈로그에서 이 분대를 찾을 때 사용하는 대소문자를 구분하는 Squad ID입니다.</summary>
     public string SquadOrder => _squadOrder;
+
+#if UNITY_EDITOR
+    /// <summary>개별 분대의 ID를 편집하면 카탈로그의 등록 목록은 그대로이므로 직접 재검사를 요청합니다.</summary>
+    private void OnValidate() => EnemySquadPresetCatalog.ScheduleIdValidation();
+#endif
 
     /// <summary>생성 명령을 통해 분대에 전달할 타깃 검색·배정 규칙입니다.</summary>
     public EnemyTargetRule TargetRule => _targetRule;
