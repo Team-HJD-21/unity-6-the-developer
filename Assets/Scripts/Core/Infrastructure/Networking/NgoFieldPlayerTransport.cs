@@ -11,11 +11,8 @@ namespace TeamHJD.Game.Infrastructure
     public sealed partial class NgoFieldPlayerTransport : IDisposable
     {
         private const string Channel = "teamhjd.match.field-player.v3";
-        // 헤더에는 세대 ID, 순번, 2차원 좌표가 들어갑니다.
-        private const int HeaderBytes = 2 * sizeof(ulong) + sizeof(uint) + 2 * sizeof(float);
-        private const int InputBytes = HeaderBytes + sizeof(uint);
-        private const int PartnerBytes = 2 * sizeof(float) + 2 * sizeof(int);
-        private const int StateBytes = HeaderBytes + 2 * sizeof(int) + sizeof(float) + sizeof(byte) + PartnerBytes;
+        private const int InputBytes = 32;
+        private const int StateBytes = 57;
         private readonly NetworkManager _manager;
         private readonly CustomMessagingManager _messages;
         private readonly ulong _generationLow;
