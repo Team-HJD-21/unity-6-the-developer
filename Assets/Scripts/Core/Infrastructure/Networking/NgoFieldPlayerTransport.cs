@@ -9,8 +9,10 @@ namespace TeamHJD.Game.Infrastructure
     public sealed class NgoFieldPlayerTransport : IDisposable
     {
         private const string Channel = "teamhjd.match.field-player.v2";
-        private const int InputBytes = 32;
-        private const int StateBytes = 41;
+        // WriteHeader와 동일한 순서로 세대 ID, 순번, 2차원 좌표의 크기를 합산합니다.
+        private const int HeaderBytes = 2 * sizeof(ulong) + sizeof(uint) + 2 * sizeof(float);
+        private const int InputBytes = HeaderBytes + sizeof(uint);
+        private const int StateBytes = HeaderBytes + 2 * sizeof(int) + sizeof(float) + sizeof(byte);
         private readonly NetworkManager _manager;
         private readonly CustomMessagingManager _messages;
         private readonly ulong _generationLow;
