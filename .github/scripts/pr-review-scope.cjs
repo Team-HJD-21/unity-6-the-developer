@@ -25,29 +25,34 @@ async function reviewFiles(github, repo, files, from, head) {
   return data.files.filter(file => paths.has(file.filename));
 }
 
-function addedLine(patch, target) {
+function rightLine(patch, target, includeContext = false) {
   let line = 0;
   for (const row of patch.split('\n')) {
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
     if (hunk) line = Number(hunk[1]);
-    else if (line > 0 && row.startsWith('+')) {
-      if (line === target) return row.slice(1);
+    else if (line > 0 && (row.startsWith('+') || row.startsWith(' '))) {
+      if (line === target && (includeContext || row.startsWith('+'))) return row.slice(1);
       line++;
-    } else if (line > 0 && row.startsWith(' ')) line++;
+    }
   }
 }
 
-// An inline comment needs a new line in both the push and GitHub's cumulative PR diff.
+// An inline comment needs a new line in both the push and the cumulative local diff.
 function findingAnchor(files, scoped) {
   const patches = list => new Map(list.map(file => [file.filename, file.patch ?? '']));
   const full = patches(files);
   const delta = patches(scoped);
   return (path, line) => {
-    const code = addedLine(delta.get(path) ?? '', line);
-    if (code !== undefined && code === addedLine(full.get(path) ?? '', line)) return code;
+    const code = rightLine(delta.get(path) ?? '', line);
+    if (code !== undefined && code === rightLine(full.get(path) ?? '', line)) return code;
   };
 }
 
+
+function githubReviewAnchor(files) {
+  const patches = new Map(files.map(file => [file.filename, file.patch ?? '']));
+  return (path, line) => rightLine(patches.get(path) ?? '', line, true);
+}
 
 function gitReviewScope(base, head, from) {
   const { execFileSync } = require('node:child_process');
@@ -84,4 +89,4 @@ function gitReviewScope(base, head, from) {
   return { full, scoped: from ? list(from).filter(file => paths.has(file.filename)) : full };
 }
 
-module.exports = { reviewFrom, reviewFiles, findingAnchor, gitReviewScope };
+module.exports = { reviewFrom, reviewFiles, findingAnchor, githubReviewAnchor, gitReviewScope };
