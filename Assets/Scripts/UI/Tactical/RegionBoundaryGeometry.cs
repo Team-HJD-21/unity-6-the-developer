@@ -126,6 +126,43 @@ public static class RegionBoundaryGeometry
         return result.AsReadOnly();
     }
 
+    internal static IEnumerable<(RegionBoundarySegment Edge, Vector2 Start, Vector2 End, bool OpenStart, bool OpenEnd)> JoinAccessEdges(
+        IReadOnlyList<RegionBoundarySegment> edges)
+    {
+        var starts = new Dictionary<Vector2, List<Vector2>>();
+        var ends = new Dictionary<Vector2, List<Vector2>>();
+        foreach (var edge in edges)
+        {
+            Add(starts, edge.Start, edge.Inward);
+            Add(ends, edge.End, edge.Inward);
+        }
+        foreach (var edge in edges)
+        {
+            var start = Join(ends, edge.Start, edge.Inward, out bool openStart);
+            var end = Join(starts, edge.End, edge.Inward, out bool openEnd);
+            yield return (edge, start, end, openStart, openEnd);
+        }
+
+        static void Add(Dictionary<Vector2, List<Vector2>> lookup, Vector2 point, Vector2 normal)
+        {
+            if (!lookup.TryGetValue(point, out var normals)) lookup[point] = normals = new List<Vector2>(2);
+            normals.Add(normal);
+        }
+
+        static Vector2 Join(Dictionary<Vector2, List<Vector2>> lookup, Vector2 point, Vector2 normal, out bool open)
+        {
+            open = true;
+            if (lookup.TryGetValue(point, out var candidates))
+            foreach (Vector2 candidate in candidates)
+            {
+                if (Vector2.Dot(normal, candidate) < .999f) continue;
+                open = false;
+                break;
+            }
+            return normal;
+        }
+    }
+
     private static Vector2 ToWorld(BattlefieldGridConfiguration grid, Vector2Int point) =>
         new((float)(grid.MinimumX + point.x * grid.CellWidth), (float)(grid.MinimumY + point.y * grid.CellHeight));
 }
