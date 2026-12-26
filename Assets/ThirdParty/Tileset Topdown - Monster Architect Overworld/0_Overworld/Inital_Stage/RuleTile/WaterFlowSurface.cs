@@ -1,3 +1,4 @@
+using System.Threading;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 using UnityEngine.Serialization;
@@ -16,8 +17,8 @@ public sealed class WaterFlowSurface : MonoBehaviour
     [SerializeField] private bool previewInEditMode;
     [SerializeField] private RectInt[] stillWaterAreas = System.Array.Empty<RectInt>();
     [SerializeField, Min(0)] private float stillWaterFeather = 3f;
-    private bool rebuildPending;
-    private bool propertiesPending;
+    private volatile bool rebuildPending;
+    private int profileChangePending;
     private Texture2D field;
     private Sprite surface;
     private Material waves;
@@ -44,6 +45,8 @@ public sealed class WaterFlowSurface : MonoBehaviour
     private void Update()
     {
         var activeProfile = ActiveProfile;
+        bool propertiesPending = Interlocked.Exchange(ref profileChangePending, 0) != 0 && activeProfile != null;
+        if (propertiesPending && builtMode != activeProfile.Mode) QueueRebuild();
         if (rebuildPending)
         {
             rebuildPending = false;
@@ -52,7 +55,6 @@ public sealed class WaterFlowSurface : MonoBehaviour
         }
         if (propertiesPending)
         {
-            propertiesPending = false;
             if (waves && activeProfile) activeProfile.Apply(waves);
         }
     }
@@ -249,13 +251,8 @@ public sealed class WaterFlowSurface : MonoBehaviour
             QueueRebuild();
     }
 
-    private void OnProfileChanged(WaterFlowProfile changed)
-    {
-        if (changed != ActiveProfile) return;
-        propertiesPending = true;
-        if (builtMode != changed.Mode) QueueRebuild();
-
-    }
+    private void OnProfileChanged(WaterFlowProfile _) =>
+        Interlocked.Exchange(ref profileChangePending, 1); // 로딩 스레드에서는 변경 신호만 남깁니다.
 
     private WaterFlowProfile.WaterMode builtMode;
 
@@ -264,7 +261,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
 #if UNITY_EDITOR
     private void UpdateEditPreview()
     {
-        if (Application.IsPlaying(gameObject) || (!rebuildPending && !propertiesPending)) return;
+        if (Application.IsPlaying(gameObject) || (!rebuildPending && Volatile.Read(ref profileChangePending) == 0)) return;
         Update();
         UnityEditor.SceneView.RepaintAll();
     }

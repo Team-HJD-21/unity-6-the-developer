@@ -187,34 +187,14 @@ Shader "Field/WaterSurfaceWaves"
                 float4 cellData = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, (floor(p)+0.5)/size);
                 clip(cellData.b - 0.5);
                 float4 field = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, p/size);
-                bool river = _Downstream > .5;
                 float4 smoothField = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
-                float d = river ? smoothField.r * 48 : dot(field.rg, float2(256,1)) * (255.0/64.0);
+                float d = smoothField.r * 48; // 하류 텍스처는 수심과 강둑 거리를 각 채널에 저장합니다.
+                float bankDistance = smoothField.g * 8;
                 float edge = smoothstep(.56, 1.0, field.b);
-                float flow = river ? smoothField.a : step(.75, cellData.a);
-                if (!river && flow <= 0) return lake(p, d, edge, footprint);
-                float variation = sin(dot(p,float2(.43,.27))) + sin(dot(p,float2(-.29,.51)));
-                float travel = floor(_Time.y * _Speed * 8) / 8;
-                float bankDistance = river ? smoothField.g * 8 : d;
-                float phasePosition = d;
-                float crest = frac((phasePosition + travel + variation * .24) / 5.8);
-                float offset = abs(crest - .5) * 5.8;
-                float band = 1 - step(.125, offset);
-                float foam = variation + .55*sin(dot(p,float2(1.7,-1.1)));
-                foam = .45 * step(-.45, foam) + .55 * step(.24, foam);
-                // 축소 시 한 화면 픽셀보다 작은 물결의 깜빡임을 줄인다.
-                float width = max(.125, footprint);
-                float filtered = (1 - smoothstep(0, width * 1.5, offset)) * (.125 / width);
-                band = lerp(band, filtered, smoothstep(.08,.18,footprint));
-                // 물가 장식 타일 앞에서 파도가 한 줄로 끊기지 않도록 위치마다 소멸 거리를 달리한다.
+                float flow = smoothField.a;
                 float breakup = .18 * sin(dot(p, float2(4.1, 2.7))) + .12 * sin(dot(p, float2(-2.5, 5.3)));
-                float shore = river ? smoothstep(.55, 1.65, bankDistance + breakup)
-                                    : smoothstep(1.25, 2.75, d + breakup);
+                float shore = smoothstep(.55, 1.65, bankDistance + breakup);
                 float strength = lerp(.32,.09,smoothstep(1,18,bankDistance)) * shore * edge;
-                float depth = smoothstep(2.0, 36.0, d) * edge;
-                half3 highlight = half3(1.1,1,.8) * (band * foam * strength);
-                if (!river)
-                    return half4(highlight + half3(0,.04,.10) * depth, .38 * depth);
 
                 // Keep one continuous color field under both kinds of ripples.
                 float coverage = smoothstep(.5, .94, smoothField.b);
