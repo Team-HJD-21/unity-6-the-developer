@@ -4,7 +4,8 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// 직격 지점 주변의 대상에게 중복 없이 폭발 피해를 준다.
+/// 투사체가 명중하면 직격 대상에게 먼저 피해를 전달하고 폭발 반경 안의 다른 대상을 한 번씩 타격합니다.
+/// 퀸의 점액탄은 주변 플레이어의 발 위치를 검사하고, 다른 폭발탄은 기존 콜라이더 겹침 판정을 유지합니다.
 /// </summary>
 public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
 {
@@ -20,8 +21,9 @@ public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
     // 파생 클래스 공통 처리
 
     /// <summary>
-    /// 직격 위치를 중심으로 직격 대상과 주변 대상에게 폭발 피해를 준다.
+    /// 명중이 확정되면 투사체의 현재 위치를 폭발 중심으로 사용합니다.
     /// </summary>
+    /// <param name="target">투사체에 직접 맞은 대상입니다.</param>
     protected override void OnHit(ITargetable target)
     {
         ApplyExplosionDamage(target, transform.position);
@@ -30,8 +32,10 @@ public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
     // 내부 처리
 
     /// <summary>
-    /// 직격 대상을 포함한 주변 후보에 피해를 주고 여러 콜라이더로 인한 중복 적용을 막는다.
+    /// 명중 시 직격 대상을 먼저 기록하고 주변 후보의 적중 여부를 검사해 같은 폭발에서 중복 피해를 막습니다.
     /// </summary>
+    /// <param name="directTarget">주변 피해 판정과 관계없이 직격 피해를 한 번 받는 대상입니다.</param>
+    /// <param name="position">폭발 중심의 월드 좌표입니다.</param>
     private void ApplyExplosionDamage(
         ITargetable directTarget,
         Vector2 position)
@@ -39,17 +43,16 @@ public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
         _overlapResults.Clear();
         _damagedTargets.Clear();
 
-        // 직격 대상도 범위 피해에 포함하며, 중복 피해는 막는다.
         _damagedTargets.Add(directTarget);
         ApplyDamage(directTarget);
 
         float radiusSquared = explosionRadius * explosionRadius;
-        // 퀸의 점액탄은 폭발 범위에 플레이어의 발이 들어왔는지 확인한다.
+        // 점액탄의 주변 피해는 지면 기준이므로 상체 트리거가 폭발에 닿는 것만으로는 적중하지 않습니다.
         bool useFootPivot = this is SlimeQueenGelProjectile;
         if (useFootPivot)
         {
             gameObject.scene.GetPhysicsScene2D().OverlapCircle(
-                position, explosionRadius, EnemyAreaQuery.Explosions, _overlapResults);
+                position, explosionRadius, EnemyAreaTargetRules.ExplosionFilter, _overlapResults);
         }
         else
         {
@@ -82,7 +85,7 @@ public class EnemyExplosionProjectile : EnemyProjectileWithImpactEffect
                 continue;
             }
 
-            if ((useFootPivot && !EnemyAreaQuery.Contains(target, hit, position, radiusSquared)) ||
+            if ((useFootPivot && !EnemyAreaTargetRules.IsHitByGroundCircle(target, hit, position, radiusSquared)) ||
                 !CanHitTarget(target) || !_damagedTargets.Add(target))
                 continue;
 

@@ -3,7 +3,10 @@ using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
-/// <summary>가까운 대상은 몸통 가시로 공격하고, 먼 대상은 지면 가시로 견제한다.</summary>
+/// <summary>
+/// 킹 슬라임이 공격을 고를 때 대상과의 거리, 광폭화 상태와 재사용 대기시간에 따라 가시 또는 도약을 준비합니다.
+/// 지면 가시는 예고한 위치에서 타격하고, 도약은 착지 후 퍼지는 충격파까지 피격 목록을 공유합니다.
+/// </summary>
 public sealed class SlimeKingSpikeAbility : BossCloseRangeAbility
 {
     internal IRandomSource AttackRandom { get; set; }
@@ -185,12 +188,14 @@ public sealed class SlimeKingSpikeAbility : BossCloseRangeAbility
         return _useGroundSpikes;
     }
 
-    /// <summary>가장 가까운 플레이어를 우선하고 필요하면 현재 대상의 위치를 사용한다.</summary>
+    /// <summary>지면 가시나 도약을 준비할 때 현재 전투 타깃을 바꾸지 않고 가장 가까운 필드 플레이어를 찾습니다.</summary>
+    /// <param name="center">성공하면 선택한 대상의 월드 위치입니다. 실패하면 공격 위치로 사용하지 않습니다.</param>
+    /// <param name="playerOnly">true이면 플레이어를 찾지 못했을 때 현재 전투 타깃으로 대체하지 않습니다.</param>
+    /// <returns>사거리 안에 플레이어가 있거나 허용된 대체 대상을 찾으면 true를 반환합니다.</returns>
     private bool TryFindGroundCenter(out Vector2 center, bool playerOnly = false)
     {
-        // 타깃 배정을 바꾸지 않고 예고를 시작할 때마다 가장 가까운 플레이어를 찾는다.
         float range = GroundRange;
-        if (TryFindNearestFieldPlayer(range, EnemyAreaQuery.PlayerDetection, _players, out _groundTarget))
+        if (TryFindNearestFieldPlayer(range, EnemyAreaTargetRules.PlayerDetectionFilter, _players, out _groundTarget))
         {
             center = _groundTarget.transform.position;
             return true;
@@ -320,13 +325,15 @@ public sealed class SlimeKingSpikeAbility : BossCloseRangeAbility
         ApplyAreaDamage(center, _leap.Radius);
     }
 
-    /// <summary>직전 반경과 현재 반경 사이를 통과한 플레이어에게 충격파 피해를 한 번만 준다.</summary>
+    /// <summary>도약 착지 후 충격파가 퍼질 때마다 경계를 통과한 플레이어를 찾아 착지 피해와 중복되지 않게 타격합니다.</summary>
+    /// <param name="center">충격파가 시작된 착지점의 월드 좌표입니다.</param>
+    /// <param name="radius">이번 갱신 시점의 충격파 반경입니다. 단위는 월드 유닛입니다.</param>
     internal void AdvanceShockwave(Vector2 center, float radius)
     {
-        // 아직 고리 앞에 있는 플레이어도 기록해 다음 스텝에 고리 안쪽까지 들어온 경우를 잡는다.
+        // 한 번의 갱신 사이에 고리를 지나 안쪽까지 이동한 플레이어도 판정하도록 직전 경계 밖의 대상을 기록합니다.
         _outsideCurrentWave.Clear();
         gameObject.scene.GetPhysicsScene2D().OverlapCircle(center, _leap.MaxWaveRadius + 1f,
-            EnemyAreaQuery.PlayerDetection, _players);
+            EnemyAreaTargetRules.PlayerDetectionFilter, _players);
         foreach (var hit in _players)
         {
             if (!CanAdvanceAbility || !IsLeaping) break;

@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 공격 모션 동안 이동을 잠그고 타격 Animation Event에서 한 번만 근접 피해를 전달한다.
-/// 기존 근접 능력의 사거리와 공통 피해 계약을 재사용한다.
+/// 보스가 공격을 시작하면 이동을 잠그고 타격 애니메이션 이벤트에서 근접 또는 지면 공격을 실행합니다.
+/// 근접 공격은 휘두르는 각도와 거리를 확인하고, 지면 공격은 공통 규칙으로 발 위치와 필드 참여도 확인합니다.
+/// 여러 콜라이더로 감지된 대상에는 같은 타격의 피해를 한 번만 전달합니다.
 /// </summary>
 public class BossCloseRangeAbility : EnemyCloseRangeAbility
 {
@@ -18,6 +19,7 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
     private readonly List<Collider2D> _hits = new(32);
     private readonly HashSet<TargetableComponent> _damaged = new();
     private ContactFilter2D _filter;
+    // 초기화 시 지면 타격용으로만 상체 레이어를 발 레이어로 교체합니다. 근접 공격은 기존 필터를 유지합니다.
     private ContactFilter2D _areaFilter;
     private Vector2 _attackDirection;
     private Vector2 _groundAttackCenter;
@@ -52,12 +54,12 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
     }
 
     // Unity 생명주기
-    /// <summary>근접 공격과 지면 공격에 사용할 충돌 필터를 각각 준비한다.</summary>
+    /// <summary>능력이 초기화될 때 같은 피해 레이어에서 근접 공격과 지면 공격에 사용할 필터를 각각 준비합니다.</summary>
     protected override void Awake()
     {
         base.Awake();
         _filter = new ContactFilter2D { useTriggers = true, useLayerMask = true, layerMask = damageLayers };
-        _areaFilter = EnemyAreaQuery.CreateFilter(damageLayers);
+        _areaFilter = EnemyAreaTargetRules.CreateGroundAttackFilter(damageLayers);
     }
 
     /// <summary>필드 정지 중 보류한 타격과 종료를 재개 시 순서대로 처리한다.</summary>
@@ -132,7 +134,9 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
     protected virtual void CollectMeleeHits(Vector2 origin, ContactFilter2D filter, List<Collider2D> hits) =>
         Physics2D.OverlapCircle(origin, sweepRadius, filter, hits);
 
-    /// <summary>몸통 주변이나 지면 공격 범위에서 대상을 찾고 공격 각도와 중복 피격을 확인한다.</summary>
+    /// <summary>타격 시 공격 범위와 각도에 들어온 대상 중 이번 공격에서 아직 맞지 않은 대상에게 피해를 전달합니다.</summary>
+    /// <param name="origin">근접 공격의 기준점 또는 지면 공격 중심의 월드 좌표입니다.</param>
+    /// <param name="areaRadius">월드 유닛 단위의 지면 공격 반경입니다. 0이면 근접 공격으로 판정합니다.</param>
     private void ApplySweepAt(Vector2 origin, float areaRadius = 0f)
     {
         _hits.Clear();
@@ -148,8 +152,9 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
             if (hit == null) continue;
             var target = hit.GetComponentInParent<TargetableComponent>();
             if (target == null || !target.CanBeTargeted || _damaged.Contains(target)) continue;
-            if (areaRadius > 0f && (!EnemyAreaQuery.Contains(target, hit, origin, radiusSquared) ||
-                                   !IsFieldTarget(target))) continue;
+            if (areaRadius > 0f &&
+                (!EnemyAreaTargetRules.IsHitByGroundCircle(target, hit, origin, radiusSquared) ||
+                 !IsEligibleFieldTarget(target))) continue;
             Vector2 offset = hit.ClosestPoint(origin) - origin;
             if (offset.sqrMagnitude > .0001f && Vector2.Dot(offset.normalized, _attackDirection) < minimumDot) continue;
             _damaged.Add(target);
