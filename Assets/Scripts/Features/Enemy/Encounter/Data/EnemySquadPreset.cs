@@ -1,24 +1,27 @@
+// [분대 프리셋]
+// SpawnCompositionPlanner가 스폰 요청을 받을 때 읽는 분대 한 세트의 구성과 타깃 규칙입니다.
+// 자동 편성에서는 분대별 최소 점유율을 먼저 검사합니다. 추첨된 분대는 구성에 적힌 마릿수 그대로 생성 명령에 들어갑니다.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 분대의 자동 검색 대상과 플레이어 감지 시 전환 허용 여부를 지정한다.
+/// 분대가 스스로 찾을 수 있는 타깃과 플레이어 감지 시 타깃 전환 여부를 지정합니다.
 /// </summary>
 public enum EnemyTargetRule
 {
-    /// <summary>자동 검색은 시설만 대상으로 하며 감지한 플레이어로 전환할 수 있다.</summary>
+    /// <summary>시설을 자동으로 검색하며, 플레이어를 감지하면 타깃을 전환할 수 있습니다.</summary>
     PlayerOrTurret = 0,
 
-    /// <summary>검색과 타깃 배정 모두 플레이어만 허용한다.</summary>
+    /// <summary>플레이어만 검색하고 타깃으로 배정합니다.</summary>
     PlayerOnly = 1,
 
-    /// <summary>검색과 타깃 배정 모두 시설만 허용한다.</summary>
+    /// <summary>시설만 검색하고 타깃으로 배정합니다.</summary>
     TurretOnly = 2
 }
 
 /// <summary>
-/// 주변 상황에 따라 선택 비중을 높일 분대의 전투 역할을 구분한다.
+/// 자동 편성에서 타깃 주변 상황에 따라 추첨 가중치를 조정할 전투 역할입니다.
 /// </summary>
 public enum EnemySquadRole
 {
@@ -31,8 +34,7 @@ public enum EnemySquadRole
 }
 
 /// <summary>
-/// 한 구성 세트에 포함할 적 종류와 상대적인 생성 수량을 정의한다.
-/// 예를 들어 가중치 1과 2는 한 세트마다 두 적을 각각 1마리와 2마리 생성한다는 뜻이다.
+/// 한 세트에 넣을 적 종류와 마릿수를 정의합니다. 분대가 선택되면 모든 구성 항목을 함께 사용합니다.
 /// </summary>
 [Serializable]
 public sealed class EnemySquadCompositionEntry
@@ -40,21 +42,18 @@ public sealed class EnemySquadCompositionEntry
     [SerializeField] private string _enemyId;
     [SerializeField, Min(1)] private int _weight = 1;
 
-    /// <summary>
-    /// <see cref="EnemyCatalog"/>에서 생성 프리팹을 찾을 적 정의의 식별 값을 반환한다.
-    /// </summary>
+    /// <summary><see cref="EnemyCatalog"/>에서 생성 비용과 프리팹을 조회할 적의 ID입니다.</summary>
     public string EnemyId => _enemyId;
 
     /// <summary>
-    /// 한 구성 세트에 포함할 해당 적의 수를 반환한다.
-    /// 전체 생성 수가 늘어나면 Planner가 세트 수만큼 이 값을 곱한다.
+    /// 한 세트에 들어갈 해당 적의 마릿수입니다. 여러 세트를 생성할 때는 세트 수만큼 곱합니다.
     /// </summary>
     public int Weight => _weight;
 }
 
 /// <summary>
-/// 분대 명령에 대응하는 몬스터 구성 세트를 Inspector에서 설정하는 프리셋이다.
-/// 적 프리팹과 스폰 위치는 직접 보유하지 않으며, 요청의 최대 수에 맞춘 실제 생성 수는 Planner가 결정한다.
+/// 분대 명령에 대응하는 구성과 자동 편성 조건을 Inspector에서 설정합니다.
+/// Planner가 이번 요청에 사용할 수 있는 분대를 선별하고 예산과 마릿수에 맞춰 생성할 세트 수를 결정합니다.
 /// </summary>
 [CreateAssetMenu(
     fileName = "EnemySquadPreset",
@@ -71,36 +70,40 @@ public sealed class EnemySquadPreset : ScriptableObject
     [Tooltip("일반 자동 추첨 및 환경 규칙의 편성 지정에서 제외합니다. 직접 지정 요청은 사용할 수 있습니다.")]
     [SerializeField] private bool excludeFromProduction;
     [SerializeField] private EnemySquadRole role;
-    [Tooltip("자동 선택의 기본 가중치입니다. 0이면 자동 선택에서 제외됩니다.")]
+    [Tooltip("같은 역할 안에서 이 분대를 뽑을 때 사용하는 가중치입니다. 0이면 자동 편성에서 제외됩니다.")]
     [SerializeField, Min(0)] private int selectionWeight = 1;
+    [Tooltip("현재 점유율이 이 값 이상이면 자동 편성 후보가 됩니다. 0%이면 처음부터 허용합니다. 고정 편성과 이벤트는 이 조건을 적용하지 않습니다.")]
+    [SerializeField, Range(0, 100), InspectorName("최소 점유율 (%)")] private int minimumCapturePercent;
 
+    /// <summary>타깃 주변 상황을 반영해 먼저 추첨할 역할입니다.</summary>
     public EnemySquadRole Role => role;
+    /// <summary>역할이 선택된 뒤 같은 역할의 분대끼리 추첨할 때 사용하는 가중치입니다.</summary>
     public int SelectionWeight => selectionWeight;
+    /// <summary>자동 편성에 필요한 최소 점유율(0~100%)입니다. 기준 아래로 내려가면 다음 요청부터 다시 잠깁니다.</summary>
+    public int MinimumCapturePercent => minimumCapturePercent;
     /// <summary>일반 자동 추첨과 환경 규칙의 편성 지정에서 제외할지 반환합니다.</summary>
     public bool ExcludeFromProduction => excludeFromProduction;
 
-    /// <summary>
-    /// <see cref="FixedPresetSpawnRequest.SquadOrder"/>와 비교해 이 프리셋을 선택할 명령 값을 반환한다.
-    /// </summary>
+    /// <summary>카탈로그에서 이 분대를 찾거나 자동 편성 후보의 중복을 검사할 때 사용하는 분대 ID입니다.</summary>
     public string SquadOrder => _squadOrder;
 
-    /// <summary>이 편성의 분대에 적용할 타깃 검색·배정 규칙을 반환한다.</summary>
+    /// <summary>생성 명령을 통해 분대에 전달할 타깃 검색·배정 규칙입니다.</summary>
     public EnemyTargetRule TargetRule => _targetRule;
 
-    /// <summary>
-    /// 한 구성 세트에 포함할 적 종류와 종류별 가중치 목록을 반환한다.
-    /// 목록의 순서는 생성 명령에도 유지된다.
-    /// </summary>
+    /// <summary>한 세트에 포함할 적 종류와 마릿수입니다. 생성 명령에도 이 순서가 유지됩니다.</summary>
     public IReadOnlyList<EnemySquadCompositionEntry> Composition => _composition;
 
-    /// <summary>
-    /// 한 구성 세트의 몬스터별 생성 비용과 마릿수를 곱해 합산한다.
-    /// 카탈로그나 구성, 적 정의 또는 비용이 유효하지 않으면 0을 반환한다.
-    /// </summary>
+    /// <summary>적 종류별 생성 비용에 마릿수를 곱해 한 세트의 총비용을 계산합니다.</summary>
+    /// <param name="catalog">적 ID별 생성 비용을 제공하는 카탈로그입니다.</param>
+    /// <returns>한 세트의 비용입니다. 구성이나 비용이 유효하지 않으면 0입니다.</returns>
     public int CalculateCost(EnemyCatalog catalog)
         => TryReadComposition(catalog, out _, out int costPerSet) ? costPerSet : 0;
 
-    /// <summary>편성 구성을 검사한다. 유효한 구성이지만 생산 비용을 사용할 수 없으면 비용만 0으로 반환한다.</summary>
+    /// <summary>한 세트를 검사하면서 총 마릿수와 비용을 함께 계산합니다.</summary>
+    /// <param name="catalog">구성에 등록한 적 ID와 마리당 생성 비용을 조회할 카탈로그입니다.</param>
+    /// <param name="countPerSet">한 세트의 총 마릿수입니다. 구성이 유효하지 않으면 0입니다.</param>
+    /// <param name="costPerSet">한 세트의 총비용입니다. 비용을 계산할 수 없으면 0으로 두어 일반 생산에서 제외합니다.</param>
+    /// <returns>적 ID와 마릿수가 유효하면 true입니다. 예산을 쓰지 않는 이벤트는 비용이 0이어도 이 구성을 사용할 수 있습니다.</returns>
     internal bool TryReadComposition(EnemyCatalog catalog, out int countPerSet, out int costPerSet)
     {
         countPerSet = 0;
@@ -135,8 +138,7 @@ public sealed class EnemySquadPreset : ScriptableObject
     }
 
     /// <summary>
-    /// 한 구성 세트를 완성하는 데 필요한 최소 적 수를 반환한다.
-    /// 구성 항목이 비어 있거나 가중치가 0 이하이면 계획을 중단할 수 있도록 0을 반환한다.
+    /// 한 세트를 배치할 때 필요한 총 마릿수입니다. 구성이 비어 있거나 유효하지 않은 수량이 있으면 0입니다.
     /// </summary>
     public int TotalWeight
     {
