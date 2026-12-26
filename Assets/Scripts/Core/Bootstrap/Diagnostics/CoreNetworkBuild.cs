@@ -57,6 +57,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private ulong _firstAnchor;
         private long _rateEnvironmentRevision;
         private bool _terminal;
+        private readonly bool _testBossRoom = Environment.GetCommandLineArgs().Contains("--core-boss-room");
         private string _environmentDescriptor;
         private readonly Dictionary<long, string> _environmentHashes = new Dictionary<long, string>();
 
@@ -142,6 +143,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _turretProbe = new CoreNetworkTurretValidation(_binding, _session, _run);
                     Move(_role == "host" ? "WaitPeers" : "ClientMonitor");
                     if (_role == "host") Debug.Log("CORE_NETWORK_PROBE_HOST_LISTENING");
+                }
+                if (_testBossRoom && (_step == "WaitBoss" || _step == "WaitClosing" ||
+                    (_role == "client" && _sent.Contains(_lastMatch + "/Static"))))
+                {
+                    _probe.Pump();
+                    if (_step == "WaitBoss") ObserveBossBattle();
+                    return;
                 }
                 if (_role == "host") RememberEnvironment();
                 _probe.Pump();
@@ -309,6 +317,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (packet == null || packet.Run != _run) throw new InvalidOperationException("Wrong probe run.");
                 if (_role == "client")
                 {
+                    if (_testBossRoom && sender == 0 && packet.Phase == "BossRoom" && packet.Match == _lastMatch)
+                    {
+                        VerifyBossActors(_binding.GetComponent<InitialStageCompositionRoot>(), false);
+                        SendOnce(new Probe { Phase = "Closing", Match = _lastMatch });
+                        _finishAt = Time.realtimeSinceStartup + .5f;
+                        Move("ClientClosing");
+                        return;
+                    }
                     if (sender == 0 && packet.Phase == "DisconnectNow" && _sent.Contains(_lastMatch + "/Disconnect"))
                     { _finishAt = Time.realtimeSinceStartup + .2f; Move("ClientDisconnecting"); return; }
                     if (sender != 0 || packet.Phase != "Complete" || !_sent.Contains(_lastMatch + "/FinalEnded"))
@@ -354,6 +370,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 ValidateRunning(packet, sender);
                 if (_step == "WaitStaticAck" && packet.Phase == "Static")
                 {
+                    if (_testBossRoom)
+                    {
+                        // 100%만 준비하고 이후 진입·실제 씬 로드·개체 배치·시작 저장은 게임 경로로 실행합니다.
+                        var binding = _binding.GetComponent<RegionSceneBinding>();
+                        var grid = binding.Source.Snapshot.Definition;
+                        var cells = Enumerable.Range(0, grid.CapturableCells.Count).Where(i => grid.CapturableCells[i]);
+                        binding.RestoreCheckpoint(grid, RegionPolicyMode.Static, cells.ToArray(),
+                            grid.RegionIds.Where(id => id > 0).Distinct().OrderBy(id => id).ToArray());
+                        Move("WaitBoss");
+                        return;
+                    }
                     _firstAnchor = packet.Anchor;
                     Time.timeScale = 0;
                     Move("WaitClockPauseAck");
@@ -411,6 +438,44 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
             catch (Exception error) { Fail(error.ToString()); }
         }
+        private void ObserveBossBattle()
+        {
+            var stage = _binding.GetComponent<InitialStageCompositionRoot>();
+            if (stage.BossBattlePhase == StageBossBattlePhase.Faulted)
+                throw new InvalidOperationException(stage.BossBattleError);
+            if (stage.BossBattlePhase != StageBossBattlePhase.Battle) return;
+            if (stage.BossStartCheckpoint?.LastSavedData == null)
+                throw new InvalidOperationException("보스방 시작 저장이 없습니다.");
+            VerifyBossActors(stage, true);
+            var guest = _binding.Matches.Descriptor.Participants.Single(peer => !peer.IsHost);
+            var notice = new Probe { Run = _run, Phase = "BossRoom", Match = _observations.First(p => p.Phase == "Static").Match };
+            if (!_probe.TrySend(guest.ConnectionId, Encoding.UTF8.GetBytes(JsonUtility.ToJson(notice))))
+                throw new InvalidOperationException("Client 도착 확인 요청 실패");
+            Move("WaitClosing");
+        }
+
+        private void VerifyBossActors(InitialStageCompositionRoot stage, bool authority)
+        {
+            var layout = Object.FindObjectsByType<FinalBattleSceneLayout>(FindObjectsSortMode.None).Single();
+            var actors = authority ? stage.AuthorityActors : stage.LocalPlayerActors;
+            var descriptor = _binding.Matches.Descriptor;
+            if (layout.gameObject.scene.name != "Stage_1_BossRoom" || actors.Count != (authority ? 2 : 1) ||
+                !descriptor.TryGetSlot(_session.LocalConnectionId, out int local) ||
+                !actors.ContainsKey(descriptor.Participants[local].PlayerId))
+                throw new InvalidOperationException("보스방 참가 인원 또는 로컬 슬롯 불일치");
+            for (int i = 0; i < descriptor.Participants.Count; i++)
+            {
+                if (!authority && i != local) continue;
+                var actor = actors[descriptor.Participants[i].PlayerId];
+                if (actor == null || !actor.activeInHierarchy || actor.scene != layout.gameObject.scene ||
+                    Vector2.Distance(actor.transform.position, layout.playerStarts[i].position) > .5f)
+                    throw new InvalidOperationException($"보스방 슬롯 {i} 도착 위치 불일치");
+                Debug.Log($"CORE_BOSS_ROOM {_role} slot={i} position={actor.transform.position}");
+            }
+            _observations.Add(new Probe { Run = _run, Phase = "BossRoom", ActorCount = actors.Count,
+                Descriptor = descriptor.DescriptorId.ToString("N"), Player = descriptor.Participants[local].PlayerId.Value });
+        }
+
         private void ValidateRunning(Probe packet, ulong sender)
         {
             var descriptor = _binding.Matches.Descriptor;

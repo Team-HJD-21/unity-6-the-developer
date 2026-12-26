@@ -2,6 +2,7 @@
 # 이 스크립트가 시작한 PID만 관리하며 기존 Editor/사용자 게임 프로세스를 종료하지 않는다.
 [CmdletBinding()]
 param(
+    [switch]$BossRoom,
     [string]$Executable = '',
     [ValidateRange(0, 65535)][int]$Port = 0,
     [ValidateRange(30, 900)][int]$TimeoutSeconds = 450
@@ -26,7 +27,9 @@ $completed = $false
 function Start-Probe([string]$Role) {
     $resultPath = Join-Path $runDirectory ($Role + '.json')
     $logPath = Join-Path $runDirectory ($Role + '.log')
-    $arguments = @('-batchmode', '-nographics', '-logFile', ('"' + $logPath + '"'),
+    # 보스 컷씬의 RenderTexture에는 실제 그래픽 장치가 필요합니다.
+    $mode = if ($BossRoom) { @('-force-d3d11', '--core-boss-room') } else { '-nographics' }
+    $arguments = @('-batchmode') + $mode + @('-logFile', ('"' + $logPath + '"'),
         '--core-network-role', $Role, '--core-network-port', $Port,
         '--core-network-run', $runId, '--core-network-result', ('"' + $resultPath + '"'))
     Start-Process -FilePath $Executable -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru
@@ -78,10 +81,12 @@ try {
     }
     $required = @('Static', 'ClockPaused', 'ClockRate', 'ClockReset', 'Dynamic', 'Release', 'Ended', 'Restart', 'FinalEnded', 'Disconnect', 'Disconnected')
     foreach ($result in @($hostResult, $clientResult)) {
+        if ($BossRoom) { $required = @('Static', 'BossRoom') }
         foreach ($phase in $required) {
             if ($phase -notin $result.Observations.Phase) { throw "Missing phase $phase in $($result.Role)." }
         }
         if ($result.Run -ne $runId -or $result.Errors.Count -ne 0) { throw 'Wrong run or runtime errors in endpoint evidence.' }
+        if ($BossRoom) { continue }
         foreach ($check in @('On:Applied:', 'Replay:Applied:', 'Off:Applied:', 'Far:Unauthorized:OutOfInteractionRange',
             'NoActor:Unauthorized:AuthorityActorUnavailable', 'ForeignMatch:DifferentMatch:', 'ForgedIssuer:Unauthorized:')) {
             if (!@($result.TurretChecks | Where-Object { $_.StartsWith($check) }).Count) { throw "Missing real command check $check in $($result.Role)." }
@@ -105,6 +110,7 @@ try {
         requiredPhases = $required; turretChecks = $hostResult.TurretChecks; turretFixtureScope = $hostResult.TurretFixtureScope
         scope = 'Stage_1 loopback, HUD frame hashes and active cohort disconnect. Full combat replication and GUI acceptance are separate checks.'
     }
+    if ($BossRoom) { $summary.scope = 'Stage_1 100% -> Stage_1_BossRoom, two Host actors, local Client slot and Host boss-start checkpoint.' }
     $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDirectory 'verified.json') -Encoding utf8
     $completed = $true
     Write-Output "VERIFIED $runDirectory"

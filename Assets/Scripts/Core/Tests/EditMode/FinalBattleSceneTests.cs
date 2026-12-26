@@ -54,6 +54,54 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(runtime.CanRestore, Is.True);
         }
 
+        [Test]
+        public void BossRosterTracksRegisteredReplacementWithoutMovingTheDepartedGuest()
+        {
+            var host = new PlayerId("z-host");
+            var guest = new PlayerId("a-guest");
+            var config = new MatchConfig(new MatchId("match"), MatchMode.Cooperative, new StageId("stage-1"),
+                new DefinitionId("normal"), "v1", 1,
+                new[] { new PlayerLoadoutSnapshot(host, null), new PlayerLoadoutSnapshot(guest, null) });
+            using var session = new MatchSessionFactory().Create(config,
+                new MatchState(config.MatchId, MatchPhase.Preparing), new StoryModeRules());
+            session.Start();
+            using var time = new MatchTimeService(session, new Timestamp(), () => true);
+            var cu = new GameObject("CU");
+            var local = new GameObject("Host");
+            var remote = new GameObject("Guest");
+            var ally = new GameObject("Replacement");
+            try
+            {
+                var type = typeof(InitialStageCompositionRoot).Assembly.GetType(
+                    "TeamHJD.Game.Bootstrap.SceneComposition.MatchFieldSceneScope", true);
+                using var scope = (IDisposable)Activator.CreateInstance(type, new object[]
+                {
+                    config, time, System.Threading.CancellationToken.None, (Func<bool>)(() => true),
+                    Array.Empty<IFieldSimulationConsumer>(), cu, new Dictionary<PlayerId, GameObject> { [host] = local }
+                });
+                IDisposable Register(GameObject actor) =>
+                    (IDisposable)type.GetMethod("RegisterActor").Invoke(scope, new object[] { guest, actor });
+                IReadOnlyDictionary<PlayerId, GameObject> Capture() =>
+                    (IReadOnlyDictionary<PlayerId, GameObject>)type.GetMethod("CaptureActors").Invoke(scope, null);
+
+                var first = Register(remote);
+                var before = Capture();
+                Assert.That(before[guest], Is.SameAs(remote));
+                first.Dispose();
+                Assert.That(Capture().ContainsKey(guest), Is.False);
+                using var replacement = Register(ally);
+                var after = Capture();
+                Assert.That(after.Count, Is.EqualTo(2));
+                Assert.That(after[host], Is.SameAs(local));
+                Assert.That(after[guest], Is.SameAs(ally));
+                Assert.That(before[guest], Is.SameAs(remote));
+            }
+            finally
+            {
+                foreach (var actor in new[] { cu, local, remote, ally }) UnityEngine.Object.DestroyImmediate(actor);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ActorRollbackRestoresOriginalSceneParentAndPoseWithoutReloadingTheUserScene()
         {

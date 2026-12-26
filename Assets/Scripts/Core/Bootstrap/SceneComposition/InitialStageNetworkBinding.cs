@@ -26,6 +26,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private NetworkFieldPlayerScope _fieldPlayers;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
+        internal NetworkBossParty BossParty { get; private set; }
         public MatchTeamPings TeamPings { get; private set; }
 
         /// <summary>Player/UI의 서버 spawn·교체 경로가 현재 Match의 실제 Host 측 actor를 등록합니다.</summary>
@@ -393,6 +394,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _timeReplication = new MatchTimeSceneReplication(_manager, descriptor, _scene, _anchor);
                 if (descriptor.Participants.Count > 1)
                     TeamPings = new MatchTeamPings(_manager, descriptor);
+                if (descriptor.Participants.Count > 1 && _scene.TryGetComponent<FinalBattleSceneDriver>(out var driver))
+                    BossParty = new NetworkBossParty(_manager, _matches, _scene, driver);
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }
@@ -434,12 +437,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var time = _timeReplication;
             var pings = TeamPings;
+            var party = BossParty;
+            BossParty = null;
             _timeReplication = null;
             TeamPings = null;
             try
             {
-                try { pings?.Dispose(); }
-                finally { time?.Dispose(); }
+                try { party?.Dispose(); }
+                finally
+                {
+                    try { pings?.Dispose(); }
+                    finally { time?.Dispose(); }
+                }
             }
             finally
             {
@@ -517,6 +526,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _fieldPlayers?.Pump();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
+                BossParty?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
             if (!_entryPending || _disposed || _app == null || !_app.IsInitialized) return;

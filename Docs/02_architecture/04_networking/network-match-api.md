@@ -78,6 +78,19 @@ Client의 로컬 Player는 이동 방향과 대시 입력 순번을 보냅니다
 
 AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업을 진행한다. NGO의 NetworkTickSystem은 SDK가 관리한다. 공통 pump, 게임 시간, 물리 FixedUpdate, 날씨 갱신 주기를 하나의 Tick으로 취급하지 않는다.
 
+## Stage_1 보스방 동반 입장
+
+기존 출격에 등록된 참가자만 같은 Match에서 이동한다. 점유율 100% 이후 보스전 진입 조건과 생존 확인은 기존 Host 규칙을 따른다. 보스방에서 신규 SOS 참가, 재접속 또는 추가 인원 슬롯을 허용하는 기능은 포함하지 않는다.
+
+1. Host의 `InitialStageCompositionRoot`는 로컬 생성 목록 대신 `MatchFieldSceneScope`의 현재 등록을 읽는다. 보스방 진입 전에 Guest가 교체되었다면 같은 PlayerId로 등록된 새 개체가 그 슬롯을 사용한다. 등록 누락·중복 및 전환 도중의 개체 교체는 완료로 처리하지 않는다.
+2. NGO가 `Stage_1_BossRoom`을 추가로 로드한다. `FinalBattleSceneDriver`가 `MatchConfig.Players` 순서에 맞춰 서로 다른 `FinalBattleSceneLayout.playerStarts`에 권위 개체를 배치하고 Host만 보스를 생성한다.
+3. `NetworkBossParty`는 출격별 채널과 요청 순번으로 이동을 구분한다. Client는 자신의 연결로 결정된 슬롯에만 로컬 개체를 옮기고 응답한다. 응답에 플레이어 ID나 좌표를 받지 않는다. Host는 대기 중인 연결의 같은 순번 응답만 처리한다. 접속자가 없는 대체 슬롯은 Host가 직접 옮긴다.
+4. Host는 등록 명단과 실제 도착 씬을 다시 확인하고 각 참가자의 월드 저장을 포함해 보스전 시작점을 저장한다. 실패하면 Client와 Host가 원래 위치를 복구하고 반환을 확인한 뒤 방을 해제한다. 이 경로는 보스방에 들어가는 절차만 담당한다. Client의 보스 연출, 전투 표현과 보스전 중 이탈 처리는 별도 검수 대상이다.
+
+### 재현
+
+Windows 개발 빌드를 `CoreNetworkBuildPipeline.BuildWindowsDevelopment`로 생성한 뒤 `./tools/Test-CoreNetworkPair.ps1 -BossRoom`을 실행한다. 일반 2인 검증과 달리 컷씬 렌더링을 위해 Direct3D 11을 사용한다. 두 프로세스가 Stage_1에서 같은 정적 매치를 확인하면 검사기가 점유 셀만 100%로 설정한다. 이후 실제 보스전 진입 경로에서 Host 개체 둘과 Client 로컬 개체의 씬·슬롯별 좌표, Host 전투 단계와 시작 저장을 확인한다. 자연 플레이로 100%를 달성하는 과정과 전투 완료 검사는 포함하지 않는다.
+
 ## 현재 구현의 경계
 
 - Stage_1의 Host 원격 Player 이동과 체력은 공용 연결을 사용한다. 발사·스킬의 복제와 각 Feature의 상태 복제는 Player/UI·FieldTurret·Enemy/Encounter의 연결 범위다.
