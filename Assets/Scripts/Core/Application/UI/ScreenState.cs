@@ -10,7 +10,8 @@ namespace TeamHJD.Game.Application
         public ScreenKind Kind { get; }
         public MatchCompletion Completion { get; }
         private readonly TaskCompletionSource<bool> _departure;
-        public bool CanGoBack => Kind is ScreenKind.Menu or ScreenKind.Settings or ScreenKind.DepartureConfirmation;
+        public bool CanGoBack => Kind is ScreenKind.Menu or ScreenKind.Settings or
+            ScreenKind.DepartureConfirmation or ScreenKind.MainMenuConfirmation;
         internal Task<bool> DepartureDecision => _departure.Task;
         internal void CompleteDeparture(bool accepted) => _departure?.TrySetResult(accepted);
 
