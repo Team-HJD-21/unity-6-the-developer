@@ -18,8 +18,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private const double MovementTimeout = .3;
         private readonly NetworkMatchCoordinator _matches;
         private readonly NetworkMatchDescriptor _descriptor;
-        private readonly Scene _fieldScene;
-        private readonly InitialStageNetworkBinding _binding;
+        private Scene _fieldScene;
         private readonly NgoFieldPlayerTransport _transport;
         private readonly Dictionary<ulong, RemotePlayer> _remotePlayers = new();
         private MatchPlayerActorScope _authorityActors;
@@ -43,9 +42,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public bool IsReceivingInput;
         }
 
+        // 이동과 상태 전송은 한 번에 하나의 전장만 허용합니다. 양쪽 배치가 끝나면 보스방으로 기준을 전환합니다.
+        internal void SetCombatScene(Scene scene) => _fieldScene = scene;
+
         public NetworkFieldPlayerScope(NetworkManager manager, InitialStageCompositionRoot scene, InitialStageNetworkBinding binding)
         {
-            _binding = binding;
             _matches = binding.Matches;
             _descriptor = _matches.Descriptor;
             _fieldScene = scene.gameObject.scene;
@@ -97,7 +98,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private void ReceiveInput(ulong connection, uint sequence, Vector2 direction, uint dashSequence)
         {
             if (!IsCurrent || !_remotePlayers.TryGetValue(connection, out var player) ||
-                player.Actor == null || !IsPlayerScene(player.Actor.scene) || sequence <= player.InputSequence) return;
+                player.Actor == null || player.Actor.scene != _fieldScene || sequence <= player.InputSequence) return;
             player.InputSequence = sequence;
             player.LastInputAt = Time.unscaledTimeAsDouble;
             player.IsReceivingInput = true;
@@ -106,9 +107,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             player.Input.ApplyRemoteMovement(direction, dashPressed);
         }
 
-        private bool IsPlayerScene(Scene scene) => scene == _fieldScene || _binding.BossParty?.Contains(scene) == true;
-
-        private bool HasLocalFieldActor => _localActor != null && _localActor.activeInHierarchy && IsPlayerScene(_localActor.scene);
+        private bool HasLocalFieldActor => _localActor != null && _localActor.activeInHierarchy && _localActor.scene == _fieldScene;
 
         private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth)
         {
@@ -143,7 +142,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     registration?.Dispose();
                     continue;
                 }
-                if (!IsPlayerScene(player.Actor.scene)) continue;
+                if (player.Actor.scene != _fieldScene) continue;
                 if (player.IsReceivingInput && now - player.LastInputAt >= MovementTimeout)
                 {
                     player.IsReceivingInput = false;

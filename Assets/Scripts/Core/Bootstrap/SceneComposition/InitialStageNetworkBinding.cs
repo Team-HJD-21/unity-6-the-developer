@@ -395,7 +395,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (descriptor.Participants.Count > 1)
                     TeamPings = new MatchTeamPings(_manager, descriptor);
                 if (descriptor.Participants.Count > 1 && _scene.TryGetComponent<FinalBattleSceneDriver>(out var driver))
-                    BossParty = new NetworkBossParty(_manager, _matches, _scene, driver);
+                    BossParty = new NetworkBossParty(_manager, _matches, _scene, driver,
+                        destination => _fieldPlayers?.SetCombatScene(destination));
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }

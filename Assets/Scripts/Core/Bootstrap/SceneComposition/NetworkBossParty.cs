@@ -26,25 +26,23 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly HashSet<ulong> _waiting = new();
         private FinalBattleActorSnapshot _replica;
         private uint _sequence;
-        private bool _inArena, _failed, _disposed;
+        private readonly Action<Scene> _setCombatScene;
+        private bool _failed, _disposed;
 
         internal NetworkBossParty(NetworkManager manager, NetworkMatchCoordinator matches,
-            InitialStageCompositionRoot stage, FinalBattleSceneDriver driver)
+            InitialStageCompositionRoot stage, FinalBattleSceneDriver driver, Action<Scene> setCombatScene)
         {
             _manager = manager;
             _matches = matches;
             _descriptor = matches.Descriptor;
             _stage = stage;
             _driver = driver;
+            _setCombatScene = setCombatScene;
             _channel = new NgoMessageChannel(manager, "teamhjd.boss-party." + _descriptor.DescriptorId.ToString("N"), PacketSize);
             _channel.MessageReceived += Receive;
         }
 
         internal void Pump() => _channel.Pump();
-
-        // 승인된 방에서만 필드와 동일한 이동/체력 동기화를 유지합니다.
-        internal bool Contains(Scene scene) => !_disposed && _inArena && _driver != null &&
-            scene.isLoaded && scene.path == _driver.ScenePath;
 
         internal Task EnterAsync(CancellationToken cancellation) => MoveAsync(Step.Enter, cancellation);
         internal Task ReturnAsync(CancellationToken cancellation) => MoveAsync(Step.Return, cancellation);
@@ -56,7 +54,6 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 throw new InvalidOperationException("현재 출격의 Host만 보스방 이동을 요청할 수 있습니다.");
 
             cancellation.ThrowIfCancellationRequested();
-            _inArena = false;
             _waiting.Clear();
             _failed = false;
             _sequence++;
@@ -77,7 +74,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_waiting.Count == 0) break;
                 await Task.Yield();
             }
-            _inArena = step == Step.Enter;
+            UseDestination(step);
+        }
+
+        private void UseDestination(Step step)
+        {
+            var scene = step == Step.Enter ? SceneManager.GetSceneByPath(_driver.ScenePath) : _stage.gameObject.scene;
+            if (!scene.isLoaded) throw new InvalidOperationException("참가자가 이동한 전장이 로드되어 있지 않습니다.");
+            _setCombatScene(scene);
         }
 
         // 슬롯·좌표·플레이어 ID는 수신하지 않습니다. 채널은 출격마다, 순번은 이동 시도마다 구분합니다.
@@ -115,7 +119,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         throw new InvalidOperationException("보스방으로 이동할 로컬 슬롯이 없습니다.");
                     _replica = _driver.EnterReplica(actor, slot, _descriptor.Participants.Count);
                 }
-                _inArena = step == Step.Enter;
+                UseDestination(step);
                 Send(sender, Step.Arrived);
             }
             catch (Exception error)
