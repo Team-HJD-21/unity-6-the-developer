@@ -70,9 +70,11 @@ public sealed class SlimeMidbossEnrage : NetworkBehaviour
         _partner = null;
     }
 
-    /// <summary>상대가 죽으면 바로 광폭화하고 실행 중인 공격이 있으면 끝날 때까지 기다린다.</summary>
+    /// <summary>짝의 사망을 한 번만 처리하고, 이미 시작한 공격이 있으면 끝난 뒤 광폭화합니다.</summary>
+    /// <param name="partner">사망 이벤트 또는 즉시 디스폰 시점에 전달받은 짝의 체력 컴포넌트입니다.</param>
     private void OnPartnerDied(EnemyHealth partner)
     {
+        // 디스폰 중에 이미 연결을 해제했다면 뒤늦게 호출된 사망 이벤트는 무시합니다.
         if (_partner == null || _partner._health != partner) return;
         Unbind();
         if (_health.IsDead || !isActiveAndEnabled || (IsSpawned && !IsServer)) return;
@@ -126,10 +128,16 @@ public sealed class SlimeMidbossEnrage : NetworkBehaviour
         _movement.MoveSpeedOverride = IsEnraged ? enragedMoveSpeed : null;
     }
 
-    /// <summary>동기화와 상대 연결을 해제하고 평상시 이동 속도로 되돌린다.</summary>
+    /// <summary>디스폰 시 짝에게 사망 알림이 누락되지 않도록 처리하고 연결과 광폭화 상태를 초기화합니다.</summary>
     public override void OnNetworkDespawn()
     {
         _transitionEnd.OnValueChanged -= OnEnrageChanged;
+
+        // 사망 페이드가 없으면 짝이 사망 이벤트를 받기 전에 디스폰됩니다.
+        // 살아 있는 개체를 제거할 때는 광폭화가 발동하지 않도록 사망 여부를 확인합니다.
+        if (_health != null && _health.IsDead && _partner != null)
+            _partner.OnPartnerDied(_health);
+
         Unbind();
         _waitingForAttack = OpeningPending = false;
         SetTransitionEnd(-1d);
