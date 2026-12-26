@@ -1,6 +1,6 @@
 // [분대 편성과 지점별 배치]
 // EncounterPlanner가 요청 종류와 예산을 결정한 뒤 호출합니다.
-// 1. 자동 편성에서는 환경과 역할 조건을 확인하고, 현재 점유율로 해금된 분대 중 한 세트가 요청 한도에 들어가는 후보만 남깁니다.
+// 1. 자동 편성에서는 카탈로그가 제공한 분대에 환경, 역할, 점유율과 요청 한도를 적용합니다.
 // 2. 후보의 세트 비용을 기준으로 지역별 예산을 배분하고, 지점마다 남은 예산과 셀 수용량에 맞춰 분대를 추첨합니다.
 // 3. 고정 편성과 이벤트는 해금 검사와 추첨을 건너뜁니다. 고정 편성만 환경 규칙과 예산을 적용하고 이벤트는 지정한 세트 수로 배치를 시도합니다.
 // 4. 지점별 생성 명령을 EncounterPlanner에 반환합니다. 배치할 수 없으면 빈 목록을 반환합니다.
@@ -136,14 +136,13 @@ public sealed class SpawnCompositionPlanner
         // 잠긴 분대가 지역별 최소 비용이나 역할별 추첨 확률에 영향을 주지 않도록 배분 전에 제외합니다.
         var eligiblePresets = new List<EnemySquadPreset>();
         var costPerSetByPreset = new Dictionary<EnemySquadPreset, int>();
-        var seenSquadOrders = new HashSet<string>(StringComparer.Ordinal);
         // 환경과 역할 조건을 통과한 후보가 없으면 int.MaxValue를 유지해 점유율 부족과 구분합니다.
         int lowestRequiredCapturePercent = int.MaxValue;
         foreach (EnemySquadPreset preset in _squadCatalog.Presets)
         {
-            if (preset == null || preset.ExcludeFromProduction) continue;
+            if (preset.ExcludeFromProduction) continue;
             if (!string.IsNullOrWhiteSpace(requiredSquadOrder) && preset.SquadOrder != requiredSquadOrder) continue;
-            if (string.IsNullOrWhiteSpace(preset.SquadOrder) || preset.SelectionWeight <= 0 ||
+            if (preset.SelectionWeight <= 0 ||
                 !Enum.IsDefined(typeof(EnemySquadRole), preset.Role) || settings.GetRoleWeight(preset.Role) <= 0)
                 continue;
 
@@ -151,8 +150,7 @@ public sealed class SpawnCompositionPlanner
             lowestRequiredCapturePercent = Math.Min(lowestRequiredCapturePercent, preset.MinimumCapturePercent);
             // 경계 직전에 해금되지 않도록 현재 점유율은 반올림하지 않고 기준값을 0~1 비율로 환산합니다.
             if (request.CaptureRatio < preset.MinimumCapturePercent / 100d) continue;
-            if (!TryGetPresetCostWithinLimits(preset, request.SpawnBudget, request.MaxCount, out int costPerSet) ||
-                !seenSquadOrders.Add(preset.SquadOrder)) continue;
+            if (!TryGetPresetCostWithinLimits(preset, request.SpawnBudget, request.MaxCount, out int costPerSet)) continue;
             eligiblePresets.Add(preset);
             costPerSetByPreset.Add(preset, costPerSet);
         }
