@@ -12,6 +12,7 @@ public class EnemyAnimation : MonoBehaviour
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
     private static readonly int MoveAnimSpeedHash = Animator.StringToHash("MoveAnimSpeed");
     private static readonly int AttackHash = Animator.StringToHash("Attack");
+    private static readonly int SingleShotHash = Animator.StringToHash("SingleShot");
 
     // Inspector 설정과 제작 참조
     [SerializeField] private Animator animator;
@@ -22,6 +23,8 @@ public class EnemyAnimation : MonoBehaviour
     private Vector2 _lastDirection;
     private bool _lastIsMoving;
     private float _lastAnimationSpeed;
+
+    internal Vector2 FacingDirection => _lastDirection;
 
     // Unity 생명주기
 
@@ -88,13 +91,13 @@ public class EnemyAnimation : MonoBehaviour
     /// <summary>
     /// 기존 Animator의 Attack 슬롯으로 능력 발동 애니메이션을 재생한다.
     /// </summary>
-    public void PlayAbilityAnimation()
+    public void PlayAbilityAnimation(bool singleShot = false)
     {
         if (_networkAnimator != null && _networkAnimator.IsSpawned)
-            _networkAnimator.PlayAttack();
+            _networkAnimator.PlayAttack(singleShot);
         else
         {
-            animator.SetTrigger(AttackHash);
+            animator.SetTrigger(singleShot ? SingleShotHash : AttackHash);
             PlayAbilitySound();
         }
     }
@@ -123,7 +126,7 @@ public class EnemyAnimation : MonoBehaviour
     /// </summary>
     /// <param name="direction">변환할 이동 방향.</param>
     /// <returns>상하좌우 중 하나로 정규화된 애니메이션 방향.</returns>
-    private static Vector2 GetAnimationDirection(Vector2 direction)
+    internal static Vector2 GetAnimationDirection(Vector2 direction)
     {
         // 대각선 방향은 더 큰 축을 기준으로 상하좌우 네 방향으로 변환한다.
         if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))

@@ -58,6 +58,8 @@ AppRoot가 소유하는 `UiDisplaySettings`를 `IUiDisplaySettingsConsumer`에 �
 
 솔로 Pause에서는 Host의 Match·Field 시계를 멈춘다. 협동에서 개인 메뉴를 열어도 서버 시계는 계속 흐른다. `ScreenManager.IsMenuOpen`은 설정이 위에 열린 상태를 포함하며, `GameAudioManager`가 이 상태를 읽어 현재 재생 곡을 감쇠한다. 전장 첫 진입에서는 `CombatHudIntro`의 검은 화면이 걷히는 동안에만 입력을 잠근다. 안내와 HUD 스캔의 나머지 구간은 기존 조작·보스 전환 계약을 사용한다.
 
+Pause의 메인 화면 버튼은 `ScreenManager.ShowMainMenuConfirmation`으로 중앙 확인 모달을 연다. Pause는 어둡게 뒤에 남고 포인터와 선택 입력은 모달에서만 받는다. 기본 선택은 취소이며 취소 버튼과 Esc는 Pause로 돌아간다. 솔로에서는 모달을 연 동안에도 시계가 정지하며, 이동 권한을 통과한 확인 입력에서만 기존 메인 이동을 요청한다. [Stage_1 확인 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-pause-modal.png)
+
 `AppRoot`는 실제 GameFlow의 Mission/Faulted 여부(독립 Feature 경로는 진행 중 Match 여부)를 메뉴의 복귀 표시 조건으로 전달한다. 복귀가 없는 메뉴는 해당 행·높이·키보드 순환을 함께 줄인다. Presenter는 이전 화면 선택을 생성 시 보관하고, 가려졌다 돌아올 때에는 메뉴 안의 마지막 선택을 복원한다. 설정을 한 번 열었다는 이유로 원래 메인 버튼 선택을 잃지 않는다.
 
 ## 검증

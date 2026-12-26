@@ -79,10 +79,11 @@ public class BossEnemyController : MovingEnemyController
     {
     }
 
-    /// <summary>현재는 기존 Attack 전달 경로를 사용한다. 전용 스킬은 이후 구분해 전달한다.</summary>
+    /// <summary>선택한 능력이 요청하는 공격 상태를 재생한다.</summary>
     protected virtual void PlaySelectedAbilityAnimation(EnemyAbility ability)
     {
-        enemyAnimation.PlayAbilityAnimation();
+        if (!ability.UsesAttackTrigger) return;
+        enemyAnimation.PlayAbilityAnimation(ability.UsesSingleShotAnimation);
     }
 
     /// <summary>능력이 바라볼 대상을 우선 사용하고 없으면 현재 전투 타깃을 사용한다.</summary>

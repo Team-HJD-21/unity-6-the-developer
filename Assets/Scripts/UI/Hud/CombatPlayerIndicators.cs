@@ -26,6 +26,7 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
     private int _nextPopup, _lastRounds = -1, _lastCapacity = -1;
     private float _shotAt = float.NegativeInfinity;
     private Camera _camera;
+    private TacticalCommandController _tactical;
 
     private void Awake()
     {
@@ -89,6 +90,7 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
         if (_experience != null) _experience.ExperienceGranted -= Gained;
         foreach (var popup in _popups) if (popup != null) popup.gameObject.SetActive(false);
         _owner = owner; _ammo = owner != null ? owner.GetComponent<PlayerWeaponAmmo>() : null;
+        _tactical = null;
         _attack = owner != null ? owner.GetComponent<PlayerAttack>() : null;
         if (_owner != null) _owner.WeaponChanged += ChangedWeapon;
         if (_attack != null) _attack.ShotFired += Fired;
@@ -99,9 +101,22 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
     }
     private void Gained(int amount)
     {
+        if (_owner == null || !SkillHud.AreCombatControlsVisible || amount <= 0) return;
+        if (_tactical == null)
+        {
+            foreach (var tactical in FindObjectsByType<TacticalCommandController>(FindObjectsSortMode.None))
+            {
+                if (tactical.gameObject.scene != _owner.gameObject.scene ||
+                    tactical.Source?.LocalPlayer?.transform != _owner.transform) continue;
+                _tactical = tactical;
+                break;
+            }
+        }
         if (_camera == null) _camera = Camera.main;
-        if (_owner == null || !SkillHud.AreCombatControlsVisible || amount <= 0 || _camera == null) return;
-        _popups[_nextPopup].Show(_owner.transform, _camera, amount, GetComponentInParent<Canvas>().scaleFactor * SkillHud.DisplayScale);
+        var camera = _tactical != null ? _tactical.OutputCamera : _camera;
+        if (camera == null) return;
+        _popups[_nextPopup].Show(_owner.transform, camera, amount,
+            GetComponentInParent<Canvas>().scaleFactor * SkillHud.DisplayScale, _tactical);
         _nextPopup = (_nextPopup + 1) % _popups.Length;
     }
     private void OnDisable() { if (_popups != null) Bind(null); if (AmmoGroup != null) AmmoGroup.alpha = 0; }
