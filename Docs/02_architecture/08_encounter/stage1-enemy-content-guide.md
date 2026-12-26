@@ -41,9 +41,13 @@
 
 ### 원형 범위 피해
 
-[`EnemyAreaQuery`](../../../Assets/Scripts/Features/Enemy/Runtime/Abilities/EnemyAreaQuery.cs)는 공격과 같은 물리 씬에서 후보를 찾을 때 플레이어의 `PlayerHurtbox` 대신 `PlayerFeetBox`를 사용한다. 폭발 순간 비트리거 발 콜라이더가 원과 겹치고 플레이어 루트의 발 피벗이 반경 이내일 때만 적중한다. 암살자 감지 트리거는 피해 대상에서 제외한다. 시설은 기존 레이어와 콜라이더 겹침 기준을 유지한다.
+[`EnemyAreaTargetRules`](../../../Assets/Scripts/Features/Enemy/Runtime/Abilities/EnemyAreaTargetRules.cs)는 적의 범위 공격과 감속 효과에 사용할 필터와 대상 판정 규칙을 제공한다. 각 능력이 효과의 중심과 반경을 정해 `OverlapCircle`로 후보를 수집한다. 땅 구르기의 예고 위치와 감속 대상을 찾을 때는 `PlayerDetectionFilter`로 상체 트리거와 발을 모두 탐색한다. 땅 구르기의 실제 피해 대상은 기존 `damageLayers`로 따로 조회한다.
 
-범위 공격은 `CreateFilter`로 후보를 수집하고 `IsFieldTarget`으로 소속 씬과 매치, 필드 참여 상태를 확인한 뒤 `Contains`에 반경의 제곱을 전달한다. 이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`를 호출한다. `FinishStep` 전에 중단해도 이전 틱의 대상과 이번 틱에 새로 감속한 대상 모두에게 출처별로 한 번씩 해제를 전달한다.
+- `IsEligibleFieldTarget`은 같은 씬인지 확인하고, Core의 `PlayerMatchPresence`와 `FieldSimulationActor.TimeSource`를 통해 연결된 매치와 필드 참여 조건을 확인한다. 별도 필드 시계가 없는 시설은 씬 기준을 유지한다.
+- 원형 지면 공격에서는 `CreateGroundAttackFilter`로 피해 레이어 중 `PlayerHurtbox`를 `PlayerFeetBox`로 교체한다. 플레이어만 조회할 때는 `PlayerFeetFilter`, 폭발로 시설까지 조회할 때는 `ExplosionFilter`를 사용할 수 있다.
+- `IsHitByGroundCircle`에 조회한 콜라이더와 같은 원의 중심, 반경의 제곱을 전달한다. 플레이어는 트리거가 아닌 발 콜라이더가 겹치고 발 피벗이 경계 이내에 있을 때 적중한다. 시설은 조회한 콜라이더의 겹침을 그대로 인정한다.
+
+이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`를 호출한다. `FinishStep` 전에 중단해도 이전 틱의 대상과 이번 틱에 새로 감속한 대상 모두에게 출처별로 한 번씩 해제를 전달한다.
 
 ### 원거리 공격과 저장
 

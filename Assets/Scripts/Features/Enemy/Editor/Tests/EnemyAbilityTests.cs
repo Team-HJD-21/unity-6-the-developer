@@ -12,7 +12,7 @@ using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 공통 능력의 조건·쿨타임·근접 피해와 기준 프리팹 설정을 검사한다.
+/// 공통 능력의 발동 조건, 쿨타임, 근접 피해, 범위 효과 대상 판정과 기준 프리팹 설정을 검사합니다.
 /// </summary>
 public sealed class EnemyAbilityTests
 {
@@ -226,6 +226,29 @@ public sealed class EnemyAbilityTests
         Assert.That(settings.FindProperty("attackDamage").intValue, Is.EqualTo(5));
     }
 
+    /// <summary>탐색은 상체와 발을 모두 수집하고, 지면 피해는 상체를 제외하면서 시설 레이어를 유지하는지 검사합니다.</summary>
+    [Test]
+    public void AreaFilters_SeparatePlayerDetectionFromGroundHits()
+    {
+        var rules = typeof(EnemyAbility).Assembly.GetType("EnemyAreaTargetRules", true);
+        ContactFilter2D ReadFilter(string name) =>
+            (ContactFilter2D)rules.GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+
+        var detection = ReadFilter("PlayerDetectionFilter");
+        var feet = ReadFilter("PlayerFeetFilter");
+        var explosion = ReadFilter("ExplosionFilter");
+        int feetMask = LayerMask.GetMask("PlayerFeetBox");
+        int hurtboxMask = LayerMask.GetMask("PlayerHurtbox");
+
+        Assert.That(detection.useLayerMask && detection.useTriggers, Is.True);
+        Assert.That(detection.layerMask.value, Is.EqualTo(feetMask | hurtboxMask));
+        Assert.That(feet.useLayerMask, Is.True);
+        Assert.That(feet.useTriggers, Is.False);
+        Assert.That(feet.layerMask.value, Is.EqualTo(feetMask));
+        Assert.That(explosion.useLayerMask && explosion.useTriggers, Is.True);
+        Assert.That(explosion.layerMask.value, Is.EqualTo(Physics2D.AllLayers & ~hurtboxMask));
+    }
+
     [TestCase(1f, "PlayerFeetBox", false, true)]
     [TestCase(1.01f, "PlayerFeetBox", false, false)]
     [TestCase(0f, "PlayerFeetBox", true, false)]
@@ -240,9 +263,9 @@ public sealed class EnemyAbilityTests
         var target = player.AddComponent<TargetableComponent>();
         target.SetTargetType(TargetType.Player);
 
-        var query = typeof(EnemyAbility).Assembly.GetType("EnemyAreaQuery", true);
-        var contains = query.GetMethod("Contains", BindingFlags.Static | BindingFlags.NonPublic);
-        Assert.That(contains.Invoke(null, new object[] { target, hit, Vector2.zero, 1f }), Is.EqualTo(expected));
+        var rules = typeof(EnemyAbility).Assembly.GetType("EnemyAreaTargetRules", true);
+        var isHit = rules.GetMethod("IsHitByGroundCircle", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(isHit.Invoke(null, new object[] { target, hit, Vector2.zero, 1f }), Is.EqualTo(expected));
     }
 
     [TestCase(4)]

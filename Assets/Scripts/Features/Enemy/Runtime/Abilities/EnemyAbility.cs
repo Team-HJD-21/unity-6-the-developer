@@ -3,7 +3,8 @@ using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.Serialization;
 /// <summary>
-/// 능력의 공통 쿨타임과 실행 조건, 거리 판정을 제공한다.
+/// 적의 능력 실행 조건과 쿨타임을 관리합니다.
+/// 범위 효과의 후보를 검사할 때는 공격자의 매치 정보를 확인해 공통 대상 판정 규칙에 전달합니다.
 /// </summary>
 public abstract partial class EnemyAbility : MonoBehaviour
 {
@@ -65,12 +66,15 @@ public abstract partial class EnemyAbility : MonoBehaviour
     /// <summary>컴포넌트 활성 상태·실행 권한·필드 시계가 능력 실행을 허용하는지 반환한다.</summary>
     protected bool CanAdvanceAbility => isActiveAndEnabled && HasAbilityAuthority && FieldSimulationTime.CanAdvance(this);
 
-    /// <summary>콜라이더에서 같은 필드에 있는 공격 가능한 플레이어를 찾는다.</summary>
+    /// <summary>범위 탐색에서 수집한 콜라이더가 같은 필드의 공격 가능한 플레이어에게 속하는지 확인합니다.</summary>
+    /// <param name="hit">탐색에서 찾은 콜라이더입니다.</param>
+    /// <param name="player">콜라이더의 상위 대상입니다. 반환값이 true일 때만 플레이어로 사용합니다.</param>
+    /// <returns>공격할 수 있는 플레이어가 필드 참여 조건을 충족하면 true를 반환합니다.</returns>
     internal bool TryGetFieldPlayer(Collider2D hit, out TargetableComponent player)
     {
         player = hit != null ? hit.GetComponentInParent<TargetableComponent>() : null;
         return player != null && player.TargetType == TargetType.Player && player.CanBeTargeted &&
-               IsFieldTarget(player);
+               IsEligibleFieldTarget(player);
     }
 
     /// <summary>호출한 능력의 탐색 필터로 후보를 찾고, 발 피벗이 반경 안에 있는 가장 가까운 플레이어를 고른다.</summary>
@@ -93,19 +97,21 @@ public abstract partial class EnemyAbility : MonoBehaviour
         return nearest != null;
     }
 
-    /// <summary>대상이 이 능력을 사용하는 적과 같은 필드에 있는지 확인한다.</summary>
-    protected bool IsFieldTarget(ITargetable target)
+    /// <summary>네트워크 또는 필드 시계에서 공격자의 매치 ID를 읽어 범위 효과의 대상 조건을 검사합니다.</summary>
+    /// <param name="target">능력이 탐색한 플레이어 또는 시설입니다.</param>
+    /// <returns>연결된 필드 시계를 읽을 수 없거나 대상이 필드 조건을 충족하지 않으면 false를 반환합니다.</returns>
+    protected bool IsEligibleFieldTarget(ITargetable target)
     {
         string matchId = _networkController != null && _networkController.IsSpawned
             ? _networkController.SimulationMatchId : null;
-        // 네트워크 생성 전이라도 필드 시계가 연결된 개체는 해당 매치로 제한한다.
+        // 네트워크 생성 전에도 필드 시계가 연결된 개체는 해당 매치로 제한합니다.
         if (string.IsNullOrEmpty(matchId) && TryGetComponent<FieldSimulationActor>(out var actor) &&
             actor.TimeSource != null)
         {
             if (!actor.TimeSource.IsAvailable) return false;
             matchId = actor.TimeSource.Snapshot.MatchId.Value;
         }
-        return EnemyAreaQuery.IsFieldTarget(target, gameObject.scene, matchId);
+        return EnemyAreaTargetRules.IsEligibleFieldTarget(target, gameObject.scene, matchId);
     }
 
     // Unity 생명주기

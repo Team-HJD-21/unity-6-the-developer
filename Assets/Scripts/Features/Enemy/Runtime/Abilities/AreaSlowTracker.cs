@@ -3,7 +3,10 @@ using TeamHJD.Game.Enemy.Contracts;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>같은 출처의 감속 영역이 겹쳐도 진입과 이탈을 한 번씩만 전달한다.</summary>
+/// <summary>
+/// 한 틱 동안 같은 출처의 감속 영역에 들어온 플레이어를 모읍니다.
+/// 영역이 겹쳐도 진입과 이탈을 한 번씩만 전달하며 능력이 중단되면 감속을 해제합니다.
+/// </summary>
 internal sealed class AreaSlowTracker
 {
     // 실행 중 참조와 상태
@@ -24,11 +27,15 @@ internal sealed class AreaSlowTracker
     }
 
     // 외부 호출과 상태 변경
-    /// <summary>이번 틱에 영역에 들어온 플레이어에게 출처별로 한 번만 감속을 적용한다.</summary>
+    /// <summary>각 영역에서 상체와 발을 탐색하고 발 피벗이 반경 안에 새로 들어온 플레이어에게 감속을 적용합니다.</summary>
+    /// <param name="center">감속 영역 중심의 월드 좌표입니다.</param>
+    /// <param name="radius">월드 유닛으로 지정한 감속 반경입니다.</param>
+    /// <param name="speedMultiplier">진입 시 적용할 이동 속도 배율입니다.</param>
     internal void Collect(Vector2 center, float radius, float speedMultiplier)
     {
         float radiusSquared = radius * radius;
-        _owner.gameObject.scene.GetPhysicsScene2D().OverlapCircle(center, radius, EnemyAreaQuery.PlayerDetection, _hits);
+        _owner.gameObject.scene.GetPhysicsScene2D().OverlapCircle(
+            center, radius, EnemyAreaTargetRules.PlayerDetectionFilter, _hits);
         foreach (var hit in _hits)
         {
             if (!_owner.TryGetFieldPlayer(hit, out var player) ||
