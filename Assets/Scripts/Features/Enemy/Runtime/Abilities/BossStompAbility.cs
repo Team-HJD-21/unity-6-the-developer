@@ -2,7 +2,10 @@ using System.Collections.Generic;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
-/// <summary>타깃 위치를 원으로 예고하고, 필드 시각의 예고 종료 시 범위 피해를 적용한다.</summary>
+/// <summary>
+/// 땅 구르기 예고마다 가까운 플레이어를 찾아 공격 위치를 정합니다.
+/// 예고 시간이 끝나면 해당 위치에서 피해 레이어에 포함된 대상을 다시 조회해 한 번씩 타격합니다.
+/// </summary>
 public sealed class BossStompAbility : EnemyAbility
 {
     // Inspector 설정과 제작 참조
@@ -15,13 +18,13 @@ public sealed class BossStompAbility : EnemyAbility
     [SerializeField, Min(0.1f)] private float radius = 3f;
     [SerializeField, Min(0.1f)] private float warningDuration = 1.2f;
     [SerializeField] private LayerMask damageLayers;
+    // 예고할 때 보스 중심에서 플레이어를 찾는 거리입니다. 실제 피해 반경은 radius로 따로 지정합니다.
     [SerializeField, Min(1f)] private float playerSearchRadius = 15f;
 
     // 실행 중 참조와 상태
     private readonly List<Collider2D> _hits = new(32);
     private readonly HashSet<TargetableComponent> _damaged = new();
     private ContactFilter2D _filter;
-    private ContactFilter2D _playerFilter;
     private Vector2 _warningCenter;
     private double _damageAt;
     private int _waveCount = 1;
@@ -39,8 +42,6 @@ public sealed class BossStompAbility : EnemyAbility
         if (enemyTargeting == null) enemyTargeting = GetComponent<EnemyTargeting>();
         if (skillView == null) skillView = GetComponent<BossSkillNetworkView>();
         _filter = new ContactFilter2D { useTriggers = true, useLayerMask = true, layerMask = damageLayers };
-        _playerFilter = new ContactFilter2D { useTriggers = true, useLayerMask = true,
-            layerMask = LayerMask.GetMask("PlayerHurtbox", "PlayerFeetBox") };
     }
 
     private void Update()
@@ -121,14 +122,15 @@ public sealed class BossStompAbility : EnemyAbility
         skillView.ShowWarning(_warningCenter, radius);
     }
 
-    /// <summary>각 예고에서 가까운 유효 플레이어를 우선한다. 분대의 전투 타깃은 변경하지 않는다.</summary>
+    /// <summary>분대의 전투 타깃을 유지한 채 매 예고마다 상체와 발 콜라이더로 플레이어를 찾습니다.</summary>
+    /// <returns>같은 씬에서 찾은 가장 가까운 유효 플레이어의 위치를 반환합니다. 없으면 현재 전투 타깃의 위치를 사용합니다.</returns>
     private Vector2 FindWarningPosition()
     {
         Vector2 origin = transform.position;
         Vector2 result = enemyTargeting.Target.position;
         float nearest = float.PositiveInfinity;
         _hits.Clear();
-        Physics2D.OverlapCircle(origin, playerSearchRadius, _playerFilter, _hits);
+        Physics2D.OverlapCircle(origin, playerSearchRadius, EnemyAreaTargetRules.PlayerDetectionFilter, _hits);
         foreach (var hit in _hits)
         {
             if (hit == null) continue;
