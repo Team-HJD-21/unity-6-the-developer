@@ -1,14 +1,16 @@
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
-/// <summary>슬라임 중간보스의 이동·피격·공격 연출만 담당한다. 판정과 전투 난수는 건드리지 않는다.</summary>
+/// <summary>매 프레임 슬라임 중간보스의 이동·피격·공격 자세를 적용하고, 왕관 위에 표시할 이름과 체력바 높이를 MidbossPresentation에 전달합니다.</summary>
 [DisallowMultipleComponent]
 public sealed class SlimeMidbossVisual : MonoBehaviour
 {
     // 상수와 공통 식별자
     private static readonly int MoveState = Animator.StringToHash("Move");
     private static readonly int IdleState = Animator.StringToHash("Idle");
-    private static readonly int GroundSpikeState = Animator.StringToHash("SingleShot");
+    private static readonly int AttackState = Animator.StringToHash("Attack");
+    // 같은 Animator 상태를 킹은 지면 가시, 퀸은 충전 발사에 사용합니다.
+    private static readonly int SingleShotState = Animator.StringToHash("SingleShot");
     private static readonly int MoveX = Animator.StringToHash("MoveX");
     private const float GroundImpactTime = 0.66f;
     private const float KingHopTakeoff = .4f;
@@ -17,6 +19,17 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
     private const float QueenHopTakeoff = .32f;
     private const float QueenHopHeight = .86f;
     private const float QueenStrideOffset = .34f;
+
+    // 발 피벗에서 체력바 하단까지의 로컬 높이입니다. 방향별 최대 높이와 피격 반동을 고려해 연타 중에도 높이를 유지합니다.
+    private const float KingBaseBarHeight = 2.16f;
+    private const float KingWalkBarHeight = 2.44f;
+    private const float KingGroundSpikeBarHeight = 2.36f;
+    private const float KingAttackBarHeight = 2.56f;
+    private const float KingLeapBarHeight = 2.62f;
+    private const float QueenBaseBarHeight = 2f;
+    private const float QueenWalkBarHeight = 2.22f;
+    private const float QueenCastBarHeight = 2.34f;
+    private const float BarTransitionSeconds = .15f;
 
     // Inspector 설정과 제작 참조
     [SerializeField] private ParticleSystem gel;
@@ -71,11 +84,13 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
         _travelDirection = Vector2.zero;
     }
 
-    /// <summary>비활성화할 때 도약과 광폭화에 따른 자세와 입자를 초기화한다.</summary>
+    /// <summary>비활성화할 때 자세와 입자, 체력바 높이를 초기화해 다시 생성될 때 이전 동작의 보정이 남지 않게 합니다.</summary>
     private void OnDisable()
     {
         ResetHop();
         _lastLanding = _lastBubble = -1;
+        if (_presentation != null)
+            _presentation.LocalHealthBarHeight = null;
         _burstPlayed = false;
         if (_body != null)
         {
@@ -85,7 +100,7 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
         if (_dust != null) _dust.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
-    /// <summary>공격과 도약 상태에 따라 몸통 자세와 그림자, 착지 파편을 갱신한다.</summary>
+    /// <summary>공격과 도약 상태에 따라 이름과 체력바 높이, 몸통 자세, 그림자와 착지 파편을 갱신합니다.</summary>
     private void LateUpdate()
     {
         Vector2 position = transform.position;
@@ -101,6 +116,10 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
         if (!FieldSimulationTime.CanAdvance(this))
             return;
 
+        AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(0);
+        if (_presentation != null)
+            UpdateHealthBarHeight(state.shortNameHash);
+
         if ((_enrage != null && _enrage.IsEnraged && UpdateEnrage(_enrage.EnrageElapsed)) ||
             (_leap != null && _leap.DrawPose(_body)))
         {
@@ -108,7 +127,6 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
             return;
         }
 
-        AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(0);
         if (state.shortNameHash != MoveState)
         {
             if (_hopHeight > 0f || _strideOffset != Vector2.zero)
@@ -124,7 +142,7 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
                 _body.SetAttackBodyPose(Vector2.zero, 0f);
             else if (_isKing)
             {
-                float time = state.shortNameHash == GroundSpikeState ? state.normalizedTime * state.length : 0f;
+                float time = state.shortNameHash == SingleShotState ? state.normalizedTime * state.length : 0f;
                 _body.SetAttackBodyPose(GroundSpikePose(time), 0f, LandingOffset);
             }
             return;
@@ -211,7 +229,41 @@ public sealed class SlimeMidbossVisual : MonoBehaviour
         return extended * Mathf.SmoothStep(1f, 0f, (time - GroundImpactTime) / .18f);
     }
 
-    // 광폭화 전환
+    /// <summary>본체의 포즈를 적용하기 전에 이름과 체력바가 왕관을 가리지 않도록 높이를 조절합니다.</summary>
+    /// <param name="motion">현재 클라이언트에서 재생 중인 애니메이터 상태의 짧은 이름 해시입니다.</param>
+    private void UpdateHealthBarHeight(int motion)
+    {
+        bool transitioning = _enrage != null && _enrage.IsTransitioning;
+        float target;
+        if (_isKing)
+        {
+            // 도약은 애니메이터와 별도로 이동 프레임을 교체합니다. 실제로 떠오른 거리는 MidbossPresentation이 한 번만 더합니다.
+            if (_leap != null && _leap.Active)
+                target = KingLeapBarHeight;
+            else if (transitioning || motion == AttackState)
+                target = KingAttackBarHeight;
+            else if (motion == SingleShotState)
+                target = KingGroundSpikeBarHeight;
+            else
+                target = motion == MoveState ? KingWalkBarHeight : KingBaseBarHeight;
+        }
+        else
+        {
+            if (transitioning || motion == SingleShotState)
+                target = QueenCastBarHeight;
+            else
+                target = motion == MoveState ? QueenWalkBarHeight : QueenBaseBarHeight;
+        }
+
+        // 이동은 첫 프레임부터 왕관이 높아 필요한 공간을 즉시 확보합니다. 공격 준비와 복귀 중에는 높이를 서서히 바꿉니다.
+        float height = _presentation.LocalHealthBarHeight ?? target;
+        if (motion == MoveState)
+            height = Mathf.Max(height, _isKing ? KingWalkBarHeight : QueenWalkBarHeight);
+        float range = _isKing ? KingLeapBarHeight - KingBaseBarHeight : QueenCastBarHeight - QueenBaseBarHeight;
+        _presentation.LocalHealthBarHeight = Mathf.MoveTowards(height, target, range * Time.deltaTime / BarTransitionSeconds);
+    }
+
+    // [광폭화 전환]
     /// <summary>광폭화 전환 중 몸통을 떨고 불씨를 뿌린 뒤 붉은빛의 강도를 주기적으로 바꾼다.</summary>
     private bool UpdateEnrage(float elapsed)
     {

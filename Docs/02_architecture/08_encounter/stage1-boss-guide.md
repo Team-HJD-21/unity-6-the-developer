@@ -4,7 +4,7 @@
 
 ## 중간보스 공통 표시와 판정
 
-- `MidbossPresentation`은 머리 위에 이름과 체력바를 표시한다. 호스트가 동기화한 체력 비율을 사용하고 이동 중에는 몸통의 표시 위치를 따라간다. `MidbossHealthBar`, `MidbossSparkFX`, `SlimeEnrageEmberFX` 프리팹을 사용한다.
+- `MidbossPresentation`은 머리 위에 이름과 체력바를 표시한다. 호스트가 동기화한 체력 비율을 사용하고 이동 중에는 몸통의 표시 위치를 따라간다. `SlimeMidbossVisual`은 킹과 퀸의 왕관이 가려지지 않도록 피격 반동까지 고려해 이름과 체력바를 함께 올린다. 이동 첫 프레임부터 필요한 높이를 확보한다. 킹은 몸통 가시·지면 가시·도약에 맞춰 높이를 바꾸고, 퀸은 대기와 단발 시 같은 높이를 유지하다가 충전 시 올린다. 두 보스 모두 광폭화 전환 시 미리 올리고 동작이 끝나면 최대 0.15초에 걸쳐 복귀한다. 도약 중 몸통이 떠오른 거리는 `MidbossPresentation`에서 한 번만 반영한다. `MidbossHealthBar`, `MidbossSparkFX`, `SlimeEnrageEmberFX` 프리팹을 사용한다.
 - `EnemySpawnExecutor`는 생성 위치 추첨에 `encounter/placement`, 킹의 공격에는 `combat/slime-king` 난수 스트림을 사용한다. 스트림 진행 상태는 Core 난수 체크포인트가 관리한다.
 - `BossSkillNetworkView`는 지면 가시의 중심과 반경, 개수, 배치 시드, 시작 시각을 전달한다. 킹의 예고와 타격은 같은 `GroundStrikeLayout` 계산을 사용하며 후속 가시는 별도 목록으로 동기화한다. 예고는 플레이어 아래에 표시한다.
 - 킹의 몸통 가시는 타격 시점의 콜라이더 표면 거리를 사용한다. 지면 가시와 착지, 퀸 점액탄의 주변 피해는 [원형 범위 피해](stage1-enemy-content-guide.md#원형-범위-피해) 기준을 따른다.

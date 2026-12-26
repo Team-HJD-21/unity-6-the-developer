@@ -2,7 +2,8 @@ using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 
-/// <summary>중간보스의 머리 위 표시와 살아 있는 동안의 스파크를 관리한다.</summary>
+/// <summary>본체의 자세가 확정된 뒤 중간보스의 이름과 체력바를 배치하고 생존 중의 불티를 관리합니다.</summary>
+[DefaultExecutionOrder(100)]
 public sealed class MidbossPresentation : NetworkBehaviour
 {
     private const float HealthBarTrackWidth = 76f;
@@ -32,6 +33,10 @@ public sealed class MidbossPresentation : NetworkBehaviour
     private ParticleSystem _embers;
     private Transform _healthBar;
     private Vector2 _healthBarOffset;
+
+    /// <summary>연출에서 지정한 발 피벗 기준 로컬 높이입니다. 지정하지 않으면 생성 시 측정한 높이를 사용합니다.</summary>
+    internal float? LocalHealthBarHeight { get; set; }
+
     private bool _networkSpawnedBefore;
     private SlimeMidbossEnrage _enrage;
     private EnemyHitDeathVisual _bodyVisual;
@@ -91,10 +96,13 @@ public sealed class MidbossPresentation : NetworkBehaviour
             CreateEffects();
 
         _healthFill.fillAmount = fraction;
-        // 도약과 피격으로 본체만 이동한 만큼 체력바와 입자도 따라가게 한다. 판정용 루트는 움직이지 않는다.
+        // 점프와 피격 변위는 한 번만 반영합니다. 이름과 체력바의 높이 보정은 불티와 충돌 판정에 영향을 주지 않습니다.
         Vector3 offset = _bodyVisual != null ? (Vector3)_bodyVisual.BodyOffset : Vector3.zero;
         Vector3 bodyPosition = transform.position + offset;
-        _healthBar.position = bodyPosition + (Vector3)_healthBarOffset;
+        Vector2 barOffset = _healthBarOffset;
+        if (LocalHealthBarHeight is float height)
+            barOffset.y = height * Mathf.Abs(transform.lossyScale.y);
+        _healthBar.position = bodyPosition + (Vector3)barOffset;
         if (_showingEnrage != ShowEmbers)
             ConfigureSparks(ShowEmbers);
         _particles.transform.position = _showingEnrage
