@@ -37,7 +37,7 @@ namespace TeamHJD.Game.Presentation
         internal void ApplyMissionLayout(ScreenKind kind, Sprite illustration = null)
         {
             bool menu = kind == ScreenKind.Menu;
-            bool departure = kind == ScreenKind.DepartureConfirmation;
+            bool confirmation = kind is ScreenKind.DepartureConfirmation or ScreenKind.PlatformFailure;
             Panel.sizeDelta = new Vector2(1584, 660);
             if (TryGetComponent<Image>(out var scrim)) scrim.color = new Color(.045f, .065f, .067f, .78f);
             foreach (string decoration in new[] { "Surface", "Edge", "Opaque Interior", "Rule" })
@@ -84,8 +84,8 @@ namespace TeamHJD.Game.Presentation
             MissionUiArt.SkinButton(Settings);
             MissionUiArt.SkinButton(MainMenu);
             const float actionWidth = 214, secondAction = 254;
-            PlaceButton(Primary, departure ? secondAction : 28, buttonY, actionWidth);
-            PlaceButton(Secondary, menu || departure ? 28 : secondAction, menu ? 399 : buttonY, actionWidth);
+            PlaceButton(Primary, confirmation ? secondAction : 28, buttonY, actionWidth);
+            PlaceButton(Secondary, menu || confirmation ? 28 : secondAction, menu ? 399 : buttonY, actionWidth);
             PlaceButton(Settings, 28, 337, actionWidth);
             PlaceButton(MainMenu, 28, 461, actionWidth);
             if (menu) SecondaryRowHeight = 62;
@@ -102,7 +102,7 @@ namespace TeamHJD.Game.Presentation
                 image.sprite = illustration; image.preserveAspect = true; image.raycastTarget = false;
                 image.color = new Color(.77f, .83f, .82f);
             }
-            if (departure || kind is ScreenKind.MatchResult or ScreenKind.MissionRecovery)
+            if (confirmation || kind is ScreenKind.MatchResult or ScreenKind.MissionRecovery)
                 MissionFocusGradient.Mount(Panel, new Color(.62f, .57f, .39f, .24f));
             _initialized = false;
             EnsureInitialized();

@@ -9,7 +9,6 @@ using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
-using TeamHJD.Game.Infrastructure.Fakes;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor.SceneManagement;
@@ -30,9 +29,7 @@ namespace TeamHJD.Game.Tests.EditMode
         {
             _rootObject = new GameObject("Ownership Test App");
             _root = _rootObject.AddComponent<AppRoot>();
-            _root.Initialize(new AppServices(
-                new FakePlatformService(new PlatformUser(new PlayerId("test"), "Test")),
-                new FakeSceneFlow()));
+            _root.Initialize(new AppServices(new FakeSceneFlow()));
         }
 
         [TearDown]

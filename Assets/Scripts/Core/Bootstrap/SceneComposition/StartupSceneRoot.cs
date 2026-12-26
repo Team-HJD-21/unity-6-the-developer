@@ -25,7 +25,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_view == null || !_view.IsConfigured) throw new InvalidOperationException("Provide the authored startup view.");
             var flow = app.ConfigureGameFlow(new GameFlowRoutes(gameObject.scene.path, _spaceshipScene));
             if (flow.Phase == GameFlowPhase.Startup) flow.AdoptMainMenu();
-            _view.Bind(flow, app.Screens);
+            _view.Bind(flow, app.Screens, app.StartFromMainMenuAsync);
             if (_music != null) _music.Bind(flow);
             if (_atmosphere != null) _atmosphere.Bind(app.Screens);
             if (_credits != null) _credits.Bind(flow, app.SceneTransitions, app.LocalInput, app.Screens);

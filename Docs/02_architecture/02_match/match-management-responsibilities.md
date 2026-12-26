@@ -84,7 +84,7 @@ sequenceDiagram
 | Scene 이동 | ISceneFlow + SceneFlowController + Unity adapter | Unity/NGO 로더·공유 로드 완료·출격 준비 장벽 연결 |
 | 화면/팝업·로딩·결과 | ScreenManager + Presenter/View | 기존 HUD 유지, 메뉴/로딩/결과와 체크포인트 호출·기존 시각 에셋 연결 |
 | Player/CU HP·터렛 전력 | 실제 Feature | Feature 소유 원본과 해당 .Checkpoint writer. Core의 별도 HP 원본 없음 |
-| 프로필·재화·저장 | Profile/Backend/Local cache 경계 | Fake 존재, 이번 전체 구현 대상 아님 |
+| 프로필·재화·저장 | Profile/Backend/Local cache 경계 | `GrowthSaveService`가 로컬 성장을 저장한다. `IProfileService`의 Backend 구현은 미연결이다. |
 | Audio·옵션·커서 | 표현 서비스/로컬 UI | 누락을 명시, 이번 전체 구현 대상 아님 |
 
 추적: #444 / #495 / #555 / #556 / #557 / #558 / #559 / #560. 실제 Player 네트워크 통합, OFF 터렛의 타깃 가능 상태와 최신 수리 정책, CU 연결성 기반 최종 제품 점유, 보스 게이트/복귀·저장은 담당자/제품 결정과 대조한다. 이 계획으로 자동 완료 처리하지 않는다.

@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using TeamHJD.Game.Contracts;
 
-namespace TeamHJD.Game.Infrastructure.Fakes
+namespace TeamHJD.Game.Tests.EditMode
 {
-    public sealed class FakeSceneFlow : ISceneFlow
+    internal sealed class FakeSceneFlow : ISceneFlow
     {
         private readonly HashSet<string> _loadedScenes = new HashSet<string>(StringComparer.Ordinal);
 

@@ -97,9 +97,9 @@ ProfileService
   └─ IProfileCache
        └─ BinaryProfileCache    # versioned local cache
 
-IPlatformService
-  ├─ FakePlatformService
-  └─ SteamPlatformService
+IPlatformService                # 플랫폼을 선택한 실행에서만 제공
+  └─ IPlatformRuntime           # 앱이 초기화와 콜백, 종료를 소유
+       └─ SteamPlatformService
 
 ITurretCommandAuthorization
   └─ TurretInteractionAuthorization
