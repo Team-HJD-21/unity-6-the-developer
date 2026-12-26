@@ -16,7 +16,8 @@ flowchart TD
     Runtime --> Mode{편성 요청 종류}
     Mode -->|고정 Order| Fixed[지정 프리셋의 완전한 세트]
     Mode -->|상황별 선택| Area[지점별 최근접 유효 Turret 선택]
-    Area --> Group[타깃 셀별 상황 집계·공유 예산]
+    Area --> Unlock[현재 점유율로 자동 편성 후보 선별]
+    Unlock --> Group[타깃 셀별 상황 집계·공유 예산]
     Group --> Policy[조건별 가중치 + Core 난수]
     Fixed --> Planner[SpawnCompositionPlanner: 비용·수량·공간 제약]
     Policy --> Planner
@@ -29,18 +30,24 @@ flowchart TD
 - `EncounterPipeline`은 일반 C# 클래스다. Match ID·명시 Executor·SquadPresetCatalog·EncounterBudgetSettings를 생성자로 받는다. 씬에 컴포넌트로 붙이거나 Core가 이 구체 타입을 직접 참조한다고 설명하지 않는다.
 - `SpawnCompositionPlanner`는 Definition 비용과 편성·상황·배치 제약으로 생성 명령을 만든다. NGO 객체를 만들지 않는다.
 - `EnemySpawnExecutor`는 실행 시점의 지점 상태·정의·서버 권한을 다시 확인하고 생성·분대 등록·사망/제거를 추적한다. 실제 생성 결과만 Planner 이력에 반영한다.
-- 현재 연결부는 테스트런처다. 새 운영용 Bridge/자동 주기 요청기는 이번 코드에 없다. 초기 1회 요청 또는 외부 요청/버튼이 있어야 생성한다.
+- 정규 생산은 Core의 `MatchEncounterProduction`이 자동 편성을 요청한다. [운영 연결과 시험 경로](encounter-runtime-and-testing.md)를 참고한다.
 
 ## 두 요청 경로
 
 | 진입점 | 현재 의미 |
 | --- | --- |
 | Game Debugger의 `Squad Preset Order` + Encounter 요청 버튼 | 입력한 Order를 그대로 지정하는 고정 편성. `Normal`이면 Normal만 나온다 |
-| Match 시작 시 런처의 초기 요청 | `initialSquadOrder`로 지정한 고정 편성 1회. 현재 기본은 Normal |
-| 런처의 `Plan & Spawn` / `RequestSpawn(out result)` | 최신 자료·Core 난수로 지점별 상황을 보고 서로 다른 편성을 선택 |
+| 정규 생산 / `EncounterSceneBinding.RequestSpawn(out result)` | 현재 점유율로 해금된 후보 중에서 지점별 상황과 Core 난수로 편성을 선택 |
 | origin 요청 | 기존 Core의 검증된 요청/환경/source/취소 경계를 거친 지정 편성. [상세 API](encounter-spawn-origin-api.md) 참조 |
 
-Core의 `EncounterRequest.PresetId`는 현재 필수다. Game Debugger의 고정 요청을 상황별 선택으로 해석하지 않는다. 상황별 선택을 운영 요청 계약에서 어떻게 표현할지는 운영 소비자 분리 때 합의한다.
+## 분대별 최소 점유율
+
+`EnemySquadPreset`의 **자동 편성 → 최소 점유율 (%)** 에 0~100 사이의 정수를 지정한다. 기본값 0이면 처음부터 후보가 된다. 예를 들어 40으로 설정한 분대는 현재 점유율이 40% 이상인 요청부터 추첨할 수 있다. 기준 도달이 즉시 생성을 요청하지는 않는다.
+
+- `EncounterPlanner`가 요청 시점의 `RegionGridSnapshot.CaptureRatio`를 `AreaSpawnPlanRequest`에 전달한다. HUD와 같이 점유 가능 셀 수를 분모로 사용하며, 화면에 반올림된 수치는 사용하지 않는다. 아래 전체 비용 예산은 기존대로 전체 셀 수를 기준으로 계산한다.
+- `SpawnCompositionPlanner`가 지역별 최소 편성 비용을 구하기 전에 잠긴 분대를 제외한다. 환경 규칙이 지정한 자동 편성에도 같은 조건을 적용한다. 후보가 모두 잠겨 있으면 추첨을 생략하고 요청 결과에 점유율 부족 사유를 남긴다.
+- 점유율이 하락하면 다음 자동 계획에서 다시 판정한다. 이미 생성된 적과 예약된 예고형 추가 출현은 유지한다. 해금 이력은 별도로 저장하지 않는다.
+- 고정 편성과 이벤트 요청에는 최소 점유율을 적용하지 않는다. 해금 여부를 시험할 때는 고정 Order 대신 자동 편성을 요청한다.
 
 ## 전체 비용 예산
 
