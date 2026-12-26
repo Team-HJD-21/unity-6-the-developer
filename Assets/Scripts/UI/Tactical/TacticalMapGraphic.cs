@@ -53,9 +53,10 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                 _boundarySnapshot = regions;
             }
 
-            DrawTerritoryEdges();
+            int groundStart = DrawTerritoryEdges();
+            int groundEnd = mesh.currentVertCount;
             DrawTerritoryLoss(regions);
-            MapTerritoryVertices(mesh, owner.TerritorySurface);
+            MapTerritoryVertices(mesh, owner.TerritorySurface, groundStart, groundEnd);
         }
 
         if (!Overview) DrawRanges();
@@ -150,7 +151,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     }
 
     // 경계와 상실 연출까지만 마스크 좌표를 넣고 이후 아이콘은 UV 0으로 유지한다.
-    private void MapTerritoryVertices(VertexHelper mesh, FieldTerritoryRenderer surface)
+    private void MapTerritoryVertices(VertexHelper mesh, FieldTerritoryRenderer surface, int groundStart, int groundEnd)
     {
         if (surface == null || surface.LandMask == null) return;
         var bounds = surface.LandBounds;
@@ -162,12 +163,13 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         {
             mesh.PopulateUIVertex(ref v, i);
             Vector2 uv = ((Vector2)v.position - min) / size;
-            v.uv0 = new Vector4(2 + Mathf.Clamp(uv.x, -1, 2), uv.y, 0, 0);
+            float offset = i >= groundStart && i < groundEnd ? 6 : 2; // UV ranges identify inland lines that fade at shore.
+            v.uv0 = new Vector4(offset + Mathf.Clamp(uv.x, -1, 2), uv.y, 0, 0);
             mesh.SetUIVertex(v, i);
         }
     }
 
-    private void DrawTerritoryEdges()
+    private int DrawTerritoryEdges()
     {
         var capture = new Color(.32f, .94f, .69f, .98f);
         var available = new Color(.35f, .78f, 1f, .95f);
@@ -182,7 +184,20 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                     !Owner.CanPresentFieldPoint(facility.Center)) continue;
                 foreach (var edge in facility.Edges) DrawOutline(edge, facility.State, false);
             }
-            if (surface.ShowShoreline) foreach (var (edge, state) in surface.ShoreLines) DrawOutline(edge, state, true);
+            if (surface.ShowShoreline) foreach (var (edge, start, middle, end) in surface.ShoreLines)
+            {
+                Vector2 offset = surface.OutlinePositionOffset(true);
+                Vector2 a = edge.Start + offset, b = edge.End + offset;
+                if (start == middle && end == middle)
+                {
+                    Draw(new RegionBoundarySegment(a, b), surface.ShoreTint(middle), true, true);
+                    continue;
+                }
+
+                Vector2 center = (a + b) * .5f;
+                Draw(new RegionBoundarySegment(a, center), surface.ShoreTint(start), true, true, endTint: surface.ShoreTint(middle));
+                Draw(new RegionBoundarySegment(center, b), surface.ShoreTint(middle), true, true, endTint: surface.ShoreTint(end));
+            }
 
             void DrawOutline(RegionBoundarySegment edge, TacticalPresentationRules.CellState state, bool shoreline)
             {
@@ -191,11 +206,20 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                     surface.OutlineColor(state), true, true, shoreline);
             }
         }
-        foreach (var edge in _availableBoundary) Draw(edge, available, false, false);
-        foreach (var edge in _lockedBoundary) Draw(edge, locked, false, false);
+        int groundStart = _mesh.currentVertCount;
+        DrawAccess(_availableBoundary, available);
+        DrawAccess(_lockedBoundary, locked);
         foreach (var edge in _boundary) Draw(edge, capture, true, false);
+        return groundStart;
 
-        void Draw(RegionBoundarySegment edge, Color tint, bool centered, bool outline, bool shoreline = true)
+        void DrawAccess(IReadOnlyList<RegionBoundarySegment> edges, Color tint)
+        {
+            foreach (var (edge, start, end, openStart, openEnd) in RegionBoundaryGeometry.JoinAccessEdges(edges))
+                Draw(edge, tint, false, false, joins: (start, end, openStart, openEnd));
+        }
+
+        void Draw(RegionBoundarySegment edge, Color tint, bool centered, bool outline, bool shoreline = true,
+            Color? endTint = null, (Vector2 Start, Vector2 End, bool OpenStart, bool OpenEnd)? joins = null)
         {
             Vector2 a = Project(edge.Start);
             Vector2 b = Project(edge.End);
@@ -203,20 +227,43 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             Vector2 delta = b - a;
             float length = delta.magnitude;
             if (length < .01f) return;
-            Vector2 along = delta / length;
-            if (!centered)
+            if (joins is { } access)
             {
-                float offset = Mathf.Min(3.7f * scale, length * .18f);
-                Vector2 inward = new Vector2(-along.y, along.x) * offset;
-                a += inward + along * (offset * 1.24f);
-                b += inward - along * (offset * 1.24f);
+                float worldOffset = 3.7f * scale * Vector2.Distance(edge.Start, edge.End) / length;
+                a = Project(edge.Start + access.Start * worldOffset);
+                b = Project(edge.End + access.End * worldOffset);
+                Vector2 gap = delta.normalized * Mathf.Min(2.4f * scale, length * .18f);
+                if (access.OpenStart) a += gap;
+                if (access.OpenEnd) b -= gap;
             }
             float width = (outline ? 1.6f * (surface.OutlineWidth(shoreline) / .36f) * surface.OutlineMapWidthMultiplier : centered ? 2f : 1.35f) * scale;
-            var glow = tint;
-            glow.a = outline ? surface.OutlineMapGlowOpacity * tint.a : .19f;
             if (width <= 0f) return;
-            Line(a, b, width + (outline ? surface.OutlineMapGlowWidth : 2.5f) * scale, glow);
-            Line(a, b, width, tint);
+            Color last = endTint ?? tint;
+            Color glow = tint, glowEnd = last;
+            glow.a = outline ? surface.OutlineMapGlowOpacity * tint.a : .19f;
+            glowEnd.a = outline ? surface.OutlineMapGlowOpacity * last.a : .19f;
+            float glowWidth = width + (outline ? surface.OutlineMapGlowWidth : 2.5f) * scale;
+            if (joins is { } ends && (ends.OpenStart || ends.OpenEnd))
+            {
+                Vector2 fade = (b - a).normalized * Mathf.Min(6f * scale, Vector2.Distance(a, b) * .35f);
+                Vector2 start = ends.OpenStart ? a + fade : a;
+                Vector2 end = ends.OpenEnd ? b - fade : b;
+                if (ends.OpenStart)
+                {
+                    Line(a, start, glowWidth, Color.clear, glow);
+                    Line(a, start, width, Color.clear, tint);
+                }
+                Line(start, end, glowWidth, glow, glowEnd);
+                Line(start, end, width, tint, last);
+                if (ends.OpenEnd)
+                {
+                    Line(end, b, glowWidth, glowEnd, Color.clear);
+                    Line(end, b, width, last, Color.clear);
+                }
+                return;
+            }
+            Line(a, b, glowWidth, glow, glowEnd);
+            Line(a, b, width, tint, last);
         }
     }
 
@@ -414,14 +461,14 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform,Owner.OutputCamera.WorldToScreenPoint(p),null,out var point);
         return point;
     }
-    private void Line(Vector2 a, Vector2 b, float width, Color c)
+    private void Line(Vector2 a, Vector2 b, float width, Color c, Color? endColor = null)
     {
         if (_mesh.currentVertCount > 59990 || !float.IsFinite(a.x + a.y + b.x + b.y)) return;
         Vector2 normal = (b - a).normalized; normal = new Vector2(-normal.y, normal.x) * width * .5f;
         int i = _mesh.currentVertCount;
         Vector2 uv = Vector2.zero;
         _mesh.AddVert(a - normal, c, uv); _mesh.AddVert(a + normal, c, uv);
-        _mesh.AddVert(b + normal, c, uv); _mesh.AddVert(b - normal, c, uv);
+        _mesh.AddVert(b + normal, endColor ?? c, uv); _mesh.AddVert(b - normal, endColor ?? c, uv);
         _mesh.AddTriangle(i, i + 1, i + 2); _mesh.AddTriangle(i, i + 2, i + 3);
     }
     private void Quad(Vector2 a, Vector2 b, Color c, Vector4 uv = default)

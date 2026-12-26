@@ -11,6 +11,8 @@ namespace Map
         private const float MaximumShoreInset = .45f;
 
         [Header("Shoreline placement")]
+        [SerializeField] private bool showShoreline = true;
+
         [SerializeField, Tooltip("Draw the south-facing shoreline outline on the land above the cliff face.")]
         private bool useUpperCliffSurface = true;
 
@@ -20,13 +22,15 @@ namespace Map
         [SerializeField, Tooltip("Inset from vertical and horizontal edges, respectively. Each axis ranges from 0 to 0.45 tile cells.")]
         private Vector2 shoreInset = new Vector2(.22f, .22f);
 
-        [Header("Visibility and placement")]
-        [SerializeField] private bool showShoreline = true;
+        [SerializeField, Tooltip("Visual offset in world XY for the land perimeter.")]
+        private Vector2 shorelineOffset;
+
+        [Header("Facility placement")]
         [SerializeField] private bool showFacilities = true;
-        [SerializeField, Tooltip("Visual offset in world XY. Region lookup stays at the original position.")]
-        private Vector2 positionOffset;
-        [SerializeField] private Vector2 shorelineOffset;
-        [SerializeField] private Vector2 facilityOffset;
+        [SerializeField, Tooltip("Visual offset in world XY for facility outlines.")]
+        private Vector2 facilityOffset;
+
+        [SerializeField, HideInInspector] private Vector2 positionOffset; // Old profiles used a shared offset.
 
         [Header("Stroke and state colors")]
         [SerializeField, Min(.01f)] private float lineWidth = .36f;
@@ -80,7 +84,7 @@ namespace Map
             [Range(.005f, .3f)] public float CapturedStrokeWidth = .039f;
             [Range(.005f, .3f)] public float AccessStrokeWidth = .065f;
             [Range(0f, 1f)] public float AccessLinePlacement = .48f;
-            [Range(0f, .48f)] public float AccessCornerGap = .22f;
+
             [Range(0f, .99f)] public float AccessEndFadeStart = .83f;
             [Min(0f)] public float SweepSpeed = 1.6f;
             [Range(0f, 1f), Tooltip("Zero removes the moving highlight while keeping the boundary visible.")]
@@ -115,7 +119,7 @@ namespace Map
         internal bool ShowFacilities => showFacilities;
         internal Vector2 ShoreInset => new Vector2(Mathf.Clamp(shoreInset.x, 0f, MaximumShoreInset),
             Mathf.Clamp(shoreInset.y, 0f, MaximumShoreInset));
-        internal Vector2 Offset(bool shoreline) => positionOffset + (shoreline ? shorelineOffset : facilityOffset);
+        internal Vector2 Offset(bool shoreline) => shoreline ? shorelineOffset + positionOffset : facilityOffset;
         internal float Width(bool shoreline) => Mathf.Max(.01f, shoreline ? lineWidth : facilityLineWidth);
         internal float MapWidthMultiplier => Mathf.Max(0f, mapWidthMultiplier);
         internal float MapGlowWidth => Mathf.Max(0f, mapGlowWidth);
@@ -148,6 +152,8 @@ namespace Map
 
         private void OnValidate()
         {
+            shorelineOffset += positionOffset;
+            positionOffset = Vector2.zero;
             shoreInset = ShoreInset;
             Interlocked.Increment(ref revision);
         }

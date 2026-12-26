@@ -5,6 +5,7 @@ Shader "The Developer/World/FieldTerritory"
     Properties
     {
         [HideInInspector] _LandMask("Land", 2D) = "white" {}
+        [HideInInspector] _ShoreDistance("Shore distance", 2D) = "white" {}
         [HideInInspector] _LandBounds("Land XY", Vector) = (0,0,0,0)
         _InsideColor("Captured side", Color) = (.29,.74,.51,.18)
         _OutsideColor("Uncaptured side", Color) = (.69,.35,.31,.09)
@@ -65,9 +66,10 @@ Shader "The Developer/World/FieldTerritory"
             #pragma fragment Frag
             #pragma target 3.0
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct Attributes { float3 positionOS:POSITION; float4 uv:TEXCOORD0; };
-            struct Varyings { float4 positionCS:SV_POSITION; float4 uv:TEXCOORD0; float2 world:TEXCOORD1; };
+            struct Attributes { float3 positionOS:POSITION; float4 uv:TEXCOORD0; float4 shoreBlend:COLOR; };
+            struct Varyings { float4 positionCS:SV_POSITION; float4 uv:TEXCOORD0; float2 world:TEXCOORD1; float3 shoreBlend:TEXCOORD2; };
             TEXTURE2D(_LandMask); SAMPLER(sampler_LandMask);
+            TEXTURE2D(_ShoreDistance); SAMPLER(sampler_ShoreDistance);
             float4 _LandBounds;
             TEXTURE2D(_ExpansionField); SAMPLER(sampler_ExpansionField);
             CBUFFER_START(UnityPerMaterial)
@@ -88,6 +90,7 @@ Shader "The Developer/World/FieldTerritory"
                 float3 world = TransformObjectToWorld(input.positionOS);
                 output.positionCS = TransformWorldToHClip(world);
                 output.uv = input.uv;
+                output.shoreBlend = input.shoreBlend.rgb;
                 output.world = world.xy;
                 return output;
             }
@@ -119,13 +122,16 @@ Shader "The Developer/World/FieldTerritory"
                 return pow(saturate(.5 + .5 * cos(phase)), 9) * _Motion;
             }
 
-            half4 AccessLine(float4 uv, float2 world, float proximity)
+            half4 AccessLine(float4 uv, float2 world, float proximity, float3 shoreBlend)
             {
                 bool coast = uv.z > 3.5;
+                bool blendedShore = uv.z > 6.5;
                 bool capture = coast && uv.z < 4.5;
                 bool available = coast ? uv.z < 5.5 : uv.z > 2.5;
                 float4 outline = capture ? _OutlineCapturedColor :
                     available ? _OutlineAvailableColor : _OutlineLockedColor;
+                if (blendedShore)
+                    outline = _OutlineCapturedColor * shoreBlend.r + _OutlineAvailableColor * shoreBlend.g + _OutlineLockedColor * shoreBlend.b;
                 float3 tint = coast ? outline.rgb :
                     available ? float3(.35,.78,1) : lerp(_LockTint.rgb,float3(1,.68,.28),.72);
                 bool customGround = !coast && _GroundOverride > .5;
@@ -147,8 +153,10 @@ Shader "The Developer/World/FieldTerritory"
                                 + pow(glow, glowFalloff) * glowStrength;
                 float alpha = coast ? outline.a : customGround
                     ? groundColor.a * (available ? _GroundVisibility.y : _GroundVisibility.z) : 1;
+                float visibility = blendedShore ? lerp(_ShowAccess, _BoundaryBlend, shoreBlend.r)
+                    : capture ? _BoundaryBlend : _ShowAccess;
                 return half4(lerp(tint, float3(.9,1,1), sweep*sweepStrength),
-                    saturate(opacity) * alpha * ends * proximity * (capture ? _BoundaryBlend : _ShowAccess));
+                    saturate(opacity) * alpha * ends * proximity * visibility);
             }
 
             half4 CapturedRail(float signedWidth, float flow)
@@ -245,14 +253,16 @@ Shader "The Developer/World/FieldTerritory"
             }
             half4 Frag(Varyings input):SV_Target
             {
+                float proximity = Proximity(input.world);
                 if (_LandBounds.z > 0)
                 {
                     float2 land = (input.world - _LandBounds.xy) / _LandBounds.zw;
                     if (any(land < 0) || any(land >= 1)) discard;
                     clip(SAMPLE_TEXTURE2D(_LandMask,sampler_LandMask,land).r - .5);
+                    if (input.uv.z < .5 || (input.uv.z > 1.5 && input.uv.z < 3.5))
+                        proximity *= smoothstep(.30, 1, SAMPLE_TEXTURE2D(_ShoreDistance,sampler_ShoreDistance,land).r);
                 }
-                float proximity = Proximity(input.world);
-                if (input.uv.z > 1.5) return AccessLine(input.uv, input.world, proximity);
+                if (input.uv.z > 1.5) return AccessLine(input.uv, input.world, proximity, input.shoreBlend);
                 if (_GroundOverride > .5 && _GroundVisibility.x < .5) return 0;
                 if (input.uv.z > .5) return Expansion(input.uv.xy, input.world, proximity);
                 // Keep the captured rail's existing cycle and intensity at the default profile values.

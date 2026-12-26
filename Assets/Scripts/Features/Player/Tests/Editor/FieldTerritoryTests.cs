@@ -215,6 +215,50 @@ public sealed class FieldTerritoryTests
         }
     }
 
+    [Test]
+    public void ShorelineAndFacilityOffsetsStayIndependentAfterMigratingSharedOffset()
+    {
+        var profile = ScriptableObject.CreateInstance<RegionOutlineSettings>();
+        try
+        {
+            var serialized = new SerializedObject(profile);
+            const System.Reflection.BindingFlags members =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var offsetMethod = typeof(RegionOutlineSettings).GetMethod("Offset", members);
+            var offset = (Func<bool, Vector2>)offsetMethod.CreateDelegate(typeof(Func<bool, Vector2>), profile);
+            var oldOffset = new Vector2(.75f, -.25f);
+            var shorelineOffset = new Vector2(.25f, .5f);
+            var facilityOffset = new Vector2(-.5f, 1f);
+            serialized.FindProperty("positionOffset").vector2Value = oldOffset;
+            serialized.FindProperty("shorelineOffset").vector2Value = shorelineOffset;
+            serialized.FindProperty("facilityOffset").vector2Value = facilityOffset;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            serialized.Update();
+
+            Assert.That(serialized.FindProperty("positionOffset").vector2Value, Is.EqualTo(Vector2.zero));
+            Assert.That(offset(true), Is.EqualTo(shorelineOffset + oldOffset));
+            Assert.That(offset(false), Is.EqualTo(facilityOffset));
+
+            var updatedShoreline = new Vector2(2f, -1f);
+            serialized.FindProperty("shorelineOffset").vector2Value = updatedShoreline;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Assert.That(offset(true), Is.EqualTo(updatedShoreline));
+            Assert.That(offset(false), Is.EqualTo(facilityOffset));
+
+            serialized.Update();
+            var updatedFacility = new Vector2(1f, .5f);
+            serialized.FindProperty("facilityOffset").vector2Value = updatedFacility;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Assert.That(offset(true), Is.EqualTo(updatedShoreline));
+            Assert.That(offset(false), Is.EqualTo(updatedFacility));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(profile);
+        }
+    }
+
+
     private static int CountLoops(IReadOnlyList<RegionBoundarySegment> edges)
     {
         int loops = 0, index = 0;
