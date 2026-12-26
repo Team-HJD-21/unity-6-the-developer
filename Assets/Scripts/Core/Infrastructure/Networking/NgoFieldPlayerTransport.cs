@@ -13,6 +13,10 @@ namespace TeamHJD.Game.Infrastructure
         private const int StateBytes = 36;
         private readonly NetworkManager _manager;
         private readonly CustomMessagingManager _messages;
+        // 카메라 정보는 이동·전투 입력의 전송 형식을 변경하지 않습니다.
+        private const string ViewChannel = "teamhjd.match.field-view.v1";
+        private const int ViewBytes = 32;
+        public event Action<ulong, uint, Vector2, float> ViewReceived;
         private readonly ulong _generationLow;
         private readonly ulong _generationHigh;
         private bool _disposed;
@@ -30,6 +34,7 @@ namespace TeamHJD.Game.Infrastructure
             byte[] generation = descriptorId.ToByteArray();
             _generationLow = BitConverter.ToUInt64(generation, 0);
             _generationHigh = BitConverter.ToUInt64(generation, 8);
+            _messages.RegisterNamedMessageHandler(ViewChannel, OnView);
             _messages.RegisterNamedMessageHandler(Channel, OnMessage);
         }
 
@@ -61,6 +66,17 @@ namespace TeamHJD.Game.Infrastructure
             writer.WriteValueSafe(value.y);
         }
 
+        private bool ReadHeader(FastBufferReader reader, out uint sequence, out Vector2 value)
+        {
+            reader.ReadValueSafe(out ulong low);
+            reader.ReadValueSafe(out ulong high);
+            reader.ReadValueSafe(out sequence);
+            reader.ReadValueSafe(out float x);
+            reader.ReadValueSafe(out float y);
+            value = new Vector2(x, y);
+            return low == _generationLow && high == _generationHigh && sequence != 0 && float.IsFinite(x) && float.IsFinite(y);
+        }
+
         private void OnMessage(ulong sender, FastBufferReader reader)
         {
             if (_disposed || !_manager.IsListening || _manager.ShutdownInProgress) return;
@@ -68,14 +84,7 @@ namespace TeamHJD.Game.Infrastructure
             if (fromClient ? !IsRemotePeer(sender) : sender != NetworkManager.ServerClientId) return;
             if (reader.Length - reader.Position != (fromClient ? InputBytes : StateBytes)) return;
 
-            reader.ReadValueSafe(out ulong low);
-            reader.ReadValueSafe(out ulong high);
-            if (low != _generationLow || high != _generationHigh) return;
-            reader.ReadValueSafe(out uint sequence);
-            reader.ReadValueSafe(out float x);
-            reader.ReadValueSafe(out float y);
-            if (sequence == 0 || !float.IsFinite(x) || !float.IsFinite(y)) return;
-            var value = new Vector2(x, y);
+            if (!ReadHeader(reader, out uint sequence, out var value)) return;
 
             if (fromClient)
             {
@@ -92,6 +101,26 @@ namespace TeamHJD.Game.Infrastructure
             }
         }
 
+        // 절대 좌표와 줌은 전송하지 않습니다. Host가 자기 전장의 카메라 크기와 캐릭터 위치를 사용합니다.
+        public void SendView(uint sequence, Vector2 offset, float aspect)
+        {
+            if (_disposed || _manager.IsServer || !_manager.IsConnectedClient || _manager.ShutdownInProgress) return;
+            using var writer = new FastBufferWriter(ViewBytes, Allocator.Temp);
+            WriteHeader(writer, sequence, offset);
+            writer.WriteValueSafe(aspect);
+            _messages.SendNamedMessage(ViewChannel, NetworkManager.ServerClientId, writer, NetworkDelivery.UnreliableSequenced);
+        }
+
+        private void OnView(ulong sender, FastBufferReader reader)
+        {
+            if (_disposed || !_manager.IsListening || !_manager.IsServer || _manager.ShutdownInProgress ||
+                !IsRemotePeer(sender) || reader.Length - reader.Position != ViewBytes ||
+                !ReadHeader(reader, out uint sequence, out var offset)) return;
+            reader.ReadValueSafe(out float aspect);
+            if (float.IsFinite(aspect) && aspect > 0 && aspect <= 4)
+                ViewReceived?.Invoke(sender, sequence, offset, aspect);
+        }
+
         private bool IsRemotePeer(ulong connection) =>
             connection != _manager.LocalClientId && _manager.ConnectedClients.ContainsKey(connection);
 
@@ -99,6 +128,8 @@ namespace TeamHJD.Game.Infrastructure
         {
             if (_disposed) return;
             _disposed = true;
+            _messages.UnregisterNamedMessageHandler(ViewChannel);
+            ViewReceived = null;
             _messages.UnregisterNamedMessageHandler(Channel);
             InputReceived = null;
             StateReceived = null;

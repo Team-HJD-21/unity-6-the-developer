@@ -160,6 +160,25 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     if (!_binding.TryStartMatch()) throw new InvalidOperationException("Host start rejected despite readiness.");
                     Move(disconnect ? "WaitDisconnectAck" : restart ? "WaitRestartAck" : "WaitStaticAck");
                 }
+                else if (_step == "WaitFieldViews")
+                {
+                    var stage = _binding.GetComponent<InitialStageCompositionRoot>();
+                    var match = _binding.Matches.Descriptor.Config.MatchId;
+                    if (stage.GetPlayerViewBounds(default).Count != 0)
+                        throw new InvalidOperationException("A different Match received live camera bounds.");
+                    var views = stage.GetPlayerViewBounds(match);
+                    if (views.Count != 2) return;
+                    foreach (var member in _binding.Matches.Descriptor.Participants)
+                    {
+                        var actor = member.IsHost ? stage.LocalPlayerActors[member.PlayerId] :
+                            _binding.TryGetRemoteAuthorityActor(member.ConnectionId, out var remote) ? remote : null;
+                        if (actor == null || !views.Any(view => view.Contains(actor.transform.position)))
+                            throw new InvalidOperationException("A field camera does not cover its player.");
+                    }
+                    Debug.Log("CORE_NETWORK_PROBE_FIELD_VIEWS count=2");
+                    Time.timeScale = 0;
+                    Move("WaitClockPauseAck");
+                }
                 else if (_step == "WaitTurretCommands" && _turretProbe.Completed)
                 {
                     if (!_binding.GetComponent<RegionSceneBinding>().ResetPolicy(RegionPolicyMode.Dynamic, true))
@@ -355,8 +374,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_step == "WaitStaticAck" && packet.Phase == "Static")
                 {
                     _firstAnchor = packet.Anchor;
-                    Time.timeScale = 0;
-                    Move("WaitClockPauseAck");
+                    Move("WaitFieldViews");
                 }
                 else if (_step == "WaitClockPauseAck" && packet.Phase == "ClockPaused")
                 {
