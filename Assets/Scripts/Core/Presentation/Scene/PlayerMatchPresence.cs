@@ -22,7 +22,21 @@ namespace TeamHJD.Game.Presentation.Scene
 
         public CancellationToken GameplayCancellation { get; private set; }
 
-        public MatchPlayerLocation Location { get; private set; }
+        private MatchPlayerLocation _location;
+        /// <summary>같은 프레임에 복귀하더라도 전장에서만 유효한 관측값을 즉시 폐기할 수 있게 합니다.</summary>
+        public event Action LeftField;
+        public MatchPlayerLocation Location
+        {
+            get => _location;
+            private set
+            {
+                if (_location == value) return;
+                _location = value;
+                if (value != MatchPlayerLocation.Field) LeftField?.Invoke();
+            }
+        }
+
+        private void OnDisable() => LeftField?.Invoke();
 
         public bool CanSimulateField =>
             !GameplayCancellation.IsCancellationRequested &&

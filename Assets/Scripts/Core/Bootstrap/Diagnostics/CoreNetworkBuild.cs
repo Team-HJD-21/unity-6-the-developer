@@ -56,6 +56,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private long _dynamicRevision;
         private ulong _firstAnchor;
         private long _rateEnvironmentRevision;
+        private bool _observedEarlyEnvironment;
         private bool _terminal;
         private string _environmentDescriptor;
         private readonly Dictionary<long, string> _environmentHashes = new Dictionary<long, string>();
@@ -246,6 +247,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 presentation.Controller.RegionGridId != snapshot.GridId || presentation.Controller.RegionRevision != snapshot.Revision ||
                 presentation.Controller.RegionMode != snapshot.Mode) return;
             var actors = Object.FindObjectsByType<PlayerActorIdentity>(FindObjectsSortMode.None);
+            var partner = _binding.FieldPartner;
+            if (!partner.HasValue || partner.Value.MaxHealth <= 0 ||
+                partner.Value.Player != descriptor.Participants.Single(member => member.IsHost).PlayerId) return;
             if (!_binding.Matches.TryResolveParticipant(_session.LocalConnectionId, out PlayerId player) ||
                 actors.Length != 1 || actors[0].PlayerId != player) return;
             var localCamera = CameraManager.Current;
@@ -266,9 +270,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_sent.Contains(_lastMatch + "/ClockRate") && matchTime.Snapshot.Rate == 1 &&
                     environment.Revision > _rateEnvironmentRevision) phaseName = "ClockReset";
             }
-            if (phaseName == "ClockRate") _rateEnvironmentRevision = environment.Revision;
+            // 환경과 게임 시계는 서로 다른 채널로 도착합니다. 먼저 수신한 환경 갱신을 진단 기록에 남깁니다.
+            if (phaseName == "ClockRate" && _sent.Contains(_lastMatch + "/ClockRate") &&
+                environment.Revision > _rateEnvironmentRevision && !_observedEarlyEnvironment)
+            {
+                _observedEarlyEnvironment = true;
+                Debug.Log($"CORE_NETWORK_PROBE_ENV_BEFORE_CLOCK {_rateEnvironmentRevision} -> {environment.Revision}");
+            }
             if ((phaseName == "Dynamic" || phaseName == "Release") && cycle.Phase != DayNightPhase.Night) return;
             if (phaseName == "Dynamic") { _dynamicCount = snapshot.CapturedCellCount; _dynamicRevision = snapshot.Revision; }
+            if (phaseName == "Restart" && !_sent.Contains(_lastMatch + "/Restart"))
+                CheckPartnerVisibility(actors[0].gameObject);
             SendOnce(new Probe
             {
                 Phase = phaseName, Match = snapshot.MatchId.Value, Descriptor = _lastDescriptor,
@@ -285,12 +297,27 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 EnvironmentHash = Hash(EnvironmentReplicationCodec.Encode(new EnvironmentReplicationFrame(descriptor.DescriptorId, environment)))
             });
         }
+        // 각 매치 마지막 프레임에 Host의 원격 캐릭터와 양쪽 로컬 캐릭터를 차례로 검사합니다.
+        private void CheckPartnerVisibility(GameObject actor, bool remote = false)
+        {
+            if (!_binding.FieldPartner.HasValue)
+                throw new InvalidOperationException("Missing field partner before leaving.");
+            // 비활성 중 조회나 Pump 없이 복귀해도 이전 관측이 살아나면 안 됩니다.
+            actor.SetActive(false);
+            actor.SetActive(true);
+            if (_binding.FieldPartner.HasValue)
+                throw new InvalidOperationException("Stale partner reappeared before a new observation.");
+            Debug.Log("CORE_NETWORK_PROBE_PARTNER_REENTRY " + _role + (remote ? " remote" : " local"));
+        }
+
         private void SendOnce(Probe value)
         {
             string key = value.Match + "/" + value.Phase;
             if (_sent.Contains(key)) return;
             value.Run = _run;
             if (!_probe.TrySend(0, Encoding.UTF8.GetBytes(JsonUtility.ToJson(value)))) return;
+            // Host가 받은 2배속 시점과 같은 기준을 보존해야 먼저 온 환경 갱신도 판별할 수 있습니다.
+            if (value.Phase == "ClockRate") _rateEnvironmentRevision = value.EnvironmentRevision;
             _sent.Add(key); _observations.Add(value);
             Debug.Log("CORE_NETWORK_PROBE_CLIENT " + value.Phase + " " + value.Match);
         }
@@ -385,6 +412,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     bool restart = packet.Phase == "Restart";
                     if (restart && packet.Anchor == _firstAnchor) throw new InvalidOperationException("Restart reused the old live anchor.");
+                    if (restart)
+                    {
+                        var host = _binding.Matches.Descriptor.Participants.Single(member => member.IsHost);
+                        CheckPartnerVisibility(_binding.GetComponent<InitialStageCompositionRoot>().LocalPlayerActors[host.PlayerId]);
+                    }
+                    else
+                    {
+                        if (!_binding.TryGetRemoteAuthorityActor(sender, out var remote))
+                            throw new InvalidOperationException("Missing remote actor before field exit.");
+                        CheckPartnerVisibility(remote, remote: true);
+                    }
                     _lastMatch = packet.Match;
                     if (!_binding.TryEndMatch()) throw new InvalidOperationException("Host end rejected.");
                     Move(restart ? "WaitFinalEndedAck" : "WaitEndedAck");
