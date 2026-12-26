@@ -87,6 +87,62 @@ public sealed class SquadAutomaticPlanningTests
         AssertUnlockState(.28, shouldUnlock: false);
     }
 
+    /// <summary>
+    /// 두 번째 분대가 중복 ID나 앞뒤 공백으로 첫 분대의 최소 점유율 40%를 우회하지 못하는지 확인합니다.
+    /// </summary>
+    /// <param name="secondId">지정 요청에서 앞뒤 공백을 제거하면 첫 분대와 같은 ID가 되는 입력입니다.</param>
+    [TestCase("normal")]
+    [TestCase("normal ")]
+    public void AutomaticPlan_InvalidSecondIdCannotBypassFirstCaptureThreshold(string secondId)
+    {
+        var planner = CreatePlanner(CreatePreset("normal", 2, minimumCapturePercent: 40), CreatePreset(secondId, 1));
+        var points = new[] { CreateSpawnCandidate("a", 0, 0) };
+        var snapshot = CreateSnapshot();
+        var settings = new SquadSelectionSettings();
+
+        // 중복 프리셋의 0%가 최저 해금 기준에 반영되면 잠금 사유가 사라지거나 두 번째 분대가 선택됩니다.
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(2, 2, captureRatio: 0), points, snapshot,
+            settings, new FixedRandom(), out var lockedPlans), Is.False);
+        Assert.That(lockedPlans, Is.Empty);
+        Assert.That(ReadLastRejectionReason(planner), Does.Contain("40%"));
+
+        // 첫 분대의 구성은 두 마리이므로 ID와 함께 실제 배정한 마릿수도 확인합니다.
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(2, 2, captureRatio: .4), points, snapshot,
+            settings, new FixedRandom(), out var unlockedPlans), Is.True);
+        Assert.That(unlockedPlans.Single().SquadOrder, Is.EqualTo("normal"));
+        Assert.That(CountEnemies(unlockedPlans.Single()), Is.EqualTo(2));
+        Assert.That(ReadLastRejectionReason(planner), Is.Null);
+    }
+
+    /// <summary>최초 분대가 자동 생산에서 제외되거나 예산을 초과해도 같은 ID의 저렴한 분대로 대체하지 않는지 확인합니다.</summary>
+    /// <param name="excludeFromProduction">최초 분대를 자동 생산에서 제외할지 결정합니다.</param>
+    /// <param name="spawnBudget">요청 예산입니다. 2이면 두 분대 모두 비용을 충족하고 1이면 중복 분대만 충족합니다.</param>
+    [TestCase(true, 2)]
+    [TestCase(false, 1)]
+    public void AutomaticPlan_DoesNotSubstituteDuplicateForIneligibleFirstPreset(bool excludeFromProduction, int spawnBudget)
+    {
+        var first = CreatePreset("normal", 2, excludeFromProduction: excludeFromProduction);
+        var planner = CreatePlanner(first, CreatePreset("normal", 1));
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(spawnBudget, 2),
+            new[] { CreateSpawnCandidate("a", 0, 0) }, CreateSnapshot(), new SquadSelectionSettings(),
+            new FixedRandom(), out var plans), Is.False);
+        Assert.That(plans, Is.Empty);
+        Assert.That(ReadLastRejectionReason(planner), Is.Null);
+    }
+
+    /// <summary>비용과 마릿수만 조회할 때도 각 ID의 최초 분대에만 한도를 적용하고 다른 ID는 그대로 반환하는지 확인합니다.</summary>
+    [Test]
+    public void GetSpawnablePresets_ResolvesDuplicateSquadOrdersBeforeApplyingLimits()
+    {
+        var first = CreatePreset("normal", 2, minimumCapturePercent: 40);
+        var other = CreatePreset("patrol", 1);
+        var planner = CreatePlanner(first, CreatePreset("normal", 1), other);
+
+        Assert.That(planner.GetSpawnablePresets(2, 2), Is.EquivalentTo(new[] { first, other }));
+        Assert.That(planner.GetSpawnablePresets(1, 2), Is.EqualTo(new[] { other }));
+        Assert.That(planner.GetSpawnablePresets(2, 1), Is.EqualTo(new[] { other }));
+    }
+
     /// <summary>실제 점유율이 기준보다 낮지만 소수 둘째 자리까지 반올림하면 같아지는 경우에도 미달로 안내하는지 확인합니다.</summary>
     [Test]
     public void AutomaticPlan_ReportsBelowThresholdWhenDisplayedRatioRoundsUpToMinimum()
