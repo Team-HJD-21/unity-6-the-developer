@@ -22,6 +22,7 @@
 
 - 퀸은 `chargePrefab`에 `SlimeQueenChargeFX`를 연결한다. 첫 번째 렌더러가 중심핵이고 나머지 다섯 개가 주변 방울이다.
 - 퀸의 발사 효과는 `EnemyProjectileGenerator.launchEffectPrefab`에 `SlimeQueenGelImpact`를 연결한다.
+- 적 투사체는 네트워크 생성 전에 매치 시계를 공유할 발사자의 `NetworkObjectId`를 초기값으로 지정한다. 체크포인트 복원 시에는 실행기 ID를 사용하며, 생성 이후에는 서버에서 ID가 달라진 경우에만 갱신한다.
 - 킹의 착지 충격파는 `BossSkillNetworkView.landingWavePrefab`에 `BossLandingWaveFX`를 연결한다.
 
 ## 슬라임 킹·퀸 중간보스
