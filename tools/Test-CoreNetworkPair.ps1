@@ -1,4 +1,4 @@
-# 실제 개발 빌드 두 개의 독립 프로세스로 Initial_Stage 네트워크 수명을 검증한다.
+# 같은 개발 빌드의 독립 프로세스 두 개로 Stage_1 네트워크 수명을 검증한다.
 # 이 스크립트가 시작한 PID만 관리하며 기존 Editor/사용자 게임 프로세스를 종료하지 않는다.
 [CmdletBinding()]
 param(
@@ -103,7 +103,7 @@ try {
         hostExit = $hostProcess.ExitCode; clientExit = $clientProcess.ExitCode; build = $hostResult.Build
         runtimeErrorSignatures = $runtimeErrors.Count; computeBufferShutdownWarnings = $shutdownWarnings.Count
         requiredPhases = $required; turretChecks = $hostResult.TurretChecks; turretFixtureScope = $hostResult.TurretFixtureScope
-        scope = 'Actual Initial_Stage; loopback; full HUD-frame hashes; active cohort disconnect. No full Player/Turret combat replication or GUI acceptance'
+        scope = 'Stage_1 loopback, HUD frame hashes and active cohort disconnect. Full combat replication and GUI acceptance are separate checks.'
     }
     $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDirectory 'verified.json') -Encoding utf8
     $completed = $true

@@ -1,4 +1,4 @@
-// Initial_Stage의 실제 연결과 Host/Client Scene 조립을 App 서비스에 연결합니다.
+// Stage의 실제 연결과 Host/Client Scene 조립을 App 서비스에 연결합니다.
 // 연결 시작·참가자 준비·Match 시작은 별도 API이며 접속 수로 자동 시작하지 않습니다.
 // 싱글 진입만 같은 명시 API를 순서대로 호출합니다. Feature 객체 복제는 각 담당의 책임입니다.
 using System;
@@ -178,6 +178,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryStartHost()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             bool started = _session.TryStartHost();
             EnsureTransports();
             return started;
@@ -196,6 +197,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryStartClient()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             bool started = _session.TryStartClient();
             EnsureTransports();
             return started;
@@ -205,6 +207,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TryPrepareMatch()
         {
             ThrowIfUnavailable();
+            if (!_app.Services.IsPlatformReadyForPlay) return false;
             EnsureTransports();
             if (!_session.IsServer || _matches == null || _matches.Phase == NetworkMatchPhase.Running)
                 return false;
@@ -516,8 +519,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 TeamPings?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
-            if (!_entryPending || _disposed || _app == null)
+            if (!_entryPending || _disposed || _app == null || !_app.IsInitialized) return;
+            // 로그인 중에는 기다리되 실패한 요청은 매 프레임 다시 검사하지 않는다.
+            if (_app.IsPlatformSigningIn) return;
+            if (!_app.Services.IsPlatformReadyForPlay)
+            {
+                _entryPending = false;
+                if (_entry == InitialStageNetworkEntry.Manual) return;
+                LastFailure = string.IsNullOrEmpty(_app.PlatformSignInError)
+                    ? "Steam 사용자를 확인하지 못했습니다." : _app.PlatformSignInError;
+                _app.PlatformReady += ResumeEntry;
+                _app.Screens.ShowPlatformFailure();
                 return;
+            }
             _entryPending = false;
             try
             {
@@ -532,11 +546,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); }
         }
 
+        private void ResumeEntry()
+        {
+            _app.PlatformReady -= ResumeEntry;
+            if (_disposed || _app.SceneTransitions.IsTransitioning) return;
+            LastFailure = string.Empty;
+            _entryPending = true;
+        }
+
         private void OnDestroy()
         {
             if (_disposed)
                 return;
             _disposed = true;
+            if (_app != null) _app.PlatformReady -= ResumeEntry;
             if (_session != null)
             {
                 _session.StateChanged -= OnConnectionState;

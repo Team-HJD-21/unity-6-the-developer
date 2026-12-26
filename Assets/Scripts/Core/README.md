@@ -113,7 +113,7 @@ sequenceDiagram
 | Contracts | 외부에 요구하거나 제공하는 인터페이스/요청·결과 계약. 누가 구현하는지는 조립부가 결정 |
 | Application | 규칙과 port를 호출하는 실행 절차. MatchSession, GameFlowController, 시간·예약·체크포인트 조율 |
 | Bootstrap | 실제 객체를 만들고 연결하는 Unity 진입/Scene 조립부. Core와 Feature가 만나는 위치 |
-| Infrastructure | Unity Scene, NGO, binary 파일 IO 등 외부 기술 adapter. Fakes는 외부 서비스를 대신하는 개발/검사 구현 |
+| Infrastructure | Unity Scene, NGO, Steam, binary 파일 IO 등 외부 기술을 연결한다. 테스트 대역은 해당 테스트 어셈블리에 둔다. |
 | Content | 디자이너가 제작한 정의/카탈로그의 authoring과 runtime 읽기 |
 | Presentation | 입력·화면·카메라·실제 Unity 객체의 표현 adapter. 원본 게임 규칙을 소유하지 않음 |
 | Editor | Game Debugger·Scene View·제작 도구. Player 빌드의 필수 runtime과 분리 |
@@ -134,7 +134,7 @@ flowchart TD
     Tool --> Data
 ```
 
-실제 asmdef가 컴파일 경계를 결정한다. Domain/Application/Contracts와 Infrastructure.Fakes는 엔진 참조가 없는 구성이다. Feature의 MonoBehaviour·Steam/NGO SDK 타입을 Domain에 넣지 않는다. 공개 서비스는 주입받고 Feature가 전역 AppRoot/Manager를 찾아 상태를 직접 바꾸지 않게 한다.
+실제 asmdef가 컴파일 경계를 결정한다. Domain/Application/Contracts는 엔진 참조가 없는 구성이다. Feature의 MonoBehaviour·Steam/NGO SDK 타입을 Domain에 넣지 않는다. 공개 서비스는 주입받고 Feature가 전역 AppRoot/Manager를 찾아 상태를 직접 바꾸지 않게 한다.
 
 ## 주요 사용 경계
 
@@ -166,7 +166,7 @@ App은 플랫폼/프로필·네트워크 연결·Scene 전환·저장소처럼 �
 - Weather/Time: Core 공용 clock/scheduler와 환경 발행·Client 표현은 연결했다. 낮밤 producer는 이번에 Core에서 추가했다. 날씨 선택·고유 저장과 포털은 김진태 담당 범위를 따른다.
 - Player/Enemy/터렛/CU의 실제 writer와 재생성을 연결했다. 전체 저장은 Weather writer 누락으로 차단한다. 제품 경제와 2인 재접속은 별도다.
 - 시작 우주선의 실제 Player/Camera와 Host 출입문은 Core 이동 경계에 연결했다. 원격 Client 출입 권위·제작 콘솔 버튼은 World/Player 담당자와 후속 연결이 필요하다. Debugger 요청이 실제 콘솔 UX의 완료를 뜻하지 않는다.
-- Steam 플랫폼은 설정에 따라 실제 SDK/개발 구현을 선택한다. Backend·실제 프로필 인증은 후속이며 Profile은 개발 Fake다. 계정·성장 원본과 체크포인트를 분리한다.
+- 로컬 실행에는 플랫폼 계정이 없다. Steam을 선택하면 SDK와 사용자가 준비돼야 출격할 수 있다. 현재 성장은 로컬 저장이 담당하며 `IProfileService`는 아직 구현체가 없는 Backend 계약이다. [플랫폼 사용과 검증](../../../Docs/02_architecture/04_networking/steam-api.md)을 참고한다.
 - 최신 main `1a03e9a91`은 통합했다. 격리 Windows Build/두 프로세스의 공유 Scene·시계/환경 흐름을 확인했으며, 실제 원격 Player 전투와 제품 전체 승패·운영 Weather 저장·팀 통합 Build 인수는 별도다.
 
 과거 작업 공간의 제외/보류 이력은 [HOLD 목록](../../../Docs/99_archive/planning-links/2026-11-02-feature-integration-hold.md)에 보존한다. 이 이력을 최신 main의 승인된 계약까지 미구현이라는 뜻으로 해석하지 않는다. 기반 통합 당시 범위와 검증은 [main 통합 기록](../../../Docs/99_archive/planning-links/2026-11-05-foundation-main-integration.md)을 따른다.
