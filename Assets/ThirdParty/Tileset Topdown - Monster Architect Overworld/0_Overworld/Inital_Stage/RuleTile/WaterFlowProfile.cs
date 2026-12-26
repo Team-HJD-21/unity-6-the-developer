@@ -3,7 +3,7 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "The Developer/Water Flow Profile")]
 public sealed class WaterFlowProfile : ScriptableObject
 {
-    public enum WaterMode { Stage1Automatic, Lake, River }
+    public enum WaterMode { AutomaticCoastAndPonds, Lake, River }
 
     [SerializeField] private WaterMode mode;
     [SerializeField, Min(0f)] private float speed = 1.5f;

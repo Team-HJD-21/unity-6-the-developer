@@ -71,7 +71,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
             bounds.size.x > SystemInfo.maxTextureSize || bounds.size.y > SystemInfo.maxTextureSize) return;
         Tilemap groundMap = land ? land : FindLand(map);
         if (!groundMap) return;
-        var mode = activeProfile ? activeProfile.Mode : WaterFlowProfile.WaterMode.Stage1Automatic;
+        var mode = activeProfile ? activeProfile.Mode : WaterFlowProfile.WaterMode.AutomaticCoastAndPonds;
         builtMode = mode;
         var shader = Resources.Load<Shader>("WaterSurfaceWaves");
         if (!shader) return;
@@ -110,7 +110,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
         // 맵 밖에서 육지를 통과하지 않고 닿는 칸만 바다로 분류한다.
         var ocean = new bool[tiles.Length];
         var queue = new System.Collections.Generic.Queue<int>();
-        if (mode == WaterFlowProfile.WaterMode.Stage1Automatic && flowArea == null)
+        if (mode == WaterFlowProfile.WaterMode.AutomaticCoastAndPonds && flowArea == null)
         {
             for (int i = 0; i < tiles.Length; i++)
                 if (i < width || i >= tiles.Length - width || i % width == 0 || i % width == width - 1)

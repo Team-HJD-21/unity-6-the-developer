@@ -15,7 +15,7 @@ Stage 1과 Stage 2는 제작된 씬의 물 표현을 사용한다. 공용 Water 
 
 1. 물 타일맵에서 Add Component → The Developer → Water Flow Surface를 선택한다. 이미 컴포넌트가 있으면 그 자리에서 설정한다.
 2. 같은 Grid의 `Field_Map_Base` 또는 `Initial_Overworld_Base`와 물 타일맵의 `Water_Pool` 타일은 자동으로 찾는다. 다른 이름을 쓰는 맵은 Land와 Water에 직접 지정한다.
-3. Project 창에서 Create → The Developer → Water Flow Profile로 프로필을 만들고 Profile에 연결한다. Mode는 Stage1Automatic, Lake, River 중에서 고른다. River Direction의 (0, -1)은 아래로 흐르게 한다.
+3. Project 창에서 Create → The Developer → Water Flow Profile로 프로필을 만들고 Profile에 연결한다. Mode는 AutomaticCoastAndPonds, Lake, River 중에서 고른다. River Direction의 (0, -1)은 아래로 흐르게 한다.
 4. Preview In Edit Mode를 켜면 씬에서 미리볼 수 있다. 강 안의 연못은 Still Water Areas에 타일맵 셀 좌표로 입력하고 Still Water Feather로 경계를 부드럽게 한다.
 5. 프로필을 공유하면 해당 값을 참조하는 스테이지에 함께 적용된다. 스테이지 하나만 바꾸고 싶으면 프로필 에셋을 복제한 뒤 연결한다.
 
