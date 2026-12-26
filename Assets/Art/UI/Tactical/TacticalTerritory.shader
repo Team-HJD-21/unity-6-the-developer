@@ -3,6 +3,7 @@ Shader "The Developer/UI/TacticalTerritory"
  Properties
  {
   [HideInInspector] _LandMask("Land", 2D) = "white" {}
+  [HideInInspector] _ShoreDistance("Shore distance", 2D) = "white" {}
         [HideInInspector] _LandBounds("Land XY", Vector) = (0,0,0,0)
   [HideInInspector] _EdgeMotion("Edge motion",Float)=0
   [HideInInspector] _EdgeMode("Edge mode",Float)=0
@@ -39,7 +40,7 @@ Shader "The Developer/UI/TacticalTerritory"
    #include "UnityUI.cginc"
    struct a2v {float4 vertex:POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;};
    struct v2f {float4 vertex:SV_POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;float4 world:TEXCOORD1;};
-   sampler2D _LandMask;
+   sampler2D _LandMask, _ShoreDistance;
    float4 _LandBounds;
    float _EdgeMode, _EdgeMotion;
    sampler2D _MainTex, _FieldSight;
@@ -51,18 +52,17 @@ Shader "The Developer/UI/TacticalTerritory"
    {
     if (_EdgeMode > .5)
     {
+     fixed4 edge = i.color;
      if (i.uv.x > .5)
      {
-      float2 land = i.uv - float2(2,0);
+      bool ground = i.uv.x > 4.5;
+      float2 land = i.uv - float2(ground ? 6 : 2, 0);
       if (any(land < 0) || any(land >= 1)) discard;
       clip(tex2D(_LandMask,land).r - .5);
-     }
-     fixed4 edge = i.color;
-     if (i.uv.x > .5 && edge.a > .7)
-     {
-      float2 xy = (i.uv - float2(2,0)) * _LandBounds.zw + _LandBounds.xy;
+      if (ground) edge.a *= smoothstep(.30, 1, tex2D(_ShoreDistance,land).r);
+      float2 xy = land * _LandBounds.zw + _LandBounds.xy;
       float sweep = pow(saturate(.5 + .5*cos(dot(xy,float2(.39,.31)) - _Time.y*1.6)),9);
-      edge.rgb = lerp(edge.rgb, float3(.92,1,1), sweep*.48*_EdgeMotion);
+      if (i.color.a > .7) edge.rgb = lerp(edge.rgb, float3(.92,1,1), sweep*.48*_EdgeMotion);
      }
      #ifdef UNITY_UI_CLIP_RECT
      edge.a *= UnityGet2DClipping(i.world.xy,_ClipRect);

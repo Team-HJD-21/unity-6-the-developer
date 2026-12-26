@@ -11,7 +11,6 @@ using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Infrastructure;
-using TeamHJD.Game.Infrastructure.Fakes;
 using UnityEngine;
 
 namespace TeamHJD.Game.Tests.EditMode
@@ -48,8 +47,7 @@ namespace TeamHJD.Game.Tests.EditMode
             _scenes = new FakeSceneFlow();
             _object = new GameObject("Mission recovery IO test");
             _app = _object.AddComponent<AppRoot>();
-            _app.Initialize(new AppServices(
-                new FakePlatformService(new PlatformUser(new PlayerId("test"), "Test")), _scenes,
+            _app.Initialize(new AppServices(_scenes,
                 checkpointStore: _store, checkpointPayloads: new BinaryCheckpointPayloadCodec()));
         }
 

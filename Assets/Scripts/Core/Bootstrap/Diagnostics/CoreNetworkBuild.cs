@@ -1,4 +1,4 @@
-// 개발 빌드에서만 Initial_Stage의 명시적 연결 API를 두 실행 파일로 검증합니다.
+// 개발 빌드에서 Stage_1의 명시적 연결 API를 두 프로세스로 검증합니다.
 // 실제 Scene/설정/지역/NetworkObject를 사용하며 게임 규칙이나 권한 구현을 대체하지 않습니다.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
@@ -60,21 +60,28 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private string _environmentDescriptor;
         private readonly Dictionary<long, string> _environmentHashes = new Dictionary<long, string>();
 
+        /// <summary>검사 실행과 임시 저장소 선택에서 같은 역할만 인정합니다.</summary>
+        public static string ReadRole(string[] args)
+        {
+            string role = Option(args, "--core-network-role");
+            return role == "host" || role == "client" ? role : null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void LaunchIfRequested()
         {
             string[] args = Environment.GetCommandLineArgs();
-            string role = Option(args, "--core-network-role");
-            if (string.IsNullOrEmpty(role)) return;
+            string role = ReadRole(args);
+            if (role == null) return;
             var binding = Object.FindAnyObjectByType<InitialStageNetworkBinding>();
-            if (binding == null) throw new InvalidOperationException("The build probe requires the authored Initial_Stage.");
+            if (binding == null) throw new InvalidOperationException("The build probe requires the Stage_1 network binding.");
             binding.ConfigureEntry(InitialStageNetworkEntry.Manual);
             var owner = new GameObject("Core Network Build Validation");
             DontDestroyOnLoad(owner);
             var runner = owner.AddComponent<CoreNetworkBuild>();
             runner._role = role; runner._run = Option(args, "--core-network-run");
             runner._path = Option(args, "--core-network-result");
-            if ((role != "host" && role != "client") || string.IsNullOrEmpty(runner._run) ||
+            if (string.IsNullOrEmpty(runner._run) ||
                 string.IsNullOrEmpty(runner._path) || !ushort.TryParse(Option(args, "--core-network-port"), out runner._port))
             { runner.Fail("Invalid development probe arguments."); return; }
             runner._binding = binding; runner.Move("Connect");
