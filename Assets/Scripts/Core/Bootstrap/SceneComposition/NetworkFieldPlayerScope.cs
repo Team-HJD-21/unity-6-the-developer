@@ -89,7 +89,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                             Actor = actor, Input = input, Health = health, Registration = registration
                         };
                         _remotePlayers.Add(peer.ConnectionId, remote);
-                        remote.Presence.LeftField += ClearPartner;
+                        remote.Presence.LeftField += OnGuestLeftField;
                         if (remote.Combat != null) remote.Combat.Performed += ConfirmGuestAction;
                     }
                     _transport.InputReceived += ReceiveInput;
@@ -128,10 +128,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (!IsCurrent || !_remotePlayers.TryGetValue(connection, out var player) ||
                 player.Actor == null || player.Actor.scene != _fieldScene || sequence <= player.InputSequence) return;
             player.InputSequence = sequence;
-            player.LastInputAt = Time.unscaledTimeAsDouble;
-            player.IsReceivingInput = true;
             bool dashPressed = dashSequence > player.DashSequence;
             if (dashPressed) player.DashSequence = dashSequence;
+            // 이탈 직전 입력이 늦게 도착할 수 있습니다. 순번만 소비해 복귀 후 대시가 재생되지 않게 합니다.
+            if (!CanAcceptInput(player)) return;
+            player.LastInputAt = Time.unscaledTimeAsDouble;
+            player.IsReceivingInput = true;
             player.Input.ApplyRemoteMovement(direction, dashPressed);
         }
 
@@ -142,6 +144,23 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void ClearPartner() => _partner = null;
 
+        private bool CanAcceptInput(RemotePlayer player) =>
+            InField(player.Presence) && player.Presence.CanSimulateField && player.Health.CurrentHealth > 0;
+
+        private static void StopMoving(RemotePlayer player)
+        {
+            if (!player.IsReceivingInput) return;
+            player.IsReceivingInput = false;
+            if (player.Actor != null) player.Input.ApplyRemoteMovement(Vector2.zero, false);
+        }
+
+        private void OnGuestLeftField()
+        {
+            ClearPartner();
+            foreach (var player in _remotePlayers.Values)
+                if (!InField(player.Presence)) StopMoving(player);
+        }
+
         private void RequestAction(FieldCombatAction action)
         {
             if (IsCurrent && HasLocalFieldActor) _transport.SendRequest(++_actionSequence, action);
@@ -151,7 +170,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (!IsCurrent || !_remotePlayers.TryGetValue(sender, out var player) || player.Combat == null ||
                 player.Actor == null || !player.Actor.activeInHierarchy || player.Actor.scene != _fieldScene ||
-                player.Health.CurrentHealth <= 0) return;
+                !CanAcceptInput(player)) return;
             // 발사 가능 여부와 탄약·쿨다운 검사는 해당 캐릭터가 담당합니다. 수신만으로 성공을 전파하지 않습니다.
             player.Combat.QueueRemoteRequest(action);
         }
@@ -225,16 +244,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     ReleaseRemote(player);
                     continue;
                 }
-                if (player.Actor.scene != _fieldScene) continue;
-                if (player.IsReceivingInput && now - player.LastInputAt >= MovementTimeout)
-                {
-                    player.IsReceivingInput = false;
-                    player.Input.ApplyRemoteMovement(Vector2.zero, false);
-                }
+                if (player.IsReceivingInput && (!CanAcceptInput(player) || now - player.LastInputAt >= MovementTimeout))
+                    StopMoving(player);
+                if (!InField(player.Presence)) continue;
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
                         player.Health.CurrentHealth, player.Health.MaxHealth,
-                        localInField && InField(player.Presence) ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
+                        localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
             }
         }
 
@@ -252,7 +268,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (registration == null) return;
             player.Registration = null;
             // 네이티브 actor가 먼저 사라져도 관리 이벤트 구독은 한 번만 정리합니다.
-            if (!ReferenceEquals(player.Presence, null)) player.Presence.LeftField -= ClearPartner;
+            if (!ReferenceEquals(player.Presence, null)) player.Presence.LeftField -= OnGuestLeftField;
             if (player.Combat != null) player.Combat.Performed -= ConfirmGuestAction;
             ClearPartner();
             registration.Dispose();

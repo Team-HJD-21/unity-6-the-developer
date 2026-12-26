@@ -68,10 +68,11 @@ NGO 프로토콜 2부터 Host와 Guest는 같은 빌드를 사용한다. NGO가 
 
 | 경로 | 자료와 확인할 동작 |
 |---|---|
-| `InitialStageNetworkBinding.FieldPartner` | Host는 원격 캐릭터를 직접 읽고, Guest는 기존 위치·체력 메시지에 함께 온 Host 상태를 읽는다. 위치, 현재·최대 체력과 참가자 ID를 제공한다. 로컬 캐릭터 이탈·비활성화, 매치 종료 또는 1초간 미수신 시 null이다. 복귀 시 새 관측 전까지 이전 값을 표시하지 않는다. 이 값으로 충돌체나 두 번째 로컬 Player를 생성하지 않는다. |
+| `InitialStageNetworkBinding.FieldPartner` | Host는 원격 캐릭터를 직접 읽고, Guest는 위치·체력 메시지에 함께 온 Host 상태를 읽는다. 양쪽 중 한 명이 필드를 떠나면 각 클라이언트가 이탈을 확인한 시점에 관측값을 지운다. 매치 종료 또는 1초간 미수신 시에도 null이다. 복귀 후 새 관측 전까지 이전 값을 표시하지 않는다. 이 값으로 충돌체나 두 번째 로컬 Player를 생성하지 않는다. |
+| `NetworkFieldPlayerScope.ReceiveInput` | Host는 사망·필드 이탈·시뮬레이션 정지 중 이동을 중단한다. 이때 도착한 이동과 대시 순번은 소비하고 적용하지 않는다. 유효한 입력이 0.3초 동안 끊겨도 이동을 중단한다. |
 | `IFieldCombatBinding.Requested` | Guest가 1~4 무기 슬롯, 사격, Q/E와 목표 좌표를 전달한다. 입력에 행위자나 피해량을 싣지 않는다. |
 | `NgoFieldPlayerTransport.OnCombat` | 고정 2인 연결의 발신자, 세대, 순번, 자료 크기와 값 범위를 확인한다. 중복·과거 요청은 폐기한다. |
-| `NetworkFieldPlayerScope.ReceiveAction` | 해당 연결의 살아 있는 Field 캐릭터에만 `QueueRemoteRequest`로 넘긴다. 실제 수행한 Player가 `Performed`를 발행해야만 Host가 수행자와 결과를 전송한다. |
+| `NetworkFieldPlayerScope.ReceiveAction` | 해당 연결의 살아 있는 Field 캐릭터가 필드 시계에 따라 행동할 수 있을 때만 `QueueRemoteRequest`로 넘긴다. 실제 수행한 Player가 `Performed`를 발행해야만 Host가 수행자와 결과를 전송한다. |
 | `PresentConfirmed` | Guest에서 해당 캐릭터의 결과를 표현한다. 장비 소모·피해·보상을 다시 계산하지 않는다. |
 
 **Player 담당 연결이 남아 있다.** `Assets/Scripts/Features/Player/PlayerControlState.NetworkField.cs`에는 이동 바인딩만 있다. 같은 캐릭터에 위 선택 계약을 연결하고 `RemotePlayerInputController.SampleFrame`, `ResolvePrimaryAttack`, `PlayerControlState.CanAct`에서 원격 요청과 로컬 입력을 구분해야 한다. 원격 캐릭터의 로컬 키 입력 차단은 유지한다. 표시 담당은 동료의 월드 표시와 지도에 `FieldPartner`를 사용한다. 현재 Core만으로 실제 원격 총기·스킬 연출이 나오지는 않는다.
