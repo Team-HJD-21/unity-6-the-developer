@@ -150,6 +150,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             if (_edgeMaterial == null && surface != null && surface.LandMask != null)
             {
                 _regionMaterial.SetTexture("_LandMask", surface.LandMask);
+                _regionMaterial.SetTexture("_ShoreDistance", surface.ShoreDistance);
                 _regionMaterial.SetVector("_LandBounds", surface.LandBounds);
                 _edgeMaterial = new Material(_regionMaterial) { name = "Tactical land edges" };
                 _edgeMaterial.SetFloat("_EdgeMode", 1);
