@@ -10,6 +10,7 @@ public class EnemyCloseRangeAbility : EnemyAbility
 
     [Header("공격 설정")]
     [SerializeField] private int attackDamage = 5;
+    protected virtual int AttackDamage => attackDamage;
 
     // Unity 생명주기
 
@@ -59,7 +60,7 @@ public class EnemyCloseRangeAbility : EnemyAbility
     protected bool ApplyDamage(TargetableComponent target)
     {
         return target != null && target.CanBeTargeted &&
-               target.TryApplyDamage(attackDamage, GetComponentInParent<EnemyHealth>());
+               target.TryApplyDamage(AttackDamage, GetComponentInParent<EnemyHealth>());
     }
 
     /// <summary>

@@ -132,7 +132,7 @@ public abstract class EnemyController : MonoBehaviour
     // 파생 클래스 공통 처리
 
     /// <summary>
-    /// 능력 발동에 성공하면 애니메이션을 재생한다.
+    /// 능력 발동에 성공하면 해당 능력이 요청한 공격 트리거만 전달한다.
     /// 같은 행동 실행에서 조건을 통과한 경우 중복 검사를 생략한다.
     /// </summary>
     protected bool TryUseAbility(bool conditionAlreadyChecked = false)
@@ -140,7 +140,8 @@ public abstract class EnemyController : MonoBehaviour
         if (enemyAbility == null || !enemyAbility.TryUse(conditionAlreadyChecked))
             return false;
 
-        enemyAnimation.PlayAbilityAnimation();
+        if (enemyAbility.UsesAttackTrigger)
+            enemyAnimation.PlayAbilityAnimation(enemyAbility.UsesSingleShotAnimation);
         return true;
     }
 

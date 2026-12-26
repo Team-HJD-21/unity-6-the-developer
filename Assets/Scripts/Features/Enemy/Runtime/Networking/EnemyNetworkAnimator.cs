@@ -15,6 +15,7 @@ public class EnemyNetworkAnimator : NetworkBehaviour
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
     private static readonly int MoveAnimSpeedHash = Animator.StringToHash("MoveAnimSpeed");
     private static readonly int AttackHash = Animator.StringToHash("Attack");
+    private static readonly int SingleShotHash = Animator.StringToHash("SingleShot");
 
     // 네트워크 상태
     private readonly NetworkVariable<EnemyAnimatorState> _movementState = new();
@@ -64,24 +65,25 @@ public class EnemyNetworkAnimator : NetworkBehaviour
     /// <summary>
     /// 공격을 모든 클라이언트에 전달한다.
     /// </summary>
-    public void PlayAttack()
+    public void PlayAttack(bool singleShot = false)
     {
         if (!IsSpawned || !IsServer)
             return;
 
         // 서버에서도 종료 Animation Event가 실행되도록 직접 재생한다.
-        _animator.SetTrigger(AttackHash);
+        _animator.SetTrigger(singleShot ? SingleShotHash : AttackHash);
         GetComponent<EnemyAnimation>()?.PlayAbilitySound();
         PlayAttackRpc(
             _animator.GetFloat(MoveXHash),
-            _animator.GetFloat(MoveYHash));
+            _animator.GetFloat(MoveYHash),
+            singleShot);
     }
 
     /// <summary>
     /// 공격 이벤트를 로컬 Animator에 한 번만 적용한다.
     /// </summary>
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-    private void PlayAttackRpc(float moveX, float moveY)
+    private void PlayAttackRpc(float moveX, float moveY, bool singleShot)
     {
         // Host는 서버에서 이미 재생했으므로 중복 Trigger를 방지한다.
         if (IsServer)
@@ -89,7 +91,7 @@ public class EnemyNetworkAnimator : NetworkBehaviour
 
         _animator.SetFloat(MoveXHash, moveX);
         _animator.SetFloat(MoveYHash, moveY);
-        _animator.SetTrigger(AttackHash);
+        _animator.SetTrigger(singleShot ? SingleShotHash : AttackHash);
         GetComponent<EnemyAnimation>()?.PlayAbilitySound();
     }
     /// <summary>

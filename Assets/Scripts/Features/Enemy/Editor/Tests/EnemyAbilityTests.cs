@@ -1,6 +1,9 @@
 using NUnit.Framework;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
+using TeamHJD.Game.Enemy.Contracts;
+using TeamHJD.Game.Presentation.Scene;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -9,7 +12,7 @@ using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 공통 능력의 조건·쿨타임·근접 피해와 기준 프리팹 설정을 검사한다.
+/// 공통 능력의 발동 조건, 쿨타임, 근접 피해, 범위 효과 대상 판정과 기준 프리팹 설정을 검사합니다.
 /// </summary>
 public sealed class EnemyAbilityTests
 {
@@ -25,6 +28,44 @@ public sealed class EnemyAbilityTests
     public void TearDown()
     {
         EditorSceneManager.ClosePreviewScene(_scene);
+    }
+
+    [Test]
+    public void AreaSlow_ClearBeforeFinishStep_ReleasesPreviousAndNewPlayersOnce()
+    {
+        var owner = Create("Owner").AddComponent<EnemyAbilityTestProbe>();
+        var type = typeof(EnemyAbility).Assembly.GetType("AreaSlowTracker", true);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var tracker = System.Activator.CreateInstance(type, flags, null, new object[] { owner, 42, null }, null);
+        void Call(string name, params object[] args) => type.GetMethod(name, flags).Invoke(tracker, args);
+
+        SlimeAreaSlowProbe AddPlayer(float x)
+        {
+            var player = Create("Player");
+            player.layer = LayerMask.NameToLayer("PlayerHurtbox");
+            player.transform.position = Vector3.right * x;
+            player.AddComponent<CircleCollider2D>().isTrigger = true;
+            var target = player.AddComponent<TargetableComponent>();
+            target.SetTargetType(TargetType.Player);
+            target.SetHealth(100, 100);
+            return player.AddComponent<SlimeAreaSlowProbe>();
+        }
+
+        var previous = AddPlayer(0f);
+        var staying = AddPlayer(2f);
+        var entering = AddPlayer(4f);
+        Physics2D.SyncTransforms();
+        Call("Collect", Vector2.right, 1.5f, 0.8f);
+        Call("FinishStep");
+        Call("Collect", Vector2.right * 3f, 1.5f, 0.8f);
+        Call("Clear");
+        Call("Clear");
+
+        foreach (var player in new[] { previous, staying, entering })
+        {
+            Assert.That(player.AreaSets, Is.EqualTo(1));
+            Assert.That(player.AreaClears, Is.EqualTo(1));
+        }
     }
 
     [Test]
@@ -185,6 +226,115 @@ public sealed class EnemyAbilityTests
         Assert.That(settings.FindProperty("attackDamage").intValue, Is.EqualTo(5));
     }
 
+    /// <summary>탐색은 상체와 발을 모두 수집하고, 지면 피해는 상체를 제외하면서 시설 레이어를 유지하는지 검사합니다.</summary>
+    [Test]
+    public void AreaFilters_SeparatePlayerDetectionFromGroundHits()
+    {
+        var rules = typeof(EnemyAbility).Assembly.GetType("EnemyAreaTargetRules", true);
+        ContactFilter2D ReadFilter(string name) =>
+            (ContactFilter2D)rules.GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+
+        var detection = ReadFilter("PlayerDetectionFilter");
+        var feet = ReadFilter("PlayerFeetFilter");
+        var explosion = ReadFilter("ExplosionFilter");
+        int feetMask = LayerMask.GetMask("PlayerFeetBox");
+        int hurtboxMask = LayerMask.GetMask("PlayerHurtbox");
+
+        Assert.That(detection.useLayerMask && detection.useTriggers, Is.True);
+        Assert.That(detection.layerMask.value, Is.EqualTo(feetMask | hurtboxMask));
+        Assert.That(feet.useLayerMask, Is.True);
+        Assert.That(feet.useTriggers, Is.False);
+        Assert.That(feet.layerMask.value, Is.EqualTo(feetMask));
+        Assert.That(explosion.useLayerMask && explosion.useTriggers, Is.True);
+        Assert.That(explosion.layerMask.value, Is.EqualTo(Physics2D.AllLayers & ~hurtboxMask));
+    }
+
+    [TestCase(1f, "PlayerFeetBox", false, true)]
+    [TestCase(1.01f, "PlayerFeetBox", false, false)]
+    [TestCase(0f, "PlayerFeetBox", true, false)]
+    [TestCase(0f, "PlayerHurtbox", false, false)]
+    public void GroundArea_RequiresSolidFeetAndPivotInsideRadius(float distance, string layer, bool trigger, bool expected)
+    {
+        var player = Create("Player");
+        player.layer = LayerMask.NameToLayer(layer);
+        player.transform.position = Vector3.right * distance;
+        var hit = player.AddComponent<BoxCollider2D>();
+        hit.isTrigger = trigger;
+        var target = player.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+
+        var rules = typeof(EnemyAbility).Assembly.GetType("EnemyAreaTargetRules", true);
+        var isHit = rules.GetMethod("IsHitByGroundCircle", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(isHit.Invoke(null, new object[] { target, hit, Vector2.zero, 1f }), Is.EqualTo(expected));
+    }
+
+    [TestCase(4)]
+    [TestCase(5)]
+    [TestCase(6)]
+    [TestCase(7)]
+    public void RangedCheckpoint_ReadsOnlyFieldsPresentInSavedVersion(int version)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(true);  // 애니메이션 이벤트 사용
+        writer.Write(true);  // 공격 실행 중
+        writer.Write(true);  // 발사 대기 중
+        writer.Write(1f);
+        writer.Write(0f);
+        writer.Write(false);
+        writer.Write(false);
+        if (version >= 6)
+        {
+            writer.Write(2);
+            writer.Write(false);
+        }
+        if (version >= 7)
+        {
+            writer.Write(true);
+            writer.Write((byte)2); // 후속탄 준비 단계
+            writer.Write(3f);
+            writer.Write(4f);
+            writer.Write(0f);
+            writer.Write(1f);
+            writer.Write(0f);
+            writer.Write(.25d);
+        }
+        // 바로 뒤의 저장 항목까지 읽거나 현재 항목을 덜 읽으면 표식이 달라진다.
+        writer.Write(0x12345678);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream);
+        var type = typeof(EnemyProjectileAbility).GetNestedType("AttackState", BindingFlags.NonPublic);
+        var state = type.GetMethod("Read").Invoke(null, new object[] { reader, version });
+        Assert.That(type.GetField("CompletedSingleShots").GetValue(state), Is.EqualTo(version >= 6 ? 2 : 0));
+        Assert.That(type.GetField("Volley").GetValue(state) != null, Is.EqualTo(version >= 7));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(0x12345678));
+    }
+
+    [TestCase(4, false)]
+    [TestCase(5, true)]
+    [TestCase(7, false)]
+    public void ProjectileCheckpoint_DefaultsToNormalEffectsBeforeVersionFive(int version, bool suppress)
+    {
+        var projectile = Create("Projectile");
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        CheckpointTransformState.Capture(projectile.transform).Write(writer);
+        CheckpointRigidbody2DState.Capture(projectile.AddComponent<Rigidbody2D>()).Write(writer);
+        writer.Write(10);
+        writer.Write(1f);
+        writer.Write(0f);
+        writer.Write(.5d);
+        if (version >= 5)
+            writer.Write(suppress);
+        writer.Write(0x12345678);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream);
+        var type = typeof(EnemyDamageProjectile).GetNestedType("State", BindingFlags.NonPublic);
+        var state = type.GetMethod("Read").Invoke(null, new object[] { reader, version >= 5 });
+        Assert.That(type.GetField("SuppressesSecondaryEffects").GetValue(state), Is.EqualTo(suppress));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(0x12345678));
+    }
+
     private GameObject Create(string name)
     {
         var gameObject = new GameObject(name);
@@ -267,4 +417,21 @@ public sealed class EnemyAbilityDamageReceiver : MonoBehaviour, IDamageableTarge
         CurrentHealth -= damage;
         return true;
     }
+}
+
+/// <summary>겹친 점액 지대의 감속 요청과 해제 횟수를 확인한다.</summary>
+public sealed class SlimeAreaSlowProbe : MonoBehaviour, IMovementEffectReceiver
+{
+    public int AreaSets { get; private set; }
+    public int AreaClears { get; private set; }
+    public float LastSpeedMultiplier { get; private set; }
+
+    public void SetAreaSlow(int sourceId, float speedMultiplier)
+    {
+        AreaSets++;
+        LastSpeedMultiplier = speedMultiplier;
+    }
+
+    public void ClearAreaSlow(int sourceId) => AreaClears++;
+    public bool TryApplyRoot(float durationSeconds, float immunityAfterRootSeconds) => false;
 }
