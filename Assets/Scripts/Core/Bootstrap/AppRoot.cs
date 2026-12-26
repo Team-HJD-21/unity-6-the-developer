@@ -241,11 +241,13 @@ namespace TeamHJD.Game.Bootstrap
         }
 
         private IDisposable TryPauseSoloMatchFromMenu() =>
-            IsCurrentMatchRunning && _currentMatch.Config.Players.Count == 1 && _currentMatchTime?.IsGameplayRunning == true
+            IsCurrentMatchRunning && _currentMatchTime?.IsGameplayRunning == true &&
+            (_currentMatch.Config.Players.Count == 1 || NetworkMatches?.IsGameplayRunning == true &&
+                NetworkMatches.ConnectedParticipantCount == 1)
                 ? _currentMatchTime.AcquirePause("LocalPauseMenu") : null;
 
         private bool IsSharedMatchRunning() => NetworkMatches?.IsGameplayRunning == true &&
-            NetworkMatches.Descriptor.Participants.Count > 1;
+            NetworkMatches.ConnectedParticipantCount > 1;
 
         private const string TacticalMapPause = "TacticalMap";
         /// <summary>전술지도가 열린 동안 사람 동료가 없는 권위 매치의 시계를 멈춥니다.</summary>
