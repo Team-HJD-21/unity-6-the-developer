@@ -18,8 +18,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_matchHost is not AppRoot app || app.Services.CheckpointStore == null) return;
             var session = _matchSession; var time = _matchTime;
+            // 원격 캐릭터와 Ally의 임시 참가 번호로 Host 디스크에 개인 저장을 만들지 않습니다.
             foreach (var pair in _playerActors.Actors)
             {
+                if (pair.Key != authorityPlayer) continue;
                 var owners = pair.Value.GetComponentsInChildren<MonoBehaviour>(true).OfType<IGrowthCheckpointParticipant>().ToArray();
                 if (owners.Length == 0) continue;
                 var scope = new GrowthSaveService(app.Services.CheckpointStore, app.Services.CheckpointPayloads,

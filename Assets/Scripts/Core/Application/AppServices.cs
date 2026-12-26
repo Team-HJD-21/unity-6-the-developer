@@ -46,7 +46,10 @@ namespace TeamHJD.Game.Application
             SceneTransitions = new SceneFlowController(SceneFlow, InputLocks);
             MatchSessions = new MatchSessionFactory();
             NetworkSession = networkSession;
-            CheckpointStore = checkpointStore;
+            // 로컬 실행의 기존 파일 이름은 유지합니다. 플랫폼 저장은 초기화 실패 시 로컬 파일을 열지 않습니다.
+            CheckpointStore = checkpointStore != null && platform is IPlatformRuntime runtime
+                ? new AccountCheckpointStore(checkpointStore, runtime)
+                : checkpointStore;
             CheckpointPayloads = checkpointPayloads;
             _presentationRandom = new RandomService(presentationRandomSeed ?? System.Environment.TickCount, () => !_isDisposed);
         }
@@ -58,6 +61,8 @@ namespace TeamHJD.Game.Application
         {
             if (_isDisposed) throw new ObjectDisposedException(nameof(AppServices));
             if (CheckpointStore == null) throw new InvalidOperationException("Checkpoint storage is not configured for this app.");
+            if (NetworkSession != null && !NetworkSession.IsServer && NetworkSession.State != NetworkConnectionState.Disconnected)
+                throw new InvalidOperationException("공동 전장 체크포인트는 Host에서만 생성할 수 있습니다.");
             return new MatchCheckpointScope(runtime, CheckpointStore, CheckpointPayloads, participants, requiredParticipantKeys);
         }
 
