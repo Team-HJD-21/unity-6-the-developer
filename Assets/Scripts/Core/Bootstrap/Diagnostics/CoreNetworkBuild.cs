@@ -1,4 +1,4 @@
-// 개발 빌드에서만 Stage_1의 명시적 연결 API를 두 실행 파일로 검증합니다.
+// 개발 빌드에서 Stage_1의 명시적 연결 API를 두 프로세스로 검증합니다.
 // 실제 Scene/설정/지역/NetworkObject를 사용하며 게임 규칙이나 권한 구현을 대체하지 않습니다.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
@@ -82,7 +82,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var runner = owner.AddComponent<CoreNetworkBuild>();
             runner._role = role; runner._run = Option(args, "--core-network-run");
             runner._path = Option(args, "--core-network-result");
-            if ((role != "host" && role != "client") || string.IsNullOrEmpty(runner._run) ||
+            if (string.IsNullOrEmpty(runner._run) ||
                 string.IsNullOrEmpty(runner._path) || !ushort.TryParse(Option(args, "--core-network-port"), out runner._port))
             { runner.Fail("Invalid development probe arguments."); return; }
             runner._binding = binding; runner.Move("Connect");
