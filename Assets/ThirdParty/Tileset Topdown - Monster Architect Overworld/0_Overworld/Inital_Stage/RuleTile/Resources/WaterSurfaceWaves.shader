@@ -1,9 +1,10 @@
-Shader "Field/Stage1ShoreWaves"
+Shader "Field/WaterSurfaceWaves"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Distance", 2D) = "white" {}
         _Speed ("Cells per second", Float) = 1.5
+        _ProfileEnabled ("Water flow profile enabled", Float) = 0
         _River ("River mode", Float) = 0
         _RiverDirection ("River direction", Vector) = (0,-1,0,0)
         _ShoreStrength ("Shore wave strength", Float) = 1
@@ -35,6 +36,7 @@ Shader "Field/Stage1ShoreWaves"
             SAMPLER(sampler_MainTex);
             float4 _MainTex_TexelSize;
             float _Speed;
+            float _ProfileEnabled;
             float _River;
             float4 _RiverDirection;
             float _ShoreStrength, _ShoreSpacing, _LakeStrength, _RiverStrength, _FoamStrength;
@@ -83,7 +85,8 @@ Shader "Field/Stage1ShoreWaves"
 
             half4 lake(float2 p, float d, float edge, float footprint)
             {
-                float time = floor(_Time.y * (_Speed / 1.5) * 12) / 12;
+                float speedScale = _ProfileEnabled > .5 ? _Speed / 1.5 : 1;
+                float time = floor(_Time.y * speedScale * 12) / 12;
                 float2 patchId = floor(p / 2);
                 float seed = hashLake(patchId);
                 float phase = time * (1.2 + seed) + seed * 43;
@@ -142,11 +145,25 @@ Shader "Field/Stage1ShoreWaves"
                 return band * foam;
             }
 
+            half3 blendRiverBankWaves(half3 currentLight, float2 p, float bankDistance, float coverage, float footprint)
+            {
+                if (_RiverBankWaveStrength <= 0) return currentLight;
+
+                float range = max(.5, _RiverBankWaveRange);
+                float bankBlend = (1 - smoothstep(range * .55, range, bankDistance))
+                                  * smoothstep(.02, min(.6, range * .5), bankDistance);
+                float shore = shoreWave(p, bankDistance, footprint) * bankBlend * coverage;
+                half3 bankLight = half3(1.1,1,.8) * (.32 * shore * _RiverBankWaveStrength)
+                                  * _FoamStrength * _WaveTint.rgb;
+                return currentLight * (1 - bankBlend * saturate(_RiverBankWaveStrength)) + bankLight;
+            }
+
             float downstreamRipples(float2 pixel, float footprint)
             {
-                // Advect the whole pattern in -Y, including its gaps and highlights.
+                float2 direction = _RiverDirection.xy;
+                float2 crossFlow = float2(-direction.y, direction.x);
                 float time = floor(_Time.y * 14) / 14;
-                float2 samplePoint = pixel + float2(0, time * _Speed * .84);
+                float2 samplePoint = float2(dot(pixel, crossFlow), -dot(pixel, direction) + time * _Speed * .84);
                 float2 spacing = float2(2.7, 4.4);
                 float2 patch = floor(samplePoint / spacing);
                 float seed = hashLake(patch + 43);
@@ -217,6 +234,7 @@ Shader "Field/Stage1ShoreWaves"
                 float plunge = fall.y;
                 half3 currentLight = half3(.74, 1, 1.08) * downstreamRipples(p, footprint)
                                    * strength * .81;
+                currentLight = blendRiverBankWaves(currentLight, p, bankDistance, coverage, footprint);
                 half3 light = lerp(stillLight, currentLight, smoothstep(0, 1, flow)) * (1 - .66 * plunge);
 
                 float landingLight = coverage * (.012 * plunge + .066 * foamBreaks * fall.z);
@@ -255,16 +273,7 @@ Shader "Field/Stage1ShoreWaves"
                     float bankNoise = sin(dot(cell, float2(1.31,.87))) + .55 * sin(dot(cell, float2(-.77,1.63)));
                     float foam = (1 - smoothstep(.035,.13,abs(bankDistance - (.62 + .11 * bankNoise))))
                                  * smoothstep(.16,1.05,bankNoise) * coverage;
-                    if (_RiverBankWaveStrength > 0)
-                    {
-                        float range = max(.5, _RiverBankWaveRange);
-                        float bankBlend = (1 - smoothstep(range * .55, range, bankDistance))
-                                          * smoothstep(.02, min(.6, range * .5), bankDistance);
-                        float shore = shoreWave(p, bankDistance, footprint) * bankBlend * coverage;
-                        half3 bankLight = half3(1.1,1,.8) * (.32 * shore * _RiverBankWaveStrength)
-                                          * _FoamStrength * _WaveTint.rgb;
-                        riverLight = riverLight * (1 - bankBlend * saturate(_RiverBankWaveStrength)) + bankLight;
-                    }
+                    riverLight = blendRiverBankWaves(riverLight, p, bankDistance, coverage, footprint);
 
                     half3 color = lerp(stillLight, riverLight, flowWeight)
                                   + half3(.76,.96,1.02) * (.064 * foam * _FoamStrength) * _WaveTint.rgb

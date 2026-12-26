@@ -1,10 +1,12 @@
 using UnityEngine;
 using UnityEngine.Tilemaps;
 using UnityEngine.Serialization;
+using UnityEngine.Scripting.APIUpdating;
 
 [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(Tilemap), typeof(TilemapRenderer))]
 [AddComponentMenu("The Developer/Water Flow Surface")]
-public sealed class Stage1WaterFlow : MonoBehaviour
+[MovedFrom(true, sourceClassName: "Stage1WaterFlow")]
+public sealed class WaterFlowSurface : MonoBehaviour
 {
     [SerializeField] private Tilemap land;
     [SerializeField] private TileBase water;
@@ -41,20 +43,27 @@ public sealed class Stage1WaterFlow : MonoBehaviour
 
     private void Update()
     {
+        var activeProfile = ActiveProfile;
         if (rebuildPending)
         {
             rebuildPending = false;
             ReleaseOverlay();
-            if (Application.IsPlaying(gameObject) || previewInEditMode) BuildOverlay();
+            if (Application.IsPlaying(gameObject) || (activeProfile && previewInEditMode)) BuildOverlay(activeProfile);
         }
         if (propertiesPending)
         {
             propertiesPending = false;
-            if (waves && profile) profile.Apply(waves);
+            if (waves && activeProfile) activeProfile.Apply(waves);
         }
     }
 
-    private void BuildOverlay()
+    private WaterFlowProfile ActiveProfile => gameObject.scene.path switch
+    {
+        "Assets/Scenes/Gameplay/Stage_1.unity" or "Assets/Scenes/Gameplay/Stage_2.unity" => null,
+        _ => profile
+    };
+
+    private void BuildOverlay(WaterFlowProfile activeProfile)
     {
         var map = GetComponent<Tilemap>();
         var bounds = map.cellBounds;
@@ -62,9 +71,9 @@ public sealed class Stage1WaterFlow : MonoBehaviour
             bounds.size.x > SystemInfo.maxTextureSize || bounds.size.y > SystemInfo.maxTextureSize) return;
         Tilemap groundMap = land ? land : FindLand(map);
         if (!groundMap) return;
-        var mode = profile ? profile.Mode : WaterFlowProfile.WaterMode.Stage1Automatic;
+        var mode = activeProfile ? activeProfile.Mode : WaterFlowProfile.WaterMode.Stage1Automatic;
         builtMode = mode;
-        var shader = Resources.Load<Shader>("Stage1ShoreWaves");
+        var shader = Resources.Load<Shader>("WaterSurfaceWaves");
         if (!shader) return;
         var tiles = map.GetTilesBlock(bounds);
         TileBase[] ground = groundMap.GetTilesBlock(bounds);
@@ -147,7 +156,7 @@ public sealed class Stage1WaterFlow : MonoBehaviour
         surface = Sprite.Create(field, new Rect(0, 0, width, height), Vector2.zero, 1, 0, SpriteMeshType.FullRect);
         waves = new Material(shader);
         waves.SetFloat("_Speed", cellsPerSecond);
-        if (profile) profile.Apply(waves);
+        if (activeProfile) activeProfile.Apply(waves);
         waves.SetFloat("_Downstream", flowArea != null ? 1f : 0f);
         if (plungeZones is { Length: > 0 })
         {
@@ -242,7 +251,7 @@ public sealed class Stage1WaterFlow : MonoBehaviour
 
     private void OnProfileChanged(WaterFlowProfile changed)
     {
-        if (changed != profile) return;
+        if (changed != ActiveProfile) return;
         propertiesPending = true;
         if (builtMode != changed.Mode) QueueRebuild();
 

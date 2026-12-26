@@ -30,6 +30,7 @@ public sealed class WaterFlowProfile : ScriptableObject
     internal void Apply(Material material)
     {
         Vector2 direction = riverDirection.sqrMagnitude > .0001f ? riverDirection.normalized : Vector2.down;
+        material.SetFloat("_ProfileEnabled", 1f);
         material.SetFloat("_Speed", Mathf.Max(0f, speed));
         material.SetFloat("_River", mode == WaterMode.River ? 1f : 0f);
         material.SetVector("_RiverDirection", new Vector4(direction.x, direction.y));
