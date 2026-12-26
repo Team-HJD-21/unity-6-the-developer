@@ -188,9 +188,7 @@ public sealed partial class PlayerCryoSpray
         if (!_cold.TryGetValue(target, out var frost)) _cold.Add(target, frost = new Frost());
         frost.FrozenUntil = System.Math.Max(frost.FrozenUntil, now + seconds);
         if (target.TryGetComponent<EnemyMovement>(out var movement)) movement.Brake();
-        if (_iceSprite == null) _iceSprite = PlayerSupportArt.Draw("Ice",
-            ".....#.....","..#..#c....","..#c.#c..#.","#.#cc#c.#c.","c#cccccc#c#",
-            "cc#cc#ccccc",".cc#ccxccx.",".xcxccxcxx.","...xxxxx...");
+        if (_iceSprite == null) _iceSprite = Resources.Load<Sprite>("PlayerArt/Ice");
         if (frost.Ice == null) frost.Ice = PlayerSupportArt.Part(IceRoot, "Freeze", _iceSprite, 6);
         frost.Ice.transform.position = target.transform.position;
         frost.Ice.transform.localScale = Vector3.one * 1.8f;

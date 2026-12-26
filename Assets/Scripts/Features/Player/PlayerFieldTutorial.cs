@@ -24,20 +24,19 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Minimap, Ammo, Skills }
 
     // 필드에서는 화면 표시와 전투 중 확인할 정보만 설명합니다.
-    private static readonly (string Title, string Details)[] HudPages =
+    private static readonly string[] HudPages =
     {
-        ("플레이어 상태창", "I를 눌러 레벨, 경험치, 능력치와 받을 수 있는 보상을 확인하세요. 상태창을 닫으면 다음 안내로 넘어가요."),
-        ("전술지도", "M을 눌러 제어장치와 포탑의 위치를 확인하세요. 지도가 열린 뒤 닫으면 다음 안내로 넘어가요."),
-        ("플레이어 체력", "왼쪽 아래는 내 체력이에요. 체력이 다 떨어지면 쓰러져요. 이동 중 Space로 적의 공격을 피하세요."),
-        ("제어장치와 전력", "오른쪽 아래에서 제어장치의 체력과 남은 전력을 확인하세요. 포탑을 가동하면 전력을 사용해요."),
-        ("낮·밤과 점유율", "남은 시간이 지나면 낮과 밤이 바뀌어요. 옆의 점유율은 제어장치에서 시작해 확보한 칸의 비율이에요."),
-        ("미니맵", "오른쪽 위에서 주변을 확인하세요. 휠로 확대·축소하고, 한 번 클릭해 배율을 되돌리거나 더블클릭해 전술지도를 열어요."),
-        ("무기와 탄약", "왼쪽 아래에서 장착 무기와 남은 탄약을 확인하세요. 숫자 키로 무기를 바꾸고 R로 재장전해요."),
-        ("스킬 슬롯", "Q와 E에 장착한 스킬과 남은 사용 횟수를 확인하세요. 다음 실습에서 빈 칸에 시한폭탄을 장착할 거예요.")
+        "hud.status",
+        "hud.tactical",
+        "hud.health",
+        "hud.controlUnit",
+        "hud.dayNight",
+        "hud.minimap",
+        "hud.ammo",
+        "hud.skills"
     };
 
-    private const string BombEquipInstruction =
-        "Q 또는 E 칸에 커서를 두고, 시한폭탄이 보이면 클릭하세요. 클릭 후 탐색 설정이면 먼저 칸을 클릭하세요.";
+    private static string BombEquipInstruction => PlayerTutorialText.Get("bomb.equip");
 
     // 가운데를 비워 폭탄 한 발의 범위에 슬라임 세 마리를 넣습니다.
     private static readonly Vector2[] BombTargetOffsets = { new(-2.6f, 0f), new(1.8f, 2.1f), new(1.8f, -2.1f) };
@@ -152,7 +151,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
         _objectiveArrow = CreateObjectiveArrow();
         _hudNext.onClick.AddListener(AdvanceHudPage);
-        Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
+        Enter(Step.Move, PlayerTutorialText.Get("move.title"), PlayerTutorialText.Get("move.details"), _waypoint);
         _stageHud.Tactical.TryGetAuthoredCameraBounds(out var mapBounds);
         _cinematic = new PlayerFieldTutorialCinematic(transform, _instruction.font, _cameraFollow.Manager,
             input, _player.transform, _controlUnit.transform, mapBounds);
@@ -172,7 +171,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         if (_health.IsDestroyed || _controlUnit.IsDestroyed || _turret.IsDestroyed)
         {
             if (_step == Step.Bomb) EndBombPractice();
-            Enter(Step.Failed, "실습 중단", "씬을 다시 실행하면 처음부터 연습할 수 있습니다.");
+            Enter(Step.Failed, PlayerTutorialText.Get("failed.title"), PlayerTutorialText.Get("failed.details"));
             return;
         }
 
@@ -189,11 +188,11 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
                 break;
             case Step.Shoot when _target.IsDead && !_target.gameObject.activeSelf:
                 if (IsPanelOpen) break;
-                Enter(Step.Activate, "실습 5 / 7   포탑 가동", "포탑 가까이에서 F를 눌러 전력을 공급하세요.", _turret.transform);
+                Enter(Step.Activate, PlayerTutorialText.Get("activate.title"), PlayerTutorialText.Get("activate.details"), _turret.transform);
                 _cinematic.PlayTurret(_turret.transform);
                 break;
             case Step.Activate when _turret.IsActivated:
-                Enter(Step.Repair, "실습 6 / 7   포탑 수리", "1번으로 스패너를 들고 좌클릭으로 포탑 체력을 가득 채우세요.", _turret.transform);
+                Enter(Step.Repair, PlayerTutorialText.Get("repair.title"), PlayerTutorialText.Get("repair.details"), _turret.transform);
                 break;
             case Step.Repair when _turret.CurrentHealth >= _turret.MaxHealth:
                 if (IsPanelOpen) break;
@@ -216,13 +215,13 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         {
             EndBombPractice();
             ActivateSlime(_target, stationary: true);
-            Enter(Step.Shoot, "실습 4 / 7   사격", "무기를 사용하여 슬라임을 처치하세요.", _target.transform);
+            Enter(Step.Shoot, PlayerTutorialText.Get("shoot.title"), PlayerTutorialText.Get("shoot.details"), _target.transform);
             return;
         }
 
         if (_practiceBombs.Count > 0)
         {
-            _instruction.text = "폭탄이 터질 때까지 기다리세요. 한 번의 폭발로 슬라임 3마리를 잡으세요.";
+            _instruction.text = PlayerTutorialText.Get("bomb.wait");
             return;
         }
 
@@ -240,13 +239,13 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         }
 
         if (_bomb.IsPlacing)
-            _instruction.text = "슬라임 무리 가운데 표시된 빈 땅을 좌클릭해 폭탄을 설치하세요.";
+            _instruction.text = PlayerTutorialText.Get("bomb.aim");
         else if (_bomb.CurrentBombCount == 0)
-            _instruction.text = $"폭탄이 다시 충전되면 {key}를 눌러 시도하세요.";
+            _instruction.text = PlayerTutorialText.Get("bomb.charge", key);
         else
             _instruction.text = _bombPracticeRetry
-                ? $"{key}를 눌러 무리 가운데에 폭탄을 다시 설치하세요. 한 번에 3마리를 잡아야 해요."
-                : $"선택창이 닫히면 {key}를 누르고, 무리 가운데 빈 땅을 좌클릭하세요.";
+                ? PlayerTutorialText.Get("bomb.retry", key)
+                : PlayerTutorialText.Get("bomb.fire", key);
     }
 
     private void SpawnBombTargets()
@@ -313,14 +312,14 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void BeginCaptureBriefing()
     {
-        Enter(Step.Briefing, "실습 7 / 7   점유 모의전", "제어장치에서 포탑까지 전선을 이으세요.");
+        Enter(Step.Briefing, PlayerTutorialText.Get("defend.title"), PlayerTutorialText.Get("defend.briefing"));
         _cinematic.PlayCapture(_turret.transform);
     }
 
     private void StartDefense()
     {
         _defenseStartedAt = FieldSimulationTime.Seconds(this);
-        Enter(Step.Defend, "실습 7 / 7   점유 모의전", "슬라임을 막고 포탑까지 연결하세요.");
+        Enter(Step.Defend, PlayerTutorialText.Get("defend.title"), PlayerTutorialText.Get("defend.details"));
         SpawnDefenseWave();
         UpdateDefense();
     }
@@ -394,14 +393,14 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             SpawnDefenseWave();
         _capture.Tick(now, _attackers);
         _goal = _capture.Target;
-        _title.text = $"점유 모의전   ·   공세 {_waveNumber}/{WaveCount}   ·   {_capture.Owned}/{_capture.Total}칸 확보";
+        _title.text = PlayerTutorialText.Get("defend.wave", _waveNumber, WaveCount, _capture.Owned, _capture.Total);
         _instruction.text = _capture.Instruction;
         if (_waveNumber == WaveCount && _capture.Complete)
         {
             // 마지막 칸이 칠해지는 동안 전장을 보여 준 뒤 엔딩 대화로 넘어갑니다.
             if (_finishAt == 0) _finishAt = now + 1.5;
             if (IsPanelOpen || now < _finishAt) return;
-            Enter(Step.Complete, "실습 완료", "제어장치를 지키고 포탑까지 점유했습니다.");
+            Enter(Step.Complete, PlayerTutorialText.Get("complete.title"), PlayerTutorialText.Get("complete.details"));
             _cinematic.PlayEnding();
         }
     }
@@ -442,9 +441,11 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     // 카메라 추적이 끝난 뒤 목표 위의 월드 좌표를 화면에 표시합니다.
     private void RefreshObjectiveMarker()
     {
-        if (_objectiveArrow == null) return;
-        bool show = _player != null && _guide.enabled && _goal != null;
+        // 씬을 닫는 중에는 마지막 캔버스 갱신보다 카메라가 먼저 제거될 수 있습니다.
+        if (_objectiveArrow == null || _marker == null || _cameraFollow == null || _cameraFollow.Manager == null) return;
         var camera = _cameraFollow.Manager.OutputCamera;
+        if (camera == null) return;
+        bool show = _player != null && _guide != null && _guide.enabled && _goal != null;
         Vector3 screen = show ? camera.WorldToScreenPoint(_goal.position + Vector3.up * 1.6f) : default;
         show &= screen.z > 0;
 
@@ -491,11 +492,12 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     {
         int pageIndex = (int)_hudPage;
         var page = HudPages[pageIndex];
+        string title = PlayerTutorialText.Get(page + ".title");
         _hudPanelOpened = false;
-        Enter(Step.HudOverview, "실습 2 / 7   전투 HUD", $"{page.Title}   ({pageIndex + 1} / {HudPages.Length})");
-        _hudDetails.text = page.Details;
+        Enter(Step.HudOverview, PlayerTutorialText.Get("hud.title"), $"{title}   ({pageIndex + 1} / {HudPages.Length})");
+        _hudDetails.text = PlayerTutorialText.Get(page + ".details");
         _hudNext.gameObject.SetActive(!IsHudPanelPage);
-        _hudNextLabel.text = _hudPage == HudPage.Skills ? "폭탄 실습" : "다음";
+        _hudNextLabel.text = _hudPage == HudPage.Skills ? PlayerTutorialText.Get("hud.bomb") : PlayerTutorialText.Get("channel.next");
     }
 
     private void AdvanceHudPage()
@@ -511,7 +513,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             ShowHudPage();
             return;
         }
-        Enter(Step.Bomb, "실습 3 / 7   폭탄 스킬", BombEquipInstruction);
+        Enter(Step.Bomb, PlayerTutorialText.Get("bomb.title"), BombEquipInstruction);
         _cinematic.PlayBomb();
     }
 
@@ -533,13 +535,13 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
                 var mini = _stageHud.Tactical.LocalMinimap;
                 if (mini != null && mini.gameObject.activeInHierarchy)
                 {
-                    _hudDetails.text = HudPages[(int)HudPage.Minimap].Details;
+                    _hudDetails.text = PlayerTutorialText.Get("hud.minimap.details");
                     _hudFocus.PointAt(mini, mini, Vector2.right, Vector2.one);
                 }
                 else
                 {
                     _hudFocus.Clear();
-                    _hudDetails.text = "미니맵은 설정의 화면 탭에서 켤 수 있어요. M으로 전술지도를 열어 주변을 확인할 수도 있어요.";
+                    _hudDetails.text = PlayerTutorialText.Get("hud.minimap.hidden");
                 }
                 break;
             case HudPage.Ammo:

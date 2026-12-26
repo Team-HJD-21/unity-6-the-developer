@@ -50,17 +50,9 @@ internal sealed class PlayerSniperWeakPoints
         overlay.sortingOrder = 19;
         if (_open == null)
         {
-            _open = PlayerSupportArt.Draw("Weak Point",
-                ".....xxx.....","....xxcxx....","...xxc#cxx...","..xxc...cxx..",".xxc.....cxx.",
-                "xxc...x...cxx","xc#..x#x..#cx","xxc...x...cxx",".xxc.....cxx.","..xxc...cxx..",
-                "...xxc#cxx...","....xxcxx....",".....xxx.....");
-            _locked = PlayerSupportArt.Draw("Weak Lock",
-                "x....xgx....x",".x..xg#gx..x.","..xxg###gxx..","..xg#xxx#gx..",".xg#x.g.x#gx.",
-                "xg#x.g#g.x#gx","g##xg###gx##g","xg#x.g#g.x#gx",".xg#x.g.x#gx.","..xg#xxx#gx..",
-                "..xxg###gxx..",".x..xg#gx..x.","x....xgx....x");
-            _impact = PlayerSupportArt.Draw("Weak Hit",
-                "g....#....g",".#...#...#.","..#..#..#..","...ggggg...","...g###g...",
-                "###g###g###","...g###g...","...ggggg...","..#..#..#..",".#...#...#.","g....#....g");
+            _open = Resources.Load<Sprite>("PlayerArt/Weak Point");
+            _locked = Resources.Load<Sprite>("PlayerArt/Weak Lock");
+            _impact = Resources.Load<Sprite>("PlayerArt/Weak Hit");
         }
         _background = Part("Charge", PlayerSupportArt.Pixel, 20);
         _background.transform.localPosition = Vector3.up * 1.68f;

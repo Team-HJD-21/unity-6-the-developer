@@ -57,20 +57,20 @@ internal sealed class PlayerTutorialCapture : IDisposable
         }
 
         if (Owned == Total)
-            Instruction = Complete ? "점유 완료! 제어장치에서 포탑까지 연결됐어요." : $"점유 완료! 남은 슬라임 {_enemies.Count}마리를 처치하세요.";
+            Instruction = Complete ? PlayerTutorialText.Get("capture.complete") : PlayerTutorialText.Get("capture.remaining", _enemies.Count);
         else if (_rule.Progress.Count == 0)
-            Instruction = "한 칸 확보! 다음 칸으로 전선이 이어집니다.";
+            Instruction = PlayerTutorialText.Get("capture.connected");
         else
         {
             // 가로 한 줄에서 제어장치 반대쪽으로 한 칸씩만 확장합니다.
             var next = _rule.Progress[0];
             int percent = (int)(100 * next.HoldSeconds / HoldSeconds);
             if (next.IsContested)
-                Instruction = $"점유 중단 {percent}%   ·   칸 안의 슬라임을 처치하세요.";
+                Instruction = PlayerTutorialText.Get("capture.paused", percent);
             else if (_enemies.Count > 0)
-                Instruction = $"다음 칸 점유 {percent}%   ·   슬라임 {_enemies.Count}마리를 막으세요.";
+                Instruction = PlayerTutorialText.Get("capture.fight", percent, _enemies.Count);
             else
-                Instruction = $"다음 칸 점유 {percent}%   ·   칸 밖에서도 진행돼요.";
+                Instruction = PlayerTutorialText.Get("capture.progress", percent);
         }
     }
 

@@ -4,6 +4,10 @@ Unity에서 `Assets/Scenes/Gameplay/Stage_1_Tutorial.unity`를 열어 Play를 �
 
 ## 우주선 시뮬레이터 대화
 
+[PlayerTutorial.csv](../../../Assets/Resources/PlayerTutorial.csv)에서 대사, 화자명, HUD와 실습 안내를 편집한다. UTF-8로 저장하고 첫 행은 `id,speaker,text`로 유지한다. 한 행에 한 문구를 작성하며 `id`는 중복할 수 없다. `speaker`에는 대사일 때만 `Pilot`, `Developer`, `Guard` 중 하나를 쓴다. 초상화는 `Assets/Resources/PlayerArt`에서 화자 ID와 같은 파일을 읽는다.
+
+문장 안의 줄바꿈은 `\n`으로 적는다. 쉼표가 있는 문장은 큰따옴표로 감싸고 내부 큰따옴표는 두 번 쓴다. `{0}` 같은 자리표시자의 번호는 유지한다. 점유 훈련 대사의 `{0}`은 실제 훈련 시간(초)으로 치환한다. 대사 재생 순서, 카메라 대상과 배율은 `PlayerFieldTutorialCinematic`에서 각 ID에 연결한다.
+
 첫 행성에 도착하기 전, 항해 닷새째에 조종사가 올린 지도로 훈련한다. 클릭이나 Enter로 한 줄씩 넘기고 Esc로 현재 장면만 건너뛴다. 대화를 마치면 플레이어 시점과 조작이 돌아온다.
 
 | 시점 | 대화와 카메라 |
