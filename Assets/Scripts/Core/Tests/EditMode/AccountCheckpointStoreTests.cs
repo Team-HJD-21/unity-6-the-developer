@@ -51,12 +51,14 @@ namespace TeamHJD.Game.Tests.EditMode
                     Observe(0);
                     Observe(0);
                     Assert.That(steam.CurrentUser, Is.Null);
+                    Assert.That(steam.IsAccountSuspended, Is.True);
                     Assert.That(steam.LastError, Does.Contain("연결을 확인"));
-                    Assert.Throws<InvalidOperationException>(() => Read(store, _personal));
-                    Assert.Throws<InvalidOperationException>(() => store.SaveAsync(_personal, Data()).GetAwaiter().GetResult());
+                    Assert.Catch<InvalidOperationException>(() => Read(store, _personal));
+                    Assert.Catch<InvalidOperationException>(() => store.SaveAsync(_personal, Data()).GetAwaiter().GetResult());
                 }
 
                 Observe((ulong)returningId);
+                Assert.That(steam.IsAccountSuspended, Is.False);
                 if (returningId == 12)
                 {
                     Assert.That(steam.CurrentUser.PlatformId, Is.EqualTo("12"));
@@ -194,8 +196,9 @@ namespace TeamHJD.Game.Tests.EditMode
             new StageId("stage-1"), new DefinitionId("normal"), MatchMode.Story, 1, "v1", 0, 1,
             new[] { new CheckpointSection("test", 1, CheckpointSectionKind.Progression, new byte[] { 1 }) });
 
-        private sealed class Platform : IPlatformRuntime
+        internal sealed class Platform : IPlatformRuntime, IPlatformAccountSuspension
         {
+            public bool IsAccountSuspended => IsInitialized && CurrentUser == null;
             public string Provider => "steam";
             public uint ApplicationId { get; set; } = 42;
             public bool IsInitialized { get; set; }

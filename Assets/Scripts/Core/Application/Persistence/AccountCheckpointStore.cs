@@ -14,6 +14,16 @@ namespace TeamHJD.Game.Application
         private string _owner;
         private bool _disposed;
 
+        // 호출 측은 처음 계정을 확인한 저장 범위에서만 변경 사항을 잠시 보류할 수 있습니다.
+        internal bool AwaitingAccount => _owner != null && _platform.IsInitialized &&
+            _platform is IPlatformAccountSuspension status && status.IsAccountSuspended;
+
+        // 이전 파일 쓰기를 기다리던 동안 연결이 끊긴 경우만 일반 저장 오류와 구별합니다.
+        internal sealed class AccountPendingException : InvalidOperationException
+        {
+            internal AccountPendingException() : base("플랫폼 계정 확인 전에는 저장할 수 없습니다.") { }
+        }
+
         public AccountCheckpointStore(ICheckpointStore storage, IPlatformRuntime platform)
         {
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
@@ -31,6 +41,7 @@ namespace TeamHJD.Game.Application
             if (_disposed) throw new ObjectDisposedException(nameof(AccountCheckpointStore));
             if (slot.IsEmpty) throw new ArgumentException("저장 슬롯을 지정하세요.", nameof(slot));
             var user = _platform.CurrentUser;
+            if (AwaitingAccount) throw new AccountPendingException();
             if (!_platform.IsInitialized || user == null || user.Provider != _platform.Provider ||
                 string.IsNullOrWhiteSpace(user.PlatformId) || _platform.ApplicationId == 0)
                 throw new InvalidOperationException("플랫폼 계정을 확인한 뒤 저장을 사용할 수 있습니다.");

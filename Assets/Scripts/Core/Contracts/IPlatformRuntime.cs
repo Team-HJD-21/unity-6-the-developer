@@ -4,6 +4,12 @@ using System;
 
 namespace TeamHJD.Game.Contracts
 {
+    /// <summary>기존 계정의 확인을 잠시 기다릴 수 있는 플랫폼만 구현합니다. 계정 교체는 대기 상태가 아닙니다.</summary>
+    public interface IPlatformAccountSuspension
+    {
+        bool IsAccountSuspended { get; }
+    }
+
     public interface IPlatformRuntime : IPlatformService, IDisposable
     {
         string Provider { get; }

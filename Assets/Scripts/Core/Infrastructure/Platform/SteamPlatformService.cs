@@ -10,7 +10,7 @@ using Steamworks;
 
 namespace TeamHJD.Game.Infrastructure
 {
-    public sealed partial class SteamPlatformService : IPlatformRuntime, IPlatformLobbyService
+    public sealed partial class SteamPlatformService : IPlatformRuntime, IPlatformLobbyService, IPlatformAccountSuspension
     {
         private static SteamPlatformService _active;
         private readonly int _thread = System.Environment.CurrentManagedThreadId;
@@ -24,7 +24,8 @@ namespace TeamHJD.Game.Infrastructure
         // 백그라운드 저장에서는 SDK를 호출하지 않고 메인 스레드가 확인한 계정만 읽습니다.
         private volatile PlatformUser _currentUser;
         // 미확인 동안에는 원래 ID 대조용으로만 보관하고 저장소에는 노출하지 않습니다.
-        private PlatformUser _suspendedUser;
+        private volatile PlatformUser _suspendedUser;
+        public bool IsAccountSuspended => _suspendedUser != null;
         public PlatformUser CurrentUser { get => _currentUser; private set => _currentUser = value; }
         // 이미 취소된 로비 요청의 실패 콜백이 늦게 와도 계정 복구 절차가 우선입니다.
         private string _lastError;
@@ -127,16 +128,16 @@ namespace TeamHJD.Game.Infrastructure
             {
                 if (_suspendedUser == null) return;
                 // 같은 계정의 저장 접근만 재개합니다. 종료된 로비나 매치를 되살리지 않습니다.
-                _suspendedUser = null;
                 LastError = null;
                 CurrentUser = user;
+                _suspendedUser = null;
                 return;
             }
 
             // 0은 계정을 확인할 수 없는 상태입니다. 다른 ID가 한 번이라도 확인되면 복귀를 막습니다.
             if (id == 0 && _suspendedUser != null) return;
-            CurrentUser = null;
             _suspendedUser = id == 0 ? user : null;
+            CurrentUser = null;
             CurrentLobby = null;
             foreach (var call in _calls.ToArray()) call.Abandon();
         }
