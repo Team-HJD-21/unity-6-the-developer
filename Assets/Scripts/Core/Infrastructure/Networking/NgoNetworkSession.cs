@@ -11,8 +11,8 @@ namespace TeamHJD.Game.Infrastructure
 {
     public sealed class NgoNetworkSession : INetworkSession, INetworkConnectionStatus
     {
-        // Anchor에 공용/Field 시간 변수를 함께 사용하는 첫 wire 버전입니다. 옛 Build와 접속을 섞지 않습니다.
-        public const ushort CoreProtocolVersion = 2;
+        // v3는 동료 상태 패킷에 감속 배율과 속박 여부를 함께 보냅니다.
+        public const ushort CoreProtocolVersion = 3;
         private readonly NetworkManager _manager;
         private bool _ownsConnection;
         private bool _isDisposed;
@@ -27,6 +27,10 @@ namespace TeamHJD.Game.Infrastructure
         public bool IsClient => IsListening && _manager.IsClient;
         public bool IsHost => IsListening && _manager.IsHost;
         public int ConnectedClientCount => IsServer ? _manager.ConnectedClientsIds.Count : 0;
+        /// <summary>Host가 이미 연결된 두 명으로 재출격할 때 실제 연결과 동기화가 끝난 명단을 함께 확인합니다.</summary>
+        public bool HasSynchronizedPair => IsHost && !_manager.ShutdownInProgress &&
+            ConnectedClientCount == 2 && _readyPeers.Count == 2 && _readyPeers.Contains(LocalConnectionId) &&
+            _readyPeers.SetEquals(_manager.ConnectedClientsIds);
         public ulong LocalConnectionId => !_isDisposed && _manager != null ? _manager.LocalClientId : 0;
         public event Action<NetworkConnectionState> StateChanged;
         public event Action<ulong> PeerConnected;

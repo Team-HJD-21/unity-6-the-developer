@@ -20,6 +20,31 @@ namespace TeamHJD.Game.Infrastructure.Tests
         private NetworkManager _host, _client;
         private NgoNetworkSession _hostSession, _clientSession;
         [UnityTest]
+        public IEnumerator GuestDisconnectLeavesHostListeningButPreventsPairReuse()
+        {
+            ushort port;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/NetworkMatchAnchor.prefab");
+            _host = Create("Departure Host", port, prefab);
+            _client = Create("Departure Client", port, prefab);
+            _hostSession = new NgoNetworkSession(_host);
+            _clientSession = new NgoNetworkSession(_client);
+            Assert.That(_hostSession.TryStartHost(), Is.True);
+            Assert.That(_hostSession.HasSynchronizedPair, Is.False);
+            Assert.That(_clientSession.TryStartClient(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 8;
+            while ((!_hostSession.HasSynchronizedPair || !_client.IsConnectedClient) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(_hostSession.HasSynchronizedPair, Is.True);
+            _clientSession.Shutdown();
+            deadline = Time.realtimeSinceStartup + 8;
+            while (_hostSession.ConnectedClientCount != 1 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(_hostSession.IsHost, Is.True);
+            Assert.That(_hostSession.ConnectedClientCount, Is.EqualTo(1));
+            Assert.That(_hostSession.HasSynchronizedPair, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator RealAnchorReplicatesBothClockAnchorsAndFieldOnlyHold()
         {
             ushort port; using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
@@ -83,16 +108,17 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(_client.IsConnectedClient, Is.True);
 
             var descriptor = Guid.NewGuid();
-            using var send = new NgoFieldPlayerTransport(_host, descriptor);
-            using var receive = new NgoFieldPlayerTransport(_client, descriptor);
+            var hostPlayer = new PlayerId("host");
+            using var send = new NgoFieldPlayerTransport(_host, descriptor, hostPlayer);
+            using var receive = new NgoFieldPlayerTransport(_client, descriptor, hostPlayer);
             (Vector2 Position, int Health, int MaxHealth, float Speed, bool Rooted)? state = null;
-            receive.StateReceived += (_, position, health, maxHealth, speed, rooted) =>
+            receive.StateReceived += (_, position, health, maxHealth, speed, rooted, _) =>
                 state = (position, health, maxHealth, speed, rooted);
             var point = new Vector2(4, -2);
             deadline = Time.realtimeSinceStartup + 4;
             while (!state.HasValue && Time.realtimeSinceStartup < deadline)
             {
-                send.SendState(_client.LocalClientId, 1, point, 240, 400, .85f, true);
+                send.SendState(_client.LocalClientId, 1, point, 240, 400, .85f, true, null);
                 yield return null;
             }
             Assert.That(state, Is.Not.Null);
@@ -101,7 +127,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
             deadline = Time.realtimeSinceStartup + 4;
             while (state.Value.Rooted && Time.realtimeSinceStartup < deadline)
             {
-                send.SendState(_client.LocalClientId, 2, point, 240, 400, 1f, false);
+                send.SendState(_client.LocalClientId, 2, point, 240, 400, 1f, false, null);
                 yield return null;
             }
             Assert.That(state.Value, Is.EqualTo((point, 240, 400, 1f, false)));

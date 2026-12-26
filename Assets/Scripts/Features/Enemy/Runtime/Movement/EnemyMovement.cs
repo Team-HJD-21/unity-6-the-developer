@@ -117,19 +117,22 @@ public partial class EnemyMovement : MonoBehaviour
             _agent.enabled = false;
     }
 
+    /// <summary>현재 이동을 제어하는 본체가 물리 이동으로 전환할 수 있는지 확인한다.</summary>
     internal bool CanHandMovementToPhysics(Rigidbody2D body) =>
         UsesNavMeshAgent && body != null && body == rigidbody2D && body.bodyType == RigidbodyType2D.Kinematic;
 
-    internal void BeginPhysicsMovement(Rigidbody2D body)
+    /// <summary>돌진이나 도약 중에는 에이전트를 끄고 Rigidbody2D에 이동을 맡긴다.</summary>
+    internal void BeginPhysicsMovement(Rigidbody2D body, RigidbodyType2D bodyType = RigidbodyType2D.Dynamic)
     {
         if (!CanHandMovementToPhysics(body))
             return;
 
         _physicsOwnsMovement = true;
         DisableAgentMovement();
-        body.bodyType = RigidbodyType2D.Dynamic;
+        body.bodyType = bodyType;
     }
 
+    /// <summary>물리 이동을 마치면 다음 행동에서 에이전트를 다시 연결할 수 있도록 본체를 복구한다.</summary>
     internal void EndPhysicsMovement()
     {
         if (!_physicsOwnsMovement)

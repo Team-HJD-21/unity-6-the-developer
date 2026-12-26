@@ -4,7 +4,7 @@
 
 - `PlayerSlowEffects`는 기존 `ISlowEffectReceiver.ApplySlow(multiplier, duration)`와 장판 감속을 함께 계산한다. 장판은 `SetAreaSlow(sourceId, 0.85f)`로 등록하고, 이탈하거나 장판이 제거되면 `ClearAreaSlow(sourceId)`를 호출한다. 동시에 적용된 효과 중 가장 낮은 배율을 걷기와 대시에 적용한다.
 - `TryApplyRoot(0.5f, 2f)`는 속박을 시작했을 때만 `true`를 반환한다. 진행 중 대시와 이동 속도를 즉시 멈추며, 속박이 끝난 뒤 2초 동안 새 속박을 거절한다. 조준, 공격, 포털은 기존 조작 가능 조건을 사용한다.
-- Host가 상태를 확정한다. Client는 필드 플레이어 상태 패킷의 감속 배율과 속박 여부로 자신의 이동·대시 입력과 연출을 갱신한다. 필드 플레이어 채널은 `v2`다. Unity 표시에서는 감속에 보라색 발밑 링, 속박에 금색 고정구를 사용한다.
+- Host가 상태를 확정한다. Client는 필드 플레이어 상태 패킷의 감속 배율과 속박 여부로 자신의 이동·대시 입력과 연출을 갱신한다. 필드 플레이어 채널은 `v3`다. Unity 표시에서는 감속에 보라색 발밑 링, 속박에 금색 고정구를 사용한다.
 - 장판 ID와 속박은 현재 필드 실행에 속한다. 씬·매치 세대가 바뀌거나 필드를 떠나면 제거되며, 기존 체크포인트에는 시간제 감속만 저장한다. 보스 연동 지점은 적 쪽 계약이 들어올 때 `PlayerSlowEffects`의 세 메서드로 연결한다.
 
 2026-11-14 해안 이동 제한: `PlayerMovement`는 현재 Scene의 설치 판정용 육지 Tilemap을 캐싱하고 `PlayerGroundMovement`로 다음 물리 이동을 제한한다. 활성 발 콜라이더의 영역 전체가 육지에 남도록 걷기와 대시의 경로를 셀보다 짧게 나누어 검사하며, 끝점이 육지여도 중간의 물 셀을 건너뛸 수 없다. 대각 이동이 막히면 육지인 축을 따라 이동할 수 있다. `PlayerControlState.IsInSpaceship`인 허브 이동과 육지 Tilemap이 없는 독립 시험 Scene은 기존 이동을 유지한다. Scene 전환 시 지면 참조를 다시 찾는다. 설치형 스킬은 기존 `PlayerTurretPlacementRules.IsOnGround`의 바닥 영역 검사를 공유한다. 포털 이동은 별도의 도착지 검사를 사용한다.

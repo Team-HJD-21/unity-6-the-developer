@@ -1,5 +1,6 @@
 // Scene의 실제 Enemy 구성과 Core Match·요청·진단·저장 연결을 조립합니다.
-// 네 Step의 실행은 EncounterPipeline, 정규 생산 예약은 Core MatchCoordinator가 맡습니다.
+// Core가 예약한 정규 Wave는 요청 서비스로 들어오고, 독립 Tick은 Update에서 필드 시각을 전달해 검사합니다.
+// 두 경로에서 확정한 이벤트는 같은 요청 서비스의 Host 검증을 거쳐 지정한 편성으로 실행합니다.
 // App 소유 연결을 직접 개설·종료하지 않으며 Match 해제 때 구독과 요청을 정리합니다.
 
 using TeamHJD.Game.Enemies.Encounter;
@@ -75,13 +76,23 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         return RandomBinding.Bind(random, "enemy/squad-selection", ref _squadRandom);
     }
 
-    /// <summary>Unity 프레임 갱신에서 야간 기습의 Host 판정을 호출합니다.</summary>
-    private void Update() => UpdateNightAssassinSpawn();
+    /// <summary>Host에서 필드 시간이 흐르는 동안 현재 시각을 전달합니다. 실제 검사 간격은 이벤트 정책마다 다릅니다.</summary>
+    private void Update()
+    {
+        if (IsServer && _spawnClock != null && FieldCanAdvance)
+            _pipeline?.TickEvents(_spawnClock.ElapsedSeconds, _environmentProvider);
+    }
 
-    /// <summary>바인딩이 비활성화되면 경계 이탈 기록과 대기 중인 스폰 요청을 정리합니다.</summary>
+    /// <summary>이벤트를 검사하거나 요청하기 전에 Host 권한과 현재 씬의 적 생성기 연결을 확인합니다.</summary>
+    /// <returns>매치가 진행 중이고 현재 씬에서 적을 생성할 수 있으면 <see langword="true"/>입니다.</returns>
+    private bool CanSubmitEvent() => isActiveAndEnabled && IsServer && FieldCanAdvance &&
+        !_spawnGameplay.IsCancellationRequested && _requests != null && _spawnSources != null &&
+        _sceneExecutor != null && _pipeline?.Executor == _sceneExecutor && _sceneExecutor.CanSpawn;
+
+    /// <summary>바인딩이 비활성화되면 이벤트별 예고와 대기 중인 스폰 요청을 취소합니다.</summary>
     private void OnDisable()
     {
-        ResetAssassinSpawnTracking();
+        _pipeline?.Events.CancelPending();
         CancelScheduledEncounters();
     }
 
@@ -142,10 +153,11 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         Emit(GameDiagnosticKind.MatchStarted, null, message: "Match bound");
     }
 
-    /// <summary>Match 종료 시 자동 요청과 이전 snapshot 조회 경로를 해제합니다.</summary>
+    /// <summary>현재 매치를 해제할 때 이벤트 예고와 지연 요청을 취소하고 생성한 적과 정책 인스턴스를 정리합니다.</summary>
     public void UnbindMatch(MatchId matchId)
     {
         if (_snapshotProvider == null || _boundMatchId != matchId) return;
+        _pipeline?.Events.CancelPending();
         CancelScheduledEncounters();
         _requests?.Dispose();
         _requests = null;
@@ -168,7 +180,6 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             UnbindEnvironment(matchId);
             UnbindSpawnContext(matchId);
             _boundMatchId = default;
-            RestoreNightAssassinSpawnState(0);
         }
     }
 
@@ -347,8 +358,15 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         => Execute(request, snapshot, environment, null, executionSequence);
 
     /// <summary>
-    /// 검증된 Core 요청과 환경·배치 정보를 실행 Context로 묶어 Runtime에 전달하고 결과를 반환한다.
+    /// 승인된 요청과 환경·배치 정보를 묶어 Pipeline에 전달합니다. 프리셋 세트 수가 양수이면 이벤트 편성으로 실행합니다.
+    /// 정규 자동 요청과 이벤트 요청은 각각의 생성 결과를 기록합니다.
     /// </summary>
+    /// <param name="request">Host가 확인한 요청자와 출현할 편성, 원인 ID를 담은 요청입니다.</param>
+    /// <param name="snapshot">요청 시점의 전장 상태입니다.</param>
+    /// <param name="environment">편성 선택에 사용할 낮밤과 날씨입니다.</param>
+    /// <param name="placement">요청 서비스가 확인한 출현 위치입니다. 자동 편성에서는 비어 있습니다.</param>
+    /// <param name="executionSequence">요청 서비스가 이번 실행에 부여한 순번입니다.</param>
+    /// <returns>이번 요청의 상태와 생성 수량입니다. 실행할 수 없는 경우에는 거절 사유를 포함합니다.</returns>
     public EncounterRequestResult Execute(EncounterRequest request, BattlefieldSpatialSnapshot snapshot,
         MatchEnvironmentSnapshot environment, EncounterSpawnPlacement placement, long executionSequence)
     {
@@ -402,7 +420,7 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
     }
 
     /// <summary>
-    /// 현재 Inspector 설정을 전달하고 준비된 Match의 실행기와 카탈로그로 Runtime을 구성한다.
+    /// 요청마다 일반 편성 설정을 갱신합니다. 정책과 요청 서비스는 Pipeline을 처음 만들 때 연결해 검사 사이의 대기 상태를 유지합니다.
     /// </summary>
     private void EnsurePipeline()
     {
@@ -420,7 +438,9 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             if (ReferenceEquals(_pipeline.Executor.SummonRequests, this)) _pipeline.Executor.SummonRequests = null;
         }
         _pipeline = new EncounterPipeline(_boundMatchId, _spawnExecutor, _squadCatalog, _runtimeBudgetSettings,
-            () => regionBinding?.Source?.Snapshot, this);
+            () => regionBinding?.Source?.Snapshot, this, _snapshotProvider);
+        // 이벤트도 일반 요청과 같은 Host 권한과 요청 장부를 사용하도록 현재 매치의 연결을 전달합니다.
+        _pipeline.BindEvents(this, _authorityIssuer, CanSubmitEvent, EventSettings);
         _pipeline.Executor?.SpawnPointList.ResetRegionGroups();
         TryReadRegion(out _, out _);
         if (_pipeline.Executor != null)
