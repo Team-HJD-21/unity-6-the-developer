@@ -2,7 +2,7 @@ using TeamHJD.Game.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-/// <summary>우주선 WeaponChoice에서 로컬 방문자만 거리·생존·입력 상태를 검사해 무기고를 엽니다.</summary>
+/// <summary>우주선 WeaponChoiceTable에서 로컬 방문자만 거리·생존·입력 상태를 검사해 무기고를 엽니다.</summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-310)]
 public sealed class PlayerArmoryStation : MonoBehaviour
@@ -24,7 +24,7 @@ public sealed class PlayerArmoryStation : MonoBehaviour
             if (!_owner.IsOpen || !_owner.IsAlive || !_owner.IsInSpaceship || !IsInRange(_owner) || Time.timeScale <= 0)
             { Close(); return; }
             if (UIEscapeInput.TryConsume() || GameInput.WasPressedThisFrame(GameKey.F)) { Close(); return; }
-            _view.Refresh(); return;
+            _view.RefreshControls(); return;
         }
         PlayerArmory nearest = null; float distance = float.PositiveInfinity;
         foreach (var actor in PlayerArmory.LocalActors)

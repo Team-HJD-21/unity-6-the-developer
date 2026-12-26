@@ -12,7 +12,7 @@ public sealed class PlayerArmoryTests
             foreach(var root in scene.GetRootGameObjects())
                 foreach(var candidate in root.GetComponentsInChildren<PlayerArmoryStation>(true))
                 { Assert.That(station,Is.Null,"Only one armory station is authored."); station=candidate; }
-            Assert.That(station,Is.Not.Null);Assert.That(station.name,Is.EqualTo("WeaponChoice"));
+            Assert.That(station,Is.Not.Null);Assert.That(station.name,Is.EqualTo("WeaponChoiceTable"));
             var data=new UnityEditor.SerializedObject(station);
             var view=(PlayerArmoryView)data.FindProperty("_viewPrefab").objectReferenceValue;
             Assert.That(view,Is.Not.Null);Assert.That(view.IsConfigured,Is.True);

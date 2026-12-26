@@ -22,11 +22,12 @@ public abstract class PlayerSkillBase : MonoBehaviour
         if (!FieldSimulationTime.CanAdvance(this) || !isActiveAndEnabled || !IsReady) return false;
         if (Controller != null)
         {
-            if (!Controller.CanUse || !Controller.Loadout.Contains(Id)) return false;
+            if (!Controller.CanUse || Controller.IsExclusiveSkillActive || !Controller.Loadout.Contains(Id)) return false;
             if (Controller.Research != null && (!Controller.IsAvailable(Id) || !Controller.IsCandidate(Id))) return false;
         }
         else if (ControlState != null && !ControlState.CanAct) return false;
         return TryActivate();
     }
+    internal virtual void ResetPracticeCooldown() { }
     protected abstract bool TryActivate();
 }

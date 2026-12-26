@@ -2,10 +2,16 @@ using System;
 using System.IO;
 using UnityEngine;
 
+public enum PlayerPassiveSkill
+{
+    Attack, Movement, CriticalChance, SpannerRepair, ChainDetonation, CryoShatter, EmergencyRepair,
+    DefaultGunTrait, SniperTrait, CryoTrait, ProjectionTime, LaserAmplifier, BlastRadius
+}
+
 /// <summary>현재 PlayerExperience 수명의 임시 해금 재화와 하단 후보 네 칸을 소유합니다.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(PlayerExperience))]
-public sealed class PlayerSkillResearch : MonoBehaviour
+public sealed partial class PlayerSkillResearch : MonoBehaviour
 {
     private PlayerExperience _experience;
     private PlayerBaseStats _baseStats;
@@ -16,37 +22,198 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     private int _legacyUnlocks;
     private bool _levelRewardsPending;
     private readonly PlayerSkillId[] _candidates = { PlayerSkillId.Bomb, PlayerSkillId.None, PlayerSkillId.None, PlayerSkillId.None };
-    private const int SkillCount = (int)PlayerSkillId.PrecisionShot + 1;
+    private const int SkillCount = (int)PlayerSkillId.OrbitalStrike + 1;
     private readonly int[] _upgrades = new int[SkillCount];
+    private const int OriginalPassiveCount = (int)PlayerPassiveSkill.SpannerRepair + 1;
+    private const int BasicStatCount = (int)PlayerPassiveSkill.CriticalChance + 1;
+    private const int StoredRepeatedCount = (int)PlayerPassiveSkill.EmergencyRepair + 1;
+    private const int LegacyPassiveCount = (int)PlayerPassiveSkill.CryoTrait + 1;
+    private const int PassiveCount = (int)PlayerPassiveSkill.BlastRadius + 1;
+    internal const int SupportSaveVersion = 15;
+    private const int RepeatedPassiveTierCount = 3;
+    internal const int MaximumPassiveNodeLevel = 5;
+    internal const int PassiveNodeSaveVersion = 14;
+    // v14·v15 저장 배열의 폭은 유지합니다. 전투 특성의 예전 2·3단계 칸은 복원 후 비워 둡니다.
+    private const int PassiveNodeCount = PassiveCount + (RepeatedPassiveTierCount - 1) * StoredRepeatedCount;
+    private readonly int[] _passiveLevels = new int[PassiveNodeCount];
+    [SerializeField, Min(0)] private float _spannerRepairPerRank = .10f;
     public const int MaximumLevel = 3;
+    internal float SpannerRepairBonusAtRank(int rank) => Mathf.Max(0, _spannerRepairPerRank) * rank;
     public static float MultiplierAtLevel(int level) => 1f + .15f * Mathf.Clamp(level - 1, 0, MaximumLevel - 1);
     public int Level(PlayerSkillId id) => IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0;
     public float Multiplier(PlayerSkillId id) => MultiplierAtLevel(Level(id));
-    public bool CanUpgrade(PlayerSkillId id) => CanModify && IsUnlocked(id) && Level(id) < MaximumLevel && _tokens > 0 && _controller.IsConfiguredSkill(id);
+    public bool CanUpgrade(PlayerSkillId id) => CanModify && IsUnlocked(id) && Level(id) < MaximumLevel &&
+        (PracticeEnabled || Tokens > 0) && _controller.IsConfiguredSkill(id);
     public bool TryUpgrade(PlayerSkillId id)
-    { if (!CanUpgrade(id)) return false; _tokens--; _upgrades[(int)id]++; Changed?.Invoke(); return true; }
+    {
+        if (!CanUpgrade(id)) return false;
+        if (!PracticeEnabled) _tokens--;
+        _upgrades[(int)id]++;
+        Changed?.Invoke();
+        return true;
+    }
+
+    // 연습 중에는 장착한 스킬을 그대로 두고 이전 레벨의 위력을 비교할 수 있습니다.
+    internal void LowerPracticeLevel(PlayerSkillId id)
+    {
+        if (!PracticeEnabled || !CanModify || Level(id) <= 1) return;
+        _upgrades[(int)id]--;
+        Changed?.Invoke();
+    }
     public event Action Changed;
-    public int Tokens => _tokens;
+    public int Tokens => Math.Max(0, _tokens - (_baseStats?.LegacyTokenCost ?? 0));
+    internal static int PassiveTierCount(PlayerPassiveSkill passive) => (uint)passive < BasicStatCount
+        ? RepeatedPassiveTierCount : (uint)passive < PassiveCount ? 1 : 0;
+    internal static int MaximumPassiveRank(PlayerPassiveSkill passive) => PassiveTierCount(passive) * MaximumPassiveNodeLevel;
+
+    private static int PassiveNodeIndex(PlayerPassiveSkill passive, int tier) => (int)passive +
+        (tier == 1 ? 0 : PassiveCount + (tier - 2) * StoredRepeatedCount);
+
+    internal int PassiveNodeLevel(PlayerPassiveSkill passive, int tier) => tier > 0 && tier <= PassiveTierCount(passive)
+        ? _passiveLevels[PassiveNodeIndex(passive, tier)] : 0;
+
+    public int PassiveRank(PlayerPassiveSkill passive)
+    {
+        int total = 0;
+        for (int tier = 1, count = PassiveTierCount(passive); tier <= count; tier++)
+            total += _passiveLevels[PassiveNodeIndex(passive, tier)];
+        return total;
+    }
+
+    public bool CanUpgradePassive(PlayerPassiveSkill passive) => FirstUpgradeableTier(passive) != 0;
+
+    internal bool CanUpgradePassiveNode(PlayerPassiveSkill passive, int tier) =>
+        tier > 0 && tier <= PassiveTierCount(passive) && PassiveNodeLevel(passive, tier) < MaximumPassiveNodeLevel &&
+        CanModify && (PracticeEnabled || Tokens > 0) && HasPassivePrerequisite(passive, tier) && (passive >= PlayerPassiveSkill.SpannerRepair ||
+            _baseStats != null && _baseStats.IsConfigured &&
+            (passive != PlayerPassiveSkill.CriticalChance || _baseStats.CanIncreaseCriticalChance));
+
+    public bool TryUpgradePassive(PlayerPassiveSkill passive) => TryUpgradePassiveNode(passive, FirstUpgradeableTier(passive));
+
+    private int FirstUpgradeableTier(PlayerPassiveSkill passive)
+    {
+        for (int tier = 1; tier <= PassiveTierCount(passive); tier++)
+            if (CanUpgradePassiveNode(passive, tier)) return tier;
+        return 0;
+    }
+
+    /// <summary>선택한 노드의 레벨을 한 번에 하나 올립니다.</summary>
+    internal bool TryUpgradePassiveNode(PlayerPassiveSkill passive, int tier)
+    {
+        if (!TryApplyPassiveLevel(passive, tier)) return false;
+        Changed?.Invoke();
+        return true;
+    }
+
+    // 연습장에서도 단계마다 선행 조건과 치명타 한도를 검사하되, 화면과 능력치는 마지막에 한 번만 갱신합니다.
+    internal bool MaximizePracticePassive(PlayerPassiveSkill passive)
+    {
+        if (!PracticeEnabled) return false;
+        bool changed = false;
+        for (int tier = 1; tier <= PassiveTierCount(passive); tier++)
+            while (TryApplyPassiveLevel(passive, tier)) changed = true;
+        if (!changed) return false;
+        Changed?.Invoke();
+        return true;
+    }
+
+    private bool TryApplyPassiveLevel(PlayerPassiveSkill passive, int tier)
+    {
+        if (!CanUpgradePassiveNode(passive, tier)) return false;
+        if (!PracticeEnabled) _tokens--;
+        _passiveLevels[PassiveNodeIndex(passive, tier)]++;
+        return true;
+    }
+
+    internal bool RefundPassive(PlayerPassiveSkill passive, bool all = false)
+    {
+        int rank = PassiveRank(passive);
+        if (!CanModify || rank == 0 || !PracticeEnabled && passive == PlayerPassiveSkill.SpannerRepair &&
+            (all || rank == 1) && PassiveRank(PlayerPassiveSkill.EmergencyRepair) > 0) return false;
+        int amount = all ? rank : 1;
+        int remaining = amount;
+        for (int tier = PassiveTierCount(passive); tier > 0 && remaining > 0; tier--)
+        {
+            int index = PassiveNodeIndex(passive, tier);
+            int refunded = Math.Min(_passiveLevels[index], remaining);
+            _passiveLevels[index] -= refunded;
+            remaining -= refunded;
+        }
+        if (!PracticeEnabled) _tokens += amount;
+        Changed?.Invoke();
+        return true;
+    }
+
+    internal void ResetPracticePassives()
+    {
+        if (!PracticeEnabled || !CanModify) return;
+        Array.Clear(_passiveLevels, 0, _passiveLevels.Length);
+        ResetCombatPassives();
+        Changed?.Invoke();
+    }
     public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
-    public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (_unlocked & (1 << (int)id)) != 0;
+    public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
     public bool Contains(PlayerSkillId id) => id != PlayerSkillId.None && Array.IndexOf(_candidates, id) >= 0;
-    public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.PrecisionShot;
+    public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.OrbitalStrike;
     public static PlayerSkillId Prerequisite(PlayerSkillId id) => id switch
     {
         PlayerSkillId.DualWield or PlayerSkillId.PlayerTurret => PlayerSkillId.Bomb,
-        PlayerSkillId.PrecisionShot => PlayerSkillId.DualWield,
-        PlayerSkillId.EnergyBarrier => PlayerSkillId.PlayerTurret,
+        PlayerSkillId.PrecisionShot or PlayerSkillId.FocusedBarrage or PlayerSkillId.CryoBurst => PlayerSkillId.DualWield,
+        PlayerSkillId.Hologram or PlayerSkillId.OrbitalStrike => PlayerSkillId.DualWield,
+        PlayerSkillId.AttackDrone or PlayerSkillId.EnergyBarrier => PlayerSkillId.PlayerTurret,
         PlayerSkillId.LureBeacon => PlayerSkillId.EnergyBarrier,
         PlayerSkillId.Portal => PlayerSkillId.LureBeacon,
         _ => PlayerSkillId.None
     };
+    internal static PlayerPassiveSkill? WeaponTraitPrerequisite(PlayerSkillId skill) => skill switch
+    {
+        PlayerSkillId.FocusedBarrage => PlayerPassiveSkill.DefaultGunTrait,
+        PlayerSkillId.PrecisionShot => PlayerPassiveSkill.SniperTrait,
+        PlayerSkillId.CryoBurst => PlayerPassiveSkill.CryoTrait,
+        _ => null
+    };
+
+    internal static PlayerSkillId ActivePrerequisite(PlayerPassiveSkill passive, int tier) => (passive, tier) switch
+    {
+        (PlayerPassiveSkill.ProjectionTime, _) => PlayerSkillId.Hologram,
+        (PlayerPassiveSkill.LaserAmplifier, _) => PlayerSkillId.AttackDrone,
+        (PlayerPassiveSkill.BlastRadius, _) => PlayerSkillId.OrbitalStrike,
+        (PlayerPassiveSkill.Attack, > 1) => PlayerSkillId.DualWield,
+        (PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait, _) => PlayerSkillId.DualWield,
+        _ => PlayerSkillId.Bomb
+    };
+
+    internal static PlayerPassiveSkill? PassivePrerequisite(PlayerPassiveSkill passive) =>
+        passive switch
+        {
+            PlayerPassiveSkill.EmergencyRepair => PlayerPassiveSkill.SpannerRepair,
+            PlayerPassiveSkill.CryoShatter => PlayerPassiveSkill.CryoTrait,
+            _ => null
+        };
+
+    internal bool HasPassivePrerequisite(PlayerPassiveSkill passive, int tier) =>
+        (tier == 1 || PassiveNodeLevel(passive, tier - 1) > 0) &&
+        (PracticeEnabled || MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier));
+
+    private static bool MeetsPassivePrerequisite(PlayerPassiveSkill passive, int unlocked, int[] levels, int tier)
+    {
+        // 예전 저장에서 냉기 폭발을 해금한 플레이어는 이미 가진 파쇄 랭크를 이어갑니다.
+        if (passive == PlayerPassiveSkill.CryoShatter && (unlocked & (1 << (int)PlayerSkillId.CryoBurst)) != 0) return true;
+        return PassivePrerequisite(passive) is PlayerPassiveSkill required
+            ? levels[PassiveNodeIndex(required, 1)] > 0
+            : (unlocked & (1 << (int)ActivePrerequisite(passive, tier))) != 0;
+    }
+
     public bool CanModify => isActiveAndEnabled && Time.timeScale > 0 && _controller != null &&
         (_controls == null || !_controls.IsBlocked) &&
         (_controls == null || _controls.CanPrepare || _controls.IsInSpaceship) &&
         GetComponent<PlayerInfo>() is PlayerInfo health && !health.IsDestroyed && health.curHp > 0 &&
         (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening ||
             Unity.Netcode.NetworkManager.Singleton.IsServer);
-    public bool CanChangeCandidates => CanModify && _controls != null && _controls.IsInSpaceship;
+    internal bool AllowPracticeResearch { private get; set; }
+    internal bool PracticeEnabled => AllowPracticeResearch && _controls != null && !_controls.HasMatchBinding &&
+        (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening);
+    public bool CanChangeCandidates => CanModify && (PracticeEnabled || _controls != null && _controls.IsInSpaceship);
     private void Awake()
     { _experience = GetComponent<PlayerExperience>(); _baseStats = GetComponent<PlayerBaseStats>(); _controller = GetComponent<PlayerSkillController>(); _controls = GetComponent<PlayerControlState>(); }
     private void OnEnable()
@@ -58,6 +225,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     }
     private void OnDisable()
     {
+        ResetCombatPassives();
         if (_experience == null) return;
         _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards;
         if (_baseStats != null) { _baseStats.LevelRewardsClaimed -= ReconcileLevelRewards; _baseStats.Changed -= QueueLevelRewards; }
@@ -66,7 +234,11 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     private void QueueLevelRewards() => _levelRewardsPending = true;
     // 복원은 LevelChanged를 발생시키지 않습니다. 같은 프레임의 Apply/Rollback이
     // 모두 끝난 실제 레벨을 정산해 중간 복원 상태에 토큰을 지급하지 않습니다.
-    private void LateUpdate() { if (_levelRewardsPending) ReconcileLevelRewards(); }
+    private void LateUpdate()
+    {
+        if (_levelRewardsPending) ReconcileLevelRewards();
+        PruneCryoShatterMarks();
+    }
     private void ReconcileLevelRewards()
     {
         _levelRewardsPending = false;
@@ -74,12 +246,20 @@ public sealed class PlayerSkillResearch : MonoBehaviour
             Unity.Netcode.NetworkManager.Singleton.IsListening && !Unity.Netcode.NetworkManager.Singleton.IsServer)) return;
         int after = _experience.Level;
         _rewardedLevel = Math.Max(_rewardedLevel, after);
-        int amount = _rewardHistory.Grant(after, _baseStats.IsRewardClaimed, true);
+        int amount = _rewardHistory.Grant(after, _baseStats.IsRewardClaimed, true, allSkillLevels: true);
         if (amount == 0) return;
         _tokens += amount; Changed?.Invoke();
     }
-    public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && _tokens > 0 &&
-        IsUnlocked(Prerequisite(id)) && _controller.IsConfiguredSkill(id);
+    // 기존 무기 궁극기 중 하나를 익히면 마지막 합류 지점이 열립니다.
+    private static bool HasWeaponUltimate(int unlocked) =>
+        (unlocked & ((1 << (int)PlayerSkillId.FocusedBarrage) | (1 << (int)PlayerSkillId.PrecisionShot) |
+                     (1 << (int)PlayerSkillId.CryoBurst))) != 0;
+    internal bool HasSkillPrerequisites(PlayerSkillId id) => IsUnlocked(Prerequisite(id)) &&
+        (id != PlayerSkillId.OrbitalStrike || HasWeaponUltimate(_unlocked)) &&
+        (WeaponTraitPrerequisite(id) is not PlayerPassiveSkill trait || PassiveRank(trait) > 0);
+
+    public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && Tokens > 0 &&
+        HasSkillPrerequisites(id) && _controller.IsConfiguredSkill(id);
     public bool TryUnlock(PlayerSkillId id)
     {
         if (!CanUnlock(id)) return false;
@@ -95,7 +275,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     }
     /// <summary>세션 전달과 체크포인트 저장·롤백에 쓸 연구 상태의 사본을 만듭니다.</summary>
     internal Snapshot Capture() => new(_tokens, _rewardedLevel, _unlocked, (PlayerSkillId[])_candidates.Clone(), _upgrades,
-        legacyUnlocks: _legacyUnlocks, history: _rewardHistory);
+        legacyUnlocks: _legacyUnlocks, history: _rewardHistory, passiveLevels: _passiveLevels);
 
     /// <summary>Q/E만 저장한 v1 체크포인트에서 연구 상태를 구성합니다.</summary>
     /// <remarks>
@@ -115,8 +295,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         }
         int level = _experience != null ? _experience.Level : GetComponent<PlayerExperience>().Level;
         var history = new PlayerLevelTokenRewards.Ledger();
-        int tokens = history.Grant(level, claimed => _baseStats != null && _baseStats.IsRewardClaimed(claimed), true);
-        return new Snapshot(tokens, level, unlocked, candidates, new int[SkillCount],
+        return new Snapshot(0, level, unlocked, candidates, new int[SkillCount],
             legacyUnlocks: unlocked & ~(1 << (int)PlayerSkillId.Bomb), history: history);
     }
     internal void Restore(Snapshot state)
@@ -126,6 +305,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         _rewardHistory = state.History.Clone();
         Array.Copy(state.Candidates, _candidates, 4);
         Array.Copy(state.Upgrades, _upgrades, SkillCount);
+        Array.Copy(state.PassiveLevels, _passiveLevels, PassiveNodeCount);
         QueueLevelRewards();
         Changed?.Invoke();
     }
@@ -134,9 +314,10 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         public readonly int Tokens, RewardedLevel, Unlocked, LegacyUnlocks;
         public readonly PlayerSkillId[] Candidates;
         public readonly int[] Upgrades;
+        public readonly int[] PassiveLevels;
         public readonly PlayerLevelTokenRewards.Ledger History;
         public Snapshot(int tokens, int rewarded, int unlocked, PlayerSkillId[] candidates, int[] upgrades, bool legacy = false,
-            int legacyUnlocks = 0, PlayerLevelTokenRewards.Ledger history = null)
+            int legacyUnlocks = 0, PlayerLevelTokenRewards.Ledger history = null, int[] passiveLevels = null)
         {
             int knownMask = (1 << SkillCount) - 2;
             int legacyMask = (1 << (int)PlayerSkillId.PlayerTurret) | (1 << (int)PlayerSkillId.EnergyBarrier) | (1 << (int)PlayerSkillId.LureBeacon);
@@ -144,6 +325,8 @@ public sealed class PlayerSkillResearch : MonoBehaviour
                 (legacyUnlocks & ~legacyMask) != 0 || (legacyUnlocks & ~unlocked) != 0 ||
                 (unlocked & ~knownMask) != 0 || (unlocked & (1 << (int)PlayerSkillId.Bomb)) == 0 || candidates == null || candidates.Length != 4 || upgrades == null || upgrades.Length != SkillCount || upgrades[0] != 0)
                 throw new InvalidDataException("Invalid skill research state.");
+            if ((unlocked & (1 << (int)PlayerSkillId.OrbitalStrike)) != 0 && !HasWeaponUltimate(unlocked))
+                throw new InvalidDataException("Missing weapon ultimate.");
             int spent = 0;
             for (int i=2;i<SkillCount;i++)
                 if ((unlocked & (1<<i)) != 0)
@@ -160,6 +343,24 @@ public sealed class PlayerSkillResearch : MonoBehaviour
                     throw new InvalidDataException("Invalid skill upgrade level.");
                 spent += upgrades[i];
             }
+            passiveLevels ??= new int[PassiveNodeCount];
+            if (passiveLevels.Length != PassiveNodeCount) throw new InvalidDataException("Invalid passive skill node count.");
+            for (int i = 0; i < PassiveCount; i++)
+            {
+                var passive = (PlayerPassiveSkill)i;
+                if (passiveLevels[i] > 0 && !MeetsPassivePrerequisite(passive, unlocked, passiveLevels, 1))
+                    throw new InvalidDataException("Missing passive skill prerequisite.");
+                int previous = 1;
+                int storedTiers = i < StoredRepeatedCount ? RepeatedPassiveTierCount : 1;
+                for (int tier = 1; tier <= storedTiers; tier++)
+                {
+                    int level = passiveLevels[PassiveNodeIndex(passive, tier)];
+                    if (level < 0 || level > MaximumPassiveNodeLevel || level > 0 && previous == 0)
+                        throw new InvalidDataException("Invalid passive skill node level.");
+                    spent += level;
+                    previous = level;
+                }
+            }
             if ((long)tokens + spent != (history != null ? history.Total : rewarded - (legacy ? 1 : 0)))
                 throw new InvalidDataException("Invalid skill token accounting.");
             int seen = 0;
@@ -173,21 +374,81 @@ public sealed class PlayerSkillResearch : MonoBehaviour
             Tokens=tokens+(legacy ? 1 : 0); RewardedLevel=rewarded; Unlocked=unlocked; LegacyUnlocks=legacyUnlocks; Candidates=(PlayerSkillId[])candidates.Clone();
             History = history?.Clone() ?? PlayerLevelTokenRewards.Ledger.Legacy(rewarded, rewarded);
             Upgrades=(int[])upgrades.Clone();
+            PassiveLevels = (int[])passiveLevels.Clone();
+            // 기존 투자 합계를 검증한 뒤 전투 특성만 합칩니다. 5레벨을 넘긴 만큼 한 번만 돌려줍니다.
+            for (int i = BasicStatCount; i < StoredRepeatedCount; i++)
+            {
+                int rank = PassiveLevels[i];
+                for (int tier = 2; tier <= RepeatedPassiveTierCount; tier++)
+                {
+                    int index = PassiveNodeIndex((PlayerPassiveSkill)i, tier);
+                    rank += PassiveLevels[index];
+                    PassiveLevels[index] = 0;
+                }
+                PassiveLevels[i] = Math.Min(rank, MaximumPassiveNodeLevel);
+                Tokens += rank - PassiveLevels[i];
+            }
         }
+        // 기존 스킬 토큰은 보존하고, 예전 스탯 보상은 수령 이력을 기준으로 다시 정산합니다.
+        internal Snapshot UpgradeRewardHistory() => new(Tokens, RewardedLevel, Unlocked, Candidates, Upgrades,
+            legacyUnlocks: LegacyUnlocks, history: PlayerLevelTokenRewards.Ledger.Legacy(1, History.Total));
         public void Write(BinaryWriter writer)
-        { writer.Write(Tokens); writer.Write(RewardedLevel); writer.Write(Unlocked); foreach(var id in Candidates)writer.Write((int)id); foreach(var value in Upgrades)writer.Write(value); writer.Write(LegacyUnlocks); History.Write(writer); }
-        public static Snapshot Read(BinaryReader reader, bool legacy = false, bool hasLegacyUnlocks = false, bool hasClaimHistory = false, bool hasPrecisionShot = false)
+        {
+            writer.Write(Tokens); writer.Write(RewardedLevel); writer.Write(Unlocked);
+            foreach (var id in Candidates) writer.Write((int)id);
+            foreach (int rank in Upgrades) writer.Write(rank);
+            writer.Write(LegacyUnlocks); History.Write(writer);
+            foreach (int level in PassiveLevels) writer.Write(level);
+        }
+        public static Snapshot Read(BinaryReader reader, PlayerSkillId lastStoredSkill, bool legacy, bool hasLegacyUnlocks,
+            bool hasClaimHistory, int version)
         {
             int tokens = reader.ReadInt32(), rewarded = reader.ReadInt32(), unlocked = reader.ReadInt32();
             var candidates = new[]{(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32(),(PlayerSkillId)reader.ReadInt32()};
             var upgrades = new int[SkillCount];
-            int storedSkillCount = hasPrecisionShot ? SkillCount : (int)PlayerSkillId.DualWield + 1;
-            if (!hasPrecisionShot && ((unlocked & (1 << (int)PlayerSkillId.PrecisionShot)) != 0 ||
-                Array.IndexOf(candidates, PlayerSkillId.PrecisionShot) >= 0)) throw new InvalidDataException("Unknown legacy skill.");
+            int storedSkillCount = (int)lastStoredSkill + 1;
+            if ((unlocked >> storedSkillCount) != 0 || Array.Exists(candidates, id => id > lastStoredSkill))
+                throw new InvalidDataException("Unknown legacy skill.");
             for (int i = 0; i < storedSkillCount; i++) upgrades[i] = reader.ReadInt32();
             int legacyUnlocks = hasLegacyUnlocks ? reader.ReadInt32() : 0;
-            return new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks,
-                hasClaimHistory ? PlayerLevelTokenRewards.Ledger.Read(reader, rewarded, true) : null);
+            var history = hasClaimHistory ? PlayerLevelTokenRewards.Ledger.Read(reader, rewarded, true, version >= 10) : null;
+            var passiveLevels = new int[PassiveNodeCount];
+            int storedPassiveCount = version switch
+            {
+                >= SupportSaveVersion => PassiveNodeCount,
+                PassiveNodeSaveVersion => LegacyPassiveCount + (RepeatedPassiveTierCount - 1) * StoredRepeatedCount,
+                >= 12 => LegacyPassiveCount,
+                11 => StoredRepeatedCount,
+                10 => OriginalPassiveCount,
+                _ => 0
+            };
+            for (int i = 0; i < storedPassiveCount; i++)
+            {
+                int value = reader.ReadInt32();
+                // v14의 반복 노드는 새 패시브 세 칸만큼 뒤로 옮깁니다.
+                if (version == PassiveNodeSaveVersion && i >= LegacyPassiveCount)
+                    passiveLevels[i + PassiveCount - LegacyPassiveCount] = value;
+                else if (version >= PassiveNodeSaveVersion) passiveLevels[i] = value;
+                else ReadLegacyPassiveRank(passiveLevels, (PlayerPassiveSkill)i, value, version);
+            }
+            var snapshot = new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks, history, passiveLevels);
+            return version >= 10 ? snapshot : snapshot.UpgradeRewardHistory();
+        }
+
+        private static void ReadLegacyPassiveRank(int[] levels, PlayerPassiveSkill passive, int rank, int version)
+        {
+            int tiers = PassiveTierCount(passive);
+            int oldLimit = version >= 13 ? MaximumPassiveNodeLevel :
+                (int)passive < StoredRepeatedCount ? RepeatedPassiveTierCount : 1;
+            if (rank < 0 || rank > oldLimit)
+                throw new InvalidDataException("Invalid legacy passive skill rank.");
+            // 이전에 구매한 노드는 각각 1레벨로 열고 남은 랭크는 마지막 노드에 합칩니다.
+            for (int tier = 1; tier <= tiers && rank > 0; tier++)
+            {
+                int level = tier == tiers ? rank : 1;
+                levels[PassiveNodeIndex(passive, tier)] = level;
+                rank -= level;
+            }
         }
     }
 }

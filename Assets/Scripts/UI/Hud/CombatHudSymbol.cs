@@ -5,12 +5,22 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class CombatHudSymbol : MaskableGraphic
 {
-    public enum Shape { Lock, Reload, SlotArrow, SkillPointer }
+    public enum Shape { Lock, Reload, SlotArrow, SkillPointer, UpgradeRank, Movement, EnhancedRounds }
     public Shape Symbol;
     [Range(.5f, 4)] public float Stroke = 1.8f;
+    [Range(1, 3)] public int Rank = 1;
     private CombatSkillPicker.PointerMode _pointer;
     private Color _pointerAccent;
     private float _wheelPulse;
+    private int _period, _fired;
+
+    internal void SetEnhancedRounds(int period, int fired)
+    {
+        if (_period == period && _fired == fired) return;
+        _period = period;
+        _fired = fired;
+        SetVerticesDirty();
+    }
 
     internal void SetSkillPointer(CombatSkillPicker.PointerMode pointer, Color accent, float wheelPulse)
     {
@@ -27,7 +37,9 @@ public sealed class CombatHudSymbol : MaskableGraphic
         var rect = GetPixelAdjustedRect();
         float size = Mathf.Min(rect.width, rect.height);
         Vector2 center = rect.center;
-        if (Symbol == Shape.Lock)
+        if (Symbol == Shape.EnhancedRounds)
+            DrawEnhancedRounds(mesh, center);
+        else if (Symbol == Shape.Lock)
         {
             // Body outline plus a curved shackle; no pin head or decorative glow.
             float half = size * .28f, bottom = -size * .36f, top = size * .05f;
@@ -48,6 +60,31 @@ public sealed class CombatHudSymbol : MaskableGraphic
         }
         else if (Symbol == Shape.SkillPointer)
             DrawSkillPointer(mesh, new Vector2(rect.xMin, rect.yMax));
+        else if (Symbol == Shape.UpgradeRank)
+        {
+            int count = Mathf.Clamp(Rank, 1, 3);
+            float halfWidth = rect.width * .27f;
+            float step = rect.height / (count + 1);
+            for (int i = 0; i < count; i++)
+            {
+                var at = new Vector2(center.x, rect.yMin + (i + 1) * step - 1f);
+                Vector2 tip = at + Vector2.up * 2.8f;
+                Line(mesh, at + Vector2.left * halfWidth, tip);
+                Line(mesh, tip, at + Vector2.right * halfWidth);
+            }
+        }
+        else if (Symbol == Shape.Movement)
+        {
+            // 이동 효과의 진행 방향과 속도를 가로선으로 표시합니다.
+            float unit = size * .1f;
+            Vector2 tip = center + Vector2.right * 3.2f * unit;
+            Vector2 back = center + Vector2.right * .9f * unit;
+            Line(mesh, back + Vector2.up * 2.2f * unit, tip);
+            Line(mesh, tip, back + Vector2.down * 2.2f * unit);
+            Line(mesh, center + Vector2.left * 3.3f * unit, tip);
+            Line(mesh, center + new Vector2(-2.2f, 1.65f) * unit, center + Vector2.up * 1.65f * unit);
+            Line(mesh, center + new Vector2(-2.2f, -1.65f) * unit, center + Vector2.down * 1.65f * unit);
+        }
         else
         {
             for (int i = 0; i < 2; i++)
@@ -97,6 +134,24 @@ public sealed class CombatHudSymbol : MaskableGraphic
             mesh.AddTriangle(start, start + 2, start + 3);
         }
     }
+    // 일반 사격은 왼쪽부터 채웁니다. 마지막 탄은 크기와 탄두 모양으로 구분하고 발사 직전에 금색으로 밝힙니다.
+    private void DrawEnhancedRounds(VertexHelper mesh, Vector2 center)
+    {
+        for (int i = 0; i < _period; i++)
+        {
+            bool last = i == _period - 1;
+            bool lit = last ? _fired == i : i < _fired;
+            var p = center + Vector2.right * ((i - (_period - 1) * .5f) * 18f);
+            float w = last ? 5 : 4;
+            float h = last ? 6 : 4;
+            Color body = lit ? last ? color : new Color32(242, 225, 175, 255) : new Color32(88, 103, 105, 255);
+            Color tip = last ? lit ? Color.white : new Color32(183, 148, 77, 255) : body;
+            Line(mesh, p + Vector2.down * h, p + Vector2.up * h, body, 2 * w);
+            Triangle(mesh, p + new Vector2(-w, h), p + new Vector2(0, h + w), p + new Vector2(w, h), tip);
+            Line(mesh, p + new Vector2(-w, -h - 3), p + new Vector2(w, -h - 3), body, 2);
+        }
+    }
+
     private static Vector2 Direction(float angle) => new(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
     private void Arc(VertexHelper mesh, Vector2 center, float radius, float from, float to, int steps)
     {

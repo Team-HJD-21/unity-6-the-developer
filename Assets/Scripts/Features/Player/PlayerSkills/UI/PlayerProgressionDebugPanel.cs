@@ -10,6 +10,8 @@ public sealed class PlayerProgressionDebugPanel : MonoBehaviour
     [SerializeField] private Button _nextLevelButton;
     [SerializeField] private Button _refundAllButton;
     [SerializeField] private TMP_Text _feedback;
+    private const int DebugTargetLevel = 100;
+    private Button _level100Button;
     private PlayerExperience _experience;
     private PlayerBaseStats _stats;
     private PlayerInfo _owner;
@@ -35,16 +37,37 @@ public sealed class PlayerProgressionDebugPanel : MonoBehaviour
     private void OnEnable()
     {
         if (!IsAvailable) { gameObject.SetActive(false); return; }
+        if (_level100Button == null) CreateLevel100Button();
         _addTenButton.onClick.AddListener(AddTen);
         _addHundredButton.onClick.AddListener(AddHundred);
         _nextLevelButton.onClick.AddListener(NextLevel);
+        _level100Button.onClick.AddListener(ReachLevel100);
         _refundAllButton.onClick.AddListener(RefundAll);
     }
+
+    // 우주선과 필드에서 같은 버튼 모양과 행 간격을 사용하고, 마지막 줄은 지급 결과에 남겨 둡니다.
+    private void CreateLevel100Button()
+    {
+        var next = (RectTransform)_nextLevelButton.transform;
+        var refund = (RectTransform)_refundAllButton.transform;
+        Vector2 step = next.anchoredPosition - ((RectTransform)_addHundredButton.transform).anchoredPosition;
+        _level100Button = Instantiate(_nextLevelButton, next.parent, false);
+        _level100Button.name = "Debug Level 100";
+        _level100Button.GetComponentInChildren<TMP_Text>(true).text = $"{DebugTargetLevel}레벨";
+        var rect = (RectTransform)_level100Button.transform;
+        rect.SetSiblingIndex(next.GetSiblingIndex() + 1);
+        rect.anchoredPosition = next.anchoredPosition + step;
+        refund.anchoredPosition = rect.anchoredPosition + step;
+        _feedback.rectTransform.anchoredPosition = refund.anchoredPosition + step;
+        _feedback.rectTransform.sizeDelta = next.sizeDelta;
+    }
+
     private void OnDisable()
     {
         _addTenButton.onClick.RemoveListener(AddTen);
         _addHundredButton.onClick.RemoveListener(AddHundred);
         _nextLevelButton.onClick.RemoveListener(NextLevel);
+        if (_level100Button != null) _level100Button.onClick.RemoveListener(ReachLevel100);
         _refundAllButton.onClick.RemoveListener(RefundAll);
         Bind(null);
     }
@@ -52,6 +75,7 @@ public sealed class PlayerProgressionDebugPanel : MonoBehaviour
     {
         bool canAdd = IsAvailable && _experience != null && _experience.CanGrantExperience && !_experience.IsMaximumLevel;
         _addTenButton.interactable = _addHundredButton.interactable = _nextLevelButton.interactable = canAdd;
+        _level100Button.interactable = canAdd && _experience.Level < DebugTargetLevel;
         _refundAllButton.interactable = IsAvailable && _stats != null && _stats.CanModify &&
             (_stats.Invested(PlayerBaseStat.Attack) + _stats.Invested(PlayerBaseStat.Movement) + _stats.Invested(PlayerBaseStat.CriticalChance) > 0);
     }
@@ -59,6 +83,11 @@ public sealed class PlayerProgressionDebugPanel : MonoBehaviour
     private void AddHundred() => AddExperience(100);
     private void NextLevel() => AddExperience(_experience != null
         ? (int)System.Math.Min(int.MaxValue, _experience.RemainingToNextLevel) : 0);
+    private void ReachLevel100()
+    {
+        long remaining = _experience != null ? _experience.RemainingToLevel(DebugTargetLevel) : 0;
+        AddExperience(remaining <= int.MaxValue ? (int)remaining : 0);
+    }
     private void AddExperience(int amount)
     {
         GameInput.TryConsumePrimaryPointerPress();

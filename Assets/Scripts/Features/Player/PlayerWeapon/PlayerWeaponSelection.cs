@@ -22,11 +22,14 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     private PlayerSkillController _skills;
     private PlayerArmory _armory;
     private bool _precisionStance;
+    private bool _cryoStance;
+    private bool _barrageStance;
 
     public WeaponType CurrentWeapon => _currentWeapon;
-    internal WeaponType DisplayedWeapon => _precisionStance ? WeaponType.Sniper : _currentWeapon;
+    internal WeaponType DisplayedWeapon => _cryoStance ? WeaponType.CryoBlaster : _precisionStance ? WeaponType.Sniper :
+        _barrageStance ? WeaponType.DefaultGun : _currentWeapon;
     public event Action<WeaponType> WeaponChanged;
-    public bool CanSelectWeapon => !_precisionStance && CanOperateWeapon;
+    public bool CanSelectWeapon => !_precisionStance && !_cryoStance && CanOperateWeapon;
     internal bool CanOperateWeapon => isActiveAndEnabled && Time.timeScale > 0 &&
         (_control == null || _control.CanAct) && (_skills == null || _skills.CanUse);
     public GameObject CurrentBulletPrefab => _currentWeapon == WeaponType.Sniper ? _sniperBulletPrefab : _bulletPrefab;
@@ -120,6 +123,20 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     {
         if (_precisionStance == active) return;
         _precisionStance = active;
+        RefreshEquippedObjects();
+    }
+
+    internal void SetCryoStance(bool active)
+    {
+        if (_cryoStance == active) return;
+        _cryoStance = active;
+        RefreshEquippedObjects();
+    }
+
+    internal void SetBarrageStance(bool active)
+    {
+        if (_barrageStance == active) return;
+        _barrageStance = active;
         RefreshEquippedObjects();
     }
 

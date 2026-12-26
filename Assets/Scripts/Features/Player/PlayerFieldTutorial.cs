@@ -1,33 +1,39 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>축소 훈련장에서 이동, 스킬 장착과 사용, 사격, 포탑 가동과 수리를 연습합니다.</summary>
+/// <summary>축소 훈련장에서 이동, 스킬, 사격, 포탑 운용과 제어장치 주변 점유를 연습합니다.</summary>
+// 대화 건너뛰기에 쓴 Esc를 AppRoot의 메뉴 처리보다 먼저 소비합니다.
+[DefaultExecutionOrder(-400)]
 public sealed class PlayerFieldTutorial : MonoBehaviour
 {
-    private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Defend, Complete, Failed }
-    private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Ammo, Dash }
+    private enum Step { Move, HudOverview, Bomb, Shoot, Activate, Repair, Briefing, Defend, Complete, Failed }
+    private enum HudPage { Status, Tactical, Health, ControlUnit, DayNight, Minimap, Ammo, Skills }
 
     // 필드에서는 화면 표시와 전투 중 확인할 정보만 설명합니다.
     private static readonly (string Title, string Details)[] HudPages =
     {
         ("플레이어 상태창", "I를 눌러 레벨, 경험치, 능력치와 받을 수 있는 보상을 확인하세요. 상태창을 닫으면 다음 안내로 넘어가요."),
         ("전술지도", "M을 눌러 제어장치와 포탑의 위치를 확인하세요. 지도가 열린 뒤 닫으면 다음 안내로 넘어가요."),
-        ("플레이어 체력", "왼쪽은 플레이어의 남은 체력이에요. 적에게 맞으면 줄고, 전부 떨어지면 쓰러져요."),
-        ("제어장치와 전력", "오른쪽 두 바는 지켜야 할 제어장치의 체력과 남은 전력이에요. 포탑을 켜면 전력이 줄어요."),
-        ("낮·밤 타이머", "상단 중앙의 DAY와 NIGHT는 현재 시간대를 뜻해요. 옆의 숫자는 다음 시간대로 바뀌기까지 남은 시간이에요."),
-        ("무기와 탄약", "왼쪽 아래는 현재 무기와 잔탄이에요. 기본총은 남은 탄약/최대 탄약, 냉각총은 %, 스패너는 ∞로 표시돼요. R로 재장전해요."),
-        ("대시 상태", "하단 아이콘의 어두운 효과가 사라지면 Space로 다시 대시할 수 있어요.")
+        ("플레이어 체력", "왼쪽 아래는 내 체력이에요. 체력이 다 떨어지면 쓰러져요. 이동 중 Space로 적의 공격을 피하세요."),
+        ("제어장치와 전력", "오른쪽 아래에서 제어장치의 체력과 남은 전력을 확인하세요. 포탑을 가동하면 전력을 사용해요."),
+        ("낮·밤과 점유율", "남은 시간이 지나면 낮과 밤이 바뀌어요. 옆의 점유율은 제어장치에서 시작해 확보한 칸의 비율이에요."),
+        ("미니맵", "오른쪽 위에서 주변을 확인하세요. 휠로 확대·축소하고, 한 번 클릭해 배율을 되돌리거나 더블클릭해 전술지도를 열어요."),
+        ("무기와 탄약", "왼쪽 아래에서 장착 무기와 남은 탄약을 확인하세요. 숫자 키로 무기를 바꾸고 R로 재장전해요."),
+        ("스킬 슬롯", "Q와 E에 장착한 스킬과 남은 사용 횟수를 확인하세요. 다음 실습에서 빈 칸에 시한폭탄을 장착할 거예요.")
     };
 
     private const string BombEquipInstruction =
@@ -36,10 +42,11 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     // 가운데를 비워 폭탄 한 발의 범위에 슬라임 세 마리를 넣습니다.
     private static readonly Vector2[] BombTargetOffsets = { new(-2.6f, 0f), new(1.8f, 2.1f), new(1.8f, -2.1f) };
 
-    // 기존 방어 등장 지점을 기준으로 좌우 간격을 두고 함께 등장합니다.
+    private const int WaveCount = 3;
+    private const double SecondWaveDelay = 6;
     private static readonly Vector2[] DefenseSpawnOffsets =
     {
-        Vector2.zero, new(-1.75f, 2.25f), new(-1.75f, -2.25f), new(-3.5f, 1.1f), new(-3.5f, -1.1f)
+        Vector2.zero, new(-1.75f, 2.25f), new(-1.75f, -2.25f)
     };
 
     [SerializeField] private GameObject _playerPrefab;
@@ -73,18 +80,23 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private CombatSkillPicker _bombPicker;
     private PlayerStatusPanel _status;
     private PlayerFieldTutorialHudFocus _hudFocus;
+    private TacticalGoalArrow _objectiveArrow;
+    private PlayerFieldTutorialCinematic _cinematic;
     private CombatVitalsGroup _playerVitals;
     private CombatVitalsGroup _controlUnitVitals;
     private CombatHudHeader _header;
     private CombatWeaponStack _weaponHud;
-    private RectTransform _dashHud;
     private RandomService _random;
     private IDisposable _powerRandom;
     private MatchClock _clock;
     private IDisposable _dayNightBinding;
     private Step _step;
-    private EnemyHealth[] _defenseWave;
-    private int _remainingAttackers;
+    private readonly List<EnemyHealth> _attackers = new();
+    private int _waveNumber;
+    private double _defenseStartedAt;
+    private PlayerTutorialCapture _capture;
+    private double _nextCaptureSample;
+    private double _finishAt;
     private HudPage _hudPage;
     private bool _hudPanelOpened;
     private Transform _goal;
@@ -119,8 +131,13 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         FieldTurretInstanceRegistry.LevelDowngraded += OnTurretReplaced;
 
         // 필드 HUD를 이 훈련장의 로컬 플레이어에 연결합니다.
+        _capture = new PlayerTutorialCapture(TutorialScope, _power, _controlUnit.transform.position);
+        _stageHud.Tactical.StandaloneFieldSight = true;
         _stageHud.BindLocalActor(TutorialScope, LocalPlayer, _player);
         _skillHud.BindLocalPlayer(_skills);
+        // 전장 진입 암전과 안내 문구 대신 시뮬레이터의 첫 대화를 보여 줍니다.
+        _stageHud.GetComponent<CombatHudIntro>()?.CompleteEntry();
+        _skillHud.GetComponent<CombatHudIntro>()?.CompleteEntry();
         _bombPicker = _skillHud.GetComponent<PlayerSkillHud>().CombatPicker;
         _bossEntrance.BindInputBlocker(input);
         _status = _stageHud.GetComponent<PlayerStatusPanel>();
@@ -131,18 +148,26 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         var dayNight = gameObject.AddComponent<MatchDayNightCycle>();
         _clock = new MatchClock(TutorialScope, new UnityTimestampSource());
         _dayNightBinding = dayNight.BindAuthority(TutorialScope, _clock, 1, () => true, default);
-        _header.ClockLabel.gameObject.SetActive(true);
-        _header.HeaderBackplate.gameObject.SetActive(true);
         _weaponHud = _skillHud.GetComponentInChildren<CombatWeaponStack>(true);
-        _dashHud = _skillHud.GetComponentInChildren<PlayerDashHud>(true).transform as RectTransform;
         _hudFocus = PlayerFieldTutorialHudFocus.Create((RectTransform)_guide.transform);
+        _objectiveArrow = CreateObjectiveArrow();
         _hudNext.onClick.AddListener(AdvanceHudPage);
         Enter(Step.Move, "실습 1 / 7   이동", "WASD로 표시된 지점까지 이동하세요.", _waypoint);
+        _stageHud.Tactical.TryGetAuthoredCameraBounds(out var mapBounds);
+        _cinematic = new PlayerFieldTutorialCinematic(transform, _instruction.font, _cameraFollow.Manager,
+            input, _player.transform, _controlUnit.transform, mapBounds);
+        _cinematic.PlayOpening();
     }
 
     private void Update()
     {
         _clock?.Pump();
+        // 마지막 대화는 실습 완료 상태에서도 진행하고, 대화 중에는 실습 조건을 판정하지 않습니다.
+        if (_cinematic is { IsPlaying: true })
+        {
+            _cinematic.Tick();
+            return;
+        }
         if (_player == null || _step is Step.Complete or Step.Failed) return;
         if (_health.IsDestroyed || _controlUnit.IsDestroyed || _turret.IsDestroyed)
         {
@@ -162,14 +187,19 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             case Step.Bomb:
                 UpdateBombPractice();
                 break;
-            case Step.Shoot when _target.IsDead:
-                _target.gameObject.SetActive(false);
+            case Step.Shoot when _target.IsDead && !_target.gameObject.activeSelf:
+                if (IsPanelOpen) break;
                 Enter(Step.Activate, "실습 5 / 7   포탑 가동", "포탑 가까이에서 F를 눌러 전력을 공급하세요.", _turret.transform);
+                _cinematic.PlayTurret(_turret.transform);
                 break;
             case Step.Activate when _turret.IsActivated:
                 Enter(Step.Repair, "실습 6 / 7   포탑 수리", "1번으로 스패너를 들고 좌클릭으로 포탑 체력을 가득 채우세요.", _turret.transform);
                 break;
             case Step.Repair when _turret.CurrentHealth >= _turret.MaxHealth:
+                if (IsPanelOpen) break;
+                BeginCaptureBriefing();
+                break;
+            case Step.Briefing:
                 StartDefense();
                 break;
             case Step.Defend:
@@ -180,10 +210,12 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void UpdateBombPractice()
     {
+        // 사망 연출이 끝나기 전에 같은 자리에 새 표적을 겹쳐 놓지 않습니다.
+        if (Array.Exists(_bombTargets, slime => slime != null && slime.IsDead && slime.gameObject.activeSelf)) return;
         if (_bombPracticeComplete)
         {
             EndBombPractice();
-            _target.gameObject.SetActive(true);
+            ActivateSlime(_target, stationary: true);
             Enter(Step.Shoot, "실습 4 / 7   사격", "무기를 사용하여 슬라임을 처치하세요.", _target.transform);
             return;
         }
@@ -225,15 +257,10 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
             Vector3 position = _target.transform.position + (Vector3)BombTargetOffsets[i];
             var slime = Instantiate(_target, position, _target.transform.rotation, transform);
             slime.gameObject.name = $"Bomb Practice Slime {i + 1}";
-            // 배치와 체력은 연습 전용으로 설정하고 기존 피격 콜라이더를 사용합니다.
-            if (slime.TryGetComponent(out EnemyNetworkController controller)) controller.enabled = false;
-            foreach (var body in slime.GetComponentsInChildren<Rigidbody2D>(true)) body.constraints = RigidbodyConstraints2D.FreezeAll;
-            slime.gameObject.SetActive(true);
-            slime.Initialize();
+            ActivateSlime(slime, stationary: true);
             _bombTargets[i] = slime;
         }
         _goal = _target.transform;
-        _marker.gameObject.SetActive(true);
     }
 
     private void RemoveBombTargets()
@@ -284,49 +311,107 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         RemoveBombTargets();
     }
 
+    private void BeginCaptureBriefing()
+    {
+        Enter(Step.Briefing, "실습 7 / 7   점유 모의전", "제어장치에서 포탑까지 전선을 이으세요.");
+        _cinematic.PlayCapture(_turret.transform);
+    }
+
     private void StartDefense()
     {
-        _defenseWave = new EnemyHealth[DefenseSpawnOffsets.Length];
-        _defenseWave[0] = _attacker;
-        for (int i = 1; i < _defenseWave.Length; i++)
-        {
-            Vector3 position = _attacker.transform.position + (Vector3)DefenseSpawnOffsets[i];
-            _defenseWave[i] = Instantiate(_attacker, position, _attacker.transform.rotation, transform);
-            _defenseWave[i].gameObject.name = $"Defense Slime {i + 1}";
-        }
+        _defenseStartedAt = FieldSimulationTime.Seconds(this);
+        Enter(Step.Defend, "실습 7 / 7   점유 모의전", "슬라임을 막고 포탑까지 연결하세요.");
+        SpawnDefenseWave();
+        UpdateDefense();
+    }
 
-        _remainingAttackers = _defenseWave.Length;
-        Enter(Step.Defend, "실습 7 / 7   방어", DefenseInstruction(), _attacker.transform);
-        foreach (var enemy in _defenseWave) enemy.gameObject.SetActive(true);
+    private void SpawnDefenseWave()
+    {
+        _waveNumber++;
+        // 마지막 무리는 이미 확보한 가운데 칸 대신 포탑 쪽 미점유 칸에서 출발합니다.
+        Vector3 origin = _attacker.transform.position;
+        if (_waveNumber == WaveCount)
+            origin.x -= (float)_power.Regions.Snapshot.Definition.Geometry.CellWidth;
+        foreach (var offset in DefenseSpawnOffsets)
+        {
+            var slime = Instantiate(_attacker, origin + (Vector3)offset, _attacker.transform.rotation, transform);
+            slime.gameObject.name = $"Defense Slime {_attackers.Count + 1}";
+            _attackers.Add(slime);
+            ActivateSlime(slime, stationary: false);
+        }
+    }
+
+    // 훈련장은 서버에 스폰하지 않으므로 같은 슬라임 프리팹의 로컬 피격·사망 연출을 연결합니다.
+    private void ActivateSlime(EnemyHealth slime, bool stationary)
+    {
+        if (stationary)
+        {
+            slime.GetComponent<EnemyNetworkController>().enabled = false;
+            slime.GetComponent<Rigidbody2D>().constraints = RigidbodyConstraints2D.FreezeAll;
+        }
+        slime.gameObject.SetActive(true);
+        if (stationary) slime.Initialize();
+        slime.DamageApplied += ShowSlimeHit;
+        slime.Died += OnSlimeDied;
+    }
+
+    private static void ShowSlimeHit(EnemyHealth slime, int damage, AttackSourceType source)
+    {
+        var visual = slime.GetComponent<EnemyHitDeathVisual>();
+        if (!slime.IsDead) visual.PlayHitFlash();
+        visual.PlayHitParticles();
+        EnemyDamageNumbers.Show(slime, unchecked((uint)slime.GetInstanceID()), damage);
+    }
+
+    private void OnSlimeDied(EnemyHealth slime)
+    {
+        slime.DamageApplied -= ShowSlimeHit;
+        slime.Died -= OnSlimeDied;
+        slime.Deactivate();
+        slime.GetComponent<EnemyMovement>().DisableAgentMovement();
+        slime.GetComponent<EnemyAnimation>().StopMovementAnimation();
+        foreach (var ability in slime.GetComponents<EnemyAbility>()) ability.enabled = false;
+        var visual = slime.GetComponent<EnemyHitDeathVisual>();
+        visual.BeginDeathFade(Time.timeAsDouble, Time.timeAsDouble);
+        if (_goal == slime.transform) _goal = null;
+        StartCoroutine(HideSlimeAfterFade(slime, visual.DeathFadeDuration));
+    }
+
+    private static IEnumerator HideSlimeAfterFade(EnemyHealth slime, float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        if (slime != null) slime.gameObject.SetActive(false);
     }
 
     private void UpdateDefense()
     {
-        int alive = 0;
-        Transform firstAlive = null;
-        foreach (var enemy in _defenseWave)
+        double now = FieldSimulationTime.Seconds(this);
+        // 표본 사이의 게임 시간은 점유 규칙이 누적하므로 안내 문구는 초당 열 번만 갱신합니다.
+        if (now < _nextCaptureSample) return;
+        _nextCaptureSample = now + .1;
+        if ((_waveNumber == 1 && now - _defenseStartedAt >= SecondWaveDelay) ||
+            (_waveNumber == 2 && _capture.Owned >= 2))
+            SpawnDefenseWave();
+        _capture.Tick(now, _attackers);
+        _goal = _capture.Target;
+        _title.text = $"점유 모의전   ·   공세 {_waveNumber}/{WaveCount}   ·   {_capture.Owned}/{_capture.Total}칸 확보";
+        _instruction.text = _capture.Instruction;
+        if (_waveNumber == WaveCount && _capture.Complete)
         {
-            if (enemy == null || enemy.IsDead) continue;
-            alive++;
-            if (firstAlive == null) firstAlive = enemy.transform;
+            // 마지막 칸이 칠해지는 동안 전장을 보여 준 뒤 엔딩 대화로 넘어갑니다.
+            if (_finishAt == 0) _finishAt = now + 1.5;
+            if (IsPanelOpen || now < _finishAt) return;
+            Enter(Step.Complete, "실습 완료", "제어장치를 지키고 포탑까지 점유했습니다.");
+            _cinematic.PlayEnding();
         }
-        if (alive == 0)
-        {
-            Enter(Step.Complete, "실습 완료", "전투 HUD를 확인하고 제어장치를 방어했습니다.");
-            return;
-        }
-        if (alive == _remainingAttackers) return;
-        _remainingAttackers = alive;
-        _goal = firstAlive;
-        _instruction.text = DefenseInstruction();
     }
 
-    private string DefenseInstruction() => $"제어장치를 지키세요. 남은 슬라임 {_remainingAttackers}마리";
+    private bool IsPanelOpen => _stageHud.Tactical.IsOpen || _status.IsOpen || _bossEntrance.IsPlaying;
 
     private void LateUpdate()
     {
         if (_player == null) return;
-        _guide.enabled = !_stageHud.Tactical.IsOpen && !_status.IsOpen && !_bossEntrance.IsPlaying;
+        _guide.enabled = !IsPanelOpen && !_cinematic.IsPlaying;
         if (_guide.enabled && _step == Step.HudOverview && _stageHud.Tactical.IsHudEntryComplete)
             UpdateHudFocus();
         else if (_guide.enabled && _step == Step.Bomb && BombSlot == null && _bombPicker != null && !_bombPicker.IsOpen)
@@ -336,19 +421,59 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         }
         else
             _hudFocus.Clear();
-        if (_guide.enabled && _goal != null)
+    }
+
+    private TacticalGoalArrow CreateObjectiveArrow()
+    {
+        var arrow = new GameObject("Objective Direction", typeof(RectTransform)).AddComponent<TacticalGoalArrow>();
+        var rect = arrow.rectTransform;
+        rect.SetParent(_marker.parent, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+        rect.sizeDelta = new Vector2(24, 28);
+        arrow.color = new Color(.584f, .886f, .8f);
+        arrow.raycastTarget = false;
+        var outline = arrow.gameObject.AddComponent<Outline>();
+        outline.effectDistance = Vector2.one * 1.5f;
+        outline.effectColor = new Color(.08f, .18f, .19f);
+        arrow.gameObject.SetActive(false);
+        return arrow;
+    }
+
+    // 카메라 추적이 끝난 뒤 목표 위의 월드 좌표를 화면에 표시합니다.
+    private void RefreshObjectiveMarker()
+    {
+        if (_objectiveArrow == null) return;
+        bool show = _player != null && _guide.enabled && _goal != null;
+        var camera = _cameraFollow.Manager.OutputCamera;
+        Vector3 screen = show ? camera.WorldToScreenPoint(_goal.position + Vector3.up * 1.6f) : default;
+        show &= screen.z > 0;
+
+        var canvas = (RectTransform)_marker.parent;
+        Rect viewport = camera.pixelRect;
+        bool onScreen = show && viewport.Contains(screen);
+        _marker.gameObject.SetActive(onScreen);
+        _objectiveArrow.gameObject.SetActive(show && !onScreen);
+        if (!show) return;
+
+        if (onScreen)
         {
-            var camera = _cameraFollow.GetComponent<Camera>();
-            Vector3 screen = camera.WorldToScreenPoint(_goal.position + Vector3.up * 1.6f);
-            var canvas = (RectTransform)_marker.parent;
-            // 먼 목표도 찾을 수 있도록 안내 카드 아래의 화면 가장자리에 마커를 유지합니다.
-            Rect viewport = camera.pixelRect;
-            float sideInset = viewport.width * .02f;
-            screen.x = Mathf.Clamp(screen.x, viewport.xMin + sideInset, viewport.xMax - sideInset);
-            screen.y = Mathf.Clamp(screen.y, viewport.yMin + viewport.height * .12f, viewport.yMax - viewport.height * .22f);
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out var point))
                 _marker.anchoredPosition = point;
+            return;
         }
+
+        // 안내 문구와 하단 HUD를 피한 화면 가장자리까지 목표 방향의 직선을 연장합니다.
+        Vector2 direction = (Vector2)screen - viewport.center;
+        Rect safe = Rect.MinMaxRect(viewport.xMin + viewport.width * .04f, viewport.yMin + viewport.height * .12f,
+            viewport.xMax - viewport.width * .04f, viewport.yMax - viewport.height * .22f);
+        float horizontal = direction.x < 0 ? viewport.center.x - safe.xMin : safe.xMax - viewport.center.x;
+        float vertical = direction.y < 0 ? viewport.center.y - safe.yMin : safe.yMax - viewport.center.y;
+        float travel = Mathf.Min(horizontal / Mathf.Max(.001f, Mathf.Abs(direction.x)),
+            vertical / Mathf.Max(.001f, Mathf.Abs(direction.y)));
+        Vector2 edge = viewport.center + direction * travel;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, edge, null, out var arrowPoint))
+            _objectiveArrow.rectTransform.anchoredPosition = arrowPoint;
+        _objectiveArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90);
     }
 
     private bool IsHudPanelPage => _hudPage is HudPage.Status or HudPage.Tactical;
@@ -370,7 +495,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         Enter(Step.HudOverview, "실습 2 / 7   전투 HUD", $"{page.Title}   ({pageIndex + 1} / {HudPages.Length})");
         _hudDetails.text = page.Details;
         _hudNext.gameObject.SetActive(!IsHudPanelPage);
-        _hudNextLabel.text = _hudPage == HudPage.Dash ? "폭탄 실습" : "다음";
+        _hudNextLabel.text = _hudPage == HudPage.Skills ? "폭탄 실습" : "다음";
     }
 
     private void AdvanceHudPage()
@@ -380,13 +505,14 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void NextHudPage()
     {
-        if (_hudPage != HudPage.Dash)
+        if (_hudPage != HudPage.Skills)
         {
             _hudPage++;
             ShowHudPage();
             return;
         }
         Enter(Step.Bomb, "실습 3 / 7   폭탄 스킬", BombEquipInstruction);
+        _cinematic.PlayBomb();
     }
 
     private void UpdateHudFocus()
@@ -394,20 +520,43 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         switch (_hudPage)
         {
             case HudPage.Health:
-                _hudFocus.PointAt(_playerVitals.Slide, (RectTransform)_playerVitals.Primary.transform, Vector2.left);
+                _hudFocus.PointAt(_playerVitals.Slide, _playerVitals.Slide, Vector2.left, Vector2.zero);
                 break;
             case HudPage.ControlUnit:
-                _hudFocus.PointAt(_controlUnitVitals.Slide, (RectTransform)_controlUnitVitals.Primary.transform,
-                    Vector2.right, (RectTransform)_controlUnitVitals.Secondary.transform);
+                _hudFocus.PointAt(_controlUnitVitals.Slide, _controlUnitVitals.Slide, Vector2.right, Vector2.right);
                 break;
             case HudPage.DayNight:
-                _hudFocus.PointAt((RectTransform)_header.transform, _header.HeaderBackplate, Vector2.left);
+                _hudFocus.PointAt((RectTransform)_header.transform, _header.HeaderBackplate, Vector2.left,
+                    keepAbove: (RectTransform)_title.transform.parent);
+                break;
+            case HudPage.Minimap:
+                var mini = _stageHud.Tactical.LocalMinimap;
+                if (mini != null && mini.gameObject.activeInHierarchy)
+                {
+                    _hudDetails.text = HudPages[(int)HudPage.Minimap].Details;
+                    _hudFocus.PointAt(mini, mini, Vector2.right, Vector2.one);
+                }
+                else
+                {
+                    _hudFocus.Clear();
+                    _hudDetails.text = "미니맵은 설정의 화면 탭에서 켤 수 있어요. M으로 전술지도를 열어 주변을 확인할 수도 있어요.";
+                }
                 break;
             case HudPage.Ammo:
-                _hudFocus.PointAt((RectTransform)_weaponHud.transform, _weaponHud.PanelRect, Vector2.down);
+                // 체력바 오른쪽의 빈 공간에서 잔탄 수를 가리킵니다.
+                _hudFocus.PointAt((RectTransform)_weaponHud.transform, _weaponHud.PanelRect, Vector2.down, Vector2.up, .29f);
                 break;
-            case HudPage.Dash:
-                _hudFocus.PointAt(_dashHud, _dashHud, Vector2.down);
+            case HudPage.Skills:
+                var slots = _bombPicker.CompactRect;
+                var dock = _bombPicker.Hud.DisplaySettings?.SkillDock ?? SkillDockPosition.Left;
+                Vector2 arrow = dock switch
+                {
+                    SkillDockPosition.Left => Vector2.left,
+                    SkillDockPosition.Right => Vector2.right,
+                    _ => Vector2.down
+                };
+                _hudFocus.PointAt(slots, _bombPicker.Hud.SlotRect(0), arrow,
+                    secondFrame: _bombPicker.Hud.SlotRect(1));
                 break;
             default:
                 _hudFocus.Clear();
@@ -428,17 +577,24 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         _goal = goal;
         _title.text = title;
         _instruction.text = instruction;
-        _marker.gameObject.SetActive(goal != null);
         _hudDetails.transform.parent.gameObject.SetActive(step == Step.HudOverview);
     }
 
+    private void OnEnable() => Canvas.preWillRenderCanvases += RefreshObjectiveMarker;
+
     private void OnDisable()
     {
+        Canvas.preWillRenderCanvases -= RefreshObjectiveMarker;
+        if (_marker != null) _marker.gameObject.SetActive(false);
+        if (_objectiveArrow != null) _objectiveArrow.gameObject.SetActive(false);
+        _cinematic?.Stop();
         if (_hudFocus != null) _hudFocus.Clear();
     }
 
     private void OnDestroy()
     {
+        _cinematic?.Dispose();
+        _capture?.Dispose();
         if (_bomb != null) _bomb.Placed -= OnPracticeBombPlaced;
         EndBombPractice();
         FieldTurretInstanceRegistry.LevelUpgraded -= OnTurretReplaced;

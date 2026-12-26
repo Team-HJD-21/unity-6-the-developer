@@ -23,7 +23,7 @@ public sealed partial class PlayerDash : MonoBehaviour
     public event System.Action<bool> DashInputAttempted;
 
     public bool IsDashing => _state.IsDashing;
-    public bool CanUseInput => isActiveAndEnabled && _movement != null && _movement.CanAcceptInput;
+    public bool CanUseInput => isActiveAndEnabled && _movement != null && _movement.CanDriveMovement;
     public bool IsReady => CanUseInput && _state.IsReady;
     public float CooldownRemaining => _state.CooldownRemaining;
     public float CooldownProgress => _state.CooldownDuration > 0
@@ -80,6 +80,7 @@ public sealed partial class PlayerDash : MonoBehaviour
     }
 
     public void CancelDash() => _state.Cancel();
+    internal void ResetPracticeCooldown() => _state.TickCooldown(_state.CooldownRemaining);
 
     private void OnCollisionEnter2D(Collision2D collision) => StopAtObstacle(collision);
     private void OnCollisionStay2D(Collision2D collision) => StopAtObstacle(collision);

@@ -106,11 +106,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private bool HasLocalFieldActor => _localActor != null && _localActor.activeInHierarchy && _localActor.scene == _fieldScene;
 
-        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth)
+        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth, float speedMultiplier, bool rooted)
         {
             if (!IsCurrent || sequence <= _receivedState || !HasLocalFieldActor) return;
             _receivedState = sequence;
-            _localReplica.ApplyAuthorityState(position, health, maximumHealth);
+            _localReplica.ApplyAuthorityState(position, health, maximumHealth, speedMultiplier, rooted);
         }
 
         public void Pump()
@@ -147,7 +147,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
-                        player.Health.CurrentHealth, player.Health.MaxHealth);
+                        player.Health.CurrentHealth, player.Health.MaxHealth,
+                        player.Input.FieldSpeedMultiplier, player.Input.IsFieldMovementRooted);
             }
         }
 

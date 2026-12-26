@@ -1,11 +1,13 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using TeamHJD.Game.Presentation;
+using static PlayerTerminalUi;
 
-/// <summary>제작된 트리에서 원본 해금 요청과 하단 후보 네 칸 배치를 연결합니다.</summary>
+/// <summary>스킬 단말의 액티브·패시브 선택과 강화, 원형 선택창 후보 네 칸을 연구 상태에 연결합니다.</summary>
 [DisallowMultipleComponent]
-public sealed class PlayerSkillTreePanel : MonoBehaviour
+public sealed partial class PlayerSkillTreePanel : MonoBehaviour
 {
     [System.Serializable]
     private sealed class SkillCard
@@ -16,9 +18,24 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
         public Image Icon;
         public Button Button;
         public TMP_Text State;
+        public PlayerPassiveSkill? Passive;
+        public int Row;
+        public CombatHudSymbol Lock;
+        public Image Frame, Inset;
+        public Image[] Bars;
+        public Button Plus;
         public bool IsConfigured => Title != null && Summary != null && Icon != null &&
             Button != null && State != null;
     }
+    // 미리보기는 저장·해금용 스킬 ID가 없으므로 연구 목록과 분리합니다.
+    private sealed class TraitPreview
+    {
+        public Image Frame;
+        public Sprite Icon;
+        public string Name, Source, Description;
+    }
+
+    private TraitPreview _preview;
     [SerializeField] private PlayerStatusPanel _status;
     [SerializeField] private GameObject _panelRoot;
     [SerializeField] private Button _openButton;
@@ -37,11 +54,19 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
     private Vector2 _originalWindowSize, _originalBackgroundSize;
     private bool _windowExpanded;
     private PlayerSkillController _owner;
+    private TMP_Text _backLabel;
+    private string _statusBackText;
     private PlayerSkillId _selected = PlayerSkillId.Bomb;
-
+    private SkillCard _selectedPassive;
+    private SkillCard _lastPassive;
+    private bool _dirty, _canModify, _canAssign;
+    private int _shownTokens;
+    private readonly int[] _learned = new int[GroupCount], _totals = new int[GroupCount];
+    private GameObject _previousFocus;
+    private RectTransform _map;
     public bool IsOpen => _panelRoot != null && _panelRoot.activeSelf;
     public bool IsConfigured => _status != null && _panelRoot != null && _panelRoot != gameObject &&
-        _panelRoot.transform.IsChildOf(transform) && _openButton != null && _backButton != null &&
+        _panelRoot.transform.IsChildOf(transform) && _backButton != null &&
         _scroll != null && _scroll.content != null && _scroll.viewport != null &&
         _statusSections != null && _statusSections.Length > 0 &&
         System.Array.TrueForAll(_statusSections, section => section != null && section != gameObject && section != _panelRoot) &&
@@ -55,64 +80,59 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_openButton != null)
+        {
+            // 기존 HUD의 상태 영역을 복원할 때 스킬 바로 가기가 다시 표시되지 않게 합니다.
+            var shortcut = _openButton.gameObject;
+            shortcut.SetActive(false);
+            if (_statusSections != null)
+                _statusSections = System.Array.FindAll(_statusSections, section => section != shortcut);
+        }
         Close();
-        AddPrecisionCard();
+        BuildMap();
         if (_windowBackground != null)
             MissionUiArt.UseSprite(_windowBackground.GetComponent<Image>(), MissionUiArt.Shell, Color.white);
-        MissionUiArt.SkinButton(_openButton);
-        MissionUiArt.SkinButton(_backButton);
-        MissionUiArt.SkinButton(_unlock, MissionUiArt.KeyFace.Brass);
-        MissionUiArt.SkinButton(_upgrade);
-        if (_openButton != null) _openButton.onClick.AddListener(Open);
-        if (_backButton != null) _backButton.onClick.AddListener(Close);
+        if (_backButton != null)
+        {
+            _backLabel = _backButton.GetComponentInChildren<TMP_Text>(true);
+            if (_backLabel != null) _statusBackText = _backLabel.text;
+            _backButton.onClick.AddListener(CloseFromButton);
+        }
         if (_unlock != null) _unlock.onClick.AddListener(Unlock);
         if (_upgrade != null) _upgrade.onClick.AddListener(Upgrade);
         if (_cards != null) foreach (var card in _cards)
-        { if (card?.Button == null) continue; var id = card.Skill; card.Button.onClick.AddListener(() => Select(id)); }
+        { if (card?.Button == null) continue; card.Button.onClick.AddListener(() => Select(card)); }
         if (_candidateButtons != null) for (int i=0;i<_candidateButtons.Length;i++)
         { int slot=i; if (_candidateButtons[i] != null) _candidateButtons[i].onClick.AddListener(() => Assign(slot)); }
     }
 
-    private void AddPrecisionCard()
-    {
-        if (_scroll == null || _scroll.content == null || _cards == null ||
-            System.Array.Exists(_cards, card => card?.Skill == PlayerSkillId.PrecisionShot)) return;
-        var placeholder = _scroll.content.Find("Attack Future") as RectTransform;
-        var template = System.Array.Find(_cards, card => card?.Skill == PlayerSkillId.DualWield);
-        if (placeholder == null || template == null || !template.IsConfigured) return;
+    private SkillCard Skill(PlayerSkillId id) => System.Array.Find(_cards, card => card.Skill == id && !card.Passive.HasValue);
 
-        var node = Instantiate(template.Button, placeholder.parent);
-        node.name = "Precision Shot Node";
+    private SkillCard Passive(PlayerPassiveSkill id) => System.Array.Find(_cards, card => card.Passive == id);
+
+    private void AddCard(SkillCard template, PlayerSkillId id, PlayerPassiveSkill? passive = null)
+    {
+        var node = Instantiate(template.Button, _map);
+        node.name = passive.HasValue ? $"{passive} Node" : $"{id} Node";
         var rect = (RectTransform)node.transform;
-        rect.anchoredPosition = placeholder.anchoredPosition;
         var card = new SkillCard
         {
-            Skill = PlayerSkillId.PrecisionShot,
+            Skill = id,
+            Passive = passive,
             Button = node,
             Title = rect.Find(template.Title.name)?.GetComponent<TMP_Text>(),
             Summary = rect.Find(template.Summary.name)?.GetComponent<TMP_Text>(),
             State = rect.Find(template.State.name)?.GetComponent<TMP_Text>(),
             Icon = rect.Find(template.Icon.name)?.GetComponent<Image>()
         };
-        if (!card.IsConfigured) { Destroy(node.gameObject); return; }
         card.Icon.sprite = null;
-        placeholder.gameObject.SetActive(false);
-        var link = _scroll.content.Find("Installation Link 0") as RectTransform;
-        if (link != null)
-        {
-            var attackLink = Instantiate(link, placeholder.parent);
-            attackLink.name = "Precision Shot Link";
-            attackLink.anchoredPosition = (rect.anchoredPosition + template.Button.image.rectTransform.anchoredPosition) * .5f;
-            attackLink.SetSiblingIndex(rect.GetSiblingIndex());
-        }
         System.Array.Resize(ref _cards, _cards.Length + 1);
         _cards[^1] = card;
     }
 
     private void OnDisable()
     {
-        if (_openButton != null) _openButton.onClick.RemoveListener(Open);
-        if (_backButton != null) _backButton.onClick.RemoveListener(Close);
+        if (_backButton != null) _backButton.onClick.RemoveListener(CloseFromButton);
         if (_unlock != null) _unlock.onClick.RemoveListener(Unlock);
         if (_upgrade != null) _upgrade.onClick.RemoveListener(Upgrade);
         if (_cards != null) foreach(var card in _cards) card?.Button?.onClick.RemoveAllListeners();
@@ -124,28 +144,29 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
     {
         GameInput.TryConsumePrimaryPointerPress();
         if (!isActiveAndEnabled || !IsConfigured || !_status.isActiveAndEnabled || !_status.IsOpen) return;
+        if (IsOpen) return;
         _owner = _status.Owner != null ? _status.Owner.GetComponent<PlayerSkillController>() : null;
+        var events = EventSystem.current;
+        _previousFocus = events != null ? events.currentSelectedGameObject : null;
         _selected = PlayerSkillId.Bomb;
-        foreach (var card in _cards)
-        {
-            bool assigned = card.Skill != PlayerSkillId.None;
-            if (card.Skill == PlayerSkillId.PrecisionShot) card.Icon.sprite = _owner != null ? _owner.PrecisionIcon : null;
-            card.Title.text = assigned ? PlayerSkillDescriptions.Name(card.Skill) : string.Empty;
-            card.Summary.text = assigned ? PlayerSkillDescriptions.Summary(card.Skill) : string.Empty;
-            card.Icon.enabled = assigned && card.Icon.sprite != null;
-        }
-        foreach (var section in _statusSections) section.SetActive(false);
-        if (!_windowExpanded)
-        {
-            _originalWindowSize = _window.sizeDelta; _originalBackgroundSize = _windowBackground.sizeDelta;
-            _window.sizeDelta = new Vector2(_window.sizeDelta.x, 960);
-            _windowBackground.sizeDelta = new Vector2(_windowBackground.sizeDelta.x, 956);
-            _windowExpanded = true;
-        }
-        _panelRoot.SetActive(true);
+        _selectedPassive = null;
+        if (_backLabel != null) _backLabel.text = _status.IsUsingSkillStation ? "닫기" : _statusBackText;
+        if (_owner?.Research != null) _owner.Research.Changed += MarkDirty;
+        _lastPassive = null;
         _scroll.StopMovement();
-        _scroll.content.anchoredPosition = Vector2.zero;
-        _scroll.verticalNormalizedPosition = 1;
+        _scroll.content.anchoredPosition = new Vector2(PassiveWidth * .5f, 0);
+        foreach (var section in _statusSections) section.SetActive(false);
+        _originalWindowSize = _window.sizeDelta;
+        _originalBackgroundSize = _windowBackground.sizeDelta;
+        _originalPosition = _window.anchoredPosition;
+        _originalScale = _window.localScale;
+        _window.sizeDelta = new Vector2(PanelWidth, PanelHeight);
+        _windowBackground.sizeDelta = _window.sizeDelta - Vector2.one * 4;
+        _windowExpanded = true;
+        FitWindow();
+        ShowPage(false);
+        _panelRoot.SetActive(true);
+        if (events != null) events.SetSelectedGameObject(Skill(PlayerSkillId.Bomb)?.Button.gameObject);
         Refresh();
     }
 
@@ -153,76 +174,381 @@ public sealed class PlayerSkillTreePanel : MonoBehaviour
     {
         if (!IsOpen) return false;
         GameInput.TryConsumePrimaryPointerPress();
+        var events = EventSystem.current;
+        var selected = events != null ? events.currentSelectedGameObject : null;
+        bool restoreFocus = selected != null && (selected.transform.IsChildOf(_panelRoot.transform) || selected == _backButton.gameObject);
+        if (_owner != null && _owner.Research != null) _owner.Research.Changed -= MarkDirty;
+        _owner = null;
         _panelRoot.SetActive(false);
+        if (_backLabel != null) _backLabel.text = _statusBackText;
         if (_windowExpanded)
         {
             _window.sizeDelta = _originalWindowSize; _windowBackground.sizeDelta = _originalBackgroundSize;
+            _window.anchoredPosition = _originalPosition;
+            _window.localScale = _originalScale;
             _windowExpanded = false;
         }
         if (_statusSections != null)
             foreach (var section in _statusSections) if (section != null) section.SetActive(true);
+        if (restoreFocus) events.SetSelectedGameObject(_previousFocus != null && _previousFocus.activeInHierarchy ? _previousFocus : null);
+        _previousFocus = null;
         return true;
     }
 
     public void Close() => TryClose();
 
-    public void Select(PlayerSkillId skill) { _selected = skill; Refresh(); }
+    private void CloseFromButton()
+    {
+        if (_status != null && _status.IsUsingSkillStation) _status.Close();
+        else Close();
+    }
+
+    private void ChangePage(bool passive)
+    {
+        GameInput.TryConsumePrimaryPointerPress();
+        if (!IsOpen || passive == (_selectedPassive != null)) return;
+        _selectedPassive = passive ? _lastPassive ?? Passive(PlayerPassiveSkill.Attack) : null;
+        ShowPage(passive);
+        Refresh();
+    }
+
+    public void Select(PlayerSkillId skill)
+    {
+        if (!IsOpen || skill == PlayerSkillId.None || Skill(skill) == null) return;
+        _selected = skill;
+        if (_selectedPassive != null) ChangePage(false);
+        else Refresh();
+    }
+
+    private void Select(SkillCard card)
+    {
+        if (!card.Passive.HasValue) { Select(card.Skill); return; }
+        ClearPreview();
+        _lastPassive = card;
+        if (_selectedPassive == null) ChangePage(true);
+        else { _selectedPassive = card; Refresh(); }
+    }
+
     public bool Assign(int slot)
     {
         GameInput.TryConsumePrimaryPointerPress();
-        bool accepted = IsOpen && _owner != null && _owner.Research != null && _owner.Research.TrySetCandidate(slot, _selected);
-        Refresh(); return accepted;
+        bool accepted = IsOpen && _selectedPassive == null && _owner != null && _owner.Research != null &&
+            _owner.Research.TrySetCandidate(slot, _selected);
+        Refresh();
+        return accepted;
     }
+
     public void Unlock()
-    { GameInput.TryConsumePrimaryPointerPress(); if (IsOpen && _owner != null) _owner.Research?.TryUnlock(_selected); Refresh(); }
+    {
+        GameInput.TryConsumePrimaryPointerPress();
+        if (IsOpen && _selectedPassive == null && _owner != null) _owner.Research?.TryUnlock(_selected);
+        Refresh();
+    }
+
     public void Upgrade()
-    { GameInput.TryConsumePrimaryPointerPress(); if (IsOpen && _owner != null) _owner.Research?.TryUpgrade(_selected); Refresh(); }
-    private void LateUpdate() { if (IsOpen) Refresh(); }
+    {
+        GameInput.TryConsumePrimaryPointerPress();
+        if (!IsOpen || _owner == null || _preview != null) return;
+        // 여러 단계에 나눠 저장한 랭크도 원본이 투자 가능한 순서대로 한 번만 올립니다.
+        if (_selectedPassive != null) _owner.Research?.TryUpgradePassive(_selectedPassive.Passive.Value);
+        else _owner.Research?.TryUpgrade(_selected);
+        Refresh();
+    }
+
+    private void MarkDirty() => _dirty = true;
+
+    private void LateUpdate()
+    {
+        if (!IsOpen || _owner == null || _owner.Research == null) return;
+        FitWindow();
+        var research = _owner.Research;
+        if (_dirty || _canModify != research.CanModify || _canAssign != research.CanChangeCandidates ||
+            _shownTokens != research.Tokens) Refresh();
+    }
+
     private void Refresh()
     {
         if (!IsOpen || _owner == null || _owner.Research == null) return;
         var research = _owner.Research;
-        _tokens.text = $"스킬 토큰  {research.Tokens}개   /   지정 레벨 보상에 들어 있어요";
-        foreach(var card in _cards)
+        _dirty = false;
+        _canModify = research.CanModify;
+        _canAssign = research.CanChangeCandidates;
+        _shownTokens = research.Tokens;
+        _tokens.text = $"스킬 토큰    {_shownTokens:00}";
+        bool passives = _selectedPassive != null;
+        System.Array.Clear(_learned, 0, _learned.Length);
+        System.Array.Clear(_totals, 0, _totals.Length);
+        foreach (var card in _cards)
         {
-            bool unlocked = research.IsUnlocked(card.Skill);
-            bool configured = _owner.IsConfiguredSkill(card.Skill);
-            card.Title.text = PlayerSkillDescriptions.Name(card.Skill);
-            card.Summary.text = PlayerSkillDescriptions.Summary(card.Skill, _owner);
-            card.Icon.enabled = card.Icon.sprite != null;
-            bool selected = card.Skill == _selected;
-            card.State.text = (!configured ? "준비 중" : unlocked ? $"{research.Level(card.Skill)}레벨 / {PlayerSkillResearch.MaximumLevel}" :
-                research.IsUnlocked(PlayerSkillResearch.Prerequisite(card.Skill)) ? "해금 가능 · 토큰 1개" : "잠김 · 선행 스킬 필요") + (selected ? "  ·  선택됨" : "");
-            MissionUiArt.SkinButton(card.Button, selected ? MissionUiArt.KeyFace.Selected : MissionUiArt.KeyFace.Steel);
-            card.Title.color = unlocked || selected ? new Color(.95f,.94f,.87f) : new Color(.60f,.65f,.67f);
-            card.Summary.color = unlocked || selected ? new Color(.82f,.86f,.85f) : new Color(.48f,.55f,.57f);
-            card.State.color = selected ? new Color(.96f,.84f,.49f) : unlocked ? new Color(.47f,.81f,.78f) : new Color(.67f,.66f,.58f);
-            if (card.Button.TryGetComponent<Outline>(out var border)) border.effectColor = selected ? new Color(.84f,.75f,.49f) : unlocked ? new Color(.25f,.46f,.48f) : new Color(.2f,.24f,.27f);
+            if (card.Passive.HasValue != passives) continue;
+            bool selected = passives ? _preview == null && card == _selectedPassive : card.Skill == _selected;
+            int level, limit;
+            string missing;
+            bool available;
+            if (card.Passive is PlayerPassiveSkill passive)
+            {
+                level = research.PassiveRank(passive);
+                limit = PlayerSkillResearch.MaximumPassiveRank(passive);
+                missing = MissingPassivePrerequisite(research, passive);
+                available = research.CanUpgradePassive(passive);
+            }
+            else
+            {
+                level = research.Level(card.Skill);
+                limit = PlayerSkillResearch.MaximumLevel;
+                missing = !_owner.IsConfiguredSkill(card.Skill) ? "준비 중" :
+                    level > 0 ? null : MissingSkillPrerequisite(research, card.Skill);
+                available = level > 0 ? research.CanUpgrade(card.Skill) : research.CanUnlock(card.Skill);
+            }
+
+            if (card.Plus != null)
+            {
+                var id = card.Passive.Value;
+                card.State.text = PassivePreview(id, level, level).Replace(" %", "%");
+                card.Title.color = selected ? Gold : Paper;
+                card.State.color = level == limit ? Gold : Learned;
+                card.Plus.interactable = available;
+                for (int i = 0; i < card.Bars.Length; i++)
+                    card.Bars[i].color = i < level ? card.State.color : Line;
+            }
+            else
+            {
+                bool locked = missing != null;
+                if (card.Bars is { Length: > 0 })
+                    for (int i = 0; i < card.Bars.Length; i++)
+                        card.Bars[i].color = i < level ? (level == limit ? Gold : Learned) :
+                            i == level && !locked ? Ready : Line;
+                if (card.Row >= 0)
+                {
+                    _totals[card.Row]++;
+                    if (level > 0) _learned[card.Row]++;
+                }
+                Color state = level == limit ? Gold : level > 0 ? Learned : locked ? Quiet : Ready;
+                card.State.text = level == limit ? $"{level}/{limit}  MAX" :
+                    level == 0 && locked ? "선행 필요" : $"{level} / {limit}";
+                card.State.color = state;
+                card.Title.color = selected ? Gold : locked && level == 0 ? Quiet : Paper;
+                card.Lock.enabled = locked;
+                card.Icon.color = locked && level == 0 ? new Color(.68f, .75f, .85f) : Color.white;
+                card.Frame.color = selected ? Gold : locked ? Line : state;
+                card.Inset.color = selected ? new Color32(60, 50, 34, 255) :
+                    level > 0 ? new Color32(19, 50, 50, 255) : Surface;
+            }
+            if (selected) ShowSelection(card, level, limit, missing, available);
         }
-        _selectionText.text = "선택: " + PlayerSkillDescriptions.Name(_selected) + (research.IsUnlocked(_selected) ? $"  ·  {research.Level(_selected)}레벨" :
-            !_owner.IsConfiguredSkill(_selected) ? "  /  준비 중" :
-            research.IsUnlocked(PlayerSkillResearch.Prerequisite(_selected)) ? "  /  토큰 1개로 해금" :
-            "  /  선행: " + PlayerSkillDescriptions.Name(PlayerSkillResearch.Prerequisite(_selected)));
-        _unlock.interactable = research.CanUnlock(_selected);
-        _unlock.GetComponentInChildren<TMP_Text>().text = research.IsUnlocked(_selected) ? "해금 완료" : "해금 · 토큰 1개";
-        int level = research.Level(_selected);
-        _upgradeStats.text = PlayerSkillDescriptions.UpgradeStats(_selected, _owner);
-        _upgrade.interactable = research.CanUpgrade(_selected);
-        _upgrade.GetComponentInChildren<TMP_Text>().text = level >= PlayerSkillResearch.MaximumLevel ? "최고 레벨" : "강화 · 토큰 1개";
-        bool inSpaceship = _owner.GetComponent<PlayerControlState>()?.IsInSpaceship == true;
-        for (int i=0;i<4;i++)
+        for (int i = passives ? ActiveRows : 0; i < (passives ? GroupCount : ActiveRows); i++)
+            _rowCounts[i].text = $"{_learned[i]} / {_totals[i]}  {(passives ? "습득" : "해금")}";
+        if (_preview != null) ShowPreview(_preview);
+        if (!passives) RefreshCandidates(research);
+    }
+
+    private void ClearPreview()
+    {
+        if (_preview == null) return;
+        _preview.Frame.color = Line;
+        _preview = null;
+    }
+
+    private void ShowPreview(TraitPreview preview)
+    {
+        _detailType.text = "특성 미리보기";
+        _selectionText.text = preview.Name;
+        _detailIcon.sprite = preview.Icon;
+        _detailLevel.text = preview.Source;
+        foreach (var bar in _progress) bar.gameObject.SetActive(false);
+        _effectLabel.text = "예정 효과";
+        _upgradeStats.text = preview.Description;
+        _requirement.text = "아직 적용되지 않는 효과입니다.";
+        _unlock.gameObject.SetActive(false);
+        _upgrade.gameObject.SetActive(true);
+        _upgrade.interactable = false;
+        SetKeyFace(_upgrade, false);
+        _upgrade.GetComponentInChildren<TMP_Text>(true).text = "준비 중";
+    }
+
+    private void ShowSelection(SkillCard card, int level, int limit, string missing, bool available)
+    {
+        bool maximum = level >= limit, passive = card.Passive.HasValue;
+        bool unlock = !passive && level == 0;
+        _detailIcon.sprite = card.Icon.sprite;
+        _selectionText.text = card.Title.text;
+        _detailType.text = passive ? "선택한 패시브" : IsUltimate(card.Skill) ? "궁극기" : "액티브 스킬";
+        _detailLevel.text = maximum ? $"LV. {level} / {limit}   MAX" : $"LV. {level} / {limit}";
+        for (int i = 0; i < _progress.Length; i++)
         {
-            var id=research.Candidate(i);
+            var bar = _progress[i];
+            bar.gameObject.SetActive(i < limit);
+            if (i >= limit) continue;
+            Box(bar.transform, 30 + i * 456f / limit, passive ? 156 : 210, 456f / limit - 5, 12);
+            bar.color = i < level ? maximum ? Gold : Learned : Line;
+        }
+        _effectLabel.text = maximum ? "현재 효과" : unlock ? "해금 조건" : "강화 효과";
+        if (passive)
+            _upgradeStats.text = PassivePreview(card.Passive.Value, level, maximum ? level : level + 1).Replace(" %", "%");
+        else
+        {
+            _summary.text = PlayerSkillDescriptions.Summary(card.Skill, _owner);
+            _timing.text = PlayerSkillDescriptions.Timing(card.Skill, _owner);
+            _upgradeStats.text = unlock ? missing == null ? "선행 조건 충족" : $"필요한 연구  ·  {missing}" :
+                PlayerSkillDescriptions.UpgradeStats(card.Skill, _owner);
+        }
+        _requirement.text = maximum ? "모든 강화를 완료했습니다." :
+            missing != null ? unlock ? "선행 연구를 먼저 완료하세요." : $"선행 필요  ·  {missing}" :
+            available ? "필요 토큰   1개" : _shownTokens == 0 ? "스킬 토큰이 1개 필요합니다." : "현재 강화할 수 없습니다.";
+        _unlock.gameObject.SetActive(unlock);
+        _upgrade.gameObject.SetActive(!unlock);
+        _unlock.interactable = unlock && available;
+        _upgrade.interactable = !unlock && available;
+        var action = unlock ? _unlock : _upgrade;
+        SetKeyFace(action, available);
+        action.GetComponentInChildren<TMP_Text>(true).text = maximum ? "최고 레벨" : unlock ? "스킬 해금" : "레벨 강화";
+    }
+
+    private void RefreshCandidates(PlayerSkillResearch research)
+    {
+        bool canAssign = _canAssign && research.IsUnlocked(_selected) && _owner.IsConfiguredSkill(_selected);
+        bool field = !_canAssign && _owner.GetComponent<PlayerControlState>()?.IsInSpaceship != true;
+        _hint.text = field ? "우주선에서 변경할 수 있습니다." :
+            canAssign ? "배치하거나 교체할 칸을 선택하세요." : "해금한 스킬을 선택하세요.";
+        for (int i = 0; i < _candidateButtons.Length; i++)
+        {
+            var id = research.Candidate(i);
             bool assigned = id != PlayerSkillId.None, selected = assigned && id == _selected;
-            bool canAssign = research.CanChangeCandidates && research.IsUnlocked(_selected) && _owner.IsConfiguredSkill(_selected);
+            var button = _candidateButtons[i];
             _candidateNames[i].text = assigned ? PlayerSkillDescriptions.Name(id) : "빈 슬롯";
-            _candidateNames[i].rectTransform.anchoredPosition = new Vector2(0, assigned ? -20 : 4);
-            _candidateIcons[i].sprite = System.Array.Find(_cards, card => card.Skill == id)?.Icon.sprite;
-            _candidateIcons[i].enabled = assigned && _candidateIcons[i].sprite != null;
-            _candidateStates[i].text = !inSpaceship ? "우주선에서 변경" : selected ? "배치됨" : !canAssign ? "해금한 스킬을 선택" : assigned ? "클릭하여 교체" : "클릭하여 배치";
-            _candidateButtons[i].interactable = canAssign && !selected;
-            MissionUiArt.SkinButton(_candidateButtons[i], selected ? MissionUiArt.KeyFace.Selected : MissionUiArt.KeyFace.Steel);
-            if (_candidateButtons[i].TryGetComponent<Outline>(out var border)) border.effectColor = selected ? new Color(.92f,.79f,.43f) : canAssign ? new Color(.40f,.64f,.64f) : new Color(.24f,.29f,.31f);
+            _candidateIcons[i].sprite = assigned ? Skill(id)?.Icon.sprite : MissionUiArt.EmptySkill;
+            _candidateIcons[i].enabled = _candidateIcons[i].sprite != null;
+            _candidateIcons[i].color = Color.white;
+            _candidateStates[i].text = field ? "우주선에서 변경" :
+                selected ? "배치됨" : !canAssign ? "" : assigned ? "교체" : "배치";
+            button.interactable = canAssign && !selected;
+            MissionUiArt.SkinButton(button);
+            _candidateNames[i].color = Paper;
+            _candidateStates[i].color = selected ? Gold : Quiet;
+            if (button.TryGetComponent<Outline>(out var border))
+            {
+                border.enabled = selected;
+                border.effectColor = Gold;
+            }
         }
+    }
+
+    private static bool IsUltimate(PlayerSkillId skill) =>
+        skill is PlayerSkillId.FocusedBarrage or PlayerSkillId.PrecisionShot or PlayerSkillId.CryoBurst or PlayerSkillId.OrbitalStrike;
+
+    private static string MissingSkillPrerequisite(PlayerSkillResearch research, PlayerSkillId skill)
+    {
+        if (research.HasSkillPrerequisites(skill)) return null;
+        if (skill == PlayerSkillId.OrbitalStrike) return "무기 궁극기 중 하나";
+        var prerequisite = PlayerSkillResearch.Prerequisite(skill);
+        if (prerequisite != PlayerSkillId.None && !research.IsUnlocked(prerequisite)) return PlayerSkillDescriptions.Name(prerequisite);
+        return PlayerSkillResearch.WeaponTraitPrerequisite(skill) is PlayerPassiveSkill trait ? $"{PassiveName(trait)} 1레벨" : null;
+    }
+
+    private static string MissingPassivePrerequisite(PlayerSkillResearch research, PlayerPassiveSkill passive)
+    {
+        // 저장된 단계는 그대로 두고 다음에 투자할 첫 번째 미완성 단계의 조건만 보여 줍니다.
+        for (int tier = 1; tier <= PlayerSkillResearch.PassiveTierCount(passive); tier++)
+        {
+            if (research.PassiveNodeLevel(passive, tier) >= PlayerSkillResearch.MaximumPassiveNodeLevel) continue;
+            if (research.HasPassivePrerequisite(passive, tier)) return null;
+            return PlayerSkillResearch.PassivePrerequisite(passive) is PlayerPassiveSkill previous
+                ? $"{PassiveName(previous)} 1레벨" : PlayerSkillDescriptions.Name(PlayerSkillResearch.ActivePrerequisite(passive, tier));
+        }
+        return null;
+    }
+
+    internal static string PassiveName(PlayerPassiveSkill passive) => passive switch
+    {
+        PlayerPassiveSkill.ProjectionTime => "투영 연장",
+        PlayerPassiveSkill.LaserAmplifier => "레이저 증폭",
+        PlayerPassiveSkill.BlastRadius => "광역 폭격",
+        PlayerPassiveSkill.Attack => "공격력",
+        PlayerPassiveSkill.Movement => "이동속도",
+        PlayerPassiveSkill.CriticalChance => "치명타 확률",
+        PlayerPassiveSkill.SpannerRepair => "스패너 수리",
+        PlayerPassiveSkill.ChainDetonation => "연쇄 폭파",
+        PlayerPassiveSkill.CryoShatter => "냉기 파쇄",
+        PlayerPassiveSkill.EmergencyRepair => "긴급 정비",
+        PlayerPassiveSkill.DefaultGunTrait => "기본총 특성",
+        PlayerPassiveSkill.SniperTrait => "스나이퍼 특성",
+        PlayerPassiveSkill.CryoTrait => "냉각총 특성",
+        _ => ""
+    };
+
+    private static string DefaultGunRankName(int rank) => rank switch
+    {
+        1 => "확장 탄창", 2 => "강화 탄환", 3 => "가속 사격", 4 => "폭발 탄두", 5 => "오버클럭",
+        _ => ""
+    };
+
+    private static string DefaultGunEffect(int rank) => rank switch
+    {
+        1 => $"재장전할 때 탄창 용량 +{PlayerSkillResearch.ExtendedMagazineRounds}발",
+        2 => $"{PlayerSkillResearch.EnhancedShotPeriod}회마다 모든 탄환 피해 {PlayerSkillResearch.EnhancedShotDamage * 100:0}%",
+        3 => $"연속 발사 시 공격 속도 최대 +{PlayerSkillResearch.MaxFireRateStacks * PlayerSkillResearch.FireRatePerStack * 100:0}%",
+        4 => $"반경 {PlayerSkillResearch.SplashRadius:0.#} 내 주변 적에게 강화탄 피해의 {PlayerSkillResearch.SplashDamageRatio * 100:0}%",
+        5 => $"강화탄 발사 주기 {PlayerSkillResearch.EnhancedShotPeriod}회 → {PlayerSkillResearch.OverclockShotPeriod}회",
+        _ => ""
+    };
+
+    internal static string WeaponRankName(PlayerPassiveSkill id, int rank) => (id, rank) switch
+    {
+        (PlayerPassiveSkill.CryoTrait, 1) => "사거리 증가",
+        (PlayerPassiveSkill.CryoTrait, 2) => "확장 노즐",
+        (PlayerPassiveSkill.CryoTrait, 3) => "감속 지대",
+        (PlayerPassiveSkill.CryoTrait, 4) => "동상",
+        (PlayerPassiveSkill.CryoTrait, 5) => "빙하기",
+        (PlayerPassiveSkill.SniperTrait, 1) => "장거리 저격",
+        (PlayerPassiveSkill.SniperTrait, 2) => "연속 사격",
+        (PlayerPassiveSkill.SniperTrait, 3) => "집중 사격",
+        (PlayerPassiveSkill.SniperTrait, 4) => "퀵 스코프",
+        (PlayerPassiveSkill.SniperTrait, 5) => "약점 간파",
+        _ => DefaultGunRankName(rank)
+    };
+
+    private static string WeaponEffect(PlayerPassiveSkill id, int rank) => (id, rank) switch
+    {
+        (PlayerPassiveSkill.CryoTrait, 1) => "냉기 분사 사거리 +35%",
+        (PlayerPassiveSkill.CryoTrait, 2) => "냉기 분사 각도 +75%",
+        (PlayerPassiveSkill.CryoTrait, 3) => "적 크기에 따라 발밑에 감속 지대 생성\n반경 2~4m · 지속 3초",
+        (PlayerPassiveSkill.CryoTrait, 4) => "내 감속 지대 안의 적에게\n냉각총 분사 피해 +30%",
+        (PlayerPassiveSkill.CryoTrait, 5) => "탄창 소진 시 내 지대가 모두 폭발\n피해 40 · 빙결 1초 (보스는 감속)",
+        (PlayerPassiveSkill.SniperTrait, 1) => "거리에 비례해 피해 최대 +50% (24m)",
+        (PlayerPassiveSkill.SniperTrait, 2) => "명중마다 피해 +10% (최대 5회)\n빗나가면 초기화",
+        (PlayerPassiveSkill.SniperTrait, 3) => $"좌클릭을 놓으면 발사 · 최대 {PlayerSkillResearch.SniperChargeSeconds:0.#}초\n완충 시 피해 {PlayerSkillResearch.SniperFullChargeMultiplier * 100f:0}%",
+        (PlayerPassiveSkill.SniperTrait, 4) => "연속 명중마다 충전 시간 10% 단축\n최대 50% 단축",
+        (PlayerPassiveSkill.SniperTrait, 5) => "충전 0.2초 후 약점 노출\n금색 표시를 맞히면 확정 치명타",
+        _ => DefaultGunEffect(rank)
+    };
+
+    private string PassivePreview(PlayerPassiveSkill passive, int current, int next)
+    {
+        string Compare(string before, string after) => current == next ? before : $"{before}  →  <color=#6FE8B5>{after}</color>";
+        if (passive == PlayerPassiveSkill.ProjectionTime)
+            return "홀로그램 지속시간 " + Compare($"+{current}초", $"+{next}초");
+        if (passive == PlayerPassiveSkill.LaserAmplifier)
+            return "드론 추가 피해 " + Compare($"+{current * 10}%", $"+{next * 10}%");
+        if (passive == PlayerPassiveSkill.BlastRadius)
+            return "위성 폭격 반경 " + Compare($"+{current * 5}%", $"+{next * 5}%");
+        if (passive is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait)
+            return $"LV. {next}   {WeaponRankName(passive, next)}\n{WeaponEffect(passive, next)}";
+        if (passive == PlayerPassiveSkill.SpannerRepair)
+            return $"포탑 수리량 {Compare($"+{_owner.Research.SpannerRepairBonusAtRank(current):P0}", $"+{_owner.Research.SpannerRepairBonusAtRank(next):P0}")}";
+        if (passive == PlayerPassiveSkill.ChainDetonation)
+            return $"폭탄으로 적 {PlayerSkillResearch.ChainDetonationTargets}마리 이상 명중 시\n다음 충전 단축  " +
+                Compare($"{PlayerSkillResearch.ChainDetonationSeconds(current)}초", $"{PlayerSkillResearch.ChainDetonationSeconds(next)}초");
+        if (passive == PlayerPassiveSkill.CryoShatter)
+            return "냉각총 감속 후 기본총·스나이퍼\n첫 타격 피해  " +
+                Compare($"+{PlayerSkillResearch.CryoShatterBonus(current):P0}", $"+{PlayerSkillResearch.CryoShatterBonus(next):P0}");
+        if (passive == PlayerPassiveSkill.EmergencyRepair)
+            return $"필드 포탑 수리 시 보호막  " +
+                Compare($"{PlayerSkillResearch.RepairShieldAmount(current)}", $"{PlayerSkillResearch.RepairShieldAmount(next)}") +
+                $"\n지속 {PlayerSkillResearch.RepairShieldDuration:0}초  ·  재사용 {PlayerSkillResearch.RepairShieldCooldown:0}초";
+        var stats = _owner.GetComponent<PlayerBaseStats>();
+        if (stats == null || !stats.IsConfigured) return "스탯 설정을 확인하세요";
+        var stat = (PlayerBaseStat)passive;
+        int priorInvestment = stats.Invested(stat) - current;
+        return Compare($"+{stats.BonusAtRank(stat, priorInvestment + current):P0}", $"+{stats.BonusAtRank(stat, priorInvestment + next):P0}");
     }
 }

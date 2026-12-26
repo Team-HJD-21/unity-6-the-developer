@@ -1,4 +1,4 @@
-// 실제 장비 원본을 표시합니다. 터렛만 기존 바닥/헤드 두 레이어를 조합하며 새 장비 그림을 만들지 않습니다.
+// 장비와 스킬 아이콘을 표시하고 터렛은 바닥과 헤드 두 레이어를 조합합니다.
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -19,7 +19,14 @@ public sealed class CombatHudArt : MonoBehaviour
         if (skill == PlayerSkillId.DualWield) id = "skill_dual_wield";
         if (skill == PlayerSkillId.Portal) id = "skill_portal";
         if (skill == PlayerSkillId.PrecisionShot) id = "weapon_sniper";
-        Main.sprite = Style.Get(id); Main.enabled = Main.sprite != null;
+        Main.sprite = skill switch
+        {
+            PlayerSkillId.FocusedBarrage => PlayerFocusedBarrageSkill.Icon,
+            PlayerSkillId.CryoBurst => PlayerCryoBurstSkill.Icon,
+            PlayerSkillId.Hologram or PlayerSkillId.AttackDrone or PlayerSkillId.OrbitalStrike => PlayerSupportArt.Icon(skill),
+            _ => Style.Get(id)
+        };
+        Main.enabled = Main.sprite != null;
         Base.sprite = Style.Get(skill == PlayerSkillId.DualWield ? "skill_dual_wield" : "skill_turret_base");
         Base.enabled = skill == PlayerSkillId.PlayerTurret || skill == PlayerSkillId.DualWield;
         if (skill == PlayerSkillId.DualWield)

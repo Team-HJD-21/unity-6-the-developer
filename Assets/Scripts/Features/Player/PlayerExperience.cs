@@ -39,6 +39,8 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
     public bool CanGrantExperience => isActiveAndEnabled && (!_matchBound || _authority) && HasCurrentMatch &&
         FieldSimulationTime.CanAdvance(this);
     public long RemainingToNextLevel => IsMaximumLevel ? 0 : RequiredExperience - ExperienceInLevel;
+    internal long RemainingToLevel(int level) => level <= Level ? 0 :
+        State.TotalRequiredForLevel(Math.Min(level, MaximumLevel)) - TotalExperience;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ClearRegistry() => ActivePlayers.Clear();

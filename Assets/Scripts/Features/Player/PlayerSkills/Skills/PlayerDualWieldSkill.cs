@@ -24,6 +24,7 @@ public sealed class PlayerDualWieldSkill : PlayerSavedSkillBase
         GetComponent<PlayerInfo>() is PlayerInfo info && !info.IsDestroyed && info.curHp > 0;
     public override int AvailableCount => RemainingCooldown <= 0 ? 1 : 0;
     public override float CooldownDuration => _cooldown;
+    internal override void ResetPracticeCooldown() { _activeUntil = 0; _readyAt = 0; }
     public override float RemainingCooldown => (float)Math.Max(0, _readyAt - Now);
     public override bool IsReady => base.IsReady && CurrentWeaponIsGun;
     private bool CurrentWeaponIsGun

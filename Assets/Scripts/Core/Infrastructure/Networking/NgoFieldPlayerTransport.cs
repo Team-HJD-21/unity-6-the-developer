@@ -5,12 +5,12 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Infrastructure
 {
-    /// <summary>Match 세대별로 Client 이동 의도와 Host 확정 위치·체력을 교환합니다.</summary>
+    /// <summary>Match 세대별로 Client 이동 의도와 Host 확정 필드 상태를 교환합니다.</summary>
     public sealed class NgoFieldPlayerTransport : IDisposable
     {
-        private const string Channel = "teamhjd.match.field-player.v1";
+        private const string Channel = "teamhjd.match.field-player.v2";
         private const int InputBytes = 32;
-        private const int StateBytes = 36;
+        private const int StateBytes = 41;
         private readonly NetworkManager _manager;
         private readonly CustomMessagingManager _messages;
         private readonly ulong _generationLow;
@@ -18,7 +18,7 @@ namespace TeamHJD.Game.Infrastructure
         private bool _disposed;
 
         public event Action<ulong, uint, Vector2, uint> InputReceived;
-        public event Action<uint, Vector2, int, int> StateReceived;
+        public event Action<uint, Vector2, int, int, float, bool> StateReceived;
 
         public NgoFieldPlayerTransport(NetworkManager manager, Guid descriptorId)
         {
@@ -42,13 +42,16 @@ namespace TeamHJD.Game.Infrastructure
             _messages.SendNamedMessage(Channel, NetworkManager.ServerClientId, writer, NetworkDelivery.UnreliableSequenced);
         }
 
-        public void SendState(ulong connection, uint sequence, Vector2 position, int health, int maximumHealth)
+        public void SendState(ulong connection, uint sequence, Vector2 position, int health, int maximumHealth,
+            float speedMultiplier, bool rooted)
         {
             if (_disposed || !_manager.IsServer || _manager.ShutdownInProgress || !IsRemotePeer(connection)) return;
             using var writer = new FastBufferWriter(StateBytes, Allocator.Temp);
             WriteHeader(writer, sequence, position);
             writer.WriteValueSafe(health);
             writer.WriteValueSafe(maximumHealth);
+            writer.WriteValueSafe(speedMultiplier);
+            writer.WriteValueSafe(rooted ? (byte)1 : (byte)0);
             _messages.SendNamedMessage(Channel, connection, writer, NetworkDelivery.UnreliableSequenced);
         }
 
@@ -87,8 +90,11 @@ namespace TeamHJD.Game.Infrastructure
             {
                 reader.ReadValueSafe(out int health);
                 reader.ReadValueSafe(out int maximumHealth);
-                if (maximumHealth > 0 && health >= 0 && health <= maximumHealth)
-                    StateReceived?.Invoke(sequence, value, health, maximumHealth);
+                reader.ReadValueSafe(out float speedMultiplier);
+                reader.ReadValueSafe(out byte rooted);
+                if (maximumHealth > 0 && health >= 0 && health <= maximumHealth &&
+                    float.IsFinite(speedMultiplier) && speedMultiplier > 0f && speedMultiplier <= 1f && rooted <= 1)
+                    StateReceived?.Invoke(sequence, value, health, maximumHealth, speedMultiplier, rooted == 1);
             }
         }
 

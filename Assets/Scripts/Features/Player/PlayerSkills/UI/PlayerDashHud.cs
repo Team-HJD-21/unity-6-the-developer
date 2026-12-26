@@ -92,7 +92,8 @@ public sealed class PlayerDashHud : MonoBehaviour
             _dash = _boundPlayer != null ? _boundPlayer.GetComponent<PlayerDash>() : null;
             if (_dash != null) _dash.DashInputAttempted += OnDashInput;
         }
-        bool visible = _skillHud.IsBattleLayout && _skillHud.AreCombatControlsVisible && _dash != null && _dash.isActiveAndEnabled;
+        bool visible = _skillHud.IsBattleLayout && _skillHud.AreCombatControlsVisible &&
+            _dash != null && _dash.isActiveAndEnabled;
         _group.alpha = visible ? 1 : 0;
         if (!visible) return;
         float charge = 1 - _dash.CooldownProgress;

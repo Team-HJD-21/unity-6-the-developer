@@ -12,7 +12,7 @@ namespace TeamHJD.Game.Infrastructure
     public sealed class NgoNetworkSession : INetworkSession, INetworkConnectionStatus
     {
         // Anchor에 공용/Field 시간 변수를 함께 사용하는 첫 wire 버전입니다. 옛 Build와 접속을 섞지 않습니다.
-        public const ushort CoreProtocolVersion = 1;
+        public const ushort CoreProtocolVersion = 2;
         private readonly NetworkManager _manager;
         private bool _ownsConnection;
         private bool _isDisposed;
