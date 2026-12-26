@@ -6422,31 +6422,20 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
   m_Name: Liquid_8_6
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
-  m_Sprite: {fileID: -2569219174461394779}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Transform:
-    e00: 1
-    e01: 0
-    e02: 0
-    e03: 0
-    e10: 0
-    e11: 1
-    e12: 0
-    e13: 0
-    e20: 0
-    e21: 0
-    e22: 1
-    e23: 0
-    e30: 0
-    e31: 0
-    e32: 0
-    e33: 1
-  m_InstancedGameObject: {fileID: 0}
-  m_Flags: 1
-  m_ColliderType: 0
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -2569219174461394779}
+  - {fileID: -6871036673961637703}
+  - {fileID: -4753690909746851757}
+  - {fileID: -6613339600940174589}
+  m_MinSpeed: 3
+  m_MaxSpeed: 3
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &-8854903063700013135
 Sprite:
   m_ObjectHideFlags: 0
@@ -19790,436 +19779,31 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 58ab81a30944c694f9185aee36f9f71f, type: 3}
+  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
   m_Name: Water_Pool
-  m_EditorClassIdentifier: Assembly-CSharp::Map.RippleWaterRuleTile
-  m_DefaultSprite: {fileID: 5012548182114607189}
-  m_DefaultGameObject: {fileID: 0}
-  m_DefaultColliderType: 0
-  m_TilingRules:
-  - m_Id: 1
-    m_Sprites:
-    - {fileID: -8678659099995745182}
-    - {fileID: -5392481696271942965}
-    - {fileID: -7576771134267260981}
-    - {fileID: 2816116232762117527}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000020000000200000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 2
-    m_Sprites:
-    - {fileID: -9139609445238096177}
-    - {fileID: -4645287641446623319}
-    - {fileID: 3115167467694847855}
-    - {fileID: -1634485907232424229}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000020000000200000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 3
-    m_Sprites:
-    - {fileID: -8519904608812178112}
-    - {fileID: -3085003531213971851}
-    - {fileID: -132064955310006673}
-    - {fileID: 894141297619002687}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000010000000200000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 4
-    m_Sprites:
-    - {fileID: -7120988312738557584}
-    - {fileID: -7433646047159559936}
-    - {fileID: -1432382906487496827}
-    - {fileID: -8962673110031722059}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000010000000200000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 5
-    m_Sprites:
-    - {fileID: 2228734515805722003}
-    - {fileID: -3785863579873989953}
-    - {fileID: 8051529742119937662}
-    - {fileID: -8223400073571111559}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000020000000100000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 6
-    m_Sprites:
-    - {fileID: 1190080019202213860}
-    - {fileID: 2858351498696180054}
-    - {fileID: 7814122909120152287}
-    - {fileID: 3913432339400118256}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000020000000100000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 7
-    m_Sprites:
-    - {fileID: -4119319048320866316}
-    - {fileID: 5095843262893752206}
-    - {fileID: 6202469131779275549}
-    - {fileID: 7070581795463637489}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000010000000100000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 8
-    m_Sprites:
-    - {fileID: 7449231195170924779}
-    - {fileID: -4943809924201101095}
-    - {fileID: -6352648481226926557}
-    - {fileID: 8928949196517200779}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000010000000100000002000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 9
-    m_Sprites:
-    - {fileID: 6829931440568051663}
-    - {fileID: 6436397265534188145}
-    - {fileID: -7350499246583416107}
-    - {fileID: -3829412781458516673}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000020000000200000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 10
-    m_Sprites:
-    - {fileID: -9008264966089962304}
-    - {fileID: -6953303497972398650}
-    - {fileID: 1551179366216410189}
-    - {fileID: -7959302112191041284}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000020000000200000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 11
-    m_Sprites:
-    - {fileID: 1171705273568065149}
-    - {fileID: 1202309089495021289}
-    - {fileID: -2801072180425843858}
-    - {fileID: -6770325347711451306}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000010000000200000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 12
-    m_Sprites:
-    - {fileID: -1685181401575525431}
-    - {fileID: -8469188524786088374}
-    - {fileID: 4852246605798908875}
-    - {fileID: -3784232856297138810}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000010000000200000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 13
-    m_Sprites:
-    - {fileID: 1594220372001804518}
-    - {fileID: 5590409013062045436}
-    - {fileID: -8399420997637718358}
-    - {fileID: 6516819005076730911}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000020000000100000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 14
-    m_Sprites:
-    - {fileID: 5469387895622293881}
-    - {fileID: 4717796219800522974}
-    - {fileID: 1134869140033248259}
-    - {fileID: -2884295695912685913}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000020000000100000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 15
-    m_Sprites:
-    - {fileID: 8714831970986850494}
-    - {fileID: -8913056600195638595}
-    - {fileID: -72620687508899424}
-    - {fileID: 573854825084409483}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.5
-    m_Output: 2
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 02000000010000000100000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  - m_Id: 16
-    m_Sprites:
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: -7754250194087752174}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1818780070631317325}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: 2582634948720039408}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: -3939900723411382891}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: -529467569223511083}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    - {fileID: 1082036363747062991}
-    m_GameObject: {fileID: 0}
-    m_MinAnimationSpeed: 5
-    m_MaxAnimationSpeed: 5
-    m_PerlinScale: 0.637
-    m_Output: 1
-    m_ColliderType: 0
-    m_RandomTransform: 0
-    m_Scroll: {x: 0.5, y: 0.5}
-    m_Neighbors: 01000000010000000100000001000000
-    m_NeighborPositions:
-    - {x: -1, y: 0, z: 0}
-    - {x: 1, y: 0, z: 0}
-    - {x: 0, y: 1, z: 0}
-    - {x: 0, y: -1, z: 0}
-    m_RuleTransform: 0
-  calmWater: {fileID: 1082036363747062991}
-  rippleFrames:
-  - {fileID: 2582634948720039408}
-  - {fileID: -529467569223511083}
-  - {fileID: -7908228555869103496}
-  - {fileID: 7813948958255210522}
-  - {fileID: 1818780070631317325}
-  - {fileID: -3939900723411382891}
-  - {fileID: -4670239188787785030}
-  - {fileID: 1011750660718462673}
-  leftBankFrames:
-  - {fileID: 8714831970986850494}
-  - {fileID: -8913056600195638595}
-  - {fileID: -72620687508899424}
-  - {fileID: 573854825084409483}
-  - {fileID: -799523999666015951}
-  - {fileID: -3659434093453218871}
-  - {fileID: -9186677410497259237}
-  - {fileID: -5468171913055028713}
-  - {fileID: 2020685025719885472}
-  - {fileID: 7893744634116248025}
-  - {fileID: 8248182732147689543}
-  - {fileID: -4006700285440624203}
-  rightBankFrames:
-  - {fileID: 5469387895622293881}
-  - {fileID: 4717796219800522974}
-  - {fileID: 1134869140033248259}
-  - {fileID: -2884295695912685913}
-  - {fileID: -5089401353656242039}
-  - {fileID: -649086173408897681}
-  - {fileID: 1541881704638423473}
-  - {fileID: -5292825252477615653}
-  - {fileID: 2903649889075048185}
-  - {fileID: -7411119361265428646}
-  - {fileID: 5419631886181748076}
-  - {fileID: -813974621538144804}
-  downstreamAreas:
-  - x: -70
-    y: 120
-    width: 22
-    height: 11
-  - x: 32
-    y: 120
-    width: 20
-    height: 24
-  - x: -75
-    y: 50
-    width: 122
-    height: 70
-  - x: -66
-    y: -60
-    width: 105
-    height: 110
-  - x: -84
-    y: -129
-    width: 70
-    height: 69
-  - x: -83
-    y: -152
-    width: 15
-    height: 23
-  - x: 97
-    y: -75
-    width: 16
-    height: 34
-  pondArea:
-    x: 69
-    y: -51
-    width: 28
-    height: 24
-  seaRippleSpacing: 3
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
+  m_Sprite: {fileID: 1082036363747062991}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Transform:
+    e00: 1
+    e01: 0
+    e02: 0
+    e03: 0
+    e10: 0
+    e11: 1
+    e12: 0
+    e13: 0
+    e20: 0
+    e21: 0
+    e22: 1
+    e23: 0
+    e30: 0
+    e31: 0
+    e32: 0
+    e33: 1
+  m_InstancedGameObject: {fileID: 0}
+  m_Flags: 0
+  m_ColliderType: 0
 --- !u!114 &-8089929392798196077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29988,6 +29572,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_30_15
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -3908043953320568318}
+  - {fileID: 3768435991810331341}
+  - {fileID: 7642381151161056148}
+  - {fileID: 6648943257197620901}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &-7538134913669924762
 Sprite:
   m_ObjectHideFlags: 0
@@ -33725,31 +33332,20 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
   m_Name: Liquid_8_7
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
-  m_Sprite: {fileID: -2915460260060166818}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Transform:
-    e00: 1
-    e01: 0
-    e02: 0
-    e03: 0
-    e10: 0
-    e11: 1
-    e12: 0
-    e13: 0
-    e20: 0
-    e21: 0
-    e22: 1
-    e23: 0
-    e30: 0
-    e31: 0
-    e32: 0
-    e33: 1
-  m_InstancedGameObject: {fileID: 0}
-  m_Flags: 1
-  m_ColliderType: 0
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -2915460260060166818}
+  - {fileID: -8972404915688032712}
+  - {fileID: 7693016619626327097}
+  - {fileID: -1681509353371292887}
+  m_MinSpeed: 3
+  m_MaxSpeed: 3
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &-7221885528394253596
 Sprite:
   m_ObjectHideFlags: 0
@@ -56171,6 +55767,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_28_15
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 3294291500290533483}
+  - {fileID: -7661442123208829113}
+  - {fileID: 1939074109205432235}
+  - {fileID: -1583395178497644292}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-5715399783763223461
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -66528,6 +66147,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_25_17
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -2604432173851361801}
+  - {fileID: -8894787783327094864}
+  - {fileID: -6670145791543372706}
+  - {fileID: -2009748677222242741}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-5130264280723373982
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -78399,6 +78041,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_24_19
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -892563134148720221}
+  - {fileID: 4179907716134585733}
+  - {fileID: -9070213925575291805}
+  - {fileID: 7451886496593138069}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-4378252911759660763
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -78813,6 +78478,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_24_18
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 3410625880939723285}
+  - {fileID: 2026563841115606155}
+  - {fileID: -2406653946319166082}
+  - {fileID: -5505631903676777342}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &-4349505073472301523
 Sprite:
   m_ObjectHideFlags: 0
@@ -80101,6 +79789,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_27_16
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 7339660691377945320}
+  - {fileID: -7996188797082202712}
+  - {fileID: -8265641727178615861}
+  - {fileID: 4214109620462212680}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-4277774093130536799
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -87889,6 +87600,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_28_18
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -4301027127996391899}
+  - {fileID: -419119589753975941}
+  - {fileID: -7960989533379234831}
+  - {fileID: 8123038693686244886}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-3861987911694958250
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -95533,6 +95267,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_27_19
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 8139776278386745029}
+  - {fileID: 6981557337356387861}
+  - {fileID: -8885341495778415044}
+  - {fileID: -6474657633583788210}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-3466542361529449547
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -99539,6 +99296,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_25_16
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 1735683674232665355}
+  - {fileID: 5592925794668236535}
+  - {fileID: 2870921838689609586}
+  - {fileID: -6506446991861714673}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &-3145035176200572869
 Sprite:
   m_ObjectHideFlags: 0
@@ -103035,6 +102815,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_27_18
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 4564510667913085395}
+  - {fileID: -2178546640925058528}
+  - {fileID: 2049084022864028234}
+  - {fileID: -3718678438414127463}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &-2955532807128660661
 Sprite:
   m_ObjectHideFlags: 0
@@ -135495,6 +135298,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_26_14
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 3196523955950003374}
+  - {fileID: 3091878354901957414}
+  - {fileID: 6865065436316112518}
+  - {fileID: 2273333254462559576}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-1159163602044992997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -139041,6 +138867,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_28_16
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 2097700956367433017}
+  - {fileID: -291610227050182288}
+  - {fileID: 8455611206337068648}
+  - {fileID: -6075479212146357161}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-843768599744837056
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -149522,6 +149371,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_28_19
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -2752468298668539134}
+  - {fileID: 8484027118783968155}
+  - {fileID: -3237141134779972380}
+  - {fileID: 3729152616500027234}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &-215041484800570918
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -152161,6 +152033,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_27_14
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 2096153433231708057}
+  - {fileID: 2223015900977381737}
+  - {fileID: -7767337036672976186}
+  - {fileID: -9028805701732283912}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &25582901307793675
 Sprite:
   m_ObjectHideFlags: 0
@@ -160593,6 +160488,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_30_17
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 6314958985068992187}
+  - {fileID: 1605257959768090013}
+  - {fileID: 336622177712660186}
+  - {fileID: -525578027588183728}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &550166293018983959
 Sprite:
   m_ObjectHideFlags: 0
@@ -161813,6 +161731,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_24_17
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 6977507776906836925}
+  - {fileID: 2857717938527717214}
+  - {fileID: -8853438457166245574}
+  - {fileID: -3145035176200572869}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &657752636474545701
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -170592,6 +170533,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000016
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_24_16
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -6605839860733305594}
+  - {fileID: -8452068136182721069}
+  - {fileID: -2752105923151929097}
+  - {fileID: -3566727913785900018}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &1154354174356848950
 Sprite:
   m_ObjectHideFlags: 0
@@ -178634,6 +178598,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_24_15
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -8818186582453032776}
+  - {fileID: -284790388136047757}
+  - {fileID: -188068775882866296}
+  - {fileID: 2181618720461674923}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &1615171832576348426
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -182646,6 +182633,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_26_19
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 3930864529055805266}
+  - {fileID: -3781875981129229438}
+  - {fileID: 1242227678439230332}
+  - {fileID: 5886308329938657659}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &1845384339562227694
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -187822,6 +187832,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_26_15
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -4511663830657448945}
+  - {fileID: 4873528425242820252}
+  - {fileID: 1897616592918419934}
+  - {fileID: -7063989737036063941}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &2138009991601881511
 Sprite:
   m_ObjectHideFlags: 0
@@ -188446,6 +188479,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000020
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_25_19
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 5309049639806286279}
+  - {fileID: -8361285110952687893}
+  - {fileID: 5237153818179493925}
+  - {fileID: -8741890766312491414}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &2186372389447191974
 Sprite:
   m_ObjectHideFlags: 0
@@ -209165,6 +209221,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_26_17
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 3213973448568474855}
+  - {fileID: -4871140293984096685}
+  - {fileID: 673918691788180916}
+  - {fileID: -3138640948787136349}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &3294291500290533483
 Sprite:
   m_ObjectHideFlags: 0
@@ -209940,31 +210019,20 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
   m_Name: Liquid_8_10
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
-  m_Sprite: {fileID: -2003788449201982187}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Transform:
-    e00: 1
-    e01: 0
-    e02: 0
-    e03: 0
-    e10: 0
-    e11: 1
-    e12: 0
-    e13: 0
-    e20: 0
-    e21: 0
-    e22: 1
-    e23: 0
-    e30: 0
-    e31: 0
-    e32: 0
-    e33: 1
-  m_InstancedGameObject: {fileID: 0}
-  m_Flags: 1
-  m_ColliderType: 0
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -2003788449201982187}
+  - {fileID: 7289036758102874182}
+  - {fileID: -7917872518100136293}
+  - {fileID: -4872392934073407947}
+  m_MinSpeed: 3
+  m_MaxSpeed: 3
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &3346066843977420368
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -219334,6 +219402,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000022
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_28_14
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 2186372389447191974}
+  - {fileID: 6666327665317015800}
+  - {fileID: -2946760766510905930}
+  - {fileID: 7797076423556909240}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &3913432339400118256
 Sprite:
   m_ObjectHideFlags: 0
@@ -219822,6 +219913,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_30_16
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -4464308222634094784}
+  - {fileID: 6407416367402207554}
+  - {fileID: -7678656456502898090}
+  - {fileID: 3331014921041805290}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &3956490841285124178
 Sprite:
   m_ObjectHideFlags: 0
@@ -226711,6 +226825,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_26_16
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -5800805241632558146}
+  - {fileID: 6307258679836340698}
+  - {fileID: -7465762267446993248}
+  - {fileID: 7654167958411693016}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &4421858772552111807
 Sprite:
   m_ObjectHideFlags: 0
@@ -227301,6 +227438,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_25_14
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 7484439622125516655}
+  - {fileID: 5734205584177942318}
+  - {fileID: -1479313364214776918}
+  - {fileID: 6497652670395384516}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &4501487410644542436
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -228799,6 +228959,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000026
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_27_15
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 4463981622574250167}
+  - {fileID: -9058358299058416006}
+  - {fileID: 1717129908238875505}
+  - {fileID: -5478412235771915377}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &4564510667913085395
 Sprite:
   m_ObjectHideFlags: 0
@@ -241313,6 +241496,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000027
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_25_15
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -6993654466788992084}
+  - {fileID: 383852592700986547}
+  - {fileID: -4322310734093510123}
+  - {fileID: -1595506892238568117}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &5413558932550787043
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -241693,6 +241899,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000028
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_26_18
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 1762440771786502206}
+  - {fileID: -2925274539227425087}
+  - {fileID: -8309504967286114890}
+  - {fileID: 3175234801884752408}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &5469387895622293881
 Sprite:
   m_ObjectHideFlags: 0
@@ -247759,6 +247988,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_25_18
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -2616904493533001179}
+  - {fileID: 4059501690927117662}
+  - {fileID: 2839897898887985509}
+  - {fileID: 3682681367874828770}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &5906984926097020371
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -266730,6 +266982,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_30_19
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 2985425737234997246}
+  - {fileID: 4555459142949995623}
+  - {fileID: 513103916165684726}
+  - {fileID: -1262467311283812028}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &7134143018621952064
 Sprite:
   m_ObjectHideFlags: 0
@@ -282445,6 +282720,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_24_14
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -4198518916159226396}
+  - {fileID: -5244438295557181599}
+  - {fileID: -7183878477593537071}
+  - {fileID: -4840955139897531497}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &8068706633910557753
 Sprite:
   m_ObjectHideFlags: 0
@@ -294306,6 +294604,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_27_17
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -6127131654839972213}
+  - {fileID: -3270238461834241146}
+  - {fileID: -5516780658835491684}
+  - {fileID: -8372893383632638648}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!213 &8850956236263227671
 Sprite:
   m_ObjectHideFlags: 0
@@ -294573,6 +294894,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000033
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_28_17
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: 3152522467595878756}
+  - {fileID: 7521207201391382798}
+  - {fileID: 7616714080576703699}
+  - {fileID: 2584614138039729809}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &8881658826474260595
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -294582,31 +294926,20 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
   m_Name: Liquid_8_9
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
-  m_Sprite: {fileID: -7439914266229354984}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Transform:
-    e00: 1
-    e01: 0
-    e02: 0
-    e03: 0
-    e10: 0
-    e11: 1
-    e12: 0
-    e13: 0
-    e20: 0
-    e21: 0
-    e22: 1
-    e23: 0
-    e30: 0
-    e31: 0
-    e32: 0
-    e33: 1
-  m_InstancedGameObject: {fileID: 0}
-  m_Flags: 1
-  m_ColliderType: 0
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -7439914266229354984}
+  - {fileID: -555271388977215921}
+  - {fileID: -1490967937562228015}
+  - {fileID: -7382588313052526860}
+  m_MinSpeed: 3
+  m_MaxSpeed: 3
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &8884879703351636859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -296133,6 +296466,29 @@ MonoBehaviour:
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
   m_ColliderType: 0
+--- !u!114 &9157700200000000034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13b75c95f34a00d4e8c04f76b73312e6, type: 3}
+  m_Name: Stage2_Fall_Center_30_14
+  m_EditorClassIdentifier: Unity.2D.Tilemap.Extras::UnityEngine.Tilemaps.AnimatedTile
+  m_AnimatedSprites:
+  - {fileID: -3902980994083869476}
+  - {fileID: 3745211159716589354}
+  - {fileID: 8663845514158218391}
+  - {fileID: -6694527356810734515}
+  m_MinSpeed: 5
+  m_MaxSpeed: 5
+  m_AnimationStartTime: 0
+  m_AnimationStartFrame: 0
+  m_TileColliderType: 0
+  m_TileAnimationFlags: 0
 --- !u!114 &9078460010918565778
 MonoBehaviour:
   m_ObjectHideFlags: 0
