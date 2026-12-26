@@ -1,4 +1,8 @@
-# 나무 잎사귀 PixelFX 제작
+# PixelFX 제작 소스와 내보내기
+
+이 폴더의 `.js`는 픽셀 효과를 그리는 제작 원본이고 `.mjs`는 Node.js로 실행하는 내보내기 도구다. `skill-sprite-sheet.mjs`는 두 스킬의 프레임 배치와 Unity 슬라이스 갱신에 공통으로 쓴다. Unity는 내보낸 PNG와 해당 `.meta`를 사용한다. 게임 실행이나 빌드에 Node.js와 PixelFX 설치는 필요 없다.
+
+## 나무 잎사귀
 
 `tree-leaf-fall.js`는 PixelFX의 `nature/_lib.js`에 있는 잎 그림 함수를 사용한 짧은 낙하 연출이다. 4장·5장 버전을 하나의 투명 PNG와 Aseprite 형태 JSON으로 내보낸다.
 

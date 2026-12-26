@@ -67,8 +67,11 @@ public partial class PlayerAttack : ICheckpointParticipant
         RequireCheckpointPlayer(context.Current);
         if (section.Version < 1 || section.Version > WeaponVersion)
             throw new NotSupportedException("Unsupported Player weapon checkpoint version: " + section.Version);
-        int magazineTraitRank = _ammo == null ? 0 :
+        int savedMagazineRank = _ammo == null ? 0 :
             _skills != null ? _skills.GetMagazineTraitRankInCheckpoint(context, codec) : _ammo.MagazineTraitRank;
+        // 개인 연구가 유지되면 현재 용량으로, 옛 월드에서 연구를 가져오면 복원할 용량으로 채웁니다.
+        int restoredMagazineRank = _ammo != null && _skills?.Research?.HasPersonalResearch == true
+            ? _ammo.MagazineTraitRank : savedMagazineRank;
         SavedWeapon target = codec.Read(section, section.Version, reader =>
         {
             if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value) throw new InvalidDataException("The weapon belongs to another logical Player.");
@@ -87,7 +90,7 @@ public partial class PlayerAttack : ICheckpointParticipant
             if (ammo != null)
             {
                 if (_ammo == null) throw new InvalidDataException("Saved magazines require PlayerWeaponAmmo.");
-                _ammo.ValidateCheckpoint(ammo, weapon, magazineTraitRank);
+                _ammo.ValidateCheckpoint(ammo, weapon, savedMagazineRank);
             }
             // 기존 저장은 강화탄 주기와 연사 가속이 없는 상태로 이어갑니다.
             int shots = section.Version >= 5 ? reader.ReadInt32() : 0;
@@ -109,7 +112,9 @@ public partial class PlayerAttack : ICheckpointParticipant
             }
             if (miss < 0 || sequence < miss || sequence == int.MaxValue || projectiles.Any(p => p.VolleyId > sequence))
                 throw new InvalidDataException("저격 발사 번호가 올바르지 않습니다.");
-            return new SavedWeapon(weapon, remaining, spanner, projectiles, ammo, magazineTraitRank, shots, stacks, keep, sequence, miss, hits);
+            // 저장된 탄약은 호환성 검증에만 쓰고, 복원하면 가득 찬 탄창으로 시작합니다.
+            return new SavedWeapon(weapon, remaining, spanner, projectiles, null, restoredMagazineRank,
+                shots, stacks, keep, sequence, miss, hits);
         });
         SavedWeapon backup = CaptureWeapon();
         return new CheckpointRestoreStep(() => ApplyWeapon(target), () => ApplyWeapon(backup));
@@ -157,7 +162,7 @@ public partial class PlayerAttack : ICheckpointParticipant
         _sniperHits.AddRange(state.Hits);
         var volleys = new Dictionary<int, SniperVolley>();
         _selection.RestoreWeapon(state.Weapon);
-        // 무기 변경 알림의 재장전 취소 뒤에 탄창과 남은 재장전 시간을 적용합니다.
+        // 정상 복원은 가득 채우고, 롤백만 캡처해 둔 잔탄과 재장전을 되돌립니다.
         if (_ammo != null) _ammo.RestoreCheckpoint(state.Ammo, state.MagazineTraitRank);
         _nextShotTime = GameSeconds + state.ShotRemaining;
         _defaultGunShots = state.DefaultGunShots;

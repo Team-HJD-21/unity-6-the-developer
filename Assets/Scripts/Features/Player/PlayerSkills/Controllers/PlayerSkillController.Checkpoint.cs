@@ -50,7 +50,9 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
         RequireCheckpointPlayer(context.Current);
         var target = ReadCheckpoint(section, codec);
         PlayerSkillId beforeQ = Loadout.Q, beforeE = Loadout.E;
-        var beforeResearch = Research != null ? Research.Capture() : null;
+        // 개인 연구가 있으면 월드의 연구는 검증에만 쓰고 현재 연구를 다시 적용하지 않습니다.
+        var beforeResearch = Research != null && !Research.HasPersonalResearch ? Research.Capture() : null;
+        bool imported = false;
         var beforeRepairShield = Research?.CaptureRepairShield() ?? default;
         var beforeSupport = CaptureSupport();
         Action rollbackPrecision = _precision?.PrepareRollback();
@@ -58,15 +60,18 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
         Action rollbackCryo = _cryoBurst?.PrepareRollback();
         return new CheckpointRestoreStep(() =>
         {
-            if (target.research != null) Research.Restore(target.research);
+            if (beforeResearch != null) Research.Restore(target.research);
             Research?.RestoreRepairShield(target.repairShield);
             Loadout.Restore(target.q, target.e);
+            if (Research != null && Research.HasPersonalResearch) OnCandidatesChanged();
             _precision?.RestoreCooldown(target.precisionCooldown);
             _barrage?.RestoreCooldown(target.barrageCooldown);
             _cryoBurst?.RestoreCooldown(target.cryoCooldown);
             RestoreSupport(target.support);
+            imported = beforeResearch != null;
         }, () =>
         {
+            imported = false;
             if (beforeResearch != null) Research.Restore(beforeResearch);
             Research?.RestoreRepairShield(beforeRepairShield);
             Loadout.Restore(beforeQ, beforeE);
@@ -74,6 +79,10 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
             rollbackBarrage?.Invoke();
             rollbackCryo?.Invoke();
             RestoreSupport(beforeSupport);
+        }, dispose: () =>
+        {
+            // 다른 복원 단계에서 실패하면 Rollback이 먼저 호출되므로 이전한 연구를 저장하지 않습니다.
+            if (imported) Research.CommitImportedResearch();
         });
     }
 

@@ -30,13 +30,17 @@
 
 - `AvailablePoints`, `Invested(stat)`, `AttackMultiplier`, `MovementMultiplier`, `CriticalChance`, `Changed`로 상태를 조회한다.
 - `CanClaimReward/TryClaimReward(level)`, `CanInvest/TryInvest(stat)`, `CanRefund/TryRefund(stat)`, `TryResetInvestments()`가 모든 UI/디버그 요청의 진입점이다.
-- `ClaimableRewardPoints`는 `CanClaim`을 통과하는 레벨 보상의 총 포인트다. `CanClaimAllRewards`와 `TryClaimAllRewards()`는 개별 수령과 같은 변경 권한을 사용한다. `PlayerBaseStatsState.TryClaimAll`은 각 레벨을 개별 수령과 같은 `TryClaim`으로 처리한다. 한 레벨이라도 수령하면 일괄 처리 후 `LevelRewardsClaimed`, `Changed`, 즉시 성장 저장 알림을 각각 한 번만 발행한다. 재클릭·수령할 보상 없음·입력 차단·권한 없음은 추가 지급이나 저장 알림을 만들지 않는다. 저장 schema 1과 기존 투자량·수령 기록은 유지한다.
+- `ClaimableRewardPoints`는 `CanClaim`을 통과하는 레벨 보상의 총 포인트다. `CanClaimAllRewards`와 `TryClaimAllRewards()`는 개별 수령과 같은 변경 권한을 사용한다. `PlayerBaseStatsState.TryClaimAll`은 각 레벨을 개별 수령과 같은 `TryClaim`으로 처리한다. 한 레벨이라도 수령하면 일괄 처리 후 `LevelRewardsClaimed`, `Changed`, 즉시 성장 저장 알림을 각각 한 번만 발행한다. 재클릭·수령할 보상 없음·입력 차단·권한 없음은 추가 지급이나 저장 알림을 만들지 않는다. 기존 투자량과 수령 기록은 유지한다.
 - 기존 입력 잠금과 생존 상태를 존중하며 현재는 독립 로컬 또는 실행 중 Host Player만 변경할 수 있다. Client는 독립 지급/투자/치명타 추첨을 하지 않는다.
 - 원격 Client 투자·수령 요청과 Host 결과 복제, 늦은 참가/actor 재생성 시 성장 snapshot, 계정/프로필 영속 저장은 **Core와 후속 연결이 필요**하다. 현재 이를 전체 멀티플레이 성장 완료로 취급하지 않는다.
 
 ## 저장
 
-`PlayerBaseStats.Checkpoint.cs`는 actor의 기존 참여자 수집에 들어간다. 섹션 키는 actor prefix + `/base-stats`, schema 1 / **Progression** / RestoreOrder 240이다. 기본 Core 되감기는 XP처럼 Progression을 유지한다. 명시적으로 Progression을 복원할 때 투자량과 수령 레벨 목록을 함께 복원하고, 포인트는 목록×지급량−투자량으로 계산하여 따로 어긋나는 잔액을 저장하지 않는다.
+`PlayerBaseStats.Checkpoint.cs`는 기존 `IGrowthCheckpointParticipant`의 `base-stats` 키를 사용한다. 월드의 섹션 키는 actor prefix + `/base-stats`, 종류는 **Progression**, 복원 순서는 240이다. v2는 v1의 기존 투자량·수령 레벨 목록 뒤에 연구 포함 여부와 [스킬 연구 상태](player-skill-tree-api.md)를 기록한다. v1도 그대로 읽는다. 일반 월드 되감기는 XP처럼 개인 성장을 유지한다.
+
+패시브에 투자하거나 회수하면 즉시 성장 저장을 요청한다. 기본 스탯 변경은 `PlayerBaseStats.Changed`도 발행한다. 전체 회수는 모든 항목을 처리한 뒤 한 번만 알리고 저장한다. 일반 복원·롤백과 PlayerTest의 무료 연구는 저장 요청을 발생시키지 않는다.
+
+개인 저장에 연구가 없으면 첫 월드 복원 성공 후 해당 연구를 한 번만 개인 저장으로 이전한다. v1을 읽은 뒤 월드 진입 전에 경험치만 저장해도 빈 연구로 이전 기회를 소진하지 않는다. 우주선에서 이미 새 연구를 구매했다면 그 개인 연구를 유지한다.
 
 Player ID·성장 설정·목록 중복·레벨 범위·치명률 상한·초과 투자 등을 준비 단계에서 검증하고 적용/롤백 단계를 분리한다. 새 참여자 섹션이 없는 기존 체크포인트와의 호환은 Core의 필수 섹션 정책을 따른다. 임의로 예전 저장에 포인트를 새로 지급하지 않는다. 파일 IO·저장 순서·프로필 저장은 Player가 소유하지 않는다.
 

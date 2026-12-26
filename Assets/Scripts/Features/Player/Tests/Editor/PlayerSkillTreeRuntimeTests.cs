@@ -1595,6 +1595,12 @@ public sealed class PlayerSkillTreeRuntimeTests
             Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
         Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun), Is.True);
         _player.GetComponent<PlayerWeaponVisual>().Refresh();
+        // 구버전 복원 후의 전체 페이로드를 비교하므로 기준 탄창도 가득 채웁니다.
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        var state = (PlayerWeaponAmmoState)typeof(PlayerWeaponAmmo).GetField("_state", Private).GetValue(ammo);
+        float reload = ammo.GetReloadDuration(WeaponType.DefaultGun);
+        Assert.That(state.TryStartReload(WeaponType.DefaultGun, reload), Is.True);
+        state.AdvanceReload(reload);
         var research = loadout.Capture(context, codec);
         var initial = weapon.Capture(context, codec);
         // 탄환이 없는 v5에는 저격 순서·실패 번호·명중 개수가 없고, v4에는 기본총 기록도 없습니다.
@@ -1628,7 +1634,36 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
-    public IEnumerator ExpandedMagazineRestoresAgainstTheSavedTraitBeforeResearchIsApplied()
+    public IEnumerator OlderWorldRefillsUsingThePersonalMagazineUpgrade()
+    {
+        var (loadout, context, codec) = LoadoutCheckpoint();
+        var weapon = (ICheckpointParticipant)_player.GetComponent<PlayerAttack>();
+        var stats = (ICheckpointParticipant)_player.GetComponent<PlayerBaseStats>();
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        int normal = ammo.GetCapacity(WeaponType.DefaultGun);
+        var baseWeapon = weapon.Capture(context, codec);
+        var baseLoadout = loadout.Capture(context, codec);
+        PlayerSkillResearchTestHub.GrantTokens(_research, 2);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        var personal = stats.Capture(context, codec);
+        var personalContext = new CheckpointRestoreContext(context, LoadoutData(context, personal), CheckpointRestorePolicy.Default);
+        using (var step = stats.PrepareRestore(personalContext, personal, codec)) step.Apply();
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal));
+
+        var world = new CheckpointRestoreContext(context, LoadoutData(context, baseWeapon, baseLoadout), CheckpointRestorePolicy.Default);
+        using var weaponStep = weapon.PrepareRestore(world, baseWeapon, codec);
+        using var loadoutStep = loadout.PrepareRestore(world, baseLoadout, codec);
+        weaponStep.Apply();
+        loadoutStep.Apply();
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(1));
+        Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator CheckpointRefillsExpandedMagazineAndRollbackRestoresThePreviousReload()
     {
         var (loadoutWriter, context, codec) = LoadoutCheckpoint();
         var weaponWriter = (ICheckpointParticipant)_player.GetComponent<PlayerAttack>();
@@ -1646,6 +1681,11 @@ public sealed class PlayerSkillTreeRuntimeTests
         Assert.That(ammoState.TryStartReload(WeaponType.DefaultGun, reload), Is.True);
         ammoState.AdvanceReload(reload);
         Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
+        Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        Assert.That(ammoState.TryConsumeRound(WeaponType.DefaultGun), Is.True);
+        Assert.That(ammoState.TryConsumeRound(WeaponType.CryoBlaster), Is.True);
+        Assert.That(ammoState.TryConsumeRound(WeaponType.Sniper), Is.True);
+        Assert.That(ammoState.TryStartReload(WeaponType.DefaultGun, reload), Is.True);
 
         var expandedWeapon = weaponWriter.Capture(context, codec);
         var expandedLoadout = loadoutWriter.Capture(context, codec);
@@ -1662,6 +1702,11 @@ public sealed class PlayerSkillTreeRuntimeTests
         var invalidContext = new CheckpointRestoreContext(context, LoadoutData(context, expandedWeapon, baseLoadout), CheckpointRestorePolicy.Default);
         Assert.Throws<InvalidDataException>(() => weaponWriter.PrepareRestore(invalidContext, expandedWeapon, codec));
 
+        _player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun);
+        var baseAmmoState = (PlayerWeaponAmmoState)typeof(PlayerWeaponAmmo).GetField("_state", Private).GetValue(ammo);
+        Assert.That(baseAmmoState.TryConsumeRound(WeaponType.DefaultGun), Is.True);
+        Assert.That(baseAmmoState.TryStartReload(WeaponType.DefaultGun, reload), Is.True);
+        baseAmmoState.AdvanceReload(reload * .5);
         var expandedContext = new CheckpointRestoreContext(context, LoadoutData(context, expandedWeapon, expandedLoadout), CheckpointRestorePolicy.Default);
         using var expandedWeaponStep = weaponWriter.PrepareRestore(expandedContext, expandedWeapon, codec);
         using var expandedLoadoutStep = loadoutWriter.PrepareRestore(expandedContext, expandedLoadout, codec);
@@ -1669,11 +1714,16 @@ public sealed class PlayerSkillTreeRuntimeTests
         expandedLoadoutStep.Apply();
         Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
         Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal + 15));
+        Assert.That(ammo.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(ammo.GetCapacity(WeaponType.CryoBlaster)));
+        Assert.That(ammo.GetRounds(WeaponType.Sniper), Is.EqualTo(ammo.GetCapacity(WeaponType.Sniper)));
+        Assert.That(ammo.IsReloading, Is.False);
         Assert.That(_research.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(5));
         expandedLoadoutStep.Rollback();
         expandedWeaponStep.Rollback();
         Assert.That(ammo.GetCapacity(WeaponType.DefaultGun), Is.EqualTo(normal));
-        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal));
+        Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(normal - 1));
+        Assert.That(ammo.IsReloading, Is.True);
+        Assert.That(ammo.ReloadProgress, Is.EqualTo(.5f).Within(.001f));
         yield break;
     }
 

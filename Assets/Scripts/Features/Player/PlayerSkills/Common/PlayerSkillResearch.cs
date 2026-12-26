@@ -8,7 +8,7 @@ public enum PlayerPassiveSkill
     DefaultGunTrait, SniperTrait, CryoTrait, ProjectionTime, LaserAmplifier, BlastRadius
 }
 
-/// <summary>현재 PlayerExperience 수명의 임시 해금 재화와 하단 후보 네 칸을 소유합니다.</summary>
+/// <summary>개인 성장에 기록할 토큰 지급 이력, 해금, 강화와 하단 후보 네 칸을 관리합니다.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(PlayerExperience))]
 public sealed partial class PlayerSkillResearch : MonoBehaviour
@@ -49,7 +49,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         if (!CanUpgrade(id)) return false;
         if (!PracticeEnabled) _tokens--;
         _upgrades[(int)id]++;
-        Changed?.Invoke();
+        PublishInvestment();
         return true;
     }
 
@@ -61,6 +61,15 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         Changed?.Invoke();
     }
     public event Action Changed;
+
+    // 구매·환불과 후보 변경은 개인 성장에 저장하고 연습장의 변경은 저장하지 않습니다.
+    private void PublishInvestment(bool baseStat = false)
+    {
+        Changed?.Invoke();
+        if (PracticeEnabled || _baseStats == null) return;
+        if (_baseStats.HasGrowthSink) HasPersonalResearch = true;
+        _baseStats.OnResearchInvestment(baseStat);
+    }
     public int Tokens => Math.Max(0, _tokens - (_baseStats?.LegacyTokenCost ?? 0));
     internal static int PassiveTierCount(PlayerPassiveSkill passive) => (uint)passive < BasicStatCount
         ? RepeatedPassiveTierCount : (uint)passive < PassiveCount ? 1 : 0;
@@ -101,7 +110,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     internal bool TryUpgradePassiveNode(PlayerPassiveSkill passive, int tier)
     {
         if (!TryApplyPassiveLevel(passive, tier)) return false;
-        Changed?.Invoke();
+        PublishInvestment((int)passive < BasicStatCount);
         return true;
     }
 
@@ -140,7 +149,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             remaining -= refunded;
         }
         if (!PracticeEnabled) _tokens += amount;
-        Changed?.Invoke();
+        if (all) Changed?.Invoke(); // 전체 초기화는 PlayerBaseStats에서 한 번만 저장합니다.
+        else PublishInvestment((int)passive < BasicStatCount);
         return true;
     }
 
@@ -263,7 +273,10 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     public bool TryUnlock(PlayerSkillId id)
     {
         if (!CanUnlock(id)) return false;
-        _tokens--; _unlocked |= 1 << (int)id; Changed?.Invoke(); return true;
+        _tokens--;
+        _unlocked |= 1 << (int)id;
+        PublishInvestment();
+        return true;
     }
     public bool TrySetCandidate(int slot, PlayerSkillId id)
     {
@@ -271,7 +284,9 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         int previous = Array.IndexOf(_candidates, id);
         if (previous >= 0) _candidates[previous] = _candidates[slot];
         _candidates[slot] = id;
-        _controller.OnCandidatesChanged(); Changed?.Invoke(); return true;
+        _controller.OnCandidatesChanged();
+        PublishInvestment();
+        return true;
     }
     /// <summary>세션 전달과 체크포인트 저장·롤백에 쓸 연구 상태의 사본을 만듭니다.</summary>
     internal Snapshot Capture() => new(_tokens, _rewardedLevel, _unlocked, (PlayerSkillId[])_candidates.Clone(), _upgrades,
@@ -298,6 +313,24 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         return new Snapshot(0, level, unlocked, candidates, new int[SkillCount],
             legacyUnlocks: unlocked & ~(1 << (int)PlayerSkillId.Bomb), history: history);
     }
+    internal bool HasPersonalResearch { get; private set; }
+
+    // 개인 저장이 연결된 첫 월드에서만 예전 연구와 누락된 레벨 보상을 함께 확정합니다.
+    internal void CommitImportedResearch()
+    {
+        if (HasPersonalResearch || PracticeEnabled || _baseStats == null || !_baseStats.HasGrowthSink) return;
+        HasPersonalResearch = true;
+        ReconcileLevelRewards();
+        _baseStats.OnResearchInvestment(baseStat: true);
+    }
+
+    internal void RestorePersonalResearch(Snapshot state, bool hasPersonalResearch)
+    {
+        HasPersonalResearch = hasPersonalResearch;
+        Restore(state);
+        _controller?.OnCandidatesChanged();
+    }
+
     internal void Restore(Snapshot state)
     {
         _tokens = state.Tokens; _rewardedLevel = state.RewardedLevel; _unlocked = state.Unlocked;
@@ -389,9 +422,6 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
                 Tokens += rank - PassiveLevels[i];
             }
         }
-        // 기존 스킬 토큰은 보존하고, 예전 스탯 보상은 수령 이력을 기준으로 다시 정산합니다.
-        internal Snapshot UpgradeRewardHistory() => new(Tokens, RewardedLevel, Unlocked, Candidates, Upgrades,
-            legacyUnlocks: LegacyUnlocks, history: PlayerLevelTokenRewards.Ledger.Legacy(1, History.Total));
         public void Write(BinaryWriter writer)
         {
             writer.Write(Tokens); writer.Write(RewardedLevel); writer.Write(Unlocked);
@@ -431,8 +461,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
                 else if (version >= PassiveNodeSaveVersion) passiveLevels[i] = value;
                 else ReadLegacyPassiveRank(passiveLevels, (PlayerPassiveSkill)i, value, version);
             }
-            var snapshot = new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks, history, passiveLevels);
-            return version >= 10 ? snapshot : snapshot.UpgradeRewardHistory();
+            // 이전 지급 구간과 개별 지급 레벨을 그대로 두고 아직 받지 않은 레벨만 정산합니다.
+            return new Snapshot(tokens, rewarded, unlocked, candidates, upgrades, legacy, legacyUnlocks, history, passiveLevels);
         }
 
         private static void ReadLegacyPassiveRank(int[] levels, PlayerPassiveSkill passive, int rank, int version)

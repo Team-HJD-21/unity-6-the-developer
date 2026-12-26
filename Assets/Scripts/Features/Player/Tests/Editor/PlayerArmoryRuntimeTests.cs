@@ -31,13 +31,13 @@ public sealed class PlayerArmoryRuntimeTests
         Assert.That(_armory.State.Tokens, Is.EqualTo(1)); Assert.That(research.Tokens, Is.EqualTo(1));
         Assert.That(stats.TryClaimReward(20), Is.False);
         Assert.That(stats.TryClaimReward(5), Is.True);
-        Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(1));
-        Assert.That(stats.TryClaimReward(15), Is.True);
         Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(2));
+        Assert.That(stats.TryClaimReward(15), Is.True);
+        Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(3));
         Assert.That(stats.TryClaimReward(10), Is.True);
         Assert.That(stats.TryClaimAllRewards(), Is.True);
         Assert.That(stats.AvailablePoints, Is.EqualTo(19));
-        Assert.That(_armory.State.Tokens, Is.EqualTo(3)); Assert.That(research.Tokens, Is.EqualTo(3));
+        Assert.That(_armory.State.Tokens, Is.EqualTo(3)); Assert.That(research.Tokens, Is.EqualTo(19));
         Assert.That(stats.TryClaimAllRewards(), Is.False);
         Assert.That(_station.TryOpen(_armory), Is.True);
         _station.View.Select(WeaponType.Spanner);
@@ -327,6 +327,42 @@ public sealed class PlayerArmoryRuntimeTests
         var label=(TMPro.TMP_Text)typeof(PlayerArmoryView).GetField("_tokens",Private).GetValue(_station.View);
         Assert.That(label.text,Is.EqualTo($"강화 토큰  {tokens}개"));
     }
+    [UnityTest]
+    public IEnumerator HubResearchPersistsThroughGrowthStoreWithoutInputSession()
+    {
+        var id = new PlayerId("local-player");
+        (_player.GetComponent<PlayerActorIdentity>() ?? _player.AddComponent<PlayerActorIdentity>()).Bind(id, 0);
+        var config = new MatchConfig(new MatchId("hub-research"), MatchMode.Story, new StageId("stage"),
+            new DefinitionId("normal"), "test", 1, new[] { new PlayerLoadoutSnapshot(id, null) });
+        var context = new CheckpointCaptureContext(config, 0, System.Guid.NewGuid());
+        var codec = new BinaryCheckpointPayloadCodec();
+        var store = new HubGrowthStore();
+        var slot = GrowthSaveService.SlotForOwner("player/" + id.Value);
+        var sources = _player.GetComponentsInChildren<MonoBehaviour>(true).OfType<IGrowthCheckpointParticipant>();
+        using (var growth = new GrowthSaveService(store, codec, slot, () => context, sources))
+        {
+            growth.Load();
+            var research = _player.GetComponent<PlayerSkillResearch>();
+            PlayerSkillResearchTestHub.GrantTokens(research, 5);
+            Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+            Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+            Assert.That(research.TrySetCandidate(1, PlayerSkillId.DualWield), Is.True);
+            Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.True);
+            growth.Flush();
+        }
+        _player.SetActive(false);
+        // 새 입력 객체를 사용해 같은 실행에서 전달하는 연구 사본을 읽지 않도록 합니다.
+        var hub = SpawnReplacement(true, new InputLockService());
+        RestoreHubGrowth(hub, store, codec, id);
+        yield return null;
+        var restored = hub.GetComponent<PlayerSkillResearch>();
+        Assert.That(restored.Tokens, Is.EqualTo(2));
+        Assert.That(restored.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(1));
+        Assert.That(restored.Candidate(1), Is.EqualTo(PlayerSkillId.DualWield));
+        Assert.That(hub.GetComponent<PlayerBaseStats>().Invested(PlayerBaseStat.Attack), Is.EqualTo(1));
+        Assert.That(hub.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.False);
+    }
+
     [UnityTest]
     public IEnumerator FirstHubAtRestoredLevelTenKeepsSpentTokensAcrossActorReplacement()
     {yield return FirstOpenAtRestoredLevel(10);}

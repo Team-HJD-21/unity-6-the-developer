@@ -79,6 +79,14 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
                 changed |= _research.RefundPassive((PlayerPassiveSkill)i, all: true);
         return Publish(changed);
     }
+    internal bool HasGrowthSink => GrowthChanged != null;
+
+    internal void OnResearchInvestment(bool baseStat)
+    {
+        if (baseStat) Changed?.Invoke();
+        GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate);
+    }
+
     private bool Publish(bool changed)
     {
         if (changed) { Changed?.Invoke(); GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate); }
