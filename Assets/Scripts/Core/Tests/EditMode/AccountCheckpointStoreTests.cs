@@ -27,11 +27,12 @@ namespace TeamHJD.Game.Tests.EditMode
             if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
         }
 
-        [TestCase(0)]
-        [TestCase(99)]
-        public void SteamObservationInvalidatesSaveAccessUntilRestart(int nextAccount)
+        [TestCase(false, 99)]
+        [TestCase(true, 99)]
+        [TestCase(true, 12)]
+        public void OnlySameSteamAccountCanResumeStorage(bool connectionLost, int returningId)
         {
-            // SDK 없이 Pump가 읽은 Steam ID부터 실제 저장소까지 실행합니다. 0은 로그아웃입니다.
+            // SDK 대신 Pump가 확인한 ID를 주입하고 실제 저장소의 읽기·쓰기를 검사합니다.
             using var steam = new SteamPlatformService(42);
             var type = typeof(SteamPlatformService);
             var initialized = type.GetProperty(nameof(steam.IsInitialized));
@@ -41,10 +42,34 @@ namespace TeamHJD.Game.Tests.EditMode
             try
             {
                 initialized.SetValue(steam, true);
-                observe.Invoke(steam, new object[] { 12UL });
-                store.SaveAsync(_personal, Data()).GetAwaiter().GetResult();
-                observe.Invoke(steam, new object[] { (ulong)nextAccount });
-                observe.Invoke(steam, new object[] { 12UL });
+                void Observe(ulong id) => observe.Invoke(steam, new object[] { id });
+                Observe(12);
+                var original = Data();
+                store.SaveAsync(_personal, original).GetAwaiter().GetResult();
+                if (connectionLost)
+                {
+                    Observe(0);
+                    Observe(0);
+                    Assert.That(steam.CurrentUser, Is.Null);
+                    Assert.That(steam.LastError, Does.Contain("연결을 확인"));
+                    Assert.Throws<InvalidOperationException>(() => Read(store, _personal));
+                    Assert.Throws<InvalidOperationException>(() => store.SaveAsync(_personal, Data()).GetAwaiter().GetResult());
+                }
+
+                Observe((ulong)returningId);
+                if (returningId == 12)
+                {
+                    Assert.That(steam.CurrentUser.PlatformId, Is.EqualTo("12"));
+                    Assert.That(steam.LastError, Is.Null);
+                    Assert.That(Read(store, _personal).CheckpointId, Is.EqualTo(original.CheckpointId));
+                    var next = Data();
+                    store.SaveAsync(_personal, next).GetAwaiter().GetResult();
+                    Assert.That(Read(store, _personal).CheckpointId, Is.EqualTo(next.CheckpointId));
+                    return;
+                }
+
+                // 다른 ID를 본 뒤 기존 ID로 바꿔도 이전 판의 저장은 계속 차단합니다.
+                Observe(12);
                 Assert.That(steam.CurrentUser, Is.Null);
                 // 취소한 로비 요청이 뒤늦게 실패해도 로그인 문제의 해결 방법은 그대로 노출합니다.
                 type.GetProperty(nameof(steam.LastError)).SetValue(steam, "Lobby request failed.");

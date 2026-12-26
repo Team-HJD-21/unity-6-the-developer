@@ -23,13 +23,17 @@ namespace TeamHJD.Game.Infrastructure
         public bool IsInitialized { get; private set; }
         // 백그라운드 저장에서는 SDK를 호출하지 않고 메인 스레드가 확인한 계정만 읽습니다.
         private volatile PlatformUser _currentUser;
+        // 미확인 동안에는 원래 ID 대조용으로만 보관하고 저장소에는 노출하지 않습니다.
+        private PlatformUser _suspendedUser;
         public PlatformUser CurrentUser { get => _currentUser; private set => _currentUser = value; }
         // 이미 취소된 로비 요청의 실패 콜백이 늦게 와도 계정 복구 절차가 우선입니다.
         private string _lastError;
         public string LastError
         {
             get => IsInitialized && CurrentUser == null
-                ? "Steam 연결 또는 계정이 변경되었습니다. 로그인 후 게임을 다시 시작하세요."
+                ? _suspendedUser != null
+                    ? "Steam 연결을 확인하고 있습니다. 같은 계정으로 다시 연결하면 저장을 재개합니다."
+                    : "Steam 계정이 변경되었습니다. 로그인 후 게임을 다시 시작하세요."
                 : _lastError;
             private set => _lastError = value;
         }
@@ -71,7 +75,10 @@ namespace TeamHJD.Game.Infrastructure
                     throw new InvalidOperationException("This Steam account does not have access to the configured AppID.");
                 string id = SteamUser.GetSteamID().m_SteamID.ToString(CultureInfo.InvariantCulture);
                 CurrentUser = new PlatformUser(Provider, id, SteamFriends.GetPersonaName());
-                _joinRequested = Callback<GameLobbyJoinRequested_t>.Create(value => JoinRequested?.Invoke(value.m_steamIDLobby.ToString()));
+                _joinRequested = Callback<GameLobbyJoinRequested_t>.Create(value =>
+                {
+                    if (CurrentUser != null) JoinRequested?.Invoke(value.m_steamIDLobby.ToString());
+                });
                 _membersChanged = Callback<LobbyChatUpdate_t>.Create(value =>
                 {
                     if (CurrentLobby?.LobbyId == value.m_ulSteamIDLobby.ToString())
@@ -106,18 +113,30 @@ namespace TeamHJD.Game.Infrastructure
 
         private void RefreshAccount()
         {
-            if (CurrentUser != null)
+            if (CurrentUser != null || _suspendedUser != null)
                 ObserveAccount(SteamUser.BLoggedOn() ? SteamUser.GetSteamID().m_SteamID : 0UL);
         }
 
         private void ObserveAccount(ulong id)
         {
-            var user = CurrentUser;
-            if (user == null || (id != 0 && ulong.TryParse(user.PlatformId, NumberStyles.None,
-                    CultureInfo.InvariantCulture, out ulong previous) && id == previous)) return;
+            var user = CurrentUser ?? _suspendedUser;
+            if (user == null) return;
 
-            // 다른 계정에 기존 세션의 성장이 넘어가지 않도록 재시작 전에는 다시 바인딩하지 않습니다.
+            if (id != 0 && ulong.TryParse(user.PlatformId, NumberStyles.None, CultureInfo.InvariantCulture,
+                    out ulong previous) && id == previous)
+            {
+                if (_suspendedUser == null) return;
+                // 같은 계정의 저장 접근만 재개합니다. 종료된 로비나 매치를 되살리지 않습니다.
+                _suspendedUser = null;
+                LastError = null;
+                CurrentUser = user;
+                return;
+            }
+
+            // 0은 계정을 확인할 수 없는 상태입니다. 다른 ID가 한 번이라도 확인되면 복귀를 막습니다.
+            if (id == 0 && _suspendedUser != null) return;
             CurrentUser = null;
+            _suspendedUser = id == 0 ? user : null;
             CurrentLobby = null;
             foreach (var call in _calls.ToArray()) call.Abandon();
         }
@@ -156,6 +175,7 @@ namespace TeamHJD.Game.Infrastructure
             if (IsInitialized)
                 SteamAPI.Shutdown();
             IsInitialized = false;
+            _suspendedUser = null;
             CurrentUser = null;
             if (ReferenceEquals(_active, this))
                 _active = null;
