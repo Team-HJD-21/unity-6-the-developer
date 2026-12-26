@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.FieldTurrets.Contracts;
@@ -90,7 +91,31 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         private bool IsCurrent => !_disposed && _matches.IsGameplayRunning &&
-            ReferenceEquals(_matches.Descriptor, _descriptor);
+            ReferenceEquals(_matches.Descriptor, _descriptor) && _matches.ConnectedParticipantCount > 1;
+
+        /// <summary>2인 전장의 마지막 원격 입력을 닫고, 같은 PlayerId의 등록을 새 Ally에게 넘깁니다.</summary>
+        internal FieldAllyHandoff HandOffGuest(InitialStageCompositionRoot scene, InitialStageNetworkBinding binding)
+        {
+            var guest = _remotePlayers.Values.Single();
+            var previous = guest.Actor;
+            guest.Input.ApplyRemoteMovement(Vector2.zero, false);
+            var playerId = previous.GetComponent<PlayerActorIdentity>().PlayerId;
+            var handoff = new FieldAllyHandoff(previous, _descriptor, scene, _matches.AuthorityConnectionId);
+            try
+            {
+                // 위치·구조·명령·저장에는 같은 PlayerId를 두 번 등록할 수 없습니다.
+                guest.Registration.Dispose();
+                handoff.Register(binding, playerId);
+                previous.SetActive(false);
+                return handoff;
+            }
+            catch
+            {
+                handoff.Dispose();
+                guest.Registration = binding.RegisterAuthorityPlayerActor(_descriptor.Config.MatchId, playerId, previous);
+                throw;
+            }
+        }
 
         private void ReceiveInput(ulong connection, uint sequence, Vector2 direction, uint dashSequence)
         {
@@ -154,7 +179,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         internal bool TryGetAuthorityActor(ulong connection, out GameObject actor)
         {
             actor = null;
-            if (!_remotePlayers.TryGetValue(connection, out var player) || player.Actor == null) return false;
+            if (!IsCurrent || !_remotePlayers.TryGetValue(connection, out var player) || player.Actor == null) return false;
             actor = player.Actor;
             return true;
         }
