@@ -23,8 +23,21 @@ namespace TeamHJD.Game.Tests.EditMode
     {
         private const string Armed = "TeamHJD.PlatformEntryTests.NextPlay";
 
-        private sealed class Login : IPlatformRuntime
+        private sealed class Login : IPlatformRuntime, IPlatformLobbyService
         {
+            public PlatformLobby CurrentLobby { get; set; }
+            public int Invites { get; private set; }
+            public event Action<string> JoinRequested { add { } remove { } }
+            public Task<PlatformLobby> CreateLobbyAsync(CancellationToken cancellation)
+            {
+                Assert.That(CurrentLobby, Is.Null);
+                CurrentLobby = new PlatformLobby("1", "test", new[] { "test" });
+                return Task.FromResult(CurrentLobby);
+            }
+            public Task<PlatformLobby> JoinLobbyAsync(string lobbyId, CancellationToken cancellation) =>
+                throw new NotSupportedException();
+            public void LeaveLobby() => CurrentLobby = null;
+            public void OpenInviteOverlay() => Invites++;
             private TaskCompletionSource<PlatformUser> _pending;
             public int Attempts { get; private set; }
             public string Provider => "steam";
@@ -88,6 +101,42 @@ namespace TeamHJD.Game.Tests.EditMode
         private static AppPanelView FailurePanel() =>
             Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
                 .Single(view => view.name == "Screen:PlatformFailure" && view.Group.interactable);
+
+        [UnityTest]
+        public IEnumerator HubPartyMenuInvitesCancelsAndKeepsAJoiningFriend()
+        {
+            yield return OpenScene("Assets/Scenes/Bootstrap/Startup.unity");
+            var app = Object.FindAnyObjectByType<AppRoot>();
+            var login = (Login)app.Platform;
+            var menu = Object.FindAnyObjectByType<StartupControlsView>();
+            yield return WaitUntil(() => menu.IsRevealed && menu.Start.IsInteractable());
+            login.Succeed();
+            menu.Start.onClick.Invoke();
+            yield return WaitUntil(() => app.GameFlow.Phase == GameFlowPhase.Spaceship && !app.GameFlow.IsTransitioning);
+            yield return WaitUntil(() => app.Screens.Top == null);
+            Assert.That(app.Screens.ShowMenu(), Is.Not.Null);
+            var panel = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
+                .Single(view => view.name == "Screen:Menu");
+            yield return WaitUntil(() => panel.Secondary.IsInteractable() && panel.Secondary.gameObject.activeInHierarchy);
+            panel.Secondary.onClick.Invoke();
+            Assert.That(login.Invites, Is.EqualTo(1));
+            yield return null;
+            panel.Secondary.onClick.Invoke();
+            Assert.That(login.CurrentLobby, Is.Null);
+            yield return null;
+            panel.Secondary.onClick.Invoke();
+            Assert.That(login.Invites, Is.EqualTo(2));
+            yield return null;
+            // 보인 버튼은 '초대 취소'이지만 SDK 콜백으로 친구가 먼저 들어왔습니다.
+            login.CurrentLobby = new PlatformLobby("1", "test", new[] { "test", "guest" });
+            panel.Secondary.onClick.Invoke();
+            Assert.That(login.CurrentLobby, Is.Not.Null);
+            yield return null;
+            panel.Secondary.onClick.Invoke();
+            Assert.That(login.CurrentLobby, Is.Null);
+            Assert.That(app.CurrentMatchId.IsEmpty, Is.True);
+            Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Spaceship));
+        }
 
         [UnityTest]
         public IEnumerator OpeningSettingsWhileSigningInCancelsTheOriginalStart([Values(false, true)] bool closeBeforeLogin)
