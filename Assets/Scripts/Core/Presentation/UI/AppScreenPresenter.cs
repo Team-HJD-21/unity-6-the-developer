@@ -223,6 +223,7 @@ namespace TeamHJD.Game.Presentation
             private readonly string _menuSecondary;
             private PlatformLobby _displayedParty;
             private bool _partyVisible, _partyBusy;
+            private int _cancelledReleaseFrame = -1;
             private string _partyError;
             private readonly IDisposable _matchPause;
             private bool _disposed;
@@ -257,6 +258,7 @@ namespace TeamHJD.Game.Presentation
                     _menuSecondary = _secondaryLabel.text;
                     _view.Primary.onClick.AddListener(Resume);
                     _view.Settings.onClick.AddListener(Settings);
+                    GuardPartyPress();
                     _view.Secondary.onClick.AddListener(MenuSecondary);
                 }
                 else if (recovery)
@@ -355,9 +357,36 @@ namespace TeamHJD.Game.Presentation
             }
             private void Settings() => _owner._screens.ShowSettings();
             private void Restart() => _owner.Travel(_owner._restartMission);
+            // 버튼을 누르는 동안에도 Steam 콜백으로 '초대 취소'가 '로비 나가기'로 바뀔 수 있습니다.
+            private void GuardPartyPress()
+            {
+                var trigger = _view.Secondary.GetComponent<EventTrigger>() ??
+                    _view.Secondary.gameObject.AddComponent<EventTrigger>();
+                PlatformLobby pressedParty = null;
+                bool pressedInPartyMenu = false;
+                var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+                down.callback.AddListener(data =>
+                {
+                    if (data is not PointerEventData { button: PointerEventData.InputButton.Left }) return;
+                    pressedParty = _displayedParty;
+                    pressedInPartyMenu = _partyVisible;
+                });
+                var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+                up.callback.AddListener(data =>
+                {
+                    if (data is not PointerEventData { button: PointerEventData.InputButton.Left }) return;
+                    // uGUI는 PointerUp 직후 같은 프레임에 onClick을 호출합니다. 다음 키보드 입력은 막지 않습니다.
+                    if (pressedInPartyMenu != _partyVisible || !PlatformInvitation.SameParty(pressedParty, _displayedParty))
+                        _cancelledReleaseFrame = Time.frameCount;
+                });
+                trigger.triggers.Add(down);
+                trigger.triggers.Add(up);
+            }
+
             private async void MenuSecondary()
             {
-                if (_disposed || _partyBusy || _owner._actionPending || _owner._screens.Top?.Id != _state.Id) return;
+                if (_disposed || _partyBusy || _owner._actionPending || _owner._screens.Top?.Id != _state.Id ||
+                    _cancelledReleaseFrame == Time.frameCount) return;
                 if (!_partyVisible)
                 {
                     ReturnToHub();

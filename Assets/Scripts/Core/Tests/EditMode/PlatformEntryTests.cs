@@ -13,6 +13,7 @@ using TeamHJD.Game.Presentation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -127,12 +128,27 @@ namespace TeamHJD.Game.Tests.EditMode
             panel.Secondary.onClick.Invoke();
             Assert.That(login.Invites, Is.EqualTo(2));
             yield return null;
-            // 보인 버튼은 '초대 취소'이지만 SDK 콜백으로 친구가 먼저 들어왔습니다.
+            // 새 목록이 화면에 반영되기 전에 클릭해도 기존 로비만 취소할 수 있습니다.
             login.CurrentLobby = new PlatformLobby("1", "test", new[] { "test", "guest" });
             panel.Secondary.onClick.Invoke();
             Assert.That(login.CurrentLobby, Is.Not.Null);
+            login.CurrentLobby = new PlatformLobby("1", "test", new[] { "test" });
             yield return null;
-            panel.Secondary.onClick.Invoke();
+
+            // 포인터를 누르고 있는 사이에 메뉴가 2인 로비로 갱신돼도 기존 클릭으로 나가지 않습니다.
+            var button = panel.Secondary.gameObject;
+            var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerDownHandler);
+            login.CurrentLobby = new PlatformLobby("1", "test", new[] { "test", "guest" });
+            yield return null;
+            yield return null;
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerClickHandler);
+            Assert.That(login.CurrentLobby, Is.Not.Null);
+            yield return null;
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerClickHandler);
             Assert.That(login.CurrentLobby, Is.Null);
             Assert.That(app.CurrentMatchId.IsEmpty, Is.True);
             Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Spaceship));

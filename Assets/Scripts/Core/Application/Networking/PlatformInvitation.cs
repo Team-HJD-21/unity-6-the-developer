@@ -12,13 +12,20 @@ namespace TeamHJD.Game.Application
         public static bool TryLeave(IPlatformLobbyService service, PlatformLobby displayed)
         {
             var current = service?.CurrentLobby;
+            if (displayed == null || !SameParty(displayed, current)) return false;
+            service.LeaveLobby();
+            return true;
+        }
+
+        /// <summary>SDK가 목록을 다시 만들어도 같은 파티인지 판별합니다. 양쪽 모두 null이면 초대 전입니다.</summary>
+        public static bool SameParty(PlatformLobby displayed, PlatformLobby current)
+        {
+            if (ReferenceEquals(displayed, current)) return true;
             if (displayed == null || current == null || current.LobbyId != displayed.LobbyId ||
                 current.OwnerId != displayed.OwnerId || current.MemberIds.Count != displayed.MemberIds.Count)
                 return false;
             for (int i = 0; i < current.MemberIds.Count; i++)
                 if (current.MemberIds[i] != displayed.MemberIds[i]) return false;
-
-            service.LeaveLobby();
             return true;
         }
 
