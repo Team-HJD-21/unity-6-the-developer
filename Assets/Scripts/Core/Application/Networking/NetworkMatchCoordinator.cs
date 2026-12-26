@@ -15,11 +15,15 @@ namespace TeamHJD.Game.Application
         private long _preparationSequence;
         private bool _localReady;
         private bool _disposed;
+        // 출격 명단과 PlayerId는 그대로 둡니다. 이탈한 연결은 이번 매치에서만 권한을 잃습니다.
+        private readonly HashSet<ulong> _departed = new HashSet<ulong>();
         private readonly HashSet<ulong> _completionPending = new HashSet<ulong>();
         public NetworkMatchPhase Phase { get; private set; }
         public NetworkMatchDescriptor Descriptor { get; private set; }
         public MatchCompletion Completion { get; private set; }
         public bool IsGameplayRunning => !_disposed && Descriptor != null && Phase == NetworkMatchPhase.Running && Completion == null;
+        /// <summary>현재 입력과 전송을 허용하는 사람 수입니다. Ally가 이어받은 원래 슬롯은 출격 명단에만 남습니다.</summary>
+        public int ConnectedParticipantCount => Descriptor == null ? 0 : Descriptor.Participants.Count - _departed.Count;
         public bool HasPendingCompletion => _completionPending.Count > 0;
         public ulong AuthorityConnectionId => _serverConnectionId;
         public bool CanStart => !_disposed && _network.IsServer && Phase == NetworkMatchPhase.Preparing && _barrier != null && _barrier.CanStart;
@@ -110,7 +114,8 @@ namespace TeamHJD.Game.Application
             _ = new MatchLifecycleSignal(Descriptor.Config.MatchId, Descriptor.DescriptorId, completion);
             Completion = completion;
             foreach (MatchParticipantBinding binding in Descriptor.Participants)
-                if (binding.ConnectionId != _network.LocalConnectionId) _completionPending.Add(binding.ConnectionId);
+                if (binding.ConnectionId != _network.LocalConnectionId && !_departed.Contains(binding.ConnectionId))
+                    _completionPending.Add(binding.ConnectionId);
             List<Exception> errors = null;
             try { FlushPendingCompletion(); } catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
             try { Notify(Completed, completion); } catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
@@ -136,18 +141,21 @@ namespace TeamHJD.Game.Application
         {
             var current = Descriptor;
             var signal = new MatchLifecycleSignal(current.Config.MatchId, current.DescriptorId);
+            var recipients = new List<ulong>();
+            foreach (var binding in current.Participants)
+                if (binding.ConnectionId != _network.LocalConnectionId && !_departed.Contains(binding.ConnectionId))
+                    recipients.Add(binding.ConnectionId);
             // 먼저 로컬 소유권을 끊어 종료 알림의 재진입이 같은 Match를 다시 종료하지 않게 합니다.
             List<Exception> errors = null;
             try { EndLocal(); } catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
-            foreach (MatchParticipantBinding binding in current.Participants)
-                if (binding.ConnectionId != _network.LocalConnectionId)
-                    try { _transport.TrySendSignal(binding.ConnectionId, MatchLifecycleSignalKind.Ended, signal); }
-                    catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
+            foreach (ulong recipient in recipients)
+                try { _transport.TrySendSignal(recipient, MatchLifecycleSignalKind.Ended, signal); }
+                catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
             if (errors != null) throw new AggregateException("Match ended; some cleanup or notifications failed.", errors);
         }
         public bool TryResolveParticipant(ulong verifiedConnectionId, out PlayerId playerId)
         {
-            if (!_disposed && Descriptor != null)
+            if (!_disposed && Descriptor != null && !_departed.Contains(verifiedConnectionId))
                 foreach (MatchParticipantBinding binding in Descriptor.Participants)
                     if (binding.ConnectionId == verifiedConnectionId) { playerId = binding.PlayerId; return true; }
             playerId = default; return false;
@@ -193,6 +201,12 @@ namespace TeamHJD.Game.Application
         private void OnPeerDisconnected(ulong connection)
         {
             if (_disposed || Descriptor == null || !TryResolveParticipant(connection, out _)) return;
+            if (_network.IsServer && IsGameplayRunning && connection != _network.LocalConnectionId)
+            {
+                // Scene은 다음 Pump에서 같은 슬롯을 Ally로 인계합니다. NGO 콜백에서 actor를 교체하지 않습니다.
+                _departed.Add(connection);
+                return;
+            }
             if (_network.IsServer) EndAuthority();
             else if (connection == _network.LocalConnectionId || connection == _serverConnectionId) EndLocal();
         }
@@ -207,6 +221,7 @@ namespace TeamHJD.Game.Application
         {
             var current = Descriptor;
             Descriptor = null; _barrier = null; _localReady = false;
+            _departed.Clear();
             _completionPending.Clear();
             Phase = NetworkMatchPhase.Ended;
             if (current != null) Notify(Ended, current.Config.MatchId);
