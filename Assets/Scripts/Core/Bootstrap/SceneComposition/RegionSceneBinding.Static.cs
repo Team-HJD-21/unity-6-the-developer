@@ -86,7 +86,25 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (!definition.TryGetCellIndex(ControlUnitPosition(), out int cell) || !definition.CapturableCells[cell])
                 throw new InvalidOperationException("CU must be inside one capturable land cell.");
-            return new[] { cell };
+            var cells = new List<int> { cell };
+            if (gameObject.scene.name != "Stage_2") return cells;
+
+            var footprint = _controlUnit.GetComponentInChildren<CompositeCollider2D>();
+            if (!footprint || !footprint.enabled || footprint.isTrigger) return cells;
+            var bounds = footprint.bounds;
+            var grid = definition.Geometry;
+            for (int y = 0; y < grid.CellsY; y++)
+            for (int x = 0; x < grid.CellsX; x++)
+            {
+                int index = definition.GetCellIndex(x, y);
+                if (index == cell || !definition.CapturableCells[index]) continue;
+                double left = grid.MinimumX + x * grid.CellWidth;
+                double bottom = grid.MinimumY + y * grid.CellHeight;
+                if (bounds.max.x > left && bounds.min.x < left + grid.CellWidth &&
+                    bounds.max.y > bottom && bounds.min.y < bottom + grid.CellHeight)
+                    cells.Add(index);
+            }
+            return cells;
         }
 
         private void InitializeStaticCapture()
