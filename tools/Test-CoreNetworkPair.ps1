@@ -4,7 +4,8 @@
 param(
     [string]$Executable = '',
     [ValidateRange(0, 65535)][int]$Port = 0,
-    [ValidateRange(30, 900)][int]$TimeoutSeconds = 450
+    [ValidateRange(30, 900)][int]$TimeoutSeconds = 450,
+    [switch]$GuestLeave
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -29,6 +30,7 @@ function Start-Probe([string]$Role) {
     $arguments = @('-batchmode', '-nographics', '-logFile', ('"' + $logPath + '"'),
         '--core-network-role', $Role, '--core-network-port', $Port,
         '--core-network-run', $runId, '--core-network-result', ('"' + $resultPath + '"'))
+    if ($GuestLeave) { $arguments += '--core-guest-leave' }
     Start-Process -FilePath $Executable -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru
 }
 try {
@@ -77,6 +79,9 @@ try {
         throw "Endpoint verification failed. Host=$($hostResult.Error); Client=$($clientResult.Error)"
     }
     $required = @('Static', 'ClockPaused', 'ClockRate', 'ClockReset', 'Dynamic', 'Release', 'Ended', 'Restart', 'FinalEnded', 'Disconnect', 'Disconnected')
+    if ($GuestLeave -and 'Ally' -notin $hostResult.Observations.Phase) {
+        throw 'Missing Host Ally handoff and autonomous movement.'
+    }
     foreach ($result in @($hostResult, $clientResult)) {
         foreach ($phase in $required) {
             if ($phase -notin $result.Observations.Phase) { throw "Missing phase $phase in $($result.Role)." }
@@ -106,6 +111,7 @@ try {
         Select-String -LiteralPath $_.FullName -SimpleMatch 'GarbageCollector disposing of ComputeBuffer'
     })
     $summary = [ordered]@{
+        guestLeave = [bool]$GuestLeave
         success = $true; run = $runId; port = $Port; executable = $Executable
         hostPid = $hostResult.ProcessId; clientPid = $clientResult.ProcessId
         hostExit = $hostProcess.ExitCode; clientExit = $clientProcess.ExitCode; build = $hostResult.Build

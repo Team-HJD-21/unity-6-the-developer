@@ -41,6 +41,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public int ProcessId; public Probe[] Observations; public string[] Errors, TurretChecks; public string TurretFixtureScope;
         }
         private string _role, _run, _path, _step, _firstMatch, _lastMatch, _lastDescriptor;
+        private ulong _leavingConnection;
+        private PlayerId _guestId;
+        private GameObject _guestActor;
+        private Vector2 _guestPosition;
+        private int _guestHealth;
+        private PlayerActorIdentity _ally;
+        private double _handoffTime;
         private ushort _port;
         private InitialStageNetworkBinding _binding;
         private NgoNetworkSession _session;
@@ -106,6 +113,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_errors.Count > 0) throw new InvalidOperationException(_errors[0]);
                 if (Time.realtimeSinceStartup > _deadline)
                     throw new TimeoutException($"Step={_step}; connection={_session?.State}; Match={_binding?.Matches?.Phase}; detail={_binding?.LastFailure}");
+                if (_step == "WaitAlly" || _step == "WaitHostResult")
+                {
+                    _probe.Pump();
+                    ObserveGuestLeave();
+                    return;
+                }
                 if (_step == "ClientClosing")
                 {
                     _probe.Pump();
@@ -172,6 +185,84 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
             }
             catch (Exception error) { Fail(error.ToString()); }
+        }
+
+        private void RequestDisconnect(ulong sender)
+        {
+            var message = new Probe { Run = _run, Phase = "DisconnectNow" };
+            if (!_probe.TrySend(sender, Encoding.UTF8.GetBytes(JsonUtility.ToJson(message))))
+                throw new InvalidOperationException("Disconnect instruction could not be queued.");
+        }
+
+        private void DamageControlUnit()
+        {
+            var target = _binding.GetComponent<RegionSceneBinding>().ControlUnit.GetComponents<MonoBehaviour>()
+                .OfType<IDamageableTarget>().Single(item => item is IControlUnitVitals);
+            if (!target.ApplyDamage(target.CurrentHealth))
+                throw new InvalidOperationException("The authored CU rejected the validation damage.");
+        }
+
+        private void BeginGuestLeave(ulong sender)
+        {
+            _leavingConnection = sender;
+            if (!_binding.Matches.TryResolveParticipant(sender, out _guestId) ||
+                !_binding.TryGetRemoteAuthorityActor(sender, out _guestActor))
+                throw new InvalidOperationException("The Guest never registered on the Host.");
+            var health = _guestActor.GetComponent<IDamageableTarget>();
+            if (!health.ApplyDamage(37)) throw new InvalidOperationException("Guest damage was rejected.");
+            _guestHealth = health.CurrentHealth;
+            // 출격 지점에서 그대로 검사하면 새 캐릭터가 초기 위치에 생성되는 버그를 놓칩니다.
+            _guestPosition = (Vector2)_guestActor.transform.position + Vector2.right * 1.5f;
+            _guestActor.GetComponent<Rigidbody2D>().position = _guestPosition;
+            _guestActor.transform.position = _guestPosition;
+            RequestDisconnect(sender);
+            Move("WaitAlly");
+        }
+
+        private void ObserveGuestLeave()
+        {
+            var match = _binding.Matches;
+            if (match.Descriptor?.Config.MatchId.Value != _lastMatch)
+                throw new InvalidOperationException("Guest exit changed the Host match.");
+            if (_step == "WaitHostResult")
+            {
+                if (match.Completion == null) return;
+                if (match.Completion.Result.Outcome != MatchOutcome.Defeat || match.HasPendingCompletion ||
+                    !_binding.TryEndMatch()) throw new InvalidOperationException("Host result did not settle.");
+                Move("WaitDisconnected");
+                return;
+            }
+            if (!match.IsGameplayRunning) throw new InvalidOperationException("Host stopped on Guest exit.");
+            if (match.TryResolveParticipant(_leavingConnection, out _)) return;
+            if (_binding.TryGetRemoteAuthorityActor(_leavingConnection, out _))
+                throw new InvalidOperationException("The departed connection still has input authority.");
+            var clock = _binding.GetComponent<InitialStageCompositionRoot>().MatchTime;
+            if (_ally == null)
+            {
+                var actors = Object.FindObjectsByType<PlayerActorIdentity>(FindObjectsSortMode.None);
+                var current = actors.Single(actor => actor.PlayerId == _guestId);
+                if (current.gameObject == _guestActor) return;
+                var hp = current.GetComponent<IDamageableTarget>();
+                if (actors.Length != 2 || !current.GetComponent<PlayerMatchPresence>().CanReport ||
+                    hp.CurrentHealth != _guestHealth || Vector2.Distance(current.transform.position, _guestPosition) > .5f)
+                    throw new InvalidOperationException($"Invalid Ally handoff: count={actors.Length}, hp={hp.CurrentHealth}/{_guestHealth}, pos={current.transform.position}/{_guestPosition}.");
+                var app = Object.FindAnyObjectByType<AppRoot>();
+                using (app.TryPauseMatchFromTacticalMap())
+                    if (!app.CanPlanDuringTacticalPause())
+                        throw new InvalidOperationException("The departed Guest still blocks tactical pause.");
+                if (clock.Snapshot.IsPaused)
+                    throw new InvalidOperationException("The tactical clock did not resume.");
+                _ally = current;
+                _handoffTime = clock.ElapsedSeconds;
+                Debug.Log($"CORE_ALLY_HANDOFF player={_guestId.Value} hp={_guestHealth} position={current.transform.position} actors={actors.Length} tacticalPause=passed");
+            }
+            float distance = Vector2.Distance(_ally.transform.position, _guestPosition);
+            if (clock.ElapsedSeconds - _handoffTime < 1 || distance < .75f) return;
+            Debug.Log($"CORE_ALLY_MOVED distance={distance} elapsed={clock.ElapsedSeconds - _handoffTime}");
+            _observations.Add(new Probe { Phase = "Ally", Run = _run, Match = _lastMatch,
+                Player = _guestId.Value, MatchGameSeconds = clock.ElapsedSeconds });
+            DamageControlUnit();
+            Move("WaitHostResult");
         }
 
         private bool IsMatchClean()
@@ -357,8 +448,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         packet.CompletionHash != Hash(MatchLifecycleCodec.Encode(MatchLifecycleSignalKind.Completed,
                             new MatchLifecycleSignal(completion.Result.MatchId, _binding.Matches.Descriptor.DescriptorId, completion))))
                         throw new InvalidOperationException("The actual CU completion/result screen differed across processes.");
-                    if (!_probe.TrySend(sender, Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Probe { Run = _run, Phase = "DisconnectNow" }))))
-                        throw new InvalidOperationException("Disconnect instruction could not be queued.");
+                    RequestDisconnect(sender);
                     Move("WaitDisconnected"); return;
                 }
                 if (_step == "WaitEndedAck" || _step == "WaitFinalEndedAck")
@@ -437,10 +527,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_step == "WaitDisconnectAck" && packet.Phase == "Disconnect")
                 {
                     _lastMatch = packet.Match;
-                    var target = _binding.GetComponent<RegionSceneBinding>().ControlUnit.GetComponents<MonoBehaviour>()
-                        .OfType<IDamageableTarget>().Single(item => item is IControlUnitVitals);
-                    if (!target.ApplyDamage(target.CurrentHealth))
-                        throw new InvalidOperationException("The authored CU rejected the validation damage.");
+                    if (Environment.GetCommandLineArgs().Contains("--core-guest-leave"))
+                    {
+                        BeginGuestLeave(sender);
+                        return;
+                    }
+                    DamageControlUnit();
                     // 기존 CU는 읽기 계약을 제공하고 Scene Update가 완료를 판정합니다.
                     // 여기서 동기 완료를 강제하지 않고 Client 결과 응답에서 Host 결과와 함께 검증합니다.
                     Move("WaitCompletionAck");
