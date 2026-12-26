@@ -12,6 +12,7 @@ internal sealed class FieldMapSurfaces : IDisposable
     private readonly TacticalHudStyle _style;
     private readonly Surface _field, _tactical, _overview, _mini;
     private readonly TacticalGoalArrow _player;
+    private MissionHealthRing _teammateMiniRing;
     private readonly Image _controlUnit;
     private readonly TacticalGoalArrow _controlDirection;
     private readonly RectTransform _navigator;
@@ -264,6 +265,25 @@ internal sealed class FieldMapSurfaces : IDisposable
         foreach (var enemy in owner.Enemies)
             if (owner.CanPresentFieldPoint(enemy)) PutMarker(enemy, _style.EnemyGlyph, _style.Enemy, 5);
         for (int i = used; i < _markers.Count; i++) _markers[i].gameObject.SetActive(false);
+        bool hasPartner = owner.TryGetTeammate(out var partner, out float health);
+        if (_teammateMiniRing == null && hasPartner)
+        {
+            var icon = AddGraphic<Image>("Teammate minimap marker", _mini.Rect, Vector2.one * 17);
+            icon.sprite = _style.Common.Get("owner_player");
+            icon.color = TacticalCommandController.TeamPingColor;
+            AddMarkerOutline(icon);
+            _teammateMiniRing = MissionHealthRing.Mount(icon.rectTransform, 23);
+        }
+        if (_teammateMiniRing != null)
+        {
+            var marker = (RectTransform)_teammateMiniRing.transform.parent;
+            marker.gameObject.SetActive(hasPartner);
+            if (hasPartner)
+            {
+                marker.anchoredPosition = Vector2.ClampMagnitude((partner - player) * (size * .5f / radius), size * .5f - 17);
+                _teammateMiniRing.Set(health, TacticalCommandController.TeamPingColor);
+            }
+        }
         RenderMiniWarnings(owner, player, radius, size);
         Vector2 ping = default;
         float remaining = 0;
