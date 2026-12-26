@@ -1,11 +1,13 @@
 // 정식 Encounter 연결이 네트워크 개설·테스트 UI·자동 생산을 암묵적으로 시작하지 않는지 검사합니다.
 // 격리된 Preview Scene을 사용하며 실제 게임 Scene을 수정하거나 저장하지 않습니다.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemies.Encounter;
 using TeamHJD.Game.Infrastructure;
 using Unity.Netcode;
 using UnityEditor.SceneManagement;
@@ -68,6 +70,60 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(_binding.IsListening, Is.False);
         Assert.That(reads, Is.Zero);
         Assert.That(_binding.RecentDiagnostics.Last().Kind, Is.EqualTo(GameDiagnosticKind.MatchEnded));
+    }
+
+    /// <summary>
+    /// 일반 자동 편성은 매치별 시야를 한 번만 수집하고, 수집 직후 원본이 바뀌어도 같은 경계로 지점을 제외합니다.
+    /// 시야 제한을 요청하지 않은 다음 편성에는 이전 화면을 재사용하거나 시야를 추가로 조회하지 않습니다.
+    /// </summary>
+    [Test]
+    public void CollectAndProcess_ReadViewsOnceAndKeepExclusionsLocalToRequest()
+    {
+        var match = new MatchId("spawn-visibility");
+        var grid = new BattlefieldGridBuilder().Build(
+            new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 20, 20, 10, 10),
+            BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty);
+        var battlefield = BattlefieldSpatialSnapshot.CreateMatchSnapshot(
+            new BattlefieldTopologyBuilder().Build(BattlefieldSpatialInput.Empty), match, 1, grid);
+        var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1,
+            RegionPolicyMode.Static, new RegionGridDefinition(grid.Configuration), Array.Empty<int>());
+        var pointObject = new GameObject("Covered point");
+        SceneManager.MoveGameObjectToScene(pointObject, _scene);
+        pointObject.transform.position = new Vector3(5f, 5f, 0f);
+        var point = pointObject.AddComponent<SpawnPoint>();
+        var views = new[] { new Rect(4.5f, 4.5f, 1f, 1f) };
+        int reads = 0;
+        var pipeline = new EncounterPipeline(match, _root.GetComponent<EnemySpawnExecutor>(), _squads,
+            new EncounterBudgetSettings(), getPlayerViewBounds: requestedMatch =>
+            {
+                Assert.That(requestedMatch, Is.EqualTo(match));
+                reads++;
+                return views;
+            });
+
+        // 호스트를 시작하지 않고 실제 파이프라인에 연결된 수집과 후보 가공 단계만 실행합니다.
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var collector = typeof(EncounterPipeline).GetField("_collector", flags).GetValue(pipeline);
+        var processor = typeof(EncounterPipeline).GetField("_processor", flags).GetValue(pipeline);
+        IReadOnlyList<SpawnDecisionSnapshot.Candidate> CollectExcludedPoints(float? margin)
+        {
+            var collection = collector.GetType().GetMethod("Collect").Invoke(collector,
+                new object[] { battlefield, region, 0d, false, 8d, margin });
+            views[0] = default;
+            var situation = processor.GetType().GetMethod("Process").Invoke(processor, new[] { collection });
+            var excluded = situation.GetType().GetProperty("ExcludedPoints").GetValue(situation);
+            return (IReadOnlyList<SpawnDecisionSnapshot.Candidate>)excluded;
+        }
+
+        // 반경 1인 지점을 화면과 여유 거리 0.5가 경계까지 덮을 때 예산 배분 전에 제외해야 합니다.
+        Assert.That(reads, Is.Zero);
+        var blocked = CollectExcludedPoints(.5f).Single();
+        Assert.That(blocked.Id, Is.EqualTo(point.SpawnPointId));
+        Assert.That(blocked.Reason, Is.EqualTo("InsidePlayerView"));
+        Assert.That(blocked.AssignedSets, Is.Zero);
+        Assert.That(reads, Is.EqualTo(1));
+        Assert.That(CollectExcludedPoints(null), Is.Empty);
+        Assert.That(reads, Is.EqualTo(1));
     }
 
     [Test]
