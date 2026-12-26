@@ -1,5 +1,9 @@
-// Squad Preset과 요청 상한을 지점별 SpawnInstruction으로 변환합니다.
-// Match snapshot이 있으면 공간 정책으로 후보와 분량을 선택합니다.
+// [분대 편성과 지점별 배치]
+// EncounterPlanner가 요청 종류와 예산을 결정한 뒤 호출합니다.
+// 1. 자동 편성에서는 환경과 역할 조건을 확인하고, 현재 점유율로 해금된 분대 중 한 세트가 요청 한도에 들어가는 후보만 남깁니다.
+// 2. 후보의 세트 비용을 기준으로 지역별 예산을 배분하고, 지점마다 남은 예산과 셀 수용량에 맞춰 분대를 추첨합니다.
+// 3. 고정 편성과 이벤트는 해금 검사와 추첨을 건너뜁니다. 고정 편성만 환경 규칙과 예산을 적용하고 이벤트는 지정한 세트 수로 배치를 시도합니다.
+// 4. 지점별 생성 명령을 EncounterPlanner에 반환합니다. 배치할 수 없으면 빈 목록을 반환합니다.
 
 using System;
 using System.Collections.Generic;
@@ -7,45 +11,54 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.Contracts;
 
 /// <summary>
-/// 분대 프리셋의 비율과 스폰 지점, 선택적으로 Grid·전선을 이용해 생성 명령을 만든다.
-/// 생성 자체는 담당하지 않으며, 점령·아군 점유 지점에는 생성 수를 배정하지 않는다.
+/// 분대 구성과 전장 상황에 맞춰 지점별 생성 명령을 계획합니다.
+/// 자동 편성은 요청마다 점유율을 다시 검사하므로 최소 기준 아래로 내려가면 다음 계획부터 해당 분대를 제외합니다.
 /// </summary>
 public sealed class SpawnCompositionPlanner
 {
-    private readonly EnemySquadPresetCatalog _catalog;
+    private readonly EnemySquadPresetCatalog _squadCatalog;
     private readonly EnemyCatalog _enemyCatalog;
     private readonly SpawnPointSpatialPolicy _spatialPolicy = new SpawnPointSpatialPolicy();
     internal SpawnDistributionHistory.State CaptureCheckpoint() => _spatialPolicy.CaptureCheckpoint();
     internal void RestoreCheckpoint(SpawnDistributionHistory.State state, MatchId match) => _spatialPolicy.RestoreCheckpoint(state, match);
 
     public IReadOnlyList<SpawnDecisionSnapshot.Candidate> LastCandidates { get; private set; } = Array.Empty<SpawnDecisionSnapshot.Candidate>();
+
+    /// <summary>최근 자동 편성에 적용한 지역별 예산입니다. 요청을 시작할 때 비우므로 배분 전에 거절되면 빈 목록입니다.</summary>
     public IReadOnlyList<SpawnBudgetAllocation> LastBudgetAllocations { get; private set; } = Array.Empty<SpawnBudgetAllocation>();
 
     public MatchEnvironmentSnapshot LastEnvironment { get; private set; }
     public string LastEnvironmentPolicy { get; private set; } = "neutral";
+
+    /// <summary>요청마다 초기화합니다. 구체적인 거절 사유가 없으면 EncounterPlanner가 공통 실패 사유를 사용합니다.</summary>
     internal string LastRejectionReason { get; private set; }
 
     /// <summary>
-    /// 분대 프리셋과 몬스터 비용을 조회할 카탈로그가 준비되었는지 반환한다.
+    /// 분대 프리셋과 몬스터 비용을 조회할 카탈로그가 모두 준비되었는지 나타냅니다.
     /// </summary>
-    public bool HasCatalog => _catalog != null && _enemyCatalog != null;
+    public bool HasCatalog => _squadCatalog != null && _enemyCatalog != null;
 
     /// <summary>Executor가 실제로 생성한 적만 Match별 공간 배분 이력에 반영합니다.</summary>
+    /// <param name="snapshot">실제로 생성한 적의 위치를 셀에 대응시킬 전장 정보입니다.</param>
+    /// <param name="actuals">실행기가 보고한 생성 결과입니다.</param>
     public void RecordExecuted(BattlefieldSpatialSnapshot snapshot, IReadOnlyList<SpawnDecisionSnapshot.Actual> actuals)
         => _spatialPolicy.RecordExecuted(snapshot, actuals);
 
     /// <summary>
-    /// 분대 구성과 몬스터 생성 비용을 조회할 카탈로그를 전달받는다.
+    /// 분대 구성과 몬스터 생성 비용을 조회할 카탈로그를 전달받습니다.
     /// </summary>
-    /// <param name="catalog">분대 명령으로 조회할 프리셋 카탈로그.</param>
-    /// <param name="enemyCatalog">몬스터 정의와 생성 비용을 조회할 카탈로그.</param>
+    /// <param name="catalog">분대 명령으로 조회할 프리셋 카탈로그입니다.</param>
+    /// <param name="enemyCatalog">몬스터 정의와 생성 비용을 조회할 카탈로그입니다.</param>
     public SpawnCompositionPlanner(EnemySquadPresetCatalog catalog, EnemyCatalog enemyCatalog)
     {
-        _catalog = catalog;
+        _squadCatalog = catalog;
         _enemyCatalog = enemyCatalog;
     }
 
-    /// <summary>비용 예산과 마릿수 상한 안에서 생성 가능한 편성을 반환한다.</summary>
+    /// <summary>비용과 마릿수만으로 한 세트를 만들 수 있는 분대를 조회합니다. 자동 추첨의 점유율과 역할 조건은 적용하지 않습니다.</summary>
+    /// <param name="spawnBudget">한 세트에 쓸 수 있는 최대 비용입니다.</param>
+    /// <param name="maxCount">한 세트에 포함할 수 있는 최대 마릿수입니다.</param>
+    /// <returns>두 한도를 모두 충족한 분대 목록입니다. 카탈로그가 없으면 빈 목록입니다.</returns>
     public IReadOnlyList<EnemySquadPreset> GetSpawnablePresets(int spawnBudget, int maxCount)
     {
         var candidates = new List<EnemySquadPreset>();
@@ -53,25 +66,44 @@ public sealed class SpawnCompositionPlanner
         if (!HasCatalog || spawnBudget <= 0 || maxCount <= 0)
             return candidates;
 
-        foreach (EnemySquadPreset preset in _catalog.Presets)
-        {
-            if (preset == null)
-                continue;
-
-            int count = preset.TotalWeight;
-            int cost = preset.CalculateCost(_enemyCatalog);
-
-            if (count > 0 && count <= maxCount &&
-                cost > 0 && cost <= spawnBudget)
-            {
+        foreach (EnemySquadPreset preset in _squadCatalog.Presets)
+            if (TryGetPresetCostWithinLimits(preset, spawnBudget, maxCount, out _))
                 candidates.Add(preset);
-            }
-        }
 
         return candidates;
     }
 
-    /// <summary>지점별 상황으로 한 편성씩 선택하며 요청 전체와 선택적 예산 묶음의 잔액을 함께 차감한다.</summary>
+    /// <summary>한 세트가 두 한도에 모두 들어가는지 확인하고, 배분과 추첨에서 재사용할 비용을 구합니다.</summary>
+    /// <param name="preset">검사할 분대입니다.</param>
+    /// <param name="spawnBudget">전체 비용 한도입니다.</param>
+    /// <param name="maxCount">전체 마릿수 한도입니다.</param>
+    /// <param name="costPerSet">분대 한 세트를 생성하는 비용입니다. 검사에 성공한 경우에만 사용합니다.</param>
+    /// <returns>구성이 유효하고 한 세트를 생산할 수 있으면 true입니다.</returns>
+    private bool TryGetPresetCostWithinLimits(EnemySquadPreset preset, int spawnBudget, int maxCount, out int costPerSet)
+    {
+        costPerSet = 0;
+        return preset != null && preset.TryReadComposition(_enemyCatalog, out int enemiesPerSet, out costPerSet) &&
+               enemiesPerSet <= maxCount && costPerSet > 0 && costPerSet <= spawnBudget;
+    }
+
+    /// <summary>
+    /// 자동 생산이 허용된 분대 중 현재 점유율과 요청 한도를 충족한 후보로만 지역별 예산을 배분하고 추첨합니다.
+    /// 환경 규칙이 지정한 분대도 잠겨 있으면 다른 분대로 대체하지 않고 거절 사유를 남깁니다.
+    /// </summary>
+    /// <param name="request">이번 자동 편성에 사용할 현재 점유율과 예산, 마릿수 상한입니다.</param>
+    /// <param name="spawnPoints">전장과 점유 상태를 검사한 스폰 지점 후보입니다.</param>
+    /// <param name="snapshot">지역 구분과 셀 수용량을 판단할 전장 정보입니다.</param>
+    /// <param name="targetPositions">같은 타깃 셀을 향하는 지점끼리 예산을 공유하기 위한 지점별 타깃 위치입니다.</param>
+    /// <param name="targetAttackTypes">역할별 우대 조건을 판정할 지점별 타깃 공격 유형입니다.</param>
+    /// <param name="totalEnemyCount">주변 병력 비중을 계산할 때 기준이 되는 전체 적 수입니다.</param>
+    /// <param name="playerPositions">주변 플레이어 유무를 판단할 현재 위치 목록입니다.</param>
+    /// <param name="settings">배분, 수용량과 추첨 가중치 설정입니다.</param>
+    /// <param name="random">역할과 분대 추첨에 사용하는 난수원입니다. 모든 분대가 잠겨 있으면 사용하지 않습니다.</param>
+    /// <param name="instructions">선택한 분대의 지점별 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <param name="onSelected">추첨할 때마다 해당 지점에서 선택 가능했던 후보와 결과를 전달할 콜백입니다.</param>
+    /// <param name="environment">요청에 연결된 날씨와 시간대입니다.</param>
+    /// <param name="environmentProfile">현재 환경에 맞게 후보 분대와 마릿수를 제한할 규칙입니다.</param>
+    /// <returns>한 세트 이상 배치할 수 있으면 true입니다.</returns>
     public bool TryPlan(AreaSpawnPlanRequest request,
         IReadOnlyList<SpatialSpawnCandidate> spawnPoints, BattlefieldSpatialSnapshot snapshot,
         IReadOnlyDictionary<string, BattlefieldPoint> targetPositions,
@@ -85,13 +117,13 @@ public sealed class SpawnCompositionPlanner
     {
         instructions = Array.Empty<SpawnInstruction>();
         ResetPlanningDiagnostics(environment);
-        string requiredPreset = null;
+        string requiredSquadOrder = null;
         if (environment != null && (snapshot == null || environment.MatchId != snapshot.MatchId)) return false;
         if (environmentProfile != null)
         {
-            request = environmentProfile.Select(request, environment, out requiredPreset, out string policy);
+            request = environmentProfile.Select(request, environment, out requiredSquadOrder, out string policy);
             LastEnvironmentPolicy = policy;
-            if (!ValidateEnvironmentOverride(requiredPreset)) return false;
+            if (!ValidateEnvironmentOverride(requiredSquadOrder)) return false;
         }
         if (!HasCatalog || request.SpawnBudget <= 0 || request.MaxCount <= 0 ||
             snapshot?.Grid == null || spawnPoints == null || targetPositions == null || targetAttackTypes == null ||
@@ -100,106 +132,143 @@ public sealed class SpawnCompositionPlanner
             random == null || !random.IsAvailable)
             return false;
 
-        // 비용은 요청마다 한 번만 읽고, 카탈로그 순서와 무관하게 동일한 난수 흐름을 사용한다.
-        var presets = new List<EnemySquadPreset>();
-        var costs = new Dictionary<EnemySquadPreset, int>();
-        var orders = new HashSet<string>(StringComparer.Ordinal);
-        foreach (EnemySquadPreset preset in GetSpawnablePresets(request.SpawnBudget, request.MaxCount))
+        // [자동 편성 후보 선정]
+        // 잠긴 분대가 지역별 최소 비용이나 역할별 추첨 확률에 영향을 주지 않도록 배분 전에 제외합니다.
+        var eligiblePresets = new List<EnemySquadPreset>();
+        var costPerSetByPreset = new Dictionary<EnemySquadPreset, int>();
+        var seenSquadOrders = new HashSet<string>(StringComparer.Ordinal);
+        // 환경과 역할 조건을 통과한 후보가 없으면 int.MaxValue를 유지해 점유율 부족과 구분합니다.
+        int lowestRequiredCapturePercent = int.MaxValue;
+        foreach (EnemySquadPreset preset in _squadCatalog.Presets)
         {
-            if (preset.ExcludeFromProduction) continue;
-            if (!string.IsNullOrWhiteSpace(requiredPreset) && preset.SquadOrder != requiredPreset) continue;
+            if (preset == null || preset.ExcludeFromProduction) continue;
+            if (!string.IsNullOrWhiteSpace(requiredSquadOrder) && preset.SquadOrder != requiredSquadOrder) continue;
             if (string.IsNullOrWhiteSpace(preset.SquadOrder) || preset.SelectionWeight <= 0 ||
-                !Enum.IsDefined(typeof(EnemySquadRole), preset.Role) || settings.GetRoleWeight(preset.Role) <= 0 ||
-                !orders.Add(preset.SquadOrder))
+                !Enum.IsDefined(typeof(EnemySquadRole), preset.Role) || settings.GetRoleWeight(preset.Role) <= 0)
                 continue;
-            presets.Add(preset);
-            costs.Add(preset, preset.CalculateCost(_enemyCatalog));
-        }
-        if (presets.Count == 0) return false;
-        presets.Sort((left, right) => StringComparer.Ordinal.Compare(left.SquadOrder, right.SquadOrder));
 
-        var session = _spatialPolicy.BeginPlanning(snapshot, spawnPoints, settings);
-        int MinimumCostForCapacity(int capacity)
+            // 예산과 마릿수 검사 전에 최저 해금 기준을 기록해야 예산 부족을 점유율 부족으로 안내하지 않습니다.
+            lowestRequiredCapturePercent = Math.Min(lowestRequiredCapturePercent, preset.MinimumCapturePercent);
+            // 경계 직전에 해금되지 않도록 현재 점유율은 반올림하지 않고 기준값을 0~1 비율로 환산합니다.
+            if (request.CaptureRatio < preset.MinimumCapturePercent / 100d) continue;
+            if (!TryGetPresetCostWithinLimits(preset, request.SpawnBudget, request.MaxCount, out int costPerSet) ||
+                !seenSquadOrders.Add(preset.SquadOrder)) continue;
+            eligiblePresets.Add(preset);
+            costPerSetByPreset.Add(preset, costPerSet);
+        }
+        if (eligiblePresets.Count == 0)
         {
-            int minimum = int.MaxValue;
-            foreach (EnemySquadPreset preset in presets)
+            // 모든 후보가 잠긴 경우에만 점유율을 안내합니다. 후보가 비어 있으면 예산 배분과 난수 추첨 전에 종료합니다.
+            if (lowestRequiredCapturePercent != int.MaxValue && request.CaptureRatio < lowestRequiredCapturePercent / 100d)
+            {
+                // 실제 점유율로 잠금을 판정한 뒤 표시할 값만 반올림합니다.
+                // 반올림으로 해금 기준에 닿아 보이면 현재 수치 대신 기준 미만임을 안내합니다.
+                double roundedCapturePercent = Math.Round(request.CaptureRatio * 100d, 2, MidpointRounding.AwayFromZero);
+                LastRejectionReason = roundedCapturePercent >= lowestRequiredCapturePercent
+                    ? $"현재 점유율이 {lowestRequiredCapturePercent}% 미만이어서 자동 편성할 수 없습니다."
+                    : $"자동 편성에 필요한 최소 점유율 {lowestRequiredCapturePercent}%에 도달하지 못했습니다. 현재 점유율 {roundedCapturePercent:F2}%";
+            }
+            return false;
+        }
+
+        // 카탈로그 등록 순서가 달라도 같은 난수로 같은 분대를 추첨할 수 있도록 명령 ID 순으로 정렬합니다.
+        eligiblePresets.Sort((left, right) => StringComparer.Ordinal.Compare(left.SquadOrder, right.SquadOrder));
+
+        // [지역별 예산 배분]
+        // 요청에 배분 결과가 없으면 각 지역에 들어가는 가장 저렴한 세트의 비용을 기준으로 예산을 나눕니다.
+        var session = _spatialPolicy.BeginPlanning(snapshot, spawnPoints, settings);
+        int GetMinimumCostForCapacity(int capacity)
+        {
+            int minimumCost = int.MaxValue;
+            foreach (EnemySquadPreset preset in eligiblePresets)
                 if (preset.TotalWeight <= capacity)
-                    minimum = Math.Min(minimum, costs[preset]);
-            return minimum == int.MaxValue ? 0 : minimum;
+                    minimumCost = Math.Min(minimumCost, costPerSetByPreset[preset]);
+            return minimumCost == int.MaxValue ? 0 : minimumCost;
         }
         IReadOnlyList<SpawnBudgetAllocation> allocations = request.BudgetAllocations
             ?? SpawnBudgetPolicy.Allocate(request.SpawnBudget,
-                session.GetBudgetAreas(targetPositions, totalEnemyCount, playerPositions, MinimumCostForCapacity),
+                session.GetBudgetAreas(targetPositions, totalEnemyCount, playerPositions, GetMinimumCostForCapacity),
                 settings);
         LastBudgetAllocations = allocations;
 
-        var allocationsByPoint = new Dictionary<string, SpawnBudgetAllocation>(StringComparer.Ordinal);
-        var allocationRemaining = new Dictionary<SpawnBudgetAllocation, int>();
+        // 같은 지역의 지점들은 하나의 잔액을 공유합니다. 배분받지 못한 지점에서는 생성할 수 없습니다.
+        var allocationByPointId = new Dictionary<string, SpawnBudgetAllocation>(StringComparer.Ordinal);
+        var remainingBudgetByAllocation = new Dictionary<SpawnBudgetAllocation, int>();
         foreach (SpawnBudgetAllocation allocation in allocations)
         {
-            allocationRemaining.Add(allocation, allocation.Budget);
-            foreach (string id in allocation.SpawnPointIds) allocationsByPoint.Add(id, allocation);
+            remainingBudgetByAllocation.Add(allocation, allocation.Budget);
+            foreach (string pointId in allocation.SpawnPointIds) allocationByPointId.Add(pointId, allocation);
         }
 
         int remainingBudget = request.SpawnBudget;
-        int remainingCount = request.MaxCount;
-        int BudgetFor(SpatialSpawnCandidate point)
+        int remainingEnemyCount = request.MaxCount;
+        int GetAvailableBudget(SpatialSpawnCandidate point)
         {
-            return allocationsByPoint.TryGetValue(point.Id, out SpawnBudgetAllocation allocation)
-                ? Math.Min(remainingBudget, allocationRemaining[allocation]) : 0;
+            return allocationByPointId.TryGetValue(point.Id, out SpawnBudgetAllocation allocation)
+                ? Math.Min(remainingBudget, remainingBudgetByAllocation[allocation]) : 0;
         }
-        int MinimumCountFor(SpatialSpawnCandidate point)
+
+        // 예산과 남은 마릿수로 편성할 수 있는 가장 작은 세트의 크기를 공간 정책에 전달합니다.
+        // 유효한 타깃이나 가능한 세트가 없으면 0을 반환해 해당 지점을 건너뜁니다.
+        int GetMinimumEnemyCount(SpatialSpawnCandidate point)
         {
             if (!targetPositions.TryGetValue(point.Id, out BattlefieldPoint targetPosition) ||
                 !snapshot.Grid.TryGetCellAt(targetPosition, out _))
                 return 0;
-            int budget = BudgetFor(point);
-            int minimum = int.MaxValue;
-            foreach (EnemySquadPreset preset in presets)
-                if (costs[preset] <= budget && preset.TotalWeight <= remainingCount)
-                    minimum = Math.Min(minimum, preset.TotalWeight);
-            return minimum == int.MaxValue ? 0 : minimum;
+            int budget = GetAvailableBudget(point);
+            int minimumEnemyCount = int.MaxValue;
+            foreach (EnemySquadPreset preset in eligiblePresets)
+                if (costPerSetByPreset[preset] <= budget && preset.TotalWeight <= remainingEnemyCount)
+                    minimumEnemyCount = Math.Min(minimumEnemyCount, preset.TotalWeight);
+            return minimumEnemyCount == int.MaxValue ? 0 : minimumEnemyCount;
         }
 
-        var planned = new List<SpawnInstruction>();
-        var affordable = new List<EnemySquadPreset>(presets.Count);
-        while (remainingBudget > 0 && remainingCount > 0 &&
-               session.TryGetNextPoint(MinimumCountFor, out SpatialSpawnCandidate point))
+        // [지점별 분대 추첨]
+        // 한 세트를 배치할 때마다 전체 예산과 지역 잔액을 함께 차감하고 다음 지점을 고르기 전에 셀 수용량을 예약합니다.
+        var plannedInstructions = new List<SpawnInstruction>();
+        var affordablePresets = new List<EnemySquadPreset>(eligiblePresets.Count);
+        while (remainingBudget > 0 && remainingEnemyCount > 0 &&
+               session.TryGetNextPoint(GetMinimumEnemyCount, out SpatialSpawnCandidate point))
         {
-            affordable.Clear();
-            int budget = BudgetFor(point);
-            foreach (EnemySquadPreset preset in presets)
-                if (costs[preset] <= budget && preset.TotalWeight <= remainingCount)
-                    affordable.Add(preset);
+            affordablePresets.Clear();
+            int budget = GetAvailableBudget(point);
+            foreach (EnemySquadPreset preset in eligiblePresets)
+                if (costPerSetByPreset[preset] <= budget && preset.TotalWeight <= remainingEnemyCount)
+                    affordablePresets.Add(preset);
 
             TargetAttackType attackType = targetAttackTypes.TryGetValue(point.Id, out TargetAttackType knownType)
                 ? knownType : TargetAttackType.Unknown;
             SpawnAreaContext area = session.GetAreaContext(
                 point, targetPositions[point.Id], totalEnemyCount, playerPositions, attackType);
-            if (!SquadSelectionPolicy.TrySelect(affordable, area, settings, random, out EnemySquadPreset selected))
+            // 더 뽑을 분대가 없으면 앞서 배치한 세트만 반환합니다.
+            if (!SquadSelectionPolicy.TrySelect(affordablePresets, area, settings, random, out EnemySquadPreset selectedPreset))
                 break;
 
-            onSelected?.Invoke(point.Id, area, affordable, selected);
+            onSelected?.Invoke(point.Id, area, affordablePresets, selectedPreset);
 
-            var enemies = new List<EnemySpawnEntry>(selected.Composition.Count);
-            foreach (EnemySquadCompositionEntry entry in selected.Composition)
+            var enemies = new List<EnemySpawnEntry>(selectedPreset.Composition.Count);
+            foreach (EnemySquadCompositionEntry entry in selectedPreset.Composition)
                 enemies.Add(new EnemySpawnEntry(entry.EnemyId, entry.Weight));
-            planned.Add(new SpawnInstruction(selected.SquadOrder, point.Id, enemies,
-                targetRule: selected.TargetRule));
+            plannedInstructions.Add(new SpawnInstruction(selectedPreset.SquadOrder, point.Id, enemies,
+                targetRule: selectedPreset.TargetRule));
 
-            remainingBudget -= costs[selected];
-            remainingCount -= selected.TotalWeight;
-            allocationRemaining[allocationsByPoint[point.Id]] -= costs[selected];
-            session.Reserve(point, selected.TotalWeight);
+            remainingBudget -= costPerSetByPreset[selectedPreset];
+            remainingEnemyCount -= selectedPreset.TotalWeight;
+            remainingBudgetByAllocation[allocationByPointId[point.Id]] -= costPerSetByPreset[selectedPreset];
+            session.Reserve(point, selectedPreset.TotalWeight);
         }
         LastCandidates = session.GetObservations();
-        instructions = planned.AsReadOnly();
-        return planned.Count > 0;
+        instructions = plannedInstructions.AsReadOnly();
+        return plannedInstructions.Count > 0;
     }
 
     /// <summary>
-    /// 호출자가 지정한 PoC 분대 요청을 현재 스폰 지점 상태에 맞춰 계획합니다.
+    /// 전장 정보가 없는 고정 편성 요청에서는 생성 가능한 지점에 세트를 균등하게 배분합니다.
     /// </summary>
+    /// <param name="request">직접 지정한 분대와 마릿수 및 비용 한도입니다.</param>
+    /// <param name="spawnPoints">현재 생성 가능한 지점을 조회할 레지스트리입니다.</param>
+    /// <param name="instructions">지점별로 나눈 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <returns>한 세트 이상을 배정하면 true입니다.</returns>
     public bool TryPlan(
         FixedPresetSpawnRequest request,
         SpawnPointRegistry spawnPoints,
@@ -208,7 +277,12 @@ public sealed class SpawnCompositionPlanner
         return TryPlan(request, spawnPoints, null, null, null, out instructions);
     }
 
-    /// <summary>현재 Match의 공간 스냅샷으로 후보를 걸러 분대 세트를 배분합니다.</summary>
+    /// <summary>환경 규칙 없이 고정 분대를 배치합니다. 전장 정보가 있으면 셀별 적 수와 생성 이력을 반영합니다.</summary>
+    /// <param name="request">직접 지정한 분대와 마릿수 및 비용 한도입니다.</param>
+    /// <param name="spawnPoints">현재 생성 가능한 지점을 조회할 레지스트리입니다.</param>
+    /// <param name="snapshot">요청 시점의 전장 정보입니다. 없으면 균등 배분합니다.</param>
+    /// <param name="instructions">지점별 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <returns>한 세트 이상을 배정하면 true입니다.</returns>
     public bool TryPlan(
         FixedPresetSpawnRequest request,
         SpawnPointRegistry spawnPoints,
@@ -218,7 +292,14 @@ public sealed class SpawnCompositionPlanner
         return TryPlan(request, spawnPoints, snapshot, null, null, out instructions);
     }
 
-    /// <summary>권위 측 환경을 실제 Enemy 정책 데이터로 소비한 뒤 기존 공간 배분을 수행합니다.</summary>
+    /// <summary>호스트가 전달한 환경에 맞춰 고정 분대와 마릿수 상한을 조정한 뒤 생성 가능한 지점에 배분합니다.</summary>
+    /// <param name="request">해금 조건을 적용하지 않을 고정 분대와 생산 한도입니다.</param>
+    /// <param name="points">현재 생성 가능한 지점을 조회할 레지스트리입니다.</param>
+    /// <param name="battlefield">지점별 배치에 사용할 전장 정보입니다. 환경을 지정하면 같은 매치의 전장이 필요합니다.</param>
+    /// <param name="environment">요청 시점의 날씨와 시간대입니다.</param>
+    /// <param name="profile">분대와 마릿수를 조정할 환경 규칙입니다. 없으면 원래 요청을 사용합니다.</param>
+    /// <param name="instructions">지점별 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <returns>환경 검사를 통과하고 한 세트 이상을 배정하면 true입니다.</returns>
     public bool TryPlan(FixedPresetSpawnRequest request, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
         MatchEnvironmentSnapshot environment, EncounterEnvironmentProfile profile, out IReadOnlyList<SpawnInstruction> instructions)
     {
@@ -230,7 +311,15 @@ public sealed class SpawnCompositionPlanner
         return TryBuildInstructions(request, points, battlefield, out instructions);
     }
 
-    /// <summary>명시 지점 또는 World 영역을 같은 공간 배분 정책과 분대 구성으로 계획합니다.</summary>
+    /// <summary>지정한 위치에 고정 분대를 배치합니다. 일반 스폰 예산과 환경 규칙을 적용하고 최소 점유율 검사는 건너뜁니다.</summary>
+    /// <param name="request">지정한 분대와 마릿수 및 비용 한도입니다.</param>
+    /// <param name="points">등록된 지점을 지정했을 때 해당 지점의 생성 가능 여부를 조회합니다.</param>
+    /// <param name="battlefield">지정한 좌표가 속한 셀과 기존 적 수를 확인할 전장 정보입니다.</param>
+    /// <param name="environment">전장과 같은 매치의 날씨와 시간대입니다.</param>
+    /// <param name="profile">분대와 마릿수 상한을 조정할 환경 규칙입니다.</param>
+    /// <param name="placement">배치를 허용할 등록 지점 또는 월드 영역입니다.</param>
+    /// <param name="instructions">지정한 위치에 배정한 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <returns>한 세트 이상을 지정한 위치에 배정하면 true입니다.</returns>
     public bool TryPlanOrigin(FixedPresetSpawnRequest request, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
         MatchEnvironmentSnapshot environment, EncounterEnvironmentProfile profile, EncounterSpawnPlacement placement,
         out IReadOnlyList<SpawnInstruction> instructions)
@@ -243,7 +332,15 @@ public sealed class SpawnCompositionPlanner
         return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
     }
 
-    /// <summary>Host가 확정한 편성의 세트 수를 공통 위치 배치 정책으로 계획합니다.</summary>
+    /// <summary>호스트가 확정한 이벤트 분대를 즉시 배치할 수 있는지 검사합니다. 일반 예산, 환경에 따른 분대 교체와 해금 조건은 적용하지 않습니다.</summary>
+    /// <param name="squadOrder">이벤트에서 지정한 분대 명령 ID입니다.</param>
+    /// <param name="sets">이벤트가 요청한 세트 수입니다. 1 이상이어야 하며 자동 편성의 셀별 마릿수 상한은 적용하지 않습니다.</param>
+    /// <param name="points">등록된 지점을 지정했을 때 해당 지점의 생성 가능 여부를 조회합니다.</param>
+    /// <param name="battlefield">요청 위치가 속한 셀과 기존 적 수를 확인할 전장 정보입니다.</param>
+    /// <param name="environment">매치 일치 여부를 확인하고 진단에 기록할 환경 정보입니다.</param>
+    /// <param name="placement">즉시 출현할 등록 지점 또는 월드 영역입니다.</param>
+    /// <param name="instructions">실제로 배치할 수 있는 세트의 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <returns>한 세트 이상을 배정하면 true입니다. 자동 위치나 예고 출현을 지정하면 거절합니다.</returns>
     internal bool TryPlanEventPreset(string squadOrder, int sets, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
         MatchEnvironmentSnapshot environment, EncounterSpawnPlacement placement, out IReadOnlyList<SpawnInstruction> instructions)
     {
@@ -311,6 +408,8 @@ public sealed class SpawnCompositionPlanner
         instructions = plans.AsReadOnly(); return plans.Count > 0;
     }
 
+    /// <summary>이전 요청의 후보, 배분 결과와 실패 사유가 이번 요청의 진단에 섞이지 않도록 편성 전에 초기화합니다.</summary>
+    /// <param name="environment">이번 요청의 환경 정보입니다. 환경이 없으면 null입니다.</param>
     private void ResetPlanningDiagnostics(MatchEnvironmentSnapshot environment)
     {
         LastCandidates = Array.Empty<SpawnDecisionSnapshot.Candidate>();
@@ -329,6 +428,9 @@ public sealed class SpawnCompositionPlanner
         return ValidateEnvironmentOverride(presetOverride);
     }
 
+    /// <summary>자동 생산에서 제외한 분대를 환경 규칙으로 강제 지정하면 거절 사유를 기록하고 편성을 중단합니다.</summary>
+    /// <param name="presetOverride">환경 규칙에서 지정한 분대 명령 ID입니다.</param>
+    /// <returns>생산 제외 설정에 위배되지 않으면 true입니다. 이후 편성 단계에서 분대의 존재 여부를 확인하고 자동 편성에만 해금 조건을 적용합니다.</returns>
     private bool ValidateEnvironmentOverride(string presetOverride)
     {
         if (string.IsNullOrEmpty(presetOverride) || !TryGetPreset(presetOverride, out var preset) || !preset.ExcludeFromProduction)
@@ -338,8 +440,13 @@ public sealed class SpawnCompositionPlanner
     }
 
     /// <summary>
-    /// 고정 편성의 구성과 비용을 검사하고 예산·마릿수 안에 들어가는 완전한 세트 수를 구한다.
+    /// 고정 편성의 구성과 비용을 검사하고 예산·마릿수 안에 들어가는 완전한 세트 수를 구합니다.
     /// </summary>
+    /// <param name="request">고정 분대의 명령 ID와 마릿수·비용 한도입니다.</param>
+    /// <param name="preset">카탈로그에서 찾은 분대입니다.</param>
+    /// <param name="countPerSet">한 세트에 포함되는 적의 수입니다.</param>
+    /// <param name="sets">두 한도에서 허용되는 최대 세트 수입니다.</param>
+    /// <returns>지정한 분대를 한 세트 이상 구성할 수 있으면 true입니다.</returns>
     private bool TryReadPreset(FixedPresetSpawnRequest request, out EnemySquadPreset preset, out int countPerSet, out int sets)
     {
         preset = null;
@@ -355,14 +462,13 @@ public sealed class SpawnCompositionPlanner
     }
 
     /// <summary>
-    /// 현재 적을 생성할 수 있는 모든 지점에 완전한 프리셋 세트를 배분한다.
-    /// 점령된 지점은 배분 대상에서 제외되므로 요청의 생성 한도를 소비하지 않는다.
-    /// 비용 예산과 마릿수 상한을 모두 만족하는 완전한 프리셋 세트만 생성한다.
+    /// 고정 편성은 점령되거나 비활성화된 지점을 제외하고, 예산과 마릿수 한도를 충족하는 완전한 세트만 배치합니다.
     /// </summary>
-    /// <param name="spawnRequest">분대 명령과 전체 생성 상한, 비용 예산.</param>
-    /// <param name="spawnPoints">현재 지점의 점령 상태를 조회할 레지스트리.</param>
-    /// <param name="instructions">스폰 지점별로 확정된 생성 명령 목록.</param>
-    /// <returns>적어도 한 지점에 한 구성 세트를 배정했으면 <see langword="true"/>, 아니면 <see langword="false"/>.</returns>
+    /// <param name="spawnRequest">분대 명령과 전체 마릿수 및 비용 한도입니다.</param>
+    /// <param name="spawnPoints">현재 생성 가능한 지점을 조회할 레지스트리입니다.</param>
+    /// <param name="snapshot">셀별 적 수와 생성 이력을 확인할 전장 정보입니다. 없으면 균등 배분합니다.</param>
+    /// <param name="instructions">지점별로 배정한 생성 명령입니다. 실패하면 빈 목록입니다.</param>
+    /// <returns>한 지점에라도 한 세트 이상을 배정하면 true입니다.</returns>
     private bool TryBuildInstructions(
         FixedPresetSpawnRequest spawnRequest,
         SpawnPointRegistry spawnPoints,
@@ -400,7 +506,7 @@ public sealed class SpawnCompositionPlanner
         }
         else
         {
-            // 기존 독립 스폰 테스트 경로는 공간 입력이 없어 균등 배분을 유지한다.
+            // 전장 정보가 없는 독립 테스트에서는 세트를 균등하게 나누고 남은 세트는 앞 지점부터 하나씩 배정합니다.
             int setsPerPoint = totalSets / availablePoints.Count;
             int extraSets = totalSets % availablePoints.Count;
             var evenlyDistributed = new List<SpatialSpawnAllocation>();
@@ -435,7 +541,7 @@ public sealed class SpawnCompositionPlanner
     private bool TryGetPreset(string squadOrder, out EnemySquadPreset squadPreset)
     {
         squadPreset = null;
-        return _catalog != null &&
-               _catalog.TryGetPreset(squadOrder, out squadPreset);
+        return _squadCatalog != null &&
+               _squadCatalog.TryGetPreset(squadOrder, out squadPreset);
     }
 }
