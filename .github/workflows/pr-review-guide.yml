@@ -178,10 +178,13 @@ jobs:
                 }
               }
 
-              const { gitReviewScope, findingAnchor } = require('./.github/scripts/pr-review-scope.cjs');
+              const { gitReviewScope, findingAnchor, githubReviewAnchor } = require('./.github/scripts/pr-review-scope.cjs');
               const { full, scoped } = gitReviewScope(current.base.sha, sha, from);
               const anchorAt = findingAnchor(full, scoped);
+              const files = await github.paginate(github.rest.pulls.listFiles, { ...pull, per_page: 100 });
+              const githubAnchorAt = githubReviewAnchor(files);
               const commentsToPost = [];
+              const findingsForBody = [];
               for (const finding of result.findings.slice(0, 15)) {
                 if (!finding || typeof finding.path !== 'string' || !Number.isSafeInteger(finding.line) || finding.line < 1) continue;
                 if (typeof finding.key !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(finding.key) || finding.key.length > 120) continue;
@@ -196,19 +199,35 @@ jobs:
                 const [title, reproduction, impact, fix] = fields.map(value => value.trim().slice(0, 800).replace(/[<>@]/g, character => ({ '<': '&lt;', '>': '&gt;', '@': '@\u200b' })[character]));
                 const body = '<!-- the-developer-finding:' + key + ':' + anchor + ' -->\n'
                   + '**' + title + '**\n\n- **재현 조건** ' + reproduction + '\n- **영향** ' + impact + '\n- **수정 방향** ' + fix;
-                commentsToPost.push({ path: finding.path, line: finding.line, side: 'RIGHT', body });
+                const comment = { path: finding.path, line: finding.line, side: 'RIGHT', body };
+                if (githubAnchorAt(finding.path, finding.line) === lineText) commentsToPost.push(comment);
+                else findingsForBody.push(comment);
                 seen.add(key);
                 seen.add(anchor);
               }
-              if (!commentsToPost.length) return;
+              if (!commentsToPost.length && !findingsForBody.length) return;
 
-              await github.rest.pulls.createReview({
-                ...pull,
-                commit_id: sha,
-                event: 'COMMENT',
-                body: '이번 변경에서 확인이 필요한 결함을 해당 줄에 남겼습니다.',
-                comments: commentsToPost,
-              });
+              const reviewBody = (findings, hasInline) => [
+                ...(hasInline ? ['이번 변경에서 확인이 필요한 결함을 해당 줄에 남겼습니다.'] : []),
+                ...(findings.length ? ['### PR diff 밖의 지적'] : []),
+                ...findings.map(({ path, line, body }) => {
+                  const fileUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/blob/${sha}/${path.split('/').map(encodeURIComponent).join('/')}#L${line}`;
+                  const name = path.split('/').at(-1).replace(/[^a-zA-Z0-9._-]/g, ' ');
+                  return `[${name} ${line}줄](${fileUrl})\n\n${body}`;
+                }),
+              ].join('\n\n');
+              const review = { ...pull, commit_id: sha, event: 'COMMENT' };
+              try {
+                await github.rest.pulls.createReview({
+                  ...review,
+                  body: reviewBody(findingsForBody, commentsToPost.length > 0),
+                  ...(commentsToPost.length ? { comments: commentsToPost } : {}),
+                });
+              } catch (error) {
+                if (!commentsToPost.length || error.status !== 422 || !error.message.includes('Line could not be resolved')) throw error;
+                core.warning('GitHub rejected inline review anchors. Publishing the findings in the review body.');
+                await github.rest.pulls.createReview({ ...review, body: reviewBody([...findingsForBody, ...commentsToPost], false) });
+              }
             }
             if (result.findings.length) await publishFindings();
             const { data: confirmed } = await github.rest.pulls.get({ ...context.repo, pull_number: eventPr.number });

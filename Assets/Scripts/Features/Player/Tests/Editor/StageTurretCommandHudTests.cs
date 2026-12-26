@@ -815,6 +815,143 @@ public sealed class StageTurretCommandHudTests
         yield return new ExitPlayMode();
     }
     [UnityTest]
+    public IEnumerator PauseMainMenuConfirmationCancelsWithoutLeavingAndConfirmsOnce()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var match = app.Screens.BoundMatchId;
+        Assert.That(match.IsEmpty, Is.False);
+        app.Screens.ShowMenu();
+        var menu = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None).Single(view => view.name == "Screen:Menu");
+        Click(menu.MainMenu);
+        var dialog = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
+            .Single(view => view.name == "Screen:MainMenuConfirmation");
+        Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.MainMenuConfirmation));
+        Assert.That(stage.MatchTime.Snapshot.IsPaused, Is.True);
+        Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, Is.SameAs(dialog.Secondary.gameObject));
+        Assert.That(dialog.Title.text, Is.EqualTo("현재 임무에서 나갈까요?"));
+        Assert.That(dialog.Panel.anchoredPosition.x, Is.Zero);
+        Assert.That(dialog.Panel.anchorMin, Is.EqualTo(Vector2.one * .5f));
+        Assert.That(dialog.Panel.sizeDelta.x, Is.LessThan(menu.Panel.sizeDelta.x * .5f));
+        Assert.That(menu.gameObject.activeInHierarchy, Is.True);
+        Assert.That(menu.MainMenu.IsInteractable() || menu.Group.blocksRaycasts, Is.False);
+
+        Click(dialog.Secondary);
+        Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.Menu));
+        Assert.That(menu.MainMenu.IsInteractable() && menu.Group.blocksRaycasts, Is.True);
+        Assert.That(app.Screens.BoundMatchId, Is.EqualTo(match));
+        Assert.That(stage.MatchTime.Snapshot.IsPaused, Is.True);
+        Assert.That(app.LocalInput.IsBlocked, Is.True);
+
+        Click(menu.MainMenu);
+        var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+        try
+        {
+            keyboard.MakeCurrent();
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
+                new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.Escape));
+            float escDeadline = Time.realtimeSinceStartup + 1;
+            while (app.Screens.Top.Kind == ScreenKind.MainMenuConfirmation && Time.realtimeSinceStartup < escDeadline)
+                yield return null;
+        }
+        finally { UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard); }
+        Assert.That(app.Screens.Top.Kind, Is.EqualTo(ScreenKind.Menu));
+        Assert.That(app.Screens.BoundMatchId, Is.EqualTo(match));
+
+        Click(menu.MainMenu);
+        dialog = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
+            .Single(view => view.name == "Screen:MainMenuConfirmation" && view.Group.interactable);
+        Click(dialog.Primary);
+        const string startup = "Assets/Scenes/Bootstrap/Startup.unity";
+        float deadline = Time.realtimeSinceStartup + 10;
+        while (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != startup && Time.realtimeSinceStartup < deadline)
+            yield return null;
+        Assert.That(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path, Is.EqualTo(startup));
+        Assert.That(app.Screens.BoundMatchId, Is.Not.EqualTo(match));
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator ExperiencePopupMovesClearOfTheVisibleFieldTurretCard()
+    {
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            Assert.Ignore("Requires a graphics device for camera and pointer hit testing.");
+
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var hud = Object.FindAnyObjectByType<InitialStagePlayerHUD>();
+        var tactical = hud.Tactical;
+        var player = hud.LocalPlayer;
+        player.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
+        var turret = FindInactive(Object.FindAnyObjectByType<FieldTurretController>(), default);
+        var indicators = Object.FindAnyObjectByType<CombatPlayerIndicators>();
+        var display = Object.FindAnyObjectByType<AppRoot>().DisplaySettings;
+        display.TurretInfo = FieldTurretInfoMode.Hover;
+        var camera = tactical.OutputCamera;
+        SetPlayerPosition(turret.transform.position + new Vector3(3.5f, -4.3f, 0));
+        yield return Hover(.8f);
+        Assert.That(tactical.View.Tooltip.gameObject.activeInHierarchy, Is.True);
+
+        float scale = indicators.GetComponentInParent<Canvas>().scaleFactor * indicators.SkillHud.DisplayScale;
+        Vector2 popupOffset = new Vector2(-65, 90) * scale;
+        Rect card = ScreenRect(tactical.View.Tooltip, null);
+        Vector2 playerScreen = card.center - popupOffset;
+        float depth = camera.WorldToScreenPoint(player.transform.position).z;
+        Vector3 next = camera.ScreenToWorldPoint(new Vector3(playerScreen.x, playerScreen.y, depth));
+        SetPlayerPosition(next);
+        yield return Hover(.55f);
+        Assert.That(tactical.View.Tooltip.gameObject.activeInHierarchy, Is.True);
+        card = ScreenRect(tactical.View.Tooltip, null);
+        Vector2 preferred = (Vector2)camera.WorldToScreenPoint(player.transform.position) + popupOffset;
+        Vector2 size = indicators.PopupPrefab.Label.rectTransform.rect.size * scale;
+        Assert.That(card.Overlaps(new Rect(preferred - size * .5f, size)), Is.True, "The original XP position must overlap the card.");
+
+        Assert.That(player.GetComponent<PlayerExperience>().AddExperience(10), Is.True);
+        yield return Hover(.18f);
+        var popup = Object.FindObjectsByType<CombatExperiencePopup>(FindObjectsSortMode.None)
+            .Single(view => view.Group.alpha > .01f);
+        Assert.That(popup.Label.text, Is.EqualTo("+10 XP"));
+        Assert.That(tactical.View.Tooltip.gameObject.activeInHierarchy, Is.True);
+        Assert.That(ScreenRect(popup.Label.rectTransform, camera).Overlaps(ScreenRect(tactical.View.Tooltip, null)), Is.False);
+
+        yield return new ExitPlayMode();
+
+        void SetPlayerPosition(Vector3 position)
+        {
+            position.z = player.transform.position.z;
+            player.GetComponent<Rigidbody2D>().position = position;
+            player.transform.position = position;
+            Physics2D.SyncTransforms();
+            camera.GetComponent<TeamHJD.Game.Presentation.Scene.MatchCameraFollow>().SnapToTarget();
+        }
+
+        IEnumerator Hover(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                UnityEngine.InputSystem.InputSystem.QueueDeltaStateEvent(_fixturePointer.position,
+                    (Vector2)camera.WorldToScreenPoint(turret.transform.position));
+                yield return null;
+            }
+        }
+
+        static Rect ScreenRect(RectTransform element, Camera view)
+        {
+            var corners = new Vector3[4];
+            element.GetWorldCorners(corners);
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(view, corners[0]);
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(view, corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator SkillCarouselThroughStartupCommitsAndClearsOnlyTheSelectedSlot()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap/Startup.unity");
@@ -1055,7 +1192,14 @@ public sealed class StageTurretCommandHudTests
         yield return new EnterPlayMode();
         yield return EnterFieldThroughTheSpaceshipExit();
         var app = Object.FindAnyObjectByType<AppRoot>();
-        var player = Object.FindAnyObjectByType<InitialStagePlayerHUD>().LocalPlayer;
+        var stageHud = Object.FindAnyObjectByType<InitialStagePlayerHUD>();
+        var player = stageHud.LocalPlayer;
+        var skillHud = Object.FindAnyObjectByType<PlayerSkillHud>();
+        var header = skillHud.GetComponentInChildren<CombatHudHeader>(true);
+        var tacticalCanvas = stageHud.Tactical.View.Canvas.transform;
+        Assert.That(tacticalCanvas.Find("Spaceship Mission Status"), Is.Null);
+        Assert.That(header.OccupancyLabel.text, Is.Not.Empty);
+        string fieldOccupation = header.OccupancyLabel.text;
         var presence = player.GetComponent<TeamHJD.Game.Presentation.Scene.PlayerMatchPresence>();
         var match = presence.MatchId;
         var body = player.GetComponentsInChildren<Collider2D>().First(item => item.enabled && !item.isTrigger);
@@ -1070,6 +1214,30 @@ public sealed class StageTurretCommandHudTests
         Assert.That(player.gameObject.scene.path, Is.EqualTo(AppRoot.DefaultStage1Scene));
         var hub = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(AppRoot.DefaultHubScene);
         Assert.That(hub.isLoaded, Is.True);
+        yield return null;
+        var readout = tacticalCanvas.Find("Spaceship Mission Status");
+        Assert.That(readout, Is.Not.Null);
+        Assert.That(readout.gameObject.activeInHierarchy, Is.True);
+        Assert.That(skillHud.GetComponent<Canvas>().enabled, Is.False);
+        var clock = readout.Find("Clock").GetComponent<TMP_Text>();
+        var occupancy = readout.Find("Occupancy").GetComponent<TMP_Text>();
+        Assert.That(clock.text, Does.Match(@"^(DAY|NIGHT) \d{2}:\d{2}$"));
+        Assert.That(clock.text, Is.EqualTo(header.ClockLabel.text));
+        Assert.That(occupancy.text, Is.EqualTo(fieldOccupation));
+        var fieldPlate = header.HeaderBackplate.GetComponent<CombatHudShape>();
+        var shipPlate = readout.Find(header.HeaderBackplate.name).GetComponent<CombatHudShape>();
+        Assert.That(shipPlate.Shape, Is.EqualTo(fieldPlate.Shape));
+        Assert.That(shipPlate.Face, Is.EqualTo(fieldPlate.Face));
+        Assert.That(clock.font, Is.SameAs(header.ClockLabel.font));
+        Assert.That(occupancy.font, Is.SameAs(header.OccupancyLabel.font));
+        Assert.That(clock.rectTransform.anchoredPosition, Is.EqualTo(header.ClockLabel.rectTransform.anchoredPosition));
+        Assert.That(occupancy.rectTransform.anchoredPosition, Is.EqualTo(header.OccupancyLabel.rectTransform.anchoredPosition));
+        Assert.That(((RectTransform)readout).anchoredPosition, Is.EqualTo(((RectTransform)header.transform).anchoredPosition));
+        Assert.That(readout.localScale.x * stageHud.Tactical.View.Canvas.rootCanvas.scaleFactor,
+            Is.EqualTo(header.transform.localScale.x * skillHud.GetComponent<Canvas>().rootCanvas.scaleFactor).Within(.001f));
+        string clockAtArrival = clock.text;
+        yield return new WaitForSecondsRealtime(1.1f);
+        Assert.That(clock.text, Is.EqualTo(clockAtArrival), "우주선에서 기존 임무 타이머의 정지 값을 표시합니다.");
         var exit = hub.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<SpaceshipExit>()).First();
         var leave = exit.ExitAsync(body);
         deadline = Time.realtimeSinceStartup + 14;
@@ -1080,6 +1248,8 @@ public sealed class StageTurretCommandHudTests
         Assert.That(presence.Location, Is.EqualTo(MatchPlayerLocation.Field));
         Assert.That(presence.TimeSource.Snapshot.IsPaused, Is.False);
         Assert.That(hub.isLoaded, Is.False);
+        yield return null;
+        Assert.That(readout.gameObject.activeInHierarchy, Is.False);
         Assert.That(player.transform.position.y, Is.LessThan(entrance.GetComponent<Collider2D>().bounds.min.y));
         yield return new ExitPlayMode();
     }
