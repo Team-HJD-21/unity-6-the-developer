@@ -111,7 +111,9 @@ namespace TeamHJD.Game.Tests.EditMode
             var playerId = new EntityId("capture-player");
             var westernPlayers = new[] { new PlayerSpatialInput(playerId, west) };
             var easternPlayers = new[] { new PlayerSpatialInput(playerId, east) };
-            var westernEnemies = new[] { new EnemySpatialInput(new EntityId("capture-enemy"), west) };
+            // 확보된 서쪽에는 플레이어가 떠나도 1명분의 방어 허용치가 남는다. 2기를 초과해야 상실이 시작된다.
+            var westernEnemies = Enumerable.Range(0, 3)
+                .Select(index => new EnemySpatialInput(new EntityId($"capture-enemy-{index}"), west)).ToArray();
 
             combat.Report(new EnemyDamageObservation(_session.Config.MatchId, west, 20, EnemyDamageContributor.Player));
             _binding.TickStaticCapture(0, westernPlayers, Array.Empty<EnemySpatialInput>());
