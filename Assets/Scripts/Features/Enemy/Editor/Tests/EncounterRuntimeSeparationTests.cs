@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Enemies.Encounter;
@@ -80,13 +81,7 @@ public sealed class EncounterRuntimeSeparationTests
     public void CollectAndProcess_ReadViewsOnceAndKeepExclusionsLocalToRequest()
     {
         var match = new MatchId("spawn-visibility");
-        var grid = new BattlefieldGridBuilder().Build(
-            new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 20, 20, 10, 10),
-            BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty);
-        var battlefield = BattlefieldSpatialSnapshot.CreateMatchSnapshot(
-            new BattlefieldTopologyBuilder().Build(BattlefieldSpatialInput.Empty), match, 1, grid);
-        var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1,
-            RegionPolicyMode.Static, new RegionGridDefinition(grid.Configuration), Array.Empty<int>());
+        var (battlefield, region) = CreateSnapshots(match);
         var pointObject = new GameObject("Covered point");
         SceneManager.MoveGameObjectToScene(pointObject, _scene);
         pointObject.transform.position = new Vector3(5f, 5f, 0f);
@@ -94,23 +89,22 @@ public sealed class EncounterRuntimeSeparationTests
         var views = new[] { new Rect(4.5f, 4.5f, 1f, 1f) };
         int viewReads = 0;
         int snapshotReads = 0;
-        var pipeline = new EncounterPipeline(match, _root.GetComponent<EnemySpawnExecutor>(), _squads,
-            new EncounterBudgetSettings(), currentRegion: () => region, deferred: null, snapshot: () =>
-            {
-                snapshotReads++;
-                return battlefield;
-            },
-            getPlayerViewBounds: requestedMatch =>
-            {
-                Assert.That(requestedMatch, Is.EqualTo(match));
-                viewReads++;
-                return views;
-            });
+        // Core와 같은 순서로 시야 조회 함수를 먼저 전달하고, 매치 연결이 만든 파이프라인을 검사합니다.
+        IEncounterPlayerViewConsumer consumer = _binding;
+        consumer.SetPlayerViewSource(requestedMatch =>
+        {
+            Assert.That(requestedMatch, Is.EqualTo(match));
+            viewReads++;
+            return views;
+        });
+        _binding.BindMatch(match, () =>
+        {
+            snapshotReads++;
+            return battlefield;
+        });
 
         // 호스트를 시작하지 않고 실제 파이프라인에 연결된 수집과 후보 가공 단계만 실행합니다.
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var collector = (EncounterCollector)typeof(EncounterPipeline).GetField("_collector", flags).GetValue(pipeline);
-        var processor = (EncounterProcessor)typeof(EncounterPipeline).GetField("_processor", flags).GetValue(pipeline);
+        var (collector, processor) = GetBoundSteps();
         IReadOnlyList<SpawnDecisionSnapshot.Candidate> CollectExcludedPoints(float? margin)
         {
             var collection = collector.Collect(battlefield, region, 0d, visibilityMargin: margin);
@@ -132,6 +126,31 @@ public sealed class EncounterRuntimeSeparationTests
         Assert.That(tick.Battlefield, Is.SameAs(battlefield));
         Assert.That(CollectExcludedPoints(null), Is.Empty);
         Assert.That((viewReads, snapshotReads), Is.EqualTo((1, 1)));
+        _binding.UnbindMatch(match);
+    }
+
+    /// <summary>시야를 제공하지 않는 다음 매치가 이전 매치의 화면을 조회하거나 스폰 지점을 제외하지 않는지 검사합니다.</summary>
+    /// <param name="releaseSource">Core가 해제 후 null을 전달하는 경우와 직접 매치만 해제하는 경우를 구분합니다.</param>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void UnbindMatch_DoesNotReusePlayerViewsInNextMatch(bool releaseSource)
+    {
+        IEncounterPlayerViewConsumer consumer = _binding;
+        var first = new MatchId("views-first");
+        consumer.SetPlayerViewSource(_ => throw new InvalidOperationException("이전 매치의 화면을 조회했습니다."));
+        _binding.BindMatch(first, () => null);
+        _binding.UnbindMatch(first);
+        if (releaseSource) consumer.SetPlayerViewSource(null);
+
+        var next = new MatchId("views-next");
+        var (battlefield, region) = CreateSnapshots(next);
+        _binding.BindMatch(next, () => battlefield);
+
+        // 여유 거리를 명시해 시야를 사용하는 자동 편성 경로로 수집해도 이전 조회 함수가 남지 않아야 합니다.
+        var (collector, _) = GetBoundSteps();
+        var collection = collector.Collect(battlefield, region, 0d, visibilityMargin: 2f);
+        Assert.That(collection.Visibility.IsPositionVisible(Vector2.zero), Is.False);
+        _binding.UnbindMatch(next);
     }
 
     /// <summary>씬 비활성화 직후 매치를 해제해도 같은 대기를 한 번만 취소하는지 확인하는 정책입니다.</summary>
@@ -285,6 +304,32 @@ public sealed class EncounterRuntimeSeparationTests
             Assert.That(reader.ReadInt32(), Is.Zero);
             return true;
         });
+    }
+
+    /// <summary>같은 매치에 속하고 점유로 제외할 셀이 없는 전장과 지역을 만들어 시야 조건만 검사합니다.</summary>
+    /// <param name="match">두 스냅샷이 속할 매치입니다.</param>
+    /// <returns>수집 단계에 함께 전달할 전장과 점유 격자입니다.</returns>
+    private static (BattlefieldSpatialSnapshot, RegionGridSnapshot) CreateSnapshots(MatchId match)
+    {
+        var grid = new BattlefieldGridBuilder().Build(
+            new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 20, 20, 10, 10),
+            BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty);
+        var battlefield = BattlefieldSpatialSnapshot.CreateMatchSnapshot(
+            new BattlefieldTopologyBuilder().Build(BattlefieldSpatialInput.Empty), match, 1, grid);
+        var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1,
+            RegionPolicyMode.Static, new RegionGridDefinition(grid.Configuration), Array.Empty<int>());
+        return (battlefield, region);
+    }
+
+    /// <summary>테스트가 파이프라인을 교체하지 않도록 실제 매치에 연결된 단계를 조회합니다.</summary>
+    /// <returns>해당 매치에서 요청 자료를 수집하고 스폰 후보를 가공하는 두 단계입니다.</returns>
+    private (EncounterCollector, EncounterProcessor) GetBoundSteps()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var pipeline = (EncounterPipeline)typeof(EncounterSceneBinding).GetField("_pipeline", flags).GetValue(_binding);
+        var collector = (EncounterCollector)typeof(EncounterPipeline).GetField("_collector", flags).GetValue(pipeline);
+        var processor = (EncounterProcessor)typeof(EncounterPipeline).GetField("_processor", flags).GetValue(pipeline);
+        return (collector, processor);
     }
 
     private void Set(string name, object value) => typeof(EncounterSceneBinding)
