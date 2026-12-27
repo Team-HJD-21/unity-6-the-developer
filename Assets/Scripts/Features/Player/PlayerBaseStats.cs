@@ -13,6 +13,7 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     [SerializeField] private PlayerBaseStatsSettings _settings;
     private PlayerBaseStatsState _state;
     private PlayerExperience _experience;
+    private PlayerSkillResearch _skillResearch;
     private PlayerControlState _controls;
     private MatchSession _session;
     private MatchId _matchId;
@@ -39,6 +40,8 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     private void Awake()
     {
         _experience = GetComponent<PlayerExperience>(); _controls = GetComponent<PlayerControlState>();
+        _skillResearch = GetComponent<PlayerSkillResearch>();
+        if (_skillResearch != null) _skillResearch.Changed += SavePersonalResearch;
         if (!IsConfigured) Debug.LogWarning("[PlayerBaseStats] Connect the authored base stats settings.", this);
     }
     public int Invested(PlayerBaseStat stat) => IsConfigured ? State.Invested(stat) : 0;
@@ -90,5 +93,11 @@ public sealed partial class PlayerBaseStats : MonoBehaviour, IPlayerMatchBinding
     public void UnbindMatch() { ReleaseRandom(); _session = null; _matchBound = true; _authority = false; }
     public void UnbindNetworkMatch() => UnbindMatch();
     private void ReleaseRandom() { _randomLease?.Dispose(); _randomLease = null; _criticalRandom = null; }
-    private void OnDestroy() => ReleaseRandom();
+    private void SavePersonalResearch() => GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate);
+
+    private void OnDestroy()
+    {
+        if (_skillResearch != null) _skillResearch.Changed -= SavePersonalResearch;
+        ReleaseRandom();
+    }
 }

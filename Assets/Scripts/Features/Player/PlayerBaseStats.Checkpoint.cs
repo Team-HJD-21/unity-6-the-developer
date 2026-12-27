@@ -13,7 +13,8 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ??
         throw new InvalidOperationException("Bind the Player identity before base stats checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/base-stats";
-    int ICheckpointParticipant.Version => 1;
+    private const int PersonalStatsVersion = 2;
+    int ICheckpointParticipant.Version => PersonalStatsVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.Progression;
     int ICheckpointParticipant.RestoreOrder => 240;
 
@@ -21,7 +22,8 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
     {
         RequireCheckpointPlayer(context);
         var saved = State.Capture();
-        return codec.Write(((ICheckpointParticipant)this).Key, 1, CheckpointSectionKind.Progression, writer =>
+        var research = _skillResearch?.CapturePersonalResearch();
+        return codec.Write(((ICheckpointParticipant)this).Key, PersonalStatsVersion, CheckpointSectionKind.Progression, writer =>
         {
             codec.WriteText(writer, CheckpointIdentity.PlayerId.Value);
             writer.Write(_experience.MaximumLevel); writer.Write(_settings.AttackPerPoint); writer.Write(_settings.MovementPerPoint);
@@ -30,13 +32,16 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
             writer.Write(saved.Attack); writer.Write(saved.Movement); writer.Write(saved.Critical);
             writer.Write(saved.ClaimedLevels.Length);
             foreach (int level in saved.ClaimedLevels) writer.Write(level);
+            writer.Write(research != null);
+            research?.Write(writer, codec);
         });
     }
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context,
         CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        var target = codec.Read(section, 1, reader =>
+        if (section.Version < 1 || section.Version > PersonalStatsVersion) throw new InvalidDataException("Unsupported Player growth version.");
+        var target = codec.Read(section, section.Version, reader =>
         {
             if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value || reader.ReadInt32() != _experience.MaximumLevel ||
                 reader.ReadSingle() != _settings.AttackPerPoint || reader.ReadSingle() != _settings.MovementPerPoint ||
@@ -49,10 +54,21 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
             var saved = new PlayerBaseStatsState.Snapshot(attack, movement, critical, levels);
             var validator = new PlayerBaseStatsState(_experience.MaximumLevel, _settings.CriticalPointLimit, _settings.PointsPerLevelReward);
             validator.Restore(saved); // 원본 변경 전에 중복 수령·초과 투자·잘못된 레벨을 거부합니다.
-            return saved;
+            var research = section.Version >= 2 && reader.ReadBoolean() ? PlayerSkillResearch.PersonalResearchState.Read(reader, codec) : null;
+            if (research != null && _skillResearch == null) throw new InvalidDataException("Saved Player research component is missing.");
+            return (saved, research);
         });
         var backup = State.Capture();
-        return new CheckpointRestoreStep(() => RestoreStats(target), () => RestoreStats(backup));
+        var previousResearch = _skillResearch?.BackUpPersonalResearch();
+        return new CheckpointRestoreStep(() =>
+        {
+            RestoreStats(target.saved);
+            if (target.research != null) _skillResearch.ApplyPersonalResearch(target.research);
+        }, () =>
+        {
+            RestoreStats(backup);
+            if (previousResearch != null) _skillResearch.ApplyPersonalResearch(previousResearch);
+        });
     }
     private void RestoreStats(PlayerBaseStatsState.Snapshot saved) { State.Restore(saved); Changed?.Invoke(); }
     private void RequireCheckpointPlayer(CheckpointCaptureContext context)

@@ -83,7 +83,7 @@ namespace TeamHJD.Game.FieldTurrets
             FillResearchRect(new Rect(1, 1, ResearchWidth - 2, ResearchHeight - 2), ResearchBackground);
             GUI.Label(new Rect(22, 13, 270, 40), "터렛 연구", _researchTitle);
             FillResearchRect(new Rect(695, 20, 124, 28), ResearchSurface);
-            ResearchText(new Rect(695, 20, 124, 28), $"연구 토큰  {_session.Tokens}", _researchCentered, ResearchGold);
+            ResearchText(new Rect(695, 20, 124, 28), $"스킬 토큰  {_session.Tokens}", _researchCentered, ResearchGold);
             if (DrawResearchButton(new Rect(828, 20, 56, 28), "닫기", ResearchSurface)) { Close(); return; }
 
             DrawResearchToolbar();

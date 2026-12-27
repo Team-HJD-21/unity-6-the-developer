@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>현재 PlayerExperience 수명의 임시 해금 재화와 하단 후보 네 칸을 소유합니다.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(PlayerExperience))]
-public sealed class PlayerSkillResearch : MonoBehaviour
+public sealed partial class PlayerSkillResearch : MonoBehaviour
 {
     private PlayerExperience _experience;
     private PlayerBaseStats _baseStats;
@@ -22,11 +22,11 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     public static float MultiplierAtLevel(int level) => 1f + .15f * Mathf.Clamp(level - 1, 0, MaximumLevel - 1);
     public int Level(PlayerSkillId id) => IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0;
     public float Multiplier(PlayerSkillId id) => MultiplierAtLevel(Level(id));
-    public bool CanUpgrade(PlayerSkillId id) => CanModify && IsUnlocked(id) && Level(id) < MaximumLevel && _tokens > 0 && _controller.IsConfiguredSkill(id);
+    public bool CanUpgrade(PlayerSkillId id) => CanModify && IsUnlocked(id) && Level(id) < MaximumLevel && Tokens > 0 && _controller.IsConfiguredSkill(id);
     public bool TryUpgrade(PlayerSkillId id)
     { if (!CanUpgrade(id)) return false; _tokens--; _upgrades[(int)id]++; Changed?.Invoke(); return true; }
     public event Action Changed;
-    public int Tokens => _tokens;
+    public int Tokens => Math.Max(0, _tokens - _campaignTokenSpent);
     public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
     public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (_unlocked & (1 << (int)id)) != 0;
     public bool Contains(PlayerSkillId id) => id != PlayerSkillId.None && Array.IndexOf(_candidates, id) >= 0;
@@ -58,6 +58,8 @@ public sealed class PlayerSkillResearch : MonoBehaviour
     }
     private void OnDisable()
     {
+        if (_campaignPanel != null) _campaignPanel.Close();
+        ReleaseCampaignInput();
         if (_experience == null) return;
         _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards;
         if (_baseStats != null) { _baseStats.LevelRewardsClaimed -= ReconcileLevelRewards; _baseStats.Changed -= QueueLevelRewards; }
@@ -78,7 +80,7 @@ public sealed class PlayerSkillResearch : MonoBehaviour
         if (amount == 0) return;
         _tokens += amount; Changed?.Invoke();
     }
-    public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && _tokens > 0 &&
+    public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && Tokens > 0 &&
         IsUnlocked(Prerequisite(id)) && _controller.IsConfiguredSkill(id);
     public bool TryUnlock(PlayerSkillId id)
     {

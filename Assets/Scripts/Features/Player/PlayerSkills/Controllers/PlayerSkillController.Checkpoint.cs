@@ -63,8 +63,10 @@ public sealed partial class PlayerSkillController : ICheckpointParticipant
         Action rollbackPrecision = _precision?.PrepareRollback();
         return new CheckpointRestoreStep(() =>
         {
-            if (target.research != null) Research.Restore(target.research);
-            Loadout.Restore(target.q, target.e);
+            if (target.research != null && !Research.HasPersonalResearch) Research.Restore(target.research);
+            var q = Research == null || Research.Contains(target.q) ? target.q : PlayerSkillId.None;
+            var e = Research == null || Research.Contains(target.e) ? target.e : PlayerSkillId.None;
+            Loadout.Restore(q, e);
             _precision?.RestoreCooldown(target.precisionCooldown);
         }, () =>
         {
