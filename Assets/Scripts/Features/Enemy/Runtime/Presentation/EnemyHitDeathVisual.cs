@@ -103,6 +103,9 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private float _deathElapsed;
     private bool _isDying;
 
+    /// <summary>서버와 클라이언트에서 사망 페이드가 시작되면 은신 연출이 본체를 다시 표시할 수 있도록 알립니다.</summary>
+    internal bool IsDeathFading => _isDying;
+
     /// <summary>서버가 네트워크 제거까지 기다릴 사망 페이드 시간을 반환한다.</summary>
     public float DeathFadeDuration => deathFadeDuration;
 
