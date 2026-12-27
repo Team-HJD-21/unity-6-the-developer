@@ -15,4 +15,5 @@ MonoBehaviour:
   _id: canon_stage2_lv2
   _displayName: Canon Turret LV.2
   _level: 2
+  _legacyCheckpointBaseHealth: 100
   _sharedStatus: {fileID: 11400000, guid: 45a0fdd7e29e4a3d9a68fde0cbdc645d, type: 2}

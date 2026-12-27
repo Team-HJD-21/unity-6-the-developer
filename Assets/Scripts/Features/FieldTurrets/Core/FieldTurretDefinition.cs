@@ -22,6 +22,8 @@ namespace TeamHJD.Game.Content
         [SerializeField] private FieldTurretStatus _sharedStatus;
 
         [SerializeField, Min(1)] private int _level = 1;
+        [SerializeField, HideInInspector] private int _legacyCheckpointBaseHealth; // 공용 Status 이전 월드 저장의 검증에만 사용합니다.
+
         [Header("Control Unit")]
         [SerializeField, Min(1)] private int _maxHealth = 100;
 
@@ -30,6 +32,7 @@ namespace TeamHJD.Game.Content
         public FieldTurretRole Role => _role;
         public int Level => _level;
         public FieldTurretStatus SharedStatus => _sharedStatus;
+        internal int LegacyCheckpointBaseHealth => _legacyCheckpointBaseHealth;
         private int Promotions => Mathf.Max(0, Level - 1);
         public int Damage => _sharedStatus?.DamageAt(Promotions) ?? 0;
         public float Range => _sharedStatus?.RangeAt(Promotions) ?? 0;

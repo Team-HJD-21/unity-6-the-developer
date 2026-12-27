@@ -15,4 +15,5 @@ MonoBehaviour:
   _id: missile_stage3_lv1
   _displayName: Missile Turret LV.1
   _level: 1
+  _legacyCheckpointBaseHealth: 100
   _sharedStatus: {fileID: 11400000, guid: e4585d7051bc4990941ac53458894792, type: 2}

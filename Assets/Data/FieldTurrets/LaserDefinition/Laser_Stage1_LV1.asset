@@ -16,4 +16,5 @@ MonoBehaviour:
   _displayName: Laser Turret LV.1
   _role: 0
   _level: 1
+  _legacyCheckpointBaseHealth: 100
   _sharedStatus: {fileID: 11400000, guid: 7ab0ac4d1d37472e9d37b156651f08b1, type: 2}
