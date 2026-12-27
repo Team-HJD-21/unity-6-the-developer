@@ -14,7 +14,7 @@ namespace TeamHJD.Game.Enemies.Encounter
     {
         private readonly EnemySpawnExecutor _executor;
 
-        // 매치에 연결된 조회 함수입니다. Core 연동 전에는 비워 두며 로컬 카메라로 다른 참가자의 시야를 추정하지 않습니다.
+        // Core가 제공한 매치별 시야를 사용합니다. 조회 함수가 없으면 로컬 카메라로 추정하지 않고 시야 검사를 생략합니다.
         private readonly Func<MatchId, IReadOnlyList<Rect>> _getPlayerViewBounds;
 
         /// <summary>매치 시작 시 Pipeline이 일반 편성과 이벤트 검사에 필요한 조회 함수를 같은 수집기에 연결합니다.</summary>

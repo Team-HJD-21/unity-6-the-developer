@@ -90,7 +90,8 @@ Core의 `EncounterRequest.PresetId`는 현재 필수다. Game Debugger의 고정
 
 ## 일반 자동 편성의 시야 제한
 
-- `EncounterPipeline`에 `getPlayerViewBounds`를 연결하면 `EncounterCollector`가 자동 편성 요청마다 해당 매치의 플레이어별 필드 화면을 월드 XY 사각형으로 한 번 읽는다. Core 연동 전에는 공급자가 없으므로 기존 스폰을 유지한다. 빈 화면과 유효하지 않은 사각형은 개별적으로 건너뛴다.
+- Core는 매치 연결 전에 `IEncounterPlayerViewConsumer.SetPlayerViewSource`로 [생존한 필드 플레이어별 화면 조회 함수](../04_networking/network-match-api.md#일반-스폰용-플레이어별-화면)를 전달한다. `EncounterSceneBinding`은 이 함수를 `EncounterPipeline`의 `getPlayerViewBounds`에 연결하고 매치 해제 시 참조를 정리한다.
+- `EncounterCollector`는 일반 자동 편성 요청마다 현재 매치의 화면을 월드 XY 사각형으로 한 번 읽는다. 빈 화면과 유효하지 않은 사각형은 개별적으로 건너뛴다. 조회 함수나 유효한 화면이 없으면 시야 제한 없이 기존 스폰 규칙을 적용한다.
 - 각 화면의 네 변을 `SquadSelectionSettings.visibilityMargin`(기본 2 월드 단위)만큼 확장하고 최소·최대 좌표를 그대로 보관한다. `EncounterProcessor`는 한 화면 또는 여러 화면이 함께 원형 스폰 영역 전체를 덮으면 예산 배분 전에 해당 지점을 제외한다. 화면 사이에 원 안쪽으로 빈 공간이 남아 있으면 후보를 유지한다.
 - `EnemySpawnPlacementPolicy`는 NavMesh 보정이 끝난 좌표가 어느 한 화면의 확장 영역이나 경계에 들어가면 다시 추첨한다. 적마다 최대 16회까지 시도하고, 끝까지 시야 밖 좌표를 찾지 못하면 해당 적을 건너뛴다. 시야로 인한 제외 사유는 `InsidePlayerView`로 기록한다.
 - 고정 편성, 이벤트, 예고형 추가 출현, 소환과 저장 복원에는 이 제한을 적용하지 않는다.
