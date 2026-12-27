@@ -147,3 +147,13 @@ AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업�
 Stage 진행에서 기존 Field만 보류할 때에도 Client Player·낮밤 공용 시간은 계속 간다. `NetworkMatchAnchor.TimeState`/`FieldTimeState`와 `InitialStageCompositionRoot.BindTimeReplica(common, field)`로 분리했다. 각각 Host만 쓰며 Client는 일치하는 준비 세대·epoch의 쌍을 받은 뒤 바인딩한다. [공용/Field 시간 API](../02_match/match-time-api.md)를 참고한다.
 
 추가 NetworkVariable로 전송 배치가 달라져 Core 소유 연결의 NGO ProtocolVersion을1로 올렸다. `NgoNetworkSession`이 새 Host/Client를 시작하기 전에 설정하고, 이미 실행 중인 외부 연결은 변경하지 않는다. 이전 실행 파일과 혼용하지 않는다. 실제 UTP SDK2개에서 Core 연결 시작·실제 Prefab의 두 NetworkVariable 전달·Field만 정지/재개를 확인했다. 실제2인 Player/Steam Build 인수는 별도다.
+
+## 일반 스폰용 플레이어별 화면
+
+Host의 `InitialStageCompositionRoot.GetPlayerViewBounds(MatchId)`는 전장에 남은 생존자별 화면을 월드 XY 사각형 목록으로 반환한다. 다른 매치, 비활성 매치와 Guest에서는 비어 있다. 화면마다 별도로 반환하므로 멀리 떨어진 두 플레이어 사이의 빈 공간이 보존된다. 점유·터렛 시야·탐사 기록·공격 사거리와 분리한다.
+
+`TeamHJD.Game.Bootstrap.SceneComposition.IEncounterPlayerViewConsumer`는 선택 계약이다. Core가 기존 Encounter를 바인딩하기 전에 `SetPlayerViewSource`로 조회 함수를 넘기고 해제할 때 null을 넘긴다. Enemy는 그 함수를 보관하고 `EncounterPipeline`의 `getPlayerViewBounds`에 연결한다. 자동 편성 요청마다 한 번 읽고 여유 거리와 NavMesh 보정 후 최종 검사는 Enemy에서만 처리한다. 공급자가 없으면 기존 동작을 유지한다.
+
+시점 전환 중에는 전술지도나 컷씬의 화면 대신 기본 Field 화면을 캐릭터 중심에 둔다. Guest는 이동과 독립된 `teamhjd.match.field-view.v1` 채널에 카메라 추적 오차와 종횡비를 최대 초당 10회 보낸다. Host에서 연결·매치 세대·순번을 확인하고 Host 캐릭터 위치와 기본 카메라 높이로 복원한다. 지연 때문에 Guest가 본 픽셀과 약간 다를 수 있다. 종횡비가 0 이하 또는 4 초과이거나, 플레이어를 화면 밖으로 밀어내는 값, 0.5초 이상 지난 보고는 사용하지 않는다. 이 값은 전투 판정이나 권한 위치를 쓰지 않는다.
+
+Windows 개발 빌드로 `tools/Test-CoreNetworkPair.ps1`을 실행한다. Host의 `CORE_NETWORK_PROBE_FIELD_VIEWS count=2`는 두 참가자의 위치가 화면에 포함되고 잘못된 매치 요청이 비었음을 의미한다. 실제 Enemy 스폰 필터 적용은 공급자를 연결한 뒤 별도 확인한다.

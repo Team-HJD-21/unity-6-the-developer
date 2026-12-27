@@ -51,6 +51,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public IFieldCombatBinding Combat;
             public IDisposable Registration;
             public uint InputSequence;
+            public uint ViewSequence;
+            public double ViewExpiresAt;
+            public Vector2 CameraOffset;
+            public float Aspect;
             public uint DashSequence;
             public double LastInputAt;
             public bool IsReceivingInput;
@@ -93,6 +97,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         remote.Presence.LeftField += OnGuestLeftField;
                         if (remote.Combat != null) remote.Combat.Performed += ConfirmGuestAction;
                     }
+                    _transport.ViewReceived += ReceiveView;
                     _transport.InputReceived += ReceiveInput;
                     _transport.RequestReceived += ReceiveAction;
                 }
@@ -254,7 +259,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (!localInField) return;
                 Vector2 movement = Vector2.ClampMagnitude(_localReplica.ReadLocalMovement(out bool dashPressed), 1f);
                 if (dashPressed) _localDashSequence++;
-                if (send) _transport.SendInput(++_sequence, movement, _localDashSequence);
+                if (send)
+                {
+                    _transport.SendInput(++_sequence, movement, _localDashSequence);
+                    // 최대 초당 10회. 화면 갱신 주기가 이동 전송을 늘리지 않습니다.
+                    if (_sequence % 3 == 1 && InitialStageCompositionRoot.TryReadFieldCamera(
+                        CameraManager.Current, _localActor.transform, out var offset, out float aspect))
+                        _transport.SendView(_sequence, offset, aspect);
+                }
                 return;
             }
 
@@ -276,6 +288,45 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
                         player.Health.CurrentHealth, player.Health.MaxHealth,
                         localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
+            }
+        }
+
+        private bool CanReportView(RemotePlayer player) =>
+            player.Actor != null && player.Actor.scene == _fieldScene && player.Actor.activeInHierarchy &&
+            player.Health.CurrentHealth > 0 && player.Actor.TryGetComponent<PlayerMatchPresence>(out var presence) &&
+            presence.isActiveAndEnabled && presence.MatchId == _descriptor.Config.MatchId &&
+            presence.CanReport && presence.Location == TeamHJD.Game.Domain.MatchPlayerLocation.Field;
+
+        private void ReceiveView(ulong connection, uint sequence, Vector2 offset, float aspect)
+        {
+            if (!IsCurrent || !_remotePlayers.TryGetValue(connection, out var player) || sequence <= player.ViewSequence) return;
+            player.ViewSequence = sequence;
+            if (!CanReportView(player))
+            {
+                player.ViewExpiresAt = 0;
+                return;
+            }
+            player.CameraOffset = offset;
+            player.Aspect = aspect;
+            player.ViewExpiresAt = Time.unscaledTimeAsDouble + .5;
+        }
+
+        internal void AppendGuestViews(List<Rect> views, float halfHeight)
+        {
+            if (!IsCurrent) return;
+            foreach (var player in _remotePlayers.Values)
+            {
+                if (player.ViewExpiresAt <= Time.unscaledTimeAsDouble) continue;
+                if (!CanReportView(player))
+                {
+                    player.ViewExpiresAt = 0;
+                    continue;
+                }
+                // 추적 지연은 플레이어가 화면 안에 머무는 범위에서만 허용합니다.
+                var offset = player.CameraOffset;
+                if (Mathf.Abs(offset.y) > halfHeight || Mathf.Abs(offset.x) > halfHeight * player.Aspect) continue;
+                views.Add(InitialStageCompositionRoot.FieldRect((Vector2)player.Actor.transform.position + offset,
+                    halfHeight, player.Aspect));
             }
         }
 
