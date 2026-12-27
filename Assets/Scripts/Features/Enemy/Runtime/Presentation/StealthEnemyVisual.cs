@@ -194,7 +194,8 @@ public sealed class StealthEnemyVisual : MonoBehaviour
         float speedRatio = baseSpeed > 0f ? Mathf.Clamp01(_smoothedVelocity.magnitude / baseSpeed) : 0f;
         Vector2 direction = _smoothedVelocity.normalized;
         Transform target = _targeting != null ? _targeting.Target : null;
-        // 타깃이 없는 화면에서는 그늘의 농도만 탐지 상태로 대체합니다. 포착 시점은 서버에서 받습니다.
+        // 타깃이 없으면 탐지 시 1, 미탐지 시 0을 접근 강도로 사용해 착지 반사광과 지면의 그늘, 굴절 가시성, 밝기 차이 강조를 조절합니다.
+        // 원격 클라이언트에서 한 번 밝아지는 포착 눈빛은 서버가 보낸 알림으로 시작합니다.
         float distance = target != null ? Vector2.Distance(position, target.position) : float.PositiveInfinity;
         float approach = target != null ? Mathf.InverseLerp(12f, 5f, distance) : (enemyDetection.IsDetected ? 1f : 0f);
         AnimatorStateInfo state = _animator != null && _animator.isActiveAndEnabled && _animator.isInitialized
