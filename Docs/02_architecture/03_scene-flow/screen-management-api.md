@@ -22,6 +22,8 @@ AppServices가 화면/입력 수명을 소유하고 AppRoot가 실제 Presenter 
 | API | 동작 |
 | --- | --- |
 | `ShowMenu()` / `ShowLoading()` | 중복 화면·입력 lease를 만들지 않음 |
+| `ShowPlatformFailure()` / `ClosePlatformFailure()` | 매치 시작 전 로그인 실패 화면을 하나만 열고 재시도 성공 시 로딩 아래에서도 해당 화면만 닫음 |
+| `LastOpenedId` | 마지막으로 연 화면의 번호. 시작 버튼을 누른 뒤 로그인 대기 중 설정을 열었다 닫아도 번호가 달라져 이전 시작 요청을 취소한다. 로그인 결과는 다음 시작에 재사용한다. |
 | `ShowSettings()` | 메인 또는 메뉴 위에서 설정을 열며, 로딩/결과 위에서는 거부. 중복 생성 없음 |
 | `Close(id)` | 자기 화면/Presenter/입력만 해제 |
 | `Back()` | 맨 위 개인 메뉴/설정만 닫음. 최종 결과/commit된 로딩을 임의 취소하지 않음 |
@@ -31,6 +33,8 @@ AppServices가 화면/입력 수명을 소유하고 AppRoot가 실제 Presenter 
 | `IScreenPresenter.SetFocused / Dispose` | 실제 View 선택/표현·구독 수명 |
 
 초기화/해제 실패에도 입력 lease와 다른 Presenter 정리를 시도한다. Presenter의 설정/정리 중 재진입은 거부한다. 새 화면은 표시 자료·Back/입력 정책과 실제 Presenter를 함께 연결한다. 화면 관리자는 승패·Scene 로딩·전투 HP를 소유하지 않는다.
+
+로그인 실패 화면에서는 **다시 시도**가 기본 선택이다. Esc로 화면만 닫으면 연결이 없는 스테이지에 남으므로 **메인 화면**을 눌러 복귀한다. Pause에서 나가는 확인창은 기존대로 **취소**가 기본이다. [로그인 실패와 재진입](../04_networking/steam-api.md#로그인-실패와-재진입)
 
 ## 결과 → 재시작/복귀
 

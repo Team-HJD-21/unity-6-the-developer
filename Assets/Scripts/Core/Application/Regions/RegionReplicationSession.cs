@@ -65,7 +65,9 @@ namespace TeamHJD.Game.Application
             }
             LastPublishedFrame = new RegionReplicationFrame(_descriptor.DescriptorId, generation, snapshot);
             foreach (var participant in _descriptor.Participants)
-                if (participant.ConnectionId != _network.LocalConnectionId) _pending[participant.ConnectionId] = LastPublishedFrame;
+                if (participant.ConnectionId != _network.LocalConnectionId &&
+                    _matches.TryResolveParticipant(participant.ConnectionId, out _))
+                    _pending[participant.ConnectionId] = LastPublishedFrame;
         }
         /// <summary>App의 전송 Pump 전에 호출합니다. 큐가 가득 차도 새 전체 상태를 보존합니다.</summary>
         public void FlushPending()
@@ -74,7 +76,8 @@ namespace TeamHJD.Game.Application
             if (!_network.IsServer || _descriptor == null) return;
             var connections = new List<ulong>(_pending.Keys);
             foreach (ulong connection in connections)
-                if (_pending.TryGetValue(connection, out RegionReplicationFrame frame) && _transport.TrySendFrame(connection, frame))
+                if (!_matches.TryResolveParticipant(connection, out _) ||
+                    (_pending.TryGetValue(connection, out var frame) && _transport.TrySendFrame(connection, frame)))
                     _pending.Remove(connection);
         }
         private void OnFrame(ulong sender, RegionReplicationFrame frame)
