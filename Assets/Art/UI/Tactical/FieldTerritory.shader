@@ -254,18 +254,18 @@ Shader "The Developer/World/FieldTerritory"
                 Layer(paint, _AvailableTint.rgb, seal * .83);
                 return half4(paint.rgb / max(.001, paint.a), paint.a);
             }
-            half4 UnderFacilities(half4 line, float2 world)
+            half4 UnderFacilities(half4 boundaryColor, float2 world)
             {
-                if (_FacilityBounds.z <= 0) return line;
+                if (_FacilityBounds.z <= 0) return boundaryColor;
                 float2 uv = (world - _FacilityBounds.xy) / _FacilityBounds.zw;
-                if (any(uv <= 0) || any(uv >= 1)) return line;
+                if (any(uv <= 0) || any(uv >= 1)) return boundaryColor;
                 float4 field = SAMPLE_TEXTURE2D(_FacilityJunctions, sampler_FacilityJunctions, uv);
                 float amount = saturate(field.r + field.g + field.b);
                 float3 tint = (_OutlineCapturedColor.rgb * field.r + _OutlineAvailableColor.rgb * field.g
                     + _OutlineLockedColor.rgb * field.b) / max(.001, amount);
-                line.rgb = lerp(line.rgb, tint, amount);
-                line.a *= (1 - field.a) * (1 - .65 * amount);
-                return line;
+                boundaryColor.rgb = lerp(boundaryColor.rgb, tint, amount);
+                boundaryColor.a *= (1 - field.a) * (1 - .65 * amount);
+                return boundaryColor;
             }
 
             half4 Frag(Varyings input):SV_Target
