@@ -1,8 +1,9 @@
 // [스폰 계획 수립]
-// EncounterPipeline이 스폰 지점과 타깃을 조사한 뒤 요청마다 한 번 호출합니다.
-// 1. 일반 스폰은 전체 셀을 기준으로 예산을 정하고, 자동 편성에는 점유 가능한 셀 기준의 현재 점유율도 전달합니다.
-// 2. SpawnCompositionPlanner가 지점별 생성 명령을 만듭니다. 이벤트는 지정한 분대와 세트 수로 배치만 검사합니다.
-// 3. 자동 편성에서 예고할 세트를 분리하고, 즉시 실행할 명령과 예고 계획을 EncounterPlan에 담아 Pipeline에 반환합니다.
+// EncounterPipeline이 전장과 스폰 후보를 수집한 뒤 요청마다 TryPlan을 호출합니다.
+// 1. 일반 스폰 예산은 전체 셀을 기준으로 정하고, 자동 편성의 해금 여부는 점유 가능한 셀 기준의 현재 점유율로 판단합니다.
+// 2. SpawnCompositionPlanner가 지점별 명령을 만듭니다. 이벤트 요청은 일반 예산과 해금 조건을 건너뛰고 지정한 분대와 세트 수로 배치를 검사합니다.
+// 3. 즉시 실행할 명령, 일반 편성에서 분리한 예고 출현과 독립적인 Wave 이벤트를 EncounterPlan에 담아 Pipeline에 반환합니다.
+// Wave와 Tick의 발동 조건 및 이벤트 계획 목록은 EncounterPlanner.Events.cs에서 처리합니다.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,8 +14,8 @@ using TeamHJD.Game.Domain;
 using Debug = UnityEngine.Debug;
 namespace TeamHJD.Game.Enemies.Encounter
 {
-    /// <summary>매치별 스폰 예산과 배분 이력을 관리하고, 요청 종류에 따라 편성 계획과 실행 시점을 결정합니다.</summary>
-    public sealed class EncounterPlanner
+    /// <summary>매치별 예산과 생성 이력, 이벤트 정책을 관리하고 실행기에 전달할 스폰 계획을 만듭니다.</summary>
+    public sealed partial class EncounterPlanner
     {
         private readonly MatchId _matchId;
         private readonly EncounterBudgetSettings _budgetSettings;
@@ -47,21 +48,22 @@ namespace TeamHJD.Game.Enemies.Encounter
         }
 
         /// <summary>
-        /// 일반 자동 편성은 매 요청의 점유율로 해금 여부를 다시 판정합니다. 고정 편성과 이벤트에는 해금 조건을 적용하지 않습니다.
-        /// 계획을 만들 수 없으면 실행을 중단할 수 있도록 호출자에게 실패 사유를 전달합니다.
+        /// 일반 요청은 예산을 정한 뒤 편성과 위치를 선택합니다. 자동 편성에만 요청 시점의 최소 점유율 조건을 적용합니다.
+        /// 이벤트 요청은 일반 예산을 갱신하지 않고 지정한 위치에 배치합니다.
+        /// 일반 편성에서 분리한 예고 출현과 이번 Wave에서 독립적으로 발동한 이벤트를 구분해 전달합니다.
         /// </summary>
-        /// <param name="situation">현재 점유율을 담은 지역 정보와 전장, 스폰 지점, 타깃을 모은 결과입니다.</param>
-        /// <param name="fixedPreset">직접 지정한 분대 명령입니다. null이면 일반 자동 편성을 요청합니다.</param>
-        /// <param name="maximumCount">일반 스폰 요청에서 생성할 수 있는 최대 마릿수입니다.</param>
-        /// <param name="settings">자동 편성의 역할별 가중치와 지역별 배분 설정입니다.</param>
-        /// <param name="random">자동 편성 후보 추첨에 사용하는 현재 Match의 난수원입니다.</param>
-        /// <param name="context">요청을 발행한 Match와 환경, 지정 위치 등 실행 조건입니다.</param>
-        /// <param name="environmentProfile">일반 편성과 마릿수 상한에 적용할 환경 규칙입니다.</param>
-        /// <param name="plan">실행할 명령과 진단 정보입니다. 예산 결정 단계에서 실패하면 null입니다.</param>
-        /// <param name="reason">실패 시 실행하지 못한 이유이며 성공하면 null입니다.</param>
-        /// <param name="allowDeferred">자동 편성에서 일부 명령을 예고 후 실행할 수 있는지 나타냅니다.</param>
-        /// <param name="eventPresetSetCount">양수이면 일반 예산을 사용하지 않고 지정한 세트 수만큼 이벤트 편성을 계획합니다.</param>
-        /// <returns>실행할 편성을 구성했으면 true입니다.</returns>
+        /// <param name="situation">전장과 스폰 후보, 현재 점유율을 담은 지역 정보와 이번 Wave에서 확정한 이벤트입니다.</param>
+        /// <param name="fixedPreset">지정한 분대 ID입니다. 자동 편성 요청이면 <see langword="null"/>입니다.</param>
+        /// <param name="maximumCount">일반 요청의 최대 생성 마릿수입니다.</param>
+        /// <param name="settings">자동 편성 선택 규칙과 선택 과정의 기록 설정입니다.</param>
+        /// <param name="random">자동 편성에서 분대를 고를 때 사용하는 매치 난수입니다.</param>
+        /// <param name="context">요청의 출현 위치와 환경, 점유율 변화 정보입니다.</param>
+        /// <param name="environmentProfile">일반 편성에 적용할 환경별 선택 규칙입니다.</param>
+        /// <param name="plan">실행 명령과 선택 근거, 예고 출현과 Wave 이벤트입니다. 예산 결정에 실패하면 <see langword="null"/>입니다.</param>
+        /// <param name="reason">계획을 만들지 못한 이유입니다. 성공하면 <see langword="null"/>입니다.</param>
+        /// <param name="allowDeferred">일반 자동 편성 중 한 세트를 예고 후 출현시킬 수 있는지 나타냅니다.</param>
+        /// <param name="eventPresetSetCount">이벤트가 지정한 프리셋 세트 수입니다. 0이면 일반 예산을 적용합니다.</param>
+        /// <returns>현재 요청의 편성을 계획하면 true입니다. 일반 편성이 거절돼도 Pipeline은 독립적인 Wave 이벤트를 제출할 수 있습니다.</returns>
         internal bool TryPlan(EncounterSituation situation, string fixedPreset, int maximumCount,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
             EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false,
@@ -118,7 +120,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             var observations = situation.ExcludedPoints.Concat(_composition.LastCandidates)
                 .GroupBy(candidate => candidate.Id, StringComparer.Ordinal).Select(group => group.First()).ToArray();
             plan = new EncounterPlan(snapshot, instructions, observations, policy,
-                _composition.LastEnvironmentPolicy, timer.Elapsed.TotalMilliseconds, deferred, situation.Targets);
+                _composition.LastEnvironmentPolicy, timer.Elapsed.TotalMilliseconds, deferred, situation.Targets, situation.EventSpawns);
             reason = planned ? null : _composition.LastRejectionReason ??
                 "No spawn plan satisfies eligible regions, spatial limits, composition and budget.";
             return planned;

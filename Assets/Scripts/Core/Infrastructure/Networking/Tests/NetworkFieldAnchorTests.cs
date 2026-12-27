@@ -20,6 +20,31 @@ namespace TeamHJD.Game.Infrastructure.Tests
         private NetworkManager _host, _client;
         private NgoNetworkSession _hostSession, _clientSession;
         [UnityTest]
+        public IEnumerator GuestDisconnectLeavesHostListeningButPreventsPairReuse()
+        {
+            ushort port;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/NetworkMatchAnchor.prefab");
+            _host = Create("Departure Host", port, prefab);
+            _client = Create("Departure Client", port, prefab);
+            _hostSession = new NgoNetworkSession(_host);
+            _clientSession = new NgoNetworkSession(_client);
+            Assert.That(_hostSession.TryStartHost(), Is.True);
+            Assert.That(_hostSession.HasSynchronizedPair, Is.False);
+            Assert.That(_clientSession.TryStartClient(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 8;
+            while ((!_hostSession.HasSynchronizedPair || !_client.IsConnectedClient) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(_hostSession.HasSynchronizedPair, Is.True);
+            _clientSession.Shutdown();
+            deadline = Time.realtimeSinceStartup + 8;
+            while (_hostSession.ConnectedClientCount != 1 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(_hostSession.IsHost, Is.True);
+            Assert.That(_hostSession.ConnectedClientCount, Is.EqualTo(1));
+            Assert.That(_hostSession.HasSynchronizedPair, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator RealAnchorReplicatesBothClockAnchorsAndFieldOnlyHold()
         {
             ushort port; using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;

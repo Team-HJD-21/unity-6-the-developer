@@ -207,6 +207,7 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("AppRoot has already been initialized.");
 
             Services = services ?? throw new ArgumentNullException(nameof(services));
+            if (Services.Platform is SteamPlatformService steam) steam.SignedIn += OnSteamSignedIn;
             DisplaySettings = new UiDisplaySettings();
             AudioSettings = new GameAudioSettings();
             if (UnityEngine.Application.isPlaying)
@@ -526,6 +527,11 @@ namespace TeamHJD.Game.Bootstrap
             finally { Audio = null; }
 
             AppServices services = Services;
+            if (services?.Platform is SteamPlatformService steam)
+            {
+                steam.SignedIn -= OnSteamSignedIn;
+                steam.JoinRequested -= AcceptSteamInvite;
+            }
             if (services?.NetworkMatches != null)
             {
                 services.NetworkMatches.Started -= OnNetworkMatchStarted;
@@ -626,7 +632,7 @@ namespace TeamHJD.Game.Bootstrap
                 return ReplaceGameplaySceneAsync(DefaultStage1Scene);
             }
             return GameFlow.Phase == GameFlowPhase.Spaceship
-                ? GameFlow.LaunchMissionAsync(DefaultStage1Scene)
+                ? LaunchFromHubAsync(DefaultStage1Scene, destroyCancellationToken)
                 : GameFlow.RestartMissionAsync();
         }
 

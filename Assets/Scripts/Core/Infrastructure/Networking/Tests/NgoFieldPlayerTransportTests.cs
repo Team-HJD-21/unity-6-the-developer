@@ -1,0 +1,127 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using NUnit.Framework;
+using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace TeamHJD.Game.Infrastructure.Tests
+{
+    public sealed class NgoFieldPlayerTransportTests
+    {
+        private readonly PlayerId _owner = new PlayerId("host");
+        private NetworkManager _host, _guest;
+        private NgoFieldPlayerTransport _authority, _replica;
+
+        [TestCase(0, false)]
+        [TestCase(1, true)]
+        [TestCase(4, true)]
+        [TestCase(5, false)]
+        public void OnlyExistingWeaponSlotsCanBeRequested(int slot, bool valid)
+        {
+            Assert.That(new FieldCombatAction(FieldCombatKind.Equip, 0, 0, (byte)slot).IsValid, Is.EqualTo(valid));
+            Assert.That(new FieldCombatAction(FieldCombatKind.Fire, float.NaN, 0).IsValid, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.SkillE, 0, float.PositiveInfinity).IsValid, Is.False);
+            Assert.That(new FieldCombatAction((FieldCombatKind)99, 0, 0).IsValid, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TwoPeersExchangeActionsOnceAndClearAbsentPartner()
+        {
+            ushort port;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            _host = Create("Host", port);
+            _guest = Create("Guest", port);
+            Assert.That(_host.StartHost(), Is.True);
+            Assert.That(_guest.StartClient(), Is.True);
+            yield return WaitFor(() => _guest.IsConnectedClient && _host.ConnectedClients.Count == 2);
+
+            Guid descriptor = Guid.NewGuid();
+            _authority = new NgoFieldPlayerTransport(_host, descriptor, _owner);
+            _replica = new NgoFieldPlayerTransport(_guest, Guid.NewGuid(), _owner);
+            var requests = new List<FieldCombatKind>();
+            var results = new List<ulong>();
+            var senders = new List<ulong>();
+            _authority.RequestReceived += (sender, action) =>
+            {
+                requests.Add(action.Kind);
+                senders.Add(sender);
+            };
+            var fire = new FieldCombatAction(FieldCombatKind.Fire, 5, -2);
+            // 이전 세대 입력은 유효한 첫 요청보다 먼저 도착해도 순번을 차지하지 않습니다.
+            Assert.That(_replica.SendRequest(9, fire), Is.True);
+            _replica.Dispose();
+            _replica = new NgoFieldPlayerTransport(_guest, descriptor, _owner);
+            _replica.ConfirmationReceived += (actor, action) => results.Add(actor);
+            Assert.That(_authority.SendRequest(1, fire), Is.False);
+            Assert.That(_replica.SendConfirmation(0, 0, 1, fire), Is.False);
+            Assert.That(_replica.SendRequest(0, fire), Is.False);
+            Assert.That(_replica.SendRequest(1, new FieldCombatAction(FieldCombatKind.Equip, 0, 0, 2)), Is.True);
+            Assert.That(_replica.SendRequest(2, fire), Is.True);
+            _replica.SendRequest(2, fire);
+            _replica.SendRequest(1, fire);
+            _replica.SendRequest(3, new FieldCombatAction(FieldCombatKind.SkillQ, -2, 3));
+            _replica.SendRequest(4, new FieldCombatAction(FieldCombatKind.SkillE, 12, -3));
+            yield return WaitFor(() => requests.Count >= 4);
+            Assert.That(requests, Is.EqualTo(new[] { FieldCombatKind.Equip, FieldCombatKind.Fire, FieldCombatKind.SkillQ, FieldCombatKind.SkillE }));
+            ulong guest = _guest.LocalClientId;
+            Assert.That(senders, Is.All.EqualTo(guest));
+            Assert.That(results, Is.Empty, "요청 수신만으로 수행을 확정하면 안 됩니다.");
+            Assert.That(_authority.SendConfirmation(guest, guest + 1, 1, fire), Is.False);
+            Assert.That(_authority.SendConfirmation(guest, guest, 1, fire), Is.True);
+            _authority.SendConfirmation(guest, guest, 1, fire);
+            _authority.SendConfirmation(guest, _host.LocalClientId, 2, fire);
+            yield return WaitFor(() => results.Count >= 2);
+            Assert.That(results, Is.EqualTo(new[] { guest, _host.LocalClientId }));
+
+            FieldPartnerState? partner = null;
+            uint latest = 0;
+            _replica.StateReceived += (sequence, position, health, max, other) => { partner = other; latest = sequence; };
+            _authority.SendState(guest, 1, Vector2.right, 80, 100,
+                new FieldPartnerState(_owner, new BattlefieldPoint(5, -6), 73, 150));
+            yield return WaitFor(() => latest == 1);
+            Assert.That(partner.Value.Player, Is.EqualTo(_owner));
+            Assert.That(partner.Value.Health, Is.EqualTo(73));
+            Assert.That(partner.Value.Position, Is.EqualTo(new BattlefieldPoint(5, -6)));
+            _authority.SendState(guest, 2, Vector2.right, 80, 100, null);
+            yield return WaitFor(() => latest == 2);
+            Assert.That(partner.HasValue, Is.False);
+        }
+
+        private static NetworkManager Create(string name, ushort port)
+        {
+            var go = new GameObject(name);
+            var manager = go.AddComponent<NetworkManager>();
+            var transport = go.AddComponent<UnityTransport>();
+            transport.SetConnectionData("127.0.0.1", port, "127.0.0.1");
+            manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false };
+            return manager;
+        }
+
+        private static IEnumerator WaitFor(Func<bool> condition)
+        {
+            float until = Time.realtimeSinceStartup + 10;
+            while (!condition() && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(condition(), Is.True);
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            _replica?.Dispose();
+            _authority?.Dispose();
+            if (_guest != null) _guest.Shutdown();
+            if (_host != null) _host.Shutdown();
+            yield return null;
+            if (_guest != null) UnityEngine.Object.Destroy(_guest.gameObject);
+            if (_host != null) UnityEngine.Object.Destroy(_host.gameObject);
+            yield return null;
+        }
+    }
+}
