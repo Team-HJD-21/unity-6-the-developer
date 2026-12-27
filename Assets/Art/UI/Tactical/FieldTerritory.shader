@@ -6,6 +6,8 @@ Shader "The Developer/World/FieldTerritory"
     {
         [HideInInspector] _LandMask("Land", 2D) = "white" {}
         [HideInInspector] _ShoreDistance("Shore distance", 2D) = "white" {}
+        [HideInInspector] _FacilityJunctions("Facility junctions", 2D) = "black" {}
+        [HideInInspector] _FacilityBounds("Facility XY", Vector) = (0,0,0,0)
         [HideInInspector] _LandBounds("Land XY", Vector) = (0,0,0,0)
         _InsideColor("Captured side", Color) = (.29,.74,.51,.18)
         _OutsideColor("Uncaptured side", Color) = (.69,.35,.31,.09)
@@ -70,7 +72,8 @@ Shader "The Developer/World/FieldTerritory"
             struct Varyings { float4 positionCS:SV_POSITION; float4 uv:TEXCOORD0; float2 world:TEXCOORD1; float3 shoreBlend:TEXCOORD2; };
             TEXTURE2D(_LandMask); SAMPLER(sampler_LandMask);
             TEXTURE2D(_ShoreDistance); SAMPLER(sampler_ShoreDistance);
-            float4 _LandBounds;
+            float4 _LandBounds, _FacilityBounds;
+            TEXTURE2D(_FacilityJunctions); SAMPLER(sampler_FacilityJunctions);
             TEXTURE2D(_ExpansionField); SAMPLER(sampler_ExpansionField);
             CBUFFER_START(UnityPerMaterial)
                 float4 _InsideColor, _OutsideColor, _ExpansionColor, _ExpansionPixelSize, _ExpansionField_TexelSize;
@@ -251,6 +254,20 @@ Shader "The Developer/World/FieldTerritory"
                 Layer(paint, _AvailableTint.rgb, seal * .83);
                 return half4(paint.rgb / max(.001, paint.a), paint.a);
             }
+            half4 UnderFacilities(half4 line, float2 world)
+            {
+                if (_FacilityBounds.z <= 0) return line;
+                float2 uv = (world - _FacilityBounds.xy) / _FacilityBounds.zw;
+                if (any(uv <= 0) || any(uv >= 1)) return line;
+                float4 field = SAMPLE_TEXTURE2D(_FacilityJunctions, sampler_FacilityJunctions, uv);
+                float amount = saturate(field.r + field.g + field.b);
+                float3 tint = (_OutlineCapturedColor.rgb * field.r + _OutlineAvailableColor.rgb * field.g
+                    + _OutlineLockedColor.rgb * field.b) / max(.001, amount);
+                line.rgb = lerp(line.rgb, tint, amount);
+                line.a *= (1 - field.a) * (1 - .65 * amount);
+                return line;
+            }
+
             half4 Frag(Varyings input):SV_Target
             {
                 float proximity = Proximity(input.world);
@@ -262,9 +279,10 @@ Shader "The Developer/World/FieldTerritory"
                     if (input.uv.z < .5 || (input.uv.z > 1.5 && input.uv.z < 3.5))
                         proximity *= smoothstep(.30, 1, SAMPLE_TEXTURE2D(_ShoreDistance,sampler_ShoreDistance,land).r);
                 }
-                if (input.uv.z > 1.5) return AccessLine(input.uv, input.world, proximity, input.shoreBlend);
+                if (input.uv.z > 3.5) return AccessLine(input.uv, input.world, proximity, input.shoreBlend);
+                if (input.uv.z > 1.5) return UnderFacilities(AccessLine(input.uv, input.world, proximity, input.shoreBlend), input.world);
                 if (_GroundOverride > .5 && _GroundVisibility.x < .5) return 0;
-                if (input.uv.z > .5) return Expansion(input.uv.xy, input.world, proximity);
+                if (input.uv.z > .5) return UnderFacilities(Expansion(input.uv.xy, input.world, proximity), input.world);
                 // Keep the captured rail's existing cycle and intensity at the default profile values.
                 bool customGround = _GroundOverride > .5;
                 float capturedMode = customGround ? _GroundCapturedSweep.z : 0;
@@ -276,7 +294,7 @@ Shader "The Developer/World/FieldTerritory"
                     : pow(saturate(.5+.5*cos(6.2831853*phase)),10) * _Motion;
                 flow *= flowScale.y;
                 half4 color = CapturedRail(input.uv.x, flow);
-                return half4(color.rgb, color.a * _BoundaryBlend * proximity);
+                return UnderFacilities(half4(color.rgb, color.a * _BoundaryBlend * proximity), input.world);
             }
             ENDHLSL
         }
