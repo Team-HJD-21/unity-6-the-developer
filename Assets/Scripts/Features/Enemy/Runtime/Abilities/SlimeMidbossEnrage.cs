@@ -14,7 +14,7 @@ public sealed class SlimeMidbossEnrage : NetworkBehaviour
     internal const float BurstTime = .45f;
 
     // 실행 중 참조와 상태
-    // 음수는 평상시, 0은 전환이 끝난 저장 상태, 양수는 필드 시계 기준 종료 시각.
+    // 음수는 평상시, 0은 전환 완료, 양수는 필드 시계 기준 종료 시각입니다.
     private readonly NetworkVariable<double> _transitionEnd = new(-1d);
     private double _endsAt = -1d;
     private bool _waitingForAttack;
@@ -26,15 +26,12 @@ public sealed class SlimeMidbossEnrage : NetworkBehaviour
     internal Transform Partner => _partner != null ? _partner.transform : null;
     internal bool IsEnraged => _endsAt >= 0d;
     internal bool IsTransitioning => _endsAt > 0d && FieldSimulationTime.Seconds(this) < _endsAt;
-    internal bool TransitionPending => _waitingForAttack || IsTransitioning;
     internal float EnrageElapsed => _endsAt == 0d ? TransitionDuration :
         Mathf.Max(0f, TransitionDuration + (float)(FieldSimulationTime.Seconds(this) - _endsAt));
     internal bool OpeningPending { get; private set; }
 
     /// <summary>광폭화 직후의 첫 공격을 다시 사용하지 않도록 예약을 해제한다.</summary>
     internal void ConsumeOpening() => OpeningPending = false;
-    internal string PartnerId => _partner != null
-        ? _partner.GetComponent<SceneEntityIdentity>().EntityId.Value : string.Empty;
 
     // Unity 생명주기
     /// <summary>체력과 이동 속도, 진행 중인 공격을 확인할 참조를 찾는다.</summary>
@@ -114,11 +111,45 @@ public sealed class SlimeMidbossEnrage : NetworkBehaviour
     /// <summary>서버가 전달한 전환 종료 시각을 반영한다.</summary>
     private void OnEnrageChanged(double previous, double current) => SetTransitionEnd(current);
 
-    /// <summary>전환 연출을 반복하지 않고 광폭화와 첫 공격 예약을 복원한다.</summary>
-    internal void RestoreEnrage(bool openingPending)
+    /// <summary>
+    /// 생성기가 복원을 시작할 때만 만드는 임시 백업입니다. 실패 시 Core가 시계를 원래 시각으로
+    /// 되돌린 뒤 새 개체에 적용하므로 기존 종료 시각을 그대로 사용하며 파일에는 기록하지 않습니다.
+    /// </summary>
+    internal sealed class RollbackState
     {
-        OpeningPending = openingPending;
-        SetTransitionEnd(0d);
+        internal readonly string PartnerId;
+        private readonly double _transitionEnd;
+        private readonly bool _openingPending, _waitingForAttack;
+        private readonly System.Action<SlimeKingSpikeAbility> _restoreKing;
+        private readonly System.Action<SlimeQueenVolleyAbility> _restoreQueen;
+
+        /// <summary>기존 개체가 사라지기 전에 광폭화와 실제 능력의 진행 상태를 보관합니다.</summary>
+        internal RollbackState(SlimeMidbossEnrage slime)
+        {
+            _transitionEnd = slime._endsAt;
+            _openingPending = slime.OpeningPending;
+            _waitingForAttack = slime._waitingForAttack;
+            if (slime.TryGetComponent<SlimeKingSpikeAbility>(out var king))
+            {
+                // BindPartner가 양쪽을 연결하므로 킹에서만 퀸의 논리 ID를 보관합니다.
+                if (slime._partner != null && !slime._partner._health.IsDead)
+                    PartnerId = slime._partner.GetComponent<SceneEntityIdentity>().EntityId.Value;
+                _restoreKing = king.CaptureRollback();
+            }
+            else
+                _restoreQueen = slime.GetComponent<SlimeQueenVolleyAbility>().CaptureRollback();
+        }
+
+        /// <summary>참조 복원이 끝난 새 개체에 이전 전투 상태를 적용하고 전환 시각을 클라이언트에 전달합니다.</summary>
+        internal void Restore(SlimeMidbossEnrage slime)
+        {
+            slime.OpeningPending = _openingPending;
+            slime._waitingForAttack = _waitingForAttack;
+            if (slime.IsSpawned) slime._transitionEnd.Value = _transitionEnd;
+            else slime.SetTransitionEnd(_transitionEnd);
+            _restoreKing?.Invoke(slime.GetComponent<SlimeKingSpikeAbility>());
+            _restoreQueen?.Invoke(slime.GetComponent<SlimeQueenVolleyAbility>());
+        }
     }
 
     /// <summary>전환 종료 시각을 저장하고 광폭화 여부에 맞는 이동 속도를 적용한다.</summary>

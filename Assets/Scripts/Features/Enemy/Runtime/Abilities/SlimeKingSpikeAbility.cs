@@ -49,12 +49,33 @@ public sealed class SlimeKingSpikeAbility : BossCloseRangeAbility
     private HashSet<TargetableComponent> _outsidePreviousWave = new();
     private HashSet<TargetableComponent> _outsideCurrentWave = new();
 
+    /// <summary>복원 실패 시 새 킹에 적용할 공격 순서와 대기 중인 협동 도약을 메모리에 보관합니다.</summary>
+    /// <returns>필드 시각과 짝이 복구된 뒤 새 플레이어를 논리 ID로 다시 찾는 동작입니다.</returns>
+    internal System.Action<SlimeKingSpikeAbility> CaptureRollback()
+    {
+        bool trackingNext = TrackingNext;
+        double groundReadyAt = _nextGroundSpikeTime, pairReadyAt = _pairReadyAt;
+        double leapCooldown = _leap.RemainingCooldown;
+        double deadline = _pairDeadline;
+        Vector2 center = _pairPoolCenter;
+        string target = _enrage.Partner != null && _pairTarget != null && _pairTarget.CanBeTargeted &&
+            deadline >= FieldSimulationTime.Seconds(this)
+            ? CheckpointSceneReferences.Capture(_pairTarget.transform) : null;
+        return king =>
+        {
+            king.TrackingNext = trackingNext;
+            king._nextGroundSpikeTime = groundReadyAt;
+            king._pairReadyAt = pairReadyAt;
+            king._leap.RestoreCooldown(leapCooldown);
+            // 복원 중에는 필드가 정지되어 새 요청을 받을 수 없으므로 기존 요청의 마감 시각을 유지합니다.
+            if (target == null || king._enrage.Partner == null) return;
+            king._pairTarget = CheckpointSceneReferences.Resolve(king.gameObject.scene, target).GetComponent<TargetableComponent>();
+            king._pairPoolCenter = center;
+            king._pairDeadline = deadline;
+        };
+    }
+
     // 협동 도약
-    internal double PairRemaining => System.Math.Max(0d, _pairReadyAt - FieldSimulationTime.Seconds(this));
-
-    /// <summary>협동 도약을 다시 요청할 수 있는 시각을 복원한다.</summary>
-    internal void RestorePairCooldown(double remaining) => _pairReadyAt = FieldSimulationTime.Seconds(this) + remaining;
-
     /// <summary>퀸의 분열탄이 터진 위치와 대상을 받아 협동 도약을 예약한다.</summary>
     internal void RequestPairLeap(TargetableComponent player, Vector2 poolCenter, double now)
     {
@@ -119,16 +140,8 @@ public sealed class SlimeKingSpikeAbility : BossCloseRangeAbility
     private bool _useGroundSpikes;
     private double _nextGroundSpikeTime;
 
-    // 지면 가시 상태와 복원
-    internal bool TrackingNext { get; private set; }
-    internal double RemainingGroundCooldown => System.Math.Max(0d, _nextGroundSpikeTime - FieldSimulationTime.Seconds(this));
-
-    /// <summary>다음 추적 공격 여부와 지면 가시의 남은 대기시간을 복원한다.</summary>
-    internal void RestoreGroundPattern(bool trackingNext, double remaining)
-    {
-        TrackingNext = trackingNext;
-        _nextGroundSpikeTime = FieldSimulationTime.Seconds(this) + remaining;
-    }
+    // 지면 가시 상태
+    private bool TrackingNext { get; set; }
 
     private bool Enraged => _enrage != null && _enrage.IsEnraged;
     private float GroundRange => Enraged ? enragedGroundRange : groundSpikeRange;

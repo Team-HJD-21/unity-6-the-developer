@@ -7,18 +7,18 @@ using UnityEngine;
 public sealed partial class SlimeQueenSplitGel
 {
     // 상수와 공통 식별자
-    internal const int MaxPools = 3;
+    private const int MaxPools = 3;
     internal const float PoolRadius = 2.5f;
 
     /// <summary>점액 지대 한 곳의 중심과 소멸 시각을 보관한다.</summary>
-    internal struct Pool
+    private struct Pool
     {
         public Vector2 Center;
         public double EndsAt;
     }
 
     /// <summary>현재 남아 있는 점액 지대 목록을 각 화면에 전달한다.</summary>
-    internal struct PoolState : INetworkSerializeByMemcpy
+    private struct PoolState : INetworkSerializeByMemcpy
     {
         public FixedList128Bytes<Pool> Areas;
     }
@@ -91,27 +91,6 @@ public sealed partial class SlimeQueenSplitGel
             Vector3 scale = transform.lossyScale;
             view.transform.localScale = new Vector3(PoolRadius / scale.x, PoolRadius / scale.y, 1f);
         }
-    }
-
-    // 체크포인트 저장과 복원
-    /// <summary>남아 있는 점액 지대의 위치와 남은 시간을 저장한다.</summary>
-    internal PoolState CapturePools()
-    {
-        double now = FieldSimulationTime.Seconds(this);
-        PoolState snapshot = default;
-        foreach (var pool in _pools.Areas)
-            if (pool.EndsAt > now) snapshot.Areas.Add(new Pool { Center = pool.Center, EndsAt = pool.EndsAt - now });
-        return snapshot;
-    }
-
-    /// <summary>저장한 위치에 점액 지대를 복원하고 소멸 시각을 다시 계산한다.</summary>
-    internal void RestorePools(PoolState snapshot)
-    {
-        ClearPools();
-        double now = FieldSimulationTime.Seconds(this);
-        foreach (var pool in snapshot.Areas)
-            _pools.Areas.Add(new Pool { Center = pool.Center, EndsAt = now + pool.EndsAt });
-        if (IsSpawned) _sharedPools.Value = _pools;
     }
 
     // 점액 지대 정리

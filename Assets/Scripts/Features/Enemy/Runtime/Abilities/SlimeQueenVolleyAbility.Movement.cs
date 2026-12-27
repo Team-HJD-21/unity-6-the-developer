@@ -17,10 +17,6 @@ public sealed partial class SlimeQueenVolleyAbility
     private NavMeshAgent _dodgeAgent;
     private EnemyAnimation _dodgeAnimation;
     private bool _dodging;
-    internal double DodgeRemaining => System.Math.Max(0d, _dodgeReadyAt - FieldSimulationTime.Seconds(this));
-
-    /// <summary>남은 대기시간으로 다음 회피 가능 시각을 복원한다.</summary>
-    internal void RestoreDodge(double remaining) => _dodgeReadyAt = FieldSimulationTime.Seconds(this) + remaining;
     public override bool ControlsMovement => _dodging;
 
     // 내부 처리

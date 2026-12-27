@@ -379,21 +379,22 @@ public sealed class EnemyAbilityTests
         Assert.That(reader.ReadInt32(), Is.EqualTo(0x12345678));
     }
 
-    [TestCase(7)]
-    [TestCase(10)]
-    [TestCase(15)]
-    public void SlimeCheckpoint_ReadsVersionedFieldsAndRoundTripsPools(int version)
+    /// <summary>v7의 일반 적과 분대 한 개를 다시 쓸 때 슬라임 필드나 주문 플래그가 끼어들지 않는지 검사합니다.</summary>
+    [Test]
+    public void EnemyCheckpoint_RoundTripsVersionSevenWithoutBossFields()
     {
+        const int version = 7;
         var actor = Create("SavedEnemy");
         var codec = new TeamHJD.Game.Infrastructure.BinaryCheckpointPayloadCodec();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        writer.Write(0); // 대상 수
+        writer.Write(1); // 타깃이 없는 분대 하나를 구성합니다.
+        codec.WriteText(writer, string.Empty);
         writer.Write(1); // 적 수
         codec.WriteText(writer, "saved-enemy");
-        codec.WriteText(writer, version >= 8 ? "SlimeQueen" : "Slime");
+        codec.WriteText(writer, "Slime");
         codec.WriteText(writer, "spawn");
-        writer.Write(-1);
+        writer.Write(0);
         CheckpointTransformState.Capture(actor.transform).Write(writer);
         CheckpointRigidbody2DState.Capture(actor.AddComponent<Rigidbody2D>()).Write(writer);
         writer.Write(100);
@@ -405,33 +406,14 @@ public sealed class EnemyAbilityTests
         CheckpointAnimatorState.Capture(null).Write(writer);
         writer.Write(false); // 원거리 공격 상태
         writer.Write(false); // 제거 대기
-        if (version >= 8)
-        {
-            writer.Write(true);
-            codec.WriteText(writer, string.Empty);
-            writer.Write(true); // 광폭화
-            writer.Write(false);
-            writer.Write(0d);
-            if (version >= 9) writer.Write(false);
-            if (version >= 10) writer.Write(0d);
-            if (version >= 15)
-            {
-                writer.Write(1.5d); // 회피 대기시간
-                writer.Write(1); // 저장한 점액 지대 한 곳
-                writer.Write(3f);
-                writer.Write(-2f);
-                writer.Write(2.25d);
-            }
-        }
-        if (version >= 11) writer.Write(false); // 추가 주문 없음
         writer.Write(0); // 투사체 수
+        writer.Write((int)EnemyTargetRule.PlayerOrTurret);
         stream.Position = 0;
         using var reader = new BinaryReader(stream);
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         var type = typeof(EnemySpawnExecutor);
         var world = type.GetMethod("ReadWorld", flags).Invoke(null, new object[] { reader, codec, version });
         Assert.That(stream.Position, Is.EqualTo(stream.Length));
-        if (version < 15) return;
 
         using var restored = new MemoryStream();
         using var output = new BinaryWriter(restored);
@@ -716,11 +698,10 @@ public sealed class EnemyAbilityTests
         Vector2 origin = shots[0].position;
         Vector2 aim = (Vector2)player.position - origin;
         player.position = Vector3.up * 8f;
-        var saved = type.GetMethod("CaptureAttackState", flags, null, System.Type.EmptyTypes, null)
-            .Invoke(attack, null);
+        var rollback = CaptureRollback(attack);
         type.GetMethod("OnDisable", flags).Invoke(attack, null);
         Assert.That(attack.IsExecuting, Is.False);
-        type.GetMethod("RestoreAttackState", flags).Invoke(attack, new[] { saved });
+        rollback(attack);
         update.Invoke(attack, null);
         Assert.That(QueenShots().Count, Is.EqualTo(9));
 
@@ -780,14 +761,10 @@ public sealed class EnemyAbilityTests
         Vector2 destination = player.position;
         FireQueenAttack(attack);
         player.position = Vector3.up * 9f;
-        var capture = type.GetMethod("CaptureAttackState", flags, null, System.Type.EmptyTypes, null);
-        var saved = capture.Invoke(attack, null);
-        var allowsVolley = type.GetMethod("AllowsSavedVolley", BindingFlags.Static | BindingFlags.NonPublic);
-        Assert.That(allowsVolley.Invoke(null, new object[] { saved, enraged }), Is.True);
-        Assert.That(allowsVolley.Invoke(null, new object[] { saved, !enraged }), Is.False);
+        var rollback = CaptureRollback(attack);
         type.GetMethod("OnDisable", flags).Invoke(attack, null);
         Assert.That(attack.IsExecuting, Is.False);
-        type.GetMethod("RestoreAttackState", flags).Invoke(attack, new[] { saved });
+        rollback(attack);
         update.Invoke(attack, null);
         Assert.That(attack.IsExecuting, Is.True);
         Assert.That(QueenShots().Count, Is.EqualTo(previous.Count));
@@ -816,13 +793,11 @@ public sealed class EnemyAbilityTests
         {
             var deadline = type.GetField("_followUpTime", flags);
             Assert.That((double)deadline.GetValue(attack) - Time.timeAsDouble, Is.EqualTo(.42d).Within(.01d));
-            var secondBurst = capture.Invoke(attack, null);
-            Assert.That(allowsVolley.Invoke(null, new[] { secondBurst, true }), Is.True);
-            Assert.That(allowsVolley.Invoke(null, new[] { secondBurst, false }), Is.False);
+            var rollbackBurst = CaptureRollback(attack);
             type.GetMethod("OnDisable", flags).Invoke(attack, null);
             update.Invoke(attack, null);
             Assert.That(attack.IsExecuting, Is.False);
-            type.GetMethod("RestoreAttackState", flags).Invoke(attack, new[] { secondBurst });
+            rollbackBurst(attack);
             update.Invoke(attack, null);
             Assert.That(QueenShots().Count, Is.EqualTo(previous.Count + count));
             deadline.SetValue(attack, Time.timeAsDouble);
@@ -884,6 +859,21 @@ public sealed class EnemyAbilityTests
         Assert.That(attack.IsExecuting, Is.True);
     }
 
+    /// <summary>복원 전 메모리 백업만 꺼내 파일 직렬화 없이 공격 재개를 검사합니다.</summary>
+    private static System.Action<T> CaptureRollback<T>(T ability) =>
+        (System.Action<T>)typeof(T).GetMethod("CaptureRollback", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(ability, null);
+
+    /// <summary>전환 연출이 끝난 시점을 만들고 필요하면 첫 공격을 사용한 상태로 설정합니다.</summary>
+    private static void FinishEnrage(GameObject actor, bool openingPending)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var enrage = actor.GetComponent<SlimeMidbossEnrage>();
+        typeof(SlimeMidbossEnrage).GetMethod("BeginTransition", flags).Invoke(enrage, null);
+        typeof(SlimeMidbossEnrage).GetMethod("SetTransitionEnd", flags).Invoke(enrage, new object[] { 0d });
+        if (!openingPending) typeof(SlimeMidbossEnrage).GetMethod("ConsumeOpening", flags).Invoke(enrage, null);
+    }
+
     private SlimeQueenVolleyAbility CreateQueenWithTarget(out Transform player, bool? openingPending)
     {
         var queen = CreateSlime("SlimeQueen");
@@ -891,9 +881,7 @@ public sealed class EnemyAbilityTests
         animator.Rebind();
         animator.SetFloat("MoveX", 1f);
         animator.SetFloat("MoveY", 0f);
-        if (openingPending.HasValue)
-            typeof(SlimeMidbossEnrage).GetMethod("RestoreEnrage", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(queen.GetComponent<SlimeMidbossEnrage>(), new object[] { openingPending.Value });
+        if (openingPending.HasValue) FinishEnrage(queen, openingPending.Value);
         player = Create("Player").transform;
         player.position = Vector3.right * 10f;
         player.gameObject.AddComponent<CircleCollider2D>();
@@ -1074,9 +1062,7 @@ public sealed class EnemyAbilityTests
         Physics2D.SyncTransforms();
 
         // 경로 선택을 마친 상태에서 필드 시각만 진행한다. 설치된 NavMesh에 의존하지 않는다.
-        if (enraged)
-            typeof(SlimeMidbossEnrage).GetMethod("RestoreEnrage", flags)
-                .Invoke(king.GetComponent<SlimeMidbossEnrage>(), new object[] { false });
+        if (enraged) FinishEnrage(king, false);
         typeof(SlimeKingSpikeAbility).GetField("_groundCenter", flags).SetValue(ability, landing);
         typeof(SlimeKingSpikeAbility).GetField("_useLeap", flags).SetValue(ability, true);
         typeof(SlimeKingSpikeAbility).GetMethod("Activate", flags).Invoke(ability, null);
@@ -1162,10 +1148,10 @@ public sealed class EnemyAbilityTests
         Call("FixedUpdate");
         Assert.That(receiver.AreaSets, Is.EqualTo(1));
         Assert.That(receiver.LastSpeedMultiplier, Is.EqualTo(.8f));
-        object saved = Call("CapturePools");
+        var rollback = CaptureRollback(gel);
         Call("ClearPools");
         Assert.That(receiver.AreaClears, Is.EqualTo(1));
-        Call("RestorePools", saved);
+        rollback(gel);
         Call("FixedUpdate");
         Assert.That(receiver.AreaSets, Is.EqualTo(2));
         player.position += Vector3.up * 3f;
@@ -1235,16 +1221,49 @@ public sealed class EnemyAbilityTests
         Assert.That(pending.GetValue(ability), Is.Null);
         typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags).Invoke(king.GetComponent<SlimeMidbossEnrage>(),
             new object[] { queen.GetComponent<SlimeMidbossEnrage>() });
-        var cooldown = typeof(SlimeKingSpikeAbility).GetMethod("RestorePairCooldown", flags);
-        cooldown.Invoke(ability, new object[] { 5d });
+        var readyAt = typeof(SlimeKingSpikeAbility).GetField("_pairReadyAt", flags);
+        readyAt.SetValue(ability, Time.timeAsDouble + 5d);
         Request();
         Assert.That(pending.GetValue(ability), Is.Null);
-        cooldown.Invoke(ability, new object[] { 0d });
+        readyAt.SetValue(ability, 0d);
         Request();
         Assert.That(pending.GetValue(ability), Is.SameAs(target));
         queen.GetComponent<EnemyHealth>().TakeDamage(9999);
         Assert.That(typeof(SlimeKingSpikeAbility).GetMethod("TryPairLeap", flags).Invoke(ability, null), Is.False);
         Assert.That(pending.GetValue(ability), Is.Null);
+    }
+
+    /// <summary>퀸의 점액이 터진 뒤 대기 중인 협동 도약은 복원 실패 시에만 새 타깃과 기존 기한으로 재개합니다.</summary>
+    [Test]
+    public void KingPairLeap_RollbackResolvesNewTargetWithoutExtendingDeadline()
+    {
+        var queen = CreateQueenWithTarget(out var player, null);
+        var king = CreateSlime("SlimeKing").GetComponent<SlimeKingSpikeAbility>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(SlimeMidbossEnrage).GetMethod("BindPartner", flags).Invoke(king.GetComponent<SlimeMidbossEnrage>(),
+            new object[] { queen.GetComponent<SlimeMidbossEnrage>() });
+        var id = new TeamHJD.Game.Domain.EntityId("pending-leap-player");
+        player.gameObject.AddComponent<SceneEntityIdentity>().Initialize(id);
+        var center = new Vector2(3f, -2f);
+        var type = typeof(SlimeKingSpikeAbility);
+        type.GetMethod("RequestPairLeap", flags).Invoke(king, new object[]
+            { player.GetComponent<TargetableComponent>(), center, Time.timeAsDouble });
+        var deadline = type.GetField("_pairDeadline", flags);
+        double expires = (double)deadline.GetValue(king);
+        Assert.That(expires, Is.GreaterThan(Time.timeAsDouble));
+        var rollback = CaptureRollback(king);
+        player.gameObject.SetActive(false);
+        var replacement = Create("RestoredPlayer");
+        replacement.AddComponent<SceneEntityIdentity>().Initialize(id);
+        var target = replacement.AddComponent<TargetableComponent>();
+        target.SetTargetType(TargetType.Player);
+        target.SetHealth(100, 100);
+        deadline.SetValue(king, 0d);
+        type.GetField("_pairPoolCenter", flags).SetValue(king, Vector2.zero);
+        rollback(king);
+        Assert.That(type.GetField("_pairTarget", flags).GetValue(king), Is.SameAs(target));
+        Assert.That(type.GetField("_pairPoolCenter", flags).GetValue(king), Is.EqualTo(center));
+        Assert.That(deadline.GetValue(king), Is.EqualTo(expires));
     }
 
     [Test]

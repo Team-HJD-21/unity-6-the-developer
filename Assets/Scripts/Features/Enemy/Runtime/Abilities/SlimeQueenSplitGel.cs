@@ -47,9 +47,21 @@ public sealed partial class SlimeQueenSplitGel : NetworkBehaviour
         if (IsSpawned) _replicated.Value = _local;
     }
 
-    /// <summary>분열탄의 출발점과 이동량, 남은 비행 시간을 저장한다.</summary>
-    internal ProjectileVolleyState Capture() => new(ProjectileVolleyPhase.SplitGelFlight,
-        _local.Origin, _local.Offset, System.Math.Max(0d, _local.BurstAt - FieldSimulationTime.Seconds(this)));
+    /// <summary>롤백할 때만 비행 중인 탄과 점액 지대의 위치 및 만료 시각을 새 개체에 전달합니다.</summary>
+    /// <returns>기존 장면의 참조 없이 값으로 복사한 상태를 서버와 클라이언트에 반영하는 동작입니다.</returns>
+    internal System.Action<SlimeQueenSplitGel> CaptureRollback()
+    {
+        Flight flight = _local;
+        PoolState pools = _pools;
+        return gel =>
+        {
+            gel._local = flight;
+            gel._pools = pools;
+            if (!gel.IsSpawned) return;
+            gel._replicated.Value = flight;
+            gel._sharedPools.Value = pools;
+        };
+    }
 
     /// <summary>분열 시각에 도달하면 한 번만 분열 지점과 진행 방향을 반환한다.</summary>
     internal bool TryBurst(double now, out Vector3 center, out Vector2 direction)

@@ -1,4 +1,3 @@
-using System.IO;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -48,10 +47,8 @@ public sealed partial class SlimeQueenVolleyAbility : EnemyProjectileAbility
     [SerializeField, Min(.1f)] private float enragedPredictionShotSpeed = 18f;
     [SerializeField, Min(.1f)] private float enragedVolleySpeed = 15f;
     [SerializeField, Min(.1f)] private float enragedSplitSpeed = 13f;
-    private const double DefaultFollowUpDelay = .55d;
-    private const double DefaultSplitFollowUpDelay = .42d;
-    [SerializeField, Min(.01f)] private double followUpDelay = DefaultFollowUpDelay;
-    [SerializeField, Min(.01f)] private double splitFollowUpDelay = DefaultSplitFollowUpDelay;
+    [SerializeField, Min(.01f)] private double followUpDelay = .55d;
+    [SerializeField, Min(.01f)] private double splitFollowUpDelay = .42d;
 
     // 실행 중 참조와 상태
     private SlimeMidbossEnrage _enrage;
@@ -133,7 +130,7 @@ public sealed partial class SlimeQueenVolleyAbility : EnemyProjectileAbility
             king.RequestPairLeap(player, center, now);
     }
 
-    /// <summary>분열탄과 교차 탄막은 후속탄을 다시 조준하지 않는다. 저장 복원 시에도 같은 발사 위치와 방향을 쓴다.</summary>
+    /// <summary>분열탄과 교차 탄막의 후속탄은 처음 조준한 발사 위치와 방향을 유지합니다.</summary>
     private void ScheduleFollowUp(Vector3 origin, Vector2 direction, double dueTime)
     {
         _volleyOrigin = origin;
@@ -382,72 +379,24 @@ public sealed partial class SlimeQueenVolleyAbility : EnemyProjectileAbility
     /// <summary>발사 모션이 끝나면 탄막 자세를 해제한다.</summary>
     protected override void OnQueuedShotFinished() => _isVolley = false;
 
-    // 체크포인트 저장과 복원
-    /// <summary>다음 공격 순서와 분열탄 또는 후속탄의 진행 상태를 저장한다.</summary>
-    internal override AttackState CaptureAttackState()
+    /// <summary>복원 전 공격 순서와 이미 발사한 점액탄, 예약한 후속탄을 메모리에 보관합니다.</summary>
+    /// <returns>복원 실패 시 새 퀸에 기존 예약만 연결하고 발사 애니메이션은 다시 시작하지 않는 동작입니다.</returns>
+    internal System.Action<SlimeQueenVolleyAbility> CaptureRollback()
     {
-        ProjectileVolleyState? followUp = _followUpTime is double due
-            ? new ProjectileVolleyState(ProjectileVolleyPhase.FollowUpWindup, _volleyOrigin, _volleyDirection,
-                System.Math.Max(0d, due - FieldSimulationTime.Seconds(this)))
-            : null;
-        if (_splitGel != null && _splitGel.Active) followUp = _splitGel.Capture();
-        return CaptureAttackState(_patternStep, _isVolley, followUp);
-    }
-
-    /// <summary>저장된 분열탄과 후속탄이 광폭화 여부와 패턴 순서에 맞는지 확인한다.</summary>
-    internal static bool AllowsSavedVolley(AttackState state, bool enraged)
-    {
-        if (state.Volley is not { } volley) return true;
-        if (volley.Phase == ProjectileVolleyPhase.SplitGelFlight)
-            return state.CompletedSingleShots == (enraged ? LastStep : 0);
-        return enraged && volley.Phase == ProjectileVolleyPhase.FollowUpWindup;
-    }
-
-    /// <summary>저장된 공격 단계와 남은 발사 시간이 퀸의 패턴에 맞는지 검사한다.</summary>
-    private protected override void ValidatePatternState(AttackState state)
-    {
-        if (state.CompletedSingleShots > LastStep)
-            throw new InvalidDataException("Saved attack cycle differs from the Slime Queen prefab.");
-        if (state.Volley is { Phase: ProjectileVolleyPhase.SplitGelFlight } flight)
+        int step = _patternStep;
+        bool enraged = _enragedShot;
+        double dodgeReadyAt = _dodgeReadyAt;
+        double? followUpTime = _followUpTime;
+        Vector3 origin = _volleyOrigin;
+        Vector2 direction = _volleyDirection;
+        var restoreGel = _splitGel.CaptureRollback();
+        return queen =>
         {
-            if (state.ShotPending || state.CompletedSingleShots is not (0 or LastStep) ||
-                flight.Direction == Vector2.zero || flight.Direction.magnitude > SlimeQueenSplitGel.MaxDistance + .001f ||
-                flight.Remaining > SlimeQueenSplitGel.Duration(flight.Direction) + .0001d ||
-                !TryGetComponent<SlimeQueenSplitGel>(out _))
-                throw new InvalidDataException("Invalid saved Slime Queen split gel flight.");
-            return;
-        }
-        // 대기시간을 줄인 프리팹도 기존 기본값으로 저장된 후속탄을 복원할 수 있어야 한다.
-        if (state.Volley is { Phase: ProjectileVolleyPhase.FollowUpWindup } split && state.CompletedSingleShots == LastStep)
-        {
-            if (state.ShotPending || split.Remaining > System.Math.Max(DefaultSplitFollowUpDelay, splitFollowUpDelay) + .0001d ||
-                !TryGetComponent<SlimeQueenSplitGel>(out _))
-                throw new InvalidDataException("Invalid saved Slime Queen split gel follow-up.");
-            return;
-        }
-        if (state.Volley is { } followUp &&
-            (followUp.Phase != ProjectileVolleyPhase.FollowUpWindup || state.ShotPending ||
-             state.CompletedSingleShots != 0 || followUp.Remaining > System.Math.Max(DefaultFollowUpDelay, followUpDelay) + .0001d ||
-             (followUp.Direction - state.Direction).sqrMagnitude > .0001f))
-            throw new InvalidDataException("Invalid saved Slime Queen follow-up volley.");
-    }
-
-    /// <summary>저장한 공격 순서와 분열탄 비행 또는 후속탄 예약을 복원한다.</summary>
-    internal override void RestoreAttackState(AttackState state)
-    {
-        base.RestoreAttackState(state);
-        _enragedShot = IsEnraged;
-        _patternStep = state.CompletedSingleShots;
-        _isVolley = state.IsSingleShotAttack;
-        _prediction = default;
-        _followUpTime = null;
-        if (_splitGel != null) _splitGel.Cancel();
-        if (state.Volley is not { } followUp) return;
-        if (followUp.Phase == ProjectileVolleyPhase.SplitGelFlight)
-        {
-            _splitGel.Launch(followUp.Origin, followUp.Direction, followUp.Remaining, _enragedShot);
-            return;
-        }
-        ScheduleFollowUp(followUp.Origin, followUp.Direction, FieldSimulationTime.Seconds(this) + followUp.Remaining);
+            queen._patternStep = step;
+            queen._enragedShot = enraged;
+            queen._dodgeReadyAt = dodgeReadyAt;
+            if (followUpTime.HasValue) queen.ScheduleFollowUp(origin, direction, followUpTime.Value);
+            restoreGel(queen._splitGel);
+        };
     }
 }
