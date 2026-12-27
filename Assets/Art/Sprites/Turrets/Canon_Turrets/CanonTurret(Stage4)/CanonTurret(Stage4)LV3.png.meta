@@ -1,0 +1,663 @@
+fileFormatVersion: 2
+guid: 974e051d8244bd74f9d53bde2900ede0
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 3506026610825196167
+    second: CanonTurret(Stage4)LV3_0
+  - first:
+      213: -2687319748294844738
+    second: CanonTurret(Stage4)LV3_1
+  - first:
+      213: 3455788936572159575
+    second: CanonTurret(Stage4)LV3_2
+  - first:
+      213: -2268253444696245780
+    second: CanonTurret(Stage4)LV3_3
+  - first:
+      213: -8939507167283254374
+    second: CanonTurret(Stage4)LV3_4
+  - first:
+      213: 1396185478054938753
+    second: CanonTurret(Stage4)LV3_5
+  - first:
+      213: 7334018532400563060
+    second: CanonTurret(Stage4)LV3_6
+  - first:
+      213: -7353669583615926543
+    second: CanonTurret(Stage4)LV3_7
+  - first:
+      213: 168863176184382560
+    second: CanonTurret(Stage4)LV3_8
+  - first:
+      213: -5734138478114705624
+    second: CanonTurret(Stage4)LV3_9
+  - first:
+      213: 2902130511650974059
+    second: CanonTurret(Stage4)LV3_10
+  - first:
+      213: 1034406384190528053
+    second: CanonTurret(Stage4)LV3_11
+  - first:
+      213: 3515712463847305154
+    second: CanonTurret(Stage4)LV3_12
+  - first:
+      213: -33072940365114485
+    second: CanonTurret(Stage4)LV3_13
+  - first:
+      213: -1082610666770147563
+    second: CanonTurret(Stage4)LV3_14
+  - first:
+      213: -7304155425951450532
+    second: CanonTurret(Stage4)LV3_15
+  - first:
+      213: -7200197320947397881
+    second: CanonTurret(Stage4)LV3_16
+  - first:
+      213: -5160018295839539129
+    second: CanonTurret(Stage4)LV3_17
+  - first:
+      213: 1028400713147827555
+    second: CanonTurret(Stage4)LV3_18
+  - first:
+      213: -3167410717913391760
+    second: CanonTurret(Stage4)LV3_19
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_0
+      rect:
+        serializedVersion: 2
+        x: 170
+        y: 33
+        width: 44
+        height: 93
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7827d4770a8e7a030800000000000000
+      internalID: 3506026610825196167
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_1
+      rect:
+        serializedVersion: 2
+        x: 298
+        y: 115
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ebe5efc4de8b4bad0800000000000000
+      internalID: -2687319748294844738
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_2
+      rect:
+        serializedVersion: 2
+        x: 298
+        y: 33
+        width: 44
+        height: 85
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 756cb1f6abd65ff20800000000000000
+      internalID: 3455788936572159575
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_3
+      rect:
+        serializedVersion: 2
+        x: 308
+        y: 113
+        width: 11
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ce9f250828b8580e0800000000000000
+      internalID: -2268253444696245780
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_4
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 117
+        width: 6
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a9be50b489d70f380800000000000000
+      internalID: -8939507167283254374
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_5
+      rect:
+        serializedVersion: 2
+        x: 327
+        y: 115
+        width: 11
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 18806048b4f306310800000000000000
+      internalID: 1396185478054938753
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_6
+      rect:
+        serializedVersion: 2
+        x: 425
+        y: 33
+        width: 45
+        height: 90
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4730ed77ffaa7c560800000000000000
+      internalID: 7334018532400563060
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_7
+      rect:
+        serializedVersion: 2
+        x: 436
+        y: 114
+        width: 6
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1fe5af0a97482f990800000000000000
+      internalID: -7353669583615926543
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_8
+      rect:
+        serializedVersion: 2
+        x: 442
+        y: 106
+        width: 18
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0644d100a2ce75200800000000000000
+      internalID: 168863176184382560
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_9
+      rect:
+        serializedVersion: 2
+        x: 558
+        y: 107
+        width: 13
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 82fe2175f6f3c60b0800000000000000
+      internalID: -5734138478114705624
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_10
+      rect:
+        serializedVersion: 2
+        x: 572
+        y: 108
+        width: 11
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b6967cef250764820800000000000000
+      internalID: 2902130511650974059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_11
+      rect:
+        serializedVersion: 2
+        x: 582
+        y: 108
+        width: 13
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 53a921b3023fa5e00800000000000000
+      internalID: 1034406384190528053
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_12
+      rect:
+        serializedVersion: 2
+        x: 685
+        y: 109
+        width: 24
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2cf280cdbd15ac030800000000000000
+      internalID: 3515712463847305154
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_13
+      rect:
+        serializedVersion: 2
+        x: 710
+        y: 109
+        width: 13
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b831cd106508a8ff0800000000000000
+      internalID: -33072940365114485
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_14
+      rect:
+        serializedVersion: 2
+        x: 810
+        y: 33
+        width: 44
+        height: 86
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 517dd11a55bc9f0f0800000000000000
+      internalID: -1082610666770147563
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_15
+      rect:
+        serializedVersion: 2
+        x: 42
+        y: 33
+        width: 44
+        height: 80
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c5afbe3d65d62aa90800000000000000
+      internalID: -7304155425951450532
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_16
+      rect:
+        serializedVersion: 2
+        x: 453
+        y: 106
+        width: 9
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 70b06345fa2c31c90800000000000000
+      internalID: -7200197320947397881
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_17
+      rect:
+        serializedVersion: 2
+        x: 554
+        y: 33
+        width: 44
+        height: 75
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 740c7f9e2bee368b0800000000000000
+      internalID: -5160018295839539129
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_18
+      rect:
+        serializedVersion: 2
+        x: 682
+        y: 33
+        width: 44
+        height: 77
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3654fe9fffc954e00800000000000000
+      internalID: 1028400713147827555
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Stage4)LV3_19
+      rect:
+        serializedVersion: 2
+        x: 938
+        y: 33
+        width: 44
+        height: 79
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 07dd105dbb81b04d0800000000000000
+      internalID: -3167410717913391760
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      CanonTurret(Stage4)LV3_0: 3506026610825196167
+      CanonTurret(Stage4)LV3_1: -2687319748294844738
+      CanonTurret(Stage4)LV3_10: 2902130511650974059
+      CanonTurret(Stage4)LV3_11: 1034406384190528053
+      CanonTurret(Stage4)LV3_12: 3515712463847305154
+      CanonTurret(Stage4)LV3_13: -33072940365114485
+      CanonTurret(Stage4)LV3_14: -1082610666770147563
+      CanonTurret(Stage4)LV3_15: -7304155425951450532
+      CanonTurret(Stage4)LV3_16: -7200197320947397881
+      CanonTurret(Stage4)LV3_17: -5160018295839539129
+      CanonTurret(Stage4)LV3_18: 1028400713147827555
+      CanonTurret(Stage4)LV3_19: -3167410717913391760
+      CanonTurret(Stage4)LV3_2: 3455788936572159575
+      CanonTurret(Stage4)LV3_3: -2268253444696245780
+      CanonTurret(Stage4)LV3_4: -8939507167283254374
+      CanonTurret(Stage4)LV3_5: 1396185478054938753
+      CanonTurret(Stage4)LV3_6: 7334018532400563060
+      CanonTurret(Stage4)LV3_7: -7353669583615926543
+      CanonTurret(Stage4)LV3_8: 168863176184382560
+      CanonTurret(Stage4)LV3_9: -5734138478114705624
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
