@@ -249,15 +249,12 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 
     internal readonly List<FacilityOutline> Facilities = new();
 
-    private readonly Dictionary<Sprite, Color32[]> _facilitySamples = new();
-    private readonly Dictionary<Transform, FacilityOutline> _facilityCache = new();
     private Texture2D _facilityJunctions;
-    private double _nextFacilityScan;
 
-    private bool FindFacilities()
+    private void FindFacilities()
     {
-        var current = new List<FacilityOutline>(Facilities.Count);
-        var roots = new HashSet<Transform>();
+        Facilities.Clear();
+        var samples = new Dictionary<Sprite, Color32[]>();
         foreach (var root in gameObject.scene.GetRootGameObjects())
         {
             if (root.name == "Spaceship" && root.TryGetComponent<SpriteRenderer>(out var ship))
@@ -280,22 +277,8 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
                     Collect(part.transform, new[] { part });
         }
 
-        var removed = new List<Transform>();
-        foreach (var root in _facilityCache.Keys)
-            if (!roots.Contains(root)) removed.Add(root);
-        foreach (var root in removed) _facilityCache.Remove(root);
-        if (Facilities.Count == current.Count && Facilities.TrueForAll(current.Contains)) return false;
-        Facilities.Clear();
-        Facilities.AddRange(current);
-        return true;
-
-        void Collect(Transform root, SpriteRenderer[] parts)
-        {
-            roots.Add(root);
-            if (!_facilityCache.TryGetValue(root, out var outline) || !outline.Matches(root, parts))
-                _facilityCache[root] = outline = new FacilityOutline(root, parts, _facilitySamples);
-            current.Add(outline);
-        }
+        void Collect(Transform root, SpriteRenderer[] parts) =>
+            Facilities.Add(new FacilityOutline(root, parts, samples));
     }
 
     private void RefreshFacilityJunctions()
@@ -491,6 +474,11 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             _editorPreview = new TerritoryExpansionState { BandWidth = Presentation.BandWidth };
             _meshVersion = _textureVersion = -1;
         }
+        if (_surface != null)
+        {
+            FindFacilities();
+            _snapshot = null;
+        }
         if (snapshot.Change.Kind == RegionChangeKind.Baseline) _editorPreview.Reset(null);
         _editorReducedMotion = reduceMotion;
         _editorFadeDistance = fadeDistance;
@@ -593,16 +581,10 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         presentation.BandWidth = Mathf.Max(inner, outer);
         bool snapshotChanged = _snapshot == null || _snapshot.MatchId != snapshot.MatchId || _snapshot.GridId != snapshot.GridId ||
             _snapshot.Revision != snapshot.Revision || !ReferenceEquals(_snapshot.Definition, snapshot.Definition);
-        bool facilitiesChanged = false;
-        if (now >= _nextFacilityScan)
-        {
-            _nextFacilityScan = now + .2;
-            facilitiesChanged = FindFacilities();
-        }
-        if (snapshotChanged || outlineChanged || facilitiesChanged)
+        if (snapshotChanged || outlineChanged)
         {
             bool facilityStateChanged = RefreshShore(snapshot);
-            if (facilityStateChanged || outlineChanged || facilitiesChanged || _snapshot == null)
+            if (facilityStateChanged || outlineChanged || _snapshot == null)
                 RefreshFacilityJunctions();
         }
         if (snapshotChanged)
@@ -610,7 +592,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             BoundarySegments = RegionBoundaryGeometry.Build(snapshot);
             (AvailableBoundarySegments, LockedBoundarySegments) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
         }
-        if (snapshotChanged || outlineChanged || facilitiesChanged ||
+        if (snapshotChanged || outlineChanged ||
             !Mathf.Approximately(inner, _innerWidth) || !Mathf.Approximately(outer, _outerWidth) ||
             !Mathf.Approximately(lockWidth, _lockWidth) ||
             !Mathf.Approximately(availableWidth, _availableWidth) ||
@@ -730,6 +712,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         _renderer.receiveShadows = false;
         _renderer.lightProbeUsage = LightProbeUsage.Off;
         _renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        FindFacilities(); // 월드 시설 배치는 필드 표시가 준비될 때 한 번만 읽습니다.
         _snapshot = null;
         _textureVersion = -1;
         return true;

@@ -9,28 +9,12 @@ internal sealed class FacilityOutline
     internal TacticalPresentationRules.CellState State;
     private const int Density = 6;
     private const int JunctionPadding = Density * 2;
-    private readonly SpriteRenderer[] _parts;
-    private readonly (Sprite Sprite, Matrix4x4 Transform, bool FlipX, bool FlipY)[] _poses;
     private readonly byte[] _mask;
     private readonly byte[] _distance;
     private readonly int _width;
     private readonly Vector2 _origin;
 
     internal Rect RasterBounds { get; }
-
-    internal bool Matches(Transform root, SpriteRenderer[] parts)
-    {
-        if (Center != (Vector2)root.position || parts.Length != _parts.Length) return false;
-        for (int i = 0; i < parts.Length; i++)
-        {
-            var part = parts[i];
-            if (part != _parts[i] || _poses[i] != ReadPose(part)) return false;
-        }
-        return true;
-    }
-
-    private static (Sprite, Matrix4x4, bool, bool) ReadPose(SpriteRenderer part) =>
-        (part.sprite, part.transform.localToWorldMatrix, part.flipX, part.flipY);
 
     private int PixelAt(Vector2 world)
     {
@@ -55,9 +39,6 @@ internal sealed class FacilityOutline
     internal FacilityOutline(Transform root, SpriteRenderer[] parts, Dictionary<Sprite, Color32[]> samples)
     {
         Center = root.position;
-        _parts = parts;
-        _poses = new (Sprite, Matrix4x4, bool, bool)[parts.Length];
-        for (int i = 0; i < parts.Length; i++) _poses[i] = ReadPose(parts[i]);
         var box = parts[0].bounds;
         foreach (var part in parts) box.Encapsulate(part.bounds);
         int w = Mathf.CeilToInt(box.size.x * Density) + JunctionPadding * 2;
