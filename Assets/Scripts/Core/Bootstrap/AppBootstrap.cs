@@ -84,7 +84,8 @@ namespace TeamHJD.Game.Bootstrap
             return new BinaryCheckpointStore(directory, deleteOnDispose: true);
 #else
 #if DEVELOPMENT_BUILD
-            if (SceneComposition.CoreNetworkBuild.ReadRole(arguments) != null)
+            if (SceneComposition.CoreNetworkBuild.ReadRole(arguments) != null ||
+                SceneComposition.LocalFieldPair.TryRead(arguments, out _, out _))
             {
                 string probe = Path.Combine(UnityEngine.Application.temporaryCachePath, "CoreNetworkValidation",
                     System.Guid.NewGuid().ToString("N"));

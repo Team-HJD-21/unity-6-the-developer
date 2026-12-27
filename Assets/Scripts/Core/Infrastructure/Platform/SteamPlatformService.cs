@@ -39,6 +39,9 @@ namespace TeamHJD.Game.Infrastructure
             private set => _lastError = value;
         }
 
+        /// <summary>SDK가 사용자와 이용 권한을 확인한 뒤에만 알립니다.</summary>
+        public event Action SignedIn;
+
         public SteamPlatformService(uint appId)
         {
             if (appId == 0)
@@ -57,6 +60,7 @@ namespace TeamHJD.Game.Infrastructure
             if (IsInitialized)
             {
                 RequireReady();
+                SignedIn?.Invoke();
                 return Task.FromResult(CurrentUser);
             }
 
@@ -91,7 +95,6 @@ namespace TeamHJD.Game.Infrastructure
                         RefreshLobby();
                 });
                 LastError = null;
-                return Task.FromResult(CurrentUser);
             }
             catch (Exception error)
             {
@@ -99,6 +102,9 @@ namespace TeamHJD.Game.Infrastructure
                 ShutdownSdk();
                 throw;
             }
+            // 초대 처리 오류가 이미 성공한 SDK 초기화를 되돌리지 않도록 로그인 예외 처리와 분리한다.
+            SignedIn?.Invoke();
+            return Task.FromResult(CurrentUser);
         }
 
         public void Pump()
@@ -139,6 +145,7 @@ namespace TeamHJD.Game.Infrastructure
             _suspendedUser = id == 0 ? user : null;
             CurrentUser = null;
             CurrentLobby = null;
+            ClearDeparture();
             foreach (var call in _calls.ToArray()) call.Abandon();
         }
 
@@ -167,6 +174,10 @@ namespace TeamHJD.Game.Infrastructure
 
         private void ShutdownSdk()
         {
+            // NGO 종료가 다음 프레임까지 미뤄져도 네이티브 소켓은 SDK보다 먼저 닫습니다.
+            Stopping?.Invoke();
+            Stopping = null;
+            ClearDeparture();
             _joinRequested?.Dispose();
             _joinRequested = null;
             _membersChanged?.Dispose();
@@ -205,6 +216,7 @@ namespace TeamHJD.Game.Infrastructure
                 if (IsInitialized && CurrentLobby != null)
                     SteamMatchmaking.LeaveLobby(new CSteamID(ulong.Parse(CurrentLobby.LobbyId, CultureInfo.InvariantCulture)));
                 CurrentLobby = null;
+                SignedIn = null;
                 JoinRequested = null;
             }
             finally
