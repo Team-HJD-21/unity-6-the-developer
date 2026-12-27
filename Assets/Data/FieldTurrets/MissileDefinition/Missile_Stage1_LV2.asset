@@ -15,13 +15,4 @@ MonoBehaviour:
   _id: missile_stage1_lv2
   _displayName: Missile Turret LV.2
   _level: 2
-  _damage: 20
-  _range: 90
-  _rotationSpeed: 200
-  _targetingAngle: 360
-  _fireRate: 0.25
-  _maxHealth: 1000
-  _power: 75
-  _overHeatTime: 0
-  _overHeatMissileCount: 8
-  _coolTime: 4
+  _sharedStatus: {fileID: 11400000, guid: e4585d7051bc4990941ac53458894792, type: 2}
