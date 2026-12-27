@@ -24,9 +24,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField, Min(0.1f)] private float _turretInteractionDistance = 10f;
         private TurretCommandSceneScope _turretCommands;
         private NetworkFieldPlayerScope _fieldPlayers;
+        private FieldAllyHandoff _ally;
+        private bool _handoffAttempted;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
         public MatchTeamPings TeamPings { get; private set; }
+        /// <summary>같은 전장에 있는 동료의 최근 위치와 체력입니다. 미수신·이탈·종료 시 null입니다.</summary>
+        public FieldPartnerState? FieldPartner => _fieldPlayers?.Partner;
 
         /// <summary>Player/UI의 서버 spawn·교체 경로가 현재 Match의 실제 Host 측 actor를 등록합니다.</summary>
         /// <returns>호출자가 교체·despawn·Match 해제 시 Dispose할 등록 lease입니다. GameObject의 수명을 소유하지 않습니다.</returns>
@@ -151,6 +155,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (createdConnection)
                 app.SceneTransitions.SetSceneFlow(new NgoSceneFlow(_manager, app.Services.SceneFlow,
                     () => app.NetworkMatches == null || app.NetworkMatches.Descriptor == null));
+            // Steam 2인 출격은 AppGameFlowHost에서 연결합니다. 한 프레임 먼저 싱글로 시작하지 않습니다.
+            if (app.Platform is SteamPlatformService steam && steam.Departure != null) return;
             _entryPending = _session.State == NetworkConnectionState.Disconnected ||
                 (_entry == InitialStageNetworkEntry.SinglePlayerHost && _session.IsServer &&
                  _session.ConnectedPeerIds.Count == 1 && _matches.Descriptor == null);
@@ -212,6 +218,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (!_session.IsServer || _matches == null || _matches.Phase == NetworkMatchPhase.Running)
                 return false;
             ulong[] connections = _session.ConnectedPeerIds.OrderBy(id => id).ToArray();
+            if (_manager.NetworkConfig.NetworkTransport is SteamLobbyTransport && connections.Length != 2)
+                return false;
             if (connections.Length < 1 || connections.Length > 2 || !connections.Contains(_session.LocalConnectionId))
                 return false;
             if (!connections.SequenceEqual(_manager.ConnectedClientsIds.OrderBy(id => id)))
@@ -231,10 +239,40 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             return _matches.TryPrepare(config, definition, region.InitialMode, participants);
         }
 
+        private async Task ConnectLobbyAsync(SteamPlatformService steam, CancellationToken cancellation)
+        {
+            var pair = steam.Departure;
+            var sockets = _manager.GetComponent<SteamLobbyTransport>();
+            if (sockets == null) sockets = _manager.gameObject.AddComponent<SteamLobbyTransport>();
+            sockets.Configure(steam, _manager);
+            try
+            {
+                if (!(pair.IsHost ? TryStartHost() : TryStartClient()))
+                    throw new InvalidOperationException("Steam 연결을 시작하지 못했습니다.");
+                if (pair.IsHost) steam.PublishListening();
+                while (pair.IsHost ? _session.ConnectedPeerIds.Count != 2 : _session.State != NetworkConnectionState.ConnectedClient)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    if (_disposed || !_session.IsListening || !pair.Matches(steam.CurrentLobby) ||
+                        _session.State == NetworkConnectionState.Faulted)
+                        throw new InvalidOperationException("Steam 연결 준비 중 로비 또는 세션이 종료됐습니다.");
+                    await Task.Yield();
+                }
+            }
+            catch
+            {
+                if (!_disposed) _session.Shutdown();
+                if (!_session.IsListening && _manager != null && !_manager.ShutdownInProgress) sockets.Shutdown();
+                throw;
+            }
+        }
+
         /// <summary>Host의 명시 출격 흐름이 NGO 전체 Scene 로드 완료 후 호출합니다. 전원 준비가 끝나야 시작합니다.</summary>
         internal async Task StartAfterSceneTravelAsync(CancellationToken cancellation)
         {
             ThrowIfUnavailable();
+            if (_app.Platform is SteamPlatformService steam && steam.Departure != null && !_session.IsListening)
+                await ConnectLobbyAsync(steam, cancellation);
             if (!_session.IsServer)
                 return;
             _entryPending = false;
@@ -468,8 +506,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var commands = _turretCommands;
             _fieldPlayers = null;
             _turretCommands = null;
+            var ally = _ally;
+            _ally = null;
+            _handoffAttempted = false;
             try { players?.Dispose(); }
-            finally { commands?.Dispose(); }
+            finally
+            {
+                try { ally?.Dispose(); }
+                finally { commands?.Dispose(); }
+            }
         }
 
         internal void AppendGuestViews(System.Collections.Generic.List<Rect> views, float halfHeight) =>
@@ -512,12 +557,36 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _manager.DisconnectClient(id);
         }
 
+        private void PumpFieldPlayers()
+        {
+            if (_fieldPlayers == null) return;
+            if (!_session.IsServer || !_matches.IsGameplayRunning || _matches.ConnectedParticipantCount != 1)
+            {
+                _fieldPlayers.Pump();
+                return;
+            }
+
+            // 최대 2인 출격에서 Host만 남았습니다. NGO의 연결 종료 콜백 밖에서 한 번만 교체합니다.
+            if (_handoffAttempted) return;
+            _handoffAttempted = true;
+            try { _ally = _fieldPlayers.HandOffGuest(_scene, this); }
+            catch (Exception error)
+            {
+                // 프리팹·복원 실패를 숨기지 않고, 기존 캐릭터를 정지한 채 Host의 전장은 유지합니다.
+                Debug.LogException(error, this);
+                return;
+            }
+            var players = _fieldPlayers;
+            _fieldPlayers = null;
+            players.Dispose();
+        }
+
         private void Update()
         {
             try
             {
                 _timeReplication?.Pump();
-                _fieldPlayers?.Pump();
+                PumpFieldPlayers();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
             }
