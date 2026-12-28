@@ -1,5 +1,6 @@
 // 확정된 분대 명령을 서버에서 실행하고 실제 생성/제거 사실을 발행합니다.
-// 요청 context는 관측 상관관계에만 쓰며 생성 정책을 바꾸지 않습니다.
+// 부분 생성은 적마다 배치와 생성을 마치고, 전원 생성은 모든 자리를 확보한 뒤 한 명령 단위로 성공을 확정합니다.
+// 취소 또는 예외로 전원 생성에 실패하면 EnemySpawnExecutor.Creation.cs에서 이번 시도만 회수합니다.
 
 using System.Collections.Generic;
 using TeamHJD.Game.Presentation.Scene;
@@ -250,17 +251,18 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
     }
 
     /// <summary>
-    /// 생성 기록을 해제하고 마지막 분대원이 사라졌다면 빈 분대도 제거한다.
+    /// 생성 기록을 해제하고 마지막 분대원이 사라졌다면 빈 분대도 제거합니다.
     /// </summary>
-    /// <param name="networkObjectId">해제할 적의 NGO 식별자.</param>
-    private void UntrackEnemy(ulong networkObjectId)
+    /// <param name="networkObjectId">해제할 적의 NGO 식별자입니다.</param>
+    /// <param name="notifyRemoval">성공을 알리기 전에 회수한 개체는 제거 통지도 생략합니다.</param>
+    private void UntrackEnemy(ulong networkObjectId, bool notifyRemoval = true)
     {
         if (!_spawnedEnemies.TryGetValue(networkObjectId, out TrackedEnemy enemy))
             return;
 
         _spawnedEnemies.Remove(networkObjectId);
         if (enemy.Health != null) enemy.Health.DamageApplied -= OnEnemyDamaged;
-        Observe(enemy, GameDiagnosticKind.EnemyRemoved, "Despawn / untracked (not a kill)");
+        if (notifyRemoval) Observe(enemy, GameDiagnosticKind.EnemyRemoved, "Despawn / untracked (not a kill)");
         if (enemy.NetworkController != null)
         {
             enemy.NetworkController.Despawned -= OnEnemyDespawned;
@@ -287,7 +289,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
 
     /// <summary>
     /// EncounterExecutorStep이 전달한 명령을 서버에서 실행하고 실제 생성·실패 결과를 관측자에게 전달합니다.
-    /// 한 적의 위치를 찾지 못하면 그 적만 건너뛰고 나머지 구성을 계속 처리합니다.
+    /// 부분 생성은 위치를 찾지 못한 적만 건너뜁니다. 전원 생성은 모든 좌표를 먼저 확보하고 최종 성공 시에만 생성 사실을 알립니다.
     /// </summary>
     /// <param name="spawnInstruction">지점 또는 월드 영역에 배치할 적의 종류와 수량입니다.</param>
     /// <param name="context">현재 매치와 스폰 요청의 실행 정보입니다.</param>
@@ -299,7 +301,8 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
     /// <param name="preferredTarget">편성 단계에서 선정한 우선 타깃입니다.</param>
     /// <param name="targetCandidates">우선 타깃을 배정할 수 없을 때 다시 검색할 후보입니다.</param>
     /// <param name="visibility">일반 자동 편성에서 사용할 시야 제한입니다. 그 외 요청은 기본값으로 실행합니다.</param>
-    /// <returns>명령에서 실제로 생성한 적의 수입니다. 한 마리도 생성하지 못하면 0입니다.</returns>
+    /// <returns>생성을 확정한 적의 수입니다. 전원 생성 조건을 충족하지 못하면 이번 시도를 회수하고 0을 반환합니다.</returns>
+    /// <exception cref="Exception">생성 중 예외가 발생하면 전원 생성 시도에서 준비한 적을 회수한 뒤 예외를 전달합니다.</exception>
     public int Execute(SpawnInstruction spawnInstruction, EncounterExecutionContext context,
         Action<SpawnDecisionSnapshot.Actual> observeSpawn, Action<string> observeFailure = null, BattlefieldSpatialSnapshot battlefield = null,
         Func<RegionGridSnapshot> currentRegion = null, double captureMargin = 0,
@@ -360,115 +363,169 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             definitions.Add(enemy);
         }
 
-        // 개별 분대로 행동해도 같은 세트의 킹과 퀸만 연결한다. 생성 실패 시 해당 자리만 비운다.
+        if (spawnRandom != null && !spawnRandom.IsAvailable)
+            return Fail("The Match random binding is no longer available.", observeFailure);
+
+        bool requireAll = spawnInstruction.CompletionPolicy == SpawnCompletionPolicy.RequireAll;
+        var reserved = requireAll ? new List<(EnemyDefinition Enemy, int Index, Vector3 Position, float Radius)>() : null;
+        var pending = requireAll ? new List<TrackedEnemy>() : null;
         var slimePairs = spawnInstruction.SquadOrder == "MidbossSlimePair"
             ? new Dictionary<int, SlimeMidbossEnrage>() : null;
         EnemySquad sharedSquad = null;
         List<EnemySquad> createdSquads = new();
-
-        if (spawnRandom != null && !spawnRandom.IsAvailable)
-            return Fail("The Match random binding is no longer available.", observeFailure);
         RegionGridSnapshot checkedRegion = null;
         int spawnedCount = 0;
-        for (int entryIndex = 0; entryIndex < spawnInstruction.Enemies.Count; entryIndex++)
+
+        // [위치 확보]
+        // 부분 생성은 기존 난수 소비 순서를 유지하도록 각 좌표를 찾는 즉시 생성합니다.
+        // 전원 생성은 보정된 XY 좌표와 에이전트 반경을 기억해 다음 구성원이 같은 자리를 사용하지 않도록 합니다.
+        for (int entryIndex = 0; entryIndex < definitions.Count; entryIndex++)
         {
             EnemyDefinition enemy = definitions[entryIndex];
-            int count = spawnInstruction.Enemies[entryIndex].Count;
             var movement = enemy.Prefab.GetComponent<EnemyMovement>();
             var filter = movement != null
                 ? movement.GetNavigationFilter(gameObject.scene)
                 : new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas };
-
-            for (int i = 0; i < count; i++)
+            float radius = requireAll && enemy.Prefab.TryGetComponent<NavMeshAgent>(out var agent) ? agent.radius : 0f;
+            Func<Vector3, bool> isAvailable = requireAll ? position => HasRoom(position, radius) : null;
+            for (int i = 0; i < spawnInstruction.Enemies[entryIndex].Count; i++)
             {
-                if (context != null && context.SpawnCancellation.IsCancellationRequested)
+                if (!CanContinue())
                 {
-                    Fail("Match/source cancelled before the next enemy.", observeFailure);
+                    if (requireAll) return 0;
                     break;
                 }
-                if (currentRegion != null && context != null)
-                {
-                    var latest = currentRegion();
-                    if (latest == null || latest.MatchId != context.MatchId)
-                    { Fail("Current Match region is unavailable before the next enemy.", observeFailure); break; }
-                    if (!ReferenceEquals(latest, checkedRegion))
-                    {
-                        _spawnPointList.ApplyRegionSnapshot(latest, captureMargin);
-                        checkedRegion = latest;
-                    }
-                }
-                if (!world && !spawnPoint.CanSpawnEnemies)
-                { Fail(spawnPoint.SpawnExclusionReason, observeFailure); break; }
-                Vector3 spawnPosition;
-                if (world)
-                {
-                    if (!EnemySpawnPlacementPolicy.TryResolve(spawnInstruction.Placement.Area, battlefield, spawnRandom,
-                            out spawnPosition, out string reason, filter.agentTypeID, filter.areaMask))
-                    {
-                        Fail(reason, observeFailure);
-                        continue;
-                    }
-                }
-                else
-                {
-                    if (!EnemySpawnPlacementPolicy.TryResolvePoint(spawnPoint, spawnRandom, battlefield,
-                            out spawnPosition, out string reason, filter.agentTypeID, filter.areaMask, visibility))
-                    {
-                        Fail(reason, observeFailure);
-                        continue;
-                    }
-                }
 
-                EnemySquad memberSquad;
-                if (enemy.SquadMode == EnemySquadMode.Individual)
+                Vector3 position;
+                string reason;
+                bool resolved = world
+                    ? EnemySpawnPlacementPolicy.TryResolve(spawnInstruction.Placement.Area, battlefield, spawnRandom,
+                        out position, out reason, filter.agentTypeID, filter.areaMask, isAvailable)
+                    : EnemySpawnPlacementPolicy.TryResolvePoint(spawnPoint, spawnRandom, battlefield,
+                        out position, out reason, filter.agentTypeID, filter.areaMask, visibility, isAvailable);
+                if (!resolved)
                 {
-                    memberSquad = new EnemySquad(enemy.SquadMode, spawnInstruction.TargetRule);
-                    createdSquads.Add(memberSquad);
-                }
-                else
-                {
-                    if (sharedSquad == null)
-                    {
-                        sharedSquad = new EnemySquad(EnemySquadMode.Shared, spawnInstruction.TargetRule);
-                        createdSquads.Add(sharedSquad);
-                    }
-                    memberSquad = sharedSquad;
-                }
-
-                // 같은 편성 안에서도 소환 세트가 같은 킹과 퀸만 서로 연결한다.
-                Action<EnemyNetworkController> bindSlime = null;
-                if (slimePairs != null)
-                {
-                    int setIndex = i;
-                    bindSlime = actor =>
-                    {
-                        if (!actor.TryGetComponent<SlimeMidbossEnrage>(out var slime)) return;
-                        if (slimePairs.TryGetValue(setIndex, out var partner))
-                            slime.BindPartner(partner);
-                        else
-                            slimePairs.Add(setIndex, slime);
-                    };
-                }
-                if (!TrySpawnActor(enemy, spawnPosition, world ? Quaternion.identity : spawnPoint.Rotation,
-                        memberSquad, context, spawnInstruction.SpawnPointId, observeSpawn, observeFailure,
-                        onSpawned: bindSlime))
+                    Fail(reason, observeFailure);
+                    if (requireAll) return 0;
                     continue;
-                spawnedCount++;
+                }
+
+                if (requireAll) reserved.Add((enemy, i, position, radius));
+                else if (TrySpawnMember(enemy, i, position)) spawnedCount++;
             }
         }
 
-        foreach (EnemySquad createdSquad in createdSquads)
+        if (!requireAll)
         {
-            if (createdSquad.IsEmpty)
-                continue;
-
-            // 실제 구성원 등록 후 분대가 기존 후보의 수용 인원을 검사하고 필요할 때만 재검색한다.
-            bool hasTarget = createdSquad.SetTarget(preferredTarget, targetCandidates);
-            _squads.Add(createdSquad);
-            if (!hasTarget)
-                Debug.LogWarning($"No eligible target found for squad at {spawnInstruction.SpawnPointId}.");
+            RegisterSquads();
+            return spawnedCount;
         }
-        return spawnedCount;
+
+        // [전원 생성 확정]
+        // NGO 생성 중에도 요청이 취소되거나 지점이 점령될 수 있어 각 생성 직전과 마지막 생성 직후에 다시 확인합니다.
+        bool committed = false;
+        try
+        {
+            foreach (var member in reserved)
+                if (!CanContinue() || !TrySpawnMember(member.Enemy, member.Index, member.Position)) return 0;
+
+            if (!CanContinue()) return 0;
+            if (!CanSpawn || !CanSimulateField || _gameplay.IsCancellationRequested ||
+                context?.SpawnCancellation.IsCancellationRequested == true)
+                return Fail("Match/source stopped before squad completion.", observeFailure);
+            foreach (var enemy in pending)
+                if (enemy.NetworkObject == null || !enemy.NetworkObject.IsSpawned ||
+                    (enemy.Health != null && enemy.Health.IsDead))
+                    return Fail("Squad member unavailable before completion.", observeFailure);
+
+            RegisterSquads();
+            foreach (var enemy in pending) TrackEnemy(enemy);
+            committed = true;
+        }
+        finally
+        {
+            if (!committed) RollbackPendingSpawns(pending);
+        }
+
+        foreach (var enemy in pending) PublishSpawn(enemy, observeSpawn);
+        return pending.Count;
+
+        // 에이전트가 없는 적도 NavMesh 보정 후 같은 좌표에 겹치지 않도록 최소 오차를 적용합니다.
+        bool HasRoom(Vector3 position, float radius)
+        {
+            foreach (var other in reserved)
+            {
+                float separation = Mathf.Max(.001f, radius + other.Radius);
+                if (((Vector2)(position - other.Position)).sqrMagnitude < separation * separation) return false;
+            }
+            return true;
+        }
+
+        bool CanContinue()
+        {
+            if (context?.SpawnCancellation.IsCancellationRequested == true)
+            {
+                Fail("Match/source cancelled before squad completion.", observeFailure);
+                return false;
+            }
+            if (currentRegion != null && context != null)
+            {
+                var latest = currentRegion();
+                if (latest == null || latest.MatchId != context.MatchId)
+                {
+                    Fail("Current Match region is unavailable before the next enemy.", observeFailure);
+                    return false;
+                }
+                if (!ReferenceEquals(latest, checkedRegion))
+                {
+                    _spawnPointList.ApplyRegionSnapshot(latest, captureMargin);
+                    checkedRegion = latest;
+                }
+            }
+            if (world || (spawnPoint != null && spawnPoint.CanSpawnEnemies)) return true;
+            Fail(spawnPoint == null ? "Spawn point missing at execution" : spawnPoint.SpawnExclusionReason, observeFailure);
+            return false;
+        }
+
+        // 개별 행동 여부와 관계없이 같은 세트의 킹과 퀸만 연결합니다. 한쪽이 빠져도 다른 세트와 연결하지 않습니다.
+        bool TrySpawnMember(EnemyDefinition enemy, int setIndex, Vector3 position)
+        {
+            EnemySquad squad = sharedSquad;
+            if (enemy.SquadMode == EnemySquadMode.Individual || squad == null)
+            {
+                squad = new EnemySquad(enemy.SquadMode, spawnInstruction.TargetRule);
+                createdSquads.Add(squad);
+                if (enemy.SquadMode == EnemySquadMode.Shared) sharedSquad = squad;
+            }
+
+            Action<EnemyNetworkController> bindSlime = null;
+            if (slimePairs != null)
+            {
+                int index = setIndex;
+                bindSlime = actor =>
+                {
+                    if (!actor.TryGetComponent<SlimeMidbossEnrage>(out var slime)) return;
+                    if (slimePairs.TryGetValue(index, out var partner)) slime.BindPartner(partner);
+                    else slimePairs.Add(index, slime);
+                };
+            }
+
+            return TrySpawnActor(enemy, position, world ? Quaternion.identity : spawnPoint.Rotation,
+                squad, context, spawnInstruction.SpawnPointId, observeSpawn, observeFailure,
+                onSpawned: bindSlime, pending: pending);
+        }
+
+        void RegisterSquads()
+        {
+            foreach (EnemySquad squad in createdSquads)
+            {
+                if (squad.IsEmpty) continue;
+                bool hasTarget = squad.SetTarget(preferredTarget, targetCandidates);
+                _squads.Add(squad);
+                if (!hasTarget)
+                    Debug.LogWarning($"No eligible target found for squad at {spawnInstruction.SpawnPointId}.");
+            }
+        }
     }
 
     /// <summary>

@@ -1,14 +1,17 @@
-// EnemyTest에서는 안전장치 복귀와 롤백을, Initial_Stage에서는 정식 요청·재전송·변조 요청과 생성 수를 대조합니다.
+// EnemyTest에서는 분대 생성 완료 조건과 안전장치 복귀를, Initial_Stage에서는 정식 요청·재전송·변조 요청과 생성 수를 대조합니다.
 // 1인 Host 검증이며 원격 Client 전송을 대신하지 않습니다.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Infrastructure;
 using TeamHJD.Game.Presentation.Scene;
+using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,6 +22,142 @@ using Object = UnityEngine.Object;
 /// </summary>
 public sealed class EncounterRequestIntegrationTests
 {
+    /// <summary>일반 명령과 후보가 있는 명령 모두 명시적으로 전원 생성을 요청할 때만 회수하며 잘못된 정책은 거절합니다.</summary>
+    [Test]
+    public void SpawnInstruction_RequiresExplicitCompletionPolicy()
+    {
+        var entries = new[] { new EnemySpawnEntry("SlimeKing", 1) };
+        Assert.That(new SpawnInstruction("test", "A", entries).CompletionPolicy, Is.EqualTo(SpawnCompletionPolicy.AllowPartial));
+        var ordered = new SpawnInstruction("test", entries, new[] { "A", "B" }, EnemyTargetRule.PlayerOrTurret,
+            SpawnCompletionPolicy.RequireAll);
+        Assert.That(ordered.CompletionPolicy, Is.EqualTo(SpawnCompletionPolicy.RequireAll));
+        Assert.That(ordered.SpawnPointCandidates, Is.EqualTo(new[] { "A", "B" }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SpawnInstruction("test", "A", entries, completionPolicy: (SpawnCompletionPolicy)99));
+    }
+
+    /// <summary>실제 호스트에서 위치 부족, 생성 도중 취소와 예외, 전원 성공을 차례로 재현해 네트워크 개체와 관측 결과를 대조합니다.</summary>
+    /// <returns>적 자동 생산이 없는 EnemyTest의 호스트를 최대 20초 동안 기다린 뒤 한 프레임에서 결과를 비교합니다.</returns>
+    [UnityTest]
+    public IEnumerator ActualHost_RequiresAllSquadMembersBeforeReportingSpawns()
+    {
+        if (!EditorApplication.isPlaying)
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/Tests/EnemyTest.unity", OpenSceneMode.Single);
+            Object.FindAnyObjectByType<UnityTransport>()?.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+        }
+        yield return new EnterPlayMode();
+        float deadline = Time.realtimeSinceStartup + 20f;
+        var binding = Object.FindAnyObjectByType<EncounterSceneBinding>();
+        while (Time.realtimeSinceStartup < deadline &&
+            (binding == null || binding.BoundMatchId.IsEmpty || binding.ExecutionTarget?.CanSpawn != true))
+        {
+            yield return null;
+            binding = Object.FindAnyObjectByType<EncounterSceneBinding>();
+        }
+        Assert.That(binding?.ExecutionTarget?.CanSpawn, Is.True, "EnemyTest 호스트가 준비되지 않았습니다.");
+        VerifySquadCompletion(binding.ExecutionTarget, binding.BoundMatchId);
+        yield return new ExitPlayMode();
+    }
+
+    /// <summary>기존 적 한 마리를 남긴 상태에서 다음 명령의 실패가 이전 적이나 킬 집계에 영향을 주지 않는지 확인합니다.</summary>
+    private static void VerifySquadCompletion(EnemySpawnExecutor executor, MatchId match)
+    {
+        var point = executor.SpawnPointList.GetAvailableSpawnPoints().Single(p => p.SpawnPointId == "EnemyTest-03_Movement");
+        var entries = new[] { new EnemySpawnEntry("SlimeKing", 1), new EnemySpawnEntry("SlimeQueen", 1) };
+        var partial = new SpawnInstruction("MidbossSlimePair", point.SpawnPointId, entries);
+        var complete = new SpawnInstruction("MidbossSlimePair", point.SpawnPointId, entries,
+            completionPolicy: SpawnCompletionPolicy.RequireAll);
+        var grid = new BattlefieldGridConfiguration(new BattlefieldPoint(point.Position.x, point.Position.y), 0, 100, 100, 10, 10);
+        var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1, RegionPolicyMode.Static,
+            new RegionGridDefinition(grid), Array.Empty<int>());
+        var actuals = new List<SpawnDecisionSnapshot.Actual>();
+        var events = new List<EnemyLifecycleObservation>();
+        var spawned = new List<EnemyNetworkController>();
+        int deaths = 0;
+        using var cancellation = new CancellationTokenSource();
+        var context = new EncounterExecutionContext(match, 1, 1, EncounterRequestSource.SituationEvent);
+        var cancelled = new EncounterExecutionContext(match, 2, 1, EncounterRequestSource.SituationEvent,
+            spawnCancellation: cancellation.Token);
+        bool cancelOnSpawn = false;
+        void OnSpawn(EnemyNetworkController actor)
+        {
+            spawned.Add(actor);
+            if (cancelOnSpawn) cancellation.Cancel();
+        }
+        void OnDeath(MatchId _, TeamHJD.Game.Domain.EntityId id) => deaths++;
+
+        // 고정된 두 방향을 반복 추첨해 실제 NavMesh에서 반경 0과 반경 2의 결과만 비교합니다.
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var placement = typeof(EnemySpawnExecutor).GetField("_placement", flags).GetValue(executor);
+        var source = placement.GetType().GetField("Source", flags);
+        var originalRandom = source.GetValue(placement);
+        EnemyNetworkController.SpawnedInMatch += OnSpawn;
+        executor.LifecycleObserved += events.Add;
+        executor.DeathObserved += OnDeath;
+        try
+        {
+            source.SetValue(placement, new SpawnVisibilityPolicyTests.AlternatingOffsetRandom());
+            // 반경이 0이면 서로 다른 두 자리를 마련할 수 없어 네트워크 생성도 시작하지 않습니다.
+            Assert.That(point.SpawnRadius, Is.Zero);
+            Assert.That(executor.Execute(complete, context, actuals.Add), Is.Zero);
+            Assert.That(spawned, Is.Empty);
+
+            // 기존 기본 정책은 첫 개체가 나온 뒤 지점이 닫혀도 이미 생성한 개체를 유지합니다.
+            void DisableAfterFirst(SpawnDecisionSnapshot.Actual _) => point.SetEnemySpawnEnabled(false);
+            Assert.That(executor.Execute(partial, context, DisableAfterFirst), Is.EqualTo(1));
+            var previous = spawned.Single();
+            int initialCount = executor.SpawnedEnemyCount;
+            point.SetEnemySpawnEnabled(true);
+            var data = new SerializedObject(point);
+            data.FindProperty("spawnRadius").floatValue = 2f;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            spawned.Clear();
+            events.Clear();
+
+            // 첫 개체가 NGO에 등록되는 순간 취소합니다. 생성 성공과 사망은 외부로 전달되지 않아야 합니다.
+            cancelOnSpawn = true;
+            Assert.That(executor.Execute(complete, cancelled, actuals.Add), Is.Zero);
+            cancelOnSpawn = false;
+            Assert.That(spawned.Single().IsSpawned, Is.False);
+            Assert.That(executor.SpawnedEnemyCount, Is.EqualTo(initialCount));
+            spawned.Clear();
+
+            // 마지막 개체가 생성된 뒤 최신 지역을 읽는 중 예외가 나도 두 개체와 파트너 연결을 모두 회수합니다.
+            RegionGridSnapshot ReadRegion() => spawned.Count == 2 ? throw new InvalidOperationException("test region failure") : region;
+            Assert.Throws<InvalidOperationException>(() => executor.Execute(complete, context, actuals.Add, currentRegion: ReadRegion));
+            Assert.That(spawned.Count, Is.EqualTo(2));
+            Assert.That(spawned.All(actor => !actor.IsSpawned), Is.True);
+            Assert.That(previous.IsSpawned, Is.True);
+            Assert.That(executor.SpawnedEnemyCount, Is.EqualTo(initialCount));
+            Assert.That(actuals, Is.Empty);
+            Assert.That(events, Is.Empty);
+            Assert.That(deaths, Is.Zero);
+            spawned.Clear();
+
+            // 성공 통지를 받는 시점에는 전원이 등록돼 있어야 하며 같은 세트의 두 개체가 서로 연결되어야 합니다.
+            var counts = new List<int>();
+            Assert.That(executor.Execute(complete, context, actual =>
+            {
+                counts.Add(executor.SpawnedEnemyCount);
+                actuals.Add(actual);
+            }), Is.EqualTo(2));
+            Assert.That(counts, Is.EqualTo(new[] { initialCount + 2, initialCount + 2 }));
+            Assert.That(actuals.Select(a => a.EntityId).Distinct().Count(), Is.EqualTo(2));
+            Assert.That(events.Select(e => e.Kind), Is.EqualTo(new[] { GameDiagnosticKind.EnemySpawned, GameDiagnosticKind.EnemySpawned }));
+            Assert.That(spawned[0].GetComponent<SlimeMidbossEnrage>().Partner, Is.EqualTo(spawned[1].transform));
+            Assert.That(spawned[1].GetComponent<SlimeMidbossEnrage>().Partner, Is.EqualTo(spawned[0].transform));
+            Assert.That(Vector2.Distance(spawned[0].transform.position, spawned[1].transform.position), Is.GreaterThanOrEqualTo(1f));
+        }
+        finally
+        {
+            executor.DeathObserved -= OnDeath;
+            executor.LifecycleObserved -= events.Add;
+            EnemyNetworkController.SpawnedInMatch -= OnSpawn;
+            source.SetValue(placement, originalRandom);
+        }
+    }
+
     [UnityTearDown]
     public IEnumerator StopScene()
     {

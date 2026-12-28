@@ -213,6 +213,21 @@ public sealed class SpawnVisibilityPolicyTests
         Assert.That(reason, Does.Contain("PlayerView"));
     }
 
+    /// <summary>같은 분대가 확보한 자리는 건너뛰고, 빈 자리가 없을 때도 한 마리당 16회 안에 탐색을 끝냅니다.</summary>
+    [TestCase(true, 2)]
+    [TestCase(false, 16)]
+    public void TryResolvePoint_RespectsReservedPositionsWithinSampleLimit(bool leftIsFree, int expectedSamples)
+    {
+        var point = CreatePointOnNavMesh();
+        var random = new AlternatingOffsetRandom();
+        bool resolved = EnemySpawnPlacementPolicy.TryResolvePoint(point, random, null, out var position, out var reason,
+            isPositionAvailable: candidate => leftIsFree && candidate.x < point.Position.x);
+        Assert.That(resolved, Is.EqualTo(leftIsFree));
+        Assert.That(random.SampleCount, Is.EqualTo(expectedSamples));
+        if (resolved) Assert.That(position.x, Is.LessThan(point.Position.x));
+        else Assert.That(reason, Does.Contain("squad position"));
+    }
+
     /// <summary>현재 씬의 이동면과 겹치지 않는 위치에 테스트용 XY 이동면을 등록하고 종료 시 해제합니다.</summary>
     /// <returns>임시 이동면 가운데에 배치한 반경 1의 활성 스폰 지점입니다.</returns>
     private SpawnPoint CreatePointOnNavMesh()
