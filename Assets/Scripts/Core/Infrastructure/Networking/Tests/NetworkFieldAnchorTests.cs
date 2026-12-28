@@ -47,17 +47,8 @@ namespace TeamHJD.Game.Infrastructure.Tests
         [UnityTest]
         public IEnumerator RealAnchorReplicatesBothClockAnchorsAndFieldOnlyHold()
         {
-            ushort port; using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
-            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/NetworkMatchAnchor.prefab");
-            Assert.That(prefab, Is.Not.Null);
-            _host = Create("Field anchor Host", port, prefab); _client = Create("Field anchor Client", port, prefab);
-            _hostSession = new NgoNetworkSession(_host); _clientSession = new NgoNetworkSession(_client);
-            Assert.That(_hostSession.TryStartHost(), Is.True); Assert.That(_clientSession.TryStartClient(), Is.True);
-            Assert.That(_host.NetworkConfig.ProtocolVersion, Is.EqualTo(NgoNetworkSession.CoreProtocolVersion));
-            Assert.That(_client.NetworkConfig.ProtocolVersion, Is.EqualTo(NgoNetworkSession.CoreProtocolVersion));
-            float deadline = Time.realtimeSinceStartup + 8;
-            while (!_client.IsConnectedClient && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(_client.IsConnectedClient, Is.True);
+            yield return ConnectPair();
+            float deadline;
             var match = new MatchId("field-anchor-wire"); var host = new PlayerId("host"); var client = new PlayerId("client");
             var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1, RegionPolicyMode.Static,
                 new RegionGridDefinition(BattlefieldGridConfiguration.Default), Array.Empty<int>());
@@ -66,7 +57,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
                     new[] { new PlayerLoadoutSnapshot(host, null), new PlayerLoadoutSnapshot(client, null) }),
                 RegionPolicyMode.Static, region.Definition, new[] { new MatchParticipantBinding(_host.LocalClientId, host, true),
                     new MatchParticipantBinding(_client.LocalClientId, client, false) });
-            var anchor = UnityEngine.Object.Instantiate(prefab).GetComponent<NetworkMatchAnchor>();
+            var anchor = UnityEngine.Object.Instantiate(_anchorPrefab).GetComponent<NetworkMatchAnchor>();
             anchor.GetComponent<NetworkObject>().Spawn(); anchor.ApplyAuthorityState(descriptor, region);
             var epoch = Guid.NewGuid();
             anchor.ApplyAuthorityTime(descriptor, new MatchTimeSnapshot(match, epoch, 10, 100, 20, 1, false, true),
@@ -140,6 +131,51 @@ namespace TeamHJD.Game.Infrastructure.Tests
             manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false, PlayerPrefab = null };
             manager.NetworkConfig.Prefabs.Add(new NetworkPrefab { Prefab = prefab }); return manager;
         }
+
+        private GameObject _anchorPrefab;
+
+        private IEnumerator ConnectPair()
+        {
+            ushort port; using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            _anchorPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/NetworkMatchAnchor.prefab");
+            Assert.That(_anchorPrefab, Is.Not.Null);
+            _host = Create("Field anchor Host", port, _anchorPrefab); _client = Create("Field anchor Client", port, _anchorPrefab);
+            _hostSession = new NgoNetworkSession(_host); _clientSession = new NgoNetworkSession(_client);
+            Assert.That(_hostSession.TryStartHost(), Is.True); Assert.That(_clientSession.TryStartClient(), Is.True);
+            Assert.That(_host.NetworkConfig.ProtocolVersion, Is.EqualTo(NgoNetworkSession.CoreProtocolVersion));
+            Assert.That(_client.NetworkConfig.ProtocolVersion, Is.EqualTo(NgoNetworkSession.CoreProtocolVersion));
+            float deadline = Time.realtimeSinceStartup + 8;
+            while (!_client.IsConnectedClient && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(_client.IsConnectedClient, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyCurrentGuestCanReportFiniteFieldCamera()
+        {
+            yield return ConnectPair();
+            var generation = Guid.NewGuid();
+            var hostPlayer = new PlayerId("host");
+            using var host = new NgoFieldPlayerTransport(_host, generation, hostPlayer);
+            int seen = 0;
+            (ulong Sender, uint Seq, Vector2 Offset, float Aspect) received = default;
+            host.ViewReceived += (sender, seq, offset, aspect) =>
+            {
+                received = (sender, seq, offset, aspect);
+                seen++;
+            };
+            using (var previous = new NgoFieldPlayerTransport(_client, Guid.NewGuid(), hostPlayer))
+                previous.SendView(99, Vector2.zero, 1.5f);
+            using var guest = new NgoFieldPlayerTransport(_client, generation, hostPlayer);
+            guest.SendView(1, Vector2.zero, float.NaN);
+            guest.SendView(2, Vector2.zero, 100);
+            guest.SendView(3, new Vector2(float.PositiveInfinity, 0), 1);
+            guest.SendView(4, Vector2.left, 2);
+            float deadline = Time.realtimeSinceStartup + 8;
+            while (seen == 0 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(seen, Is.EqualTo(1));
+            Assert.That(received, Is.EqualTo((_client.LocalClientId, 4u, Vector2.left, 2f)));
+        }
+
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
