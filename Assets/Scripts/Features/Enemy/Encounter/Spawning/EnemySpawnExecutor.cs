@@ -364,6 +364,8 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         string lastPointId = null;
         Action<string> reportFailure = hasCandidates ? reason => lastFailure = reason : observeFailure;
         int pointCount = hasCandidates ? candidates.Count : 1;
+        // 한 명령의 대체 지점들도 같은 레지스트리를 사용합니다. 최신 점유 정보는 매번 읽되 같은 스냅샷은 한 번만 적용합니다.
+        RegionGridSnapshot checkedRegion = null;
         for (int index = 0; index < pointCount; index++)
         {
             string pointId = hasCandidates ? candidates[index] : spawnInstruction.SpawnPointId;
@@ -392,7 +394,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             if (targetsByPoint != null && !string.IsNullOrEmpty(pointId))
                 targetsByPoint.TryGetValue(pointId, out target);
             var attempt = ExecuteAtPoint(spawnInstruction, definitions, point, context, observeSpawn,
-                reportFailure, battlefield, currentRegion, captureMargin, target, targetCandidates, visibility);
+                reportFailure, battlefield, currentRegion, ref checkedRegion, captureMargin, target, targetCandidates, visibility);
             if (!hasCandidates) return attempt.SpawnedCount;
             if (attempt.CanTryNextPoint) continue;
             if (lastFailure != null) Fail(lastFailure, observeFailure);
@@ -413,6 +415,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
     /// <param name="observeFailure">이번 시도에서 발생한 실패 사유를 받을 콜백입니다.</param>
     /// <param name="battlefield">위치 검사에 사용할 요청 시점의 전장입니다.</param>
     /// <param name="currentRegion">생성 직전에 최신 점유 상태를 제공하는 함수입니다.</param>
+    /// <param name="checkedRegion">이번 명령에서 마지막으로 전체 지점에 적용한 점유 정보입니다. 다음 후보도 갱신된 참조를 사용합니다.</param>
     /// <param name="captureMargin">점유 영역에서 추가로 확보할 월드 거리입니다.</param>
     /// <param name="preferredTarget">이번 지점에서 먼저 배정할 타깃입니다.</param>
     /// <param name="targetCandidates">우선 타깃을 사용할 수 없을 때 검색할 공통 후보입니다.</param>
@@ -421,7 +424,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
     private (int SpawnedCount, bool CanTryNextPoint) ExecuteAtPoint(SpawnInstruction spawnInstruction,
         IReadOnlyList<EnemyDefinition> definitions, SpawnPoint spawnPoint, EncounterExecutionContext context,
         Action<SpawnDecisionSnapshot.Actual> observeSpawn, Action<string> observeFailure,
-        BattlefieldSpatialSnapshot battlefield, Func<RegionGridSnapshot> currentRegion, double captureMargin,
+        BattlefieldSpatialSnapshot battlefield, Func<RegionGridSnapshot> currentRegion, ref RegionGridSnapshot checkedRegion, double captureMargin,
         ITargetable preferredTarget, IReadOnlyList<TargetableComponent> targetCandidates, SpawnVisibilityPolicy visibility)
     {
         bool world = spawnInstruction.Placement?.Area != null;
@@ -435,7 +438,6 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             ? new Dictionary<int, SlimeMidbossEnrage>() : null;
         EnemySquad sharedSquad = null;
         List<EnemySquad> createdSquads = new();
-        RegionGridSnapshot checkedRegion = null;
         int spawnedCount = 0;
 
         // [위치 확보]
@@ -452,7 +454,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             Func<Vector3, bool> isAvailable = requireAll ? position => HasRoom(position, radius) : null;
             for (int i = 0; i < spawnInstruction.Enemies[entryIndex].Count; i++)
             {
-                if (!CanContinue(out bool pointUnavailable))
+                if (!CanContinue(ref checkedRegion, out bool pointUnavailable))
                 {
                     if (requireAll) return (0, pointUnavailable);
                     if (hasCandidates) return FinishPartialSpawn(pointUnavailable);
@@ -489,11 +491,11 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         {
             foreach (var member in reserved)
             {
-                if (!CanContinue(out bool pointUnavailable)) return (0, pointUnavailable);
+                if (!CanContinue(ref checkedRegion, out bool pointUnavailable)) return (0, pointUnavailable);
                 if (!TrySpawnMember(member.Enemy, member.Index, member.Position)) return (0, false);
             }
 
-            if (!CanContinue(out bool pointLostAfterSpawn)) return (0, pointLostAfterSpawn);
+            if (!CanContinue(ref checkedRegion, out bool pointLostAfterSpawn)) return (0, pointLostAfterSpawn);
             if (!CanSpawn || !CanSimulateField || _gameplay.IsCancellationRequested ||
                 context?.SpawnCancellation.IsCancellationRequested == true)
                 return (Fail("Match/source stopped before squad completion.", observeFailure), false);
@@ -504,6 +506,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
 
             RegisterSquads();
             foreach (var enemy in pending) TrackEnemy(enemy);
+            ShowSquadToClients(pending);
             committed = true;
         }
         finally
@@ -533,7 +536,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             return true;
         }
 
-        bool CanContinue(out bool pointUnavailable)
+        bool CanContinue(ref RegionGridSnapshot lastAppliedRegion, out bool pointUnavailable)
         {
             // 지점 자체가 닫힌 경우만 구분해 전달합니다. 매치 취소나 지역 조회 실패는 다른 지점에서도 복구할 수 없습니다.
             pointUnavailable = false;
@@ -550,10 +553,10 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                     Fail("Current Match region is unavailable before the next enemy.", observeFailure);
                     return false;
                 }
-                if (!ReferenceEquals(latest, checkedRegion))
+                if (!ReferenceEquals(latest, lastAppliedRegion))
                 {
                     _spawnPointList.ApplyRegionSnapshot(latest, captureMargin);
-                    checkedRegion = latest;
+                    lastAppliedRegion = latest;
                 }
             }
             if (world || (spawnPoint != null && spawnPoint.CanSpawnEnemies)) return true;

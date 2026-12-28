@@ -1,5 +1,6 @@
 // 생성 전 귀속 준비가 NGO 경고를 내지 않는지 검사합니다.
 // 실제 UTP 호스트와 클라이언트에서 최초 생성과 재생성 시 적의 매치 정보 및 점액탄의 발사자 ID를 대조합니다.
+// 전원 생성 명령은 첫 시도를 회수한 뒤 성공한 분대만 클라이언트가 관측하는지 검사합니다.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,6 +8,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using NUnit.Framework;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -72,6 +74,83 @@ public sealed class EnemySimulationSpawnTests
         runtime.SetUp();
         yield return runtime.VerifyHostAndClient();
         yield return runtime.TearDown();
+    }
+
+    /// <summary>첫 지점에서 킹 생성 직후 지점을 닫아 회수하고, 두 번째 지점의 킹과 퀸만 원격 클라이언트에 공개해야 합니다.</summary>
+    /// <returns>로컬 UTP 연결과 실제 생성 메시지 수신을 기다립니다. 같은 프레임에 제거된 개체도 최초 생성 통지로 검사합니다.</returns>
+    [UnityTest]
+    public IEnumerator ActualClient_OnlyObservesTheCommittedSquad()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene);
+        yield return new EnterPlayMode();
+        SetUp();
+        ushort port;
+        using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+        var root = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Spawning/EnemySpawnRoot.prefab");
+        _host = Manager("Squad host", port, root);
+        _client = Manager("Squad client", port, root);
+        foreach (string name in new[] { "SlimeKing", "SlimeQueen" })
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Runtime/Boss/{name}.prefab");
+            _host.AddNetworkPrefab(prefab);
+            _client.AddNetworkPrefab(prefab);
+        }
+        Assert.That(_host.StartHost(), Is.True);
+        Assert.That(_client.StartClient(), Is.True);
+        float deadline = Time.realtimeSinceStartup + 20;
+        while (!_client.IsConnectedClient && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(_client.IsConnectedClient, Is.True);
+
+        var executor = Object.Instantiate(root).GetComponent<EnemySpawnExecutor>();
+        _objects.Add(executor.gameObject);
+        executor.NetworkObject.Spawn();
+        var surface = SpawnVisibilityPolicyTests.AddTestNavMesh(Vector3.zero, out var data);
+        var first = Point("first");
+        var fallback = Point("fallback");
+        var hostIds = new List<ulong>();
+        var clientIds = new List<ulong>();
+        void Observe(EnemyNetworkController enemy)
+        {
+            if (enemy.IsServer)
+            {
+                hostIds.Add(enemy.NetworkObjectId);
+                if (hostIds.Count == 1) first.SetEnemySpawnEnabled(false);
+            }
+            else clientIds.Add(enemy.NetworkObjectId);
+        }
+
+        EnemyNetworkController.SpawnedInMatch += Observe;
+        try
+        {
+            executor.RefreshSpawnPoints();
+            var placement = typeof(EnemySpawnExecutor).GetField("_placement", Instance).GetValue(executor);
+            placement.GetType().GetField("Source", Instance).SetValue(placement, new SpawnVisibilityPolicyTests.AlternatingOffsetRandom());
+            var order = new SpawnInstruction("MidbossSlimePair",
+                new[] { new EnemySpawnEntry("SlimeKing", 1), new EnemySpawnEntry("SlimeQueen", 1) },
+                new[] { first.SpawnPointId, fallback.SpawnPointId }, EnemyTargetRule.PlayerOrTurret, SpawnCompletionPolicy.RequireAll);
+            var context = new EncounterExecutionContext(new MatchId("squad-test"), 1, 1, EncounterRequestSource.StageProgression);
+            Assert.That(executor.Execute(order, context), Is.EqualTo(2));
+            Assert.That(hostIds.Count, Is.EqualTo(3));
+            deadline = Time.realtimeSinceStartup + 10;
+            while (!clientIds.Contains(hostIds[2]) && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(clientIds, Is.EquivalentTo(new[] { hostIds[1], hostIds[2] }));
+        }
+        finally
+        {
+            EnemyNetworkController.SpawnedInMatch -= Observe;
+            surface.Remove();
+            Object.Destroy(data);
+        }
+
+        SpawnPoint Point(string name)
+        {
+            var point = new GameObject(name).AddComponent<SpawnPoint>();
+            _objects.Add(point.gameObject);
+            var settings = new SerializedObject(point);
+            settings.FindProperty("spawnRadius").floatValue = 2f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            return point;
+        }
     }
 
     private IEnumerator VerifyHostAndClient()

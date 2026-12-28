@@ -1,5 +1,5 @@
 // 정규 Encounter·Enemy 스킬 소환·Stage 사건의 실제 생성·분대·NGO·관측 등록을 한곳에서 수행합니다.
-// 일반 생성은 개체별로 등록하고, 전원 생성은 한 명령의 모든 개체를 준비한 뒤 추적과 성공 통지를 확정합니다.
+// 일반 생성은 개체별로 등록하고, 전원 생성은 서버에서 모든 개체를 등록한 뒤 클라이언트 공개와 성공 통지를 진행합니다.
 // 준비 중 실패한 개체는 사망 처리 없이 분대와 네트워크에서 정리합니다.
 using System;
 using System.Collections.Generic;
@@ -82,7 +82,8 @@ public partial class EnemySpawnExecutor
             var simulation = actor.GetComponent<EnemyNetworkController>();
             simulation.CheckpointEnemyType = definition.EnemyId;
             simulation.SetSimulationMatch(context?.MatchId ?? _fieldTime?.Snapshot.MatchId ?? default, NetworkObjectId);
-            network.Spawn();
+            if (pending == null) network.Spawn();
+            else SpawnOnServerOnly(network);
             if (network == null || !network.IsSpawned)
             {
                 // NGO가 예외 없이 생성을 중단한 경우에도 임시 프리팹을 남기거나 성공으로 기록하지 않습니다.
@@ -111,6 +112,39 @@ public partial class EnemySpawnExecutor
             else if (actor != null) Destroy(actor);
             if (joined) squad.RemoveMember(controller);
             throw;
+        }
+    }
+
+    /// <summary>전원 생성 도중 회수할 수 있는 개체는 서버에서만 초기화해 원격 클라이언트에 생성 메시지를 보내지 않습니다.</summary>
+    /// <param name="network">분대에 가입한 생성 전 개체입니다. NGO의 최초 관찰자 선정이 끝나면 원래 공개 조건을 복구합니다.</param>
+    private static void SpawnOnServerOnly(NetworkObject network)
+    {
+        var visibility = network.CheckObjectVisibility;
+        try
+        {
+            network.CheckObjectVisibility = static clientId => clientId == NetworkManager.ServerClientId;
+            network.Spawn();
+        }
+        finally
+        {
+            network.CheckObjectVisibility = visibility;
+        }
+    }
+
+    /// <summary>분대 전원을 추적 목록에 등록한 뒤 접속 중인 클라이언트에 생성 통지를 예약합니다.</summary>
+    /// <param name="pending">같은 지점에서 전원 생성과 최종 점유 검사를 통과한 개체입니다.</param>
+    private void ShowSquadToClients(List<TrackedEnemy> pending)
+    {
+        // 호스트는 이미 생성에 참여했습니다. 자동 공개가 꺼진 프리팹은 유지하고 개별 공개 조건은 NetworkShow가 검사합니다.
+        foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
+        {
+            if (clientId == NetworkManager.ServerClientId) continue;
+            foreach (var enemy in pending)
+            {
+                var network = enemy.NetworkObject;
+                if (network.SpawnWithObservers && !network.IsNetworkVisibleTo(clientId))
+                    network.NetworkShow(clientId);
+            }
         }
     }
 
