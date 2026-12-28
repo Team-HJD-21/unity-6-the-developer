@@ -1756278,6 +1756278,7 @@ MonoBehaviour:
     sparseEnemyPercentage: 20
     preferredMultiplier: 3
     maxEnemiesPerCell: 20
+    visibilityMargin: 2
     baseBudgetWeight: 1
     sparseBudgetBonus: 1
     playerBudgetBonus: 2
