@@ -1,6 +1,6 @@
 // 중간보스 단계별 분대 설정과 필드 시각 및 늑대 생존에 따른 기습 예고, 취소와 재발동을 검사합니다.
 // 요청 결과를 바꿔 가며 대체 위치 재시도와 같은 검사에서 발동한 다른 이벤트의 실행을 확인합니다.
-// 파일 아래의 Stage_1 통합 테스트는 별도로 실행하며 실제 자동 생산을 확인한 뒤 성공·거절 Wave를 각각 검증합니다.
+// 파일 아래의 Stage_1 통합 테스트는 실제 자동 생산을 확인한 뒤 중간보스 생성과 복수 이벤트 실행을 각각 검증합니다.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +12,7 @@ using TeamHJD.Game.Enemies.Encounter;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEditor.SceneManagement;
 
@@ -452,6 +453,22 @@ public sealed class Stage1WaveEventIntegrationTests
         }
     }
 
+    /// <summary>
+    /// 각 테스트가 재생 모드에 진입하기 전에 Stage1 호스트를 준비합니다. 직전 테스트에서 돌아온 씬을 다시 열면
+    /// 같은 에디터 갱신 중에 이미 해제된 물 표면의 미리보기 콜백이 실행될 수 있어 같은 씬은 유지합니다.
+    /// </summary>
+    private static void PrepareStage1Host()
+    {
+        const string stagePath = "Assets/Scenes/Gameplay/Stage_1.unity";
+        if (SceneManager.sceneCount != 1 || SceneManager.GetActiveScene().path != stagePath)
+            EditorSceneManager.OpenScene(stagePath);
+
+        // 테스트마다 호스트는 새로 시작하며 다른 에디터와 포트가 겹치지 않도록 빈 로컬 포트를 할당받습니다.
+        var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
+        Assert.That(transport, Is.Not.Null, "Stage_1에서 UnityTransport를 찾지 못했습니다.");
+        transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+    }
+
     /// <summary>성공과 실패에 관계없이 통합 테스트에서 시작한 플레이 모드를 종료합니다.</summary>
     [UnityTearDown]
     public System.Collections.IEnumerator StopHost()
@@ -467,10 +484,7 @@ public sealed class Stage1WaveEventIntegrationTests
     [UnityTest, Explicit("Stage_1 호스트의 중간보스 분대 설정과 광폭화 검증")]
     public System.Collections.IEnumerator Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
-        var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
-        Assert.That(transport, Is.Not.Null);
-        transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+        PrepareStage1Host();
         yield return new EnterPlayMode();
         var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
         Assert.That(binding, Is.Not.Null);
@@ -540,11 +554,7 @@ public sealed class Stage1WaveEventIntegrationTests
     [UnityTest, Explicit("Stage_1 NGO Host에서 정규 생산과 복수 이벤트를 함께 검증")]
     public System.Collections.IEnumerator Stage1_RegularWaveAndRejectedWaveBothSubmitIndependentEvents()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
-        // 다른 에디터의 Host와 충돌하지 않도록 테스트에서만 빈 로컬 포트를 할당받습니다.
-        var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
-        Assert.That(transport, Is.Not.Null, "Stage_1에서 UnityTransport를 찾지 못했습니다.");
-        transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+        PrepareStage1Host();
         yield return new EnterPlayMode();
         var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
         Assert.That(binding, Is.Not.Null, "Stage_1에서 EncounterSceneBinding을 찾지 못했습니다.");

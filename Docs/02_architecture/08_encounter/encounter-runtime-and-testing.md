@@ -51,6 +51,18 @@ Core는 Scene의 명시 소비자를 우선하고, 미지정된 이전 Scene/NGO
 
 수동 기본 상한은 `EncounterSceneBinding.manualEnemyLimit`이다. 예전 `initialEnemyLimit`은 `FormerlySerializedAs`로 읽어 기존 수동 상한을 보존한다. 정규 생산 상한은 별도 Core `encounterProduction` 설정이다.
 
+## 중간보스 분대 검증
+
+Unity Test Runner의 EditMode에서 아래 테스트를 선택한다. 호스트 테스트는 재생 모드에 진입하므로 같은 에디터에서 순차 실행한다.
+
+| 테스트 | 확인할 동작 |
+|---|---|
+| `EncounterEventSpawnTests.StageSettings_LoadsOnlyTheSelectedStagesSquads` | [스테이지별 설정](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)이 분리되고 미등록 씬에서 다른 분대를 가져오지 않는다. |
+| `EncounterRequestIntegrationTests.ActualHost_ReusesFieldBossResultUntilRetry` | EnemyTest에서 공간 부족 후 재시도, 성공 결과 재사용, 체크포인트 복원과 롤백을 확인한다. 66%에는 테스트에서만 늑대 분대를 지정한다. 같은 사건 ID로 분대를 바꾸면 거절하고 새 사건 ID로 요청하면 독립적으로 생성한다. |
+| `Stage1WaveEventIntegrationTests.Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner` | 명시적으로 선택해 실행한다. Stage1에서 첫 정규 생산 후 실제 33% 설정으로 두 쌍을 생성한다. 킹과 퀸을 서로 다른 쌍에서 한 마리씩 처치하면 각 짝만 광폭화하고 같은 사건 재요청으로 죽은 개체가 다시 생성되지 않는다. |
+
+호스트 테스트는 Core가 사건을 승인한 시점부터 Enemy의 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. 실제 점유율 도달, 이벤트 전후 체크포인트 시점 및 전원 처치에 따른 진행 재개는 Core 연동 후 별도로 확인한다.
+
 ## 저장 호환
 
 정규 생산의 다음 예약/요청 수는 기존 `world/encounter-production` writer가 저장·복원한다. `world/encounter` v1~v3의 첫 bool/double은 옛 시험 첫 요청 슬롯이다. 이전 payload의 슬롯을 소비·검증하고 새 저장에는 false/0을 기록한다. 이를 시험용 추가 스폰으로 재실행하지 않는다. 나머지 예약·분산 이력·예산·추가 출현 쿨다운은 같은 형식을 유지한다. 실제 Weather writer를 포함한 전체 월드 복원 완료를 뜻하지 않는다.

@@ -47,12 +47,14 @@ public sealed class EncounterRequestIntegrationTests
     [UnityTest]
     public IEnumerator ActualHost_TriesPlannedSpawnPointsInOrder() => RunEnemyTestHost(VerifyPlannedSpawnPoints);
 
-    /// <summary>Core의 점유율 발동은 모의하고 실제 호스트에서 Enemy 내부 이벤트 경로와 생성 결과를 검증합니다.</summary>
-    /// <returns>EnemyTest 호스트에서 한 사건을 여러 요청 ID로 실행하고 편집 모드로 돌아갑니다.</returns>
+    /// <summary>Core의 점유율 발동을 모의하고 실제 호스트에서 단계별 사건의 중복 방지와 재도전 시 결과 초기화를 검증합니다.</summary>
+    /// <returns>EnemyTest 호스트에서 두 단계의 사건을 서로 다른 요청 ID로 반복한 뒤 편집 모드로 돌아갑니다.</returns>
     [UnityTest]
     public IEnumerator ActualHost_ReusesFieldBossResultUntilRetry() => RunEnemyTestHost(VerifyFieldBossResult);
 
-    /// <summary>공간 부족으로 실패한 사건은 재시도할 수 있고, 성공한 사건은 한 개체가 사라져도 다시 생성되지 않아야 합니다.</summary>
+    /// <summary>공간 부족은 재시도할 수 있지만 한 번 성공한 사건은 개체가 사라져도 다른 분대로 바뀌거나 다시 생성되지 않아야 합니다.</summary>
+    /// <param name="executor">실제 생성 개체와 스폰 지점을 확인할 EnemyTest 호스트의 실행기입니다.</param>
+    /// <param name="match">두 단계의 생성 이력을 함께 관리할 테스트 매치입니다.</param>
     private static void VerifyFieldBossResult(EnemySpawnExecutor executor, MatchId match)
     {
         var points = executor.SpawnPointList.GetAvailableSpawnPoints().ToArray();
@@ -65,12 +67,15 @@ public sealed class EncounterRequestIntegrationTests
         var catalog = EnemySquadPresetCatalog.Load();
         Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
         var pipeline = new EncounterPipeline(match, executor, catalog, new EncounterBudgetSettings(), () => region);
-        pipeline.BindFieldBossSquads(pair, null);
-        Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out var reason), Is.True, reason);
+        // 아직 비어 있는 Stage1의 66% 슬롯은 건드리지 않고 테스트 매치에서만 구별 가능한 다른 분대를 연결합니다.
+        Assert.That(catalog.TryGetPreset("AssassinSquad", out var wolves), Is.True);
+        pipeline.BindFieldBossSquads(pair, wolves);
+        Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan33, out var reason), Is.True, reason);
+        Assert.That(pipeline.TryGetFieldBossPlan(66, out var plan66, out reason), Is.True, reason);
 
         var eventId = Guid.NewGuid();
         long sequence = 0;
-        FieldBossSpawnResult Request(Guid cause, out EncounterExecutionSummary summary)
+        FieldBossSpawnResult Request(Guid cause, EncounterEventSpawnPlan plan, out EncounterExecutionSummary summary)
         {
             var context = new EncounterExecutionContext(match, ++sequence, snapshot.Revision, EncounterRequestSource.StageProgression,
                 plan.PresetId.Value, requestGuid: Guid.NewGuid(), causeEventId: cause, origin: plan.Origin);
@@ -85,7 +90,7 @@ public sealed class EncounterRequestIntegrationTests
         void OnSpawn(EnemyNetworkController actor)
         {
             actors.Add(actor);
-            if (actors.Count == 1) nested = Request(eventId, out _);
+            if (actors.Count == 1) nested = Request(eventId, plan33, out _);
         }
 
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -100,8 +105,8 @@ public sealed class EncounterRequestIntegrationTests
                 if (point != first) point.enabled = false;
 
             // 반경이 0인 첫 지점에 한 마리만 남으면 전원 생성 조건이 적용되지 않은 것입니다.
-            Assert.That(Request(Guid.Empty, out _).Succeeded, Is.False);
-            var failed = Request(eventId, out var blocked);
+            Assert.That(Request(Guid.Empty, plan33, out _).Succeeded, Is.False);
+            var failed = Request(eventId, plan33, out var blocked);
             Assert.That(blocked.PlannedCount, Is.EqualTo(2));
             Assert.That(failed.FailureReason, Does.Contain(first.SpawnPointId));
             Assert.That(failed.ActorIds, Is.Empty);
@@ -113,7 +118,7 @@ public sealed class EncounterRequestIntegrationTests
             data.FindProperty("spawnPointId").stringValue = "FieldBossFallback";
             data.FindProperty("spawnRadius").floatValue = 2;
             data.ApplyModifiedPropertiesWithoutUndo();
-            var success = Request(eventId, out var spawned);
+            var success = Request(eventId, plan33, out var spawned);
             Assert.That(success.Succeeded, Is.True, success.FailureReason);
             Assert.That(success.EventId, Is.EqualTo(eventId));
             Assert.That(success.SpawnPointId, Is.EqualTo(next.SpawnPointId));
@@ -128,7 +133,7 @@ public sealed class EncounterRequestIntegrationTests
             var defeated = actors[0].GetComponent<EnemyHealth>();
             defeated.TakeDamage(9999);
             Assert.That(defeated.IsDead, Is.True);
-            Assert.That(Request(eventId, out var replay), Is.SameAs(success));
+            Assert.That(Request(eventId, plan33, out var replay), Is.SameAs(success));
             Assert.That(replay.SpawnedCount, Is.Zero);
             Assert.That(actors.Count, Is.EqualTo(2));
             Assert.That(pipeline.CaptureCheckpoint().Points[next.SpawnPointId], Is.EqualTo(2));
@@ -136,15 +141,33 @@ public sealed class EncounterRequestIntegrationTests
             // 복원 준비 중에는 이전 결과를 유지합니다. 적용 후에는 새 개체를 만들고 롤백하면 이전 결과가 복구됩니다.
             var restore = pipeline.PrepareEventRestore(Array.Empty<CheckpointSection>(), null);
             var rollback = pipeline.PrepareEventRestore(Array.Empty<CheckpointSection>(), null, rollback: true);
-            Assert.That(Request(eventId, out _), Is.SameAs(success));
+            Assert.That(Request(eventId, plan33, out _), Is.SameAs(success));
             actors[1].NetworkObject.Despawn(true);
             restore(0);
-            var retry = Request(eventId, out _);
+            var retry = Request(eventId, plan33, out _);
             Assert.That(retry.Succeeded, Is.True, retry.FailureReason);
             Assert.That(retry.ActorIds.Intersect(success.ActorIds), Is.Empty);
             rollback(0);
-            Assert.That(Request(eventId, out _), Is.SameAs(success));
+            Assert.That(Request(eventId, plan33, out _), Is.SameAs(success));
             Assert.That(actors.Count, Is.EqualTo(4));
+
+            // 롤백한 33% 사건 ID로 66% 분대를 요청하면 최초 결과와 생성 이력을 모두 보존해야 합니다.
+            var conflict = Request(eventId, plan66, out var rejected);
+            Assert.That(conflict.FailureReason, Is.EqualTo("FieldBossEventConflict"));
+            Assert.That(conflict.ActorIds, Is.Empty);
+            Assert.That(rejected.SpawnedCount, Is.Zero);
+            Assert.That(actors.Count, Is.EqualTo(4));
+
+            // 별개의 사건은 같은 매치에서 한 번씩 성공하고 이후 재요청은 각 단계의 개체 ID만 반환합니다.
+            var nextEventId = Guid.NewGuid();
+            var second = Request(nextEventId, plan66, out var secondSpawn);
+            Assert.That(second.Succeeded, Is.True, second.FailureReason);
+            Assert.That(second.PresetId, Is.EqualTo(wolves.SquadOrder));
+            Assert.That(secondSpawn.SpawnedCount, Is.EqualTo(2));
+            Assert.That(second.ActorIds, Is.EqualTo(actors.Skip(4).Select(actor => actor.GetComponent<SceneEntityIdentity>().EntityId)));
+            Assert.That(Request(nextEventId, plan66, out _), Is.SameAs(second));
+            Assert.That(Request(eventId, plan33, out _), Is.SameAs(success));
+            Assert.That(actors.Count, Is.EqualTo(6));
         }
         finally
         {
