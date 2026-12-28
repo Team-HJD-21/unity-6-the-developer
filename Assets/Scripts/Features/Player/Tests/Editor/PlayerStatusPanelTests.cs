@@ -133,8 +133,7 @@ public sealed class PlayerStatusPanelTests
             Assert.That(created,Is.Not.Null,"The first hub needs a UI input system before the armory or field has been opened.");
             Assert.That(created.currentInputModule,Is.TypeOf<UnityEngine.InputSystem.UI.InputSystemUIInputModule>());
             var panel=binding.Panel;
-            var experience=_player.GetComponent<PlayerExperience>();
-            while(experience.Level<4)Assert.That(experience.AddExperience((int)experience.RemainingToNextLevel),Is.True);
+            PlayerSkillResearchTestHub.Reach(_player.GetComponent<PlayerSkillResearch>(), 2, 12);
             Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
             Assert.That(panel.TryOpen(),Is.True);
             var tree=panel.GetComponentInChildren<PlayerSkillTreePanel>(true);
@@ -368,7 +367,7 @@ public sealed class PlayerStatusPanelTests
             Assert.That(backLabel.font.HasCharacters(backLabel.text), Is.True);
 
             var research = _player.GetComponent<PlayerSkillResearch>();
-            PlayerSkillResearchTestHub.GrantTokens(research, 2);
+            PlayerSkillResearchTestHub.GrantCombatTokens(research, 2);
             tree.Select(PlayerSkillId.DualWield);
             tree.Unlock();
             tree.Upgrade();
@@ -527,7 +526,7 @@ public sealed class PlayerStatusPanelTests
         int granted = 0;
         experience.ExperienceGranted += amount => granted += amount;
         button.onClick.Invoke();
-        Assert.That(granted, Is.EqualTo(9900 - 147));
+        Assert.That(granted, Is.EqualTo(PlayerExperienceState.Campaign().TotalRequiredForLevel(100) - 147));
         Assert.That(experience.Level, Is.EqualTo(100));
         Assert.That(stats.AvailablePoints, Is.Zero);
         Assert.That(stats.CanClaimReward(100), Is.True);
@@ -538,6 +537,53 @@ public sealed class PlayerStatusPanelTests
         yield return null;
         Assert.That(debug.transform.Find("Debug Level 100").GetComponent<Button>(), Is.SameAs(button));
         Assert.That(button.interactable, Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator CombatXpBarTracksTheCurrentCampaignLevel()
+    {
+        var xp = _player.GetComponent<PlayerExperience>();
+        var hud = _hud.GetComponent<PlayerExperienceView>();
+        T Read<T>(string name) => (T)typeof(PlayerExperienceView).GetField(name, Private).GetValue(hud);
+        Assert.That(xp.AddExperience(1200), Is.True);
+        yield return null;
+        var clip = Read<RectTransform>("_experienceClip");
+        var label = Read<TMP_Text>("_experienceText");
+        Assert.That(clip.rect.width, Is.EqualTo(Read<float>("_barWidth") / 2).Within(.01f));
+        Assert.That(label.text, Is.EqualTo($"XP {50f:0.0}%"));
+        Assert.That(xp.AddExperience(1200), Is.True);
+        Assert.That(clip.rect.width, Is.EqualTo(0).Within(.01f));
+        Assert.That(Read<TMP_Text>("_levelText").text, Is.EqualTo("02"));
+    }
+
+    [UnityTest]
+    public IEnumerator SkillProgressLocksUpdateWithoutSpendingTokensWhileTheTreeIsOpen()
+    {
+        var research = _player.GetComponent<PlayerSkillResearch>();
+        PlayerSkillResearchTestHub.GrantTokens(research, 2);
+        Assert.That(_panel.TryOpen(), Is.True);
+        var tree = Field<PlayerSkillTreePanel>("_skillTree");
+        tree.Open();
+        tree.Select(PlayerSkillId.PlayerTurret);
+        var map = (RectTransform)typeof(PlayerSkillTreePanel).GetField("_map", Private).GetValue(tree);
+        var turret = System.Array.Find(map.GetComponentsInChildren<Button>(), button =>
+            button.transform.Find("Title").GetComponent<TMP_Text>().text == PlayerSkillDescriptions.Name(PlayerSkillId.PlayerTurret));
+        var shade = turret.transform.Find("Progress Lock").GetComponent<Image>();
+        Assert.That(shade.gameObject.activeInHierarchy, Is.True);
+        Assert.That(shade.raycastTarget, Is.False);
+        Assert.That(shade.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Lv.4"));
+        Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.False);
+        Assert.That(research.Tokens, Is.EqualTo(2));
+        PlayerSkillResearchTestHub.Reach(research, 1, 4);
+        yield return null;
+        Assert.That(shade.gameObject.activeSelf, Is.False);
+        Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
+        PlayerSkillResearchTestHub.Reach(research, 1, 12);
+        Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.False);
+        Assert.That(research.Tokens, Is.EqualTo(1));
+        PlayerSkillResearchTestHub.Reach(research, 2, 12);
+        Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Assert.That(research.Tokens, Is.Zero);
     }
 
     [UnityTest]
@@ -594,7 +640,7 @@ public sealed class PlayerStatusPanelTests
     public IEnumerator PassiveListScrollsFromThreeWeaponRowsToCombatAndSkillUpgrades()
     {
         var research = _player.GetComponent<PlayerSkillResearch>();
-        PlayerSkillResearchTestHub.GrantTokens(research, 10);
+        PlayerSkillResearchTestHub.GrantCombatTokens(research, 10);
         Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         Assert.That(research.TryUnlock(PlayerSkillId.Hologram), Is.True);
         Assert.That(_panel.TryOpen(), Is.True);
@@ -664,7 +710,7 @@ public sealed class PlayerStatusPanelTests
     public IEnumerator SkillTerminalShowsAllUpgradeDescriptionsWithoutClipping()
     {
         var research = _player.GetComponent<PlayerSkillResearch>();
-        PlayerSkillResearchTestHub.GrantTokens(research, 40);
+        PlayerSkillResearchTestHub.GrantCombatTokens(research, 40);
         foreach (var id in new[] { PlayerSkillId.DualWield, PlayerSkillId.PlayerTurret, PlayerSkillId.EnergyBarrier,
             PlayerSkillId.LureBeacon, PlayerSkillId.Portal, PlayerSkillId.Hologram, PlayerSkillId.AttackDrone })
             Assert.That(research.TryUnlock(id), Is.True, id.ToString());
@@ -714,7 +760,7 @@ public sealed class PlayerStatusPanelTests
     {
         Assert.That(_panel.TryOpen(), Is.True);
         var debug = Field<PlayerProgressionDebugPanel>("_debugPanel");
-        var addXp = (Button)typeof(PlayerProgressionDebugPanel).GetField("_addHundredButton", Private).GetValue(debug);
+        var addXp = (Button)typeof(PlayerProgressionDebugPanel).GetField("_nextLevelButton", Private).GetValue(debug);
         addXp.onClick.Invoke();
         var experience = _player.GetComponent<PlayerExperience>();
         var stats = _player.GetComponent<PlayerBaseStats>();
@@ -771,6 +817,7 @@ public sealed class PlayerStatusPanelTests
         Assert.That(_player.GetComponent<PlayerAttack>().TryGetCurrentWeaponStats(out var weapon), Is.True);
         Assert.That(weapon.Damage, Is.EqualTo(13 * 1.05f).Within(.001f));
         Assert.That(stats.ScaleWeaponDamage(20), Is.EqualTo(21).Within(.001f));
+        PlayerSkillResearchTestHub.Reach(research, 2, 12);
         PlayerSkillResearchTestHub.GrantTokens(research, 15);
         yield return null;
         for (int level = 2; level <= 5; level++)
@@ -810,7 +857,7 @@ public sealed class PlayerStatusPanelTests
         var controls = _player.GetComponent<PlayerControlState>();
         foreach (string prefab in new[] { "InitialStagePlayerHUD", "PlayerHubStatusHUD" })
         {
-            Assert.That(experience.AddExperience(2000), Is.True);
+            Assert.That(experience.AddExperience((int)experience.RemainingToLevel(experience.Level + 20)), Is.True);
             Assert.That(stats.TryClaimReward(experience.Level), Is.True);
             var authored = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/UI/{prefab}.prefab")
                 .GetComponentInChildren<PlayerLevelRewardsView>(true);
@@ -879,7 +926,7 @@ public sealed class PlayerStatusPanelTests
     {
         var experience = _player.GetComponent<PlayerExperience>();
         var stats = _player.GetComponent<PlayerBaseStats>();
-        Assert.That(experience.AddExperience(400), Is.True);
+        Assert.That(experience.AddExperience((int)experience.RemainingToLevel(5)), Is.True);
         Assert.That(experience.Level, Is.EqualTo(5));
         _replacement = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab"));
         var otherStats = _replacement.GetComponent<PlayerBaseStats>();
@@ -929,7 +976,7 @@ public sealed class PlayerStatusPanelTests
     {
         var experience = _player.GetComponent<PlayerExperience>();
         var stats = _player.GetComponent<PlayerBaseStats>();
-        Assert.That(experience.AddExperience(5000), Is.True);
+        Assert.That(experience.AddExperience((int)experience.RemainingToLevel(51)), Is.True);
         for (int level = 2; level <= 4; level++)
         { Assert.That(stats.TryClaimReward(level), Is.True); Assert.That(stats.TryInvest(PlayerBaseStat.CriticalChance), Is.True); }
         var random = new CriticalRandom();

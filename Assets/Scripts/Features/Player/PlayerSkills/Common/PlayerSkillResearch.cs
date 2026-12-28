@@ -268,7 +268,35 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         (id != PlayerSkillId.OrbitalStrike || HasWeaponUltimate(_unlocked)) &&
         (WeaponTraitPrerequisite(id) is not PlayerPassiveSkill trait || PassiveRank(trait) > 0);
 
+    // 이미 해금한 스킬은 유지하고, 신규 해금에만 도달 스테이지와 플레이어 레벨을 함께 적용합니다.
+    public static (int Stage, int Level) UnlockRequirement(PlayerSkillId id) => id switch
+    {
+        PlayerSkillId.Bomb => (1, 1),
+        PlayerSkillId.PlayerTurret => (1, 4),
+        PlayerSkillId.DualWield => (2, 12),
+        PlayerSkillId.EnergyBarrier => (2, 14),
+        PlayerSkillId.LureBeacon => (3, 16),
+        PlayerSkillId.AttackDrone => (3, 18),
+        PlayerSkillId.Portal => (4, 21),
+        PlayerSkillId.Hologram => (5, 25),
+        PlayerSkillId.FocusedBarrage or PlayerSkillId.CryoBurst or PlayerSkillId.PrecisionShot => (6, 30),
+        PlayerSkillId.OrbitalStrike => (8, 40),
+        _ => throw new ArgumentOutOfRangeException(nameof(id))
+    };
+
+    internal int PlayerLevel => _experience.Level;
+    internal int HighestStage => _experience.HighestStage;
+
+    public bool MeetsUnlockProgress(PlayerSkillId id)
+    {
+        if (!IsKnown(id)) return false;
+        if (IsUnlocked(id)) return true;
+        var required = UnlockRequirement(id);
+        return HighestStage >= required.Stage && PlayerLevel >= required.Level;
+    }
+
     public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && Tokens > 0 &&
+        MeetsUnlockProgress(id) &&
         HasSkillPrerequisites(id) && _controller.IsConfiguredSkill(id);
     public bool TryUnlock(PlayerSkillId id)
     {

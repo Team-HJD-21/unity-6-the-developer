@@ -52,7 +52,7 @@ public sealed class PlayerTurretSlotRuntimeTests
         _player.GetComponent<PlayerWeaponVisual>().BindPresentationRandom(new TeamHJD.Game.Application.RandomService(123));
         SceneManager.MoveGameObjectToScene(_player, _scene);
         _controller = _player.GetComponent<PlayerSkillController>(); _skill = _player.GetComponent<PlayerTurretSkill>();
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(900), Is.True);
+        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience((int)PlayerExperienceState.Campaign().TotalRequiredForLevel(10)), Is.True);
         Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.True);
         Assert.That(_controller.Research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(_controller.Research, 1, PlayerSkillId.PlayerTurret), Is.True);
@@ -321,7 +321,7 @@ public sealed class PlayerTurretSlotRuntimeTests
     [UnityTest]
     public IEnumerator UpgradedSpannerPrimaryAttackIncreasesRepairAndShowsHealthWithoutHover()
     {
-        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(1000), Is.True);
+        Assert.That(_player.GetComponent<PlayerExperience>().AddExperience((int)_player.GetComponent<PlayerExperience>().RemainingToLevel(20)), Is.True);
         Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.True);
         var armory = _player.GetComponent<PlayerArmory>();
         Assert.That(armory.State.Upgrade(WeaponType.Spanner), Is.True);

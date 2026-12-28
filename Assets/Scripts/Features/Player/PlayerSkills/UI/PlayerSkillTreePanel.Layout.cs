@@ -341,13 +341,21 @@ public sealed partial class PlayerSkillTreePanel
         Format(card.State, 0, 141, 188, 29, 19, Quiet, TextAlignmentOptions.Center);
     }
 
-    private static void AddCardIcon(SkillCard card, float x, float y)
+    private void AddCardIcon(SkillCard card, float x, float y)
     {
         var rect = (RectTransform)card.Button.transform;
         card.Frame = SurfaceAt(rect, "Icon Frame", x, y, 100, 100, Line);
         card.Frame.transform.SetAsFirstSibling();
         card.Inset = SurfaceAt(card.Frame.transform, "Inset", 3, 3, 94, 94, Surface);
         Box(card.Icon.transform, x + 18, y + 18, 64, 64);
+        if (!card.Passive.HasValue)
+        {
+            var gate = PlayerSkillResearch.UnlockRequirement(card.Skill);
+            card.Gate = SurfaceAt(rect, "Progress Lock", x + 3, y + 3, 94, 94, new Color(0, 0, 0, .72f));
+            var label = Caption(card.Gate.transform, "Required Level", $"Lv.{gate.Level}",
+                0, 22, 94, 46, 28, Paper, TextAlignmentOptions.Center);
+            label.raycastTarget = false;
+        }
         card.Lock = new GameObject("Lock Mark", typeof(RectTransform), typeof(CombatHudSymbol)).GetComponent<CombatHudSymbol>();
         card.Lock.transform.SetParent(rect, false);
         Box(card.Lock.transform, x + 75, y + 75, 22, 22);

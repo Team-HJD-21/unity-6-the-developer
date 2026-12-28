@@ -83,6 +83,30 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator ExperienceMigratesFractionAndRoundTripsHighestStageWithoutGrantingRewards()
+    {
+        using (var old = ExperienceStep(350)) old.Apply();
+        Assert.That(_experience.Level, Is.EqualTo(4));
+        Assert.That(_experience.Progress, Is.EqualTo(.5f));
+        PlayerSkillResearchTestHub.Reach(_research, 3, 4);
+        var writer = (ICheckpointParticipant)_experience;
+        var saved = writer.Capture(_context, _codec);
+        using (var old = ExperienceStep(0)) old.Apply();
+        Assert.That(_experience.HighestStage, Is.EqualTo(1));
+        using (var step = writer.PrepareRestore(RestoreContext(saved), saved, _codec))
+        {
+            step.Apply();
+            Assert.That(_experience.HighestStage, Is.EqualTo(3));
+            Assert.That(_experience.TotalExperience, Is.EqualTo(19000));
+            step.Rollback();
+        }
+        yield return null;
+        Assert.That(_experience.HighestStage, Is.EqualTo(1));
+        Assert.That(_experience.Level, Is.EqualTo(1));
+        Assert.That(_research.Tokens, Is.Zero);
+    }
+
+    [UnityTest]
     public IEnumerator VersionOneBaseStatsImportOnlyTheFirstSuccessfulWorldResearch()
     {
         using (var xp = ExperienceStep(1900)) xp.Apply();
@@ -112,6 +136,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         using (var step = growth.PrepareRestore(RestoreContext(interim), interim, _codec)) step.Apply();
         var world = (ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();
         var empty = world.Capture(_context, _codec);
+        PlayerSkillResearchTestHub.Reach(_research, 2, 12);
         Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.DualWield), Is.True);
@@ -233,7 +258,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         yield return null;
         Assert.That(_research.Tokens,Is.EqualTo(17));Assert.That(_armory.State.Tokens,Is.EqualTo(2));
         _research.enabled=false;_armory.enabled=false;
-        Assert.That(_experience.AddExperience(1000),Is.True);
+        Assert.That(_experience.AddExperience((int)_experience.RemainingToLevel(30)),Is.True);
         Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         _research.enabled=true;_armory.enabled=true;
         Assert.That(_research.Tokens,Is.EqualTo(27));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
@@ -325,7 +350,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         foreach(var skill in new MonoBehaviour[]{barrier,beacon})
         {var data=new SerializedObject(skill);data.FindProperty("_duration").floatValue=8;data.ApplyModifiedPropertiesWithoutUndo();}
         Assert.That(barrier.EffectDuration,Is.EqualTo(20));Assert.That(beacon.EffectDuration,Is.EqualTo(20));
-        PlayerSkillResearchTestHub.GrantTokens(_research,9);
+        PlayerSkillResearchTestHub.GrantCombatTokens(_research,9);
         foreach(var id in new[]{PlayerSkillId.PlayerTurret,PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})Assert.That(_research.TryUnlock(id),Is.True);
         foreach(var id in new[]{PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})
         {Assert.That(_research.TryUpgrade(id),Is.True);Assert.That(_research.TryUpgrade(id),Is.True);}

@@ -13,38 +13,64 @@ public sealed partial class PlayerExperience : IGrowthCheckpointParticipant
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ??
         throw new InvalidOperationException("Bind the Player identity before saving experience.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/experience";
-    int ICheckpointParticipant.Version => 1;
+    private const int ExperienceVersion = 2;
+    int ICheckpointParticipant.Version => ExperienceVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.Progression;
     int ICheckpointParticipant.RestoreOrder => 230;
 
     CheckpointSection ICheckpointParticipant.Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context);
-        return codec.Write(((ICheckpointParticipant)this).Key, 1, CheckpointSectionKind.Progression, writer =>
+        return codec.Write(((ICheckpointParticipant)this).Key, ExperienceVersion, CheckpointSectionKind.Progression, writer =>
         {
             codec.WriteText(writer, CheckpointIdentity.PlayerId.Value);
-            writer.Write(State.FirstLevelExperience); writer.Write(State.ExperienceIncreasePerLevel); writer.Write(State.MaximumLevel);
+            writer.Write(State.MaximumLevel);
             writer.Write(TotalExperience);
+            writer.Write(HighestStage);
         });
     }
 
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        long target = codec.Read(section, 1, reader =>
+        if (section.Version != 1 && section.Version != ExperienceVersion)
+            throw new InvalidDataException("Unsupported experience version.");
+        var target = codec.Read(section, section.Version, reader =>
         {
-            if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value ||
-                reader.ReadInt32() != State.FirstLevelExperience || reader.ReadInt32() != State.ExperienceIncreasePerLevel ||
-                reader.ReadInt32() != State.MaximumLevel) throw new InvalidDataException("Saved Player experience configuration does not match.");
+            if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value)
+                throw new InvalidDataException("Saved Player experience identity does not match.");
+            if (section.Version == 1 && (reader.ReadInt32() != _firstLevelExperience ||
+                reader.ReadInt32() != _experienceIncreasePerLevel))
+                throw new InvalidDataException("Saved Player experience configuration does not match.");
+            if (reader.ReadInt32() != State.MaximumLevel) throw new InvalidDataException("Saved level cap does not match.");
             long total = reader.ReadInt64();
-            if (total < 0 || total > State.TotalRequiredForLevel(State.MaximumLevel)) throw new InvalidDataException("Invalid saved Player experience.");
-            return total;
+            int stage = section.Version == 1 ? 1 : reader.ReadInt32();
+            if (stage < 1 || stage > 8 || total < 0) throw new InvalidDataException("Invalid saved progression.");
+            if (section.Version == 1)
+            {
+                var old = new PlayerExperienceState(_firstLevelExperience, _experienceIncreasePerLevel, State.MaximumLevel);
+                if (total > old.TotalRequiredForLevel(old.MaximumLevel)) throw new InvalidDataException("Invalid legacy experience.");
+                old.RestoreTotalExperience(total);
+                total = State.TotalRequiredForLevel(old.Level);
+                if (!old.IsMaximumLevel)
+                    total += (State.TotalRequiredForLevel(old.Level + 1) - total) * old.ExperienceInLevel / old.RequiredExperience;
+            }
+            if (total > State.TotalRequiredForLevel(State.MaximumLevel)) throw new InvalidDataException("Invalid saved Player experience.");
+            return (total, stage);
         });
         long backup = TotalExperience;
-        return new CheckpointRestoreStep(() => RestoreExperience(target), () => RestoreExperience(backup));
+        int previousStage = HighestStage;
+        return new CheckpointRestoreStep(() => RestoreExperience(target.total, target.stage),
+            () => RestoreExperience(backup, previousStage));
     }
 
-    private void RestoreExperience(long total) { State.RestoreTotalExperience(total); Changed?.Invoke(); }
+    private void RestoreExperience(long total, int stage)
+    {
+        State.RestoreTotalExperience(total);
+        HighestStage = stage;
+        _observedScene = -1;
+        Changed?.Invoke();
+    }
     private void RequireCheckpointPlayer(CheckpointCaptureContext context)
     {
         var identity = CheckpointIdentity;

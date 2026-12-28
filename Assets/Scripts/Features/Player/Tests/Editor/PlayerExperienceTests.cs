@@ -126,10 +126,53 @@ public sealed class PlayerExperienceTests
         {
             typeof(PlayerEnemyExperienceReward).GetField("_experienceReward", Private).SetValue(enemy.GetComponent<PlayerEnemyExperienceReward>(), 250);
             health.TakeDamage(health.MaxHealth);
-            Assert.That(first.Level, Is.EqualTo(3));
-            Assert.That(first.ExperienceInLevel, Is.EqualTo(50));
+            Assert.That(first.Level, Is.EqualTo(1));
+            Assert.That(first.ExperienceInLevel, Is.EqualTo(250));
             Assert.That(second.TotalExperience, Is.EqualTo(250));
         });
+    }
+
+    [Test]
+    public void OnlyNumberedGameplayStagesAdvancePersonalProgress()
+    {
+        WithLocalPlayers((first, second, enemy, health) =>
+        {
+            first.RecordStageEntry("Assets/Scenes/Reference/Stages/Stage_2.unity");
+            first.RecordStageEntry("Assets/Scenes/Gameplay/Stage_1_Tutorial.unity");
+            first.RecordStageEntry("Assets/Scenes/Gameplay/Stage_9.unity");
+            Assert.That(first.HighestStage, Is.EqualTo(1));
+            first.RecordStageEntry("Assets/Scenes/Gameplay/Stage_6.unity");
+            first.RecordStageEntry("Assets/Scenes/Gameplay/Stage_2.unity");
+            first.RecordStageEntry("Assets/Scenes/Spaceship/Spaceship.unity");
+            Assert.That(first.HighestStage, Is.EqualTo(6));
+            Assert.That(second.HighestStage, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void CampaignThresholdsDriveTheBarAndDemoRewards()
+    {
+        var state = PlayerExperienceState.Campaign();
+        Assert.That(state.RequiredExperience, Is.EqualTo(2400));
+        state.AddExperience(1200);
+        Assert.That(state.Progress, Is.EqualTo(.5f));
+        state.RestoreTotalExperience(11999);
+        Assert.That(state.Level, Is.EqualTo(3));
+        state.AddExperience(1);
+        Assert.That(state.Level, Is.EqualTo(4));
+        Assert.That(state.Progress, Is.Zero);
+        Assert.That(state.RequiredExperience, Is.EqualTo(14000));
+        int field = 1800 * PlayerEnemyExperienceReward.RewardFor("Slime", 10) +
+                    480 * PlayerEnemyExperienceReward.RewardFor("BlackWolf", 10) +
+                    120 * PlayerEnemyExperienceReward.RewardFor("GreenGolem", 10);
+        Assert.That(field, Is.EqualTo(288000));
+        state.RestoreTotalExperience(field);
+        Assert.That(state.Level, Is.EqualTo(10));
+        state.AddExperience(PlayerEnemyExperienceReward.RewardFor("Stage1Boss", 10));
+        Assert.That(state.Level, Is.EqualTo(11));
+        Assert.That(state.ExperienceInLevel, Is.EqualTo(38000));
+        for (int level = 2; level <= state.MaximumLevel; level++)
+            Assert.That(state.TotalRequiredForLevel(level), Is.GreaterThan(state.TotalRequiredForLevel(level - 1)));
     }
 
     [Test]
