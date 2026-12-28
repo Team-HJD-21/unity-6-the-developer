@@ -111,7 +111,8 @@ namespace TeamHJD.Game.Infrastructure.Tests
         {
             yield return ConnectPair();
             var generation = Guid.NewGuid();
-            using var host = new NgoFieldPlayerTransport(_host, generation);
+            var hostPlayer = new PlayerId("host");
+            using var host = new NgoFieldPlayerTransport(_host, generation, hostPlayer);
             int seen = 0;
             (ulong Sender, uint Seq, Vector2 Offset, float Aspect) received = default;
             host.ViewReceived += (sender, seq, offset, aspect) =>
@@ -119,9 +120,9 @@ namespace TeamHJD.Game.Infrastructure.Tests
                 received = (sender, seq, offset, aspect);
                 seen++;
             };
-            using (var previous = new NgoFieldPlayerTransport(_client, Guid.NewGuid()))
+            using (var previous = new NgoFieldPlayerTransport(_client, Guid.NewGuid(), hostPlayer))
                 previous.SendView(99, Vector2.zero, 1.5f);
-            using var guest = new NgoFieldPlayerTransport(_client, generation);
+            using var guest = new NgoFieldPlayerTransport(_client, generation, hostPlayer);
             guest.SendView(1, Vector2.zero, float.NaN);
             guest.SendView(2, Vector2.zero, 100);
             guest.SendView(3, new Vector2(float.PositiveInfinity, 0), 1);
