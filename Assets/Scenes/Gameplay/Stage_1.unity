@@ -1750008,6 +1750008,10 @@ MonoBehaviour:
   land: {fileID: 141550351}
   water: {fileID: 11400000, guid: 320748b2777e34a78aba9639370011ea, type: 2}
   cellsPerSecond: 1.5
+  profile: {fileID: 0}
+  previewInEditMode: 0
+  stillWaterAreas: []
+  stillWaterFeather: 3
 --- !u!1 &754445345
 GameObject:
   m_ObjectHideFlags: 0
