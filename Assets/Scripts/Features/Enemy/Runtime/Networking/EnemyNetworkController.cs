@@ -21,6 +21,7 @@ public partial class EnemyNetworkController : NetworkBehaviour
 
     [Header("스폰 충돌 유예")]
     [SerializeField] private Collider2D footCollider;
+    internal Collider2D FootCollider => footCollider;
     // 기존 독립 시험에서 사용하는 로컬 실행 설정이다.
 
     [Header("임시 로컬 테스트 — 추후 제거 가능")]
@@ -375,9 +376,14 @@ public partial class EnemyNetworkController : NetworkBehaviour
             hitDeathVisual?.PlayCryoHit(current);
     }
 
+    /// <summary>일반 피격과 최종보스 전용 피격을 구분하고 실제 피해량을 표시한다.</summary>
     private void PlayHitFeedback(int damage, bool lethal, bool isCryoDamage, EnemyHitDeathVisual.BodyReaction bodyReaction)
     {
-        if (!isCryoDamage)
+        if (!isCryoDamage && !lethal && IsClient && enemyController is Stage1BossController boss)
+        {
+            boss.PlayHitVisual(bodyReaction);
+        }
+        else if (!isCryoDamage)
         {
             if (!lethal)
                 hitDeathVisual?.PlayHitFlash(bodyReaction);
