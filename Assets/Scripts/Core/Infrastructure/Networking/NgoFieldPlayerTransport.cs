@@ -7,12 +7,12 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Infrastructure
 {
-    /// <summary>Match 세대별로 Client 이동 의도와 Host 확정 위치·체력을 교환합니다.</summary>
+    /// <summary>Match 세대별로 Client 이동 의도와 Host 확정 필드 상태를 교환합니다.</summary>
     public sealed partial class NgoFieldPlayerTransport : IDisposable
     {
-        private const string Channel = "teamhjd.match.field-player.v2";
+        private const string Channel = "teamhjd.match.field-player.v3";
         private const int InputBytes = 32;
-        private const int StateBytes = 52;
+        private const int StateBytes = 57;
         private readonly NetworkManager _manager;
         private readonly CustomMessagingManager _messages;
         // 카메라 정보는 이동·전투 입력의 전송 형식을 변경하지 않습니다.
@@ -24,7 +24,7 @@ namespace TeamHJD.Game.Infrastructure
         private bool _disposed;
 
         public event Action<ulong, uint, Vector2, uint> InputReceived;
-        public event Action<uint, Vector2, int, int, FieldPartnerState?> StateReceived;
+        public event Action<uint, Vector2, int, int, float, bool, FieldPartnerState?> StateReceived;
         private readonly PlayerId _hostPlayer;
 
         public NgoFieldPlayerTransport(NetworkManager manager, Guid descriptorId, PlayerId hostPlayer)
@@ -54,13 +54,15 @@ namespace TeamHJD.Game.Infrastructure
         }
 
         public void SendState(ulong connection, uint sequence, Vector2 position, int health, int maximumHealth,
-            FieldPartnerState? partner)
+            float speedMultiplier, bool rooted, FieldPartnerState? partner)
         {
             if (_disposed || !_manager.IsServer || _manager.ShutdownInProgress || !IsRemotePeer(connection)) return;
             using var writer = new FastBufferWriter(StateBytes, Allocator.Temp);
             WriteHeader(writer, sequence, position);
             writer.WriteValueSafe(health);
             writer.WriteValueSafe(maximumHealth);
+            writer.WriteValueSafe(speedMultiplier);
+            writer.WriteValueSafe(rooted ? (byte)1 : (byte)0);
             // Host가 Field를 방문하지 않는 동안에는 최대 체력 0으로 이전 위치를 지웁니다.
             writer.WriteValueSafe((float)(partner?.Position.X ?? 0));
             writer.WriteValueSafe((float)(partner?.Position.Y ?? 0));
@@ -108,15 +110,18 @@ namespace TeamHJD.Game.Infrastructure
             {
                 reader.ReadValueSafe(out int health);
                 reader.ReadValueSafe(out int maximumHealth);
+                reader.ReadValueSafe(out float speedMultiplier);
+                reader.ReadValueSafe(out byte rooted);
                 reader.ReadValueSafe(out float x);
                 reader.ReadValueSafe(out float y);
                 reader.ReadValueSafe(out int partnerHealth);
                 reader.ReadValueSafe(out int partnerMaximum);
                 if (maximumHealth <= 0 || health < 0 || health > maximumHealth ||
+                    !float.IsFinite(speedMultiplier) || speedMultiplier <= 0f || speedMultiplier > 1f || rooted > 1 ||
                     !float.IsFinite(x) || !float.IsFinite(y) || partnerHealth < 0 || partnerHealth > partnerMaximum) return;
                 FieldPartnerState? partner = partnerMaximum == 0 ? null :
                     new FieldPartnerState(_hostPlayer, new BattlefieldPoint(x, y), partnerHealth, partnerMaximum);
-                StateReceived?.Invoke(sequence, value, health, maximumHealth, partner);
+                StateReceived?.Invoke(sequence, value, health, maximumHealth, speedMultiplier, rooted == 1, partner);
             }
         }
 
