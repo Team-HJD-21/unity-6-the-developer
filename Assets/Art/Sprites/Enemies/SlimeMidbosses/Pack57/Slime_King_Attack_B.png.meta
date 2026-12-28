@@ -1,0 +1,949 @@
+fileFormatVersion: 2
+guid: fff83007378fd7a4cb46afb4970ffb39
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 8366821164023778921
+    second: Slime_King_Attack_B_0
+  - first:
+      213: 4766134739239634253
+    second: Slime_King_Attack_B_1
+  - first:
+      213: -7449077050089006900
+    second: Slime_King_Attack_B_2
+  - first:
+      213: 1631499339127836489
+    second: Slime_King_Attack_B_3
+  - first:
+      213: -8149266346493576906
+    second: Slime_King_Attack_B_4
+  - first:
+      213: 7011958882247203443
+    second: Slime_King_Attack_B_5
+  - first:
+      213: -3849943585366481726
+    second: Slime_King_Attack_B_6
+  - first:
+      213: 8344952924632266119
+    second: Slime_King_Attack_B_7
+  - first:
+      213: -1772741502561632504
+    second: Slime_King_Attack_B_8
+  - first:
+      213: 1294832004201869149
+    second: Slime_King_Attack_B_9
+  - first:
+      213: -3562346159848230893
+    second: Slime_King_Attack_B_10
+  - first:
+      213: -8397966702804217140
+    second: Slime_King_Attack_B_11
+  - first:
+      213: 7695513678488621809
+    second: Slime_King_Attack_B_12
+  - first:
+      213: 3146981324885192640
+    second: Slime_King_Attack_B_13
+  - first:
+      213: -1927389824927771057
+    second: Slime_King_Attack_B_14
+  - first:
+      213: -4236084356096155927
+    second: Slime_King_Attack_B_15
+  - first:
+      213: 1209738126135819341
+    second: Slime_King_Attack_B_16
+  - first:
+      213: -7822768521563854770
+    second: Slime_King_Attack_B_17
+  - first:
+      213: 6562941342868510101
+    second: Slime_King_Attack_B_18
+  - first:
+      213: 7456871912603708418
+    second: Slime_King_Attack_B_19
+  - first:
+      213: -1292166791169943991
+    second: Slime_King_Attack_B_20
+  - first:
+      213: -2532202301141120540
+    second: Slime_King_Attack_B_21
+  - first:
+      213: 2228308696950732344
+    second: Slime_King_Attack_B_22
+  - first:
+      213: 5578040480718539444
+    second: Slime_King_Attack_B_23
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 19
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_10
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 19}
+        - {x: 21, y: 19}
+        - {x: 21, y: -11}
+        - {x: 20, y: -11}
+        - {x: 20, y: -13}
+        - {x: 18, y: -13}
+        - {x: 18, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 310f44faa01009ec0800000000000000
+      internalID: -3562346159848230893
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_11
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 18}
+        - {x: 19, y: 18}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc2dbc337cd647b80800000000000000
+      internalID: -8397966702804217140
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 20}
+        - {x: 17, y: 20}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1f259720be4fbca60800000000000000
+      internalID: 7695513678488621809
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0cfe19077d25cab20800000000000000
+      internalID: 3146981324885192640
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f465a7d7a298045e0800000000000000
+      internalID: -1927389824927771057
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ee9c4cc8b76635c0800000000000000
+      internalID: -4236084356096155927
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -21, y: 19}
+        - {x: 19, y: 19}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -18, y: -14}
+        - {x: -18, y: -13}
+        - {x: -20, y: -13}
+        - {x: -20, y: -11}
+        - {x: -21, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d4c729f8a6ad9c010800000000000000
+      internalID: 1209738126135819341
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 18}
+        - {x: 18, y: 18}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e482418f971ff6390800000000000000
+      internalID: -7822768521563854770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_18
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 14}
+        - {x: 18, y: 14}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 595176f1160441b50800000000000000
+      internalID: 6562941342868510101
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_19
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 20ce45e0f712c7760800000000000000
+      internalID: 7456871912603708418
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_20
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 94652cd462d411ee0800000000000000
+      internalID: -1292166791169943991
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_21
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4e98e0d5c6fcbdcd0800000000000000
+      internalID: -2532202301141120540
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_22
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 15}
+        - {x: 18, y: 15}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 83679ab24fa8cee10800000000000000
+      internalID: 2228308696950732344
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_23
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 15}
+        - {x: 17, y: 15}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4ba4af3734e296d40800000000000000
+      internalID: 5578040480718539444
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 19}
+        - {x: 18, y: 19}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1202feb89d1bd4249929cf030c29fbae
+      internalID: 547333273
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fe51d5e339c2bb44c92ebdf1a2813bc8
+      internalID: -1463850794
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cb0761349e1da384996030d06d1f712a
+      internalID: 1203549966
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c50035e75da54ee49b85bfa40ba6a88d
+      internalID: 502385884
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 20}
+        - {x: 18, y: 20}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 91bcbf702c93ddd4aa943d80ef1fee29
+      internalID: -304192573
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 20}
+        - {x: 17, y: 20}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 70bb4adc2f3c5ea4093a23ed2b989bd3
+      internalID: 1844922483
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_06
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 20}
+        - {x: 19, y: 20}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 117f53d53970f084888d8ced500d16cd
+      internalID: 238380771
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_07
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 055043977dcde1f448ba7679c1dcb9dd
+      internalID: 897777423
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_08
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2170d8f2cfa3f7e46800d8d7ab3315c0
+      internalID: -100376062
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Attack_B_09
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2307c312f8988204bbee2ef0be630042
+      internalID: -925742887
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: b0cb25a6bb0c8b94ba195d70e1feedd2
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Slime_King_Attack_B_00: 547333273
+      Slime_King_Attack_B_01: -1463850794
+      Slime_King_Attack_B_02: 1203549966
+      Slime_King_Attack_B_03: 502385884
+      Slime_King_Attack_B_04: -304192573
+      Slime_King_Attack_B_05: 1844922483
+      Slime_King_Attack_B_06: 238380771
+      Slime_King_Attack_B_07: 897777423
+      Slime_King_Attack_B_08: -100376062
+      Slime_King_Attack_B_09: -925742887
+      Slime_King_Attack_B_10: -3562346159848230893
+      Slime_King_Attack_B_11: -8397966702804217140
+      Slime_King_Attack_B_12: 7695513678488621809
+      Slime_King_Attack_B_13: 3146981324885192640
+      Slime_King_Attack_B_14: -1927389824927771057
+      Slime_King_Attack_B_15: -4236084356096155927
+      Slime_King_Attack_B_16: 1209738126135819341
+      Slime_King_Attack_B_17: -7822768521563854770
+      Slime_King_Attack_B_18: 6562941342868510101
+      Slime_King_Attack_B_19: 7456871912603708418
+      Slime_King_Attack_B_20: -1292166791169943991
+      Slime_King_Attack_B_21: -2532202301141120540
+      Slime_King_Attack_B_22: 2228308696950732344
+      Slime_King_Attack_B_23: 5578040480718539444
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

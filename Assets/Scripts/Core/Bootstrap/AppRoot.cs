@@ -230,7 +230,8 @@ namespace TeamHJD.Game.Bootstrap
                     Services.Alerts, AudioSettings,
                     () => LastMissionRecoveryError, RetryPendingMissionRecoveryAsync,
                     () => _activeMission?.Recovery, UseMissionSafetyAsync,
-                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync);
+                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync,
+                    ReadHubParty, ChangeHubPartyAsync);
         }
 
         // Scene 조립부의 권위 시계를 현재 Match와 함께 보관합니다. 저장·복귀가 없어도 사용합니다.

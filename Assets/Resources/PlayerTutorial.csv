@@ -1,0 +1,73 @@
+﻿id,speaker,text
+speaker.Pilot,,조종사
+speaker.Developer,,개발자
+speaker.Guard,,호위병
+dialogue.opening.1,Pilot,"닷새 동안 고치신 지도, 시뮬레이터에 올렸습니다.\n후보지가 세 군데 남았네요."
+dialogue.opening.2,Developer,산사태에 관측기 세 대가 묻혔는데도 저 제어장치엔 전부 정상으로 떠요.
+dialogue.opening.3,Developer,내일 내리면 대피소부터 연결하죠.\n세 사람이 난방을 줄여 가며 버티고 있어요.
+dialogue.opening.4,Pilot,특전사 출신이시니까 이동은 건너뛸까요?
+dialogue.opening.5,Developer,전역한 지가 오래돼서요. 이동 조작도 가물가물합니다. 처음부터 하죠.
+dialogue.bomb.1,Developer,아휴. 개발이나 하고 싶었는데. 이거 뭐부터였더라?
+dialogue.bomb.2,Guard,시한폭탄을 Q나 E에 장착하세요.\n세 마리가 모이면 한가운데에 하나만 놓는 겁니다.
+dialogue.turret.1,Guard,선발대가 설치해 둔 포탑입니다. 산사태 때 전력이 끊겼어요.
+dialogue.turret.2,Developer,전력부터 연결하죠. 나머지는… 스패너 하나면 되겠는데요?
+dialogue.capture.1,Developer,제어장치에서 포탑까지 입자를 보내 볼게요.\n확보한 칸의 상하좌우가 비면 자동으로 퍼집니다.
+dialogue.capture.2,Guard,적이 2초 동안 버티면 점유가 멈춰요.\n적을 몰아내면 멈춘 지점부터 다시 차오릅니다.
+dialogue.capture.3,Pilot,"실전에서는 한 칸에 30초, 이번 훈련은 {0}초예요.\n슬라임이 세 차례 몰려옵니다. 포탑까지 연결해 보세요."
+dialogue.ending.1,Developer,"포탑까지 연결됐네요. 훈련 끝난 거죠?\n아휴, 장갑 안이 땀으로 다 젖었네."
+dialogue.ending.2,Pilot,대피소에서 다섯 번째 풍향계 사진이 왔습니다.\n오늘도 해가 지니까 바람이 바뀌네요.
+dialogue.ending.3,Developer,내일은 사진 안 보내셔도 된다고 전해 주세요.
+dialogue.ending.4,Developer,여섯 번째는 제가 거기서 보겠습니다.
+channel.day,,항해 5일째
+channel.location,,우주선 시뮬레이터
+channel.click,,클릭 또는
+channel.next,,다음
+channel.skip,,건너뛰기
+hud.status.title,,플레이어 상태창
+hud.status.details,,"I를 눌러 레벨, 경험치, 능력치와 받을 수 있는 보상을 확인하세요. 상태창을 닫으면 다음 안내로 넘어가요."
+hud.tactical.title,,전술지도
+hud.tactical.details,,M을 눌러 제어장치와 포탑의 위치를 확인하세요. 지도가 열린 뒤 닫으면 다음 안내로 넘어가요.
+hud.health.title,,플레이어 체력
+hud.health.details,,왼쪽 아래는 내 체력이에요. 체력이 다 떨어지면 쓰러져요. 이동 중 Space로 적의 공격을 피하세요.
+hud.controlUnit.title,,제어장치와 전력
+hud.controlUnit.details,,오른쪽 아래에서 제어장치의 체력과 남은 전력을 확인하세요. 포탑을 가동하면 전력을 사용해요.
+hud.dayNight.title,,낮·밤과 점유율
+hud.dayNight.details,,남은 시간이 지나면 낮과 밤이 바뀌어요. 옆의 점유율은 제어장치에서 시작해 확보한 칸의 비율이에요.
+hud.minimap.title,,미니맵
+hud.minimap.details,,"오른쪽 위에서 주변을 확인하세요. 휠로 확대·축소하고, 한 번 클릭해 배율을 되돌리거나 더블클릭해 전술지도를 열어요."
+hud.ammo.title,,무기와 탄약
+hud.ammo.details,,왼쪽 아래에서 장착 무기와 남은 탄약을 확인하세요. 숫자 키로 무기를 바꾸고 R로 재장전해요.
+hud.skills.title,,스킬 슬롯
+hud.skills.details,,Q와 E에 장착한 스킬과 남은 사용 횟수를 확인하세요. 다음 실습에서 빈 칸에 시한폭탄을 장착할 거예요.
+bomb.equip,,"Q 또는 E 칸에 커서를 두고, 시한폭탄이 보이면 클릭하세요. 클릭 후 탐색 설정이면 먼저 칸을 클릭하세요."
+move.title,,실습 1 / 7   이동
+move.details,,WASD로 표시된 지점까지 이동하세요.
+failed.title,,실습 중단
+failed.details,,씬을 다시 실행하면 처음부터 연습할 수 있습니다.
+activate.title,,실습 5 / 7   포탑 가동
+activate.details,,포탑 가까이에서 F를 눌러 전력을 공급하세요.
+repair.title,,실습 6 / 7   포탑 수리
+repair.details,,1번으로 스패너를 들고 좌클릭으로 포탑 체력을 가득 채우세요.
+shoot.title,,실습 4 / 7   사격
+shoot.details,,무기를 사용하여 슬라임을 처치하세요.
+bomb.wait,,폭탄이 터질 때까지 기다리세요. 한 번의 폭발로 슬라임 3마리를 잡으세요.
+bomb.aim,,슬라임 무리 가운데 표시된 빈 땅을 좌클릭해 폭탄을 설치하세요.
+bomb.charge,,폭탄이 다시 충전되면 {0}를 눌러 시도하세요.
+bomb.retry,,{0}를 눌러 무리 가운데에 폭탄을 다시 설치하세요. 한 번에 3마리를 잡아야 해요.
+bomb.fire,,"선택창이 닫히면 {0}를 누르고, 무리 가운데 빈 땅을 좌클릭하세요."
+defend.title,,실습 7 / 7   점유 모의전
+defend.briefing,,제어장치에서 포탑까지 전선을 이으세요.
+defend.details,,슬라임을 막고 포탑까지 연결하세요.
+defend.wave,,점유 모의전   ·   공세 {0}/{1}   ·   {2}/{3}칸 확보
+complete.title,,실습 완료
+complete.details,,제어장치를 지키고 포탑까지 점유했습니다.
+hud.title,,실습 2 / 7   전투 HUD
+hud.bomb,,폭탄 실습
+bomb.title,,실습 3 / 7   폭탄 스킬
+hud.minimap.hidden,,미니맵은 설정의 화면 탭에서 켤 수 있어요. M으로 전술지도를 열어 주변을 확인할 수도 있어요.
+capture.complete,,점유 완료! 제어장치에서 포탑까지 연결됐어요.
+capture.remaining,,점유 완료! 남은 슬라임 {0}마리를 처치하세요.
+capture.connected,,한 칸 확보! 다음 칸으로 전선이 이어집니다.
+capture.paused,,점유 중단 {0}%   ·   칸 안의 슬라임을 처치하세요.
+capture.fight,,다음 칸 점유 {0}%   ·   슬라임 {1}마리를 막으세요.
+capture.progress,,다음 칸 점유 {0}%   ·   칸 밖에서도 진행돼요.

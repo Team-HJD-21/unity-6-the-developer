@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Presentation;
 using TMPro;
@@ -13,6 +14,7 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-300)]
 public sealed class PlayerStatusPanel : MonoBehaviour
 {
+    internal static readonly HashSet<PlayerStatusPanel> ActivePanels = new();
     [SerializeField] private StagePlayerVitalsView _vitals;
     [SerializeField] private GameObject _panelRoot;
     [SerializeField] private Button _closeButton;
@@ -47,6 +49,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     [SerializeField] private Image _weaponIcon;
     [SerializeField] private Sprite[] _weaponIcons;
     [SerializeField] private PlayerSkillTreePanel _skillTree;
+    private PlayerSkillUpgradeStation _skillStation;
     private PlayerInfo _owner;
     private PlayerControlState _controls;
     private PlayerExperience _experience;
@@ -57,10 +60,22 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     private PlayerDash _dash;
     private PlayerAttack _attack;
     private PlayerBaseStats _baseStats;
+    private PlayerSkillResearch _research;
     private IDisposable _pause;
 
     public bool IsOpen => _panelRoot != null && _panelRoot.activeSelf;
     public PlayerInfo Owner => _owner;
+    internal TMP_FontAsset BodyFont => _attackMultiplierValue != null ? _attackMultiplierValue.font : null;
+    internal Sprite WeaponIcon(WeaponType weapon)
+    {
+        int index = PlayerWeaponSlotMapping.GetSlot(weapon) - 1;
+        return _weaponIcons != null && index >= 0 && index < _weaponIcons.Length ? _weaponIcons[index] : null;
+    }
+    internal bool IsSkillTreeOpen => _skillTree != null && _skillTree.IsOpen;
+    internal bool IsUsingSkillStation => _skillStation != null;
+    internal bool CanUseSkillStation => isActiveAndEnabled && _owner != null && _vitals != null && _vitals.HasPlayer &&
+        _vitals.Player == _owner && !_owner.IsDestroyed && _owner.curHp > 0 &&
+        _controls != null && _controls.IsInSpaceship && !_controls.IsBlocked && !_controls.IsInTacticalView;
     private bool IsConfigured => _vitals != null && _panelRoot != null &&
         _panelRoot != gameObject && _panelRoot.transform.IsChildOf(transform) &&
         _closeButton != null && _levelValue != null && _experienceValue != null &&
@@ -78,6 +93,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
 
     private void OnEnable()
     {
+        ActivePanels.Add(this);
         Close();
         if (_panelRoot != null)
             MissionUiArt.UseSprite(_panelRoot.GetComponent<Image>(), MissionUiArt.Shell, Color.white);
@@ -85,21 +101,20 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         MissionUiArt.SkinButton(_previousWeaponButton);
         MissionUiArt.SkinButton(_nextWeaponButton);
         if (_investButtons != null)
-            foreach (var button in _investButtons) MissionUiArt.SkinButton(button);
+            foreach (var button in _investButtons) if (button != null) button.gameObject.SetActive(false);
         if (_refundButtons != null)
-            foreach (var button in _refundButtons) MissionUiArt.SkinButton(button);
+            foreach (var button in _refundButtons) if (button != null) button.gameObject.SetActive(false);
         if (_closeButton != null) _closeButton.onClick.AddListener(Close);
         if (_previousWeaponButton != null) _previousWeaponButton.onClick.AddListener(SelectPreviousWeapon);
         if (_nextWeaponButton != null) _nextWeaponButton.onClick.AddListener(SelectNextWeapon);
-        BindStatButtons(true);
     }
 
     private void OnDisable()
     {
+        ActivePanels.Remove(this);
         if (_closeButton != null) _closeButton.onClick.RemoveListener(Close);
         if (_previousWeaponButton != null) _previousWeaponButton.onClick.RemoveListener(SelectPreviousWeapon);
         if (_nextWeaponButton != null) _nextWeaponButton.onClick.RemoveListener(SelectNextWeapon);
-        BindStatButtons(false);
         Close();
         BindOwner(null);
     }
@@ -109,7 +124,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         RefreshOwner();
         if (IsOpen && UIEscapeInput.TryConsume())
         {
-            if (_skillTree == null || !_skillTree.TryClose()) Close();
+            if (IsUsingSkillStation || _skillTree == null || !_skillTree.TryClose()) Close();
             return;
         }
         if (_owner == null || (_controls != null && (_controls.IsBlocked || _controls.IsInTacticalView))) { Close(); return; }
@@ -145,6 +160,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
 
     public void Close()
     {
+        _skillStation = null;
         if (_skillTree != null) _skillTree.Close();
         ReleasePause();
         if (_panelRoot == null || _panelRoot == gameObject || !_panelRoot.activeSelf) return;
@@ -158,6 +174,20 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         _pause?.Dispose();
         _pause = null;
     }
+
+    internal bool TryOpenAtSkillStation(PlayerSkillUpgradeStation station)
+    {
+        if (station == null || !CanUseSkillStation || IsSkillTreeOpen || !station.IsInRange(_owner.transform.position) ||
+            !TryOpen()) return false;
+        _skillStation = station;
+        _skillTree.Open();
+        if (IsSkillTreeOpen) return true;
+        Close();
+        return false;
+    }
+
+    internal bool IsOpenAtSkillStation(PlayerSkillUpgradeStation station) =>
+        _skillStation == station && IsOpen && IsSkillTreeOpen;
 
     private void RefreshOwner()
     {
@@ -179,6 +209,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         _dash = player != null ? player.GetComponent<PlayerDash>() : null;
         _attack = player != null ? player.GetComponent<PlayerAttack>() : null;
         _baseStats = player != null ? player.GetComponent<PlayerBaseStats>() : null;
+        _research = player != null ? player.GetComponent<PlayerSkillResearch>() : null;
         if (_levelRewards != null) _levelRewards.Bind(player);
         if (_characterPreview != null) _characterPreview.Bind(player);
         if (_debugPanel != null) _debugPanel.Bind(player);
@@ -207,12 +238,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
             ? $"{_dash.CooldownRemaining:0.0}초" : _dash.IsReady ? "준비 완료" : "사용 불가";
         _attackMultiplierValue.text = _baseStats != null ? $"{_baseStats.AttackMultiplier:P0}" : "100%";
         _criticalChanceValue.text = _baseStats != null ? $"{_baseStats.CriticalChance:P0}" : "0%";
-        _availablePointsValue.text = $"스탯 포인트  {(_baseStats != null ? _baseStats.AvailablePoints : 0)}";
-        for (int i = 0; i < 3; i++)
-        {
-            _investButtons[i].interactable = _baseStats != null && _baseStats.CanInvest((PlayerBaseStat)i);
-            _refundButtons[i].interactable = _baseStats != null && _baseStats.CanRefund((PlayerBaseStat)i);
-        }
+        _availablePointsValue.text = $"스킬 토큰  {(_research != null ? _research.Tokens : 0)}";
         _levelRewards.Bind(_owner);
         _characterPreview.Bind(_owner);
         if (_debugPanel != null) _debugPanel.Bind(_owner);
@@ -222,8 +248,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     private void RefreshWeaponStats()
     {
         _weaponTitle.text = _weaponValue.text;
-        int slot = _selection != null ? PlayerWeaponSlotMapping.GetSlot(_selection.CurrentWeapon) - 1 : -1;
-        _weaponIcon.sprite = slot >= 0 && slot < _weaponIcons.Length ? _weaponIcons[slot] : null;
+        _weaponIcon.sprite = _selection != null ? WeaponIcon(_selection.CurrentWeapon) : null;
         _weaponIcon.enabled = _weaponIcon.sprite != null;
         bool canSwitch = _selection != null && _selection.CanSelectWeapon;
         _previousWeaponButton.interactable = _nextWeaponButton.interactable = canSwitch;
@@ -244,39 +269,6 @@ public sealed class PlayerStatusPanel : MonoBehaviour
 
     private void SelectPreviousWeapon() => SelectWeapon(-1);
     private void SelectNextWeapon() => SelectWeapon(1);
-    private void InvestAttack() => ChangeStat(PlayerBaseStat.Attack, true);
-    private void InvestMovement() => ChangeStat(PlayerBaseStat.Movement, true);
-    private void InvestCritical() => ChangeStat(PlayerBaseStat.CriticalChance, true);
-    private void RefundAttack() => ChangeStat(PlayerBaseStat.Attack, false);
-    private void RefundMovement() => ChangeStat(PlayerBaseStat.Movement, false);
-    private void RefundCritical() => ChangeStat(PlayerBaseStat.CriticalChance, false);
-    private void BindStatButtons(bool bind)
-    {
-        if (_investButtons == null || _refundButtons == null || _investButtons.Length != 3 || _refundButtons.Length != 3) return;
-        UnityEngine.Events.UnityAction[] invest = { InvestAttack, InvestMovement, InvestCritical };
-        UnityEngine.Events.UnityAction[] refund = { RefundAttack, RefundMovement, RefundCritical };
-        for (int i = 0; i < 3; i++)
-        {
-            if (_investButtons[i] != null)
-            {
-                if (bind) _investButtons[i].onClick.AddListener(invest[i]);
-                else _investButtons[i].onClick.RemoveListener(invest[i]);
-            }
-            if (_refundButtons[i] != null)
-            {
-                if (bind) _refundButtons[i].onClick.AddListener(refund[i]);
-                else _refundButtons[i].onClick.RemoveListener(refund[i]);
-            }
-        }
-    }
-    private void ChangeStat(PlayerBaseStat stat, bool invest)
-    {
-        GameInput.TryConsumePrimaryPointerPress();
-        RefreshOwner();
-        if (!IsOpen || _baseStats == null) return;
-        if (invest) _baseStats.TryInvest(stat); else _baseStats.TryRefund(stat);
-        RefreshValues();
-    }
     private void SelectWeapon(int direction)
     {
         GameInput.TryConsumePrimaryPointerPress();

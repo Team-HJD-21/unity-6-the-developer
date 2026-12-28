@@ -517,6 +517,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
         }
 
+        internal void AppendGuestViews(System.Collections.Generic.List<Rect> views, float halfHeight) =>
+            _fieldPlayers?.AppendGuestViews(views, halfHeight);
+
         internal bool TryGetRemoteAuthorityActor(ulong connection, out GameObject actor)
         {
             actor = null;

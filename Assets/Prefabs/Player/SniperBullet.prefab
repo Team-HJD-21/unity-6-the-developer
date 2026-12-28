@@ -283,8 +283,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _body: {fileID: 8235949267977876978}
   _spriteRenderer: {fileID: 0}
-  _speed: 70
-  _lifetime: 1.2
+  _speed: 100
+  _lifetime: 0.84
   _piercesEnemies: 1
   _damage: 13
   _targetTag: Enemy

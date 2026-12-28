@@ -49,11 +49,15 @@
 
 이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`를 호출한다. `FinishStep` 전에 중단해도 이전 틱의 대상과 이번 틱에 새로 감속한 대상 모두에게 출처별로 한 번씩 해제를 전달한다.
 
+슬라임 퀸 점액탄의 주변 피해에 이 기준을 적용한다. 점액탄의 직격 대상은 발 위치와 관계없이 한 번 피해를 받고 같은 폭발의 주변 피해를 중복해서 받지 않는다.
+
 ### 원거리 공격과 저장
 
 `EnemyProjectileAbility`는 공격을 준비할 때 조준 방향을 정하고 발사 이벤트에서 예약한 공격을 실행한다. 기존 공격은 기본 발사 속도와 부가 효과를 유지한다. `EnemyProjectileGenerator`의 속도 배율과 발사별 배율은 서로 곱하며 기본값은 모두 1이다. 일반 적과 보스의 기본 공격 모션은 능력 발동 후 `UsesAttackTrigger`가 참일 때만 재생한다. 이때 `UsesSingleShotAnimation`이 참이면 `SingleShot`, 거짓이면 `Attack`을 사용한다. 전용 모션으로 기본 트리거를 생략해도 능력 발동과 쿨타임은 유지된다.
 
 적 체크포인트는 v5부터 투사체의 부가 효과 억제 여부, v6부터 단발 횟수와 모션 여부, v7부터 선택적인 탄막 진행 상태를 기록한다. 이전 버전에서 없는 값은 억제 안 함, 0회, 일반 모션, 탄막 없음으로 복원한다. 공격 도중 복원해도 발사 이벤트를 새로 만들지 않는다.
+
+현재 `world/enemies` 저장 버전은 v7이다. 킹·퀸과 퀸의 잔여 탄환은 파일에서 제외한다. [슬라임 페어 안전장치 복귀](stage1-boss-guide.md#슬라임-페어-안전장치-복귀)에서 재도전 시 초기화와 복원 실패 시 롤백의 차이를 확인할 수 있다.
 
 ### 피격과 사망 연출
 
@@ -121,7 +125,7 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 
 [SquadPresetCatalog](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset)의 현재 등록 편성이다. `Composition.Weight`는 한 세트의 마릿수이고 `SelectionWeight`는 같은 Role 안에서의 프리셋 추첨 비중이다. Role 기본 추첨 비중은 Scene의 `SquadSelectionSettings.roleWeights`에서 설정하며, 기본값은 Patrol 4, Assault 2, Backline 2, Summon 2, Sustain 2, Ambush 1이다. 설정이 누락된 Role에도 이 기본값을 사용한다. 총 비용은 `Σ(Definition.SpawnCost × Composition.Weight)`로 계산한다.
 
-| Role | Squad Order | 구성 | 마릿수 | 세트 비용 | Role 내 프리셋 선택 가중치 |
+| Role | Squad ID | 구성 | 마릿수 | 세트 비용 | Role 내 프리셋 선택 가중치 |
 | --- | --- | --- | ---: | ---: | ---: |
 | Patrol | Normal | GoblinSpear ×1, Slime ×2 | 3 | 4 | 1 |
 | Patrol | AntennaPatrol | AntennaSlime ×2, GoblinSpear ×1 | 3 | 4 | 1 |
@@ -173,7 +177,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 
 `Assets/Scenes/Tests/EnemyTest.unity`를 열고 `Tools > TeamHJD > The Developer > Enemy Test`를 실행한다. Play하면 Core `InitialStageNetworkBinding`의 `SinglePlayerHost`가 네트워크 연결과 Match 준비·시작을 진행한다. Host/Client 수동 버튼은 사용하지 않는다. `EncounterSceneConfiguration`이 시험 실행기 `Encounter Debug Spawner`를 기존 운영 연결 API에 전달한다. 이 씬의 Core 반복 스폰은 꺼 두었으므로 창에서 편성 요청을 실행한다. 테스트 조작은 EnemyTest 씬에만 허용한다. 운영 연결부와 기존 런처는 main 구성을 유지한다.
 
-- **선택한 편성 요청**: 카탈로그의 Squad Order를 선택하고 기존 Core 요청 서비스에 전달한다.
+- **선택한 편성 요청**: 카탈로그의 Squad ID를 선택하고 기존 Core 요청 서비스에 전달한다.
 - **현재 상황으로 편성 선택·요청**: 최신 전장·Region Snapshot과 Core 난수로 `EncounterRuntime`에서 예산을 계산하고 Planner가 상황별 편성을 선택한다.
 - 두 경로 모두 `EncounterRuntime → SpawnCompositionPlanner → EnemySpawnExecutor`를 거쳐 실제 생성한다. 생성 상한은 요청당 최대 수이며, 정확한 생성 수나 전역 생존 수 제한이 아니다. 예산·완전한 편성·셀 수용량에 따라 적게 나올 수 있다.
 - 창에는 실행기, Match, 실행기가 추적하는 생존 적 수, 지정 편성의 구성·비용, 최근 버튼 요청의 계획 수·실제 생성 수 또는 거부 사유를 표시한다. 상세 상황별 선택 기록은 Game Debugger와 Console을 함께 확인한다.

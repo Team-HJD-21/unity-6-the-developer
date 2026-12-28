@@ -54,7 +54,7 @@ public sealed class EnemyProjectileGenerator : NetworkBehaviour
         SpawnLaunchEffect(position, scale);
     }
 
-    /// <summary>발사 효과를 생성한 뒤 발사자와 같은 씬에 배치한다.</summary>
+    /// <summary>발사 효과를 같은 씬에 생성하고 퀸의 발사점에는 점액 파편을 더한다.</summary>
     private void SpawnLaunchEffect(Vector3 position, float scale)
     {
         if (launchEffectPrefab == null)
@@ -65,6 +65,8 @@ public sealed class EnemyProjectileGenerator : NetworkBehaviour
             SceneManager.MoveGameObjectToScene(effect.gameObject, gameObject.scene);
         effect.transform.localScale *= scale;
         effect.speed = launchEffectPlaybackSpeed;
+        if (TryGetComponent<SlimeMidbossVisual>(out var slime))
+            slime.SplashOnLaunch(position, scale);
     }
 
     /// <summary>
