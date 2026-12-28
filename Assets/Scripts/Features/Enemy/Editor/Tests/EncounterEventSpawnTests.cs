@@ -52,7 +52,7 @@ public sealed class EncounterEventSpawnTests
         _region = Region();
     }
 
-    /// <summary>Stage1의 33% 분대만 카탈로그의 킹·퀸 프리셋과 연결되고, Stage2와 미등록 씬에 전파되지 않아야 합니다.</summary>
+    /// <summary>씬마다 해당 이름의 설정을 조회하고, 잘못된 키나 미등록 씬에는 다른 스테이지의 설정을 반환하지 않아야 합니다.</summary>
     [Test]
     public void StageSettings_LoadsOnlyTheSelectedStagesSquads()
     {
@@ -61,17 +61,52 @@ public sealed class EncounterEventSpawnTests
         Assert.That(first, Is.Not.Null);
         Assert.That(second, Is.Not.Null);
         Assert.That(second, Is.Not.SameAs(first));
-        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset("MidbossSlimePair", out var pair), Is.True);
-        Assert.That(first.FieldBossSquad33, Is.SameAs(pair));
-        Assert.That(first.FieldBossSquad66, Is.Null);
-        Assert.That(second.FieldBossSquad33, Is.Null);
-        Assert.That(second.FieldBossSquad66, Is.Null);
+        Assert.That(first.name, Is.EqualTo("Stage_1"));
+        Assert.That(second.name, Is.EqualTo("Stage_2"));
         Assert.That(StageEncounterSettings.Load("UnconfiguredStage"), Is.Null);
         Assert.That(StageEncounterSettings.Load(" "), Is.Null);
         Assert.That(StageEncounterSettings.Load("../StageSettings/Stage_1"), Is.Null);
     }
 
-    /// <summary>단계마다 지정한 에셋만 허용합니다. 미등록 단계와 ID만 같은 복제본은 다른 분대로 대체하지 않습니다.</summary>
+    /// <summary>Stage1의 33% 설정이 카탈로그에 등록된 킹·퀸 분대를 직접 참조하는지 확인합니다.</summary>
+    [Test]
+    public void Stage1_FirstFieldBossUsesRegisteredSlimePair()
+    {
+        var settings = StageEncounterSettings.Load("Stage_1");
+        Assert.That(settings, Is.Not.Null);
+        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        Assert.That(settings.FieldBossSquad33, Is.SameAs(pair));
+    }
+
+    /// <summary>한 단계만 비운 테스트 설정에서 다른 단계의 분대나 이전에 연결한 분대로 대체하지 않는지 확인합니다.</summary>
+    /// <param name="missingThreshold">분대를 지정하지 않을 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+    [TestCase(33)]
+    [TestCase(66)]
+    public void FieldBossPlan_RejectsUnassignedThreshold(int missingThreshold)
+    {
+        var catalog = EnemySquadPresetCatalog.Load();
+        Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        var root = new GameObject("UnassignedFieldBoss");
+        try
+        {
+            var pipeline = new EncounterPipeline(_match, root.AddComponent<EnemySpawnExecutor>(), catalog, new EncounterBudgetSettings());
+            pipeline.BindFieldBossSquads(pair, pair);
+            pipeline.BindFieldBossSquads(missingThreshold == 33 ? null : pair, missingThreshold == 66 ? null : pair);
+
+            Assert.That(pipeline.TryGetFieldBossPlan(missingThreshold, out var plan, out var reason), Is.False);
+            Assert.That(plan, Is.Null);
+            Assert.That(reason, Is.EqualTo($"FieldBossSquadNotAssigned/{missingThreshold}"));
+            int assignedThreshold = missingThreshold == 33 ? 66 : 33;
+            Assert.That(pipeline.TryGetFieldBossPlan(assignedThreshold, out plan, out reason), Is.True, reason);
+            Assert.That(plan.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    /// <summary>단계마다 카탈로그에 등록된 에셋만 허용하고, 지원하지 않는 점유율과 ID만 같은 복제본은 거절합니다.</summary>
     [Test]
     public void FieldBossPlan_RequiresTheRegisteredSquadForEachThreshold()
     {
@@ -88,8 +123,6 @@ public sealed class EncounterEventSpawnTests
             Assert.That(plan.SetCount, Is.EqualTo(1));
             Assert.That(plan.Origin, Is.SameAs(EncounterSpawnOrigin.Automatic));
             Assert.That(plan.CompletionPolicy, Is.EqualTo(SpawnCompletionPolicy.RequireAll));
-            Assert.That(pipeline.TryGetFieldBossPlan(66, out _, out reason), Is.False);
-            Assert.That(reason, Is.EqualTo("FieldBossSquadNotAssigned/66"));
             Assert.That(pipeline.TryGetFieldBossPlan(34, out _, out reason), Is.False);
             Assert.That(reason, Is.EqualTo("FieldBossUnsupportedThreshold/34"));
 
@@ -504,8 +537,6 @@ public sealed class Stage1WaveEventIntegrationTests
         // 테스트에서 분대를 주입하면 씬 설정과 매치 연결이 누락되어도 통과하므로 실제 파이프라인의 결과만 조회합니다.
         Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out var reason), Is.True, reason);
         Assert.That(plan.PresetId.Value, Is.EqualTo("MidbossSlimePair"));
-        Assert.That(pipeline.TryGetFieldBossPlan(66, out _, out reason), Is.False);
-        Assert.That(reason, Is.EqualTo("FieldBossSquadNotAssigned/66"));
 
         long sequence = 0;
         FieldBossSpawnResult Request(Guid eventId)
