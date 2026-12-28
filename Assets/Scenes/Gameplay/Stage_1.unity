@@ -569814,12 +569814,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: TeamHJD.Game.FieldTurrets::TeamHJD.Game.FieldTurrets.FieldTurretController
   maximumPower: 500
   destructionPowerReturnPercent: 50
-  unlockGridOrigin: {x: 15.31, y: -18.17}
+  unlockGridOrigin: {x: 2.5, y: 9.5}
   unlockGridOriginZ: 0
-  unlockGridMapWidth: 231
-  unlockGridMapHeight: 189
-  unlockGridCellsX: 11
-  unlockGridCellsY: 9
+  unlockGridMapWidth: 267
+  unlockGridMapHeight: 239
+  unlockGridCellsX: 40
+  unlockGridCellsY: 40
   unlockZoneCount: 5
 --- !u!4 &393497336
 Transform:

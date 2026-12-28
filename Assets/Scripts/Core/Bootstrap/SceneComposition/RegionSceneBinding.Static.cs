@@ -84,26 +84,39 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private IReadOnlyList<int> InitialControlUnitCells(RegionGridDefinition definition)
         {
-            if (!definition.TryGetCellIndex(ControlUnitPosition(), out int cell) || !definition.CapturableCells[cell])
-                throw new InvalidOperationException("CU must be inside one capturable land cell.");
-            var cells = new List<int> { cell };
-            if (gameObject.scene.name != "Stage_2") return cells;
-
-            var footprint = _controlUnit.GetComponentInChildren<CompositeCollider2D>();
-            if (!footprint || !footprint.enabled || footprint.isTrigger) return cells;
-            var bounds = footprint.bounds;
-            var grid = definition.Geometry;
-            for (int y = 0; y < grid.CellsY; y++)
-            for (int x = 0; x < grid.CellsX; x++)
+            bool hasCenterCell = definition.TryGetCellIndex(ControlUnitPosition(), out int centerCell);
+            var cells = new List<int>();
+            var selected = new HashSet<int>();
+            if (hasCenterCell && definition.CapturableCells[centerCell])
             {
-                int index = definition.GetCellIndex(x, y);
-                if (index == cell || !definition.CapturableCells[index]) continue;
-                double left = grid.MinimumX + x * grid.CellWidth;
-                double bottom = grid.MinimumY + y * grid.CellHeight;
-                if (bounds.max.x > left && bounds.min.x < left + grid.CellWidth &&
-                    bounds.max.y > bottom && bounds.min.y < bottom + grid.CellHeight)
-                    cells.Add(index);
+                cells.Add(centerCell);
+                selected.Add(centerCell);
             }
+
+            var grid = definition.Geometry;
+            foreach (var footprint in _controlUnit.GetComponentsInChildren<CompositeCollider2D>())
+            {
+                if (!footprint || !footprint.enabled || footprint.isTrigger) continue;
+                Bounds bounds = footprint.bounds;
+                int minX = Math.Max(0, (int)Math.Floor((bounds.min.x - grid.MinimumX) / grid.CellWidth));
+                int maxX = Math.Min(grid.CellsX - 1, (int)Math.Floor((bounds.max.x - grid.MinimumX) / grid.CellWidth));
+                int minY = Math.Max(0, (int)Math.Floor((bounds.min.y - grid.MinimumY) / grid.CellHeight));
+                int maxY = Math.Min(grid.CellsY - 1, (int)Math.Floor((bounds.max.y - grid.MinimumY) / grid.CellHeight));
+                for (int y = minY; y <= maxY; y++)
+                for (int x = minX; x <= maxX; x++)
+                {
+                    int index = definition.GetCellIndex(x, y);
+                    if (!definition.CapturableCells[index]) continue;
+                    double left = grid.MinimumX + x * grid.CellWidth;
+                    double bottom = grid.MinimumY + y * grid.CellHeight;
+                    if (bounds.max.x <= left || bounds.min.x >= left + grid.CellWidth ||
+                        bounds.max.y <= bottom || bounds.min.y >= bottom + grid.CellHeight || !selected.Add(index))
+                        continue;
+                    cells.Add(index);
+                }
+            }
+            if (cells.Count == 0)
+                throw new InvalidOperationException("CU footprint must overlap at least one capturable land cell.");
             return cells;
         }
 
@@ -188,7 +201,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private RegionGridDefinition WithWalkableMask(RegionGridDefinition definition)
         {
             // 편집기 단위 구성 검사는 NavMesh 없이도 값을 만들 수 있습니다. 실제 Match는 지형을 반드시 확인합니다.
-            if (!UnityEngine.Application.isPlaying) return WithCaptureExclusions(definition);
+            if (!UnityEngine.Application.isPlaying) return WithControlUnitFootprint(WithCaptureExclusions(definition));
             var mesh = NavMesh.CalculateTriangulation();
             if (mesh.indices.Length == 0) throw new InvalidOperationException("Load the Stage NavMesh before preparing its capture grid.");
             var mask = new bool[definition.Geometry.TotalCellCount];
@@ -201,9 +214,40 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         new BattlefieldPoint(b.x, b.y), new BattlefieldPoint(c.x, c.y), definition.Geometry)) mask[cell] = true;
             }
             if (!mask.Any(value => value)) throw new InvalidOperationException("The Stage has no capturable land inside its grid.");
-            return WithCaptureExclusions(new RegionGridDefinition(definition.Geometry, definition.RegionIds, mask));
+            return WithControlUnitFootprint(WithCaptureExclusions(new RegionGridDefinition(definition.Geometry, definition.RegionIds, mask)));
         }
 
+
+        private RegionGridDefinition WithControlUnitFootprint(RegionGridDefinition definition)
+        {
+            if (_controlUnit == null) return definition;
+            var grid = definition.Geometry;
+            var mask = definition.CapturableCells.ToArray();
+            bool changed = false;
+            foreach (var footprint in _controlUnit.GetComponentsInChildren<CompositeCollider2D>())
+            {
+                if (!footprint || !footprint.enabled || footprint.isTrigger) continue;
+                Bounds bounds = footprint.bounds;
+                int minX = Math.Max(0, (int)Math.Floor((bounds.min.x - grid.MinimumX) / grid.CellWidth));
+                int maxX = Math.Min(grid.CellsX - 1, (int)Math.Floor((bounds.max.x - grid.MinimumX) / grid.CellWidth));
+                int minY = Math.Max(0, (int)Math.Floor((bounds.min.y - grid.MinimumY) / grid.CellHeight));
+                int maxY = Math.Min(grid.CellsY - 1, (int)Math.Floor((bounds.max.y - grid.MinimumY) / grid.CellHeight));
+                for (int y = minY; y <= maxY; y++)
+                for (int x = minX; x <= maxX; x++)
+                {
+                    double left = grid.MinimumX + x * grid.CellWidth;
+                    double bottom = grid.MinimumY + y * grid.CellHeight;
+                    if (bounds.max.x <= left || bounds.min.x >= left + grid.CellWidth ||
+                        bounds.max.y <= bottom || bounds.min.y >= bottom + grid.CellHeight)
+                        continue;
+                    int index = definition.GetCellIndex(x, y);
+                    if (mask[index]) continue;
+                    mask[index] = true;
+                    changed = true;
+                }
+            }
+            return changed ? new RegionGridDefinition(grid, definition.RegionIds, mask) : definition;
+        }
         // 지형의 통행 가능성과 별도로 지정 진입로 등을 점유 분모에서 뺍니다. 선/점 접촉만으로 이웃 셀을 제외하지 않습니다.
         private RegionGridDefinition WithCaptureExclusions(RegionGridDefinition definition)
         {
