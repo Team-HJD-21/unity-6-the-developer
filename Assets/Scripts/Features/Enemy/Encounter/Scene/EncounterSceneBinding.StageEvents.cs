@@ -1,4 +1,5 @@
-// Stage의 33/66 사건을 지정된 실제 Enemy 생성기로 전달하고 기존 Debugger에 요청·실행 근거를 기록합니다.
+// 씬에서 받은 33%·66% 분대 참조를 매치 시작 시 Pipeline에 전달합니다. 생성 결과는 Pipeline이 관리합니다.
+// Core의 단일 개체 요청은 기존 진입점을 유지하며 분대 중 한 개체만 반환하지 않습니다.
 // 편성·예산을 다시 추첨하지 않으며, 콘텐츠가 없으면 오류 이유를 돌려주고 일반 적으로 대체하지 않습니다.
 using System;
 using System.Collections.Generic;
@@ -9,13 +10,22 @@ using EntityId = TeamHJD.Game.Domain.EntityId;
 
 public sealed partial class EncounterSceneBinding : IFieldBossSpawnService
 {
+    private EnemySquadPreset _fieldBossSquad33, _fieldBossSquad66;
     private EnemyDefinition _fieldBoss33, _fieldBoss66;
     private Transform[] _fieldBossEntrances = Array.Empty<Transform>();
 
-    /// <summary>Scene configuration이 Match 연결 전에 호출합니다. 실제 Definition 두 개와 Level의 안전한 진입점을 전달합니다.</summary>
-    public void ConfigureFieldBosses(EnemyDefinition first, EnemyDefinition second, Transform[] entrances)
+    /// <summary>매치 연결 전에 씬별 설정을 교체합니다. 씬을 바꿀 때 분대 인수를 생략하면 이전 참조도 지웁니다.</summary>
+    /// <param name="first">기존 단일 개체 계약의 33% 적 정의입니다.</param>
+    /// <param name="second">기존 단일 개체 계약의 66% 적 정의입니다.</param>
+    /// <param name="entrances">단일 개체 계약에서만 사용하는 진입점입니다.</param>
+    /// <param name="squad33">33% 이벤트에 지정한 분대입니다.</param>
+    /// <param name="squad66">66% 이벤트에 지정한 분대입니다.</param>
+    public void ConfigureFieldBosses(EnemyDefinition first, EnemyDefinition second, Transform[] entrances,
+        EnemySquadPreset squad33 = null, EnemySquadPreset squad66 = null)
     {
         if (_snapshotProvider != null) throw new InvalidOperationException("Configure Field events before binding a Match.");
+        _fieldBossSquad33 = squad33;
+        _fieldBossSquad66 = squad66;
         _fieldBoss33 = first;
         _fieldBoss66 = second;
         _fieldBossEntrances = entrances == null ? Array.Empty<Transform>() : (Transform[])entrances.Clone();

@@ -1,4 +1,4 @@
-// EnemyTest에서는 분대 생성 완료 조건과 안전장치 복귀를, Initial_Stage에서는 정식 요청·재전송·변조 요청과 생성 수를 대조합니다.
+// EnemyTest에서는 분대 생성 완료 조건과 중간보스 결과 재사용을, Initial_Stage에서는 정식 요청·재전송·변조 요청과 생성 수를 대조합니다.
 // 1인 Host 검증이며 원격 Client 전송을 대신하지 않습니다.
 using System;
 using System.Collections;
@@ -19,7 +19,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 /// <summary>
-/// 공통 Encounter 요청의 검증과 실행 결과 전달을 검사한다.
+/// 공통 Encounter 요청의 검증과 실행 결과 전달을 검사합니다.
 /// </summary>
 public sealed class EncounterRequestIntegrationTests
 {
@@ -46,6 +46,112 @@ public sealed class EncounterRequestIntegrationTests
     /// <returns>EnemyTest에 진입해 같은 프레임의 생성 결과와 타깃, 분산 이력을 비교한 뒤 편집 모드로 돌아갑니다.</returns>
     [UnityTest]
     public IEnumerator ActualHost_TriesPlannedSpawnPointsInOrder() => RunEnemyTestHost(VerifyPlannedSpawnPoints);
+
+    /// <summary>Core의 점유율 발동은 모의하고 실제 호스트에서 Enemy 내부 이벤트 경로와 생성 결과를 검증합니다.</summary>
+    /// <returns>EnemyTest 호스트에서 한 사건을 여러 요청 ID로 실행하고 편집 모드로 돌아갑니다.</returns>
+    [UnityTest]
+    public IEnumerator ActualHost_ReusesFieldBossResultUntilRetry() => RunEnemyTestHost(VerifyFieldBossResult);
+
+    /// <summary>공간 부족으로 실패한 사건은 재시도할 수 있고, 성공한 사건은 한 개체가 사라져도 다시 생성되지 않아야 합니다.</summary>
+    private static void VerifyFieldBossResult(EnemySpawnExecutor executor, MatchId match)
+    {
+        var points = executor.SpawnPointList.GetAvailableSpawnPoints().ToArray();
+        var first = points.Single(point => point.SpawnPointId == "EnemyTest-03_Movement");
+        var grid = new BattlefieldGridConfiguration(new BattlefieldPoint(first.Position.x, first.Position.y), 0, 100, 100, 10, 10);
+        var snapshot = BattlefieldSpatialSnapshot.CreateMatchSnapshot(new BattlefieldTopologyBuilder().Build(BattlefieldSpatialInput.Empty),
+            match, 1, new BattlefieldGridBuilder().Build(grid, BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty));
+        var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1, RegionPolicyMode.Static,
+            new RegionGridDefinition(grid), Array.Empty<int>());
+        var catalog = EnemySquadPresetCatalog.Load();
+        Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        var pipeline = new EncounterPipeline(match, executor, catalog, new EncounterBudgetSettings(), () => region);
+        pipeline.BindFieldBossSquads(pair, null);
+        Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out var reason), Is.True, reason);
+
+        var eventId = Guid.NewGuid();
+        long sequence = 0;
+        FieldBossSpawnResult Request(Guid cause, out EncounterExecutionSummary summary)
+        {
+            var context = new EncounterExecutionContext(match, ++sequence, snapshot.Revision, EncounterRequestSource.StageProgression,
+                plan.PresetId.Value, requestGuid: Guid.NewGuid(), causeEventId: cause, origin: plan.Origin);
+            bool success = pipeline.SpawnEventPreset(snapshot, region, plan.PresetId.Value, plan.SetCount, context,
+                out _, out summary, out var result);
+            Assert.That(success, Is.EqualTo(result.Succeeded));
+            return result;
+        }
+
+        var actors = new List<EnemyNetworkController>();
+        FieldBossSpawnResult nested = null;
+        void OnSpawn(EnemyNetworkController actor)
+        {
+            actors.Add(actor);
+            if (actors.Count == 1) nested = Request(eventId, out _);
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var placement = typeof(EnemySpawnExecutor).GetField("_placement", flags).GetValue(executor);
+        var source = placement.GetType().GetField("Source", flags);
+        var originalRandom = source.GetValue(placement);
+        EnemyNetworkController.SpawnedInMatch += OnSpawn;
+        try
+        {
+            source.SetValue(placement, new SpawnVisibilityPolicyTests.AlternatingOffsetRandom());
+            foreach (var point in executor.SpawnPointList.GetRegisteredSpawnPoints())
+                if (point != first) point.enabled = false;
+
+            // 반경이 0인 첫 지점에 한 마리만 남으면 전원 생성 조건이 적용되지 않은 것입니다.
+            Assert.That(Request(Guid.Empty, out _).Succeeded, Is.False);
+            var failed = Request(eventId, out var blocked);
+            Assert.That(blocked.PlannedCount, Is.EqualTo(2));
+            Assert.That(failed.FailureReason, Does.Contain(first.SpawnPointId));
+            Assert.That(failed.ActorIds, Is.Empty);
+            Assert.That(actors, Is.Empty);
+
+            var next = new GameObject("FieldBossFallback").AddComponent<SpawnPoint>();
+            next.transform.position = first.Position;
+            var data = new SerializedObject(next);
+            data.FindProperty("spawnPointId").stringValue = "FieldBossFallback";
+            data.FindProperty("spawnRadius").floatValue = 2;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            var success = Request(eventId, out var spawned);
+            Assert.That(success.Succeeded, Is.True, success.FailureReason);
+            Assert.That(success.EventId, Is.EqualTo(eventId));
+            Assert.That(success.SpawnPointId, Is.EqualTo(next.SpawnPointId));
+            Assert.That(spawned.SpawnedCount, Is.EqualTo(2));
+            Assert.That(actors.Count, Is.EqualTo(2));
+            Assert.That(success.ActorIds, Is.EqualTo(actors.Select(actor => actor.GetComponent<SceneEntityIdentity>().EntityId)));
+            Assert.That(success.ActorIds.Distinct().Count(), Is.EqualTo(2));
+            Assert.That(nested.FailureReason, Is.EqualTo("FieldBossSpawnInProgress"));
+            Assert.That(pipeline.CapturedBudget, Is.Zero);
+
+            // 재응답은 최초 두 ID를 유지하지만 이번 요청의 신규 생성 수는 0입니다.
+            var defeated = actors[0].GetComponent<EnemyHealth>();
+            defeated.TakeDamage(9999);
+            Assert.That(defeated.IsDead, Is.True);
+            Assert.That(Request(eventId, out var replay), Is.SameAs(success));
+            Assert.That(replay.SpawnedCount, Is.Zero);
+            Assert.That(actors.Count, Is.EqualTo(2));
+            Assert.That(pipeline.CaptureCheckpoint().Points[next.SpawnPointId], Is.EqualTo(2));
+
+            // 복원 준비 중에는 이전 결과를 유지합니다. 적용 후에는 새 개체를 만들고 롤백하면 이전 결과가 복구됩니다.
+            var restore = pipeline.PrepareEventRestore(Array.Empty<CheckpointSection>(), null);
+            var rollback = pipeline.PrepareEventRestore(Array.Empty<CheckpointSection>(), null, rollback: true);
+            Assert.That(Request(eventId, out _), Is.SameAs(success));
+            actors[1].NetworkObject.Despawn(true);
+            restore(0);
+            var retry = Request(eventId, out _);
+            Assert.That(retry.Succeeded, Is.True, retry.FailureReason);
+            Assert.That(retry.ActorIds.Intersect(success.ActorIds), Is.Empty);
+            rollback(0);
+            Assert.That(Request(eventId, out _), Is.SameAs(success));
+            Assert.That(actors.Count, Is.EqualTo(4));
+        }
+        finally
+        {
+            EnemyNetworkController.SpawnedInMatch -= OnSpawn;
+            source.SetValue(placement, originalRandom);
+        }
+    }
 
     /// <summary>다른 워크트리와 포트가 겹치지 않도록 임시 포트로 EnemyTest 호스트를 시작합니다.</summary>
     /// <param name="verify">호스트 준비 후 실행기와 매치 ID를 받아 검증할 함수입니다.</param>

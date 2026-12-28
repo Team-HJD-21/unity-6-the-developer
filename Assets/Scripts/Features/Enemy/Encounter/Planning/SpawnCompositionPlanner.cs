@@ -338,10 +338,11 @@ public sealed class SpawnCompositionPlanner
     /// <param name="context">호스트가 전달한 원래 위치 요청과 해석된 배치, 매치 및 환경 정보입니다.</param>
     /// <param name="eventCandidates">Processor가 이번 요청에서 추린 일반 스폰 지점입니다. 자동 위치일 때만 사용합니다.</param>
     /// <param name="instructions">자동 위치이면 후보 순서를 담은 명령 하나를, 지정 위치이면 기존 배치별 명령을 반환합니다.</param>
+    /// <param name="completionPolicy">전원 생성은 모든 구성원을 한 명령으로 처리하는 자동 위치에서만 허용합니다.</param>
     /// <returns>즉시 배치할 명령을 만들면 true입니다. 위치가 유효하지 않거나 후보가 없으면 빈 목록과 false를 반환합니다.</returns>
     internal bool TryPlanEventPreset(string squadOrder, int sets, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
         EncounterExecutionContext context, IReadOnlyList<SpatialSpawnCandidate> eventCandidates,
-        out IReadOnlyList<SpawnInstruction> instructions)
+        out IReadOnlyList<SpawnInstruction> instructions, SpawnCompletionPolicy completionPolicy = SpawnCompletionPolicy.AllowPartial)
     {
         instructions = Array.Empty<SpawnInstruction>();
         ResetPlanningDiagnostics(context?.Environment);
@@ -352,7 +353,8 @@ public sealed class SpawnCompositionPlanner
         var placement = context.Placement;
         bool automatic = context.Origin.Kind == SpawnOriginKind.Automatic;
         if (automatic && (placement != null || eventCandidates == null)) return false;
-        if (!automatic && (placement == null || placement.Origin.GetPayloadKey() != context.Origin.GetPayloadKey())) return false;
+        if (!automatic && (completionPolicy != SpawnCompletionPolicy.AllowPartial || placement == null ||
+            placement.Origin.GetPayloadKey() != context.Origin.GetPayloadKey())) return false;
 
         if (sets <= 0) return false;
         if (!TryGetPreset(squadOrder, out var preset) ||
@@ -376,7 +378,7 @@ public sealed class SpawnCompositionPlanner
         var entries = new List<EnemySpawnEntry>();
         foreach (var entry in preset.Composition)
             entries.Add(new EnemySpawnEntry(entry.EnemyId, entry.Weight * sets));
-        instructions = new[] { new SpawnInstruction(preset.SquadOrder, entries, orderedIds, preset.TargetRule) };
+        instructions = new[] { new SpawnInstruction(preset.SquadOrder, entries, orderedIds, preset.TargetRule, completionPolicy) };
         return true;
     }
 

@@ -20,11 +20,6 @@ using EntityId = TeamHJD.Game.Domain.EntityId;
 /// </summary>
 public sealed class SquadAutomaticPlanningTests
 {
-    // 리플렉션으로 EncounterPlanner.TryPlan을 호출하면 계획과 거절 사유가 인수 배열의 out 위치에 기록됩니다.
-    // 자동 편성과 이벤트 편성이 같은 메서드를 호출하므로 매개변수 순서가 바뀌면 두 위치도 함께 확인합니다.
-    private const int PlanOutputIndex = 7;
-    private const int RejectionReasonOutputIndex = 8;
-
     // 테스트마다 만든 오브젝트와 임시 에셋을 보관하고 검증이 끝나면 TearDown에서 모두 해제합니다.
     private readonly List<UnityEngine.Object> _objects = new();
     private EnemyCatalog _enemies;
@@ -187,28 +182,20 @@ public sealed class SquadAutomaticPlanningTests
         spawnPointObject.transform.position = new Vector3(4, 0, 0);
         var spawnPoints = new SpawnPointRegistry();
         spawnPoints.Initialize(new[] { spawnPointObject.AddComponent<SpawnPoint>() });
-        var encounterAssembly = typeof(EncounterPlanner).Assembly;
-        var collection = Activator.CreateInstance(encounterAssembly.GetType("TeamHJD.Game.Enemies.Encounter.EncounterCollection", true),
-            battlefield, region, spawnPoints, new[] { turret }, 0, null);
-        var processor = Activator.CreateInstance(encounterAssembly.GetType("TeamHJD.Game.Enemies.Encounter.EncounterProcessor", true));
-        var situation = processor.GetType().GetMethod("Process").Invoke(processor, new[] { collection });
+        var collection = new EncounterCollection(battlefield, region, spawnPoints, new[] { turret }, 0);
+        var situation = new EncounterProcessor().Process(collection);
 
         // [정규 생산 요청]
         // 고정 분대를 지정하지 않으면 EncounterPlanner가 수집된 지역 정보에서 점유율을 읽어 자동 편성 요청에 전달합니다.
         var context = new EncounterExecutionContext(battlefield.MatchId, 1, battlefield.Revision, EncounterRequestSource.MatchProduction);
-        object[] planningArguments = { situation, null, 1, new SquadSelectionSettings(), new FixedRandom(),
-            context, null, null, null, false, 0 };
-        const BindingFlags internalInstance = BindingFlags.Instance | BindingFlags.NonPublic;
-        var tryPlan = typeof(EncounterPlanner).GetMethod("TryPlan", internalInstance);
-        var isPlanned = (bool)tryPlan.Invoke(planner, planningArguments);
-        var rejectionReason = planningArguments[RejectionReasonOutputIndex] as string;
+        bool isPlanned = planner.TryPlan(situation, null, 1, new SquadSelectionSettings(), new FixedRandom(),
+            context, null, out var plan, out var rejectionReason);
         Assert.That(isPlanned, Is.EqualTo(shouldUnlock), rejectionReason);
 
         // [생성 명령과 예산 검증]
         // 해금 여부와 관계없이 예산은 전체 5칸을 기준으로 20 + 80 × 1/5 = 36입니다.
-        Assert.That(typeof(EncounterPlanner).GetProperty("CapturedBudget", internalInstance).GetValue(planner), Is.EqualTo(36));
-        var plan = planningArguments[PlanOutputIndex];
-        var instructions = (IReadOnlyList<SpawnInstruction>)plan.GetType().GetProperty("Instructions").GetValue(plan);
+        Assert.That(planner.CapturedBudget, Is.EqualTo(36));
+        var instructions = plan.Instructions;
         if (shouldUnlock)
             Assert.That(instructions.Single().SquadOrder, Is.EqualTo("patrol"));
         else
@@ -366,13 +353,8 @@ public sealed class SquadAutomaticPlanningTests
             RegionPolicyMode.Static, new RegionGridDefinition(snapshot.Grid.Configuration), Array.Empty<int>());
         var planner = new EncounterPlanner(snapshot.MatchId, catalog, _enemies,
             new EncounterBudgetSettings { baseBudget = 1, maximumBudget = 1 });
-        var assembly = typeof(EncounterPlanner).Assembly;
-        var collection = Activator.CreateInstance(assembly.GetType("TeamHJD.Game.Enemies.Encounter.EncounterCollection", true),
-            snapshot, region, registry, Array.Empty<TargetableComponent>(), 0, null);
-        var situation = Activator.CreateInstance(assembly.GetType("TeamHJD.Game.Enemies.Encounter.EncounterSituation", true), collection);
-        const BindingFlags internalInstance = BindingFlags.Instance | BindingFlags.NonPublic;
-        var tryPlan = typeof(EncounterPlanner).GetMethod("TryPlan", internalInstance);
-        var budget = typeof(EncounterPlanner).GetProperty("CapturedBudget", internalInstance);
+        var collection = new EncounterCollection(snapshot, region, registry, Array.Empty<TargetableComponent>(), 0);
+        var situation = new EncounterSituation(collection);
 
         var cause = Guid.NewGuid();
         var requestContext = new MatchRequestContext(snapshot.MatchId, Guid.NewGuid(), new PlayerId("host"));
@@ -382,24 +364,23 @@ public sealed class SquadAutomaticPlanningTests
         {
             var context = new EncounterExecutionContext(snapshot.MatchId, 1, snapshot.Revision, request.Source, presetId.Value,
                 night, causeEventId: cause, placement: placement);
-            object[] planningArguments = { situation, presetId.Value, request.MaximumEnemyCount, new SquadSelectionSettings(), null,
-                context, profile, null, null, false, request.EventPresetSetCount };
-            var isPlanned = (bool)tryPlan.Invoke(planner, planningArguments);
-            Assert.That(isPlanned, Is.EqualTo(shouldPlan), planningArguments[RejectionReasonOutputIndex] as string);
-            var plan = planningArguments[PlanOutputIndex];
-            Assert.That(plan.GetType().GetProperty("EnvironmentPolicy").GetValue(plan), Is.EqualTo(expectedPolicy));
-            return (IReadOnlyList<SpawnInstruction>)plan.GetType().GetProperty("Instructions").GetValue(plan);
+            bool isPlanned = planner.TryPlan(situation, presetId.Value, request.MaximumEnemyCount, new SquadSelectionSettings(),
+                null, context, profile, out var plan, out var reason, eventPresetSetCount: request.EventPresetSetCount);
+            Assert.That(isPlanned, Is.EqualTo(shouldPlan), reason);
+            Assert.That(plan.EnvironmentPolicy, Is.EqualTo(expectedPolicy));
+            return plan.Instructions;
         }
 
         var eventPlans = Plan(eventRequest, true, "neutral");
         Assert.That(eventPlans.Single().SquadOrder, Is.EqualTo("EventPreset"));
         Assert.That(eventPlans.Single().SpawnPointCandidates, Is.Empty);
+        Assert.That(eventPlans.Single().CompletionPolicy, Is.EqualTo(SpawnCompletionPolicy.AllowPartial));
         Assert.That(eventPlans.Sum(CountEnemies), Is.EqualTo(2));
-        Assert.That(budget.GetValue(planner), Is.EqualTo(0));
+        Assert.That(planner.CapturedBudget, Is.EqualTo(0));
         var twoSets = EncounterRequest.ForEvent(requestContext, presetId, 2, placement.Origin, cause);
         Assert.That(twoSets.GetPayloadKey(), Is.Not.EqualTo(eventRequest.GetPayloadKey()));
         Assert.That(Plan(twoSets, true, "neutral").Sum(CountEnemies), Is.EqualTo(4));
-        Assert.That(budget.GetValue(planner), Is.EqualTo(0));
+        Assert.That(planner.CapturedBudget, Is.EqualTo(0));
 
         foreach (var source in new[] { EncounterRequestSource.DebugWindow, EncounterRequestSource.SituationEvent })
         {
@@ -414,7 +395,7 @@ public sealed class SquadAutomaticPlanningTests
             else
                 Assert.That(regularPlans, Is.Empty);
         }
-        Assert.That(budget.GetValue(planner), Is.EqualTo(1));
+        Assert.That(planner.CapturedBudget, Is.EqualTo(1));
     }
 
     /// <summary>

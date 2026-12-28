@@ -4,21 +4,26 @@ using System;
 using TeamHJD.Game.Contracts;
 using UnityEngine;
 /// <summary>
-/// 현재 씬의 생성 실행기와 환경 설정을 Encounter 연결부에 전달한다.
+/// 현재 씬의 생성 실행기와 환경 설정, 점유율별 중간보스 분대를 Encounter 연결부에 전달합니다.
 /// </summary>
 public sealed class EncounterSceneConfiguration : MonoBehaviour, IEncounterSceneConfiguration
 {
     [SerializeField] private EnemySpawnExecutor spawnExecutor;
     [SerializeField] private EncounterEnvironmentProfile environmentProfile;
     [SerializeField] private Sprite additionalSpawnWarning;
-    [Header("Stage Field 사건 · 실제 콘텐츠 지정 필요")]
+    [Header("중간보스 분대 설정")]
+    [Tooltip("33% 이벤트에서 일반 스폰 지점에 한 세트 전원을 생성할 분대입니다. 비워 두면 분대 요청을 거절합니다.")]
+    [SerializeField] private EnemySquadPreset fieldBossSquad33;
+    [Tooltip("66% 이벤트에 사용할 분대입니다. 비워 두면 33% 분대나 일반 적으로 대체하지 않습니다.")]
+    [SerializeField] private EnemySquadPreset fieldBossSquad66;
+    [Header("기존 단일 개체 요청 설정")]
     [SerializeField] private EnemyDefinition fieldBoss33;
     [SerializeField] private EnemyDefinition fieldBoss66;
     [Tooltip("같은 Scene의 복수 진입점. RegionSceneBinding의 점유 제외 영역 안에 배치합니다.")]
     [SerializeField] private Transform[] fieldBossEntrances = Array.Empty<Transform>();
     public EnemySpawnExecutor SpawnExecutor => spawnExecutor;
     /// <summary>
-    /// 현재 씬의 제작 참조를 이를 소비할 수 있는 Encounter 연결부에 전달한다.
+    /// 매치 시작 전에 현재 씬의 제작 참조를 연결합니다. 단일 개체 계약과 분대 설정은 독립적으로 전달합니다.
     /// </summary>
     public void ConfigureEncounter(IEncounterMatchConsumer consumer)
     {
@@ -27,6 +32,6 @@ public sealed class EncounterSceneConfiguration : MonoBehaviour, IEncounterScene
         if (!(consumer is EncounterSceneBinding launcher))
             throw new ArgumentException("The current Enemy consumer does not support this configuration.", nameof(consumer));
         launcher.ConfigureScene(spawnExecutor, environmentProfile, additionalSpawnWarning);
-        launcher.ConfigureFieldBosses(fieldBoss33, fieldBoss66, fieldBossEntrances);
+        launcher.ConfigureFieldBosses(fieldBoss33, fieldBoss66, fieldBossEntrances, fieldBossSquad33, fieldBossSquad66);
     }
 }

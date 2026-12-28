@@ -1,4 +1,4 @@
-// 필드 시각과 늑대 생존 상태를 직접 지정해 기습 예고, 취소와 재발동 시점을 검사합니다.
+// 중간보스 단계별 분대 설정과 필드 시각 및 늑대 생존에 따른 기습 예고, 취소와 재발동을 검사합니다.
 // 요청 결과를 바꿔 가며 대체 위치 재시도와 같은 검사에서 발동한 다른 이벤트의 실행을 확인합니다.
 // 파일 아래의 Stage_1 통합 테스트는 별도로 실행하며 실제 자동 생산을 확인한 뒤 성공·거절 Wave를 각각 검증합니다.
 using System;
@@ -49,6 +49,41 @@ public sealed class EncounterEventSpawnTests
         _warnings = 0;
         _ambush = new NightAssassinSpawnPolicy(() => (5, 60, 42, 60), () => _warnings++);
         _region = Region();
+    }
+
+    /// <summary>단계마다 지정한 에셋만 허용합니다. 미등록 단계와 ID만 같은 복제본은 다른 분대로 대체하지 않습니다.</summary>
+    [Test]
+    public void FieldBossPlan_RequiresTheRegisteredSquadForEachThreshold()
+    {
+        var catalog = EnemySquadPresetCatalog.Load();
+        Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        var clone = UnityEngine.Object.Instantiate(pair);
+        var root = new GameObject("FieldBossPlan");
+        try
+        {
+            var pipeline = new EncounterPipeline(_match, root.AddComponent<EnemySpawnExecutor>(), catalog, new EncounterBudgetSettings());
+            pipeline.BindFieldBossSquads(pair, null);
+            Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out string reason), Is.True, reason);
+            Assert.That(plan.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+            Assert.That(plan.SetCount, Is.EqualTo(1));
+            Assert.That(plan.Origin, Is.SameAs(EncounterSpawnOrigin.Automatic));
+            Assert.That(plan.CompletionPolicy, Is.EqualTo(SpawnCompletionPolicy.RequireAll));
+            Assert.That(pipeline.TryGetFieldBossPlan(66, out _, out reason), Is.False);
+            Assert.That(reason, Is.EqualTo("FieldBossSquadNotAssigned/66"));
+            Assert.That(pipeline.TryGetFieldBossPlan(34, out _, out reason), Is.False);
+            Assert.That(reason, Is.EqualTo("FieldBossUnsupportedThreshold/34"));
+
+            pipeline.BindFieldBossSquads(clone, pair);
+            Assert.That(pipeline.TryGetFieldBossPlan(33, out _, out reason), Is.False);
+            Assert.That(reason, Is.EqualTo("FieldBossSquadNotInCatalog/33"));
+            Assert.That(pipeline.TryGetFieldBossPlan(66, out plan, out reason), Is.True, reason);
+            Assert.That(plan.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(clone);
+        }
     }
 
     private RegionGridSnapshot Region() => RegionGridSnapshot.FromCapturedCells(_match, Guid.NewGuid(), 1,
