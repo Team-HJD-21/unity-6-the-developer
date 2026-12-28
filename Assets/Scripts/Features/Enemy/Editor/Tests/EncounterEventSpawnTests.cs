@@ -51,6 +51,25 @@ public sealed class EncounterEventSpawnTests
         _region = Region();
     }
 
+    /// <summary>Stage1의 33% 분대만 카탈로그의 킹·퀸 프리셋과 연결되고, Stage2와 미등록 씬에 전파되지 않아야 합니다.</summary>
+    [Test]
+    public void StageSettings_LoadsOnlyTheSelectedStagesSquads()
+    {
+        var first = StageEncounterSettings.Load("Stage_1");
+        var second = StageEncounterSettings.Load("Stage_2");
+        Assert.That(first, Is.Not.Null);
+        Assert.That(second, Is.Not.Null);
+        Assert.That(second, Is.Not.SameAs(first));
+        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        Assert.That(first.FieldBossSquad33, Is.SameAs(pair));
+        Assert.That(first.FieldBossSquad66, Is.Null);
+        Assert.That(second.FieldBossSquad33, Is.Null);
+        Assert.That(second.FieldBossSquad66, Is.Null);
+        Assert.That(StageEncounterSettings.Load("UnconfiguredStage"), Is.Null);
+        Assert.That(StageEncounterSettings.Load(" "), Is.Null);
+        Assert.That(StageEncounterSettings.Load("../StageSettings/Stage_1"), Is.Null);
+    }
+
     /// <summary>단계마다 지정한 에셋만 허용합니다. 미등록 단계와 ID만 같은 복제본은 다른 분대로 대체하지 않습니다.</summary>
     [Test]
     public void FieldBossPlan_RequiresTheRegisteredSquadForEachThreshold()
@@ -401,7 +420,7 @@ public sealed class EncounterEventSpawnTests
     }
 }
 
-/// <summary>Stage_1의 실제 Host에서 일반 편성의 성공과 거절이 독립 이벤트의 생성에 미치는 영향을 검사합니다.</summary>
+/// <summary>Stage_1 호스트에서 일반 편성과 독립 이벤트의 관계, 중간보스 분대의 실제 생성을 검사합니다.</summary>
 public sealed class Stage1WaveEventIntegrationTests
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -438,6 +457,82 @@ public sealed class Stage1WaveEventIntegrationTests
     public System.Collections.IEnumerator StopHost()
     {
         if (Application.isPlaying) yield return new ExitPlayMode();
+    }
+
+    /// <summary>
+    /// Stage1 호스트가 씬 이름으로 불러온 설정을 그대로 사용해 Core의 이벤트 승인 이후 Enemy 실행 경로를 검사합니다.
+    /// 서로 다른 두 사건에서 첫 처치 대상을 바꿔 킹과 퀸 양쪽의 광폭화와 분대 간 독립성을 확인합니다.
+    /// </summary>
+    /// <returns>호스트의 첫 정규 생산으로 필드 준비를 확인한 뒤 같은 프레임에서 두 분대를 비교합니다.</returns>
+    [UnityTest, Explicit("Stage_1 호스트의 중간보스 분대 설정과 광폭화 검증")]
+    public System.Collections.IEnumerator Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
+        Assert.That(transport, Is.Not.Null);
+        transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+        yield return new EnterPlayMode();
+        var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
+        Assert.That(binding, Is.Not.Null);
+        yield return WaitForRegularWave(binding);
+        VerifyMidbossSlimes(binding);
+    }
+
+    /// <summary>현재 매치의 스포너와 실제 개체 ID를 대조합니다. 같은 사건을 다시 요청해도 죽은 파트너가 돌아오면 안 됩니다.</summary>
+    /// <param name="binding">Stage1의 스폰 지점과 현재 매치의 전장 상태를 제공하는 호스트 연결부입니다.</param>
+    private static void VerifyMidbossSlimes(EncounterSceneBinding binding)
+    {
+        Assert.That(binding.IsServer, Is.True);
+        var pipeline = (EncounterPipeline)typeof(EncounterSceneBinding).GetField("_pipeline", Private).GetValue(binding);
+        var snapshot = ((Func<BattlefieldSpatialSnapshot>)typeof(EncounterSceneBinding)
+            .GetField("_snapshotProvider", Private).GetValue(binding))();
+        var region = UnityEngine.Object.FindAnyObjectByType<TeamHJD.Game.Bootstrap.SceneComposition.RegionSceneBinding>().Source.Snapshot;
+        // 테스트에서 분대를 주입하면 씬 설정과 매치 연결이 누락되어도 통과하므로 실제 파이프라인의 결과만 조회합니다.
+        Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out var reason), Is.True, reason);
+        Assert.That(plan.PresetId.Value, Is.EqualTo("MidbossSlimePair"));
+        Assert.That(pipeline.TryGetFieldBossPlan(66, out _, out reason), Is.False);
+        Assert.That(reason, Is.EqualTo("FieldBossSquadNotAssigned/66"));
+
+        long sequence = 0;
+        FieldBossSpawnResult Request(Guid eventId)
+        {
+            var context = new EncounterExecutionContext(binding.BoundMatchId, ++sequence, snapshot.Revision,
+                EncounterRequestSource.StageProgression, plan.PresetId.Value, requestGuid: Guid.NewGuid(),
+                causeEventId: eventId, origin: plan.Origin);
+            Assert.That(pipeline.SpawnEventPreset(snapshot, region, plan.PresetId.Value, plan.SetCount, context,
+                out string message, out _, out var result), Is.True, message);
+            return result;
+        }
+
+        (SlimeMidbossEnrage King, SlimeMidbossEnrage Queen) ResolvePair(FieldBossSpawnResult result)
+        {
+            Assert.That(result.ActorIds, Has.Count.EqualTo(2));
+            Assert.That(pipeline.Executor.SpawnPointList.TryGetSpawnPoint(result.SpawnPointId, out _), Is.True);
+            var members = UnityEngine.Object.FindObjectsByType<SlimeMidbossEnrage>(FindObjectsSortMode.None)
+                .Where(actor => actor.IsSpawned && result.ActorIds.Contains(
+                    actor.GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId)).ToArray();
+            Assert.That(members, Has.Length.EqualTo(2));
+            var king = members.Single(actor => actor.TryGetComponent<SlimeKingSpikeAbility>(out _));
+            var queen = members.Single(actor => actor.TryGetComponent<SlimeQueenVolleyAbility>(out _));
+            Assert.That(king.Partner, Is.SameAs(queen.transform));
+            Assert.That(queen.Partner, Is.SameAs(king.transform));
+            Assert.That(king.IsEnraged || queen.IsEnraged, Is.False);
+            return (king, queen);
+        }
+
+        var first = Request(Guid.NewGuid());
+        var second = Request(Guid.NewGuid());
+        Assert.That(first.ActorIds.Intersect(second.ActorIds), Is.Empty);
+        var firstPair = ResolvePair(first);
+        var secondPair = ResolvePair(second);
+        firstPair.King.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(firstPair.Queen.IsEnraged, Is.True);
+        Assert.That(secondPair.Queen.IsEnraged || secondPair.King.IsEnraged, Is.False);
+        secondPair.Queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(secondPair.King.IsEnraged, Is.True);
+        int survivors = binding.ActiveEnemyCount;
+        Assert.That(Request(first.EventId), Is.SameAs(first));
+        Assert.That(binding.ActiveEnemyCount, Is.EqualTo(survivors));
     }
 
     /// <summary>첫 자동 생산을 확인한 뒤 일반 편성 성공과 거절을 한 번씩 유도합니다. 각 Wave에서 이벤트 두 건으로 늑대 네 마리씩, 총 여덟 마리가 생성돼야 합니다.</summary>
