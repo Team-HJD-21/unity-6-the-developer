@@ -338,6 +338,25 @@ public sealed class EncounterRequestIntegrationTests
             RegionGridSnapshot MissingRegion() { reads++; return null; }
             Assert.That(executor.Execute(ordered, context, null, currentRegion: MissingRegion), Is.Zero);
             Assert.That(reads, Is.EqualTo(1));
+
+            // A에서 두 번째 자리를 찾기 직전에 구역을 닫습니다. B는 같은 스냅샷을 다시 적용해 구역을 열면 안 되고,
+            // C부터는 새 스냅샷의 미점유 상태를 반영해 분대를 생성해야 합니다.
+            closeOnFirst = false;
+            b.SetEnemySpawnEnabled(true);
+            actuals.Clear();
+            var definition = new RegionGridDefinition(grid, Enumerable.Repeat(1, grid.TotalCellCount));
+            var previous = RegionGridSnapshot.FromCapturedCells(match, region.GridId, 1, RegionPolicyMode.Static,
+                definition, Array.Empty<int>());
+            var updated = RegionGridSnapshot.FromCapturedCells(match, region.GridId, 2, RegionPolicyMode.Static,
+                definition, Array.Empty<int>());
+            int checks = 0;
+            RegionGridSnapshot CurrentRegion()
+            {
+                if (++checks == 2) Assert.That(collection.Points.SetRegionSpawnEnabled(1, false), Is.True);
+                return checks < 4 ? previous : updated;
+            }
+            Assert.That(executor.Execute(ordered, context, actuals.Add, currentRegion: CurrentRegion), Is.EqualTo(2));
+            Assert.That(actuals.Select(item => item.PointId), Is.EqualTo(new[] { c.SpawnPointId, c.SpawnPointId }));
         }
         finally
         {
@@ -451,37 +470,63 @@ public sealed class EncounterRequestIntegrationTests
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
     /// <summary>
-    /// 실제 Host에서 안전장치 저장 전후의 적 데이터를 비교합니다. 재도전에는 슬라임과 탄환이 남지 않아야 하며,
-    /// 다른 참여자의 복원 실패로 롤백하면 이전 페어와 탄환이 한 번씩만 돌아와야 합니다.
+    /// 실제 호스트에서 적과 인카운터 체크포인트를 함께 적용합니다. 롤백하면 이전 페어의 ID와 생성 결과가 일치하고,
+    /// 재도전하면 이전 페어와 탄환이 사라져 같은 사건으로 새 개체를 생성할 수 있어야 합니다.
     /// </summary>
+    /// <returns>자동 편성이 없는 EnemyTest 호스트가 준비될 때까지 기다리고 검증 후 재생 모드를 종료합니다.</returns>
     [UnityTest]
-    public IEnumerator ActualHost_SlimePairIsTransientButSurvivesRollback()
-    {
-        // 자동 편성이 꺼진 씬에서 페어 생성 전후의 적 자료만 비교합니다.
-        EditorSceneManager.OpenScene("Assets/Scenes/Tests/EnemyTest.unity", OpenSceneMode.Single);
-        yield return new EnterPlayMode();
-        var launcher = Object.FindAnyObjectByType<EncounterSceneBinding>();
-        float deadline = Time.realtimeSinceStartup + 20f;
-        while ((!launcher.IsServer || launcher.BoundMatchId.IsEmpty || launcher.ExecutionTarget == null ||
-                !launcher.ExecutionTarget.CanSpawn) && Time.realtimeSinceStartup < deadline) yield return null;
+    public IEnumerator ActualHost_SlimePairIsTransientButSurvivesRollback() => RunEnemyTestHost(VerifySlimePairRollback);
 
-        var executor = launcher.ExecutionTarget;
-        Assert.That(executor.CanSpawn, Is.True);
-        var writer = ((ICheckpointParticipantProvider)launcher).GetCheckpointParticipants().Single(p => p.Key == "world/enemies");
+    /// <summary>첫 생성 전의 저장 데이터와 복원 직전의 백업을 구분하고 두 참여자의 실제 복원 단계를 실행합니다.</summary>
+    /// <param name="executor">슬라임과 전용 탄환을 관리하는 호스트 생성기입니다.</param>
+    /// <param name="match">생성 요청과 저장 데이터에 공통으로 사용할 매치입니다.</param>
+    private static void VerifySlimePairRollback(EnemySpawnExecutor executor, MatchId match)
+    {
+        var launcher = Object.FindAnyObjectByType<EncounterSceneBinding>();
+        var participants = ((ICheckpointParticipantProvider)launcher).GetCheckpointParticipants().ToArray();
+        var writer = participants.Single(p => p.Key == "world/enemies");
+        var encounter = participants.Single(p => p.Key == "world/encounter");
+        Assert.That(writer.RestoreOrder, Is.LessThan(encounter.RestoreOrder));
         var codec = new BinaryCheckpointPayloadCodec();
-        var config = new MatchConfig(launcher.BoundMatchId, MatchMode.Story, new StageId("stage"), new DefinitionId("normal"),
+        var config = new MatchConfig(match, MatchMode.Story, new StageId("stage"), new DefinitionId("normal"),
             "test", 1, new[] { new PlayerLoadoutSnapshot(new PlayerId("local-player"), null) });
         var context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
         // EnemyTest의 연습 표적도 실제 플레이어처럼 롤백 후 분대 타깃으로 다시 찾을 수 있어야 합니다.
         foreach (var target in Object.FindObjectsByType<EnemyDamageTestTarget>(FindObjectsSortMode.None))
             CheckpointActorFactory.EnsureIdentity(target.gameObject);
         var before = writer.Capture(context, codec);
+        var beforeEncounter = encounter.Capture(context, codec);
         Assert.That(before.Version, Is.EqualTo(7));
 
-        var point = executor.SpawnPointList.GetAvailableSpawnPoints().First(p => p.SpawnPointId == "EnemyTest-03_Movement");
-        var pair = new SpawnInstruction("MidbossSlimePair", point.SpawnPointId,
-            new[] { new EnemySpawnEntry("SlimeKing", 1), new EnemySpawnEntry("SlimeQueen", 1) });
-        Assert.That(executor.Execute(pair), Is.EqualTo(2));
+        // 실제 저장 참여자와 같은 파이프라인을 사용합니다. 테스트 씬에만 33% 분대와 두 자리를 확보할 반경을 설정합니다.
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var pipeline = (EncounterPipeline)typeof(EncounterSceneBinding).GetField("_pipeline", flags).GetValue(launcher);
+        pipeline.BindFieldBossSquads(StageEncounterSettings.Load("Stage_1").FieldBossSquad33, null);
+        Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out var reason), Is.True, reason);
+        var points = executor.SpawnPointList.GetRegisteredSpawnPoints();
+        var point = points.Single(p => p.SpawnPointId == "EnemyTest-03_Movement");
+        foreach (var other in points)
+            if (other != point) other.enabled = false;
+        var settings = new SerializedObject(point);
+        settings.FindProperty("spawnRadius").floatValue = 2f;
+        settings.ApplyModifiedPropertiesWithoutUndo();
+        var region = Object.FindAnyObjectByType<TeamHJD.Game.Bootstrap.SceneComposition.RegionSceneBinding>().Source.Snapshot;
+        var snapshot = BattlefieldSpatialSnapshot.CreateMatchSnapshot(new BattlefieldTopologyBuilder().Build(BattlefieldSpatialInput.Empty),
+            match, 1, new BattlefieldGridBuilder().Build(region.Definition.Geometry, BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty));
+        var eventId = Guid.NewGuid();
+        long sequence = 0;
+        FieldBossSpawnResult RequestPair(int expectedSpawnCount)
+        {
+            var request = new EncounterExecutionContext(match, ++sequence, snapshot.Revision, EncounterRequestSource.StageProgression,
+                plan.PresetId.Value, requestGuid: Guid.NewGuid(), causeEventId: eventId, origin: plan.Origin);
+            Assert.That(pipeline.SpawnEventPreset(snapshot, region, plan.PresetId.Value, plan.SetCount, request,
+                out string message, out var summary, out var result), Is.True, message);
+            Assert.That(summary.SpawnedCount, Is.EqualTo(expectedSpawnCount));
+            Assert.That(result.ActorIds, Is.EquivalentTo(LivePair().Select(slime => slime.GetComponent<SceneEntityIdentity>().EntityId)));
+            return result;
+        }
+
+        var original = RequestPair(2);
         var kingHealth = Object.FindAnyObjectByType<SlimeKingSpikeAbility>().GetComponent<EnemyHealth>();
         kingHealth.TakeDamage(10);
         int woundedHealth = kingHealth.CurrentHealth;
@@ -495,25 +540,31 @@ public sealed class EncounterRequestIntegrationTests
         // 같은 프레임에서 비교해 기존 일반 적의 이동이나 시간 변화가 섞이지 않게 합니다.
         Assert.That(writer.Capture(context, codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
         var data = new CheckpointData(Guid.NewGuid(), DateTimeOffset.UtcNow, config.MatchId, config.StageId,
-            config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, 0, 1, new[] { before });
+            config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, 0, 1, new[] { before, beforeEncounter });
         var restore = new CheckpointRestoreContext(context, data, CheckpointRestorePolicy.Default);
-        var enraged = typeof(SlimeMidbossEnrage).GetProperty("IsEnraged", BindingFlags.Instance | BindingFlags.NonPublic);
         using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, before, codec))
+        using (var events = (ICheckpointReferenceRestoreStep)encounter.PrepareRestore(restore, beforeEncounter, codec))
         {
+            // Core와 같은 순서로 모두 적용한 뒤 참조를 연결합니다. 각 참여자의 준비 단계는 현재 사건을 지우지 않습니다.
+            Assert.That(RequestPair(0), Is.SameAs(original));
             step.Apply();
+            events.Apply();
             step.ResolveReferences();
+            events.ResolveReferences();
             Assert.That(LivePair().Length, Is.Zero);
             Assert.That(LiveShots(), Is.Zero);
 
+            // 뒤쪽 참여자가 실패한 상황을 재현합니다. 역순으로 백업을 적용한 뒤 복구된 적과 사건 ID를 함께 검사합니다.
+            events.Rollback();
             step.Rollback();
             step.ResolveRollbackReferences();
+            events.ResolveRollbackReferences();
+            Assert.That(RequestPair(0), Is.SameAs(original));
             var restored = LivePair();
             Assert.That(restored.Length, Is.EqualTo(2));
             Assert.That(LiveShots(), Is.EqualTo(1));
-            var partner = typeof(SlimeMidbossEnrage).GetProperty("Partner",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(partner.GetValue(restored[0]), Is.EqualTo(restored[1].transform));
-            Assert.That(partner.GetValue(restored[1]), Is.EqualTo(restored[0].transform));
+            Assert.That(restored[0].Partner, Is.EqualTo(restored[1].transform));
+            Assert.That(restored[1].Partner, Is.EqualTo(restored[0].transform));
 
             var king = restored.Single(s => s.GetComponent<SlimeKingSpikeAbility>() != null);
             Assert.That(king.GetComponent<EnemyHealth>().CurrentHealth, Is.EqualTo(woundedHealth));
@@ -522,28 +573,31 @@ public sealed class EncounterRequestIntegrationTests
             var health = restored.Single(s => s.GetComponent<SlimeQueenVolleyAbility>() != null).GetComponent<EnemyHealth>();
             health.TakeDamage(9999);
             Assert.That(health.IsDead, Is.True);
-            Assert.That(enraged.GetValue(king), Is.True);
+            Assert.That(king.IsEnraged, Is.True);
             Assert.That(LiveShots(), Is.EqualTo(1));
             Assert.That(writer.Capture(context, codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
         }
         // 복원 직전 필드 시각이 멈춰도 광폭화 종료를 기다리지 않고 이전 전투를 정리해야 합니다.
         using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, before, codec))
+        using (var events = (ICheckpointReferenceRestoreStep)encounter.PrepareRestore(restore, beforeEncounter, codec))
         {
             step.Apply();
+            events.Apply();
             step.ResolveReferences();
+            events.ResolveReferences();
             Assert.That(LivePair().Length, Is.Zero);
             Assert.That(LiveShots(), Is.Zero);
         }
-        Assert.That(executor.Execute(pair), Is.EqualTo(2));
+        var retryResult = RequestPair(2);
+        Assert.That(retryResult.ActorIds.Intersect(original.ActorIds), Is.Empty);
         var retry = LivePair();
         Assert.That(retry.Length, Is.EqualTo(2));
         foreach (var slime in retry)
         {
             var health = slime.GetComponent<EnemyHealth>();
             Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth));
-            Assert.That(enraged.GetValue(slime), Is.False);
+            Assert.That(slime.IsEnraged, Is.False);
         }
-        yield return new ExitPlayMode();
 
         static SlimeMidbossEnrage[] LivePair() =>
             Object.FindObjectsByType<SlimeMidbossEnrage>(FindObjectsSortMode.None).Where(s => s.IsSpawned).ToArray();
