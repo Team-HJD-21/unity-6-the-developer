@@ -1,5 +1,9 @@
-// 일반 편성은 예산과 지역별 배분으로 분대를 고릅니다. 이벤트 요청은 정책이 지정한 편성과 세트 수로 배치를 검사합니다.
-// Wave와 Tick의 발동 조건 및 계획 목록은 EncounterPlanner.Events.cs에서 처리합니다.
+// [스폰 계획 수립]
+// EncounterPipeline이 전장과 스폰 후보를 수집한 뒤 요청마다 TryPlan을 호출합니다.
+// 1. 일반 스폰 예산은 전체 셀을 기준으로 정하고, 자동 편성의 해금 여부는 점유 가능한 셀 기준의 현재 점유율로 판단합니다.
+// 2. SpawnCompositionPlanner가 지점별 명령을 만듭니다. 이벤트 요청은 일반 예산과 해금 조건을 건너뛰고 지정한 분대와 세트 수로 배치를 검사합니다.
+// 3. 즉시 실행할 명령, 일반 편성에서 분리한 예고 출현과 독립적인 Wave 이벤트를 EncounterPlan에 담아 Pipeline에 반환합니다.
+// Wave와 Tick의 발동 조건 및 이벤트 계획 목록은 EncounterPlanner.Events.cs에서 처리합니다.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,7 +22,9 @@ namespace TeamHJD.Game.Enemies.Encounter
         private readonly SpawnCompositionPlanner _composition;
         private readonly EncounterAdditionalSpawnPolicy _additional = new EncounterAdditionalSpawnPolicy();
         private readonly EnemyCatalog _enemies;
+        // 첫 예산 계산이나 양수 예산 복원 후에 참이 됩니다. 기준 예산이 없으면 증가 제한 없이 목표 예산을 적용합니다.
         private bool _budgetInitialized;
+        // 마지막으로 결정한 요청당 비용 한도입니다. 체크포인트에 저장하며 편성에 실패해도 갱신된 한도를 유지합니다.
         private int _currentBudget;
         public bool HasCatalog => _composition.HasCatalog;
         internal int CapturedBudget => _budgetInitialized ? _currentBudget : 0;
@@ -42,21 +48,22 @@ namespace TeamHJD.Game.Enemies.Encounter
         }
 
         /// <summary>
-        /// 일반 요청은 예산을 결정한 뒤 편성과 위치를 고릅니다. 이벤트 요청은 예산을 갱신하지 않고 지정 위치에 배치합니다.
-        /// 일반 편성에서 예고할 분대는 따로 떼어 예약하고, 독립적으로 발동한 Wave 이벤트는 계획에 그대로 담습니다.
+        /// 일반 요청은 예산을 정한 뒤 편성과 위치를 선택합니다. 자동 편성에만 요청 시점의 최소 점유율 조건을 적용합니다.
+        /// 이벤트 요청은 일반 예산을 갱신하지 않고 지정한 위치에 배치합니다.
+        /// 일반 편성에서 분리한 예고 출현과 이번 Wave에서 독립적으로 발동한 이벤트를 구분해 전달합니다.
         /// </summary>
-        /// <param name="situation">수집한 전장과 스폰 후보, 이번 Wave에서 이미 확정한 이벤트입니다.</param>
+        /// <param name="situation">전장과 스폰 후보, 현재 점유율을 담은 지역 정보와 이번 Wave에서 확정한 이벤트입니다.</param>
         /// <param name="fixedPreset">지정한 분대 ID입니다. 자동 편성 요청이면 <see langword="null"/>입니다.</param>
         /// <param name="maximumCount">일반 요청의 최대 생성 마릿수입니다.</param>
         /// <param name="settings">자동 편성 선택 규칙과 선택 과정의 기록 설정입니다.</param>
         /// <param name="random">자동 편성에서 분대를 고를 때 사용하는 매치 난수입니다.</param>
         /// <param name="context">요청의 출현 위치와 환경, 점유율 변화 정보입니다.</param>
         /// <param name="environmentProfile">일반 편성에 적용할 환경별 선택 규칙입니다.</param>
-        /// <param name="plan">실행 명령과 선택 근거입니다. 예산 결정 단계에서 거절되면 <see langword="null"/>입니다.</param>
-        /// <param name="reason">계획을 만들지 못한 이유입니다. 성공하면 비어 있습니다.</param>
+        /// <param name="plan">실행 명령과 선택 근거, 예고 출현과 Wave 이벤트입니다. 예산 결정에 실패하면 <see langword="null"/>입니다.</param>
+        /// <param name="reason">계획을 만들지 못한 이유입니다. 성공하면 <see langword="null"/>입니다.</param>
         /// <param name="allowDeferred">일반 자동 편성 중 한 세트를 예고 후 출현시킬 수 있는지 나타냅니다.</param>
         /// <param name="eventPresetSetCount">이벤트가 지정한 프리셋 세트 수입니다. 0이면 일반 예산을 적용합니다.</param>
-        /// <returns>현재 요청의 편성을 계획했는지 나타냅니다. 거절돼도 독립적인 Wave 이벤트는 남습니다.</returns>
+        /// <returns>현재 요청의 편성을 계획하면 true입니다. 일반 편성이 거절돼도 Pipeline은 독립적인 Wave 이벤트를 제출할 수 있습니다.</returns>
         internal bool TryPlan(EncounterSituation situation, string fixedPreset, int maximumCount,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
             EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false,
@@ -64,8 +71,8 @@ namespace TeamHJD.Game.Enemies.Encounter
         {
             var collection = situation.Collection;
             var snapshot = collection.Battlefield;
-            bool automatic = fixedPreset == null;
-            string policy = automatic ? SpawnPointSpatialPolicy.AutomaticDescription : SpawnPointSpatialPolicy.Description;
+            bool isAutomatic = fixedPreset == null;
+            string policy = isAutomatic ? SpawnPointSpatialPolicy.AutomaticDescription : SpawnPointSpatialPolicy.Description;
             plan = null;
             int budget = 0;
             if (eventPresetSetCount == 0 && !TryDetermineBudget(snapshot, collection.Region, context,
@@ -78,10 +85,12 @@ namespace TeamHJD.Game.Enemies.Encounter
                 planned = _composition.TryPlanEventPreset(fixedPreset, eventPresetSetCount, collection.Points,
                     snapshot, context.Environment, context.Placement, out instructions);
             }
-            else if (automatic)
+            else if (isAutomatic)
             {
-                var request = new AreaSpawnPlanRequest(budget, maximumCount);
-                planned = _composition.TryPlan(request, situation.Candidates, snapshot,
+                // [자동 편성]
+                // 점유 불가능한 셀까지 포함하면 해금 시점이 늦어집니다. 해금에는 HUD와 같은 점유 가능 셀 기준의 원본 비율을 전달합니다.
+                var automaticRequest = new AreaSpawnPlanRequest(budget, maximumCount, captureRatio: collection.Region.CaptureRatio);
+                planned = _composition.TryPlan(automaticRequest, situation.Candidates, snapshot,
                     situation.TargetPositions, situation.TargetAttackTypes, collection.EnemyCount,
                     situation.PlayerPositions, settings, random, out instructions,
                     settings.logSelectionDecisions
@@ -91,18 +100,20 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
             else
             {
-                var request = new FixedPresetSpawnRequest(fixedPreset.Trim(), maximumCount, budget);
+                var fixedRequest = new FixedPresetSpawnRequest(fixedPreset.Trim(), maximumCount, budget);
                 planned = context.Placement == null
-                    ? _composition.TryPlan(request, collection.Points, snapshot, context.Environment, environmentProfile, out instructions)
-                    : _composition.TryPlanOrigin(request, collection.Points, snapshot, context.Environment,
+                    ? _composition.TryPlan(fixedRequest, collection.Points, snapshot, context.Environment, environmentProfile, out instructions)
+                    : _composition.TryPlanOrigin(fixedRequest, collection.Points, snapshot, context.Environment,
                         environmentProfile, context.Placement, out instructions);
             }
             EncounterDeferredSpawn deferred = null;
-            if (planned && automatic && allowDeferred)
+            if (planned && isAutomatic && allowDeferred)
             {
+                // [예고형 추가 출현]
+                // 이미 해금 검사를 통과한 한 세트를 예고용으로 옮깁니다. 이후 점유율이 내려가도 예약된 편성은 유지합니다.
                 deferred = _additional.Select(instructions, collection.InternalAreas, collection.Region, context.CaptureTrend,
-                    _budgetSettings.additionalSpawns, budget, Cost, out var regular, out string additionalReason);
-                instructions = regular;
+                    _budgetSettings.additionalSpawns, budget, Cost, out var immediateInstructions, out string additionalReason);
+                instructions = immediateInstructions;
                 policy += " / " + additionalReason;
             }
             timer.Stop();
@@ -135,6 +146,17 @@ namespace TeamHJD.Game.Enemies.Encounter
             return (int)total;
         }
 
+        /// <summary>
+        /// 일반 스폰을 편성하기 전에 전체 셀 중 점유한 비율로 목표 예산을 계산합니다.
+        /// 정적 지역에서는 첫 계산 이후 요청당 증가량을 제한하고, 동적 지역에서는 목표 예산을 바로 적용합니다.
+        /// </summary>
+        /// <param name="battlefield">현재 매치의 전장 정보입니다.</param>
+        /// <param name="region">전체 셀 수와 점유한 셀 수, 지역 모드를 제공하는 스냅샷입니다.</param>
+        /// <param name="context">예산을 요청한 매치를 확인할 실행 정보입니다.</param>
+        /// <param name="logDecisions">목표 예산과 실제 적용 예산을 로그로 남길지 결정합니다.</param>
+        /// <param name="budget">이번 요청의 생성 비용 한도입니다. 실패하면 0입니다.</param>
+        /// <param name="reason">입력이나 설정이 유효하지 않은 이유입니다. 성공하면 null입니다.</param>
+        /// <returns>이번 요청의 비용 한도를 갱신하면 true입니다. 실패하면 이전 한도를 유지합니다.</returns>
         public bool TryDetermineBudget(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region,
             EncounterExecutionContext context, bool logDecisions, out int budget, out string reason)
         {
