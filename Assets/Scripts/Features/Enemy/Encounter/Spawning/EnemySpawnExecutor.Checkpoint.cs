@@ -1,5 +1,5 @@
 // 안전장치가 복원할 적·분대·탄환을 v7 형식으로 저장합니다.
-// 슬라임 페어는 재도전 시 두 마리 모두 새로 생성합니다. 복원 실패에 대비한 백업에만 이전 전투를 보관합니다.
+// 슬라임 페어와 고블린 메이지 중간보스는 재도전 시 새로 생성합니다. 복원 실패에 대비한 백업에만 이전 전투를 보관합니다.
 // 다른 테스트 생성기는 writer로 등록하지 않습니다. 복원은 스폰 예산/분배 이력에 가산하지 않습니다.
 using System;
 using System.Collections.Generic;
@@ -49,7 +49,7 @@ public partial class EnemySpawnExecutor
             var target = codec.Read(section, section.Version, r => ReadWorld(r, codec, section.Version));
             _owner.ValidateWorld(target);
             // 다른 참여자가 복원에 실패하면 Core가 먼저 필드 시각을 되돌립니다.
-            // 이때만 이전 전투를 재개할 수 있도록 현재 슬라임의 상태를 메모리에 보관합니다.
+            // 이때만 이전 전투를 재개할 수 있도록 현재 중간보스의 상태를 메모리에 보관합니다.
             var slimes = new Dictionary<string, SlimeMidbossEnrage.RollbackState>(StringComparer.Ordinal);
             var backup = _owner.CaptureWorld(slimes);
             return new CheckpointRestoreStep(() => _owner.ApplyWorld(target), () => _owner.ApplyWorld(backup),
@@ -73,12 +73,13 @@ public partial class EnemySpawnExecutor
     }
 
     /// <summary>
-    /// 파일 저장에서는 슬라임 페어와 전용 탄환을 제외하고, 복원 전 백업에서는 살아 있는 페어도 포함합니다.
+    /// 안전장치에는 중간보스와 전용 탄환을 기록하지 않습니다. 복원 전 백업에는 살아 있는 중간보스도 포함합니다.
     /// </summary>
-    /// <param name="slimeBackup">복원 실패 시에만 사용할 전투 상태입니다. 파일을 쓸 때는 전달하지 않습니다.</param>
+    /// <param name="slimeBackup">슬라임 짝을 다시 연결할 때 사용할 백업입니다. 파일을 쓸 때는 전달하지 않습니다.</param>
     /// <returns>공통 적 상태와 실제 포함된 적이 속한 분대, 소유 탄환입니다.</returns>
     private SavedWorld CaptureWorld(Dictionary<string, SlimeMidbossEnrage.RollbackState> slimeBackup = null)
     {
+        bool isRollback = slimeBackup != null;
         var groups = new Dictionary<EnemySquad, int>();
         var actors = new List<SavedEnemy>();
         var targets = new List<string>();
@@ -87,11 +88,10 @@ public partial class EnemySpawnExecutor
         {
             // 분대를 등록하기 전에 걸러야 빈 분대와 이전 타깃이 남지 않습니다.
             bool isSlimeBoss = enemy.NetworkController.TryGetComponent<SlimeMidbossEnrage>(out var slime);
+            bool isMageBoss = enemy.NetworkController.TryGetComponent<GoblinMageBossAbility>(out var mage);
+            if ((isSlimeBoss || isMageBoss) && (!isRollback || enemy.Health.IsDead)) continue;
             if (isSlimeBoss)
-            {
-                if (slimeBackup == null || enemy.Health.IsDead) continue;
                 slimeBackup.Add(enemy.EntityId, new SlimeMidbossEnrage.RollbackState(slime));
-            }
             if (!groups.TryGetValue(enemy.Squad, out int group))
             {
                 groups.Add(enemy.Squad, group = groups.Count);
@@ -99,17 +99,22 @@ public partial class EnemySpawnExecutor
                 targetRules.Add(enemy.Squad.TargetRule);
             }
             actors.Add(new SavedEnemy(enemy.NetworkController.GetComponent<SceneEntityIdentity>().EntityId, enemy.EnemyType,
-                enemy.SpawnPointId, group, enemy.NetworkController.CaptureCheckpoint(includeAttackState: !isSlimeBoss)));
+                enemy.SpawnPointId, group, enemy.NetworkController.CaptureCheckpoint(includeAttackState: !isSlimeBoss),
+                isMageBoss ? mage.CaptureRollback() : null));
         }
-        // 퀸이 사라져도 전용 탄환은 남으므로 발사자나 카탈로그를 다시 찾지 않고 탄환 타입을 확인합니다.
-        // ApplyWorld에서는 기존 탄환을 모두 제거해야 하므로 저장할 때만 제외합니다.
+        // 발사자가 먼저 사망해도 전용 탄환은 남을 수 있습니다. 복귀 시 기존 탄환은 ApplyWorld에서 모두 정리합니다.
         var projectiles = CheckpointProjectiles()
-            .Where(p => slimeBackup != null || p is not SlimeQueenGelProjectile)
+            .Where(p => isRollback || !IsMidbossProjectile(p, p.CheckpointEnemyType))
             .Select(p => new SavedProjectile(p.CheckpointEnemyType, p.CaptureCheckpoint())).ToArray();
         var world = new SavedWorld(actors.ToArray(), targets.ToArray(), projectiles, targetRules.ToArray());
-        ValidateWorld(world, slimeBackup != null);
+        ValidateWorld(world, isRollback);
         return world;
     }
+
+    /// <summary>일반 메이지와 중간보스가 같은 탄환 클래스를 사용하므로 발사자 정의로 구분합니다.</summary>
+    private bool IsMidbossProjectile(EnemyDamageProjectile projectile, string enemyType) =>
+        projectile is SlimeQueenGelProjectile ||
+        (projectile is ArcaneOrbProjectile && ResolveCheckpointEnemy(enemyType).Prefab.TryGetComponent<GoblinMageBossAbility>(out _));
 
     private EnemyDefinition ResolveCheckpointEnemy(string type)
     {
@@ -123,7 +128,7 @@ public partial class EnemySpawnExecutor
             throw new InvalidDataException("Enemy projectile content not found: " + type);
 
     /// <summary>
-    /// 복원 전에 저장된 적과 탄환을 검증합니다. 슬라임 페어는 런타임 백업에만 허용합니다.
+    /// 복원 전에 저장된 적과 탄환을 검증합니다. 중간보스는 런타임 백업에만 허용합니다.
     /// </summary>
     private void ValidateWorld(SavedWorld world, bool isRollback = false)
     {
@@ -152,6 +157,8 @@ public partial class EnemySpawnExecutor
                 continue;
             }
             var ranged = prefab.GetComponent<EnemyProjectileAbility>();
+            if (ranged is GoblinMageBossAbility && !isRollback)
+                throw new InvalidDataException("Goblin Mage midboss must respawn as a new encounter.");
             if (saved.State.Ranged != null)
             {
                 if (ranged == null)
@@ -167,8 +174,8 @@ public partial class EnemySpawnExecutor
         foreach (var projectile in world.Projectiles)
         {
             var prefab = ResolveCheckpointProjectile(projectile.Type);
-            if (!isRollback && prefab is SlimeQueenGelProjectile)
-                throw new InvalidDataException("Unexpected slime midboss projectile.");
+            if (!isRollback && IsMidbossProjectile(prefab, projectile.Type))
+                throw new InvalidDataException("Unexpected midboss projectile.");
         }
     }
 
@@ -214,6 +221,7 @@ public partial class EnemySpawnExecutor
             var ngo = actor.GetComponent<Unity.Netcode.NetworkObject>();
             ngo.Spawn();
             network.RestoreCheckpoint(saved.State, restoreAttackState: !actor.TryGetComponent<SlimeMidbossEnrage>(out _));
+            saved.RestoreMage?.Invoke(actor.GetComponent<GoblinMageBossAbility>());
             var context = new EncounterExecutionContext(_fieldTime.Snapshot.MatchId, 0, 0, EncounterRequestSource.Unspecified,
                 spawnCancellation: _gameplay);
             _spawnedEnemies.Add(ngo.NetworkObjectId, new TrackedEnemy(ngo, controller, network, squad, context, saved.Type, saved.Point));
@@ -350,13 +358,17 @@ public partial class EnemySpawnExecutor
     private sealed class SavedEnemy
     {
         public readonly EntityId Id; public readonly string Type, Point; public readonly int Group; public readonly EnemyNetworkController.State State;
-        public SavedEnemy(EntityId id, string type, string point, int group, EnemyNetworkController.State state)
+        // 메이지 주문은 복원에 실패했을 때만 되돌립니다. v7 저장 자료에는 포함하지 않습니다.
+        public readonly Action<GoblinMageBossAbility> RestoreMage;
+        public SavedEnemy(EntityId id, string type, string point, int group, EnemyNetworkController.State state,
+            Action<GoblinMageBossAbility> restoreMage = null)
         {
             Id = id;
             Type = type;
             Point = point;
             Group = group;
             State = state;
+            RestoreMage = restoreMage;
         }
     }
     private sealed class SavedProjectile

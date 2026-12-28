@@ -25,6 +25,98 @@ public sealed class EncounterRequestIntegrationTests
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
     /// <summary>
+    /// EnemyTest 호스트에서 전용 편성과 실제 네트워크 탄환을 생성합니다. 재도전에는 주문과 탄환이 남지 않고
+    /// 복원에 실패한 경우에만 시전 중인 마력 폭풍과 이미 발사한 탄환이 돌아오는지 확인합니다.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator ActualHost_MageStormSurvivesRollbackButNotRetry()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Tests/EnemyTest.unity", OpenSceneMode.Single);
+        yield return new EnterPlayMode();
+        var launcher = Object.FindAnyObjectByType<EncounterSceneBinding>();
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while ((!launcher.IsServer || launcher.BoundMatchId.IsEmpty || launcher.ExecutionTarget == null ||
+                !launcher.ExecutionTarget.CanSpawn) && Time.realtimeSinceStartup < deadline) yield return null;
+
+        var executor = launcher.ExecutionTarget;
+        Assert.That(executor.CanSpawn, Is.True);
+        var writer = ((ICheckpointParticipantProvider)launcher).GetCheckpointParticipants().Single(p => p.Key == "world/enemies");
+        var codec = new BinaryCheckpointPayloadCodec();
+        var config = new MatchConfig(launcher.BoundMatchId, MatchMode.Story, new StageId("stage"), new DefinitionId("normal"),
+            "test", 1, new[] { new PlayerLoadoutSnapshot(new PlayerId("local-player"), null) });
+        var context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
+        // EnemyTest의 연습 표적도 실제 플레이어처럼 롤백 후 분대 타깃으로 다시 찾을 수 있어야 합니다.
+        foreach (var target in Object.FindObjectsByType<EnemyDamageTestTarget>(FindObjectsSortMode.None))
+            CheckpointActorFactory.EnsureIdentity(target.gameObject);
+        var before = writer.Capture(context, codec);
+        Assert.That(before.Version, Is.EqualTo(7));
+
+        var point = executor.SpawnPointList.GetAvailableSpawnPoints().First(p => p.SpawnPointId == "EnemyTest-03_Movement");
+        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset("MidbossGoblinMage", out var preset), Is.True);
+        Assert.That(preset.ExcludeFromProduction, Is.True);
+        var entry = preset.Composition.Single();
+        Assert.That(entry.EnemyId, Is.EqualTo("GoblinMageMidboss"));
+        Assert.That(entry.Weight, Is.EqualTo(1));
+        var instruction = new SpawnInstruction(preset.SquadOrder, point.SpawnPointId,
+            new[] { new EnemySpawnEntry(entry.EnemyId, entry.Weight) });
+        Assert.That(executor.Execute(instruction), Is.EqualTo(1));
+        var mage = LiveMages().Single();
+        var health = mage.GetComponent<EnemyHealth>();
+        health.TakeDamage(health.MaxHealth / 2);
+        int wounded = health.CurrentHealth;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(GoblinMageBossAbility);
+        double now = FieldSimulationTime.Seconds(mage);
+        // 같은 프레임에서 광폭화와 폭풍 시작을 재현해 재도전과 롤백의 차이만 검증합니다.
+        var phase = type.GetNestedType("EnragePhase", BindingFlags.NonPublic);
+        type.GetMethod("SetEnrage", flags).Invoke(mage, new[] { Enum.Parse(phase, "Enraged"), (object)0d });
+        type.GetMethod("StartStorm", flags).Invoke(mage, new object[] { now });
+        var active = type.GetProperty("StormActive", flags);
+        Assert.That(active.GetValue(mage), Is.True);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemies/Runtime/Projectile/GoblinMageMidbossProjectile.prefab");
+        var shot = Object.Instantiate(prefab).GetComponent<ArcaneOrbProjectile>();
+        shot.BindOwner(mage);
+        shot.Initialize(12, Vector2.right);
+        shot.NetworkObject.Spawn();
+        Assert.That(writer.Capture(context, codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+        var data = new CheckpointData(Guid.NewGuid(), DateTimeOffset.UtcNow, config.MatchId, config.StageId,
+            config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, 0, 1, new[] { before });
+        var restore = new CheckpointRestoreContext(context, data, CheckpointRestorePolicy.Default);
+        using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, before, codec))
+        {
+            step.Apply();
+            step.ResolveReferences();
+            Assert.That(LiveMages(), Is.Empty);
+            Assert.That(LiveShots(), Is.Zero);
+            step.Rollback();
+            step.ResolveRollbackReferences();
+            var resumed = LiveMages().Single();
+            Assert.That(resumed.GetComponent<EnemyHealth>().CurrentHealth, Is.EqualTo(wounded));
+            Assert.That(active.GetValue(resumed), Is.True);
+            Assert.That(LiveShots(), Is.EqualTo(1));
+        }
+
+        using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, before, codec))
+        {
+            step.Apply();
+            step.ResolveReferences();
+        }
+        Assert.That(executor.Execute(instruction), Is.EqualTo(1));
+        var fresh = LiveMages().Single();
+        Assert.That(fresh.GetComponent<EnemyHealth>().CurrentHealth, Is.EqualTo(fresh.GetComponent<EnemyHealth>().MaxHealth));
+        Assert.That(active.GetValue(fresh), Is.False);
+        Assert.That(LiveShots(), Is.Zero);
+        yield return new ExitPlayMode();
+
+        static GoblinMageBossAbility[] LiveMages() =>
+            Object.FindObjectsByType<GoblinMageBossAbility>(FindObjectsSortMode.None)
+                .Where(m => m.GetComponent<EnemyNetworkController>().IsSpawned).ToArray();
+        static int LiveShots() =>
+            Object.FindObjectsByType<ArcaneOrbProjectile>(FindObjectsSortMode.None).Count(p => p.IsSpawned);
+    }
+
+    /// <summary>
     /// 실제 Host에서 안전장치 저장 전후의 적 데이터를 비교합니다. 재도전에는 슬라임과 탄환이 남지 않아야 하며,
     /// 다른 참여자의 복원 실패로 롤백하면 이전 페어와 탄환이 한 번씩만 돌아와야 합니다.
     /// </summary>
