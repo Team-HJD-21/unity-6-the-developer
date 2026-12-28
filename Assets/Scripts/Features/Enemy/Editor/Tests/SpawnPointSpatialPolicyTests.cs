@@ -9,7 +9,7 @@ using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 
 /// <summary>
-/// 셀 점유와 생성 이력에 따른 편성 분산을 검사한다.
+/// 셀 점유와 생성 이력에 따른 일반 편성 분산과 이벤트 지점의 시도 순서를 검사합니다.
 /// </summary>
 public sealed class SpawnPointSpatialPolicyTests
 {
@@ -211,6 +211,74 @@ public sealed class SpawnPointSpatialPolicyTests
             Commit(snapshot, plan, 5);
             other.RecordExecuted(snapshot, Actuals(reversed, 5));
         }
+    }
+
+    /// <summary>
+    /// 두 셀의 누적 생성 수를 같게 맞추고 각 셀에서 한 지점만 사용한 이력을 만듭니다.
+    /// 셀 안에서는 미사용 지점이 우선하며, 셀끼리는 현재 대표 지점의 ID로 동점을 해소해야 합니다.
+    /// </summary>
+    [Test]
+    public void PlanEventSpawnPoints_ReplacesOnlyWinningCellCandidateAndReservesOnlyFirstPoint()
+    {
+        var snapshot = Snapshot(BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty);
+        var candidates = new[]
+        {
+            Candidate("a", -7, 1), Candidate("c", -6.5, 1),
+            Candidate("b", 3, 1), Candidate("d", 3.5, 1)
+        };
+        _policy.BeginPlanning(snapshot, candidates, null);
+        Commit(snapshot, new[] { new SpatialSpawnAllocation("a", 1), new SpatialSpawnAllocation("d", 1) }, 1);
+
+        var session = _policy.BeginPlanning(snapshot, candidates, null);
+        var order = session.PlanEventSpawnPoints(2, 3);
+
+        // b 다음에는 c가 d보다 앞서고, c를 꺼내면 같은 셀의 a가 d보다 앞섭니다.
+        Assert.That(order, Is.EqualTo(new[] { "b", "c", "a", "d" }));
+        var allocation = session.GetAllocations().Single();
+        Assert.That(allocation.SpawnPointId, Is.EqualTo("b"));
+        Assert.That(allocation.Sets, Is.EqualTo(2));
+        var observations = session.GetObservations().ToDictionary(point => point.Id);
+        Assert.That(observations["b"].CellPendingEnemies, Is.EqualTo(6));
+        Assert.That(observations["c"].CellPendingEnemies, Is.Zero);
+        for (int i = 0; i < order.Count; i++)
+            Assert.That(observations[order[i]].Reason, Is.EqualTo($"Event spawn priority {i + 1}"));
+    }
+
+    /// <summary>
+    /// 전선과의 거리, 점유 상태, 잔여 용량이 다른 셀에 여러 후보를 배치합니다.
+    /// 입력 순서를 뒤집어도 첫 지점부터 마지막 대체 지점까지 기존 반복 선정 결과와 일치해야 합니다.
+    /// </summary>
+    [Test]
+    public void PlanEventSpawnPoints_MatchesRepeatedSelectionAcrossCellsAndCapacityLimits()
+    {
+        var turrets = new BattlefieldSpatialInput(new[]
+        {
+            Turret("a", -2, -2), Turret("b", -2, 2), Turret("c", 0, 0)
+        });
+        var participants = new BattlefieldDynamicSpatialInput(
+            new[] { Player("player", -3, -3) }, new[] { Enemy("enemy", 3, 1) });
+        var snapshot = Snapshot(turrets, participants);
+        var settings = new SquadSelectionSettings { maxEnemiesPerCell = 4 };
+        // 10×10 격자의 셀 중심을 반복해 같은 위치라도 ID가 다른 후보를 모두 보존하는지 확인합니다.
+        var candidates = Enumerable.Range(0, 256)
+            .Select(i => Candidate($"p{i:D3}", -9 + 2 * (i % 10), -9 + 2 * (i / 10 % 10))).ToArray();
+        var reference = _policy.BeginPlanning(snapshot, candidates, settings);
+        var expected = new List<string>();
+        var selected = new HashSet<string>(StringComparer.Ordinal);
+        // 기존 방식처럼 선택한 지점만 제외하고 순위가 확정될 때까지 병력은 예약하지 않습니다.
+        while (reference.TryGetNextPoint(point => selected.Contains(point.Id) ? 0 : 4, out var next))
+        {
+            Assert.That(selected.Add(next.Id), Is.True);
+            expected.Add(next.Id);
+        }
+
+        var session = _policy.BeginPlanning(snapshot, candidates.Reverse().ToArray(), settings);
+        var order = session.PlanEventSpawnPoints(2, 2);
+
+        Assert.That(order, Is.Not.Empty);
+        Assert.That(order, Is.EqualTo(expected));
+        Assert.That(order, Does.Not.Contain("p056"), "기존 적이 한 마리 있는 셀에는 네 마리를 추가할 수 없습니다.");
+        Assert.That(session.PlanEventSpawnPoints(2, 2), Is.Empty);
     }
 
     private void Commit(BattlefieldSpatialSnapshot snapshot, IReadOnlyList<SpatialSpawnAllocation> plan, int enemiesPerSet)

@@ -1,3 +1,5 @@
+// Planner가 한 요청에서 사용할 후보와 셀별 부하를 준비합니다.
+// 일반 편성은 세트마다 남은 용량을 다시 확인하고, 자동 위치 이벤트는 같은 분대를 시도할 지점 순서를 한 번에 정합니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -25,10 +27,13 @@ public sealed class SpawnPointPlanningSession
         public CellState Cell;
         public long Service, AssignedEnemies;
         public int AssignedSets;
+        // 자동 위치 이벤트가 이 지점을 시도할 순서입니다. 0이면 아직 순위를 부여하지 않은 지점입니다.
         public int EventPriority;
         public double FrontlineDistanceSquared;
     }
 
+    // 셀 부하와 전선 거리가 같아도 고유 ID까지 비교해야 SortedSet에서 서로 다른 후보가 사라지지 않습니다.
+    private static readonly IComparer<PointState> EventCellOrder = Comparer<PointState>.Create(CompareCell);
     private readonly List<PointState> _points = new();
     private readonly Dictionary<string, PointState> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<int, CellState> _cells = new();
@@ -114,8 +119,8 @@ public sealed class SpawnPointPlanningSession
     }
 
     /// <summary>
-    /// 자동 위치 이벤트의 전체 분대가 들어갈 지점을 기존 셀 부하와 지점별 이력 순으로 정합니다.
-    /// 같은 세션에서 이미 고른 지점만 제외하므로 대체 후보를 찾는 동안 셀 부하와 실제 생성 이력은 바뀌지 않습니다.
+    /// SpawnCompositionPlanner가 자동 위치 이벤트의 분대와 수량을 확정한 뒤 호출합니다.
+    /// 셀마다 지점 순서를 한 번만 정하고 각 셀의 최우선 지점끼리 비교해 실행기가 시도할 전체 순서를 만듭니다.
     /// </summary>
     /// <param name="sets">같은 지점에 배치할 세트 수입니다.</param>
     /// <param name="enemiesPerSet">한 세트의 적 수입니다.</param>
@@ -124,15 +129,47 @@ public sealed class SpawnPointPlanningSession
     {
         int totalCount = checked(sets * enemiesPerSet);
         var orderedIds = new List<string>(_points.Count);
-        int RequiredCount(SpatialSpawnCandidate point) => _byId[point.Id].EventPriority == 0 ? totalCount : 0;
+        if (totalCount <= 0 || _points.Count == 0) return orderedIds;
 
-        while (TryGetNextPoint(RequiredCount, out var point))
+        // [셀별 후보 정렬]
+        // 같은 분대를 어느 지점에서든 한 번만 생성하므로 모든 후보에 동일한 수량으로 수용 가능 여부를 검사합니다.
+        var pointsByCell = new Dictionary<int, List<PointState>>(_cells.Count);
+        foreach (var point in _points)
         {
-            orderedIds.Add(point.Id);
-            _byId[point.Id].EventPriority = orderedIds.Count;
+            var cell = point.Cell;
+            if (point.EventPriority != 0 || totalCount > (long)_cellLimit - cell.EnemyCount - cell.AssignedEnemies)
+                continue;
+            if (!pointsByCell.TryGetValue(cell.Key, out var points))
+            {
+                points = new List<PointState>();
+                pointsByCell.Add(cell.Key, points);
+            }
+            points.Add(point);
         }
 
-        // 후보별로 예약하면 한 번만 생성할 분대가 여러 셀의 예정 병력에 중복 집계됩니다.
+        var bestPerCell = new SortedSet<PointState>(EventCellOrder);
+        foreach (var points in pointsByCell.Values)
+        {
+            // 우선순위가 높은 지점을 끝에 두면 꺼낼 때 나머지 지점을 이동하지 않아도 됩니다.
+            if (points.Count > 1) points.Sort((left, right) => ComparePoint(right, left));
+            bestPerCell.Add(points[points.Count - 1]);
+        }
+
+        // [셀 간 우선순위 결정]
+        // 선택된 셀만 다음 후보로 교체합니다. 나머지 셀은 부하가 그대로여서 다시 탐색할 필요가 없습니다.
+        while (bestPerCell.Count > 0)
+        {
+            var point = bestPerCell.Min;
+            bestPerCell.Remove(point);
+            orderedIds.Add(point.Input.Id);
+            point.EventPriority = orderedIds.Count;
+
+            var points = pointsByCell[point.Cell.Key];
+            points.RemoveAt(points.Count - 1);
+            if (points.Count > 0) bestPerCell.Add(points[points.Count - 1]);
+        }
+
+        // 예약은 셀 비교 기준을 바꿉니다. 정렬 중에는 부하를 유지하고, 대체 지점에 수량이 중복되지 않도록 첫 지점에만 예약합니다.
         if (orderedIds.Count > 0)
             Reserve(_byId[orderedIds[0]], totalCount, sets);
         return orderedIds;
