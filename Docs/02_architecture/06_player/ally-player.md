@@ -76,7 +76,7 @@ Stage에서 새 적을 고르면 전장 시간으로 0.5초 동안 조준한 뒤
 ### 스폰할 때 프리셋 연결
 
 - AI 레벨, 스킬 해금·강화 레벨, 전투 후보 네 칸, 실제 Q/E 장착은 스폰 시 AI actor의 프리셋으로 준비한다. 테스트 연결 지점은 `AllyPlayerStageTest.Start()`에서 actor를 생성하고 `FieldSimulationActor.Attach()`를 호출한 뒤다. 후보에 들어간 스킬 중 Q/E에 장착한 스킬만 사용할 수 있다. 테스트에서는 기본 해금·후보 상태인 **시한폭탄**을 Q에 장착하는 것부터 확인한다. `TryEquip(0, PlayerSkillId.Bomb)`은 준비 가능 상태와 해금·후보·스킬 설정을 검사한다. [스킬 해금·후보·장착 규칙](player-skill-tree-api.md)
-- 다른 스킬의 프리셋이 필요해지면 Player 쪽에 스폰 초기화 진입점을 두고 기존 해금·후보·레벨의 유효성 규칙을 적용한다. 사람 플레이어는 `UpgradeTable`이나 `I → 스킬 트리`에서 자기 연구를 관리한다. `TrySetCandidate()`는 우주선 위치를 요구하고, `BindInputBlocker()`는 입력 scope를 키로 연구와 장착을 전달하므로, AI의 프리셋에는 별도의 actor 소유 상태가 필요하다. [AI 스폰 위치](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) · [사람 플레이어의 세션 상태 전달](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.Session.cs)
+- 다른 스킬의 프리셋이 필요해지면 Player 쪽에 스폰 초기화 진입점을 두고 기존 해금·후보·레벨의 유효성 규칙을 적용한다. 사람 플레이어는 우주선 `UpgradeTable`에서 자기 연구를 관리한다. `TrySetCandidate()`는 우주선 위치를 요구하고, `BindInputBlocker()`는 입력 scope를 키로 연구와 장착을 전달하므로, AI의 프리셋에는 별도의 actor 소유 상태가 필요하다. [AI 스폰 위치](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) · [사람 플레이어의 세션 상태 전달](../../../Assets/Scripts/Features/Player/PlayerSkills/Controllers/PlayerSkillController.Session.cs)
 
 ### 기존 스킬 실행 경로 재사용
 

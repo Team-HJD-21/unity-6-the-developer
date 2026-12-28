@@ -19,15 +19,6 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <summary>이번 검사에 전장 정보가 없을 때 최신 스냅샷을 가져오는 함수입니다.</summary>
         private readonly Func<BattlefieldSpatialSnapshot> _snapshot;
 
-        public EncounterCollector(EnemySpawnExecutor executor, MatchId matchId, EnemySquadPresetCatalog squads,
-            Func<BattlefieldSpatialSnapshot> snapshot)
-        {
-            _executor = executor;
-            _matchId = matchId;
-            _squads = squads;
-            _snapshot = snapshot;
-        }
-
         /// <summary>현재 매치에서 지정한 종류의 적이 실제로 생성돼 살아 있는지 확인합니다.</summary>
         /// <param name="enemyId">생존 여부를 확인할 적의 Definition ID입니다.</param>
         /// <returns>생성기가 추적하는 생존 개체가 하나 이상이면 <see langword="true"/>입니다.</returns>

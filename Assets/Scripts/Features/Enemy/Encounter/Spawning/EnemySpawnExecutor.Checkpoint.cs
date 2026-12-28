@@ -1,4 +1,5 @@
-// 현재 Encounter가 명시 선택한 생성기의 적·분대·소유 탄환을 저장합니다.
+// 안전장치가 복원할 적·분대·탄환을 v7 형식으로 저장합니다.
+// 슬라임 페어는 재도전 시 두 마리 모두 새로 생성합니다. 복원 실패에 대비한 백업에만 이전 전투를 보관합니다.
 // 다른 테스트 생성기는 writer로 등록하지 않습니다. 복원은 스폰 예산/분배 이력에 가산하지 않습니다.
 using System;
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ using UnityEngine;
 using EntityId = TeamHJD.Game.Domain.EntityId;
 
 /// <summary>
-/// 추적 중인 몬스터와 공격 투사체를 저장하고 정의 및 분대 참조를 복원한다.
+/// 추적 중인 몬스터와 공격 투사체를 저장하고 정의 및 분대 참조를 복원합니다.
 /// </summary>
 public partial class EnemySpawnExecutor
 {
@@ -47,9 +48,13 @@ public partial class EnemySpawnExecutor
                 throw new InvalidDataException("Unsupported enemy checkpoint version.");
             var target = codec.Read(section, section.Version, r => ReadWorld(r, codec, section.Version));
             _owner.ValidateWorld(target);
-            var backup = _owner.CaptureWorld();
+            // 다른 참여자가 복원에 실패하면 Core가 먼저 필드 시각을 되돌립니다.
+            // 이때만 이전 전투를 재개할 수 있도록 현재 슬라임의 상태를 메모리에 보관합니다.
+            var slimes = new Dictionary<string, SlimeMidbossEnrage.RollbackState>(StringComparer.Ordinal);
+            var backup = _owner.CaptureWorld(slimes);
             return new CheckpointRestoreStep(() => _owner.ApplyWorld(target), () => _owner.ApplyWorld(backup),
-                resolveReferences: _owner.ResolveCheckpointReferences, resolveRollbackReferences: _owner.ResolveCheckpointReferences);
+                resolveReferences: _owner.ResolveCheckpointReferences,
+                resolveRollbackReferences: () => _owner.ResolveWorldReferences(slimes));
         }
     }
 
@@ -68,9 +73,11 @@ public partial class EnemySpawnExecutor
     }
 
     /// <summary>
-    /// 추적 중인 적과 공격 투사체, 분대 타깃 참조를 저장 자료로 모은다.
+    /// 파일 저장에서는 슬라임 페어와 전용 탄환을 제외하고, 복원 전 백업에서는 살아 있는 페어도 포함합니다.
     /// </summary>
-    private SavedWorld CaptureWorld()
+    /// <param name="slimeBackup">복원 실패 시에만 사용할 전투 상태입니다. 파일을 쓸 때는 전달하지 않습니다.</param>
+    /// <returns>공통 적 상태와 실제 포함된 적이 속한 분대, 소유 탄환입니다.</returns>
+    private SavedWorld CaptureWorld(Dictionary<string, SlimeMidbossEnrage.RollbackState> slimeBackup = null)
     {
         var groups = new Dictionary<EnemySquad, int>();
         var actors = new List<SavedEnemy>();
@@ -78,6 +85,13 @@ public partial class EnemySpawnExecutor
         var targetRules = new List<EnemyTargetRule>();
         foreach (var enemy in _spawnedEnemies.Values.OrderBy(item => item.NetworkController.GetComponent<SceneEntityIdentity>().EntityId.Value, StringComparer.Ordinal))
         {
+            // 분대를 등록하기 전에 걸러야 빈 분대와 이전 타깃이 남지 않습니다.
+            bool isSlimeBoss = enemy.NetworkController.TryGetComponent<SlimeMidbossEnrage>(out var slime);
+            if (isSlimeBoss)
+            {
+                if (slimeBackup == null || enemy.Health.IsDead) continue;
+                slimeBackup.Add(enemy.EntityId, new SlimeMidbossEnrage.RollbackState(slime));
+            }
             if (!groups.TryGetValue(enemy.Squad, out int group))
             {
                 groups.Add(enemy.Squad, group = groups.Count);
@@ -85,11 +99,15 @@ public partial class EnemySpawnExecutor
                 targetRules.Add(enemy.Squad.TargetRule);
             }
             actors.Add(new SavedEnemy(enemy.NetworkController.GetComponent<SceneEntityIdentity>().EntityId, enemy.EnemyType,
-                enemy.SpawnPointId, group, enemy.NetworkController.CaptureCheckpoint()));
+                enemy.SpawnPointId, group, enemy.NetworkController.CaptureCheckpoint(includeAttackState: !isSlimeBoss)));
         }
-        var projectiles = CheckpointProjectiles().Select(p => new SavedProjectile(p.CheckpointEnemyType, p.CaptureCheckpoint())).ToArray();
+        // 퀸이 사라져도 전용 탄환은 남으므로 발사자나 카탈로그를 다시 찾지 않고 탄환 타입을 확인합니다.
+        // ApplyWorld에서는 기존 탄환을 모두 제거해야 하므로 저장할 때만 제외합니다.
+        var projectiles = CheckpointProjectiles()
+            .Where(p => slimeBackup != null || p is not SlimeQueenGelProjectile)
+            .Select(p => new SavedProjectile(p.CheckpointEnemyType, p.CaptureCheckpoint())).ToArray();
         var world = new SavedWorld(actors.ToArray(), targets.ToArray(), projectiles, targetRules.ToArray());
-        ValidateWorld(world);
+        ValidateWorld(world, slimeBackup != null);
         return world;
     }
 
@@ -105,9 +123,9 @@ public partial class EnemySpawnExecutor
             throw new InvalidDataException("Enemy projectile content not found: " + type);
 
     /// <summary>
-    /// 복원 전에 저장된 몬스터·투사체 정의와 상태의 유효성을 검사한다.
+    /// 복원 전에 저장된 적과 탄환을 검증합니다. 슬라임 페어는 런타임 백업에만 허용합니다.
     /// </summary>
-    private void ValidateWorld(SavedWorld world)
+    private void ValidateWorld(SavedWorld world, bool isRollback = false)
     {
         var ids = new HashSet<EntityId>();
         if (world.Enemies.Length > 16384 || world.Projectiles.Length > 16384 || world.Targets.Length > world.Enemies.Length)
@@ -127,10 +145,13 @@ public partial class EnemySpawnExecutor
                 (prefab.GetComponent<EnemyMovement>() != null) != (saved.State.Movement != null) ||
                 (saved.State.Exploded && prefab.GetComponent<EnemyExplosionAbility>() == null))
                 throw new InvalidDataException("Saved enemy identity, group or authored configuration changed.");
-        }
-        foreach (var saved in world.Enemies)
-        {
-            var ranged = ResolveCheckpointEnemy(saved.Type).Prefab.GetComponent<EnemyProjectileAbility>();
+            if (prefab.TryGetComponent<SlimeMidbossEnrage>(out _))
+            {
+                // 파일에서 일부 개체만 재생성하면 짝과 광폭화 조건이 깨집니다.
+                if (!isRollback) throw new InvalidDataException("Slime midbosses must respawn as a new encounter.");
+                continue;
+            }
+            var ranged = prefab.GetComponent<EnemyProjectileAbility>();
             if (saved.State.Ranged != null)
             {
                 if (ranged == null)
@@ -144,7 +165,11 @@ public partial class EnemySpawnExecutor
             }
         }
         foreach (var projectile in world.Projectiles)
-            _ = ResolveCheckpointProjectile(projectile.Type);
+        {
+            var prefab = ResolveCheckpointProjectile(projectile.Type);
+            if (!isRollback && prefab is SlimeQueenGelProjectile)
+                throw new InvalidDataException("Unexpected slime midboss projectile.");
+        }
     }
 
     /// <summary>
@@ -188,7 +213,7 @@ public partial class EnemySpawnExecutor
             controller.JoinSquad(squad, definition.IsIncludedInAttackerLimit);
             var ngo = actor.GetComponent<Unity.Netcode.NetworkObject>();
             ngo.Spawn();
-            network.RestoreCheckpoint(saved.State);
+            network.RestoreCheckpoint(saved.State, restoreAttackState: !actor.TryGetComponent<SlimeMidbossEnrage>(out _));
             var context = new EncounterExecutionContext(_fieldTime.Snapshot.MatchId, 0, 0, EncounterRequestSource.Unspecified,
                 spawnCancellation: _gameplay);
             _spawnedEnemies.Add(ngo.NetworkObjectId, new TrackedEnemy(ngo, controller, network, squad, context, saved.Type, saved.Point));
@@ -210,9 +235,24 @@ public partial class EnemySpawnExecutor
 
     }
 
-    private void ResolveCheckpointReferences()
+    private void ResolveCheckpointReferences() => ResolveWorldReferences(null);
+
+    /// <summary>참여자들이 개체를 모두 다시 만든 뒤 분대와 타깃을 연결합니다. 롤백일 때만 이전 페어를 연결합니다.</summary>
+    private void ResolveWorldReferences(Dictionary<string, SlimeMidbossEnrage.RollbackState> slimeBackup)
     {
-        RestoreCheckpointSummons();
+        var actors = _spawnedEnemies.Values.ToDictionary(enemy => enemy.EntityId, StringComparer.Ordinal);
+        RestoreCheckpointSummons(actors);
+        if (slimeBackup != null)
+        {
+            foreach (var entry in slimeBackup)
+            {
+                var slime = actors[entry.Key].NetworkController.GetComponent<SlimeMidbossEnrage>();
+                var partner = entry.Value.PartnerId;
+                if (partner != null)
+                    slime.BindPartner(actors[partner].NetworkController.GetComponent<SlimeMidbossEnrage>());
+                entry.Value.Restore(slime);
+            }
+        }
         foreach (var group in _restoredSquads)
             group.squad.RestoreCheckpointTarget(CheckpointSceneReferences.Resolve(gameObject.scene, group.target));
         foreach (var enemy in _restoredEnemies)
@@ -221,11 +261,10 @@ public partial class EnemySpawnExecutor
         _restoredEnemies.Clear();
     }
 
-    /// <summary>전 개체 생성 후 저장된 summon/부모 논리 ID로 생존 집계와 이벤트 구독을 복구한다. 롤백도 같은 경로를 사용한다.</summary>
-    private void RestoreCheckpointSummons()
+    /// <summary>개체를 모두 생성한 뒤 부모 논리 ID로 소환수의 생존 집계와 이벤트 구독을 복구합니다.</summary>
+    private void RestoreCheckpointSummons(Dictionary<string, TrackedEnemy> parents)
     {
         const string prefix = "summon/";
-        var parents = _spawnedEnemies.Values.ToDictionary(enemy => enemy.EntityId, StringComparer.Ordinal);
         foreach (var enemy in _spawnedEnemies.Values)
         {
             if (enemy.SpawnPointId == null || !enemy.SpawnPointId.StartsWith(prefix, StringComparison.Ordinal))
