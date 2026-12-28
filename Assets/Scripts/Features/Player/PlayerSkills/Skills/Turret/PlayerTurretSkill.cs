@@ -47,8 +47,14 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
     public int MaxTurretCount => Mathf.Max(1, maxTurretCount);
     public float EffectDamage => turretPrefab != null && turretPrefab.GetComponent<PlayerTurret>() is PlayerTurret turret ? turret.ShotDamage * UpgradeMultiplier : 0;
     public float EffectHealth => turretPrefab != null && turretPrefab.TryGetComponent<PlayerTurretHealth>(out var health) ? health.BaseMaxHealth * UpgradeMultiplier : 0;
+    internal override void ResetPracticeCooldown()
+    {
+        _installationRemaining = 0f;
+        if (_inventory != null) _inventory.Tick(_inventory.MaximumRepairSeconds);
+    }
     public float CurrentCooldownTimer => RemainingCooldown;
     public float SkillCooldown => Mathf.Max(.1f, skillCooldown);
+    internal float MaximumRepairSeconds => _inventory?.MaximumRepairSeconds ?? Mathf.Max(0, _maximumRepairSeconds);
     public bool IsCooldown => _installationRemaining > 0;
     public float RepairRemaining => _inventory != null ? _inventory.RepairRemaining : 0;
     public override float RemainingCooldown => AvailableCount > 0 ? _installationRemaining : Mathf.Max(_installationRemaining, RepairRemaining);

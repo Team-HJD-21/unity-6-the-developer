@@ -31,6 +31,8 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
     public int CurrentHealth => Mathf.Max(0, curHp);
     public int MaxHealth => maxHp;
     public bool IsDestroyed => _isDead || curHp <= 0;
+    public int ShieldHealth => IsDestroyed ? 0 : (GetComponent<PlayerPortalSkill>()?.ShieldHealth ?? 0) +
+        (GetComponent<PlayerSkillResearch>()?.RepairShield ?? 0);
     private bool CanWriteHealth => !_matchBound || _healthAuthority;
 
     private void Awake()
@@ -69,6 +71,7 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
         _isDead = true;
         ClearHitProtection();
         GetComponent<PlayerPortalSkill>()?.ClearArrivalShield();
+        GetComponent<PlayerSkillResearch>()?.ClearCombatPassiveEffects();
         _recovering = false;
         ClearAutomaticRecovery();
         GetComponent<PlayerControlState>()?.SetLifeBlocked(true);
@@ -94,6 +97,7 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
         if (IsHitInvulnerable) return false;
         var portal = GetComponent<PlayerPortalSkill>();
         if (portal != null) damage = portal.AbsorbArrivalDamage(damage);
+        if (damage > 0 && TryGetComponent<PlayerSkillResearch>(out var research)) damage = research.AbsorbRepairDamage(damage);
         // 보호막만 소모한 공격은 체력 피해/피격 연출/자동 회복 대기시간을 발생시키지 않습니다.
         if (damage == 0) return true;
         int previousHealth = curHp;
@@ -159,6 +163,15 @@ public partial class PlayerInfo : MonoBehaviour, IDamageableTarget, IEnemyDamage
         _receivedAuthorityHealth = false;
     }
 
-    public void UnbindMatch() { UnbindRescue(); _healthAuthority = false; _recovering = false; ClearAutomaticRecovery(); ClearHitProtection(); GetComponent<PlayerPortalSkill>()?.ResetArrivalShield(); }
+    public void UnbindMatch()
+    {
+        UnbindRescue();
+        _healthAuthority = false;
+        _recovering = false;
+        ClearAutomaticRecovery();
+        ClearHitProtection();
+        GetComponent<PlayerPortalSkill>()?.ResetArrivalShield();
+        GetComponent<PlayerSkillResearch>()?.ResetCombatPassives();
+    }
     public void UnbindNetworkMatch() => UnbindMatch();
 }
