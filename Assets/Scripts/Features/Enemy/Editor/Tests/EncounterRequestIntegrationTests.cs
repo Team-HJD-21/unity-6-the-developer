@@ -9,6 +9,7 @@ using System.Threading;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemies.Encounter;
 using TeamHJD.Game.Infrastructure;
 using TeamHJD.Game.Presentation.Scene;
 using Unity.Netcode.Transports.UTP;
@@ -39,7 +40,17 @@ public sealed class EncounterRequestIntegrationTests
     /// <summary>실제 호스트에서 위치 부족, 생성 도중 취소와 예외, 전원 성공을 차례로 재현해 네트워크 개체와 관측 결과를 대조합니다.</summary>
     /// <returns>적 자동 생산이 없는 EnemyTest의 호스트를 최대 20초 동안 기다린 뒤 한 프레임에서 결과를 비교합니다.</returns>
     [UnityTest]
-    public IEnumerator ActualHost_RequiresAllSquadMembersBeforeReportingSpawns()
+    public IEnumerator ActualHost_RequiresAllSquadMembersBeforeReportingSpawns() => RunEnemyTestHost(VerifySquadCompletion);
+
+    /// <summary>실제 호스트에서 후보 순회, 전원 회수 후 재시도와 부분 성공 시 중단을 검증합니다.</summary>
+    /// <returns>EnemyTest에 진입해 같은 프레임의 생성 결과와 타깃, 분산 이력을 비교한 뒤 편집 모드로 돌아갑니다.</returns>
+    [UnityTest]
+    public IEnumerator ActualHost_TriesPlannedSpawnPointsInOrder() => RunEnemyTestHost(VerifyPlannedSpawnPoints);
+
+    /// <summary>다른 워크트리와 포트가 겹치지 않도록 임시 포트로 EnemyTest 호스트를 시작합니다.</summary>
+    /// <param name="verify">호스트 준비 후 실행기와 매치 ID를 받아 검증할 함수입니다.</param>
+    /// <returns>최대 20초 동안 준비를 기다리고 검증을 마치면 재생을 종료합니다.</returns>
+    private static IEnumerator RunEnemyTestHost(Action<EnemySpawnExecutor, MatchId> verify)
     {
         if (!EditorApplication.isPlaying)
         {
@@ -56,8 +67,155 @@ public sealed class EncounterRequestIntegrationTests
             binding = Object.FindAnyObjectByType<EncounterSceneBinding>();
         }
         Assert.That(binding?.ExecutionTarget?.CanSpawn, Is.True, "EnemyTest 호스트가 준비되지 않았습니다.");
-        VerifySquadCompletion(binding.ExecutionTarget, binding.BoundMatchId);
+        verify(binding.ExecutionTarget, binding.BoundMatchId);
         yield return new ExitPlayMode();
+    }
+
+    /// <summary>
+    /// 동일한 이동면의 세 지점을 사용해 첫 지점의 공간 부족과 두 번째 지점의 비활성화를 재현합니다.
+    /// 다른 지점에서 성공한 경우 계획 수량은 한 번만 집계하고 실제 생성 지점에만 이력을 남겨야 합니다.
+    /// </summary>
+    private static void VerifyPlannedSpawnPoints(EnemySpawnExecutor executor, MatchId match)
+    {
+        var center = executor.SpawnPointList.GetAvailableSpawnPoints().Single(p => p.SpawnPointId == "EnemyTest-03_Movement").Position;
+        var xy = new BattlefieldPoint(center.x, center.y);
+        var grid = new BattlefieldGridConfiguration(xy, 0, 100, 100, 10, 10);
+        var snapshot = BattlefieldSpatialSnapshot.CreateMatchSnapshot(new BattlefieldTopologyBuilder().Build(BattlefieldSpatialInput.Empty),
+            match, 1, new BattlefieldGridBuilder().Build(grid, BattlefieldSpatialInput.Empty, BattlefieldDynamicSpatialInput.Empty));
+        var region = RegionGridSnapshot.FromCapturedCells(match, Guid.NewGuid(), 1, RegionPolicyMode.Static,
+            new RegionGridDefinition(grid), Array.Empty<int>());
+
+        SpawnPoint CreatePoint(string id, float radius)
+        {
+            var point = new GameObject(id).AddComponent<SpawnPoint>();
+            point.transform.position = center;
+            var data = new SerializedObject(point);
+            data.FindProperty("spawnPointId").stringValue = id;
+            data.FindProperty("spawnRadius").floatValue = radius;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return point;
+        }
+
+        // A의 반경은 0이라 킹과 퀸이 함께 들어갈 수 없습니다. B와 C는 모두 가능해 우선순위를 구분할 수 있습니다.
+        var a = CreatePoint("retry-A", 0);
+        var b = CreatePoint("retry-B", 2);
+        var c = CreatePoint("retry-C", 2);
+        var collection = new EncounterCollection(snapshot, region, executor.SpawnPointList, Array.Empty<TargetableComponent>(), 0);
+        var situation = new EncounterSituation(collection);
+        foreach (var point in new[] { c, b, a })
+        {
+            situation.EventCandidates.Add(new SpatialSpawnCandidate(point.SpawnPointId, xy));
+            var target = new GameObject("Target for " + point.SpawnPointId).AddComponent<TargetableComponent>();
+            target.SetTargetType(TargetType.Turret);
+            target.SetHealth(10, 10);
+            situation.Targets.Add(point.SpawnPointId, target);
+        }
+
+        var context = new EncounterExecutionContext(match, 1, 1, EncounterRequestSource.SituationEvent,
+            origin: EncounterSpawnOrigin.Automatic);
+        var planner = new EncounterPlanner(match, EnemySquadPresetCatalog.Load(), executor.Catalog, new EncounterBudgetSettings());
+        Assert.That(planner.TryPlan(situation, "MidbossSlimePair", 0, new SquadSelectionSettings(), null, context, null,
+            out var planned, out string reason, eventPresetSetCount: 1), Is.True, reason);
+        var original = planned.Instructions.Single();
+        Assert.That(original.SpawnPointCandidates, Is.EqualTo(new[] { a.SpawnPointId, b.SpawnPointId, c.SpawnPointId }));
+        SpawnInstruction RequireAll(params string[] ids) =>
+            new(original.SquadOrder, original.Enemies, ids, original.TargetRule, SpawnCompletionPolicy.RequireAll);
+        var ordered = RequireAll(original.SpawnPointCandidates.ToArray());
+        var plan = new EncounterPlan(snapshot, new[] { ordered }, planned.Candidates, planned.Policy, planned.EnvironmentPolicy,
+            planned.PlanningMilliseconds, targets: planned.Targets);
+        var step = new EncounterExecutorStep(executor, () => region);
+        var actors = new List<EnemyNetworkController>();
+        var events = new List<EnemyLifecycleObservation>();
+        var actuals = new List<SpawnDecisionSnapshot.Actual>();
+        using var cancellation = new CancellationTokenSource();
+        bool cancelOnSpawn = false;
+        bool closeOnFirst = false;
+        void OnSpawn(EnemyNetworkController actor)
+        {
+            actors.Add(actor);
+            if (cancelOnSpawn) cancellation.Cancel();
+            if (closeOnFirst && actors.Count == 1) b.SetEnemySpawnEnabled(false);
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var placement = typeof(EnemySpawnExecutor).GetField("_placement", flags).GetValue(executor);
+        var source = placement.GetType().GetField("Source", flags);
+        var originalRandom = source.GetValue(placement);
+        var random = new SpawnVisibilityPolicyTests.AlternatingOffsetRandom();
+        EnemyNetworkController.SpawnedInMatch += OnSpawn;
+        executor.LifecycleObserved += events.Add;
+        try
+        {
+            source.SetValue(placement, random);
+            Assert.That(step.Execute(collection, plan, context, 0, out string result, out var summary, out var executed), Is.True, result);
+            Assert.That(summary.PlannedCount, Is.EqualTo(2));
+            Assert.That(summary.SpawnedCount, Is.EqualTo(2));
+            Assert.That(summary.SpawnDecision.Plans.All(p => p.PointId == b.SpawnPointId && string.IsNullOrEmpty(p.ExecutionReason)), Is.True);
+            Assert.That(executed.Select(item => item.PointId), Is.EqualTo(new[] { b.SpawnPointId, b.SpawnPointId }));
+            Assert.That(actors.Count, Is.EqualTo(2));
+            Assert.That(actors.All(actor => actor.GetComponent<EnemyTargeting>().Target == situation.Targets[b.SpawnPointId].TargetTransform), Is.True);
+            planner.RecordExecuted(snapshot, executed);
+            var history = planner.CaptureCheckpoint().Points;
+            Assert.That(history[a.SpawnPointId], Is.Zero);
+            Assert.That(history[b.SpawnPointId], Is.EqualTo(2));
+            Assert.That(history[c.SpawnPointId], Is.Zero);
+
+            // A의 중심만 시야에 넣으면 부분 허용 명령도 A에서 아무도 생성하지 못하고 화면 밖인 B로 넘어갑니다.
+            var visibility = new SpawnVisibilityPolicy(new[] { new Rect(center.x - .25f, center.y - .25f, .5f, .5f) }, 0f);
+            Assert.That(executor.Execute(original, context, actuals.Add, visibility: visibility), Is.EqualTo(2));
+            Assert.That(actuals.Select(item => item.PointId), Is.EqualTo(new[] { b.SpawnPointId, b.SpawnPointId }));
+            actuals.Clear();
+
+            // 매치 요청이 취소된 경우에는 B를 회수하고 C가 남아 있어도 더 이상 위치를 추첨하지 않습니다.
+            var pair = RequireAll(b.SpawnPointId, c.SpawnPointId);
+            var cancelled = new EncounterExecutionContext(match, 2, 1, EncounterRequestSource.SituationEvent,
+                spawnCancellation: cancellation.Token);
+            actors.Clear();
+            cancelOnSpawn = true;
+            int samplesBeforeCancel = random.SampleCount;
+            Assert.That(executor.Execute(pair, cancelled, actuals.Add), Is.Zero);
+            Assert.That(random.SampleCount - samplesBeforeCancel, Is.EqualTo(2));
+            Assert.That(actors.Single().IsSpawned, Is.False);
+            Assert.That(actuals, Is.Empty);
+            cancelOnSpawn = false;
+
+            // B에서 첫 개체를 만든 직후 지점이 닫히면 해당 개체를 회수한 뒤 C에서만 두 건의 성공을 알립니다.
+            actors.Clear();
+            events.Clear();
+            closeOnFirst = true;
+            Assert.That(executor.Execute(pair, context, actuals.Add), Is.EqualTo(2));
+            Assert.That(actors.Count, Is.EqualTo(3));
+            Assert.That(actors[0].IsSpawned, Is.False);
+            Assert.That(events.Select(item => item.SpawnPointId), Is.EqualTo(new[] { c.SpawnPointId, c.SpawnPointId }));
+            Assert.That(actuals.Select(item => item.PointId), Is.EqualTo(new[] { c.SpawnPointId, c.SpawnPointId }));
+
+            // 부분 생성에서는 B에 남긴 첫 개체를 유지하며 C로 넘어가지 않습니다.
+            actors.Clear();
+            b.SetEnemySpawnEnabled(true);
+            var partial = new SpawnInstruction(original.SquadOrder, original.Enemies, pair.SpawnPointCandidates, original.TargetRule);
+            Assert.That(executor.Execute(partial, context), Is.EqualTo(1));
+            Assert.That(actors.Single().IsSpawned, Is.True);
+
+            // B는 비활성이고 A는 첫 좌표 하나와 겹치는 두 번째 좌표 16개를 검사합니다. 중복 ID는 다시 검사하지 않습니다.
+            int before = random.SampleCount;
+            var blocked = RequireAll("missing", b.SpawnPointId, a.SpawnPointId, a.SpawnPointId);
+            var failures = new List<string>();
+            Assert.That(executor.Execute(blocked, context, null, failures.Add), Is.Zero);
+            Assert.That(random.SampleCount - before, Is.EqualTo(17));
+            Assert.That(failures.Single(), Does.Contain(a.SpawnPointId));
+
+            // 지역 정보가 유효하지 않으면 지점만 바꿔서 복구할 수 없으므로 다음 후보를 조회하지 않습니다.
+            int reads = 0;
+            RegionGridSnapshot MissingRegion() { reads++; return null; }
+            Assert.That(executor.Execute(ordered, context, null, currentRegion: MissingRegion), Is.Zero);
+            Assert.That(reads, Is.EqualTo(1));
+        }
+        finally
+        {
+            executor.LifecycleObserved -= events.Add;
+            EnemyNetworkController.SpawnedInMatch -= OnSpawn;
+            source.SetValue(placement, originalRandom);
+        }
     }
 
     /// <summary>기존 적 한 마리를 남긴 상태에서 다음 명령의 실패가 이전 적이나 킬 집계에 영향을 주지 않는지 확인합니다.</summary>

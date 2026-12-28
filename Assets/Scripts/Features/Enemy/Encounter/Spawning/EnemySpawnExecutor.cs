@@ -1,4 +1,5 @@
 // 확정된 분대 명령을 서버에서 실행하고 실제 생성/제거 사실을 발행합니다.
+// 자동 위치 이벤트는 Planner가 정한 후보만 순서대로 시도합니다. 지점 문제로 생성한 적이 남지 않았을 때만 다음 후보로 이동합니다.
 // 부분 생성은 적마다 배치와 생성을 마치고, 전원 생성은 모든 자리를 확보한 뒤 한 명령 단위로 성공을 확정합니다.
 // 취소 또는 예외로 전원 생성에 실패하면 EnemySpawnExecutor.Creation.cs에서 이번 시도만 회수합니다.
 
@@ -290,26 +291,28 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
     /// <summary>
     /// EncounterExecutorStep이 전달한 명령을 서버에서 실행하고 실제 생성·실패 결과를 관측자에게 전달합니다.
     /// 부분 생성은 위치를 찾지 못한 적만 건너뜁니다. 전원 생성은 모든 좌표를 먼저 확보하고 최종 성공 시에만 생성 사실을 알립니다.
+    /// 자동 위치 이벤트는 분대 구성을 한 번만 검사하고 각 지점을 최대 한 번씩 시도합니다. 지정 위치는 다른 지점으로 바꾸지 않습니다.
     /// </summary>
     /// <param name="spawnInstruction">지점 또는 월드 영역에 배치할 적의 종류와 수량입니다.</param>
     /// <param name="context">현재 매치와 스폰 요청의 실행 정보입니다.</param>
     /// <param name="observeSpawn">실제로 생성한 적의 좌표와 식별자를 전달할 콜백입니다.</param>
-    /// <param name="observeFailure">배치 또는 생성에 실패한 이유를 기록할 콜백입니다.</param>
+    /// <param name="observeFailure">배치 또는 생성 실패 사유를 기록합니다. 대체 지점에서 해결된 실패는 전달하지 않습니다.</param>
     /// <param name="battlefield">좌표가 유효한 전장 범위에 속하는지 검사할 자료입니다.</param>
     /// <param name="currentRegion">각 적을 배치하기 직전에 점유 상태를 다시 조회할 함수입니다.</param>
     /// <param name="captureMargin">점유 영역에서 추가로 확보할 월드 거리입니다.</param>
-    /// <param name="preferredTarget">편성 단계에서 선정한 우선 타깃입니다.</param>
+    /// <param name="preferredTarget">지점별 타깃 목록이 없을 때 첫 지점에만 사용할 우선 타깃입니다.</param>
     /// <param name="targetCandidates">우선 타깃을 배정할 수 없을 때 다시 검색할 후보입니다.</param>
     /// <param name="visibility">일반 자동 편성에서 사용할 시야 제한입니다. 그 외 요청은 기본값으로 실행합니다.</param>
+    /// <param name="targetsByPoint">Processor가 수집한 지점별 첫 공격 대상입니다. 지점을 바꾸면 해당 지점의 대상을 사용합니다.</param>
     /// <returns>생성을 확정한 적의 수입니다. 전원 생성 조건을 충족하지 못하면 이번 시도를 회수하고 0을 반환합니다.</returns>
     /// <exception cref="Exception">생성 중 예외가 발생하면 전원 생성 시도에서 준비한 적을 회수한 뒤 예외를 전달합니다.</exception>
     public int Execute(SpawnInstruction spawnInstruction, EncounterExecutionContext context,
         Action<SpawnDecisionSnapshot.Actual> observeSpawn, Action<string> observeFailure = null, BattlefieldSpatialSnapshot battlefield = null,
         Func<RegionGridSnapshot> currentRegion = null, double captureMargin = 0,
         ITargetable preferredTarget = null, IReadOnlyList<TargetableComponent> targetCandidates = null,
-        SpawnVisibilityPolicy visibility = default)
+        SpawnVisibilityPolicy visibility = default, IReadOnlyDictionary<string, ITargetable> targetsByPoint = null)
     {
-        // NGO 스폰은 서버에서만 수행하며, 적 구성 항목이 없는 명령은 무시한다.
+        // NGO 스폰은 서버에서만 수행하며, 적 구성 항목이 없는 명령은 무시합니다.
         if (!IsServer || !CanSimulateField || spawnInstruction.Enemies == null ||
             spawnInstruction.Enemies.Count == 0)
             return Fail("Not server / empty composition", observeFailure);
@@ -321,25 +324,11 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         }
 
         bool world = spawnInstruction.Placement?.Area != null;
-        SpawnPoint spawnPoint = null;
         var spawnRandom = _placement.Source;
         if (world && (battlefield == null || context == null || spawnRandom?.IsAvailable != true ||
             spawnInstruction.Placement.Origin.Delivery != SpawnDeliveryMode.Immediate))
             return Fail("World placement requires the current Match snapshot/seed and a supported delivery adapter.", observeFailure);
-        // World origin은 제작 지점 조회를 거치지 않으며 같은 공통 생성/추적 경로를 사용합니다.
-        if (!world && !_spawnPointList.TryGetSpawnPoint(
-                spawnInstruction.SpawnPointId,
-                out spawnPoint))
-        {
-            Debug.LogError($"SpawnPoint not found: {spawnInstruction.SpawnPointId}");
-            return Fail("Spawn point missing at execution", observeFailure);
-        }
-
-        // 계획 이후 점령 상태가 바뀐 지점에서는 적을 생성하지 않는다.
-        if (!world && !spawnPoint.CanSpawnEnemies)
-            return Fail("Spawn point disabled / captured after planning", observeFailure);
-
-        // 생성 전에 모든 적 정의와 필수 컴포넌트를 확인해 일부 종류만 스폰되는 일을 막는다.
+        // 잘못된 프리셋은 지점을 바꿔도 복구할 수 없어 후보 순회 전에 검사합니다.
         List<EnemyDefinition> definitions = new(spawnInstruction.Enemies.Count);
         foreach (EnemySpawnEntry entry in spawnInstruction.Enemies)
         {
@@ -366,6 +355,79 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         if (spawnRandom != null && !spawnRandom.IsAvailable)
             return Fail("The Match random binding is no longer available.", observeFailure);
 
+        // [계획된 지점 순회]
+        // 일반 명령과 지정 위치는 한 번만 실행합니다. 후보가 있으면 실패를 보류하고 최종 시도의 결과만 보고합니다.
+        var candidates = spawnInstruction.SpawnPointCandidates;
+        bool hasCandidates = candidates.Count > 0;
+        var attempted = hasCandidates ? new HashSet<string>(StringComparer.Ordinal) : null;
+        string lastFailure = null;
+        string lastPointId = null;
+        Action<string> reportFailure = hasCandidates ? reason => lastFailure = reason : observeFailure;
+        int pointCount = hasCandidates ? candidates.Count : 1;
+        for (int index = 0; index < pointCount; index++)
+        {
+            string pointId = hasCandidates ? candidates[index] : spawnInstruction.SpawnPointId;
+            if (hasCandidates && !attempted.Add(pointId)) continue;
+            if (hasCandidates && (!CanSpawn || !CanSimulateField || _gameplay.IsCancellationRequested ||
+                context?.SpawnCancellation.IsCancellationRequested == true || spawnRandom?.IsAvailable == false))
+                return Fail("Match/source unavailable before trying a spawn point.", observeFailure);
+
+            lastPointId = pointId;
+            lastFailure = null;
+            SpawnPoint point = null;
+            if (!world && !_spawnPointList.TryGetSpawnPoint(pointId, out point))
+            {
+                if (!hasCandidates)
+                {
+                    Debug.LogError($"SpawnPoint not found: {pointId}");
+                    return Fail("Spawn point missing at execution", observeFailure);
+                }
+                lastFailure = "Spawn point missing at execution";
+                continue;
+            }
+            if (!hasCandidates && !world && !point.CanSpawnEnemies)
+                return Fail("Spawn point disabled / captured after planning", observeFailure);
+
+            ITargetable target = index == 0 ? preferredTarget : null;
+            if (targetsByPoint != null && !string.IsNullOrEmpty(pointId))
+                targetsByPoint.TryGetValue(pointId, out target);
+            var attempt = ExecuteAtPoint(spawnInstruction, definitions, point, context, observeSpawn,
+                reportFailure, battlefield, currentRegion, captureMargin, target, targetCandidates, visibility);
+            if (!hasCandidates) return attempt.SpawnedCount;
+            if (attempt.CanTryNextPoint) continue;
+            if (lastFailure != null) Fail(lastFailure, observeFailure);
+            return attempt.SpawnedCount;
+        }
+
+        return Fail($"No available spawn point. Last attempt at {lastPointId}: {lastFailure}", observeFailure);
+    }
+
+    /// <summary>
+    /// 한 지점에서만 사용할 위치 예약과 분대를 준비합니다. 지점 변경 시 이전 시도의 예약이나 파트너를 재사용하지 않습니다.
+    /// </summary>
+    /// <param name="spawnInstruction">시도 중에도 유지할 분대 구성과 생성 완료 조건입니다.</param>
+    /// <param name="definitions">명령의 적 종류 순서대로 검증한 정의입니다.</param>
+    /// <param name="spawnPoint">이번에 시도할 지점입니다. 월드 영역을 지정한 명령이면 null입니다.</param>
+    /// <param name="context">매치와 요청의 취소를 확인할 실행 정보입니다.</param>
+    /// <param name="observeSpawn">실제 생성 지점과 개체 ID를 받을 콜백입니다.</param>
+    /// <param name="observeFailure">이번 시도에서 발생한 실패 사유를 받을 콜백입니다.</param>
+    /// <param name="battlefield">위치 검사에 사용할 요청 시점의 전장입니다.</param>
+    /// <param name="currentRegion">생성 직전에 최신 점유 상태를 제공하는 함수입니다.</param>
+    /// <param name="captureMargin">점유 영역에서 추가로 확보할 월드 거리입니다.</param>
+    /// <param name="preferredTarget">이번 지점에서 먼저 배정할 타깃입니다.</param>
+    /// <param name="targetCandidates">우선 타깃을 사용할 수 없을 때 검색할 공통 후보입니다.</param>
+    /// <param name="visibility">모든 시도에서 공유하는 요청 시점의 시야 제한입니다.</param>
+    /// <returns>확정한 생성 수와 다음 지점을 시도할 수 있는지 반환합니다. 부분 성공, 생성 오류, 매치 중단은 재시도하지 않습니다.</returns>
+    private (int SpawnedCount, bool CanTryNextPoint) ExecuteAtPoint(SpawnInstruction spawnInstruction,
+        IReadOnlyList<EnemyDefinition> definitions, SpawnPoint spawnPoint, EncounterExecutionContext context,
+        Action<SpawnDecisionSnapshot.Actual> observeSpawn, Action<string> observeFailure,
+        BattlefieldSpatialSnapshot battlefield, Func<RegionGridSnapshot> currentRegion, double captureMargin,
+        ITargetable preferredTarget, IReadOnlyList<TargetableComponent> targetCandidates, SpawnVisibilityPolicy visibility)
+    {
+        bool world = spawnInstruction.Placement?.Area != null;
+        string pointId = world ? spawnInstruction.SpawnPointId : spawnPoint.SpawnPointId;
+        var spawnRandom = _placement.Source;
+        bool hasCandidates = spawnInstruction.SpawnPointCandidates.Count > 0;
         bool requireAll = spawnInstruction.CompletionPolicy == SpawnCompletionPolicy.RequireAll;
         var reserved = requireAll ? new List<(EnemyDefinition Enemy, int Index, Vector3 Position, float Radius)>() : null;
         var pending = requireAll ? new List<TrackedEnemy>() : null;
@@ -390,9 +452,10 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             Func<Vector3, bool> isAvailable = requireAll ? position => HasRoom(position, radius) : null;
             for (int i = 0; i < spawnInstruction.Enemies[entryIndex].Count; i++)
             {
-                if (!CanContinue())
+                if (!CanContinue(out bool pointUnavailable))
                 {
-                    if (requireAll) return 0;
+                    if (requireAll) return (0, pointUnavailable);
+                    if (hasCandidates) return FinishPartialSpawn(pointUnavailable);
                     break;
                 }
 
@@ -406,20 +469,18 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                 if (!resolved)
                 {
                     Fail(reason, observeFailure);
-                    if (requireAll) return 0;
+                    if (requireAll) return (0, !world && spawnRandom?.IsAvailable != false);
                     continue;
                 }
 
                 if (requireAll) reserved.Add((enemy, i, position, radius));
                 else if (TrySpawnMember(enemy, i, position)) spawnedCount++;
+                else if (hasCandidates) return FinishPartialSpawn(false);
             }
         }
 
-        if (!requireAll)
-        {
-            RegisterSquads();
-            return spawnedCount;
-        }
+        // 후보가 있는 명령에서 생성 오류는 위에서 즉시 종료됩니다. 여기까지 한 마리도 생성하지 못했다면 위치 탐색만 실패했습니다.
+        if (!requireAll) return FinishPartialSpawn(hasCandidates && spawnRandom?.IsAvailable != false);
 
         // [전원 생성 확정]
         // NGO 생성 중에도 요청이 취소되거나 지점이 점령될 수 있어 각 생성 직전과 마지막 생성 직후에 다시 확인합니다.
@@ -427,16 +488,19 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         try
         {
             foreach (var member in reserved)
-                if (!CanContinue() || !TrySpawnMember(member.Enemy, member.Index, member.Position)) return 0;
+            {
+                if (!CanContinue(out bool pointUnavailable)) return (0, pointUnavailable);
+                if (!TrySpawnMember(member.Enemy, member.Index, member.Position)) return (0, false);
+            }
 
-            if (!CanContinue()) return 0;
+            if (!CanContinue(out bool pointLostAfterSpawn)) return (0, pointLostAfterSpawn);
             if (!CanSpawn || !CanSimulateField || _gameplay.IsCancellationRequested ||
                 context?.SpawnCancellation.IsCancellationRequested == true)
-                return Fail("Match/source stopped before squad completion.", observeFailure);
+                return (Fail("Match/source stopped before squad completion.", observeFailure), false);
             foreach (var enemy in pending)
                 if (enemy.NetworkObject == null || !enemy.NetworkObject.IsSpawned ||
                     (enemy.Health != null && enemy.Health.IsDead))
-                    return Fail("Squad member unavailable before completion.", observeFailure);
+                    return (Fail("Squad member unavailable before completion.", observeFailure), false);
 
             RegisterSquads();
             foreach (var enemy in pending) TrackEnemy(enemy);
@@ -444,11 +508,19 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         }
         finally
         {
+            // 회수가 끝나야 호출자가 다음 지점을 시도합니다. 회수 예외는 전파해 중복 생성을 막습니다.
             if (!committed) RollbackPendingSpawns(pending);
         }
 
         foreach (var enemy in pending) PublishSpawn(enemy, observeSpawn);
-        return pending.Count;
+        return (pending.Count, false);
+
+        (int SpawnedCount, bool CanTryNextPoint) FinishPartialSpawn(bool pointUnavailable)
+        {
+            RegisterSquads();
+            // 일부라도 유지한 분대를 다른 지점에 다시 생성하면 계획 수량을 초과합니다.
+            return (spawnedCount, spawnedCount == 0 && pointUnavailable);
+        }
 
         // 에이전트가 없는 적도 NavMesh 보정 후 같은 좌표에 겹치지 않도록 최소 오차를 적용합니다.
         bool HasRoom(Vector3 position, float radius)
@@ -461,8 +533,10 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             return true;
         }
 
-        bool CanContinue()
+        bool CanContinue(out bool pointUnavailable)
         {
+            // 지점 자체가 닫힌 경우만 구분해 전달합니다. 매치 취소나 지역 조회 실패는 다른 지점에서도 복구할 수 없습니다.
+            pointUnavailable = false;
             if (context?.SpawnCancellation.IsCancellationRequested == true)
             {
                 Fail("Match/source cancelled before squad completion.", observeFailure);
@@ -483,6 +557,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                 }
             }
             if (world || (spawnPoint != null && spawnPoint.CanSpawnEnemies)) return true;
+            pointUnavailable = true;
             Fail(spawnPoint == null ? "Spawn point missing at execution" : spawnPoint.SpawnExclusionReason, observeFailure);
             return false;
         }
@@ -511,7 +586,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             }
 
             return TrySpawnActor(enemy, position, world ? Quaternion.identity : spawnPoint.Rotation,
-                squad, context, spawnInstruction.SpawnPointId, observeSpawn, observeFailure,
+                squad, context, pointId, observeSpawn, observeFailure,
                 onSpawned: bindSlime, pending: pending);
         }
 
@@ -523,7 +598,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                 bool hasTarget = squad.SetTarget(preferredTarget, targetCandidates);
                 _squads.Add(squad);
                 if (!hasTarget)
-                    Debug.LogWarning($"No eligible target found for squad at {spawnInstruction.SpawnPointId}.");
+                    Debug.LogWarning($"No eligible target found for squad at {pointId}.");
             }
         }
     }
