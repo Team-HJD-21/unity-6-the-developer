@@ -221,7 +221,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _localCombat?.PresentConfirmed(id, action);
         }
 
-        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth, FieldPartnerState? partner)
+        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth,
+            float speedMultiplier, bool rooted, FieldPartnerState? partner)
         {
             if (!IsCurrent || sequence <= _receivedState) return;
             _receivedState = sequence;
@@ -232,7 +233,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
             _partner = partner;
             _lastStateAt = Time.unscaledTimeAsDouble;
-            _localReplica.ApplyAuthorityState(position, health, maximumHealth);
+            _localReplica.ApplyAuthorityState(position, health, maximumHealth, speedMultiplier, rooted);
         }
 
         private FieldPartnerState? Observe(PlayerId id, GameObject actor, IDamageableTarget health)
@@ -287,6 +288,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
                         player.Health.CurrentHealth, player.Health.MaxHealth,
+                        player.Input.FieldSpeedMultiplier, player.Input.IsFieldMovementRooted,
                         localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
             }
         }

@@ -125,7 +125,7 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 
 [SquadPresetCatalog](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset)의 현재 등록 편성이다. `Composition.Weight`는 한 세트의 마릿수이고 `SelectionWeight`는 같은 Role 안에서의 프리셋 추첨 비중이다. Role 기본 추첨 비중은 Scene의 `SquadSelectionSettings.roleWeights`에서 설정하며, 기본값은 Patrol 4, Assault 2, Backline 2, Summon 2, Sustain 2, Ambush 1이다. 설정이 누락된 Role에도 이 기본값을 사용한다. 총 비용은 `Σ(Definition.SpawnCost × Composition.Weight)`로 계산한다.
 
-| Role | Squad Order | 구성 | 마릿수 | 세트 비용 | Role 내 프리셋 선택 가중치 |
+| Role | Squad ID | 구성 | 마릿수 | 세트 비용 | Role 내 프리셋 선택 가중치 |
 | --- | --- | --- | ---: | ---: | ---: |
 | Patrol | Normal | GoblinSpear ×1, Slime ×2 | 3 | 4 | 1 |
 | Patrol | AntennaPatrol | AntennaSlime ×2, GoblinSpear ×1 | 3 | 4 | 1 |
@@ -177,7 +177,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 
 `Assets/Scenes/Tests/EnemyTest.unity`를 열고 `Tools > TeamHJD > The Developer > Enemy Test`를 실행한다. Play하면 Core `InitialStageNetworkBinding`의 `SinglePlayerHost`가 네트워크 연결과 Match 준비·시작을 진행한다. Host/Client 수동 버튼은 사용하지 않는다. `EncounterSceneConfiguration`이 시험 실행기 `Encounter Debug Spawner`를 기존 운영 연결 API에 전달한다. 이 씬의 Core 반복 스폰은 꺼 두었으므로 창에서 편성 요청을 실행한다. 테스트 조작은 EnemyTest 씬에만 허용한다. 운영 연결부와 기존 런처는 main 구성을 유지한다.
 
-- **선택한 편성 요청**: 카탈로그의 Squad Order를 선택하고 기존 Core 요청 서비스에 전달한다.
+- **선택한 편성 요청**: 카탈로그의 Squad ID를 선택하고 기존 Core 요청 서비스에 전달한다.
 - **현재 상황으로 편성 선택·요청**: 최신 전장·Region Snapshot과 Core 난수로 `EncounterRuntime`에서 예산을 계산하고 Planner가 상황별 편성을 선택한다.
 - 두 경로 모두 `EncounterRuntime → SpawnCompositionPlanner → EnemySpawnExecutor`를 거쳐 실제 생성한다. 생성 상한은 요청당 최대 수이며, 정확한 생성 수나 전역 생존 수 제한이 아니다. 예산·완전한 편성·셀 수용량에 따라 적게 나올 수 있다.
 - 창에는 실행기, Match, 실행기가 추적하는 생존 적 수, 지정 편성의 구성·비용, 최근 버튼 요청의 계획 수·실제 생성 수 또는 거부 사유를 표시한다. 상세 상황별 선택 기록은 Game Debugger와 Console을 함께 확인한다.

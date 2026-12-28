@@ -33,6 +33,7 @@ public class PlayerInputHandler : MonoBehaviour
     private bool _controllerActive;
 
     private PlayerInputController Controller => _controller ??= new LocalPlayerInputController(this);
+    internal PlayerInputController ActiveController => isActiveAndEnabled ? _controller : null;
 
     private void Awake() => MouseWorldPosition = transform.position;
 

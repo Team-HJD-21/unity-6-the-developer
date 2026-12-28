@@ -1,0 +1,417 @@
+fileFormatVersion: 2
+guid: 0c29b48649404c58b937a8492bd47f09
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+    sRGBTexture: 1
+  isReadable: 0
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  spritePixelsToUnits: 24
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  textureType: 8
+  textureShape: 1
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    textureFormat: -1
+    textureCompression: 0
+    overridden: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: CryoGather_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 272
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9a4c30acf468fa68aa1e746daf18405e
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_01
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 272
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 890dc51da6f931615f26b4c351b5d452
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_02
+      rect:
+        serializedVersion: 2
+        x: 160
+        y: 272
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 712c54d5efd8fff0029225f84e03c74f
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_03
+      rect:
+        serializedVersion: 2
+        x: 240
+        y: 272
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3ef424346ef81859df724357f8a543f
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_04
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 204
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1f225cceb0a3a8c00a1f2e78470272b3
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_05
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 204
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b7f3b377b358a569a23378c78c252d22
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_06
+      rect:
+        serializedVersion: 2
+        x: 160
+        y: 204
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ab9ed9ec1fc2daedf4eb4a5dd61d3c44
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_07
+      rect:
+        serializedVersion: 2
+        x: 240
+        y: 204
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b90619ac8df81536f24b9974ddadb32d
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_08
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 136
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c2cad277d9c259ecb6dd33a4a807de75
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_09
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 136
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de3250d581ec0871c7998f8a75754a12
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_10
+      rect:
+        serializedVersion: 2
+        x: 160
+        y: 136
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 30e9a58594f66cb8ebf665ef4ed31956
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_11
+      rect:
+        serializedVersion: 2
+        x: 240
+        y: 136
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 19f448feba3bf554f4d6c56d70cf813a
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 68
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 14d666e12dce971335f98ed95010fcdf
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_13
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 68
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: da151ebac7b90e03c925acd4c4a8d63d
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_14
+      rect:
+        serializedVersion: 2
+        x: 160
+        y: 68
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 83adbaeb7174a608f5d15d1e1b987234
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_15
+      rect:
+        serializedVersion: 2
+        x: 240
+        y: 68
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3c595ca82e04c9108e4a627ba92cb461
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CryoGather_16
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 80
+        height: 68
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47058823529411764}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 50e45c6e0459b95dd16dae3405391379
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    nameFileIdTable:
+      CryoGather_00: 21300000
+      CryoGather_01: 21300002
+      CryoGather_02: 21300004
+      CryoGather_03: 21300006
+      CryoGather_04: 21300008
+      CryoGather_05: 21300010
+      CryoGather_06: 21300012
+      CryoGather_07: 21300014
+      CryoGather_08: 21300016
+      CryoGather_09: 21300018
+      CryoGather_10: 21300020
+      CryoGather_11: 21300022
+      CryoGather_12: 21300024
+      CryoGather_13: 21300026
+      CryoGather_14: 21300028
+      CryoGather_15: 21300030
+      CryoGather_16: 21300032

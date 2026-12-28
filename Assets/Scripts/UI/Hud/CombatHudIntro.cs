@@ -49,6 +49,13 @@ public sealed class CombatHudIntro : MonoBehaviour
     public void CancelBattleReplay()
     {
         if (!_battleReplay) return;
+        CompleteEntry();
+    }
+
+    /// <summary>별도 도입 연출이 있는 씬에서는 전장 진입 문구와 스캔을 생략합니다.</summary>
+    internal void CompleteEntry()
+    {
+        ClearBackdrop();
         _battleReplay = false; Completed = true; SetProgress(1);
         Group.alpha = 1; Group.blocksRaycasts = Group.interactable = true;
         RevealMask.enabled = MaskGraphic.enabled = ScanGraphic.enabled = false;
