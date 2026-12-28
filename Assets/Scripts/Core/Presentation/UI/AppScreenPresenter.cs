@@ -22,6 +22,8 @@ namespace TeamHJD.Game.Presentation
         private readonly Func<Task> _returnToHub;
         private readonly Func<Task> _returnToMainMenu;
         private readonly Func<Task> _retryPlatform;
+        private readonly Func<(bool Available, PlatformLobby Lobby)> _readParty;
+        private readonly Func<PlatformLobby, Task> _changeParty;
         private readonly Func<string> _travelRestriction;
         private readonly Func<bool> _isGameFlowTransitioning;
         private readonly Func<bool> _canReturnToHub;
@@ -53,7 +55,8 @@ namespace TeamHJD.Game.Presentation
             Func<string> recoveryError = null, Func<Task> retryRecovery = null,
             Func<MatchRecovery> missionRecovery = null, Func<Task> useSafety = null,
             Func<IDisposable> pauseSoloMatch = null, Func<bool> isSharedMatchRunning = null,
-            Func<Task> retryPlatform = null)
+            Func<Task> retryPlatform = null,
+            Func<(bool Available, PlatformLobby Lobby)> readParty = null, Func<PlatformLobby, Task> changeParty = null)
         {
             _screens = screens ?? throw new ArgumentNullException(nameof(screens));
             _scenes = scenes ?? throw new ArgumentNullException(nameof(scenes));
@@ -61,6 +64,8 @@ namespace TeamHJD.Game.Presentation
             _returnToHub = returnToHub ?? throw new ArgumentNullException(nameof(returnToHub));
             _returnToMainMenu = returnToMainMenu ?? throw new ArgumentNullException(nameof(returnToMainMenu));
             _retryPlatform = retryPlatform;
+            _readParty = readParty;
+            _changeParty = changeParty;
             _travelRestriction = travelRestriction ?? throw new ArgumentNullException(nameof(travelRestriction));
             _isGameFlowTransitioning = isGameFlowTransitioning ?? (() => false);
             _canReturnToHub = canReturnToHub ?? (() => true);
@@ -214,7 +219,12 @@ namespace TeamHJD.Game.Presentation
             private GameObject _previousSelection;
             private GameObject _lastSelection;
             private readonly string _menuTitle, _menuPrimary;
-            private readonly TMPro.TMP_Text _primaryLabel;
+            private readonly TMPro.TMP_Text _primaryLabel, _secondaryLabel;
+            private readonly string _menuSecondary;
+            private PlatformLobby _displayedParty;
+            private bool _partyVisible, _partyBusy;
+            private int _cancelledReleaseFrame = -1;
+            private string _partyError;
             private readonly IDisposable _matchPause;
             private bool _disposed;
             private bool IsConfirmation => _state.Kind is ScreenKind.DepartureConfirmation
@@ -244,9 +254,12 @@ namespace TeamHJD.Game.Presentation
                 {
                     _menuTitle = _view.Title.text;
                     _menuPrimary = _primaryLabel.text;
+                    _secondaryLabel = _view.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true);
+                    _menuSecondary = _secondaryLabel.text;
                     _view.Primary.onClick.AddListener(Resume);
                     _view.Settings.onClick.AddListener(Settings);
-                    _view.Secondary.onClick.AddListener(ReturnToHub);
+                    GuardPartyPress();
+                    _view.Secondary.onClick.AddListener(MenuSecondary);
                 }
                 else if (recovery)
                 {
@@ -344,6 +357,54 @@ namespace TeamHJD.Game.Presentation
             }
             private void Settings() => _owner._screens.ShowSettings();
             private void Restart() => _owner.Travel(_owner._restartMission);
+            // 버튼을 누르는 동안에도 Steam 콜백으로 '초대 취소'가 '로비 나가기'로 바뀔 수 있습니다.
+            private void GuardPartyPress()
+            {
+                var trigger = _view.Secondary.GetComponent<EventTrigger>() ??
+                    _view.Secondary.gameObject.AddComponent<EventTrigger>();
+                PlatformLobby pressedParty = null;
+                bool pressedInPartyMenu = false;
+                var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+                down.callback.AddListener(data =>
+                {
+                    if (data is not PointerEventData { button: PointerEventData.InputButton.Left }) return;
+                    pressedParty = _displayedParty;
+                    pressedInPartyMenu = _partyVisible;
+                });
+                var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+                up.callback.AddListener(data =>
+                {
+                    if (data is not PointerEventData { button: PointerEventData.InputButton.Left }) return;
+                    // uGUI는 PointerUp 직후 같은 프레임에 onClick을 호출합니다. 다음 키보드 입력은 막지 않습니다.
+                    if (pressedInPartyMenu != _partyVisible || !PlatformInvitation.SameParty(pressedParty, _displayedParty))
+                        _cancelledReleaseFrame = Time.frameCount;
+                });
+                trigger.triggers.Add(down);
+                trigger.triggers.Add(up);
+            }
+
+            private async void MenuSecondary()
+            {
+                if (_disposed || _partyBusy || _owner._actionPending || _owner._screens.Top?.Id != _state.Id ||
+                    _cancelledReleaseFrame == Time.frameCount) return;
+                if (!_partyVisible)
+                {
+                    ReturnToHub();
+                    return;
+                }
+                // Steam 오버레이를 여는 동안 씬 전환이나 로딩 화면을 만들지 않습니다.
+                _partyBusy = true;
+                _partyError = null;
+                try { await _owner._changeParty(_displayedParty); }
+                catch (OperationCanceledException) { }
+                catch (Exception error)
+                {
+                    _partyError = _displayedParty == null ? "Steam 연결과 오버레이를 확인하세요." : "로비 상태를 확인하세요.";
+                    Debug.LogWarning("우주선 파티 변경 실패 " + error.Message);
+                }
+                finally { _partyBusy = false; }
+            }
+
             private void ReturnToHub()
             {
                 if (_state.Kind == ScreenKind.Menu && !_owner.CanReturnToHubFromRecovery) return;
@@ -375,9 +436,18 @@ namespace TeamHJD.Game.Presentation
                     _primaryLabel.text = recovering ? "같은 복귀 재시도" : _menuPrimary;
                     _view.Primary.interactable = !_owner._actionPending && (!recovering || _owner._retryRecovery != null);
                     bool showHubReturn = _owner.CanReturnToHubFromRecovery;
-                    _view.SetSecondaryVisible(showHubReturn);
-                    _view.Secondary.interactable = showHubReturn && !_owner._actionPending && string.IsNullOrEmpty(restriction);
+                    var party = _owner._readParty?.Invoke() ?? default;
+                    _partyVisible = !recovering && _owner._changeParty != null && (party.Available || _partyBusy);
+                    if (!_partyBusy) _displayedParty = party.Lobby;
+                    bool joined = _displayedParty?.MemberIds.Count == 2;
+                    _secondaryLabel.text = !_partyVisible ? _menuSecondary : _partyBusy ? "연결 중" :
+                        _displayedParty == null ? "친구 초대" : joined ? "로비 나가기" : "초대 취소";
+                    _view.SetSecondaryVisible(showHubReturn || _partyVisible);
+                    _view.Secondary.interactable = (showHubReturn || _partyVisible) && !_partyBusy &&
+                        !_owner._actionPending && string.IsNullOrEmpty(restriction);
+                    if (!_partyVisible) _partyError = null;
                     _view.Status.text = _owner._actionFailure ?? (recovering ? "복귀하지 못했습니다.\n재시도 시 안전장치 추가 차감 없음" :
+                        _partyVisible ? _partyError ?? (_displayedParty == null ? "" : joined ? "두 명 모두 출격을 선택하세요." : "친구 참가 대기 중") :
                         _owner._isSharedMatchRunning?.Invoke() == true ? "협동 임무 진행 중" : "");
                     _view.Status.gameObject.SetActive(_view.Status.text.Length > 0);
                     return;
@@ -465,6 +535,7 @@ namespace TeamHJD.Game.Presentation
                     _view.Primary.onClick.RemoveListener(UseSafety); _view.Primary.onClick.RemoveListener(AcceptConfirmation);
                     if (_view.Secondary != null)
                     {
+                        _view.Secondary.onClick.RemoveListener(MenuSecondary);
                         _view.Secondary.onClick.RemoveListener(ReturnToHub);
                         _view.Secondary.onClick.RemoveListener(Restart);
                         _view.Secondary.onClick.RemoveListener(CancelConfirmation);
