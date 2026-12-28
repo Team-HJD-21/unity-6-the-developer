@@ -5,11 +5,11 @@ using NUnit.Framework;
 
 public sealed class PlayerLevelTokenRewardsTests
 {
-    [TestCase(1, false, false)] [TestCase(4, false, false)] [TestCase(5, false, true)]
+    [TestCase(1, false, false)] [TestCase(2, true, false)] [TestCase(4, true, false)] [TestCase(5, true, true)]
     [TestCase(10, true, true)] [TestCase(15, true, false)] [TestCase(20, true, true)]
-    [TestCase(25, false, true)] [TestCase(35, true, false)] [TestCase(95, true, false)]
-    [TestCase(100, true, true)] [TestCase(105, false, true)] [TestCase(115, true, false)]
-    public void MilestonesMatchTheTensDigitAndMultiplesOfTen(int level, bool skill, bool weapon)
+    [TestCase(25, true, true)] [TestCase(35, true, false)] [TestCase(95, true, false)]
+    [TestCase(100, true, true)] [TestCase(105, true, true)] [TestCase(115, true, false)]
+    public void SkillTokensStartAtLevelTwoWhileWeaponTokensUseMilestones(int level, bool skill, bool weapon)
     {
         Assert.That(PlayerLevelTokenRewards.HasSkill(level), Is.EqualTo(skill));
         Assert.That(PlayerLevelTokenRewards.HasWeapon(level), Is.EqualTo(weapon));

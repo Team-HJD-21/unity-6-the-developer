@@ -22,7 +22,7 @@ public sealed class PlayerLevelRewardRow : MonoBehaviour
     {
         _stats = stats; _level = level;
         _levelText.text = $"Lv. {level:00}";
-        _rewardText.text = PlayerLevelTokenRewards.Describe(level, stats != null ? stats.PointsPerLevelReward : 1);
+        _rewardText.text = PlayerLevelTokenRewards.Describe(level);
         _rewardText.enableAutoSizing = true;
         _rewardText.fontSizeMin = 10;
         _rewardText.fontSizeMax = 18;

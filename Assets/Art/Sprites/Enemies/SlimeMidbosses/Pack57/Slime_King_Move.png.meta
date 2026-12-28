@@ -1,0 +1,1291 @@
+fileFormatVersion: 2
+guid: 519e5da09a7d17a4abb4e13284086151
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -3378375644495410433
+    second: Slime_King_Move_0
+  - first:
+      213: -2660974545683334120
+    second: Slime_King_Move_1
+  - first:
+      213: 3845349330852319058
+    second: Slime_King_Move_2
+  - first:
+      213: -3230655300991263405
+    second: Slime_King_Move_3
+  - first:
+      213: 768119351881776281
+    second: Slime_King_Move_4
+  - first:
+      213: 75413833919514228
+    second: Slime_King_Move_5
+  - first:
+      213: 6469006072952519332
+    second: Slime_King_Move_6
+  - first:
+      213: -3443410706433499151
+    second: Slime_King_Move_7
+  - first:
+      213: 8566291270622243506
+    second: Slime_King_Move_8
+  - first:
+      213: -6894357881248005724
+    second: Slime_King_Move_9
+  - first:
+      213: -7605264272801173173
+    second: Slime_King_Move_10
+  - first:
+      213: -8845640198542275871
+    second: Slime_King_Move_11
+  - first:
+      213: -454685142741316921
+    second: Slime_King_Move_12
+  - first:
+      213: 3000279918325550980
+    second: Slime_King_Move_13
+  - first:
+      213: 8523436195566845330
+    second: Slime_King_Move_14
+  - first:
+      213: 8652876747998636062
+    second: Slime_King_Move_15
+  - first:
+      213: -7477487547408021932
+    second: Slime_King_Move_16
+  - first:
+      213: -3875934985314222260
+    second: Slime_King_Move_17
+  - first:
+      213: -1437318362485845882
+    second: Slime_King_Move_18
+  - first:
+      213: 2527971253706896523
+    second: Slime_King_Move_19
+  - first:
+      213: 105942977648223712
+    second: Slime_King_Move_20
+  - first:
+      213: 7236432722939497042
+    second: Slime_King_Move_21
+  - first:
+      213: -4626356831740425735
+    second: Slime_King_Move_22
+  - first:
+      213: 8161980487836058583
+    second: Slime_King_Move_23
+  - first:
+      213: -4476301338319948047
+    second: Slime_King_Move_24
+  - first:
+      213: -8916366705158024229
+    second: Slime_King_Move_25
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 19
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Slime_King_Move_10
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -23, y: 16}
+        - {x: 24, y: 16}
+        - {x: 24, y: -11}
+        - {x: 22, y: -11}
+        - {x: 22, y: -12}
+        - {x: 21, y: -12}
+        - {x: 21, y: -13}
+        - {x: 19, y: -13}
+        - {x: 19, y: -14}
+        - {x: 16, y: -14}
+        - {x: 16, y: -15}
+        - {x: 12, y: -15}
+        - {x: 12, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -12}
+        - {x: -20, y: -12}
+        - {x: -20, y: -11}
+        - {x: -23, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b4177b4307ca47690800000000000000
+      internalID: -7605264272801173173
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_11
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 18}
+        - {x: 22, y: 18}
+        - {x: 22, y: -10}
+        - {x: 19, y: -10}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -12}
+        - {x: 17, y: -12}
+        - {x: 17, y: -13}
+        - {x: 15, y: -13}
+        - {x: 15, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -8, y: -16}
+        - {x: -8, y: -15}
+        - {x: -12, y: -15}
+        - {x: -12, y: -14}
+        - {x: -14, y: -14}
+        - {x: -14, y: -13}
+        - {x: -16, y: -13}
+        - {x: -16, y: -12}
+        - {x: -17, y: -12}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+        - {x: -18, y: -10}
+        - {x: -20, y: -10}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1eac8fa0b19fd3580800000000000000
+      internalID: -8845640198542275871
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -21, y: 26}
+        - {x: 17, y: 26}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -13}
+        - {x: 15, y: -13}
+        - {x: 15, y: -14}
+        - {x: 12, y: -14}
+        - {x: 12, y: -15}
+        - {x: 8, y: -15}
+        - {x: 8, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -12}
+        - {x: -20, y: -12}
+        - {x: -20, y: -11}
+        - {x: -21, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7ca814e8542a0b9f0800000000000000
+      internalID: -454685142741316921
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -21, y: 30}
+        - {x: 17, y: 30}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -13}
+        - {x: 15, y: -13}
+        - {x: 15, y: -14}
+        - {x: 12, y: -14}
+        - {x: 12, y: -15}
+        - {x: 8, y: -15}
+        - {x: 8, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -12}
+        - {x: -20, y: -12}
+        - {x: -20, y: -11}
+        - {x: -21, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 48f488680b223a920800000000000000
+      internalID: 3000279918325550980
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -24, y: 24}
+        - {x: 20, y: 24}
+        - {x: 20, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -12}
+        - {x: 15, y: -12}
+        - {x: 15, y: -13}
+        - {x: 13, y: -13}
+        - {x: 13, y: -14}
+        - {x: 10, y: -14}
+        - {x: 10, y: -15}
+        - {x: 6, y: -15}
+        - {x: 6, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -12}
+        - {x: -19, y: -12}
+        - {x: -19, y: -11}
+        - {x: -24, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 29df77e8f04594670800000000000000
+      internalID: 8523436195566845330
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -23, y: 19}
+        - {x: 22, y: 19}
+        - {x: 22, y: -10}
+        - {x: 19, y: -10}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -12}
+        - {x: 17, y: -12}
+        - {x: 17, y: -13}
+        - {x: 15, y: -13}
+        - {x: 15, y: -14}
+        - {x: 12, y: -14}
+        - {x: 12, y: -15}
+        - {x: 8, y: -15}
+        - {x: 8, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -12}
+        - {x: -19, y: -12}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+        - {x: -20, y: -10}
+        - {x: -23, y: -10}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e1822b1be81351870800000000000000
+      internalID: 8652876747998636062
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -24, y: 16}
+        - {x: 23, y: 16}
+        - {x: 23, y: -11}
+        - {x: 20, y: -11}
+        - {x: 20, y: -12}
+        - {x: 19, y: -12}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -12, y: -16}
+        - {x: -12, y: -15}
+        - {x: -16, y: -15}
+        - {x: -16, y: -14}
+        - {x: -19, y: -14}
+        - {x: -19, y: -13}
+        - {x: -21, y: -13}
+        - {x: -21, y: -12}
+        - {x: -22, y: -12}
+        - {x: -22, y: -11}
+        - {x: -24, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 456865c61b0aa3890800000000000000
+      internalID: -7477487547408021932
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -22, y: 18}
+        - {x: 20, y: 18}
+        - {x: 20, y: -10}
+        - {x: 18, y: -10}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -12}
+        - {x: 16, y: -12}
+        - {x: 16, y: -13}
+        - {x: 14, y: -13}
+        - {x: 14, y: -14}
+        - {x: 12, y: -14}
+        - {x: 12, y: -15}
+        - {x: 8, y: -15}
+        - {x: 8, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -15, y: -14}
+        - {x: -15, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -12}
+        - {x: -18, y: -12}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+        - {x: -19, y: -10}
+        - {x: -22, y: -10}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4f36db9aa9e53ac0800000000000000
+      internalID: -3875934985314222260
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_18
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 23}
+        - {x: 18, y: 23}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 68092e6809e9d0ce0800000000000000
+      internalID: -1437318362485845882
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_19
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 25}
+        - {x: 17, y: 25}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b8439932678251320800000000000000
+      internalID: 2527971253706896523
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_20
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 27}
+        - {x: 20, y: 27}
+        - {x: 20, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -12}
+        - {x: 17, y: -12}
+        - {x: 17, y: -13}
+        - {x: 15, y: -13}
+        - {x: 15, y: -14}
+        - {x: 12, y: -14}
+        - {x: 12, y: -15}
+        - {x: 8, y: -15}
+        - {x: 8, y: -16}
+        - {x: -8, y: -16}
+        - {x: -8, y: -15}
+        - {x: -12, y: -15}
+        - {x: -12, y: -14}
+        - {x: -15, y: -14}
+        - {x: -15, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -12}
+        - {x: -18, y: -12}
+        - {x: -18, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0e56b2da392687100800000000000000
+      internalID: 105942977648223712
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_21
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 25}
+        - {x: 20, y: 25}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 25a42d3a839fc6460800000000000000
+      internalID: 7236432722939497042
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_22
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -22, y: 21}
+        - {x: 22, y: 21}
+        - {x: 22, y: -11}
+        - {x: 21, y: -11}
+        - {x: 21, y: -12}
+        - {x: 20, y: -12}
+        - {x: 20, y: -13}
+        - {x: 18, y: -13}
+        - {x: 18, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -18, y: -14}
+        - {x: -18, y: -13}
+        - {x: -20, y: -13}
+        - {x: -20, y: -12}
+        - {x: -21, y: -12}
+        - {x: -21, y: -11}
+        - {x: -22, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9f909e719f0ebcfb0800000000000000
+      internalID: -4626356831740425735
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_23
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 19}
+        - {x: 20, y: 19}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7d34329720e254170800000000000000
+      internalID: 8161980487836058583
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 23}
+        - {x: 18, y: 23}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9e3700d6b2e4c28489e2212b42a11ab0
+      internalID: -897126718
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 25}
+        - {x: 17, y: 25}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0e81fa9c9f23f444ab1bfdf0a282dcc0
+      internalID: 1080169049
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 27}
+        - {x: 20, y: 27}
+        - {x: 20, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -12}
+        - {x: 17, y: -12}
+        - {x: 17, y: -13}
+        - {x: 15, y: -13}
+        - {x: 15, y: -14}
+        - {x: 12, y: -14}
+        - {x: 12, y: -15}
+        - {x: 8, y: -15}
+        - {x: 8, y: -16}
+        - {x: -8, y: -16}
+        - {x: -8, y: -15}
+        - {x: -12, y: -15}
+        - {x: -12, y: -14}
+        - {x: -15, y: -14}
+        - {x: -15, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -12}
+        - {x: -18, y: -12}
+        - {x: -18, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 680bf5e8a152d2c4bb8ec06359d7541e
+      internalID: -565677210
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 25}
+        - {x: 20, y: 25}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ad93c740d7feb0b45b241e08da51ca50
+      internalID: 1911096115
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -22, y: 21}
+        - {x: 22, y: 21}
+        - {x: 22, y: -11}
+        - {x: 21, y: -11}
+        - {x: 21, y: -12}
+        - {x: 20, y: -12}
+        - {x: 20, y: -13}
+        - {x: 18, y: -13}
+        - {x: 18, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -18, y: -14}
+        - {x: -18, y: -13}
+        - {x: -20, y: -13}
+        - {x: -20, y: -12}
+        - {x: -21, y: -12}
+        - {x: -21, y: -11}
+        - {x: -22, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d60f1cc8e643f92469abdbe81cec455b
+      internalID: -2111479544
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 19}
+        - {x: 20, y: 19}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: edfca6b2cf5c8184194bfba18d6a1939
+      internalID: -219321121
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_06
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 26}
+        - {x: 21, y: 26}
+        - {x: 21, y: -11}
+        - {x: 20, y: -11}
+        - {x: 20, y: -12}
+        - {x: 19, y: -12}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -8, y: -16}
+        - {x: -8, y: -15}
+        - {x: -12, y: -15}
+        - {x: -12, y: -14}
+        - {x: -15, y: -14}
+        - {x: -15, y: -13}
+        - {x: -16, y: -13}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 198becf091ce8cf4b8a187533f697e57
+      internalID: 1475645184
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_07
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 30}
+        - {x: 21, y: 30}
+        - {x: 21, y: -11}
+        - {x: 20, y: -11}
+        - {x: 20, y: -12}
+        - {x: 19, y: -12}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -8, y: -16}
+        - {x: -8, y: -15}
+        - {x: -12, y: -15}
+        - {x: -12, y: -14}
+        - {x: -15, y: -14}
+        - {x: -15, y: -13}
+        - {x: -16, y: -13}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2be71eea16143c4999f18938ab03081
+      internalID: 1991707172
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_08
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 24}
+        - {x: 24, y: 24}
+        - {x: 24, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -12}
+        - {x: 18, y: -12}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -6, y: -16}
+        - {x: -6, y: -15}
+        - {x: -10, y: -15}
+        - {x: -10, y: -14}
+        - {x: -13, y: -14}
+        - {x: -13, y: -13}
+        - {x: -15, y: -13}
+        - {x: -15, y: -12}
+        - {x: -16, y: -12}
+        - {x: -16, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b4663c399b4c96849916292206037a34
+      internalID: 34117723
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Move_09
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -22, y: 19}
+        - {x: 23, y: 19}
+        - {x: 23, y: -10}
+        - {x: 20, y: -10}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -12}
+        - {x: 18, y: -12}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -8, y: -16}
+        - {x: -8, y: -15}
+        - {x: -12, y: -15}
+        - {x: -12, y: -14}
+        - {x: -15, y: -14}
+        - {x: -15, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -12}
+        - {x: -18, y: -12}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+        - {x: -19, y: -10}
+        - {x: -22, y: -10}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 94a3df48f2ed9d244b1e5ba4264c6419
+      internalID: -1966784308
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 02e60c67ec4b57343a2fe2a1b852eb60
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Slime_King_Move_00: -897126718
+      Slime_King_Move_01: 1080169049
+      Slime_King_Move_02: -565677210
+      Slime_King_Move_03: 1911096115
+      Slime_King_Move_04: -2111479544
+      Slime_King_Move_05: -219321121
+      Slime_King_Move_06: 1475645184
+      Slime_King_Move_07: 1991707172
+      Slime_King_Move_08: 34117723
+      Slime_King_Move_09: -1966784308
+      Slime_King_Move_10: -7605264272801173173
+      Slime_King_Move_11: -8845640198542275871
+      Slime_King_Move_12: -454685142741316921
+      Slime_King_Move_13: 3000279918325550980
+      Slime_King_Move_14: 8523436195566845330
+      Slime_King_Move_15: 8652876747998636062
+      Slime_King_Move_16: -7477487547408021932
+      Slime_King_Move_17: -3875934985314222260
+      Slime_King_Move_18: -1437318362485845882
+      Slime_King_Move_19: 2527971253706896523
+      Slime_King_Move_20: 105942977648223712
+      Slime_King_Move_21: 7236432722939497042
+      Slime_King_Move_22: -4626356831740425735
+      Slime_King_Move_23: 8161980487836058583
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

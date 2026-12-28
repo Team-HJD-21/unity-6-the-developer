@@ -47,7 +47,9 @@ public partial class EnemyMovement : MonoBehaviour
     public float BaseMoveSpeed => Mathf.Max(0f, moveSpeed);
 
     /// <summary>현재 감속을 반영한 최대 이동속도다.</summary>
-    public float MoveSpeed => BaseMoveSpeed * SlowSpeedMultiplier;
+    public float MoveSpeed => (MoveSpeedOverride ?? BaseMoveSpeed) * SlowSpeedMultiplier;
+
+    internal float? MoveSpeedOverride { get; set; }
 
     internal bool UsesNavMeshAgent => GetOrEnsureNavMeshAgent() != null;
 

@@ -37,7 +37,7 @@ public partial class EnemyDamageProjectile
         // 기존 저장에는 발사한 개체 ID가 없어 복원한 탄환은 출처 없이 피해를 줍니다.
         _attacker = null;
         _simulation = executor.BindCheckpointProjectile(gameObject);
-        _ownerId.Value = executor.NetworkObjectId;
+        SetSimulationOwnerId(executor.NetworkObjectId);
         _checkpointExecutorId = executor.NetworkObjectId; _checkpointEnemyType = enemyType;
         _projectileDamage = state.Damage; _direction = state.Direction; _hasHit = false;
         SuppressesSecondaryEffects = state.SuppressesSecondaryEffects;

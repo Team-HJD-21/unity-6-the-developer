@@ -12,6 +12,7 @@ public sealed class PlayerSkillCharges
         _rechargeSeconds = float.IsNaN(rechargeSeconds) || float.IsInfinity(rechargeSeconds) ? 18 : Math.Max(.1f, rechargeSeconds);
         Current = _maximum;
     }
+    internal void Refill() { Current = _maximum; Remaining = 0f; }
     public bool TryConsume()
     {
         if (Current <= 0) return false;

@@ -38,8 +38,9 @@ public sealed partial class PlayerSkillController : ILocalInputConsumer, IHubPla
         if (IsRemoteSessionClient) return;
         if (SessionStates.TryGetValue(input, out var saved))
         {
-            if (Research != null && saved.Research != null) Research.Restore(saved.Research);
+            if (Research != null && !Research.HasPersonalResearch && saved.Research != null) Research.Restore(saved.Research);
             Loadout.Restore(saved.Q, saved.E);
+            if (Research != null && Research.HasPersonalResearch) OnCandidatesChanged();
         }
         SessionStates[input] = new SessionState { Owner = this };
         SaveSession();
