@@ -78,6 +78,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private bool _supportsHitDeformation;
     private bool _usesRendererSpaceHitDeformation;
     private bool _usesLargeEnemyHitFeedback;
+    private float _hitFlashMultiplier = 1f;
     private Animator _bodyAnimator;
     private EnemyDetection _bodyDetection;
     private Sprite _animationSpriteBeforeHitPose;
@@ -114,8 +115,12 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     /// <summary>서버와 클라이언트에서 사망 페이드가 시작되면 은신 연출이 본체를 다시 표시할 수 있도록 알립니다.</summary>
     internal bool IsDeathFading => _isDying;
 
-    /// <summary>서버가 네트워크 제거까지 기다릴 사망 페이드 시간을 반환한다.</summary>
-    public float DeathFadeDuration => deathFadeDuration;
+    // 전용 사망 모션이 없는 적은 기존 페이드를 즉시 시작한다.
+    internal float DeathPoseDuration { get; set; }
+    internal float DeathElapsed => _isDying ? _deathElapsed : -1f;
+
+    /// <summary>서버가 네트워크 제거까지 기다릴 사망 모션과 페이드의 전체 시간이다.</summary>
+    public float DeathFadeDuration => DeathPoseDuration + deathFadeDuration;
 
     private float HitDeformationDuration => hitDeformationDuration > 0f ? hitDeformationDuration : hitFlashDuration;
 
@@ -188,7 +193,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     {
         if (_isDying)
         {
-            _deathElapsed += Time.deltaTime;
+            _deathElapsed += DeathPoseDuration > 0f ? Time.unscaledDeltaTime : Time.deltaTime;
             ApplyDeathFade();
             return;
         }
@@ -249,15 +254,16 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         _flashRenderer.SetPropertyBlock(_flashProperties);
     }
 
-    internal void PlayHitFlash(BodyReaction bodyReaction)
+    /// <summary>피격 반동과 점멸 강도를 적용하고 같은 피격 간격에 맞춰 부가 연출을 재생할지 반환한다.</summary>
+    internal bool PlayHitFlash(BodyReaction bodyReaction, float flashMultiplier = 1f)
     {
         if (_isDying)
-            return;
+            return false;
 
         if (hitFlashDuration <= 0f)
         {
             EndHitFlash(clearCryo: false);
-            return;
+            return false;
         }
 
         if (_usesLargeEnemyHitFeedback)
@@ -267,12 +273,13 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             {
                 if (bodyReaction == BodyReaction.None)
                     StopHitDeformation();
-                return;
+                return false;
             }
 
             _nextHitFlashTime = currentTime + LargeEnemyHitEffectInterval;
         }
 
+        _hitFlashMultiplier = flashMultiplier;
         _hitReactionElapsed = 0f;
         float moveX = _bodyAnimator != null ? _bodyAnimator.GetFloat(MoveXId) : 0f;
         Sprite hitPose = bodyReaction != BodyReaction.None ? GetDirectionalHitPose(moveX) : null;
@@ -301,6 +308,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             _hitPitchDirection = moveX == 0f ? moveY : 0f;
         }
         ApplyHitFlash(1f);
+        return true;
     }
 
     /// <summary>플레이어 감속 종료까지 냉각색을 유지한 뒤 서서히 원래 색으로 돌아간다.</summary>
@@ -604,8 +612,8 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         float cryoAmount = _cryoSlowEndsAt > 0d
             ? Mathf.SmoothStep(1f, 0f, (float)(cryoTime - _cryoSlowEndsAt) / CryoTintFadeDuration)
             : 0f;
-        float flashAmount = (_usesLargeEnemyHitFeedback ? amount * LargeEnemyFlashMultiplier : amount) *
-            (1f - cryoAmount);
+        float flashAmount = Mathf.Clamp01(amount * _hitFlashMultiplier *
+            (_usesLargeEnemyHitFeedback ? LargeEnemyFlashMultiplier : 1f)) * (1f - cryoAmount);
 
         if (_flashRenderer != null)
         {
@@ -796,11 +804,13 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         return new Vector4(squash * 0.75f, pitch - squash, center, bottom);
     }
 
+    /// <summary>사망 경과 시간에 따라 모든 자식 스프라이트의 투명도를 낮춘다.</summary>
     private void ApplyDeathFade()
     {
+        float fadeElapsed = _deathElapsed - DeathPoseDuration;
         float progress = deathFadeDuration <= 0f
-            ? 1f
-            : Mathf.Clamp01(_deathElapsed / deathFadeDuration);
+            ? (fadeElapsed >= 0f ? 1f : 0f)
+            : Mathf.Clamp01(fadeElapsed / deathFadeDuration);
 
         for (int i = 0; i < _spriteRenderers.Length; i++)
         {

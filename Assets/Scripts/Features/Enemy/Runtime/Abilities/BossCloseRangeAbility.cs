@@ -32,6 +32,9 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
 
     /// <summary>근접 공격이 진행 중인지 반환한다.</summary>
     public override bool IsExecuting => _isExecuting;
+    // 페이즈가 바뀌면 최종보스 컨트롤러가 현재 단계의 추가 피해를 덮어씁니다.
+    internal int BonusDamage { get; set; }
+    protected override int AttackDamage => base.AttackDamage + BonusDamage;
     protected BossSkillNetworkView GroundAttackView => groundAttackView;
     protected float SweepRadius => sweepRadius;
     protected virtual bool UsesGroundAttack => groundAttackView != null;
@@ -130,9 +133,9 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
     /// <summary>추가 타격 대상이 이번 공격에서 처음 맞았는지 반환한다.</summary>
     protected bool MarkAdditionalHit(TargetableComponent target) => _damaged.Add(target);
 
-    /// <summary>기본 휘두르기는 보스의 몸통 중심과 공격 반경으로 후보를 수집한다.</summary>
+    /// <summary>공격을 시작할 때와 같은 몸체 표면 거리로 근접 타격 후보를 수집합니다.</summary>
     protected virtual void CollectMeleeHits(Vector2 origin, ContactFilter2D filter, List<Collider2D> hits) =>
-        Physics2D.OverlapCircle(origin, sweepRadius, filter, hits);
+        CollectBodyHits(activationRange, filter, hits);
 
     /// <summary>타격 시 공격 범위와 각도에 들어온 대상 중 이번 공격에서 아직 맞지 않은 대상에게 피해를 전달합니다.</summary>
     /// <param name="origin">근접 공격의 기준점 또는 지면 공격 중심의 월드 좌표입니다.</param>
@@ -209,7 +212,7 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
         _bodyCollider != null ? (Vector2)_bodyCollider.bounds.center : (Vector2)transform.position;
 
     /// <summary>현재 공격과 미처리 이벤트 상태를 비운다.</summary>
-    private void ResetAttack()
+    internal void ResetAttack()
     {
         if (_isExecuting && UsesGroundAttack)
             groundAttackView.HideWarning();

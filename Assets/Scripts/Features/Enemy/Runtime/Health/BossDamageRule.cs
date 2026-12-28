@@ -12,19 +12,23 @@ public sealed class BossDamageRule : EnemyDamageRule
     [SerializeField, Min(1f)] private float exposedDamageMultiplier = 1.5f;
 
     public bool IsExposed { get; private set; }
+    internal EnemySummonGenerator SummonGenerator => summonGenerator;
     public bool IsProtectedBySummons =>
         summonGenerator != null && summonGenerator.AliveSummonCount > 0;
 
-    // Unity 생명주기
+    /// <summary>보호막을 유지하는 소환수를 확인할 생성기를 찾는다.</summary>
     private void Awake()
     {
+        // Unity 생명주기
         if (summonGenerator == null)
             summonGenerator = GetComponent<EnemySummonGenerator>();
     }
 
+    /// <summary>비활성화할 때 약점 노출을 해제한다.</summary>
     private void OnDisable() => IsExposed = false;
 
     // 외부 호출과 상태 변경
+    /// <summary>공격 출처와 관계없이 피해를 허용하고 실제 피해량은 보스 상태에 따라 조절한다.</summary>
     public override bool CanBeAttackedBy(AttackSourceType source) => true;
 
     /// <summary>보호와 약점 배율을 곱한다. 완전 무적 대신 양수 공격에 최소 1 피해를 보장한다.</summary>

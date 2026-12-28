@@ -44,14 +44,18 @@ public sealed class EnemyContactDamage : MonoBehaviour
     /// <summary>진입 시에만 처리하며, Stay나 주기적인 주변 물리 검색은 수행하지 않는다.</summary>
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!isActiveAndEnabled || other.gameObject.layer != _playerHurtboxLayer ||
-            contactDamage <= 0 || EnemyDamage.IsTestProtectionActive || networkController == null ||
+        if (other.gameObject.layer == _playerHurtboxLayer)
+            ApplyContactDamage(other.GetComponentInParent<PlayerInfo>());
+    }
+
+    /// <summary>돌진 판정과 실제 접촉이 같은 피해량·권한·재피격 간격을 사용한다.</summary>
+    internal void ApplyContactDamage(PlayerInfo player)
+    {
+        if (!isActiveAndEnabled || contactDamage <= 0 || EnemyDamage.IsTestProtectionActive || networkController == null ||
             !networkController.CanExecuteBehavior || enemyHealth == null ||
             !enemyHealth.isActiveAndEnabled || enemyHealth.CurrentHealth <= 0)
             return;
 
-        // 상대 몸통도 Trigger이므로 isTrigger 조건으로 제외하지 않는다.
-        PlayerInfo player = other.GetComponentInParent<PlayerInfo>();
         if (player == null || !player.isActiveAndEnabled || player.IsDestroyed)
             return;
 

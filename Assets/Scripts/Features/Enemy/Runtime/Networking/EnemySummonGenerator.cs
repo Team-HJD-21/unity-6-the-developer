@@ -1,5 +1,5 @@
-// Enemy 스킬이 정한 소환 위치·수량·타깃을 유지하며 Match 공통 생성기에 요청합니다.
-// 직접 Instantiate하지 않으므로 소환 적도 위치·사망·통계·저장·종료 정리에 포함됩니다.
+// 소환 능력이 정한 위치와 수량, 대상을 매치 공통 생성기에 전달한다.
+// 소환한 적도 일반 적처럼 매치에서 위치와 사망, 통계, 저장과 종료를 관리한다.
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -22,6 +22,9 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
     // 직접 소환에 성공한 개체만 기록한다. 0 상한은 기존 소환사처럼 제한 없음이다.
     private readonly Dictionary<ulong, EnemyNetworkController> _aliveSummons = new();
     public int AliveSummonCount => _aliveSummons.Count;
+    internal event System.Action LastSummonDied;
+    internal Dictionary<ulong, EnemyNetworkController>.KeyCollection AliveSummonIds => _aliveSummons.Keys;
+    internal Dictionary<ulong, EnemyNetworkController>.ValueCollection AliveSummons => _aliveSummons.Values;
 
     /// <summary>
     /// 서버에서 소환 정의의 몬스터를 생성하고 분대 규칙에 맞게 등록한 실제 수를 반환한다.
@@ -50,7 +53,7 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
                 return 0;
         }
 
-        // 부모를 생성한 실행기가 소환도 등록합니다. 종류·수량·배치 의도는 이 스킬이 그대로 정합니다.
+        // 부모를 생성한 실행기에 소환수도 등록하고 종류와 수량, 배치는 능력에서 정한다.
         var parent = GetComponent<EnemyNetworkController>();
         if (parent == null || NetworkManager?.SpawnManager == null ||
             !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(parent.SimulationOwnerId, out var owner) ||
@@ -71,8 +74,17 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
             !_aliveSummons.TryAdd(summoned.NetworkObjectId, summoned))
             return;
 
-        summoned.DeathConfirmed += UnregisterSummon;
+        summoned.DeathConfirmed += OnSummonDied;
         summoned.Despawned += UnregisterSummon;
+    }
+
+    /// <summary>직접 소환한 마지막 개체가 사망하면 보스에 알린다.</summary>
+    private void OnSummonDied(ulong id)
+    {
+        // 씬 정리·복원에 의한 제거는 처치로 집계하지 않는다.
+        if (!_aliveSummons.ContainsKey(id)) return;
+        UnregisterSummon(id);
+        if (_aliveSummons.Count == 0) LastSummonDied?.Invoke();
     }
 
     /// <summary>사망 페이드가 끝나기 전에도 생존 수에서 즉시 제외한다. 중복 알림은 무시한다.</summary>
@@ -85,7 +97,7 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
         if (summoned == null)
             return;
 
-        summoned.DeathConfirmed -= UnregisterSummon;
+        summoned.DeathConfirmed -= OnSummonDied;
         summoned.Despawned -= UnregisterSummon;
     }
 
@@ -96,7 +108,7 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
         {
             if (summoned == null)
                 continue;
-            summoned.DeathConfirmed -= UnregisterSummon;
+            summoned.DeathConfirmed -= OnSummonDied;
             summoned.Despawned -= UnregisterSummon;
         }
         _aliveSummons.Clear();
