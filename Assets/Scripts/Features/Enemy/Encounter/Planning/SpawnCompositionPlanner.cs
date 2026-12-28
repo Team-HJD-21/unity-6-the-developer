@@ -335,27 +335,49 @@ public sealed class SpawnCompositionPlanner
     /// <param name="sets">이벤트가 요청한 세트 수입니다. 1 이상이어야 하며 자동 편성의 셀별 마릿수 상한은 적용하지 않습니다.</param>
     /// <param name="points">등록된 지점을 지정했을 때 해당 지점의 생성 가능 여부를 조회합니다.</param>
     /// <param name="battlefield">요청 위치가 속한 셀과 기존 적 수를 확인할 전장 정보입니다.</param>
-    /// <param name="environment">매치 일치 여부를 확인하고 진단에 기록할 환경 정보입니다.</param>
-    /// <param name="placement">즉시 출현할 등록 지점 또는 월드 영역입니다.</param>
-    /// <param name="instructions">실제로 배치할 수 있는 세트의 생성 명령입니다. 실패하면 빈 목록입니다.</param>
-    /// <returns>한 세트 이상을 배정하면 true입니다. 자동 위치나 예고 출현을 지정하면 거절합니다.</returns>
+    /// <param name="context">호스트가 전달한 원래 위치 요청과 해석된 배치, 매치 및 환경 정보입니다.</param>
+    /// <param name="eventCandidates">Processor가 이번 요청에서 추린 일반 스폰 지점입니다. 자동 위치일 때만 사용합니다.</param>
+    /// <param name="instructions">자동 위치이면 후보 순서를 담은 명령 하나를, 지정 위치이면 기존 배치별 명령을 반환합니다.</param>
+    /// <returns>즉시 배치할 명령을 만들면 true입니다. 위치가 유효하지 않거나 후보가 없으면 빈 목록과 false를 반환합니다.</returns>
     internal bool TryPlanEventPreset(string squadOrder, int sets, SpawnPointRegistry points, BattlefieldSpatialSnapshot battlefield,
-        MatchEnvironmentSnapshot environment, EncounterSpawnPlacement placement, out IReadOnlyList<SpawnInstruction> instructions)
+        EncounterExecutionContext context, IReadOnlyList<SpatialSpawnCandidate> eventCandidates,
+        out IReadOnlyList<SpawnInstruction> instructions)
     {
         instructions = Array.Empty<SpawnInstruction>();
-        ResetPlanningDiagnostics(environment);
-        if (battlefield == null || placement == null) return false;
-        if (environment != null && environment.MatchId != battlefield.MatchId) return false;
+        ResetPlanningDiagnostics(context?.Environment);
+        if (battlefield?.Grid == null || context == null || context.MatchId != battlefield.MatchId ||
+            context.Origin.Delivery != SpawnDeliveryMode.Immediate) return false;
 
-        var origin = placement.Origin;
-        if (origin.Kind == SpawnOriginKind.Automatic || origin.Delivery != SpawnDeliveryMode.Immediate) return false;
+        // 호스트가 지정 위치를 해석하지 못한 경우에 임의의 일반 지점으로 바뀌지 않도록 원래 요청과 대조합니다.
+        var placement = context.Placement;
+        bool automatic = context.Origin.Kind == SpawnOriginKind.Automatic;
+        if (automatic && (placement != null || eventCandidates == null)) return false;
+        if (!automatic && (placement == null || placement.Origin.GetPayloadKey() != context.Origin.GetPayloadKey())) return false;
 
         if (sets <= 0) return false;
         if (!TryGetPreset(squadOrder, out var preset) ||
             !preset.TryReadComposition(_enemyCatalog, out int countPerSet, out _) ||
             sets > int.MaxValue / countPerSet) return false;
 
-        return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
+        if (!automatic)
+            return TryPlacePreset(preset, sets, countPerSet, points, battlefield, placement, out instructions);
+
+        // [이벤트 자동 위치 선정]
+        // 요청한 세트 전체를 같은 지점에 생성합니다. 대체 지점마다 별도 명령을 만들면 같은 분대가 여러 번 생성됩니다.
+        var session = _spatialPolicy.BeginPlanning(battlefield, eventCandidates, null);
+        var orderedIds = session.PlanEventSpawnPoints(sets, countPerSet);
+        LastCandidates = session.GetObservations();
+        if (orderedIds.Count == 0)
+        {
+            LastRejectionReason = "이벤트 분대를 배치할 수 있는 일반 스폰 지점이 없습니다.";
+            return false;
+        }
+
+        var entries = new List<EnemySpawnEntry>();
+        foreach (var entry in preset.Composition)
+            entries.Add(new EnemySpawnEntry(entry.EnemyId, entry.Weight * sets));
+        instructions = new[] { new SpawnInstruction(preset.SquadOrder, entries, orderedIds, preset.TargetRule) };
+        return true;
     }
 
     /// <summary>고정 편성의 완전한 세트를 현재 전장과 요청한 위치에 배치합니다.</summary>

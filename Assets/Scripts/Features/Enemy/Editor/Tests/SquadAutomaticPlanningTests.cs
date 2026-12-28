@@ -1,6 +1,7 @@
 // Unity EditMode에서 임시 분대와 전장을 사용해 몬스터를 생성하기 전까지의 편성 과정을 검증합니다.
 // 1. 점유율과 요청 종류를 바꿔 일반 자동 편성에서만 잠긴 분대를 제외하는지 확인합니다.
 // 2. 지역별 예산과 전장 상황에 따라 선택한 분대, 지점별 생성 명령, 편성 실패 사유를 확인합니다.
+// 3. 자동 위치 이벤트가 지정 분대를 유지하고 실제 생성 이력에 따라 일반 지점의 시도 순서만 바꾸는지 확인합니다.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -392,6 +393,7 @@ public sealed class SquadAutomaticPlanningTests
 
         var eventPlans = Plan(eventRequest, true, "neutral");
         Assert.That(eventPlans.Single().SquadOrder, Is.EqualTo("EventPreset"));
+        Assert.That(eventPlans.Single().SpawnPointCandidates, Is.Empty);
         Assert.That(eventPlans.Sum(CountEnemies), Is.EqualTo(2));
         Assert.That(budget.GetValue(planner), Is.EqualTo(0));
         var twoSets = EncounterRequest.ForEvent(requestContext, presetId, 2, placement.Origin, cause);
@@ -413,6 +415,118 @@ public sealed class SquadAutomaticPlanningTests
                 Assert.That(regularPlans, Is.Empty);
         }
         Assert.That(budget.GetValue(planner), Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// 포탑이 없어 일반 편성이 불가능해도 이벤트는 활성 지점 중 병력이 적은 셀을 우선합니다.
+    /// 후보가 여러 개여도 두 세트의 수량을 첫 지점 한 곳에만 배정하고 일반 예산은 사용하지 않습니다.
+    /// </summary>
+    [Test]
+    public void AutomaticEventOrigin_PrioritizesEligiblePointsWithoutTurretOrProductionBudget()
+    {
+        var snapshot = CreateSnapshot(participants: new BattlefieldDynamicSpatialInput(
+            new[] { new PlayerSpatialInput(new EntityId("player"), new BattlefieldPoint(-7, 1)) },
+            new[] { new EnemySpatialInput(new EntityId("enemy"), new BattlefieldPoint(3, 1)) }));
+        var region = RegionGridSnapshot.FromCapturedCells(snapshot.MatchId, Guid.NewGuid(), 1,
+            RegionPolicyMode.Static, new RegionGridDefinition(snapshot.Grid.Configuration), Array.Empty<int>());
+        var catalog = Create<EnemySquadPresetCatalog>();
+        SetReferences(catalog, "squadPresets", CreatePreset("event", 2, excludeFromProduction: true, minimumCapturePercent: 100));
+        var planner = new EncounterPlanner(snapshot.MatchId, catalog, _enemies,
+            new EncounterBudgetSettings { baseBudget = 1, maximumBudget = 1 });
+
+        SpawnPoint Point(string id, float x)
+        {
+            var owner = new GameObject(id);
+            _objects.Add(owner);
+            owner.transform.position = new Vector3(x, 1, 0);
+            var point = owner.AddComponent<SpawnPoint>();
+            var data = new SerializedObject(point);
+            data.FindProperty("spawnPointId").stringValue = id;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return point;
+        }
+
+        var disabled = Point("disabled", -5);
+        disabled.SetEnemySpawnEnabled(false);
+        var registry = new SpawnPointRegistry();
+        registry.Initialize(new[] { Point("A", 3), Point("C", 5), Point("B", 1), Point("player", -7), disabled });
+        var collection = new EncounterCollection(snapshot, region, registry, Array.Empty<TargetableComponent>(), 1);
+        var situation = new EncounterProcessor().Process(collection);
+        Assert.That(situation.Candidates, Is.Empty);
+
+        // B와 C의 부하가 같아 ID 순으로 B가 앞서며, 기존 적이 있는 A는 마지막입니다.
+        var context = new EncounterExecutionContext(snapshot.MatchId, 1, snapshot.Revision,
+            EncounterRequestSource.SituationEvent, "event", origin: EncounterSpawnOrigin.Automatic);
+        Assert.That(planner.TryPlan(situation, "event", 0, new SquadSelectionSettings(), null, context, null,
+            out var plan, out var reason, eventPresetSetCount: 2), Is.True, reason);
+        var instruction = plan.Instructions.Single();
+        Assert.That(instruction.SpawnPointCandidates, Is.EqualTo(new[] { "B", "C", "A" }));
+        Assert.That(instruction.SpawnPointId, Is.EqualTo("B"));
+        Assert.That(instruction.SquadOrder, Is.EqualTo("event"));
+        Assert.That(CountEnemies(instruction), Is.EqualTo(4));
+        Assert.That(plan.Candidates.Single(c => c.Id == "B").AssignedSets, Is.EqualTo(2));
+        Assert.That(plan.Candidates.Where(c => c.Id != "B").All(c => c.CellPendingEnemies == 0), Is.True);
+        Assert.That(planner.CapturedBudget, Is.Zero);
+    }
+
+    /// <summary>같은 셀의 중복 ID는 한 번만 사용하고, 계획을 반복해도 실제 생성 결과를 기록한 뒤에만 순서가 바뀝니다.</summary>
+    [Test]
+    public void AutomaticEventOrigin_ChangesPriorityOnlyAfterActualSpawn()
+    {
+        var snapshot = CreateSnapshot();
+        var planner = CreatePlanner(CreatePreset("event", 1));
+        var context = new EncounterExecutionContext(snapshot.MatchId, 1, snapshot.Revision,
+            EncounterRequestSource.SituationEvent, origin: EncounterSpawnOrigin.Automatic);
+        var candidates = new[] { CreateSpawnCandidate("B", 1, 1), CreateSpawnCandidate("A", 1, 1), CreateSpawnCandidate("A", 1, 1) };
+        IReadOnlyList<string> Plan()
+        {
+            Assert.That(planner.TryPlanEventPreset("event", 1, null, snapshot, context, candidates, out var plans), Is.True);
+            return plans.Single().SpawnPointCandidates;
+        }
+
+        var original = Plan();
+        Assert.That(original, Is.EqualTo(new[] { "A", "B" }));
+        Assert.That(Plan(), Is.EqualTo(original));
+        planner.RecordExecuted(snapshot, new[] { new SpawnDecisionSnapshot.Actual("A", "unit", "1", new BattlefieldPoint(1, 1)) });
+        Assert.That(Plan(), Is.EqualTo(new[] { "B", "A" }));
+        Assert.That(original, Is.EqualTo(new[] { "A", "B" }));
+    }
+
+    /// <summary>후보가 전장 밖에 있거나 지정 위치 해석이 누락되면 임의 지점으로 대체하지 않고 계획을 거절합니다.</summary>
+    [Test]
+    public void EventOrigin_RejectsUnavailableOrInconsistentPlacement()
+    {
+        var snapshot = CreateSnapshot();
+        var planner = CreatePlanner(CreatePreset("event", 1));
+        var area = new SpawnArea(new BattlefieldPoint(1, 1), 1, 1, 0);
+        var world = EncounterSpawnOrigin.AtWorld(area);
+        var delayed = EncounterSpawnOrigin.AtWorld(area, SpawnDeliveryMode.AirDrop);
+        void AssertRejected(EncounterSpawnOrigin origin, EncounterSpawnPlacement placement, double x = 1)
+        {
+            var context = new EncounterExecutionContext(snapshot.MatchId, 1, snapshot.Revision,
+                EncounterRequestSource.SituationEvent, origin: origin, placement: placement);
+            Assert.That(planner.TryPlanEventPreset("event", 1, null, snapshot, context,
+                new[] { CreateSpawnCandidate("A", x, 1) }, out var plans), Is.False);
+            Assert.That(plans, Is.Empty);
+        }
+
+        AssertRejected(EncounterSpawnOrigin.Automatic, null, 100);
+        AssertRejected(world, null);
+        AssertRejected(EncounterSpawnOrigin.Automatic, new EncounterSpawnPlacement(world, area));
+        AssertRejected(delayed, new EncounterSpawnPlacement(delayed, area));
+    }
+
+    /// <summary>호출자가 원본 배열을 변경해도 실행기에 전달할 첫 지점과 대체 순서가 일치해야 합니다.</summary>
+    [Test]
+    public void AutomaticEventInstruction_CopiesPointOrder()
+    {
+        var ids = new[] { "A", "B" };
+        var instruction = new SpawnInstruction("event", new[] { new EnemySpawnEntry("unit", 1) }, ids,
+            EnemyTargetRule.PlayerOrTurret);
+        Array.Reverse(ids);
+        Assert.That(instruction.SpawnPointId, Is.EqualTo("A"));
+        Assert.That(instruction.SpawnPointCandidates, Is.EqualTo(new[] { "A", "B" }));
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)instruction.SpawnPointCandidates)[0] = "C");
     }
 
     [Test]

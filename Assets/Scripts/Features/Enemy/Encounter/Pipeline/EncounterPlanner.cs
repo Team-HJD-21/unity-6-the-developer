@@ -49,7 +49,7 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         /// <summary>
         /// 일반 요청은 예산을 정한 뒤 편성과 위치를 선택합니다. 자동 편성에만 요청 시점의 최소 점유율 조건을 적용합니다.
-        /// 이벤트 요청은 일반 예산을 갱신하지 않고 지정한 위치에 배치합니다.
+        /// 이벤트 요청은 일반 예산을 갱신하지 않습니다. 위치를 지정하면 해당 위치만 검사하고, 자동 위치이면 일반 스폰 지점의 우선순위를 정합니다.
         /// 일반 편성에서 분리한 예고 출현과 이번 Wave에서 독립적으로 발동한 이벤트를 구분해 전달합니다.
         /// </summary>
         /// <param name="situation">전장과 스폰 후보, 현재 점유율을 담은 지역 정보와 이번 Wave에서 확정한 이벤트입니다.</param>
@@ -83,7 +83,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             if (eventPresetSetCount > 0)
             {
                 planned = _composition.TryPlanEventPreset(fixedPreset, eventPresetSetCount, collection.Points,
-                    snapshot, context.Environment, context.Placement, out instructions);
+                    snapshot, context, situation.EventCandidates, out instructions);
             }
             else if (isAutomatic)
             {
