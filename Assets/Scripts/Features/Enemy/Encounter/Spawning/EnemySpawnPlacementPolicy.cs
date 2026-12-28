@@ -1,4 +1,5 @@
-// World origin의 XY 후보를 요청 영역·현재 Grid·NavMesh 표면과 대조합니다.
+// EnemySpawnExecutor가 적을 생성하기 직전에 요청한 지점 또는 월드 영역에서 NavMesh 좌표를 찾습니다.
+// 일반 자동 편성은 보정된 좌표가 화면 밖에 있을 때만 생성기에 반환합니다.
 // 적마다 최대 16회만 탐색하며 실패를 보고하고 다른 위치/전달 방식으로 대체하지 않습니다.
 using System;
 using TeamHJD.Game.Application;
@@ -7,13 +8,23 @@ using TeamHJD.Game.Contracts;
 using UnityEngine;
 using UnityEngine.AI;
 /// <summary>
-/// 요청 영역 안에서 Grid 점유와 NavMesh 조건을 만족하는 생성 위치를 찾는다.
+/// 요청 영역 안에서 전장과 NavMesh 조건을 만족하는 생성 위치를 찾습니다.
 /// </summary>
 public static class EnemySpawnPlacementPolicy
 {
-    /// <summary>일반 SpawnPoint도 반경 안의 NavMesh 위치만 사용합니다. 물·장애물 쪽 추첨은 최대 16회 안에서 재시도합니다.</summary>
+    /// <summary>스폰 반경 안에서 NavMesh에 보정한 위치가 시야 제한을 통과할 때까지 최대 16회 추첨합니다.</summary>
+    /// <param name="point">이번 적을 배치할 스폰 지점입니다.</param>
+    /// <param name="random">위치 추첨에 사용할 매치 난수원입니다. 독립 테스트에서는 생략할 수 있습니다.</param>
+    /// <param name="battlefield">보정된 위치가 전장 안에 있는지 검사할 자료입니다.</param>
+    /// <param name="position">생성할 월드 좌표입니다. 실패하면 기본값입니다.</param>
+    /// <param name="reason">허용된 위치를 찾지 못한 이유입니다. 성공하면 빈 문자열입니다.</param>
+    /// <param name="agentTypeId">생성할 적의 NavMesh 에이전트 유형입니다.</param>
+    /// <param name="areaMask">이동 가능한 NavMesh 영역의 비트 마스크입니다.</param>
+    /// <param name="visibility">요청 시점의 시야 제한입니다. 기본값이면 위치를 제한하지 않습니다.</param>
+    /// <returns>생성 가능한 위치를 찾으면 true입니다. 횟수를 소진해도 시야 안에는 생성하지 않습니다.</returns>
     public static bool TryResolvePoint(SpawnPoint point, IRandomSource random, BattlefieldSpatialSnapshot battlefield,
-        out Vector3 position, out string reason, int agentTypeId = 0, int areaMask = NavMesh.AllAreas)
+        out Vector3 position, out string reason, int agentTypeId = 0, int areaMask = NavMesh.AllAreas,
+        SpawnVisibilityPolicy visibility = default)
     {
         position = default;
         reason = "No valid NavMesh location inside the SpawnPoint radius after 16 attempts.";
@@ -26,7 +37,14 @@ public static class EnemySpawnPlacementPolicy
             Vector2 offset = sample.HasValue ? new Vector2((float)sample.Value.X, (float)sample.Value.Y)
                 : UnityEngine.Random.insideUnitCircle;
             Vector3 candidate = point.Position + (Vector3)(offset * point.SpawnRadius);
-            if (!TryResolvePointCandidate(point, battlefield, candidate, filter, out position)) continue;
+            if (!TryResolvePointCandidate(point, battlefield, candidate, filter, out Vector3 resolvedPosition)) continue;
+            // 화면 밖에서 뽑은 점도 NavMesh 보정으로 안쪽에 들어올 수 있어 실제 생성 좌표를 검사합니다.
+            if (visibility.IsPositionVisible(resolvedPosition))
+            {
+                reason = "InsidePlayerView: no offscreen NavMesh location found after 16 attempts.";
+                continue;
+            }
+            position = resolvedPosition;
             reason = "";
             return true;
         }

@@ -286,12 +286,25 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
         => Execute(spawnInstruction, context, null);
 
     /// <summary>
-    /// 제작 지점 또는 명시 영역에서 명령을 실행하고 실제 생성·실패 결과를 관측자에게 전달한다.
+    /// EncounterExecutorStep이 전달한 명령을 서버에서 실행하고 실제 생성·실패 결과를 관측자에게 전달합니다.
+    /// 한 적의 위치를 찾지 못하면 그 적만 건너뛰고 나머지 구성을 계속 처리합니다.
     /// </summary>
+    /// <param name="spawnInstruction">지점 또는 월드 영역에 배치할 적의 종류와 수량입니다.</param>
+    /// <param name="context">현재 매치와 스폰 요청의 실행 정보입니다.</param>
+    /// <param name="observeSpawn">실제로 생성한 적의 좌표와 식별자를 전달할 콜백입니다.</param>
+    /// <param name="observeFailure">배치 또는 생성에 실패한 이유를 기록할 콜백입니다.</param>
+    /// <param name="battlefield">좌표가 유효한 전장 범위에 속하는지 검사할 자료입니다.</param>
+    /// <param name="currentRegion">각 적을 배치하기 직전에 점유 상태를 다시 조회할 함수입니다.</param>
+    /// <param name="captureMargin">점유 영역에서 추가로 확보할 월드 거리입니다.</param>
+    /// <param name="preferredTarget">편성 단계에서 선정한 우선 타깃입니다.</param>
+    /// <param name="targetCandidates">우선 타깃을 배정할 수 없을 때 다시 검색할 후보입니다.</param>
+    /// <param name="visibility">일반 자동 편성에서 사용할 시야 제한입니다. 그 외 요청은 기본값으로 실행합니다.</param>
+    /// <returns>명령에서 실제로 생성한 적의 수입니다. 한 마리도 생성하지 못하면 0입니다.</returns>
     public int Execute(SpawnInstruction spawnInstruction, EncounterExecutionContext context,
         Action<SpawnDecisionSnapshot.Actual> observeSpawn, Action<string> observeFailure = null, BattlefieldSpatialSnapshot battlefield = null,
         Func<RegionGridSnapshot> currentRegion = null, double captureMargin = 0,
-        ITargetable preferredTarget = null, IReadOnlyList<TargetableComponent> targetCandidates = null)
+        ITargetable preferredTarget = null, IReadOnlyList<TargetableComponent> targetCandidates = null,
+        SpawnVisibilityPolicy visibility = default)
     {
         // NGO 스폰은 서버에서만 수행하며, 적 구성 항목이 없는 명령은 무시한다.
         if (!IsServer || !CanSimulateField || spawnInstruction.Enemies == null ||
@@ -395,7 +408,7 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
                 else
                 {
                     if (!EnemySpawnPlacementPolicy.TryResolvePoint(spawnPoint, _spawnRandom, battlefield,
-                            out spawnPosition, out string reason, filter.agentTypeID, filter.areaMask))
+                            out spawnPosition, out string reason, filter.agentTypeID, filter.areaMask, visibility))
                     {
                         Fail(reason, observeFailure);
                         continue;
