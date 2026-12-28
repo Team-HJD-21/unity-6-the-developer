@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using Map;
 using UnityEngine.Tilemaps;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
@@ -18,7 +19,8 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     private TacticalCommandController _owner;
     private GameObject _surface;
     private MeshRenderer _renderer;
-    private Mesh _mesh;
+    private Mesh _mesh, _fixedOutlineMesh;
+    private MeshRenderer _fixedOutlineRenderer;
     private Material _material;
     internal Texture2D LandMask { get; private set; }
     internal Texture2D ShoreDistance { get; private set; }
@@ -247,35 +249,117 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     }
 
     internal readonly List<FacilityOutline> Facilities = new();
+    private Vector2? _controlUnitCenter;
+    private float _captureWaveRadius;
+
+    private Texture2D _facilityJunctions;
 
     private void FindFacilities()
     {
+        Facilities.Clear();
+        _controlUnitCenter = null;
         var samples = new Dictionary<Sprite, Color32[]>();
         foreach (var root in gameObject.scene.GetRootGameObjects())
         {
             if (root.name == "Spaceship" && root.TryGetComponent<SpriteRenderer>(out var ship))
-                Facilities.Add(new FacilityOutline(root.transform, new[] { ship }, samples));
+                Collect(root.transform, new[] { ship });
             if (root.name != "Turret/CU") continue;
             var cu = root.transform.Find("ControlUnit");
             if (cu != null)
             {
                 var parts = Array.FindAll(cu.GetComponentsInChildren<SpriteRenderer>(),
                     part => part.enabled && part.sprite && part.name.StartsWith("STATION", StringComparison.Ordinal));
-                if (parts.Length > 0) Facilities.Add(new FacilityOutline(cu, parts, samples));
+                if (parts.Length > 0)
+                {
+                    var facility = new FacilityOutline(cu, parts, samples);
+                    Facilities.Add(facility);
+                    _controlUnitCenter = facility.Center;
+                }
+                else _controlUnitCenter = cu.position;
             }
-            var turrets = root.transform.Find("Turrets");
-            if (turrets == null) continue;
-            foreach (var part in turrets.GetComponentsInChildren<SpriteRenderer>())
-                if (part.name == "Base" && part.enabled && part.sprite)
-                    Facilities.Add(new FacilityOutline(part.transform, new[] { part }, samples));
         }
+
+        foreach (var turret in FindObjectsByType<FieldTurretBase>(FindObjectsSortMode.None))
+        {
+            if (turret.gameObject.scene != gameObject.scene) continue;
+            foreach (var part in turret.GetComponentsInChildren<SpriteRenderer>())
+                if (part.name == "Base" && part.enabled && part.sprite && !part.forceRenderingOff)
+                    Collect(part.transform, new[] { part });
+        }
+
+        void Collect(Transform root, SpriteRenderer[] parts) =>
+            Facilities.Add(new FacilityOutline(root, parts, samples));
     }
 
-    private void RefreshShore(RegionGridSnapshot snapshot)
+    private void RefreshFacilityJunctions()
+    {
+        _material.SetVector("_FacilityBounds", Vector4.zero);
+        if (Facilities.Count == 0) return;
+
+        Vector2 offset = OutlinePositionOffset(false);
+        Vector2 min = new(float.PositiveInfinity, float.PositiveInfinity);
+        Vector2 max = new(float.NegativeInfinity, float.NegativeInfinity);
+        foreach (var facility in Facilities)
+        {
+            min = Vector2.Min(min, facility.RasterBounds.min);
+            max = Vector2.Max(max, facility.RasterBounds.max);
+        }
+        min += Vector2.Min(offset, Vector2.zero);
+        max += Vector2.Max(offset, Vector2.zero);
+        Vector2 span = max - min;
+        float resolution = Mathf.Min(6, 1536 / Mathf.Max(span.x, span.y));
+        int width = Mathf.Max(1, Mathf.CeilToInt(span.x * resolution));
+        int height = Mathf.Max(1, Mathf.CeilToInt(span.y * resolution));
+        Vector2 step = new(span.x / width, span.y / height);
+        var pixels = new Color32[width * height];
+        foreach (var facility in Facilities)
+        {
+            Rect box = facility.RasterBounds;
+            Vector2 first = (box.min + Vector2.Min(offset, Vector2.zero) - min) / step;
+            Vector2 last = (box.max + Vector2.Max(offset, Vector2.zero) - min) / step;
+            Color weights = ShoreWeights(facility.State);
+            bool blend = ShowFacilities && facility.State != TacticalPresentationRules.CellState.Unoccupied;
+            for (int y = Mathf.Max(0, Mathf.FloorToInt(first.y)); y < Mathf.Min(height, Mathf.CeilToInt(last.y)); y++)
+            for (int x = Mathf.Max(0, Mathf.FloorToInt(first.x)); x < Mathf.Min(width, Mathf.CeilToInt(last.x)); x++)
+            {
+                Vector2 world = min + new Vector2((x + .5f) * step.x, (y + .5f) * step.y);
+                ref Color32 pixel = ref pixels[y * width + x];
+                if (facility.Covers(world)) pixel.a = byte.MaxValue;
+                if (!blend) continue;
+                float strength = facility.JunctionInfluence(world - offset);
+                if (strength * 255 <= pixel.r + pixel.g + pixel.b) continue;
+                Color32 tint = weights * strength;
+                pixel.r = tint.r;
+                pixel.g = tint.g;
+                pixel.b = tint.b;
+            }
+        }
+
+        if (_facilityJunctions == null || _facilityJunctions.width != width || _facilityJunctions.height != height)
+        {
+            if (_facilityJunctions != null) Destroy(_facilityJunctions);
+            _facilityJunctions = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
+            {
+                name = "Territory facility junctions", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+            };
+        }
+        _facilityJunctions.SetPixels32(pixels);
+        _facilityJunctions.Apply(false);
+        _material.SetTexture("_FacilityJunctions", _facilityJunctions);
+        _material.SetVector("_FacilityBounds", new Vector4(min.x, min.y, span.x, span.y));
+    }
+
+    private bool RefreshShore(RegionGridSnapshot snapshot)
     {
         ShoreLines.Clear();
         var grid = snapshot.Definition.Geometry;
-        foreach (var facility in Facilities) facility.State = StateAt(facility.Center);
+        bool facilityStateChanged = false;
+        foreach (var facility in Facilities)
+        {
+            var state = StateAt(facility.Center);
+            facilityStateChanged |= facility.State != state;
+            facility.State = state;
+        }
         if (_shoreStates.Length != _shore.Count) _shoreStates = new TacticalPresentationRules.CellState[_shore.Count];
         for (int i = 0; i < _shore.Count; i++)
             _shoreStates[i] = StateAt((_shore[i].Start + _shore[i].End) * .5f);
@@ -292,6 +376,8 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
                 neighbor < 0 || _shoreStates[neighbor] == TacticalPresentationRules.CellState.Unoccupied
                     ? middle : Color.Lerp(middle, ShoreWeights(_shoreStates[neighbor]), .5f);
         }
+
+        return facilityStateChanged;
 
         TacticalPresentationRules.CellState StateAt(Vector2 point)
         {
@@ -357,7 +443,6 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
                 if (tiles[i] != null) pixels[i % pixels.Length] = 255;
             LandBounds = new Vector4(min.x, min.y, span.x, span.y);
             if (Application.isPlaying) SortMapForeground(map.transform.parent);
-            FindFacilities();
             _shoreMap = map;
             _shoreLand = pixels;
             _outlineOverride = map.GetComponent<RegionOutlineProfileOverride>();
@@ -384,6 +469,17 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     private Texture2D _expansionTexture;
     private int _textureVersion = -1, _meshVersion = -1;
     private bool _meshExpansion;
+    private const double AccessSweepSeconds = .58;
+    private double _accessSweepEnd;
+    private bool _meshAccessSweep;
+    private const int MergeSamples = 24;
+    private int _meshMergeFrame = -1;
+    private RegionGridSnapshot _mergeFrom;
+    private readonly List<Vector3> _meshVertices = new();
+    private readonly List<Vector4> _meshUV = new();
+    private readonly List<Color> _meshColors = new();
+    private readonly List<int> _meshTriangles = new();
+    private (Rect Cell, Vector2 Start, Vector2 End, Vector2 Offset)? _captureSlide;
     public TerritoryExpansionState Presentation { get; } = new();
 #if UNITY_EDITOR
     private TerritoryExpansionState _editorPreview;
@@ -398,6 +494,11 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         {
             _editorPreview = new TerritoryExpansionState { BandWidth = Presentation.BandWidth };
             _meshVersion = _textureVersion = -1;
+        }
+        if (_surface != null)
+        {
+            FindFacilities();
+            _snapshot = null;
         }
         if (snapshot.Change.Kind == RegionChangeKind.Baseline) _editorPreview.Reset(null);
         _editorReducedMotion = reduceMotion;
@@ -473,6 +574,10 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             if (_renderer != null) _renderer.enabled = false;
             ShoreLines.Clear();
             _snapshot = null;
+            _accessSweepEnd = 0;
+            _captureSlide = null;
+            _mergeFrom = null;
+            if (_fixedOutlineRenderer != null) _fixedOutlineRenderer.enabled = false;
             BoundarySegments = AvailableBoundarySegments = LockedBoundarySegments = Array.Empty<RegionBoundarySegment>();
             RefreshExpansionTexture(presentation);
             return;
@@ -501,19 +606,76 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         presentation.BandWidth = Mathf.Max(inner, outer);
         bool snapshotChanged = _snapshot == null || _snapshot.MatchId != snapshot.MatchId || _snapshot.GridId != snapshot.GridId ||
             _snapshot.Revision != snapshot.Revision || !ReferenceEquals(_snapshot.Definition, snapshot.Definition);
-        if (snapshotChanged || outlineChanged) RefreshShore(snapshot);
+        if (snapshotChanged || outlineChanged)
+        {
+            bool facilityStateChanged = RefreshShore(snapshot);
+            if (facilityStateChanged || outlineChanged || _snapshot == null)
+                RefreshFacilityJunctions();
+        }
         if (snapshotChanged)
         {
-            BoundarySegments = RegionBoundaryGeometry.Build(snapshot);
-            (AvailableBoundarySegments, LockedBoundarySegments) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
+            var captured = RegionBoundaryGeometry.Build(snapshot);
+            _captureWaveRadius = 0f;
+            if (_controlUnitCenter is Vector2 center)
+            {
+                for (int i = 0; i < snapshot.CapturedCells.Count; i++)
+                {
+                    if (!snapshot.CapturedCells[i]) continue;
+                    var corner = new Vector2(
+                        (float)(grid.MinimumX + (i % grid.CellsX + .5) * grid.CellWidth),
+                        (float)(grid.MinimumY + (i / grid.CellsX + .5) * grid.CellHeight));
+                    var far = new Vector2(Mathf.Abs(corner.x - center.x) + (float)grid.CellWidth * .5f,
+                        Mathf.Abs(corner.y - center.y) + (float)grid.CellHeight * .5f);
+                    _captureWaveRadius = Mathf.Max(_captureWaveRadius, far.magnitude);
+                }
+            }
+            var (available, locked) = RegionBoundaryGeometry.BuildAccessBoundaries(snapshot);
+            bool sameGrid = _snapshot != null && _snapshot.MatchId == snapshot.MatchId &&
+                _snapshot.GridId == snapshot.GridId && ReferenceEquals(_snapshot.Definition, snapshot.Definition);
+            bool gained = false, lost = false;
+            if (sameGrid)
+                for (int cell = 0; cell < snapshot.CapturedCells.Count; cell++)
+                {
+                    bool before = _snapshot.CapturedCells[cell], after = snapshot.CapturedCells[cell];
+                    gained |= after && !before;
+                    lost |= before && !after;
+                }
+
+            if (gained && !lost)
+            {
+                _captureSlide = RegionBoundaryGeometry.FindSingleCellSlide(_snapshot, snapshot);
+                _mergeFrom = _captureSlide.HasValue ? null : _snapshot;
+                _accessSweepEnd = now + AccessSweepSeconds;
+            }
+            else if (!sameGrid || lost || _captureSlide.HasValue)
+            {
+                _captureSlide = null;
+                _mergeFrom = null;
+                _accessSweepEnd = 0;
+            }
+            BoundarySegments = captured;
+            AvailableBoundarySegments = available;
+            LockedBoundarySegments = locked;
         }
-        if (snapshotChanged || outlineChanged ||
+        bool accessSweep = !reduceMotion && now < _accessSweepEnd;
+        int mergeFrame = accessSweep && _mergeFrom != null
+            ? Mathf.Clamp(Mathf.FloorToInt((1f - (float)((_accessSweepEnd - now) / AccessSweepSeconds)) * MergeSamples), 0, MergeSamples - 1)
+            : -1;
+        if (!accessSweep) _mergeFrom = null;
+        if (snapshotChanged || outlineChanged || _meshAccessSweep != accessSweep || mergeFrame != _meshMergeFrame ||
             !Mathf.Approximately(inner, _innerWidth) || !Mathf.Approximately(outer, _outerWidth) ||
             !Mathf.Approximately(lockWidth, _lockWidth) ||
             !Mathf.Approximately(availableWidth, _availableWidth) ||
             _meshExpansion != expanding || _meshVersion != presentation.Version)
         {
-            RebuildMesh(inner, outer, lockWidth, availableWidth, (float)grid.OriginZ, expanding, presentation.Bounds);
+            var geometry = mergeFrame < 0
+                ? (BoundarySegments, AvailableBoundarySegments, LockedBoundarySegments)
+                : RegionBoundaryGeometry.BuildCompletion(_mergeFrom, snapshot,
+                    Mathf.RoundToInt(RegionBoundaryGeometry.CompletionSteps * TerritoryExpansionState.Ease((float)mergeFrame / MergeSamples)));
+            RebuildMesh(inner, outer, lockWidth, availableWidth, (float)grid.OriginZ, expanding, presentation.Bounds,
+                accessSweep ? _captureSlide : null, geometry, snapshotChanged || outlineChanged, mergeFrame >= 0);
+            _meshMergeFrame = mergeFrame;
+            _meshAccessSweep = accessSweep;
             _snapshot = snapshot;
             _innerWidth = inner;
             _outerWidth = outer;
@@ -532,8 +694,15 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         _material.SetColor("_OutlineCapturedColor", OutlineColor(TacticalPresentationRules.CellState.Captured));
         _material.SetColor("_OutlineAvailableColor", OutlineColor(TacticalPresentationRules.CellState.Available));
         _material.SetColor("_OutlineLockedColor", OutlineColor(TacticalPresentationRules.CellState.Locked));
+        _material.SetFloat("_AccessSweepProgress", accessSweep
+            ? Mathf.Clamp01(1f - (float)((_accessSweepEnd - now) / AccessSweepSeconds)) : 1f);
         _material.SetFloat("_BoundaryBlend", expanding ? presentation.Blend(now) : 1);
+        _material.SetFloat("_KeepCaptureRail", expanding && !presentation.IsLoss ? 1f : 0f);
         _material.SetFloat("_ExpansionTravel", presentation.Travel(now));
+        Vector2 groundOffset = ground?.PositionOffset ?? Vector2.zero;
+        Vector2 waveOrigin = _controlUnitCenter.GetValueOrDefault() + groundOffset;
+        _material.SetVector("_CuCaptureWave", new Vector4(waveOrigin.x, waveOrigin.y,
+            _captureWaveRadius, presentation.SweepProgress(now)));
         _material.SetFloat("_ExpansionLoss", presentation.IsLoss ? 1 : 0);
         _material.SetFloat("_ExpansionGlow", presentation.Glow(now));
         _material.SetFloat("_ExpansionCarryFade", presentation.CarryFade(now));
@@ -541,7 +710,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         _material.SetFloat("_BoundaryConfirm", expanding ? presentation.BoundaryConfirm(now) : 0);
         _material.SetFloat("_Motion", reduceMotion ? 0 : 1);
         _material.SetFloat("_WaveWidth", Mathf.Max(.001f, Mathf.Min((float)Math.Min(grid.CellWidth, grid.CellHeight) * .2f, inner)));
-        _material.SetVector("_BattlefieldCells", new Vector4((float)grid.MinimumX, (float)grid.MinimumY,
+        _material.SetVector("_BattlefieldCells", new Vector4((float)grid.MinimumX + groundOffset.x, (float)grid.MinimumY + groundOffset.y,
             (float)grid.CellWidth, (float)grid.CellHeight));
         if (_owner != null && _owner.Style != null)
         {
@@ -568,6 +737,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             _material.SetFloat("_ShowAccess", showAccess ? 1 : 0);
         }
         _renderer.enabled = visible;
+        _fixedOutlineRenderer.enabled = visible;
     }
 
     private void RefreshExpansionTexture(TerritoryExpansionState presentation)
@@ -606,6 +776,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             return false;
         }
         if (_mesh != null) Destroy(_mesh);
+        if (_fixedOutlineMesh != null) Destroy(_fixedOutlineMesh);
         if (_material != null) Destroy(_material);
         _material = new Material(source) { name = "Field territory (runtime)" };
         if (LandMask != null)
@@ -618,51 +789,71 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         // Canvas 자식으로 만들면 화면 배율이 월드 좌표를 바꾸므로 별도 Scene 루트에 둡니다.
         _surface = new GameObject("Field territory ground");
         SceneManager.MoveGameObjectToScene(_surface, gameObject.scene);
-        _surface.AddComponent<MeshFilter>().sharedMesh = _mesh;
-        _renderer = _surface.AddComponent<MeshRenderer>();
-        _renderer.sharedMaterial = _material;
-        _renderer.sortingLayerName = SortingLayerName;
-        _renderer.sortingOrder = 0;
-        _renderer.shadowCastingMode = ShadowCastingMode.Off;
-        _renderer.receiveShadows = false;
-        _renderer.lightProbeUsage = LightProbeUsage.Off;
-        _renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        _mesh.MarkDynamic();
+        _renderer = AddOutlineRenderer(_surface, _mesh, 1);
+        _fixedOutlineMesh = new Mesh { name = "Shore and facility outlines" };
+        var fixedOutlines = new GameObject("Field territory shore and facilities");
+        fixedOutlines.transform.SetParent(_surface.transform, false);
+        _fixedOutlineRenderer = AddOutlineRenderer(fixedOutlines, _fixedOutlineMesh, 0);
+        FindFacilities(); // 월드 시설 배치는 필드 표시가 준비될 때 한 번만 읽습니다.
         _snapshot = null;
         _textureVersion = -1;
         return true;
     }
 
-    private void RebuildMesh(float inner, float outer, float lockWidth, float availableWidth, float z, bool expansion, Rect expansionBounds)
+    private MeshRenderer AddOutlineRenderer(GameObject target, Mesh mesh, int sortingOrder)
     {
-        var edges = BoundarySegments;
+        target.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = target.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = _material;
+        renderer.sortingLayerName = SortingLayerName;
+        renderer.sortingOrder = sortingOrder;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        renderer.lightProbeUsage = LightProbeUsage.Off;
+        renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        return renderer;
+    }
+
+    private void RebuildMesh(float inner, float outer, float lockWidth, float availableWidth, float z,
+        bool expansion, Rect expansionBounds, (Rect Cell, Vector2 Start, Vector2 End, Vector2 Offset)? slide,
+        (IReadOnlyList<RegionBoundarySegment> Captured, IReadOnlyList<RegionBoundarySegment> Available,
+            IReadOnlyList<RegionBoundarySegment> Locked) geometry, bool rebuildFixed, bool merging)
+    {
+        var (edges, available, locked) = geometry;
         var ground = _outlineSettings ? _outlineSettings.GroundBoundaries : null;
         Vector2 groundOffset = ground?.PositionOffset ?? Vector2.zero;
-        int edgeCount = edges.Count + LockedBoundarySegments.Count + AvailableBoundarySegments.Count;
-        var vertices = new List<Vector3>(edgeCount * 8);
-        var uv = new List<Vector4>(edgeCount * 8);
-        var colors = new List<Color>(edgeCount * 8);
-        var triangles = new List<int>(edgeCount * 12);
-        if (ShowFacilities) foreach (var facility in Facilities)
+        var vertices = _meshVertices;
+        var uv = _meshUV;
+        var colors = _meshColors;
+        var triangles = _meshTriangles;
+        ClearGeometry();
+        if (rebuildFixed)
         {
-            if (facility.State == TacticalPresentationRules.CellState.Unoccupied) continue;
-            foreach (var edge in facility.Edges) AddFacilityOutline(edge, facility.State);
-        }
-        if (ShowShoreline) foreach (var (edge, startTint, bodyTint, endTint) in ShoreLines)
-        {
-            var offset = OutlinePositionOffset(true);
-            Vector2 a = edge.Start + offset, b = edge.End + offset;
-            var normals = _shoreJoins.TryGetValue(edge, out var joins) ? joins : (edge.Inward, edge.Inward);
-            Vector2 start = normals.Item1 * (OutlineWidth(true) * .5f);
-            Vector2 end = normals.Item2 * (OutlineWidth(true) * .5f);
-            if (startTint == bodyTint && endTint == bodyTint)
+            if (ShowShoreline) foreach (var (edge, startTint, bodyTint, endTint) in ShoreLines)
             {
-                AddShoreStrip(a, b, start, end, startTint, endTint);
-                continue;
-            }
+                var offset = OutlinePositionOffset(true);
+                Vector2 a = edge.Start + offset, b = edge.End + offset;
+                var normals = _shoreJoins.TryGetValue(edge, out var joins) ? joins : (edge.Inward, edge.Inward);
+                Vector2 start = normals.Item1 * (OutlineWidth(true) * .5f);
+                Vector2 end = normals.Item2 * (OutlineWidth(true) * .5f);
+                if (startTint == bodyTint && endTint == bodyTint)
+                {
+                    AddShoreStrip(a, b, start, end, startTint, endTint);
+                    continue;
+                }
 
-            Vector2 middle = (a + b) * .5f, normal = (start + end) * .5f;
-            AddShoreStrip(a, middle, start, normal, startTint, bodyTint);
-            AddShoreStrip(middle, b, normal, end, bodyTint, endTint);
+                Vector2 middle = (a + b) * .5f, normal = (start + end) * .5f;
+                AddShoreStrip(a, middle, start, normal, startTint, bodyTint);
+                AddShoreStrip(middle, b, normal, end, bodyTint, endTint);
+            }
+            if (ShowFacilities) foreach (var facility in Facilities)
+            {
+                if (facility.State == TacticalPresentationRules.CellState.Unoccupied) continue;
+                foreach (var edge in facility.Edges) AddFacilityOutline(edge, facility.State);
+            }
+            Upload(_fixedOutlineMesh);
+            ClearGeometry();
         }
 
         void AddShoreStrip(Vector2 a, Vector2 b, Vector2 start, Vector2 end, Color startTint, Color endTint)
@@ -682,8 +873,8 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             AddStrip(translated, normal, normal, 1, 0, 1, mode);
             AddStrip(translated, -normal, -normal, -1, 0, 1, mode);
         }
-        AddAccessStrips(LockedBoundarySegments, lockWidth, 2);
-        AddAccessStrips(AvailableBoundarySegments, availableWidth, 3);
+        AddAccessStrips(locked, lockWidth, 2);
+        AddAccessStrips(available, availableWidth, 3);
 
         int first = 0;
         while (first < edges.Count)
@@ -693,7 +884,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             do
             {
                 length += Vector2.Distance(edges[last].Start, edges[last].End);
-                if (edges[last].End == edges[first].Start) break;
+                if (edges[last].End.Equals(edges[first].Start)) break;
                 last++;
             } while (last < edges.Count);
 
@@ -707,11 +898,19 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
                 var next = edges[i == last ? first : i + 1];
                 Vector2 a = CornerOffset(previous.Inward, edge.Inward);
                 Vector2 b = CornerOffset(edge.Inward, next.Inward);
+                if (merging)
+                {
+                    a = LimitMergeCorner(previous, edge, a);
+                    b = LimitMergeCorner(edge, next, b);
+                }
                 float endDistance = distance + Vector2.Distance(edge.Start, edge.End);
                 float from = distance / length * repeats, to = endDistance / length * repeats;
                 var translated = new RegionBoundarySegment(edge.Start + groundOffset, edge.End + groundOffset);
-                AddStrip(translated, a * inner, b * inner, 1, from, to, 0);
-                AddStrip(translated, -a * outer, -b * outer, -1, from, to, 0);
+                var (moveFrom, moveTo, transition) = Motion(edge);
+                var motionFrom = new Color(moveFrom.x, moveFrom.y, 0, 0);
+                var motionTo = new Color(moveTo.x, moveTo.y, 0, 0);
+                AddStrip(translated, a * inner, b * inner, 1, from, to, 0, motionFrom, motionTo, transition);
+                AddStrip(translated, -a * outer, -b * outer, -1, from, to, 0, motionFrom, motionTo, transition);
                 distance = endDistance;
             }
             first = last + 1;
@@ -728,36 +927,87 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             triangles.Add(index); triangles.Add(index + 1); triangles.Add(index + 2);
             triangles.Add(index); triangles.Add(index + 2); triangles.Add(index + 3);
         }
-        _mesh.Clear();
-        _mesh.indexFormat = vertices.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16;
-        _mesh.SetVertices(vertices);
-        _mesh.SetUVs(0, uv);
-        _mesh.SetColors(colors);
-        _mesh.SetTriangles(triangles, 0);
-        _mesh.RecalculateBounds();
+        Upload(_mesh);
+        if (slide is { } motionBounds)
+        {
+            var bounds = _mesh.bounds;
+            bounds.Expand(new Vector3(Mathf.Abs(motionBounds.Offset.x) * 2, Mathf.Abs(motionBounds.Offset.y) * 2, 0));
+            _mesh.bounds = bounds;
+        }
+
+        Vector2 LimitMergeCorner(RegionBoundarySegment incoming, RegionBoundarySegment outgoing, Vector2 offset)
+        {
+            if (Vector2.Dot(incoming.Inward, outgoing.Inward) > .99f) return offset;
+            float length = Mathf.Min(Vector2.Distance(incoming.Start, incoming.End), Vector2.Distance(outgoing.Start, outgoing.End));
+            return offset * Mathf.Min(1, length * .45f / Mathf.Max(inner, outer));
+        }
+
+        void ClearGeometry()
+        {
+            vertices.Clear();
+            uv.Clear();
+            colors.Clear();
+            triangles.Clear();
+        }
+
+        void Upload(Mesh target)
+        {
+            target.Clear();
+            var format = vertices.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            if (target.indexFormat != format) target.indexFormat = format;
+            target.SetVertices(vertices);
+            target.SetUVs(0, uv);
+            target.SetColors(colors);
+            target.SetTriangles(triangles, 0);
+        }
+
+        (Vector2 From, Vector2 To, float Transition) Motion(RegionBoundarySegment edge)
+        {
+            if (slide is not { } sweep || !InsideCell(edge.Start, sweep.Cell) || !InsideCell(edge.End, sweep.Cell))
+                return (Vector2.zero, Vector2.zero, 0);
+            bool startMoves = edge.Start == sweep.Start || edge.Start == sweep.End;
+            bool endMoves = edge.End == sweep.Start || edge.End == sweep.End;
+            return (startMoves ? sweep.Offset : Vector2.zero, endMoves ? sweep.Offset : Vector2.zero,
+                startMoves && endMoves ? 1 : startMoves || endMoves ? 4 : 0);
+
+            static bool InsideCell(Vector2 point, Rect cell) =>
+                point.x >= cell.xMin && point.x <= cell.xMax && point.y >= cell.yMin && point.y <= cell.yMax;
+        }
 
         void AddAccessStrips(IReadOnlyList<RegionBoundarySegment> segments, float width, float mode)
         {
             foreach (var (edge, start, end, openStart, openEnd) in RegionBoundaryGeometry.JoinAccessEdges(segments))
             {
+                var (from, to, transition) = mode == 3 ? Motion(edge) : (Vector2.zero, Vector2.zero, 0f);
+                AddAccessEdge(edge, start, end, openStart, openEnd, from, to, transition);
+            }
+
+            void AddAccessEdge(RegionBoundarySegment edge, Vector2 start, Vector2 end, bool openStart, bool openEnd,
+                Vector2 from, Vector2 to, float transition)
+            {
                 Vector2 delta = edge.End - edge.Start;
-                Vector2 gap = delta.normalized * Mathf.Min(width * .65f, delta.magnitude * .18f);
+                float bandWidth = Mathf.Min(width, edge.BandLimit);
+                Vector2 gap = delta.normalized * Mathf.Min(bandWidth * .65f, delta.magnitude * .18f);
                 var trimmed = new RegionBoundarySegment(edge.Start + groundOffset + (openStart ? gap : Vector2.zero),
                     edge.End + groundOffset - (openEnd ? gap : Vector2.zero));
-                AddStrip(trimmed, start * width, end * width, 1, openStart ? -1 : 0, openEnd ? 1 : 0, mode);
+                float trimScale = transition == 4 ? 1 - Vector2.Distance(from, to) / delta.magnitude : 1;
+                Vector2 oldStart = from + (openStart ? gap * (trimScale - 1) : Vector2.zero);
+                Vector2 oldEnd = to - (openEnd ? gap * (trimScale - 1) : Vector2.zero);
+                AddStrip(trimmed, start * bandWidth, end * bandWidth, 1, openStart ? -1 : 0, openEnd ? 1 : 0,
+                    mode, new Color(oldStart.x, oldStart.y, 0, 0), new Color(oldEnd.x, oldEnd.y, 0, 0), transition);
             }
         }
 
         void AddStrip(RegionBoundarySegment edge, Vector2 offsetA, Vector2 offsetB, float side, float from, float to,
-            float mode, Color startTint = default, Color endTint = default)
+            float mode, Color startTint = default, Color endTint = default, float transition = 0)
         {
             int index = vertices.Count;
             vertices.Add(new Vector3(edge.Start.x, edge.Start.y, z));
             vertices.Add(new Vector3(edge.End.x, edge.End.y, z));
             vertices.Add(new Vector3(edge.End.x + offsetB.x, edge.End.y + offsetB.y, z));
             vertices.Add(new Vector3(edge.Start.x + offsetA.x, edge.Start.y + offsetA.y, z));
-            uv.Add(new Vector4(0, from, mode, 0)); uv.Add(new Vector4(0, to, mode, 0));
-            uv.Add(new Vector4(side, to, mode, 0)); uv.Add(new Vector4(side, from, mode, 0));
+            uv.Add(new Vector4(0, from, mode, transition)); uv.Add(new Vector4(0, to, mode, transition));
+            uv.Add(new Vector4(side, to, mode, transition)); uv.Add(new Vector4(side, from, mode, transition));
             colors.Add(startTint); colors.Add(endTint); colors.Add(endTint); colors.Add(startTint);
             triangles.Add(index); triangles.Add(index + 1); triangles.Add(index + 2);
             triangles.Add(index); triangles.Add(index + 2); triangles.Add(index + 3);
@@ -770,14 +1020,20 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         return (incoming + outgoing) / Mathf.Max(.001f, 1 + Vector2.Dot(incoming, outgoing));
     }
 
-    private void OnDisable() { if (_renderer != null) _renderer.enabled = false; }
+    private void OnDisable()
+    {
+        if (_renderer != null) _renderer.enabled = false;
+        if (_fixedOutlineRenderer != null) _fixedOutlineRenderer.enabled = false;
+    }
     private void OnDestroy()
     {
         if (LandMask != null) Destroy(LandMask);
         if (ShoreDistance != null) Destroy(ShoreDistance);
         if (_surface != null) Destroy(_surface);
         if (_mesh != null) Destroy(_mesh);
+        if (_fixedOutlineMesh != null) Destroy(_fixedOutlineMesh);
         if (_material != null) Destroy(_material);
         if (_expansionTexture != null) Destroy(_expansionTexture);
+        if (_facilityJunctions != null) Destroy(_facilityJunctions);
     }
 }

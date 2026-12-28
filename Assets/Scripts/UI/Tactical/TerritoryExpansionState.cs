@@ -29,8 +29,8 @@ public sealed class TerritoryExpansionState
     private const float Far = 1e20f;
 
     public bool Animating(double now) => Pixels != null && now < EndsAt;
-    public float Travel(double now) => Mathf.Lerp(-_margin, MaximumArrival + _margin,
-        Ease((float)((now - _started) / Math.Max(.001, _sweep))));
+    internal float SweepProgress(double now) => Ease((float)((now - _started) / Math.Max(.001, _sweep)));
+    public float Travel(double now) => Mathf.Lerp(-_margin, MaximumArrival + _margin, SweepProgress(now));
     public float Blend(double now) => !Animating(now) ? 1 : IsLoss
         ? Ease((float)((now - _started) / Math.Max(.001, _loss)))
         : Ease((float)((now - _started - _sweep - _hold) / Math.Max(.001, _settle)));
@@ -82,6 +82,10 @@ public sealed class TerritoryExpansionState
             // 지나치게 긴 Grid는 거대 Texture 대신 정확한 기존 경계로 즉시 정착합니다.
             var grid = next.Definition.Geometry;
             if (grid.CellsX > 512 || grid.CellsY > 512) { Reset(next); return Receipt.Capture; }
+            int capturable = next.Definition.CapturableCellCount;
+            bool crossedMilestone = capturable > 0 &&
+                (long)next.CapturedCellCount * 10 / capturable > (long)previous.CapturedCellCount * 10 / capturable;
+            if (!lost && !crossedMilestone) return Receipt.Capture;
             if (!lost && Animating(now) && now - _started < MergeSeconds) _pending = true;
             else Build(previous, now, lost);
         }

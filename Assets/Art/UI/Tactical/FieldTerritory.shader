@@ -6,6 +6,8 @@ Shader "The Developer/World/FieldTerritory"
     {
         [HideInInspector] _LandMask("Land", 2D) = "white" {}
         [HideInInspector] _ShoreDistance("Shore distance", 2D) = "white" {}
+        [HideInInspector] _FacilityJunctions("Facility junctions", 2D) = "black" {}
+        [HideInInspector] _FacilityBounds("Facility XY", Vector) = (0,0,0,0)
         [HideInInspector] _LandBounds("Land XY", Vector) = (0,0,0,0)
         _InsideColor("Captured side", Color) = (.29,.74,.51,.18)
         _OutsideColor("Uncaptured side", Color) = (.69,.35,.31,.09)
@@ -70,7 +72,8 @@ Shader "The Developer/World/FieldTerritory"
             struct Varyings { float4 positionCS:SV_POSITION; float4 uv:TEXCOORD0; float2 world:TEXCOORD1; float3 shoreBlend:TEXCOORD2; };
             TEXTURE2D(_LandMask); SAMPLER(sampler_LandMask);
             TEXTURE2D(_ShoreDistance); SAMPLER(sampler_ShoreDistance);
-            float4 _LandBounds;
+            float4 _LandBounds, _FacilityBounds;
+            TEXTURE2D(_FacilityJunctions); SAMPLER(sampler_FacilityJunctions);
             TEXTURE2D(_ExpansionField); SAMPLER(sampler_ExpansionField);
             CBUFFER_START(UnityPerMaterial)
                 float4 _InsideColor, _OutsideColor, _ExpansionColor, _ExpansionPixelSize, _ExpansionField_TexelSize;
@@ -82,19 +85,28 @@ Shader "The Developer/World/FieldTerritory"
                 float _InnerWidth, _OuterWidth, _Falloff, _LineOpacity, _FlowIntensity, _FlowSpeed;
                 float _BoundaryNear, _BoundaryFar, _LockWidth, _AvailableWidth, _ShowAccess, _Motion;
                 float _BoundaryBlend, _ExpansionTravel, _ExpansionLoss, _ExpansionGlow, _ExpansionCarryFade, _WaveWidth;
-                float _PreviousOutline, _BoundaryConfirm;
+                float _PreviousOutline, _BoundaryConfirm, _AccessSweepProgress, _KeepCaptureRail;
+                float4 _CuCaptureWave;
             CBUFFER_END
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 float3 world = TransformObjectToWorld(input.positionOS);
+                if ((input.uv.z < .5 || (input.uv.z > 1.5 && input.uv.z < 3.5)) && (abs(input.uv.w - 1) < .1 || input.uv.w > 3.5))
+                    world.xy += input.shoreBlend.rg * (1 - smoothstep(0, 1, _AccessSweepProgress));
                 output.positionCS = TransformWorldToHClip(world);
                 output.uv = input.uv;
                 output.shoreBlend = input.shoreBlend.rgb;
                 output.world = world.xy;
                 return output;
             }
-            float4 ReadField(float2 uv) { return SAMPLE_TEXTURE2D(_ExpansionField,sampler_ExpansionField,uv); }
+            float4 ReadField(float2 uv)
+            {
+                // 인접 샘플을 섞으면 직각으로 만나는 경계가 대각선으로 잘립니다.
+                float2 size = _ExpansionField_TexelSize.zw;
+                float2 center = (min(floor(saturate(uv) * size), size - 1) + .5) / size;
+                return SAMPLE_TEXTURE2D(_ExpansionField, sampler_ExpansionField, center);
+            }
             float DisplayDistance(float4 field)
             {
                 return _ExpansionLoss>.5 ? lerp(field.r,field.g,_BoundaryBlend) :
@@ -154,8 +166,16 @@ Shader "The Developer/World/FieldTerritory"
                 float alpha = coast ? outline.a : customGround
                     ? groundColor.a * (available ? _GroundVisibility.y : _GroundVisibility.z) : 1;
                 float visibility = blendedShore ? lerp(_ShowAccess, _BoundaryBlend, shoreBlend.r)
-                    : capture ? _BoundaryBlend : _ShowAccess;
-                return half4(lerp(tint, float3(.9,1,1), sweep*sweepStrength),
+                    : capture ? 1 : _ShowAccess;
+                float scanner = 0;
+                if (uv.z > 1.5 && uv.z < 3.5 && uv.w > .5)
+                {
+                    float t = _AccessSweepProgress;
+                    scanner = sin(PI * t) * coreStroke;
+                    if (uv.w > 2.5 && uv.w < 3.5) visibility *= 1 - smoothstep(0, .65, t);
+                    else if (uv.w > 1.5 && uv.w < 2.5) visibility *= smoothstep(.2, 1, t);
+                }
+                return half4(lerp(tint, float3(.9,1,1), saturate(sweep*sweepStrength + scanner * .6)),
                     saturate(opacity) * alpha * ends * proximity * visibility);
             }
 
@@ -178,25 +198,17 @@ Shader "The Developer/World/FieldTerritory"
                 result.a = alpha + result.a * (1 - alpha);
             }
 
-            float CellBrackets(float2 world)
+            float CaptureCellFalloff(float2 uv, float2 world, float signedDistance, float maskSign)
             {
-                float2 cell = frac((world - _BattlefieldCells.xy) / _BattlefieldCells.zw);
-                float2 corner = min(cell, 1 - cell);
-                float2 shortLeg = 1 - smoothstep(.124, .157, corner);
-                return max(Stroke(corner.x, .072, .007) * shortLeg.y,
-                           Stroke(corner.y, .072, .007) * shortLeg.x)
-                    * step(.065, min(corner.x, corner.y));
-            }
-
-            float ScanSparks(float2 world, float trail)
-            {
-                // 월드 위치가 같은 픽셀 불씨를 파동 뒤에서 한 번 들어 올립니다.
-                float2 lattice = world * .78;
-                float2 id = floor(lattice);
-                float seed = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
-                float2 p = frac(lattice) - float2(.24 + seed * .48, .26 + seed * .25 + trail * .27);
-                float spark = max(Box(p, float2(.045, .10)), Box(p, float2(.095, .038)));
-                return spark * step(.72, seed) * smoothstep(0,.25,trail) * (1 - smoothstep(.45,1,trail));
+                float2 rim = _ExpansionField_TexelSize.xy * max(1, .85 / max(_ExpansionPixelSize.xy, .001));
+                float2 cellSize = max(_BattlefieldCells.zw, .001);
+                float2 inCell = frac((world - _BattlefieldCells.xy) / cellSize) * cellSize;
+                float4 distanceToSide = float4(inCell, cellSize - inCell);
+                float4 adjacent = saturate(maskSign * float4(
+                    ReadField(uv - float2(rim.x, 0)).a, ReadField(uv - float2(0, rim.y)).a,
+                    ReadField(uv + float2(rim.x, 0)).a, ReadField(uv + float2(0, rim.y)).a));
+                float4 fades = max(adjacent, smoothstep(0, .85, distanceToSide));
+                return min(min(fades.x, fades.y), min(fades.z, fades.w)) * smoothstep(0, .8, signedDistance);
             }
 
             half4 Expansion(float2 uv, float2 world, float proximity)
@@ -205,7 +217,12 @@ Shader "The Developer/World/FieldTerritory"
                 float display = DisplayDistance(field);
                 // 효과와 멀리 떨어진 픽셀은 거리 기울기를 샘플링할 필요가 없습니다.
                 float edgeLimit = max(_ExpansionPixelSize.z, _ExpansionPixelSize.w) * 2;
-                if (abs(display) > edgeLimit && abs(field.r) > edgeLimit && abs(field.a) < .001)
+                float radius = length(world - _CuCaptureWave.xy);
+                float pulseWidth = max(1.75, _CuCaptureWave.z * .075);
+                float pulseAge = (_CuCaptureWave.w * (_CuCaptureWave.z + pulseWidth) - radius) / pulseWidth;
+                float cuPulse = _CuCaptureWave.z > 0 && _ExpansionLoss < .5 && field.g > 0
+                    ? smoothstep(0, .22, pulseAge) * (1 - smoothstep(.4, 1, pulseAge)) : 0;
+                if (abs(display) > edgeLimit && abs(field.r) > edgeLimit && abs(field.a) < .001 && cuPulse <= .001)
                     return 0;
                 float2 stepUV=_ExpansionField_TexelSize.xy;
                 float2 gradient=float2(
@@ -216,41 +233,65 @@ Shader "The Developer/World/FieldTerritory"
                 float width = max(.001, lerp(_ExpansionPixelSize.w, _ExpansionPixelSize.z, step(0, signedDistance)));
                 half4 rail = CapturedRail(signedDistance / width, 0);
                 float4 paint = 0;
-                Layer(paint, rail.rgb, rail.a * (1 - _BoundaryBlend) * proximity);
+                Layer(paint, rail.rgb, rail.a * (1 - _BoundaryBlend) * (1 - _KeepCaptureRail) * proximity);
                 if (_ExpansionLoss > .5) return half4(paint.rgb / max(.001, paint.a), paint.a);
 
                 // 확보 직후에는 근접 페이드 밖의 이전 바닥선도 짧게 보여 줍니다.
-                float previousRail = Stroke(field.r, 0, .095) * _PreviousOutline;
-                float previousBed = Stroke(field.r, 0, .22) * _PreviousOutline;
+                float previousRail = Stroke(field.r, 0, .095) * _PreviousOutline * (1 - _KeepCaptureRail);
+                float previousBed = Stroke(field.r, 0, .22) * _PreviousOutline * (1 - _KeepCaptureRail);
                 Layer(paint, float3(.09,.14,.11), previousBed * .53);
                 Layer(paint, _SignalColor.rgb, previousRail * .61);
 
                 float land = step(0, field.g);
                 float fresh = saturate(field.a) * land;
-                if (fresh > .001)
+                if (fresh > .001 || cuPulse > .001)
                 {
-                    float travel = (_ExpansionTravel - field.b) / _WaveWidth;
-                    float reveal = smoothstep(-.10,.38,travel);
-                    float dieOut = _ExpansionGlow;
-                    float trail = saturate(travel / 1.8);
-                    float head = Stroke(travel, .08, .11);
-                    float rim = Stroke(travel, .05, .41);
-                    float secondPass = Stroke(travel, .56, .12);
-                    float hatch = .7 + .3 * step(.27, frac((world.x + world.y) * 2));
-                    Layer(paint, _ExpansionColor.rgb, _ExpansionColor.a * reveal * fresh * dieOut * hatch);
-                    Layer(paint, _AvailableTint.rgb, (rim * .31 + secondPass * .28) * fresh * dieOut * hatch);
-                    Layer(paint, _SignalColor.rgb, (head * .84 + ScanSparks(world, trail) * .72) * fresh * dieOut);
-                    float corners = CellBrackets(world) * reveal * fresh * dieOut;
-                    Layer(paint, _AvailableTint.rgb, corners * (.18 + _BoundaryConfirm * .36));
+                    float travel = _CuCaptureWave.z > 0 ? pulseAge * 2.4 : (_ExpansionTravel - field.b) / max(.001, _WaveWidth);
+                    // 밝기가 다른 작은 사각형이 점유 전선을 따라 차례로 켜졌다가 가라앉습니다.
+                    float2 lattice = world * 1.6;
+                    float2 tile = floor(lattice);
+                    float seed = frac(sin(dot(tile, float2(127.1, 311.7))) * 43758.5453);
+                    float age = travel - seed * .42;
+                    float reveal = smoothstep(0, .22, age);
+                    float flare = reveal * (1 - smoothstep(.24, .95, age));
+                    float2 inset = .5 - abs(frac(lattice) - .5);
+                    float gap = smoothstep(.035, .105, min(inset.x, inset.y));
+                    float detail = 1 - smoothstep(.14, .34, max(fwidth(lattice.x), fwidth(lattice.y)));
+                    float tileLight = lerp(.63, gap * lerp(.52, 1, seed), detail);
+                    float wash = fresh * _ExpansionGlow * CaptureCellFalloff(uv, world, field.g, 1);
+                    float outward = saturate(radius / max(1, _CuCaptureWave.z));
+                    float wave = cuPulse * smoothstep(0, .85, field.g) * _ExpansionGlow;
+                    float waveLight = wave * lerp(.13, .40, outward);
+                    Layer(paint, _ExpansionColor.rgb, waveLight * (.25 + tileLight * .75));
+
+                    float washFade = reveal * (1 - smoothstep(.45, 1.45, age));
+                    Layer(paint, _ExpansionColor.rgb, _ExpansionColor.a * washFade * wash * .5);
+                    Layer(paint, lerp(_ExpansionColor.rgb, _SignalColor.rgb, seed),
+                        flare * tileLight * wash * .58);
                 }
 
                 float afterglow = saturate(-field.a) * land * _ExpansionCarryFade;
-                Layer(paint, _ExpansionColor.rgb, afterglow * _ExpansionColor.a);
+                if (afterglow > .001)
+                    Layer(paint, _ExpansionColor.rgb, afterglow * CaptureCellFalloff(uv, world, field.g, -1) * _ExpansionColor.a * .5);
                 // 마지막 점등은 이번에 이동한 외곽에만 남기고 기존 경계의 깜박임을 피합니다.
                 float seal = Stroke(field.g, 0, .18) * (1 - smoothstep(-.48,-.16,field.r)) * _BoundaryConfirm;
                 Layer(paint, _AvailableTint.rgb, seal * .83);
                 return half4(paint.rgb / max(.001, paint.a), paint.a);
             }
+            half4 UnderFacilities(half4 boundaryColor, float2 world)
+            {
+                if (_FacilityBounds.z <= 0) return boundaryColor;
+                float2 uv = (world - _FacilityBounds.xy) / _FacilityBounds.zw;
+                if (any(uv <= 0) || any(uv >= 1)) return boundaryColor;
+                float4 field = SAMPLE_TEXTURE2D(_FacilityJunctions, sampler_FacilityJunctions, uv);
+                float amount = saturate(field.r + field.g + field.b);
+                float3 tint = (_OutlineCapturedColor.rgb * field.r + _OutlineAvailableColor.rgb * field.g
+                    + _OutlineLockedColor.rgb * field.b) / max(.001, amount);
+                boundaryColor.rgb = lerp(boundaryColor.rgb, tint, amount);
+                boundaryColor.a *= (1 - field.a) * (1 - .65 * amount);
+                return boundaryColor;
+            }
+
             half4 Frag(Varyings input):SV_Target
             {
                 float proximity = Proximity(input.world);
@@ -262,9 +303,10 @@ Shader "The Developer/World/FieldTerritory"
                     if (input.uv.z < .5 || (input.uv.z > 1.5 && input.uv.z < 3.5))
                         proximity *= smoothstep(.30, 1, SAMPLE_TEXTURE2D(_ShoreDistance,sampler_ShoreDistance,land).r);
                 }
-                if (input.uv.z > 1.5) return AccessLine(input.uv, input.world, proximity, input.shoreBlend);
+                if (input.uv.z > 3.5) return AccessLine(input.uv, input.world, proximity, input.shoreBlend);
+                if (input.uv.z > 1.5) return UnderFacilities(AccessLine(input.uv, input.world, proximity, input.shoreBlend), input.world);
                 if (_GroundOverride > .5 && _GroundVisibility.x < .5) return 0;
-                if (input.uv.z > .5) return Expansion(input.uv.xy, input.world, proximity);
+                if (input.uv.z > .5) return UnderFacilities(Expansion(input.uv.xy, input.world, proximity), input.world);
                 // Keep the captured rail's existing cycle and intensity at the default profile values.
                 bool customGround = _GroundOverride > .5;
                 float capturedMode = customGround ? _GroundCapturedSweep.z : 0;
@@ -276,7 +318,12 @@ Shader "The Developer/World/FieldTerritory"
                     : pow(saturate(.5+.5*cos(6.2831853*phase)),10) * _Motion;
                 flow *= flowScale.y;
                 half4 color = CapturedRail(input.uv.x, flow);
-                return half4(color.rgb, color.a * _BoundaryBlend * proximity);
+                float visibility = max(_BoundaryBlend, _KeepCaptureRail);
+                if (input.uv.w > 2.5 && input.uv.w < 3.5)
+                    visibility *= 1 - smoothstep(0, .65, _AccessSweepProgress);
+                else if (input.uv.w > 1.5 && input.uv.w < 2.5)
+                    visibility *= smoothstep(.2, 1, _AccessSweepProgress);
+                return UnderFacilities(half4(color.rgb, color.a * visibility * proximity), input.world);
             }
             ENDHLSL
         }
