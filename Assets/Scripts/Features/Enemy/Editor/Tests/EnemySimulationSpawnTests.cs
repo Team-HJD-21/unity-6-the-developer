@@ -1,5 +1,5 @@
 // 생성 전 귀속 준비가 NGO 경고를 내지 않는지 검사합니다.
-// 실제 UTP Host/Client의 최초 Spawn 통지와 제거·재생성의 귀속도 대조합니다.
+// 실제 UTP 호스트와 클라이언트에서 최초 생성과 재생성 시 적의 매치 정보 및 점액탄의 발사자 ID를 대조합니다.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -83,6 +83,10 @@ public sealed class EnemySimulationSpawnTests
         using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
         _host = Manager("Identity host", port, prefab);
         _client = Manager("Identity client", port, prefab);
+        var gelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Runtime/Projectile/SlimeQueenGel.prefab");
+        Assert.That(gelPrefab, Is.Not.Null);
+        _host.AddNetworkPrefab(gelPrefab);
+        _client.AddNetworkPrefab(gelPrefab);
         Assert.That(_host.StartHost(), Is.True);
         Assert.That(_client.StartClient(), Is.True);
         float deadline = Time.realtimeSinceStartup + 20;
@@ -113,6 +117,7 @@ public sealed class EnemySimulationSpawnTests
                 Assert.That(item.Match, Is.EqualTo(match));
                 Assert.That(item.Owner, Is.EqualTo(owner));
             }
+            yield return VerifyProjectileOwner(gelPrefab, network);
             network.Despawn(false);
             deadline = Time.realtimeSinceStartup + 20;
             while (_client.SpawnManager.SpawnedObjects.Count > 0 && Time.realtimeSinceStartup < deadline) yield return null;
@@ -120,6 +125,29 @@ public sealed class EnemySimulationSpawnTests
         }
         Assert.That(_initializationWarnings, Is.Empty);
         TestContext.WriteLine("UTP host/client: first identity notifications correct for two spawn cycles; initialization warnings=0.");
+    }
+
+    /// <summary>실제 발사 순서로 생성한 점액탄이 첫 복제부터 적의 네트워크 ID를 가지고 있는지 검사합니다.</summary>
+    /// <param name="prefab">호스트와 클라이언트 모두에 등록한 퀸의 점액탄 프리팹입니다.</param>
+    /// <param name="source">이번 생성 주기에서 발사자로 사용할 적입니다. 매치 실행기와는 다른 ID를 사용합니다.</param>
+    /// <returns>클라이언트에 투사체가 처음 나타날 때까지 기다리는 검사 과정입니다.</returns>
+    private IEnumerator VerifyProjectileOwner(GameObject prefab, NetworkObject source)
+    {
+        var projectile = Object.Instantiate(prefab).GetComponent<SlimeQueenGelProjectile>();
+        _objects.Add(projectile.gameObject);
+        projectile.BindOwner(source);
+        projectile.Initialize(1, Vector2.right);
+        projectile.NetworkObject.Spawn();
+
+        float deadline = Time.realtimeSinceStartup + 5f;
+        var objects = _client.SpawnManager.SpawnedObjects;
+        ulong id = projectile.NetworkObjectId;
+        while (!objects.ContainsKey(id) && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(objects.TryGetValue(id, out var replica), Is.True, "클라이언트에 퀸의 점액탄이 생성되어야 합니다.");
+        var ownerId = (NetworkVariable<ulong>)typeof(EnemyProjectile).GetField("_ownerId", Instance)
+            .GetValue(replica.GetComponent<SlimeQueenGelProjectile>());
+        Assert.That(ownerId.Value, Is.EqualTo(source.NetworkObjectId));
+        projectile.NetworkObject.Despawn();
     }
 
     private EnemyNetworkController CreateEnemy()

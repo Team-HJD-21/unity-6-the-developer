@@ -173,11 +173,15 @@ public sealed class SpawnVisibilityIntegrationTests
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var pipelineField = typeof(EncounterSceneBinding).GetField("_pipeline", flags);
-        var randomField = typeof(EnemySpawnExecutor).GetField("_spawnRandom", flags);
         var issuer = (PlayerId)typeof(EncounterSceneBinding).GetField("_authorityIssuer", flags).GetValue(binding);
         var original = (EncounterPipeline)pipelineField.GetValue(binding);
         var executor = original.Executor;
-        var originalRandom = randomField.GetValue(executor);
+        // 킹의 공격 난수는 유지하고, 생성 좌표를 검증할 때만 배치 스트림의 난수 공급자를 교체합니다.
+        var placement = typeof(EnemySpawnExecutor).GetField("_placement", flags)?.GetValue(executor);
+        Assert.That(placement, Is.Not.Null, "실행기의 생성 위치 난수 스트림을 찾을 수 없습니다.");
+        var sourceField = placement.GetType().GetField("Source", flags);
+        Assert.That(sourceField, Is.Not.Null, "배치 스트림에서 난수 공급자 필드를 찾을 수 없습니다.");
+        var originalRandom = sourceField.GetValue(placement);
         var originalMargin = binding.SelectionSettings.visibilityMargin;
         var views = new List<Rect>();
         int reads = 0;
@@ -246,7 +250,7 @@ public sealed class SpawnVisibilityIntegrationTests
 
             // 각 원의 위아래에는 빈 공간을 남기고, 좌우로만 뽑히는 좌표와 NavMesh 보정 폭 0.5를 가립니다.
             // 지점은 계획되지만 실행기까지 시야가 전달되어야 실제 생성이 0이 됩니다.
-            randomField.SetValue(executor, new SpawnVisibilityPolicyTests.AlternatingOffsetRandom());
+            sourceField.SetValue(placement, new SpawnVisibilityPolicyTests.AlternatingOffsetRandom());
             views.Clear();
             foreach (var point in points)
                 views.Add(new Rect(point.Position.x - point.SpawnRadius, point.Position.y - .5f, 2f * point.SpawnRadius, 1f));
@@ -267,7 +271,7 @@ public sealed class SpawnVisibilityIntegrationTests
         }
         finally
         {
-            randomField.SetValue(executor, originalRandom);
+            sourceField.SetValue(placement, originalRandom);
             binding.SelectionSettings.visibilityMargin = originalMargin;
             pipelineField.SetValue(binding, original);
         }
