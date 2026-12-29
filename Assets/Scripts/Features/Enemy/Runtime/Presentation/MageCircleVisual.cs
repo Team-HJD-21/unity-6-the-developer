@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
-using CircleCast = GoblinMageBossAbility.CircleCast;
+using MageCirclePatternState = GoblinMageBossAbility.MageCirclePatternState;
 
 /// <summary>공유하는 지면 메시로 예고 시간을 표시하고 각 원의 폭발 시각에 맞춰 룬 시트를 재생한다.</summary>
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -15,9 +15,9 @@ internal sealed class MageCircleVisual : MonoBehaviour
     private static readonly Color Light = new Color32(255, 240, 255, 255);
 
     // 실행 중 참조와 상태
-    private readonly List<Vector3> _vertices = new(Segments * 8 * CircleCast.MaxCount);
-    private readonly List<Color32> _colors = new(Segments * 8 * CircleCast.MaxCount);
-    private readonly List<int> _indices = new(Segments * 12 * CircleCast.MaxCount);
+    private readonly List<Vector3> _vertices = new(Segments * 8 * MageCirclePatternState.MaxCount);
+    private readonly List<Color32> _colors = new(Segments * 8 * MageCirclePatternState.MaxCount);
+    private readonly List<int> _indices = new(Segments * 12 * MageCirclePatternState.MaxCount);
     private SpriteRenderer[] _runes;
     private Sprite[] _frames;
     private int _visibleCount;
@@ -57,7 +57,7 @@ internal sealed class MageCircleVisual : MonoBehaviour
 
     // 마법진 표시
     /// <summary>예고가 시작된 원마다 고정된 위치에서 폭발 시간을 표시하고 룬을 재생한다.</summary>
-    internal void Draw(CircleCast cast, double now)
+    internal void Draw(MageCirclePatternState cast, double now)
     {
         for (int i = cast.Announced; i < _visibleCount; i++)
             _runes[i].enabled = false;
@@ -79,8 +79,8 @@ internal sealed class MageCircleVisual : MonoBehaviour
             float radius = cast.BlastRadius(i);
             var rune = _runes[i];
             rune.transform.localPosition = center;
-            rune.transform.localScale = Vector3.one * (radius / CircleCast.Radius);
-            rune.enabled = elapsed < CircleCast.Afterglow && _frames is { Length: > 0 };
+            rune.transform.localScale = Vector3.one * (radius / MageCirclePatternState.Radius);
+            rune.enabled = elapsed < MageCirclePatternState.Afterglow && _frames is { Length: > 0 };
             if (rune.enabled)
             {
                 // 짧은 후속 예고에도 충전 프레임 전체를 보여 주고 폭발 속도는 유지한다.

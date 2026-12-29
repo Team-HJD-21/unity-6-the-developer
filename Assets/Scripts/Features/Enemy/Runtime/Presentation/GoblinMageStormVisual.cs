@@ -39,7 +39,7 @@ internal readonly struct GoblinMageStormVisual
     }
 
     /// <summary>현재 시각과 주문 상태로 본체와 잔상, 지팡이 끝의 위치를 정한다.</summary>
-    internal GoblinMageStormVisual(GoblinMageBossAbility.Orbit orbit, GoblinMageBossAbility.CircleCast circles,
+    internal GoblinMageStormVisual(GoblinMageBossAbility.Orbit orbit, GoblinMageBossAbility.MageCirclePatternState circles,
         double now, Sprite[] stormFrames, Sprite[] blinkFrames)
     {
         this = default;

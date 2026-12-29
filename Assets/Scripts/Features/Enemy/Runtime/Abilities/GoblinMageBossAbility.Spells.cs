@@ -347,7 +347,7 @@ public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
     {
         public readonly double BlinkRemaining, NextShotRemaining;
         public readonly int OrbsRemaining;
-        public readonly CircleCast Circles;
+        public readonly MageCirclePatternState Circles;
         public readonly int NextCircleIndex;
         public readonly double CircleElapsed;
         public readonly EnragePhase Phase;
@@ -356,7 +356,7 @@ public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
 
         /// <summary>주문의 진행 단계와 남은 시간을 검사하고 복원에 사용할 값을 보관한다.</summary>
         public SpellState(double blinkRemaining, int orbsRemaining, double nextShotRemaining,
-            CircleCast circles, int nextCircleIndex, double circleElapsed, EnragePhase phase, double transitionRemaining, double stormRemaining = 0d)
+            MageCirclePatternState circles, int nextCircleIndex, double circleElapsed, EnragePhase phase, double transitionRemaining, double stormRemaining = 0d)
         {
             if (phase > EnragePhase.Enraged || !double.IsFinite(transitionRemaining) ||
                 transitionRemaining < 0 || transitionRemaining > TransitionDuration ||
@@ -382,7 +382,7 @@ public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
             OrbsRemaining = orbsRemaining;
             NextShotRemaining = nextShotRemaining;
             circles.Enraged = phase == EnragePhase.Enraged;
-            if (circles.Count != 0 && (circles.Count > CircleCast.MaxCount ||
+            if (circles.Count != 0 && (circles.Count > MageCirclePatternState.MaxCount ||
                 circles.Announced < 1 || circles.Announced > circles.Count ||
                 nextCircleIndex < 0 || nextCircleIndex > circles.Announced ||
                 !double.IsFinite(circleElapsed) || circleElapsed < 0d || circleElapsed > circles.Duration))
@@ -392,7 +392,7 @@ public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
                 var warning = circles.Warnings[i];
                 if (!float.IsFinite(warning.Center.x) || !float.IsFinite(warning.Center.y) ||
                     !double.IsFinite(warning.BlastOffset) || (i == 0 ? warning.BlastOffset != 0 :
-                        warning.BlastOffset - circles.Warnings[i - 1].BlastOffset < CircleCast.Interval - .0001d))
+                        warning.BlastOffset - circles.Warnings[i - 1].BlastOffset < MageCirclePatternState.Interval - .0001d))
                     throw new InvalidDataException("Invalid Goblin Mage warning.");
             }
             Circles = circles;
@@ -434,16 +434,16 @@ public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
             double storm = version >= 15 ? reader.ReadDouble() : phase == EnragePhase.Enraged ? 4d : 0d;
             int count = version >= 12 ? reader.ReadInt32() : 0;
             if (count == 0) return new SpellState(blink, orbs, nextShot, default, 0, 0d, phase, transition, storm);
-            if (count < 1 || count > CircleCast.MaxCount)
+            if (count < 1 || count > MageCirclePatternState.MaxCount)
                 throw new InvalidDataException("Invalid Goblin Mage circle count.");
-            var circles = new CircleCast { Count = count };
+            var circles = new MageCirclePatternState { Count = count };
             if (version >= 14)
             {
                 int announced = reader.ReadInt32();
                 if (announced < 1 || announced > count)
                     throw new InvalidDataException("Invalid Goblin Mage warning count.");
                 for (int i = 0; i < announced; i++)
-                    circles.Warnings.Add(new CircleWarning
+                    circles.Warnings.Add(new MageCircleWarning
                     {
                         Center = new Vector2(reader.ReadSingle(), reader.ReadSingle()), BlastOffset = reader.ReadDouble()
                     });
@@ -453,13 +453,13 @@ public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
                 // v12·13에서는 시전과 함께 모든 위치가 공개됐으므로 남은 원도 옮기지 않는다.
                 Vector2 center = new(reader.ReadSingle(), reader.ReadSingle());
                 int seed = reader.ReadInt32();
-                if (seed <= 0 || count < CircleCast.MinCount)
+                if (seed <= 0 || count < MageCirclePatternState.MinCount)
                     throw new InvalidDataException("Invalid legacy Goblin Mage layout.");
                 for (int i = 0; i < count; i++)
-                    circles.Warnings.Add(new CircleWarning
+                    circles.Warnings.Add(new MageCircleWarning
                     {
-                        Center = GroundStrikeLayout.GetRadialStrikeCenter(center, CircleCast.Radius, count, seed, i),
-                        BlastOffset = i * CircleCast.Interval
+                        Center = GroundStrikeLayout.GetRadialStrikeCenter(center, MageCirclePatternState.Radius, count, seed, i),
+                        BlastOffset = i * MageCirclePatternState.Interval
                     });
             }
             return new SpellState(blink, orbs, nextShot, circles, reader.ReadInt32(), reader.ReadDouble(),

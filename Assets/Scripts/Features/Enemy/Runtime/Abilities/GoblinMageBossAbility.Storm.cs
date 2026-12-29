@@ -88,12 +88,12 @@ public sealed partial class GoblinMageBossAbility
 
         // 진행 방향 기준 네 방향을 막고 대각선은 비워 둔다. 중앙은 마지막에 폭발한다.
         _nextCircleIndex = 0;
-        _circles = new CircleCast { Enraged = true, Storm = true, StartedAt = now };
-        _circles.Warnings.Add(new CircleWarning { Center = player + forward * distance });
-        _circles.Warnings.Add(new CircleWarning { Center = player + side * distance });
-        _circles.Warnings.Add(new CircleWarning { Center = player - side * distance });
-        _circles.Warnings.Add(new CircleWarning { Center = player - forward * distance });
-        _circles.Warnings.Add(new CircleWarning { Center = player, BlastOffset = StormWarning - StormOuterWarning });
+        _circles = new MageCirclePatternState { Enraged = true, Storm = true, StartedAt = now };
+        _circles.Warnings.Add(new MageCircleWarning { Center = player + forward * distance });
+        _circles.Warnings.Add(new MageCircleWarning { Center = player + side * distance });
+        _circles.Warnings.Add(new MageCircleWarning { Center = player - side * distance });
+        _circles.Warnings.Add(new MageCircleWarning { Center = player - forward * distance });
+        _circles.Warnings.Add(new MageCircleWarning { Center = player, BlastOffset = StormWarning - StormOuterWarning });
         _circles.Count = _circles.Announced;
         _presentation?.SyncMageCircles(_circles);
         // 프레임 지연 시에도 본체가 지팡이를 찍는 시각을 실제 중앙 폭발에 맞춘다.

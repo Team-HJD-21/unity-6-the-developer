@@ -24,11 +24,11 @@ public sealed class MidbossPresentation : NetworkBehaviour
     private readonly NetworkVariable<float> _healthFraction = new();
 
     private readonly NetworkVariable<GoblinMageBossAbility.Orbit> _mageOrbit = new();
-    private readonly NetworkVariable<GoblinMageBossAbility.CircleCast> _mageCircles = new();
+    private readonly NetworkVariable<GoblinMageBossAbility.MageCirclePatternState> _mageCircles = new();
     private readonly NetworkVariable<GoblinMageBossAbility.EnrageState> _mageEnrage = new();
     internal GoblinMageBossAbility.EnrageState MageEnrage => _mageEnrage.Value;
     internal GoblinMageBossAbility.Orbit MageOrbit => _mageOrbit.Value;
-    internal GoblinMageBossAbility.CircleCast MageCircles => _mageCircles.Value;
+    internal GoblinMageBossAbility.MageCirclePatternState MageCircles => _mageCircles.Value;
     internal float MageBarLift { get; set; }
 
     // [메이지 주문 동기화]
@@ -39,7 +39,7 @@ public sealed class MidbossPresentation : NetworkBehaviour
     }
 
     /// <summary>메이지가 예고한 마법진 위치와 폭발 시각을 공유합니다.</summary>
-    internal void SyncMageCircles(GoblinMageBossAbility.CircleCast circles)
+    internal void SyncMageCircles(GoblinMageBossAbility.MageCirclePatternState circles)
     {
         if (IsSpawned && IsServer) _mageCircles.Value = circles;
     }
