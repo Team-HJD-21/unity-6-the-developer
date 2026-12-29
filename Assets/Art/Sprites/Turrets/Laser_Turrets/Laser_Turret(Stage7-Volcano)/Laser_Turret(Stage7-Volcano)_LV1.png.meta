@@ -4,37 +4,37 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: -9190001640736102450
-    second: Laser_Turret(Stage7)_LV1_0
+    second: Laser_Turret(Stage7-Volcano)_LV1_0
   - first:
       213: 5023875670991061844
-    second: Laser_Turret(Stage7)_LV1_1
+    second: Laser_Turret(Stage7-Volcano)_LV1_1
   - first:
       213: -3359299784698539375
-    second: Laser_Turret(Stage7)_LV1_2
+    second: Laser_Turret(Stage7-Volcano)_LV1_2
   - first:
       213: -73032356934226793
-    second: Laser_Turret(Stage7)_LV1_3
+    second: Laser_Turret(Stage7-Volcano)_LV1_3
   - first:
       213: 3104639156214979313
-    second: Laser_Turret(Stage7)_LV1_4
+    second: Laser_Turret(Stage7-Volcano)_LV1_4
   - first:
       213: -6441599642863834819
-    second: Laser_Turret(Stage7)_LV1_5
+    second: Laser_Turret(Stage7-Volcano)_LV1_5
   - first:
       213: -2954370354319316134
-    second: Laser_Turret(Stage7)_LV1_6
+    second: Laser_Turret(Stage7-Volcano)_LV1_6
   - first:
       213: -1731213549774657426
-    second: Laser_Turret(Stage7)_LV1_7
+    second: Laser_Turret(Stage7-Volcano)_LV1_7
   - first:
       213: 4690618493924196619
-    second: Laser_Turret(Stage7)_LV1_8
+    second: Laser_Turret(Stage7-Volcano)_LV1_8
   - first:
       213: -1003272064931300639
-    second: Laser_Turret(Stage7)_LV1_9
+    second: Laser_Turret(Stage7-Volcano)_LV1_9
   - first:
       213: 4562837710434062912
-    second: Laser_Turret(Stage7)_LV1_10
+    second: Laser_Turret(Stage7-Volcano)_LV1_10
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -67,7 +67,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -81,7 +81,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -156,15 +156,15 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_0
+      name: Laser_Turret(Stage7-Volcano)_LV1_0
       rect:
         serializedVersion: 2
-        x: 41
-        y: 32
-        width: 46
-        height: 79
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -178,15 +178,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_1
+      name: Laser_Turret(Stage7-Volcano)_LV1_1
       rect:
         serializedVersion: 2
-        x: 169
-        y: 32
-        width: 46
-        height: 79
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -200,15 +200,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_2
+      name: Laser_Turret(Stage7-Volcano)_LV1_2
       rect:
         serializedVersion: 2
-        x: 297
-        y: 32
-        width: 46
-        height: 81
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -222,15 +222,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_3
+      name: Laser_Turret(Stage7-Volcano)_LV1_3
       rect:
         serializedVersion: 2
-        x: 425
-        y: 32
-        width: 46
-        height: 82
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -244,15 +244,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_4
+      name: Laser_Turret(Stage7-Volcano)_LV1_4
       rect:
         serializedVersion: 2
-        x: 553
-        y: 32
-        width: 46
-        height: 82
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -266,15 +266,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_5
+      name: Laser_Turret(Stage7-Volcano)_LV1_5
       rect:
         serializedVersion: 2
-        x: 681
-        y: 32
-        width: 46
-        height: 82
+        x: 640
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -288,15 +288,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_6
+      name: Laser_Turret(Stage7-Volcano)_LV1_6
       rect:
         serializedVersion: 2
-        x: 809
-        y: 32
-        width: 46
-        height: 82
+        x: 768
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -310,15 +310,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_7
+      name: Laser_Turret(Stage7-Volcano)_LV1_7
       rect:
         serializedVersion: 2
-        x: 937
-        y: 32
-        width: 46
-        height: 82
+        x: 896
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -332,15 +332,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_8
+      name: Laser_Turret(Stage7-Volcano)_LV1_8
       rect:
         serializedVersion: 2
-        x: 1065
-        y: 32
-        width: 46
-        height: 82
+        x: 1024
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -354,15 +354,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_9
+      name: Laser_Turret(Stage7-Volcano)_LV1_9
       rect:
         serializedVersion: 2
-        x: 1193
-        y: 32
-        width: 46
-        height: 81
+        x: 1152
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -376,15 +376,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage7)_LV1_10
+      name: Laser_Turret(Stage7-Volcano)_LV1_10
       rect:
         serializedVersion: 2
-        x: 1321
-        y: 32
-        width: 46
-        height: 79
+        x: 1280
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -411,17 +411,17 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Laser_Turret(Stage7)_LV1_0: -9190001640736102450
-      Laser_Turret(Stage7)_LV1_1: 5023875670991061844
-      Laser_Turret(Stage7)_LV1_10: 4562837710434062912
-      Laser_Turret(Stage7)_LV1_2: -3359299784698539375
-      Laser_Turret(Stage7)_LV1_3: -73032356934226793
-      Laser_Turret(Stage7)_LV1_4: 3104639156214979313
-      Laser_Turret(Stage7)_LV1_5: -6441599642863834819
-      Laser_Turret(Stage7)_LV1_6: -2954370354319316134
-      Laser_Turret(Stage7)_LV1_7: -1731213549774657426
-      Laser_Turret(Stage7)_LV1_8: 4690618493924196619
-      Laser_Turret(Stage7)_LV1_9: -1003272064931300639
+      Laser_Turret(Stage7-Volcano)_LV1_0: -9190001640736102450
+      Laser_Turret(Stage7-Volcano)_LV1_1: 5023875670991061844
+      Laser_Turret(Stage7-Volcano)_LV1_10: 4562837710434062912
+      Laser_Turret(Stage7-Volcano)_LV1_2: -3359299784698539375
+      Laser_Turret(Stage7-Volcano)_LV1_3: -73032356934226793
+      Laser_Turret(Stage7-Volcano)_LV1_4: 3104639156214979313
+      Laser_Turret(Stage7-Volcano)_LV1_5: -6441599642863834819
+      Laser_Turret(Stage7-Volcano)_LV1_6: -2954370354319316134
+      Laser_Turret(Stage7-Volcano)_LV1_7: -1731213549774657426
+      Laser_Turret(Stage7-Volcano)_LV1_8: 4690618493924196619
+      Laser_Turret(Stage7-Volcano)_LV1_9: -1003272064931300639
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
