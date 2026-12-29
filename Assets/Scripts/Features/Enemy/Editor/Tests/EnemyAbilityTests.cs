@@ -1284,6 +1284,7 @@ public sealed class EnemyAbilityTests
 
     [TestCase("SlimeKing")]
     [TestCase("SlimeQueen")]
+    [TestCase("GoblinMageMidboss")]
     public void MidbossPresentation_HasWorldBarAndSeparateSparkPresets(string name)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Runtime/Boss/{name}.prefab");
@@ -1460,6 +1461,10 @@ public sealed class SlimeAreaSlowProbe : MonoBehaviour, IMovementEffectReceiver
         AreaSets++;
         LastSpeedMultiplier = speedMultiplier;
     }
+
+    // 점액 지대가 이탈 즉시 해제할 수 없는 시간제 감속을 요청하면 테스트를 실패시킵니다.
+    public void ApplySlow(float speedMultiplier, float duration) =>
+        Assert.Fail("점액 지대는 시간제 감속을 요청하면 안 됩니다.");
 
     public void ClearAreaSlow(int sourceId) => AreaClears++;
     public bool TryApplyRoot(float durationSeconds, float immunityAfterRootSeconds) => false;
