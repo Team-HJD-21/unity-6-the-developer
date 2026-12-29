@@ -1,22 +1,22 @@
 fileFormatVersion: 2
-guid: 8d8dd155a60956549a86041c3a6df635
+guid: 9599eb4785f5de345895ea38ba947203
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2338481558241675361
-    second: MissileTurret(Air)LV2_0
+      213: -4893940253687729124
+    second: MissileTurret(Stage6-Air)LV1_0
   - first:
-      213: -694043881061786899
-    second: MissileTurret(Air)LV2_1
+      213: 4892280871736303596
+    second: MissileTurret(Stage6-Air)LV1_1
   - first:
-      213: 8477357591312251340
-    second: MissileTurret(Air)LV2_2
+      213: -3930340691698497628
+    second: MissileTurret(Stage6-Air)LV1_2
   - first:
-      213: -8945139496875450497
-    second: MissileTurret(Air)LV2_3
+      213: -4793009766080060935
+    second: MissileTurret(Stage6-Air)LV1_3
   - first:
-      213: -8308118026963458132
-    second: MissileTurret(Air)LV2_4
+      213: -2536752225394474071
+    second: MissileTurret(Stage6-Air)LV1_4
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -49,7 +49,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -63,7 +63,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -138,111 +138,111 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: MissileTurret(Air)LV2_0
+      name: MissileTurret(Stage6-Air)LV1_0
       rect:
         serializedVersion: 2
-        x: 17
-        y: 20
-        width: 97
-        height: 76
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 1680cc06694f37020800000000000000
-      internalID: 2338481558241675361
+      spriteID: c1435fab44b351cb0800000000000000
+      internalID: -4893940253687729124
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Air)LV2_1
+      name: MissileTurret(Stage6-Air)LV1_1
       rect:
         serializedVersion: 2
-        x: 147
-        y: 20
-        width: 97
-        height: 76
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: dea57c274c24e56f0800000000000000
-      internalID: -694043881061786899
+      spriteID: cefd74d488fd4e340800000000000000
+      internalID: 4892280871736303596
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Air)LV2_2
+      name: MissileTurret(Stage6-Air)LV1_2
       rect:
         serializedVersion: 2
-        x: 275
-        y: 20
-        width: 97
-        height: 76
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: cc9b02870df95a570800000000000000
-      internalID: 8477357591312251340
+      spriteID: 4a74c09f6ff9479c0800000000000000
+      internalID: -3930340691698497628
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Air)LV2_3
+      name: MissileTurret(Stage6-Air)LV1_3
       rect:
         serializedVersion: 2
-        x: 402
-        y: 20
-        width: 98
-        height: 76
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: f7f1c6e550b7cd380800000000000000
-      internalID: -8945139496875450497
+      spriteID: 9f1e1df130fcb7db0800000000000000
+      internalID: -4793009766080060935
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Air)LV2_4
+      name: MissileTurret(Stage6-Air)LV1_4
       rect:
         serializedVersion: 2
-        x: 532
-        y: 20
-        width: 97
-        height: 78
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: ca7e2da3ca2a3bc80800000000000000
-      internalID: -8308118026963458132
+      spriteID: 9a34e229a45abccd0800000000000000
+      internalID: -2536752225394474071
       vertices: []
       indices: 
       edges: []
@@ -261,11 +261,11 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      MissileTurret(Air)LV2_0: 2338481558241675361
-      MissileTurret(Air)LV2_1: -694043881061786899
-      MissileTurret(Air)LV2_2: 8477357591312251340
-      MissileTurret(Air)LV2_3: -8945139496875450497
-      MissileTurret(Air)LV2_4: -8308118026963458132
+      MissileTurret(Stage6-Air)LV1_0: -4893940253687729124
+      MissileTurret(Stage6-Air)LV1_1: 4892280871736303596
+      MissileTurret(Stage6-Air)LV1_2: -3930340691698497628
+      MissileTurret(Stage6-Air)LV1_3: -4793009766080060935
+      MissileTurret(Stage6-Air)LV1_4: -2536752225394474071
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
