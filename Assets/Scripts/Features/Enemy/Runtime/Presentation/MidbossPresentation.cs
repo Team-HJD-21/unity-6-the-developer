@@ -23,6 +23,33 @@ public sealed class MidbossPresentation : NetworkBehaviour
     // 네트워크 상태
     private readonly NetworkVariable<float> _healthFraction = new();
 
+    private readonly NetworkVariable<GoblinMageBossAbility.Orbit> _mageOrbit = new();
+    private readonly NetworkVariable<GoblinMageBossAbility.MageCirclePatternState> _mageCircles = new();
+    private readonly NetworkVariable<GoblinMageBossAbility.EnrageState> _mageEnrage = new();
+    internal GoblinMageBossAbility.EnrageState MageEnrage => _mageEnrage.Value;
+    internal GoblinMageBossAbility.Orbit MageOrbit => _mageOrbit.Value;
+    internal GoblinMageBossAbility.MageCirclePatternState MageCircles => _mageCircles.Value;
+    internal float MageBarLift { get; set; }
+
+    // [메이지 주문 동기화]
+    /// <summary>메이지의 마법구 수와 발사 순서를 각 화면에 전달합니다.</summary>
+    internal void SyncMageOrbit(GoblinMageBossAbility.Orbit orbit)
+    {
+        if (IsSpawned && IsServer) _mageOrbit.Value = orbit;
+    }
+
+    /// <summary>메이지가 예고한 마법진 위치와 폭발 시각을 공유합니다.</summary>
+    internal void SyncMageCircles(GoblinMageBossAbility.MageCirclePatternState circles)
+    {
+        if (IsSpawned && IsServer) _mageCircles.Value = circles;
+    }
+
+    /// <summary>메이지의 광폭화 단계와 전환 종료 시각을 공유합니다.</summary>
+    internal void SyncMageEnrage(GoblinMageBossAbility.EnrageState state)
+    {
+        if (IsSpawned && IsServer) _mageEnrage.Value = state;
+    }
+
     // 실행 중 참조와 상태
     private EnemyHealth _health;
     private SpriteRenderer _body;
@@ -102,7 +129,7 @@ public sealed class MidbossPresentation : NetworkBehaviour
         Vector2 barOffset = _healthBarOffset;
         if (LocalHealthBarHeight is float height)
             barOffset.y = height * Mathf.Abs(transform.lossyScale.y);
-        _healthBar.position = bodyPosition + (Vector3)barOffset;
+        _healthBar.position = bodyPosition + (Vector3)barOffset + Vector3.up * MageBarLift;
         if (_showingEnrage != ShowEmbers)
             ConfigureSparks(ShowEmbers);
         _particles.transform.position = _showingEnrage
