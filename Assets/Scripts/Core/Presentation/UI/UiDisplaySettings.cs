@@ -102,6 +102,7 @@ namespace TeamHJD.Game.Presentation
         private const string ReduceHudMotionKey = "CBC.UI.ReduceHudMotion";
         private const string LowFacilityHealthKey = "CBC.UI.LowFacilityHealthPercent";
         private const string FacilityHitHoldKey = "CBC.UI.FacilityHitHoldSeconds";
+        private const string TeammateBearingKey = "CBC.UI.TeammateBearing";
         private string _fieldDebugMatch;
         public float HudScale { get; private set; }
         public bool ShowFieldMinimap { get; private set; }
@@ -115,6 +116,7 @@ namespace TeamHJD.Game.Presentation
         public bool ReduceHudMotion { get; set; }
         public int LowFacilityHealthPercent { get; set; } = 10;
         public int FacilityHitHoldSeconds { get; set; }
+        public bool ShowTeammateBearing { get; set; } = true;
         public bool RevealFieldForDebug { get; private set; }
         public static bool CanShowFieldDebug => UnityEngine.Application.isEditor || Debug.isDebugBuild;
         public event Action<float> Changed;
@@ -143,6 +145,7 @@ namespace TeamHJD.Game.Presentation
                 LowFacilityHealthPercent = threshold is 0 or 10 or 25 or 40 ? threshold : 10;
                 int duration = PlayerPrefs.GetInt(FacilityHitHoldKey);
                 FacilityHitHoldSeconds = duration is 2 or 8 ? duration : 0;
+                ShowTeammateBearing = PlayerPrefs.GetInt(TeammateBearingKey, 1) != 0;
             }
         }
         public static float Sanitize(float value) => float.IsFinite(value)
@@ -179,6 +182,7 @@ namespace TeamHJD.Game.Presentation
             PlayerPrefs.SetInt(ReduceHudMotionKey, ReduceHudMotion ? 1 : 0);
             PlayerPrefs.SetInt(LowFacilityHealthKey, LowFacilityHealthPercent);
             PlayerPrefs.SetInt(FacilityHitHoldKey, FacilityHitHoldSeconds);
+            PlayerPrefs.SetInt(TeammateBearingKey, ShowTeammateBearing ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

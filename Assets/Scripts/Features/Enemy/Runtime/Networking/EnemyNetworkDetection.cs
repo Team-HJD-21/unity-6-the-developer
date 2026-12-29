@@ -1,7 +1,9 @@
+// 스폰 시 서버의 탐지 상태와 이후 변화를 동기화하고, 암살자가 접근할 때는 눈빛 시작만 별도로 알립니다.
+// 원격 화면은 추적 대상이나 거리를 받지 않아도 StealthEnemyVisual에서 같은 길이의 눈빛을 재생합니다.
 using Unity.Netcode;
 using UnityEngine;
 
-/// <summary>서버의 탐지 상태를 Client에 동기화한다.</summary>
+/// <summary>서버가 정한 탐지 상태와 접근 연출을 각각 EnemyDetection과 StealthEnemyVisual에 전달합니다.</summary>
 [RequireComponent(typeof(NetworkObject), typeof(EnemyDetection))]
 public sealed class EnemyNetworkDetection : NetworkBehaviour
 {
@@ -49,7 +51,22 @@ public sealed class EnemyNetworkDetection : NetworkBehaviour
         base.OnNetworkDespawn();
     }
 
-    // 내부 처리
+    /// <summary>서버에서 포착 연출을 시작할 때만 원격 화면에 알립니다. 뒤늦게 접속한 플레이어에게는 재생하지 않습니다.</summary>
+    internal void NotifyApproachGlint()
+    {
+        if (IsSpawned && IsServer)
+            PlayApproachGlintRpc();
+    }
+
+    // [내부 처리]
+
+    /// <summary>호스트는 이미 재생했으므로 원격 화면에서만 눈빛을 켭니다. 탐지 여부는 바꾸지 않습니다.</summary>
+    [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayApproachGlintRpc()
+    {
+        if (TryGetComponent(out StealthEnemyVisual visual) && visual.isActiveAndEnabled)
+            visual.PlayApproachGlint();
+    }
 
     /// <summary>서버에서 관측한 탐지 변화를 동기화 값에 전달한다.</summary>
     private void OnDetectionChanged(bool detected)

@@ -20,6 +20,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var matches = app.NetworkMatches;
             var first = matches.Descriptor.Config.MatchId;
             var stage = UnityEngine.Object.FindAnyObjectByType<InitialStageNetworkBinding>();
+            await CheckSaveOwnership(app, stage, host, token);
             await CheckPresence(stage, host, visitingHost: true, token);
             await CheckPresence(stage, host, visitingHost: false, token);
             await CompleteAndReturn(app, host, MatchOutcome.Defeat, token);
@@ -35,9 +36,34 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (second.Config.MatchId == first || second.Participants.Count != 2 || matches.Completion != null ||
                 SceneManager.GetActiveScene().path != AppRoot.DefaultStage1Scene || app.Screens.Top?.Kind == ScreenKind.MatchResult)
                 throw new InvalidOperationException("Shared relaunch retained first match state.");
+            await CheckSaveOwnership(app, stage, host, token);
             Debug.Log($"CORE_PAIR_RELAUNCH {second.Config.MatchId.Value}");
             await CompleteAndReturn(app, host, MatchOutcome.Victory, token);
             await Task.Delay(host ? 2600 : 1400, token);
+        }
+
+        // 임시 저장소라도 전장과 구조 기록은 Host만 소유합니다. peer 번호로 개인 파일을 만들지 않습니다.
+        private static async Task CheckSaveOwnership(AppRoot app, InitialStageNetworkBinding binding, bool host,
+            CancellationToken token)
+        {
+            var match = binding.Matches.Descriptor;
+            var owner = match.Participants.Single(p => p.IsHost).PlayerId;
+            var guest = match.Participants.Single(p => !p.IsHost).PlayerId;
+            string world = owner.Value + "/" + app.CampaignSlot.Value + "/" + match.Config.StageId.Value;
+            var recovery = GrowthSaveService.SlotForOwner("recovery/" + world);
+            var turrets = GrowthSaveService.SlotForOwner("field/" + world);
+            var transient = GrowthSaveService.SlotForOwner("player/" + guest.Value);
+            var saves = binding.GetComponent<InitialStageCompositionRoot>().GrowthSaves;
+            bool Owns(CheckpointSlot slot) => saves.Any(s => s.Slot.Value == slot.Value);
+
+            if (Owns(transient) || Owns(turrets) != host || Owns(recovery) != host ||
+                saves.Any(s => s.LastError != null))
+                throw new InvalidOperationException("Personal and shared save ownership differ from the match roles.");
+            var record = await app.ReadCheckpointAsync(recovery, token);
+            if ((record != null) != host || await app.ReadCheckpointAsync(transient, token) != null ||
+                (!host && await app.ReadCheckpointAsync(turrets, token) != null))
+                throw new InvalidOperationException("Unexpected recovery, guest or shared turret file on disk.");
+            Debug.Log($"CORE_PAIR_STORAGE match={match.Config.MatchId.Value} shared={host} recovery={record != null} transient=False");
         }
 
         // 문 상호작용을 우회하고 출입 성공 시점부터 검사합니다. 같은 Scene에서 위치 상태만 바뀌어도

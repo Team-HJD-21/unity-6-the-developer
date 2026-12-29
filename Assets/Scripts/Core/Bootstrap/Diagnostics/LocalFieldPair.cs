@@ -126,6 +126,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var target = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32);
             var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             var overlays = new System.Collections.Generic.List<(Canvas canvas, Camera camera, float distance)>();
+            var sorting = new System.Collections.Generic.List<(Canvas canvas, int layer, int order)>();
+            // Overlay를 카메라에 붙이면 기본 레이어의 월드 스프라이트가 HUD 위에 그려질 수 있습니다.
+            // 캡처 중에만 HUD 사이의 기존 순서를 유지하면서 맨 위 정렬 레이어에 올립니다.
+            var layers = SortingLayer.layers;
+            var top = layers[0];
+            foreach (var layer in layers)
+                if (layer.value > top.value) top = layer;
             try
             {
                 camera.targetTexture = target;
@@ -133,9 +140,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
                     overlays.Add((canvas, canvas.worldCamera, canvas.planeDistance));
+                    foreach (var child in canvas.GetComponentsInChildren<Canvas>(true))
+                        if (child == canvas || child.overrideSorting)
+                            sorting.Add((child, child.sortingLayerID, child.sortingOrder));
                     canvas.renderMode = RenderMode.ScreenSpaceCamera;
                     canvas.worldCamera = camera;
                     canvas.planeDistance = Mathf.Max(1f, camera.nearClipPlane + .1f);
+                }
+                foreach (var item in sorting)
+                {
+                    item.canvas.sortingLayerID = top.id;
+                    item.canvas.sortingOrder = item.order;
                 }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
@@ -150,6 +165,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     overlay.canvas.planeDistance = overlay.distance;
                     overlay.canvas.worldCamera = overlay.camera;
                     overlay.canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                }
+                foreach (var item in sorting)
+                {
+                    item.canvas.sortingLayerID = item.layer;
+                    item.canvas.sortingOrder = item.order;
                 }
                 camera.targetTexture = previous;
                 RenderTexture.active = active;

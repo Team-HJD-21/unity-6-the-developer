@@ -9,6 +9,7 @@ param(
     [switch]$CheckMovement,
     [switch]$RoundTrip,
     [switch]$Together,
+    [switch]$TraceCombat,
     [ValidateRange(0, 65535)][int]$Port = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -52,6 +53,7 @@ function Start-FieldPlayer([string]$Role, [int]$Left) {
     $log = Join-Path $run ($Role + '.log')
     $options = @('--core-play-pair', $Role, $Port, '-logFile', ('"' + $log + '"'))
     if ($Together) { $options += '--core-play-together' }
+    if ($TraceCombat) { $options += '--core-combat-trace' }
     if ($Verify) {
         if ($CheckMovement) { $options += '--core-play-movement' }
         if ($RoundTrip) { $options += '--core-play-roundtrip' }
@@ -99,6 +101,16 @@ try {
         $a.Groups[3].Value -ne $b.Groups[3].Value) { throw "Match, participants or build mismatch. See $run" }
     if ($Verify) {
         if ($RoundTrip) {
+            $relaunch = (Wait-FieldSignal $players.host 'host' 'CORE_PAIR_RELAUNCH (\S+)').Groups[1].Value
+            if ($relaunch -eq $a.Groups[1].Value) { throw "Relaunch reused the first match. See $run" }
+            foreach ($matchId in @($a.Groups[1].Value, $relaunch)) {
+                $key = [regex]::Escape($matchId)
+                foreach ($role in 'host','client') {
+                    $shared = ($role -eq 'host').ToString()
+                    $record = Wait-FieldSignal $players[$role] $role "CORE_PAIR_STORAGE match=$key shared=$shared recovery=$shared transient=False"
+                    Write-Output "$role $($record.Value)"
+                }
+            }
             foreach ($pattern in 'CORE_PAIR_VISIT host', 'CORE_PAIR_VISIT guest',
                 'CORE_PAIR_RESULT (\S+) Defeat rewards=\d+', 'CORE_PAIR_HUB Defeat', 'CORE_PAIR_RELAUNCH (\S+)',
                 'CORE_PAIR_RESULT (\S+) Victory rewards=\d+', 'CORE_PAIR_HUB Victory') {

@@ -31,6 +31,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField] private MonoBehaviour _encounterConsumerBehaviour;
         [SerializeField] private InitialStageNetworkBinding _networkBinding;
         public MatchTeamPings TeamPings => _networkBinding != null ? _networkBinding.TeamPings : null;
+        public FieldPartnerState? FieldPartner => _networkBinding != null ? _networkBinding.FieldPartner : null;
 
         private IAppMatchHost _matchHost;
         private MatchSession _matchSession;
