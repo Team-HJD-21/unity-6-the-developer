@@ -56,7 +56,21 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(stage.BossBattlePhase, Is.EqualTo(StageBossBattlePhase.Field));
             using (app.TryPauseMatchFromTacticalMap())
                 Assert.That(stage.TryRequestBossRetry(), Is.False);
-            yield return Until(stage.TryRequestBossRetry, "retry request");
+            var input = (IStageBossRetryInput)typeof(InitialStageCompositionRoot)
+                .GetField("_bossPresentation", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stage);
+            yield return Until(() => input.CanRetry && !app.LocalInput.IsBlocked, "retry input");
+            // 같은 프레임에 HUD 연결만 끊었다 복구한다. 일시정지·입력 잠금에 의한 거절과 구분한다.
+            var hud = input.GetType().GetField("StageHud");
+            var original = hud.GetValue(input);
+            try
+            {
+                hud.SetValue(input, null);
+                Assert.That(input.CanRetry, Is.False);
+                Assert.That(stage.TryRequestBossRetry(), Is.False);
+            }
+            finally { hud.SetValue(input, original); }
+            Assert.That(input.CanRetry, Is.True);
+            Assert.That(stage.TryRequestBossRetry(), Is.True);
             yield return Until(() => stage.BossBattlePhase == StageBossBattlePhase.Battle, "second entry");
             Assert.That(stage.TryRequestBossRetry(), Is.False);
             Boss(stage).SendMessage("TakeDamage", 100000);
