@@ -12,6 +12,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
     public interface IFieldAllyProfile
     {
         GameObject Prefab { get; }
+        bool Supports(GameObject actor);
         void Bind(GameObject actor, InitialStageCompositionRoot stage, Transform guard);
     }
 

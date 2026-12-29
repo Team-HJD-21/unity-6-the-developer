@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>같은 소환 세트의 상대가 전사했을 때만 생존자를 강화한다.</summary>
 [DisallowMultipleComponent]
-public sealed class SlimeMidbossEnrage : NetworkBehaviour
+public sealed class SlimeMidbossEnrage : NetworkBehaviour, IMidbossCheckpoint
 {
     // Inspector 설정과 제작 참조
     [SerializeField, Min(0f)] private float enragedMoveSpeed;
@@ -111,11 +111,28 @@ public sealed class SlimeMidbossEnrage : NetworkBehaviour
     /// <summary>서버가 전달한 전환 종료 시각을 반영한다.</summary>
     private void OnEnrageChanged(double previous, double current) => SetTransitionEnd(current);
 
+    // 도약과 회피 도중의 모션은 취소하고 킹과 퀸이 별도로 보관한 공격 상태만 적용합니다.
+    bool IMidbossCheckpoint.UsesStandardAttackState => false;
+
+    /// <summary>실행기가 모든 적을 복구한 뒤 살아 있던 짝을 먼저 연결하고 공격과 광폭화 상태를 되돌립니다.</summary>
+    /// <returns>복원 실패 시 새 개체의 논리 ID를 기준으로 실행할 동작입니다.</returns>
+    MidbossRollback IMidbossCheckpoint.CaptureRollback()
+    {
+        var state = new RollbackState(this);
+        return new MidbossRollback(restoreReferences: (actor, resolve) =>
+        {
+            var slime = actor.GetComponent<SlimeMidbossEnrage>();
+            if (state.PartnerId != null)
+                slime.BindPartner(resolve(state.PartnerId).GetComponent<SlimeMidbossEnrage>());
+            state.Restore(slime);
+        });
+    }
+
     /// <summary>
     /// 생성기가 복원을 시작할 때만 만드는 임시 백업입니다. 실패 시 Core가 시계를 원래 시각으로
     /// 되돌린 뒤 새 개체에 적용하므로 기존 종료 시각을 그대로 사용하며 파일에는 기록하지 않습니다.
     /// </summary>
-    internal sealed class RollbackState
+    private sealed class RollbackState
     {
         internal readonly string PartnerId;
         private readonly double _transitionEnd;
