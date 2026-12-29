@@ -19,7 +19,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var basis = _source.Snapshot;
             if (_cellCapture.Tick(gameSeconds, basis, livingEnemies, captureHoldSeconds, captureLossSeconds,
-                    _cellCaptureResult, out int unlockThrough, out int[] securedRegions))
+                    _cellCaptureResult, out int unlockThrough, out int[] securedRegions, _session.IsExpansionSuspended))
             {
                 var status = _session.UpdateRegionCapture(basis, _cellCaptureResult, RegionCaptureUpdateMode.Replace,
                     securedRegions.Length > 0 ? RegionChangeKind.StaticSecured : RegionChangeKind.AdjacentCapture,

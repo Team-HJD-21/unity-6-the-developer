@@ -48,7 +48,11 @@ namespace TeamHJD.Game.Tests.EditMode
             public void SetCapture(int count)
             {
                 var definition = new RegionGridDefinition(new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 20, 20, 2, 2));
-                Stage.Pump(RegionGridSnapshot.FromCapturedCells(Match, Guid.NewGuid(), 1, RegionPolicyMode.Static, definition, Enumerable.Range(0, count)));
+                var grid = RegionGridSnapshot.FromCapturedCells(Match, Guid.NewGuid(), 1, RegionPolicyMode.Static, definition, Enumerable.Range(0, count));
+                Stage.Pump(grid);
+                Stage.ObserveEnemyDeath(Stage.Snapshot.FirstFieldBoss);
+                Stage.Pump(grid);
+                Stage.ObserveEnemyDeath(Stage.Snapshot.SecondFieldBoss);
             }
             public FinalBossTransition Begin(CancellationToken cancellation = default) =>
                 new(Stage, Time, Input, () => Available, default, cancellation);
