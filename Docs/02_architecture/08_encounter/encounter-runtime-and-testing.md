@@ -58,11 +58,13 @@ Unity Test Runner의 EditMode에서 아래 테스트를 선택한다. 호스트 
 | 테스트 | 확인할 동작 |
 |---|---|
 | `EncounterEventSpawnTests.StageSettings_LoadsOnlyTheSelectedStagesSquads` | [스테이지별 설정](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)이 분리되고 미등록 씬에서 다른 분대를 가져오지 않는다. |
+| `EncounterEventSpawnTests.Stage1_UsesRegisteredFieldBossSquad` | Stage1의 33%와 66% 슬롯이 각각 카탈로그의 슬라임 분대와 고블린 메이지 분대를 참조하고 두 분대 모두 일반 자동 편성에서 제외되는지 확인한다. |
 | `EncounterRequestIntegrationTests.ActualHost_ReusesFieldBossResultUntilRetry` | EnemyTest에서 공간 부족 후 재시도, 성공 결과 재사용, 체크포인트 복원과 롤백을 확인한다. 66%에는 테스트에서만 늑대 분대를 지정한다. 같은 사건 ID로 분대를 바꾸면 거절하고 새 사건 ID로 요청하면 독립적으로 생성한다. |
 | `EnemySimulationSpawnTests.ActualClient_OnlyObservesTheCommittedSquad` | 로컬 UTP 호스트와 클라이언트를 연결한다. 첫 지점에서 회수한 킹의 생성 통지는 클라이언트에 도달하지 않고 대체 지점에서 확정된 킹과 퀸의 네트워크 ID만 전달된다. |
 | `EncounterRequestIntegrationTests.ActualHost_TriesPlannedSpawnPointsInOrder` | 지점 순회 도중 같은 점유 스냅샷으로 닫힌 구역을 다시 열지 않는다. 새 스냅샷이 도착하면 남은 후보에 반영한다. |
 | `EncounterRequestIntegrationTests.ActualHost_SlimePairIsTransientButSurvivesRollback` | `world/enemies`와 `world/encounter`를 함께 복원한다. 롤백 후 동일 사건의 응답은 실제 복구된 개체 ID와 일치하고, 재도전 시에는 새 ID가 발급된다. |
 | `Stage1WaveEventIntegrationTests.Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner` | 명시적으로 선택해 실행한다. Stage1에서 첫 정규 생산 후 실제 33% 설정으로 두 쌍을 생성한다. 킹과 퀸을 서로 다른 쌍에서 한 마리씩 처치하면 각 짝만 광폭화하고 같은 사건 재요청으로 죽은 개체가 다시 생성되지 않는다. |
+| `Stage1WaveEventIntegrationTests.Stage1_SpawnsSlimePairAt33AndGoblinMageAt66` | 명시적으로 선택해 실행한다. 같은 Stage1 호스트에서 33% 분대의 킹과 퀸을 처치한 뒤 66% 분대를 요청한다. 고블린 메이지 중간보스 한 마리의 실제 ID를 확인하고, 두 사건을 다시 요청해도 개체 수가 늘지 않는지 검사한다. |
 
 호스트 테스트는 Core가 사건을 승인한 시점부터 Enemy의 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. 실제 점유율 도달, 이벤트 전후 체크포인트 시점 및 전원 처치에 따른 진행 재개는 Core 연동 후 별도로 확인한다.
 

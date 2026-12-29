@@ -43,7 +43,7 @@
 
 ### 스테이지별 중간보스 분대 설정
 
-Stage1의 33% 슬롯에는 일반 자동 편성에서 제외한 `MidbossSlimePair`(킹 1마리, 퀸 1마리)를 지정했다. 66% 슬롯과 Stage2의 두 슬롯은 비어 있다. 비어 있는 단계에서는 다른 분대를 대신 생성하지 않는다. 실제 점유율 도달 시 Core가 분대를 요청하는 부분은 [후속 연동 범위](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)다.
+Stage1의 33% 슬롯에는 `MidbossSlimePair`(킹 1마리, 퀸 1마리), 66% 슬롯에는 `MidbossGoblinMage`(고블린 메이지 1마리)를 지정했다. 두 분대 모두 일반 자동 편성에서 제외한다. 비어 있는 단계에서는 다른 분대를 대신 생성하지 않는다. 실제 점유율 도달 시 Core가 분대를 요청하는 부분은 [후속 연동 범위](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)다.
 
 1. `Assets/Resources/Spawning/StageSettings`에서 해당 씬과 같은 이름의 에셋을 연다. 새 스테이지는 `Create → The Developer → Enemy → Stage Encounter Settings`로 만든다. 예를 들어 `Stage_1.unity`는 `Stage_1.asset`을 사용한다.
 2. `Field Boss Squad 33` 또는 `Field Boss Squad 66`에 `EnemySquadPresetCatalog`에 등록된 분대 에셋을 지정한다. 중간보스 전용 분대는 `Exclude From Production`을 켠다. 일반 스폰 지점을 사용하므로 전용 진입점 배치나 씬 저장은 필요 없다.
@@ -73,7 +73,7 @@ Enemy Test에서는 지정 편성을 `MidbossSlimePair`로 설정하고 요청�
 
 ## 고블린 메이지 중간보스
 
-`Assets/Prefabs/Enemies/Runtime/Boss/GoblinMageMidboss.prefab`과 전용 Definition을 제작했다. `PlayerOrTurret` 규칙을 사용하는 독립 분대로, 기본 목표는 터렛이며 유효한 플레이어를 감지하면 전환한다. Enemy Test의 개별 몬스터 목록에서 `GoblinMageMidboss`를 선택해 생성한다. 전용 편성 `MidbossGoblinMage`는 한 마리만 생성하고 일반 자동 편성에서는 제외한다. 진행률 66%에서 이 편성을 요청하는 작업은 별도다.
+`Assets/Prefabs/Enemies/Runtime/Boss/GoblinMageMidboss.prefab`과 전용 Definition을 제작했다. `PlayerOrTurret` 규칙을 사용하는 독립 분대로, 기본 목표는 터렛이며 유효한 플레이어를 감지하면 전환한다. Enemy Test의 개별 몬스터 목록에서 `GoblinMageMidboss`를 선택해 생성한다. Stage1의 [66% 분대 설정](#스테이지별-중간보스-분대-설정)은 전용 편성 `MidbossGoblinMage`를 사용한다.
 
 ### 기본 공격
 
