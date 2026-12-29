@@ -33,7 +33,7 @@
 | `Support/` | PartyMushroom | 자신을 제외한 범위 내 회복 가능한 아군 한 마리에게 구슬 발사 |
 | `Support/` | SpawnerMushroom | 타깃까지 이동 → 범위 진입 시 변태 → 위치 고정 → 주기적 Bomber 소환 |
 | `Assassin/` | BlackWolf | 개별 PlayerOnly 분대, 준비 시간 후 근접 공격, 탐지 여부와 관계없이 Player 피격 허용 |
-| `Special/` | BomberSlime | Collider 표면 거리로 발동, 범위 피해 후 폭발 모션 종료 시 제거 |
+| `Special/` | BomberSlime | 추적 대상이 폭발 원에 적중하면 자폭하고 범위 피해 후 폭발 모션 종료 시 제거 |
 
 `SlimeTest` 및 예전 `Runtime/Slime.prefab`을 새 몬스터의 제작 기준으로 사용하지 않는다. 현재 Slime Definition은 `Runtime/Melee/Slime.prefab`을 가리킨다. 공통 Animator는 [Animations/Enemies/Common](../../../Assets/Art/Animations/Enemies/Common), 유형별 애니메이션은 `Assets/Art/Animations/Enemies/Runtime`과 해당 콘텐츠 에셋을 확인한다.
 
@@ -49,7 +49,11 @@
 
 이동 감속은 같은 출처의 영역을 모두 `AreaSlowTracker.Collect`로 모은 뒤 틱마다 `FinishStep`을 한 번 호출한다. 마지막 영역이 사라진 틱에도 호출해야 감속이 해제된다. 능력을 끌 때는 `Clear`를 호출한다. `FinishStep` 전에 중단해도 이전 틱의 대상과 이번 틱에 새로 감속한 대상 모두에게 출처별로 한 번씩 해제를 전달한다.
 
-슬라임 퀸 점액탄의 주변 피해에 이 기준을 적용한다. 점액탄의 직격 대상은 발 위치와 관계없이 한 번 피해를 받고 같은 폭발의 주변 피해를 중복해서 받지 않는다.
+봄버 슬라임은 몸통 `HitBox` 중심과 `explosionRadius`(기본 1유닛)를 추적 중단, 자폭 발동, 범위 피해에 함께 사용한다. 상속한 `activationRange`는 봄버가 사용하지 않는다. 플레이어는 발 콜라이더와 발 피벗 조건을 모두 만족해야 하며, 터렛은 콜라이더가 폭발 원에 겹치면 된다. 주변 대상만 범위에 들어오면 배정된 타깃을 계속 추적한다.
+
+[`EnemyExplosionAbility`](../../../Assets/Scripts/Features/Enemy/Runtime/Abilities/EnemyExplosionAbility.cs)는 자폭 직전에 같은 씬과 매치에서 유효한 대상을 다시 확인한다. 추적 대상이 빠졌으면 자폭을 취소하고, 남아 있으면 적중한 대상마다 한 번씩 피해(기본 20)를 전달한다. 폭발 모션 종료 시 제거하며, 이미 폭발한 상태를 복원할 때는 피해를 다시 주지 않는다.
+
+슬라임 퀸 점액탄의 주변 피해에도 원형 지면 공격 기준을 적용한다. 점액탄의 직격 대상은 발 위치와 관계없이 한 번 피해를 받고 같은 폭발의 주변 피해를 중복해서 받지 않는다.
 
 ### 원거리 공격과 저장
 
