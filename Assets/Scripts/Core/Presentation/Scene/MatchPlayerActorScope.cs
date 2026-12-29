@@ -14,6 +14,7 @@ namespace TeamHJD.Game.Presentation.Scene
     {
         private readonly IPlayerActorSpawner _spawner;
         private readonly Dictionary<PlayerId, GameObject> _actors = new Dictionary<PlayerId, GameObject>();
+        private GameObject _companion;
         private bool _isDisposed;
 
         public IReadOnlyDictionary<PlayerId, GameObject> Actors => _actors;
@@ -21,6 +22,19 @@ namespace TeamHJD.Game.Presentation.Scene
         private MatchPlayerActorScope(IPlayerActorSpawner spawner)
         {
             _spawner = spawner ?? throw new ArgumentNullException(nameof(spawner));
+        }
+
+        /// <summary>별도 생성된 테스트·우주선 동행자는 명단에 추가하지 않고 매치 연결만 관리합니다.</summary>
+        public void BindCompanion(GameObject actor, MatchSession session)
+        {
+            if (_isDisposed) throw new ObjectDisposedException(nameof(MatchPlayerActorScope));
+            if (actor == null) throw new ArgumentNullException(nameof(actor));
+            if (_companion != null || _actors.ContainsValue(actor))
+                throw new InvalidOperationException("The companion or player is already bound.");
+
+            var adapter = actor.GetComponent<PlayerSceneAdapter>() ?? actor.AddComponent<PlayerSceneAdapter>();
+            adapter.Bind(session);
+            _companion = actor;
         }
 
         public static MatchPlayerActorScope SpawnPlayers(
@@ -163,6 +177,8 @@ namespace TeamHJD.Game.Presentation.Scene
 
             var actors = new List<GameObject>(_actors.Values);
             _actors.Clear();
+            if (_companion != null) actors.Add(_companion);
+            _companion = null;
             List<Exception> errors = null;
             foreach (GameObject actor in actors)
             {
