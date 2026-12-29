@@ -193,9 +193,13 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         private InitializationProbeFieldTurret CreateTurret(int power = 40, bool activate = true, bool locked = false)
         {
             var definition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var definitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(definition, "_sharedStatus", definitionStatus);
+            SetField(definitionStatus, "_powerPerPromotion", 0);
+            SetField(definitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(definition, "_id", $"destruction-power-{_objects.Count}");
             SetField(definition, "_maxHealth", 100);
-            SetField(definition, "_power", power);
+            SetField(definitionStatus, "_power", power);
             var go = Track(new GameObject("Destruction power test turret"));
             go.SetActive(false);
             var turret = go.AddComponent<InitializationProbeFieldTurret>();
