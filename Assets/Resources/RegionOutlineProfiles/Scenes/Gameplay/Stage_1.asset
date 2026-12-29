@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   showShoreline: 1
   useUpperCliffSurface: 0
-  southBankInset: 0.048
+  southBankInset: 0.212
   shoreInset: {x: 0.36, y: 0.24}
   shorelineOffset: {x: 0, y: 0}
   showFacilities: 1
@@ -38,13 +38,64 @@ MonoBehaviour:
   mapGlowOpacity: 0.19
   groundBoundaries:
     OverrideAppearance: 1
+    Captured:
+      Visible: 1
+      LineColor: {r: 0.32, g: 0.94, b: 0.69, a: 1}
+      PositionOffset: {x: 0, y: 0}
+      StrokeWidth: 0.084
+      SweepDirection: {x: 0.39, y: 0.31}
+      SweepSpeed: 3.6
+      SweepStrength: 0.85
+      SweepLength: 1
+      GlowFalloff: 2
+      InsideWidth: 1.5
+      OutsideWidth: 1.5
+      SweepMode: 2
+      GlowStrength: 0.65
+      GlowRange: 0.095
+      FillFalloff: 1.6
+    Available:
+      Visible: 1
+      LineColor: {r: 0.35, g: 0.78, b: 1, a: 1}
+      PositionOffset: {x: 0, y: 0}
+      StrokeWidth: 0.106
+      SweepDirection: {x: 0.39, y: 0.31}
+      SweepSpeed: 3.6
+      SweepStrength: 0.85
+      SweepLength: 1
+      GlowFalloff: 2
+      BandWidth: 0.79
+      LinePlacement: 0.417
+      CornerGap: 0
+      EndFadeLength: 0.25199997
+      EndFalloff: 0.9
+      CoreOpacity: 0.78
+      GlowStrength: 0.65
+    Locked:
+      Visible: 1
+      LineColor: {r: 1, g: 0.68, b: 0.28, a: 1}
+      PositionOffset: {x: 0, y: 0}
+      StrokeWidth: 0.106
+      SweepDirection: {x: 0.39, y: 0.31}
+      SweepSpeed: 3.6
+      SweepStrength: 0.85
+      SweepLength: 1
+      GlowFalloff: 1.24
+      BandWidth: 0.79
+      LinePlacement: 0
+      CornerGap: 1
+      EndFadeLength: 0.25199997
+      EndFalloff: 1
+      CoreOpacity: 0.339
+      GlowStrength: 0.65
+    separated: 1
     ShowCaptured: 1
     ShowAvailable: 1
     ShowLocked: 1
     PositionOffset: {x: 0, y: 0}
     CapturedInsideWidth: 3.75
     CapturedOutsideWidth: 1
-    AvailableWidth: 2.23
+    AvailableWidth: 1.61
     LockedWidth: 1.35
     CapturedLineColor: {r: 0.32, g: 0.94, b: 0.69, a: 1}
     AvailableLineColor: {r: 0.35, g: 0.78, b: 1, a: 1}
@@ -52,7 +103,7 @@ MonoBehaviour:
     CapturedStrokeWidth: 0.052
     AccessStrokeWidth: 0.071
     AccessLinePlacement: 0.051
-    AccessEndFadeStart: 0
+    AccessEndFadeStart: 0.748
     SweepSpeed: 3.6
     SweepStrength: 0.85
     CapturedSweepMode: 2
