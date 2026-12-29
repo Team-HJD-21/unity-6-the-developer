@@ -28,7 +28,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 
     private readonly List<RegionBoundarySegment> _shore = new();
     private readonly List<(int Previous, int Next)> _shoreNeighbors = new();
-    private TacticalPresentationRules.CellState[] _shoreStates = Array.Empty<TacticalPresentationRules.CellState>();
+    private Color[] _shoreWeights = Array.Empty<Color>(), _shoreBlend = Array.Empty<Color>();
     internal readonly List<(RegionBoundarySegment Edge, Color Start, Color Middle, Color End)> ShoreLines = new();
 
     private readonly Dictionary<RegionBoundarySegment, (Vector2 Start, Vector2 End)> _shoreJoins = new();
@@ -360,22 +360,54 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             facilityStateChanged |= facility.State != state;
             facility.State = state;
         }
-        if (_shoreStates.Length != _shore.Count) _shoreStates = new TacticalPresentationRules.CellState[_shore.Count];
+        if (_shoreWeights.Length != _shore.Count)
+        {
+            _shoreWeights = new Color[_shore.Count];
+            _shoreBlend = new Color[_shore.Count];
+        }
         for (int i = 0; i < _shore.Count; i++)
-            _shoreStates[i] = StateAt((_shore[i].Start + _shore[i].End) * .5f);
+        {
+            var state = StateAt((_shore[i].Start + _shore[i].End) * .5f);
+            _shoreWeights[i] = state == TacticalPresentationRules.CellState.Unoccupied ? Color.clear : ShoreWeights(state);
+        }
+
+        // 점유 대상이 아닌 구간은 같은 해안선의 양 끝 색만 이어 줍니다.
+        for (int i = 0; i < _shore.Count; i++)
+        {
+            int first = _shoreNeighbors[i].Next;
+            if (_shoreWeights[i].a == 0 || first < 0 || _shoreWeights[first].a > 0) continue;
+            int end = first, count = 0;
+            while (end >= 0 && _shoreWeights[end].a == 0 && count < _shore.Count)
+            {
+                count++;
+                end = _shoreNeighbors[end].Next;
+            }
+            if (end < 0 || _shoreWeights[end].a == 0) continue;
+            int current = first;
+            for (int j = 1; j <= count; j++)
+            {
+                _shoreWeights[current] = Color.Lerp(_shoreWeights[i], _shoreWeights[end], j / (count + 1f));
+                current = _shoreNeighbors[current].Next;
+            }
+        }
 
         for (int i = 0; i < _shore.Count; i++)
         {
-            var state = _shoreStates[i];
-            if (state == TacticalPresentationRules.CellState.Unoccupied) continue;
             var (previous, next) = _shoreNeighbors[i];
-            Color middle = ShoreWeights(state);
-            ShoreLines.Add((_shore[i], Blend(previous), middle, Blend(next)));
-
-            Color Blend(int neighbor) =>
-                neighbor < 0 || _shoreStates[neighbor] == TacticalPresentationRules.CellState.Unoccupied
-                    ? middle : Color.Lerp(middle, ShoreWeights(_shoreStates[neighbor]), .5f);
+            Color center = _shoreWeights[i];
+            _shoreBlend[i] = center * .5f + (Sample(_shoreWeights, previous, center) + Sample(_shoreWeights, next, center)) * .25f;
         }
+        for (int i = 0; i < _shore.Count; i++)
+        {
+            if (_shoreWeights[i].a == 0) continue;
+            var (previous, next) = _shoreNeighbors[i];
+            Color middle = _shoreBlend[i];
+            ShoreLines.Add((_shore[i], (middle + Sample(_shoreBlend, previous, middle)) * .5f,
+                middle, (middle + Sample(_shoreBlend, next, middle)) * .5f));
+        }
+
+        Color Sample(Color[] colors, int index, Color fallback) =>
+            index < 0 || _shoreWeights[index].a == 0 ? fallback : colors[index];
 
         return facilityStateChanged;
 
@@ -593,10 +625,10 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         // 작은 셀에서도 안팎 띠가 반대편 경계를 넘지 않도록 폭을 제한합니다.
         var grid = snapshot.Definition.Geometry;
         float limit = (float)Math.Min(grid.CellWidth, grid.CellHeight) * .45f;
-        float inner = Mathf.Min(limit, Mathf.Max(.001f, ground?.CapturedInsideWidth ?? _material.GetFloat("_InnerWidth")));
-        float outer = Mathf.Min(limit, Mathf.Max(.001f, ground?.CapturedOutsideWidth ?? _material.GetFloat("_OuterWidth")));
-        float lockWidth = Mathf.Min(limit, Mathf.Max(.001f, ground?.LockedWidth ?? _material.GetFloat("_LockWidth")));
-        float availableWidth = Mathf.Min(limit, Mathf.Max(.001f, ground?.AvailableWidth ?? _material.GetFloat("_AvailableWidth")));
+        float inner = Mathf.Min(limit, Mathf.Max(.001f, ground?.Captured.InsideWidth ?? _material.GetFloat("_InnerWidth")));
+        float outer = Mathf.Min(limit, Mathf.Max(.001f, ground?.Captured.OutsideWidth ?? _material.GetFloat("_OuterWidth")));
+        float lockWidth = Mathf.Min(limit, Mathf.Max(.001f, ground?.Locked.BandWidth ?? _material.GetFloat("_LockWidth")));
+        float availableWidth = Mathf.Min(limit, Mathf.Max(.001f, ground?.Available.BandWidth ?? _material.GetFloat("_AvailableWidth")));
         presentation.BandWidth = Mathf.Max(inner, outer);
         bool snapshotChanged = _snapshot == null || _snapshot.MatchId != snapshot.MatchId || _snapshot.GridId != snapshot.GridId ||
             _snapshot.Revision != snapshot.Revision || !ReferenceEquals(_snapshot.Definition, snapshot.Definition);
@@ -698,7 +730,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         _material.SetFloat("_BoundaryBlend", expanding ? presentation.Blend(now) : 1);
         _material.SetFloat("_KeepCaptureRail", expanding && !presentation.IsLoss ? 1f : 0f);
         _material.SetFloat("_ExpansionTravel", presentation.Travel(now));
-        Vector2 groundOffset = ground?.PositionOffset ?? Vector2.zero;
+        Vector2 groundOffset = ground?.Captured.PositionOffset ?? Vector2.zero;
         Vector2 waveOrigin = _controlUnitCenter.GetValueOrDefault() + groundOffset;
         _material.SetVector("_CuCaptureWave", new Vector4(waveOrigin.x, waveOrigin.y,
             _captureWaveRadius, presentation.SweepProgress(now)));
@@ -821,7 +853,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
     {
         var (edges, available, locked) = geometry;
         var ground = _outlineSettings ? _outlineSettings.GroundBoundaries : null;
-        Vector2 groundOffset = ground?.PositionOffset ?? Vector2.zero;
+        Vector2 groundOffset = ground?.Captured.PositionOffset ?? Vector2.zero;
         var vertices = _meshVertices;
         var uv = _meshUV;
         var colors = _meshColors;
@@ -975,7 +1007,9 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 
         void AddAccessStrips(IReadOnlyList<RegionBoundarySegment> segments, float width, float mode)
         {
-            foreach (var (edge, start, end, openStart, openEnd) in RegionBoundaryGeometry.JoinAccessEdges(segments))
+            var style = mode == 3 ? ground?.Available : ground?.Locked;
+            Vector2 offset = style?.PositionOffset ?? Vector2.zero;
+            foreach (var (edge, start, end, openStart, openEnd) in RegionBoundaryGeometry.JoinAccessEdges(segments, width))
             {
                 var (from, to, transition) = mode == 3 ? Motion(edge) : (Vector2.zero, Vector2.zero, 0f);
                 AddAccessEdge(edge, start, end, openStart, openEnd, from, to, transition);
@@ -986,9 +1020,11 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             {
                 Vector2 delta = edge.End - edge.Start;
                 float bandWidth = Mathf.Min(width, edge.BandLimit);
-                Vector2 gap = delta.normalized * Mathf.Min(bandWidth * .65f, delta.magnitude * .18f);
-                var trimmed = new RegionBoundarySegment(edge.Start + groundOffset + (openStart ? gap : Vector2.zero),
-                    edge.End + groundOffset - (openEnd ? gap : Vector2.zero));
+                Vector2 gap = delta.normalized * Mathf.Min(delta.magnitude * .49f, (style?.CornerGap ?? 1f) * Mathf.Min(bandWidth * .65f, delta.magnitude * .18f));
+                // 중심선이 띠 가장자리에서 잘리지 않도록 발광 영역까지 함께 옮깁니다.
+                float placement = ((style?.LinePlacement ?? .48f) - .5f) * bandWidth;
+                var trimmed = new RegionBoundarySegment(edge.Start + offset + start * placement + (openStart ? gap : Vector2.zero),
+                    edge.End + offset + end * placement - (openEnd ? gap : Vector2.zero));
                 float trimScale = transition == 4 ? 1 - Vector2.Distance(from, to) / delta.magnitude : 1;
                 Vector2 oldStart = from + (openStart ? gap * (trimScale - 1) : Vector2.zero);
                 Vector2 oldEnd = to - (openEnd ? gap * (trimScale - 1) : Vector2.zero);

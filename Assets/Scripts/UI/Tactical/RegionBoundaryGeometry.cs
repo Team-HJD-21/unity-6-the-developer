@@ -316,39 +316,52 @@ public static class RegionBoundaryGeometry
     }
 
     internal static IEnumerable<(RegionBoundarySegment Edge, Vector2 Start, Vector2 End, bool OpenStart, bool OpenEnd)> JoinAccessEdges(
-        IReadOnlyList<RegionBoundarySegment> edges)
+        IReadOnlyList<RegionBoundarySegment> edges, float fieldWidth = 0)
     {
-        var starts = new Dictionary<Vector2, List<Vector2>>();
-        var ends = new Dictionary<Vector2, List<Vector2>>();
+        var starts = new Dictionary<Vector2, List<RegionBoundarySegment>>();
+        var ends = new Dictionary<Vector2, List<RegionBoundarySegment>>();
         foreach (var edge in edges)
         {
-            Add(starts, edge.Start, edge.Inward);
-            Add(ends, edge.End, edge.Inward);
+            Add(starts, edge.Start, edge);
+            Add(ends, edge.End, edge);
         }
         foreach (var edge in edges)
         {
-            var start = Join(ends, edge.Start, edge.Inward, out bool openStart);
-            var end = Join(starts, edge.End, edge.Inward, out bool openEnd);
+            var start = Join(ends, edge.Start, edge, true, out bool openStart);
+            var end = Join(starts, edge.End, edge, false, out bool openEnd);
             yield return (edge, start, end, openStart, openEnd);
         }
 
-        static void Add(Dictionary<Vector2, List<Vector2>> lookup, Vector2 point, Vector2 normal)
+        static void Add(Dictionary<Vector2, List<RegionBoundarySegment>> lookup, Vector2 point, RegionBoundarySegment edge)
         {
-            if (!lookup.TryGetValue(point, out var normals)) lookup[point] = normals = new List<Vector2>(2);
-            normals.Add(normal);
+            if (!lookup.TryGetValue(point, out var list)) lookup[point] = list = new(2);
+            list.Add(edge);
         }
 
-        static Vector2 Join(Dictionary<Vector2, List<Vector2>> lookup, Vector2 point, Vector2 normal, out bool open)
+        Vector2 Join(Dictionary<Vector2, List<RegionBoundarySegment>> lookup, Vector2 point,
+            RegionBoundarySegment edge, bool atStart, out bool open)
         {
             open = true;
-            if (lookup.TryGetValue(point, out var candidates))
-            foreach (Vector2 candidate in candidates)
+            var normal = edge.Inward;
+            if (!lookup.TryGetValue(point, out var candidates)) return normal;
+            Vector2 corner = normal;
+            foreach (var other in candidates)
             {
-                if (Vector2.Dot(normal, candidate) < .999f) continue;
+                var adjacent = other.Inward;
+                if (Vector2.Dot(normal, adjacent) > .999f)
+                {
+                    open = false;
+                    return normal;
+                }
+                // 진행 방향의 왼쪽으로 꺾일 때만 안쪽 띠의 양 끝을 같은 대각선에 맞춥니다.
+                float turn = normal.x * adjacent.y - normal.y * adjacent.x;
+                if (fieldWidth <= 0 || (atStart ? -turn : turn) < .999f) continue;
+                float width = Mathf.Min(fieldWidth, edge.BandLimit);
+                if (width <= 0) continue;
+                corner = normal + adjacent * (Mathf.Min(fieldWidth, other.BandLimit) / width);
                 open = false;
-                break;
             }
-            return normal;
+            return corner;
         }
     }
 
