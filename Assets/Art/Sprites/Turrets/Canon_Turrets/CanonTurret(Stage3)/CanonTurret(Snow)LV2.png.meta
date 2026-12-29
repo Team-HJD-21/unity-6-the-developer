@@ -1,0 +1,611 @@
+fileFormatVersion: 2
+guid: 628bcdcc6bc824f46ba7df1ee23f8f3e
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -1444332021603517237
+    second: CanonTurret(Snow)LV2_0
+  - first:
+      213: -5006206363180586498
+    second: CanonTurret(Snow)LV2_1
+  - first:
+      213: 2566713380821433065
+    second: CanonTurret(Snow)LV2_2
+  - first:
+      213: -5200286059586778685
+    second: CanonTurret(Snow)LV2_3
+  - first:
+      213: -1465961061162626567
+    second: CanonTurret(Snow)LV2_4
+  - first:
+      213: 1826845550211981250
+    second: CanonTurret(Snow)LV2_5
+  - first:
+      213: -2851428975794907433
+    second: CanonTurret(Snow)LV2_6
+  - first:
+      213: -4471679215416355216
+    second: CanonTurret(Snow)LV2_7
+  - first:
+      213: 4763787210623159768
+    second: CanonTurret(Snow)LV2_8
+  - first:
+      213: -6742118960104845528
+    second: CanonTurret(Snow)LV2_9
+  - first:
+      213: -1454338550755521816
+    second: CanonTurret(Snow)LV2_10
+  - first:
+      213: 8937372882786511143
+    second: CanonTurret(Snow)LV2_11
+  - first:
+      213: 5617937248573983447
+    second: CanonTurret(Snow)LV2_12
+  - first:
+      213: 1063415067379293882
+    second: CanonTurret(Snow)LV2_13
+  - first:
+      213: 2692740152855262849
+    second: CanonTurret(Snow)LV2_14
+  - first:
+      213: -5936681877268058663
+    second: CanonTurret(Snow)LV2_15
+  - first:
+      213: 8143461773568306215
+    second: CanonTurret(Snow)LV2_16
+  - first:
+      213: 3712173643608995839
+    second: CanonTurret(Snow)LV2_17
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_0
+      rect:
+        serializedVersion: 2
+        x: 44
+        y: 33
+        width: 40
+        height: 79
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bccb992cda3b4fbe0800000000000000
+      internalID: -1444332021603517237
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_1
+      rect:
+        serializedVersion: 2
+        x: 172
+        y: 33
+        width: 40
+        height: 92
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ef9225236d1668ab0800000000000000
+      internalID: -5006206363180586498
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_2
+      rect:
+        serializedVersion: 2
+        x: 300
+        y: 33
+        width: 40
+        height: 81
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ea7a18883cce9320800000000000000
+      internalID: 2566713380821433065
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_3
+      rect:
+        serializedVersion: 2
+        x: 301
+        y: 114
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3c90aef816fd4d7b0800000000000000
+      internalID: -5200286059586778685
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_4
+      rect:
+        serializedVersion: 2
+        x: 311
+        y: 112
+        width: 11
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9f1d8de8e2cd7abe0800000000000000
+      internalID: -1465961061162626567
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_5
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 112
+        width: 15
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2cf53ef49524a5910800000000000000
+      internalID: 1826845550211981250
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_6
+      rect:
+        serializedVersion: 2
+        x: 328
+        y: 107
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7d61d7b3470bd68d0800000000000000
+      internalID: -2851428975794907433
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_7
+      rect:
+        serializedVersion: 2
+        x: 428
+        y: 33
+        width: 40
+        height: 90
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0765c9f027761f1c0800000000000000
+      internalID: -4471679215416355216
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_8
+      rect:
+        serializedVersion: 2
+        x: 441
+        y: 108
+        width: 17
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8dd0eba7a3f5c1240800000000000000
+      internalID: 4763787210623159768
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_9
+      rect:
+        serializedVersion: 2
+        x: 450
+        y: 105
+        width: 9
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 82f468de68e2f62a0800000000000000
+      internalID: -6742118960104845528
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_10
+      rect:
+        serializedVersion: 2
+        x: 560
+        y: 106
+        width: 13
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8ea8f032bc621dbe0800000000000000
+      internalID: -1454338550755521816
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_11
+      rect:
+        serializedVersion: 2
+        x: 574
+        y: 107
+        width: 18
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 729e2bfd84de70c70800000000000000
+      internalID: 8937372882786511143
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_12
+      rect:
+        serializedVersion: 2
+        x: 687
+        y: 108
+        width: 19
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7da00b7992ce6fd40800000000000000
+      internalID: 5617937248573983447
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_13
+      rect:
+        serializedVersion: 2
+        x: 707
+        y: 108
+        width: 13
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: abed0fb9e5202ce00800000000000000
+      internalID: 1063415067379293882
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_14
+      rect:
+        serializedVersion: 2
+        x: 812
+        y: 33
+        width: 40
+        height: 85
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1867e5bf6e88e5520800000000000000
+      internalID: 2692740152855262849
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_15
+      rect:
+        serializedVersion: 2
+        x: 556
+        y: 33
+        width: 40
+        height: 74
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9dd20f8594bac9da0800000000000000
+      internalID: -5936681877268058663
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_16
+      rect:
+        serializedVersion: 2
+        x: 684
+        y: 33
+        width: 40
+        height: 76
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 72ce28f4653630170800000000000000
+      internalID: 8143461773568306215
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanonTurret(Snow)LV2_17
+      rect:
+        serializedVersion: 2
+        x: 940
+        y: 33
+        width: 40
+        height: 78
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ff7b1ebc24a448330800000000000000
+      internalID: 3712173643608995839
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      CanonTurret(Snow)LV2_0: -1444332021603517237
+      CanonTurret(Snow)LV2_1: -5006206363180586498
+      CanonTurret(Snow)LV2_10: -1454338550755521816
+      CanonTurret(Snow)LV2_11: 8937372882786511143
+      CanonTurret(Snow)LV2_12: 5617937248573983447
+      CanonTurret(Snow)LV2_13: 1063415067379293882
+      CanonTurret(Snow)LV2_14: 2692740152855262849
+      CanonTurret(Snow)LV2_15: -5936681877268058663
+      CanonTurret(Snow)LV2_16: 8143461773568306215
+      CanonTurret(Snow)LV2_17: 3712173643608995839
+      CanonTurret(Snow)LV2_2: 2566713380821433065
+      CanonTurret(Snow)LV2_3: -5200286059586778685
+      CanonTurret(Snow)LV2_4: -1465961061162626567
+      CanonTurret(Snow)LV2_5: 1826845550211981250
+      CanonTurret(Snow)LV2_6: -2851428975794907433
+      CanonTurret(Snow)LV2_7: -4471679215416355216
+      CanonTurret(Snow)LV2_8: 4763787210623159768
+      CanonTurret(Snow)LV2_9: -6742118960104845528
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

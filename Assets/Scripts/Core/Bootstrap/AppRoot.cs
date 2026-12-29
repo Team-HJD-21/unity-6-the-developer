@@ -515,6 +515,8 @@ namespace TeamHJD.Game.Bootstrap
             if (_isDisposed)
                 return;
             _isDisposed = true;
+            FinishAllyTravel();
+            ForgetAlly();
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneUnloaded -= OnSceneUnloaded;
             _composedSceneHandles.Clear();
@@ -615,7 +617,15 @@ namespace TeamHJD.Game.Bootstrap
                 if (NetworkMatches?.Descriptor != null && !NetworkMatches.TryEnd())
                     throw new InvalidOperationException("Final result transmission is pending; wait before leaving.");
                 EndCurrentMatch();
+                PrepareAllyTravel(scenePath);
                 await Services.SceneTransitions.ReplaceAsync(scenePath, token);
+                // GameFlow 출격은 네트워크 준비 장벽이 끝나야 동료의 귀속이 확정된다.
+                if (GameFlow?.IsTransitioning != true || scenePath != DefaultStage1Scene) FinishAllyTravel();
+            }
+            catch
+            {
+                FinishAllyTravel();
+                throw;
             }
             finally
             {
