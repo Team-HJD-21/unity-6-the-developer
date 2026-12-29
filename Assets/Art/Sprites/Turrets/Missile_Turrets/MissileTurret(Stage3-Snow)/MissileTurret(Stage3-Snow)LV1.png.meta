@@ -4,19 +4,19 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: 3970768637682837413
-    second: MissileTurret(Snow)LV1_0
+    second: MissileTurret(Stage3-Snow)LV1_0
   - first:
       213: 8662651013836626568
-    second: MissileTurret(Snow)LV1_1
+    second: MissileTurret(Stage3-Snow)LV1_1
   - first:
       213: 7091357566790258458
-    second: MissileTurret(Snow)LV1_2
+    second: MissileTurret(Stage3-Snow)LV1_2
   - first:
       213: -636982466353536388
-    second: MissileTurret(Snow)LV1_3
+    second: MissileTurret(Stage3-Snow)LV1_3
   - first:
       213: -4404771806096301387
-    second: MissileTurret(Snow)LV1_4
+    second: MissileTurret(Stage3-Snow)LV1_4
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -49,7 +49,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -63,7 +63,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -138,15 +138,15 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: MissileTurret(Snow)LV1_0
+      name: MissileTurret(Stage3-Snow)LV1_0
       rect:
         serializedVersion: 2
-        x: 27
-        y: 26
-        width: 68
-        height: 72
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -160,15 +160,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Snow)LV1_1
+      name: MissileTurret(Stage3-Snow)LV1_1
       rect:
         serializedVersion: 2
-        x: 158
-        y: 26
-        width: 68
-        height: 72
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -182,15 +182,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Snow)LV1_2
+      name: MissileTurret(Stage3-Snow)LV1_2
       rect:
         serializedVersion: 2
-        x: 291
-        y: 26
-        width: 68
-        height: 72
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -204,15 +204,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Snow)LV1_3
+      name: MissileTurret(Stage3-Snow)LV1_3
       rect:
         serializedVersion: 2
-        x: 414
-        y: 26
-        width: 68
-        height: 73
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -226,15 +226,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Snow)LV1_4
+      name: MissileTurret(Stage3-Snow)LV1_4
       rect:
         serializedVersion: 2
-        x: 541
-        y: 26
-        width: 68
-        height: 77
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -261,11 +261,11 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      MissileTurret(Snow)LV1_0: 3970768637682837413
-      MissileTurret(Snow)LV1_1: 8662651013836626568
-      MissileTurret(Snow)LV1_2: 7091357566790258458
-      MissileTurret(Snow)LV1_3: -636982466353536388
-      MissileTurret(Snow)LV1_4: -4404771806096301387
+      MissileTurret(Stage3-Snow)LV1_0: 3970768637682837413
+      MissileTurret(Stage3-Snow)LV1_1: 8662651013836626568
+      MissileTurret(Stage3-Snow)LV1_2: 7091357566790258458
+      MissileTurret(Stage3-Snow)LV1_3: -636982466353536388
+      MissileTurret(Stage3-Snow)LV1_4: -4404771806096301387
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
