@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &721563072438131601
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4150352840543577102, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+      propertyPath: lifetime
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4150352840543577102, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+      propertyPath: rootDurationSeconds
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4150352840543577102, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+      propertyPath: rootImmunitySeconds
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4863314149640289833, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+      propertyPath: m_Name
+      value: GoblinMageMidbossProjectile
+      objectReference: {fileID: 0}
+    - target: {fileID: 5848945996347817855, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 917879930
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+--- !u!1 &5295801849759557048 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4863314149640289833, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+  m_PrefabInstance: {fileID: 721563072438131601}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3718427524193386399 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4150352840543577102, guid: f2f6ede18d8507444b1353601c8bd452, type: 3}
+  m_PrefabInstance: {fileID: 721563072438131601}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5295801849759557048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57efaa2c4b576d44c8b2e4330ca398e8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ArcaneOrbProjectile

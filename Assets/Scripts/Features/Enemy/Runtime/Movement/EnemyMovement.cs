@@ -110,6 +110,20 @@ public partial class EnemyMovement : MonoBehaviour
             _agent.isStopped = true;
     }
 
+    /// <summary>순간이동에 성공하면 기존 경로와 넉백을 지우고 물리 위치를 맞춘다.</summary>
+    internal bool TryWarp(Vector3 destination)
+    {
+        if (!AgentReady || _physicsOwnsMovement || IsPositionFrozen || !_agent.Warp(destination))
+            return false;
+
+        _agent.ResetPath();
+        _agent.isStopped = true;
+        rigidbody2D.position = transform.position;
+        _knockbackTimeRemaining = 0f;
+        _chaseResumeTime = 0d;
+        return true;
+    }
+
     internal void DisableAgentMovement()
     {
         _knockbackTimeRemaining = 0f;
