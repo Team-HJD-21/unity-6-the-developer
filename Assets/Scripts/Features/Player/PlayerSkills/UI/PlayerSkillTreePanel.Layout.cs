@@ -246,16 +246,34 @@ public sealed partial class PlayerSkillTreePanel
 
         // 총기당 한 번에 한 단계만 구매합니다. 단계별 그림과 이름은 아래 선택 정보와 같은 순서를 따릅니다.
         card.Bars = new Image[PlayerSkillResearch.MaximumPassiveNodeLevel];
+        card.RankGates = new Image[card.Bars.Length];
         for (int i = 0; i < card.Bars.Length; i++)
         {
             int rank = i + 1;
             var step = SurfaceAt(rect, $"Rank {rank}", 200 + i * 161, 19, 141, 149, Line);
             card.Bars[i] = step;
-            SurfaceAt(step.transform, "Inset", 2, 2, 137, 145, Surface);
-            Caption(step.transform, "Rank", $"LV. {rank}", 0, 7, 141, 29, 18, Quiet, TextAlignmentOptions.Center);
+            var inset = SurfaceAt(step.transform, "Inset", 3, 3, 135, 143, Surface);
+            Caption(step.transform, "Rank", $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(rank)}",
+                0, 7, 141, 29, 18, Paper, TextAlignmentOptions.Center);
             var icon = SurfaceAt(step.transform, "Icon", 43, 43, 55, 55, Color.white);
             icon.sprite = PlayerSkillTreeIcons.WeaponTrait(id, rank);
             Caption(step.transform, "Title", WeaponRankName(id, rank), 0, 105, 141, 35, 22, Paper, TextAlignmentOptions.Center);
+            step.raycastTarget = true;
+            card.RankGates[i] = SurfaceAt(step.transform, "Progress Lock", 3, 3, 135, 143, new Color(0, 0, 0, .72f));
+            card.RankGates[i].raycastTarget = false;
+            Caption(card.RankGates[i].transform, "Required Level", $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(rank)}", 0, 49, 135, 42, 28, Paper, TextAlignmentOptions.Center).raycastTarget = false;
+            var button = step.gameObject.AddComponent<Button>();
+            button.targetGraphic = inset;
+            EnableNavigation(button);
+            var colors = button.colors;
+            colors.highlightedColor = new Color(1.6f, 1.6f, 1.6f);
+            button.colors = colors;
+            button.onClick.AddListener(() =>
+            {
+                if (!IsOpen || _selectedPassive == null) return;
+                GameInput.TryConsumePrimaryPointerPress();
+                Select(card, rank);
+            });
         }
     }
 
@@ -290,6 +308,10 @@ public sealed partial class PlayerSkillTreePanel
             case PlayerSkillId.PrecisionShot: Preview("최후의 일격", "정밀 저격 마지막 발의 피해가 증가합니다."); break;
             case PlayerSkillId.OrbitalStrike: Place(Passive(PlayerPassiveSkill.BlastRadius), row, column, count); break;
         }
+        if (skill == PlayerSkillId.Bomb) AddTraitGate(Passive(PlayerPassiveSkill.ChainDetonation).Button.transform, skill);
+        if (skill == PlayerSkillId.AttackDrone) AddTraitGate(Passive(PlayerPassiveSkill.LaserAmplifier).Button.transform, skill);
+        if (skill == PlayerSkillId.Hologram) AddTraitGate(Passive(PlayerPassiveSkill.ProjectionTime).Button.transform, skill);
+        if (skill == PlayerSkillId.OrbitalStrike) AddTraitGate(Passive(PlayerPassiveSkill.BlastRadius).Button.transform, skill);
 
         void Preview(string name, string description)
         {
@@ -306,9 +328,18 @@ public sealed partial class PlayerSkillTreePanel
             var button = hitArea.gameObject.AddComponent<Button>();
             button.targetGraphic = inset;
             BindPreview(button, frame, icon.sprite, name, PlayerSkillDescriptions.Name(skill), description);
+            AddTraitGate(hitArea.transform, skill);
         }
     }
 
+    private void AddTraitGate(Transform parent, PlayerSkillId skill)
+    {
+        if (_traitGates.TryGetValue(skill, out var old) && old != null) Destroy(old.gameObject);
+        var gate = SurfaceAt(parent, "Trait Lock", 47, 7, 94, 94, new Color(0, 0, 0, .72f));
+        gate.raycastTarget = false;
+        Caption(gate.transform, "Required Level", $"Lv.{PlayerSkillResearch.UnlockRequirement(skill).Level}\n해금 필요", 0, 17, 94, 60, 20, Paper, TextAlignmentOptions.Center).raycastTarget = false;
+        _traitGates[skill] = gate;
+    }
     private void BindPreview(Button button, Image frame, Sprite icon, string name, string source, string description)
     {
         var colors = button.colors;

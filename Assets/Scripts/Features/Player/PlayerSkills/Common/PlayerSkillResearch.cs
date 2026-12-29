@@ -189,7 +189,6 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         (PlayerPassiveSkill.LaserAmplifier, _) => PlayerSkillId.AttackDrone,
         (PlayerPassiveSkill.BlastRadius, _) => PlayerSkillId.OrbitalStrike,
         (PlayerPassiveSkill.Attack, > 1) => PlayerSkillId.DualWield,
-        (PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait, _) => PlayerSkillId.DualWield,
         _ => PlayerSkillId.Bomb
     };
 
@@ -201,12 +200,32 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             _ => null
         };
 
-    internal bool HasPassivePrerequisite(PlayerPassiveSkill passive, int tier) =>
-        (tier == 1 || PassiveNodeLevel(passive, tier - 1) > 0) &&
-        (PracticeEnabled || MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier));
+    internal static bool IsWeaponTrait(PlayerPassiveSkill passive) =>
+        passive is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.CryoTrait or PlayerPassiveSkill.SniperTrait;
+
+    // 총기 특성은 한 노드의 5개 누적 랭크입니다. 다음 랭크를 구매할 때만 플레이어 레벨을 검사합니다.
+    internal static int WeaponRankRequiredLevel(int rank) => rank switch
+    {
+        1 => 3, 2 => 7, 3 => 12, 4 => 18, 5 => 25,
+        _ => throw new ArgumentOutOfRangeException(nameof(rank))
+    };
+
+    internal bool HasPassivePrerequisite(PlayerPassiveSkill passive, int tier)
+    {
+        if (tier > 1 && PassiveNodeLevel(passive, tier - 1) == 0) return false;
+        if (PracticeEnabled) return true;
+        if (IsWeaponTrait(passive))
+        {
+            int next = PassiveRank(passive) + 1;
+            return next <= MaximumPassiveNodeLevel && PlayerLevel >= WeaponRankRequiredLevel(next);
+        }
+        return MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier);
+    }
 
     private static bool MeetsPassivePrerequisite(PlayerPassiveSkill passive, int unlocked, int[] levels, int tier)
     {
+        // 저장 복원 중에는 경험치 적용 순서와 무관하게 이미 구매한 총기 특성을 유지합니다.
+        if (IsWeaponTrait(passive)) return true;
         // 예전 저장에서 냉기 폭발을 해금한 플레이어는 이미 가진 파쇄 랭크를 이어갑니다.
         if (passive == PlayerPassiveSkill.CryoShatter && (unlocked & (1 << (int)PlayerSkillId.CryoBurst)) != 0) return true;
         return PassivePrerequisite(passive) is PlayerPassiveSkill required

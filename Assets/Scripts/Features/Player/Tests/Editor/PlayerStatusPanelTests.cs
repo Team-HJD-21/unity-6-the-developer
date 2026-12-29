@@ -637,6 +637,68 @@ public sealed class PlayerStatusPanelTests
     }
 
     [UnityTest]
+    public IEnumerator WeaponRankButtonsPreviewAllEffectsAndOnlyBuyTheNextEligibleRank()
+    {
+        var research = _player.GetComponent<PlayerSkillResearch>();
+        PlayerSkillResearchTestHub.GrantTokens(research, 1);
+        Assert.That(_panel.TryOpen(), Is.True);
+        var tree = Field<PlayerSkillTreePanel>("_skillTree");
+        tree.Open();
+        T Tree<T>(string field) => (T)typeof(PlayerSkillTreePanel).GetField(field, Private).GetValue(tree);
+        Tree<Button>("_passiveTab").onClick.Invoke();
+        yield return null;
+        var map = Tree<ScrollRect>("_scroll").content;
+        var upgrade = Tree<Button>("_upgrade");
+        int[] levels = { 3, 7, 12, 18, 25 };
+        void SelectRank(PlayerPassiveSkill id, int rank)
+        {
+            var step = map.Find($"{id} Node/Rank {rank}");
+            var button = step.GetComponent<Button>();
+            Assert.That(button.IsInteractable() && step.GetComponent<Image>().raycastTarget, Is.True);
+            button.onClick.Invoke();
+            Assert.That(Tree<TMP_Text>("_selectionText").text, Is.EqualTo(step.Find("Title").GetComponent<TMP_Text>().text));
+            Assert.That(Tree<TMP_Text>("_detailLevel").text, Does.Contain($"필요 Lv.{levels[rank - 1]}"));
+            Assert.That(Tree<TMP_Text>("_upgradeStats").text, Is.Not.Empty);
+        }
+        foreach (var id in new[] { PlayerPassiveSkill.DefaultGunTrait, PlayerPassiveSkill.CryoTrait, PlayerPassiveSkill.SniperTrait })
+        {
+            for (int rank = 1; rank <= levels.Length; rank++)
+            {
+                SelectRank(id, rank);
+                Assert.That(upgrade.interactable, Is.False);
+                tree.Upgrade();
+            }
+            Assert.That(research.TryUpgradePassive(id), Is.False);
+        }
+        Assert.That(research.Tokens, Is.EqualTo(1));
+
+        const PlayerPassiveSkill gun = PlayerPassiveSkill.DefaultGunTrait;
+        for (int rank = 1; rank <= levels.Length; rank++)
+        {
+            int required = levels[rank - 1];
+            PlayerSkillResearchTestHub.Reach(research, 1, required - 1);
+            if (rank > 1) PlayerSkillResearchTestHub.GrantTokens(research, 1);
+            Assert.That(research.TryUpgradePassive(gun), Is.False);
+            PlayerSkillResearchTestHub.Reach(research, 1, required);
+            yield return null;
+            if (rank < levels.Length)
+            {
+                SelectRank(gun, rank + 1);
+                Assert.That(upgrade.interactable, Is.False);
+                tree.Upgrade();
+                Assert.That(research.Tokens, Is.EqualTo(1));
+            }
+            SelectRank(gun, rank);
+            Assert.That(upgrade.interactable, Is.True);
+            upgrade.onClick.Invoke();
+            Assert.That(research.PassiveRank(gun), Is.EqualTo(rank));
+            Assert.That(research.Tokens, Is.Zero);
+            Assert.That(upgrade.interactable, Is.False);
+        }
+        Assert.That(research.IsUnlocked(PlayerSkillId.DualWield), Is.False);
+    }
+
+    [UnityTest]
     public IEnumerator PassiveListScrollsFromThreeWeaponRowsToCombatAndSkillUpgrades()
     {
         var research = _player.GetComponent<PlayerSkillResearch>();

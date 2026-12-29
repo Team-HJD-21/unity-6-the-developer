@@ -23,6 +23,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         public CombatHudSymbol Lock;
         public Image Frame, Inset, Gate;
         public Image[] Bars;
+        public Image[] RankGates;
         public Button Plus;
         public bool IsConfigured => Title != null && Summary != null && Icon != null &&
             Button != null && State != null;
@@ -36,6 +37,9 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
     }
 
     private TraitPreview _preview;
+    private readonly System.Collections.Generic.Dictionary<PlayerSkillId, Image> _traitGates = new System.Collections.Generic.Dictionary<PlayerSkillId, Image>();
+    // 0은 총기 행 전체를 선택한 상태로, 강화 후 자동으로 다음 단계의 설명을 보여 줍니다.
+    private int _selectedWeaponRank;
     [SerializeField] private PlayerStatusPanel _status;
     [SerializeField] private GameObject _panelRoot;
     [SerializeField] private Button _openButton;
@@ -220,10 +224,11 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         else Refresh();
     }
 
-    private void Select(SkillCard card)
+    private void Select(SkillCard card, int weaponRank = 0)
     {
         if (!card.Passive.HasValue) { Select(card.Skill); return; }
         ClearPreview();
+        _selectedWeaponRank = weaponRank;
         _lastPassive = card;
         if (_selectedPassive == null) ChangePage(true);
         else { _selectedPassive = card; Refresh(); }
@@ -250,7 +255,12 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         GameInput.TryConsumePrimaryPointerPress();
         if (!IsOpen || _owner == null || _preview != null) return;
         // 여러 단계에 나눠 저장한 랭크도 원본이 투자 가능한 순서대로 한 번만 올립니다.
-        if (_selectedPassive != null) _owner.Research?.TryUpgradePassive(_selectedPassive.Passive.Value);
+        if (_selectedPassive != null)
+        {
+            var passive = _selectedPassive.Passive.Value;
+            if (_selectedWeaponRank > 0 && _selectedWeaponRank != _owner.Research.PassiveRank(passive) + 1) return;
+            _owner.Research.TryUpgradePassive(passive);
+        }
         else _owner.Research?.TryUpgrade(_selected);
         Refresh();
     }
@@ -271,6 +281,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
     {
         if (!IsOpen || _owner == null || _owner.Research == null) return;
         var research = _owner.Research;
+        foreach (var gate in _traitGates)
+            if (gate.Value != null) gate.Value.gameObject.SetActive(!research.PracticeEnabled && research.Level(gate.Key) == 0);
         _dirty = false;
         _canModify = research.CanModify;
         _canAssign = research.CanChangeCandidates;
@@ -319,10 +331,17 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
                 bool gated = !passives && !research.MeetsUnlockProgress(card.Skill);
                 if (card.Gate != null) card.Gate.gameObject.SetActive(gated);
                 bool locked = gated || missing != null;
+                if (card.RankGates != null && card.Passive is PlayerPassiveSkill weapon)
+                    for (int i = 0; i < card.RankGates.Length; i++)
+                        card.RankGates[i].gameObject.SetActive(!research.PracticeEnabled && research.PassiveRank(weapon) < i + 1 && research.PlayerLevel < PlayerSkillResearch.WeaponRankRequiredLevel(i + 1));
                 if (card.Bars is { Length: > 0 })
+                {
                     for (int i = 0; i < card.Bars.Length; i++)
                         card.Bars[i].color = i < level ? (level == limit ? Gold : Learned) :
                             i == level && !locked ? Ready : Line;
+                    if (selected && _selectedWeaponRank > 0)
+                        card.Bars[_selectedWeaponRank - 1].color = Gold;
+                }
                 if (card.Row >= 0)
                 {
                     _totals[card.Row]++;
@@ -331,6 +350,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
                 Color state = level == limit ? Gold : level > 0 ? Learned : locked ? Quiet : Ready;
                 card.State.text = gated ? $"스테이지 {PlayerSkillResearch.UnlockRequirement(card.Skill).Stage}" :
                     level == limit ? $"{level}/{limit}  MAX" :
+                    locked && card.Passive is PlayerPassiveSkill trait && PlayerSkillResearch.IsWeaponTrait(trait) ? missing :
                     level == 0 && locked ? "선행 필요" : $"{level} / {limit}";
                 card.State.color = state;
                 card.Title.color = selected ? Gold : locked && level == 0 ? Quiet : Paper;
@@ -350,6 +370,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
 
     private void ClearPreview()
     {
+        _selectedWeaponRank = 0;
         if (_preview == null) return;
         _preview.Frame.color = Line;
         _preview = null;
@@ -389,6 +410,11 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
             bar.color = i < level ? maximum ? Gold : Learned : Line;
         }
         _effectLabel.text = maximum ? "현재 효과" : unlock ? "해금 조건" : "강화 효과";
+        if (card.Passive is PlayerPassiveSkill weapon && PlayerSkillResearch.IsWeaponTrait(weapon))
+        {
+            ShowWeaponRank(weapon, level, limit, available);
+            return;
+        }
         if (passive)
             _upgradeStats.text = PassivePreview(card.Passive.Value, level, maximum ? level : level + 1).Replace(" %", "%");
         else
@@ -415,6 +441,31 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         var action = unlock ? _unlock : _upgrade;
         SetKeyFace(action, available);
         action.GetComponentInChildren<TMP_Text>(true).text = maximum ? "최고 레벨" : unlock ? "스킬 해금" : "레벨 강화";
+    }
+
+    private void ShowWeaponRank(PlayerPassiveSkill weapon, int level, int limit, bool available)
+    {
+        int rank = _selectedWeaponRank > 0 ? _selectedWeaponRank : Mathf.Min(level + 1, limit);
+        int required = PlayerSkillResearch.WeaponRankRequiredLevel(rank);
+        bool learned = rank <= level;
+        bool next = rank == level + 1;
+        bool canBuy = next && available;
+        _detailType.text = $"{PassiveName(weapon)}  ·  {rank}단계";
+        _selectionText.text = WeaponRankName(weapon, rank);
+        _detailIcon.sprite = PlayerSkillTreeIcons.WeaponTrait(weapon, rank);
+        _detailLevel.text = $"필요 Lv.{required}  ·  현재 Lv.{_shownLevel}";
+        _effectLabel.text = learned ? "적용 중인 효과" : "강화 효과";
+        _upgradeStats.text = WeaponEffect(weapon, rank);
+        _requirement.text = learned ? "이미 습득한 특성입니다." :
+            !next ? $"먼저 {rank - 1}단계 {WeaponRankName(weapon, rank - 1)} 습득" :
+            !_owner.Research.PracticeEnabled && _shownLevel < required ? $"플레이어 Lv.{required}에 강화 가능" :
+            _owner.Research.PracticeEnabled ? "연습장 무료 강화" :
+            _shownTokens == 0 ? "스킬 토큰이 1개 필요합니다." : "필요 토큰   1개";
+        _unlock.gameObject.SetActive(false);
+        _upgrade.gameObject.SetActive(true);
+        _upgrade.interactable = canBuy;
+        SetKeyFace(_upgrade, canBuy);
+        _upgrade.GetComponentInChildren<TMP_Text>(true).text = learned ? "습득 완료" : $"{rank}단계 강화";
     }
 
     private void RefreshCandidates(PlayerSkillResearch research)
@@ -465,6 +516,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
         {
             if (research.PassiveNodeLevel(passive, tier) >= PlayerSkillResearch.MaximumPassiveNodeLevel) continue;
             if (research.HasPassivePrerequisite(passive, tier)) return null;
+            if (PlayerSkillResearch.IsWeaponTrait(passive))
+                return $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(research.PassiveRank(passive) + 1)}";
             return PlayerSkillResearch.PassivePrerequisite(passive) is PlayerPassiveSkill previous
                 ? $"{PassiveName(previous)} 1레벨" : PlayerSkillDescriptions.Name(PlayerSkillResearch.ActivePrerequisite(passive, tier));
         }
@@ -544,8 +597,6 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
             return "드론 추가 피해 " + Compare($"+{current * 10}%", $"+{next * 10}%");
         if (passive == PlayerPassiveSkill.BlastRadius)
             return "위성 폭격 반경 " + Compare($"+{current * 5}%", $"+{next * 5}%");
-        if (passive is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait)
-            return $"LV. {next}   {WeaponRankName(passive, next)}\n{WeaponEffect(passive, next)}";
         if (passive == PlayerPassiveSkill.SpannerRepair)
             return $"포탑 수리량 {Compare($"+{_owner.Research.SpannerRepairBonusAtRank(current):P0}", $"+{_owner.Research.SpannerRepairBonusAtRank(next):P0}")}";
         if (passive == PlayerPassiveSkill.ChainDetonation)
