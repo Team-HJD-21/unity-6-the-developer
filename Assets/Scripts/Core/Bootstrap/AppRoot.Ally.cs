@@ -68,6 +68,8 @@ namespace TeamHJD.Game.Bootstrap
             var actor = _hubAlly;
             SceneManager.MoveGameObjectToScene(actor, stage.gameObject.scene);
             actor.transform.SetPositionAndRotation(start.position, start.rotation);
+            // 동료는 사람의 Presence가 없으므로 첫 OnEnable부터 전장 시각과 취소를 직접 전달한다.
+            FieldSimulationActor.Attach(actor, stage.FieldTime, stage.MatchCoordinator.GameplayCancellation);
             actor.SetActive(true);
             foreach (var component in actor.GetComponents<MonoBehaviour>())
                 if (component is IPlayerPresentationRandomBinding binding)

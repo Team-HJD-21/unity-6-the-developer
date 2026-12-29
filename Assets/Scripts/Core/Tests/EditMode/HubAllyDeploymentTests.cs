@@ -51,6 +51,21 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(ally.GetInstanceID(), Is.EqualTo(id));
             Assert.That(ally.scene.path, Is.EqualTo(AppRoot.DefaultStage1Scene));
             Assert.That(app.CurrentMatchConfig.Players.Count, Is.EqualTo(1));
+            var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+            var actorTime = ally.GetComponent<FieldSimulationActor>();
+            Assert.That(actorTime.TimeSource, Is.SameAs(stage.FieldTime));
+            var lifetime = actorTime.GameplayCancellation;
+            Assert.That(lifetime, Is.EqualTo(stage.MatchCoordinator.GameplayCancellation));
+            using (var map = app.TryPauseMatchFromTacticalMap())
+            {
+                double stopped = actorTime.Seconds;
+                yield return null;
+                yield return null;
+                Assert.That(FieldSimulationTime.CanAdvance(actorTime), Is.False);
+                Assert.That(actorTime.Seconds, Is.EqualTo(stopped));
+            }
+            yield return null;
+            Assert.That(actorTime.CanAdvance, Is.True);
             var owner = ally.GetComponent<PlayerActorIdentity>();
             Assert.That(owner == null || owner.PlayerId.IsEmpty, Is.True);
             Assert.That(app.TryUnregisterHubAlly(ally), Is.False);
@@ -58,6 +73,7 @@ namespace TeamHJD.Game.Tests.EditMode
             yield return Until(() => back.IsCompleted);
             back.GetAwaiter().GetResult();
             yield return null;
+            Assert.That(lifetime.IsCancellationRequested, Is.True);
             Assert.That(ally == null, Is.True, "종료한 매치의 동료가 다음 허브에 남았습니다.");
         }
 
