@@ -25,6 +25,7 @@ public sealed class FieldVisibility : IDisposable
     private readonly bool[] _captured;
     private readonly bool[] _externalSight;
     private readonly byte[] _exteriorDistance;
+    private readonly float[] _facilityDepth;
     private List<(Vector2 position, float radius)> _facilitySight = new();
     private List<(Vector2 position, float radius)> _nextFacilitySight = new();
     internal const float FadeWidth = 2.2f;
@@ -48,6 +49,7 @@ public sealed class FieldVisibility : IDisposable
         _captured = new bool[_pixels.Length];
         _externalSight = new bool[_pixels.Length];
         _exteriorDistance = new byte[_pixels.Length];
+        _facilityDepth = new float[_pixels.Length];
         _exploration = exploration ?? throw new ArgumentNullException(nameof(exploration));
         if (_exploration.Bounds != bounds || _exploration.Seen?.Length != _pixels.Length)
         {
@@ -99,9 +101,18 @@ public sealed class FieldVisibility : IDisposable
                 int i = y * _width + x;
                 float dx = Bounds.xMin + (x + .5f) * sampleWidth - _center.x;
                 bool terrainVisible = _externalSight[i];
-                if (dx * dx + dy * dy <= radiusSquared || terrainVisible) _exploration.Seen[i] = 1;
+                float squared = dx * dx + dy * dy;
+                // 0만 미탐사다. 가장자리에서 관측된 깊이를 기억하면 전술지도에 한 칸씩 튀는 밝은 띠가 남지 않는다.
+                if (_exploration.Seen[i] != 255 && (squared <= radiusSquared || terrainVisible))
+                {
+                    float playerDepth = _radius - Mathf.Sqrt(squared);
+                    float facilityDepth = (_exteriorDistance[i] / 255f - .5f) * (2 * FadeWidth);
+                    float t = Mathf.Max(playerDepth, facilityDepth) / FadeWidth;
+                    int strength = Mathf.Max(1, Mathf.RoundToInt(Mathf.SmoothStep(0, 255, t)));
+                    _exploration.Seen[i] = (byte)Mathf.Max(_exploration.Seen[i], strength);
+                }
                 // R은 탐사 기억, G는 외부 현재 시야, A는 실제 점유입니다.
-                _pixels[i] = new Color32(_exploration.Seen[i] != 0 ? (byte)255 : (byte)0,
+                _pixels[i] = new Color32(_exploration.Seen[i],
                     terrainVisible ? (byte)255 : (byte)0, _exteriorDistance[i], _captured[i] ? (byte)255 : (byte)0);
             }
         }
@@ -140,10 +151,11 @@ public sealed class FieldVisibility : IDisposable
     private void RebuildExterior()
     {
         Array.Copy(_captured, _externalSight, _captured.Length);
+        Array.Fill(_facilityDepth, -FadeWidth);
         float stepX = Bounds.width / _width, stepY = Bounds.height / _height;
         foreach (var circle in _facilitySight)
         {
-            float extent = circle.radius;
+            float extent = circle.radius + FadeWidth;
             Vector2 center = circle.position - Bounds.min;
             int left = Mathf.Clamp(Mathf.FloorToInt((center.x - extent) / stepX), 0, _width - 1);
             int right = Mathf.Clamp(Mathf.CeilToInt((center.x + extent) / stepX), 0, _width - 1);
@@ -153,8 +165,10 @@ public sealed class FieldVisibility : IDisposable
             for (int x = left; x <= right; x++)
             {
                 var sample = new Vector2((x + .5f) * stepX, (y + .5f) * stepY);
-                if ((sample - center).sqrMagnitude <= circle.radius * circle.radius)
-                    _externalSight[y * _width + x] = true;
+                int index = y * _width + x;
+                float depth = circle.radius - (sample - center).magnitude;
+                _facilityDepth[index] = Mathf.Max(_facilityDepth[index], depth);
+                if (depth >= 0) _externalSight[index] = true;
             }
         }
         var distances = TerritoryExpansionState.SignedDistance(_externalSight, _width, _height, stepX, stepY);
@@ -170,6 +184,10 @@ public sealed class FieldVisibility : IDisposable
                     distances[i - _width] + distances[i + _width]) * .125f;
                 d = _externalSight[i] ? Mathf.Max(0, smooth) : Mathf.Min(0, smooth);
             }
+            // 시설 원의 외곽은 셀 중심 간격으로 양자화하지 않는다. 겹침 안쪽은 합집합 거리를 유지한다.
+            float circleDepth = _facilityDepth[i];
+            if (!_captured[i] && circleDepth > -FadeWidth && Mathf.Abs(d - circleDepth) < Mathf.Max(stepX, stepY))
+                d = circleDepth;
             _exteriorDistance[i] = EncodeSightDistance(d);
         }
     }

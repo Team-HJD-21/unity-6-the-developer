@@ -28,6 +28,21 @@ public sealed class FieldSightRenderingTests
     }
 
     [Test]
+    public void MapMemorySoftensTheOuterPixelAndKeepsTheDeepestVisit()
+    {
+        using var sight = new FieldVisibility(new Rect(0, 0, 100, 100), new FieldVisibility.Exploration());
+        var target = new Vector2(59.5f, 50.5f);
+        sight.Observe(new Vector2(50, 50), 10, null);
+        Assert.That(sight.Mask.GetPixel(59, 50).r, Is.InRange(.01f, .4f));
+        Assert.That(sight.Mask.GetPixel(60, 50).r, Is.Zero);
+        sight.Observe(new Vector2(15, 15), 10, null);
+        Assert.That(sight.At(target), Is.EqualTo(FieldVisibilityState.Remembered));
+        sight.Observe(target, 10, null);
+        sight.Observe(new Vector2(50, 50), 10, null);
+        Assert.That(sight.Mask.GetPixel(59, 50).r, Is.EqualTo(1));
+    }
+
+    [Test]
     public void CapturedSightFeathersOnlyPresentationAndClearsOnLoss()
     {
         var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(50, 50), 0, 100, 100, 5, 5);
@@ -126,7 +141,6 @@ public sealed class FieldSightRenderingTests
             RenderTexture.ReleaseTemporary(target);
         }
     }
-
 
     [TestCase(79, 59.5f, true)]  // 확보지와 플레이어 원이 한 단위만 겹친다.
     [TestCase(81, 60.5f, false)] // 사이에 미관측 틈이 남는다.

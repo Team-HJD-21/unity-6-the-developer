@@ -116,6 +116,7 @@ public sealed partial class TacticalCommandController
     private Rect SharedSightBounds()
     {
         Rect bounds = _hasTileBounds ? Enclose(_tileBounds, WorldBounds) : WorldBounds;
+        if (gameObject.scene.path == AppRoot.DefaultStage1Scene) return bounds;
         return Style.OverviewTerrain != null && Style.TerrainScene == gameObject.scene.path
             ? Enclose(bounds, Style.TerrainBounds) : bounds;
     }

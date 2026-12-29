@@ -3,7 +3,10 @@ Shader "UI/The Developer/Field Map"
     Properties
     {
         [PerRendererData] _MainTex ("Visibility", 2D) = "black" {}
-        _TerrainTex ("Authored terrain", 2D) = "black" {}
+        _TerrainTex ("Field terrain", 2D) = "black" {}
+        [HideInInspector] _DetailTex ("Close terrain", 2D) = "black" {}
+        [HideInInspector] _DetailBounds ("Close world XY", Vector) = (0,0,1,1)
+        [HideInInspector] _DetailWeight ("Close weight", Range(0,1)) = 0
         [HideInInspector] _DrawBounds ("Display world XY", Vector) = (0,0,1,1)
         [HideInInspector] _VisionBounds ("Fog world XY", Vector) = (0,0,1,1)
         [HideInInspector] _TerrainBounds ("Terrain world XY", Vector) = (0,0,1,1)
@@ -49,7 +52,9 @@ Shader "UI/The Developer/Field Map"
             struct AppData { float4 position : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float2 local : TEXCOORD1; fixed4 color : COLOR; };
 
-            sampler2D _MainTex, _TerrainTex;
+            sampler2D _MainTex, _TerrainTex, _DetailTex;
+            float4 _DetailBounds;
+            float _DetailWeight;
             float4 _DrawBounds, _VisionBounds, _TerrainBounds, _ClipRect, _SightCircle, _TerrainTex_TexelSize, _MainTex_TexelSize;
             float _RevealAll, _Surface, _TerrainDetail, _MapFocus, _TerrainBlur, _SightFadeWidth;
 
@@ -65,30 +70,29 @@ Shader "UI/The Developer/Field Map"
 
             bool Inside(float2 uv) { return all(uv >= 0) && all(uv < 1); }
 
-            // 두 경계가 가까운 픽셀에서만 주위의 미관측 지점을 찾는다. 각 원의 알파를 더하지 않는다.
+            // 두 시야가 모두 얕게 걸칠 때는 각 경계로의 최단점이 다른 시야 안에 있을 수 있다.
+            // 이때만 두 접선의 교점까지 거리를 사용한다. 시야 밖 틈은 보간으로 메우지 않는다.
             float UnionDepth(float2 world, float player, float fixedSight, float width)
             {
                 float depth = max(player, fixedSight);
+                float other = min(player, fixedSight);
                 UNITY_BRANCH
-                if (depth <= 0 || depth >= width || min(player, fixedSight) <= -width)
+                if (depth <= 0 || depth >= width || other <= -width)
                     return depth;
 
-                const float diagonal = .70710678;
-                const float2 directions[8] = {
-                    float2(1,0), float2(-1,0), float2(0,1), float2(0,-1),
-                    float2(diagonal,diagonal), float2(-diagonal,diagonal),
-                    float2(diagonal,-diagonal), float2(-diagonal,-diagonal)
-                };
-                float nearest = width;
-                [unroll] for (int i = 0; i < 8; i++)
-                {
-                    float2 sampleWorld = world + directions[i] * width;
-                    float2 uv = (sampleWorld - _VisionBounds.xy) / _VisionBounds.zw;
-                    float fixedDepth = Inside(uv) ? (tex2Dlod(_MainTex, float4(uv,0,0)).b - .5) * (2 * width) : -width;
-                    float playerDepth = _SightCircle.z - distance(sampleWorld, _SightCircle.xy);
-                    nearest = min(nearest, width + max(playerDepth, fixedDepth));
-                }
-                return max(depth, nearest);
+                float2 uv = (world - _VisionBounds.xy) / _VisionBounds.zw;
+                float2 delta = _MainTex_TexelSize.xy;
+                float2 x = float2(delta.x, 0), y = float2(0, delta.y);
+                float2 normal = float2(
+                    tex2Dlod(_MainTex, float4(uv + x,0,0)).b - tex2Dlod(_MainTex, float4(uv - x,0,0)).b,
+                    tex2Dlod(_MainTex, float4(uv + y,0,0)).b - tex2Dlod(_MainTex, float4(uv - y,0,0)).b);
+                normal /= delta * _VisionBounds.zw;
+                float2 observer = _SightCircle.xy - world;
+                float scale = rsqrt(max(1e-6, dot(normal, normal) * dot(observer, observer)));
+                float cosine = clamp(dot(normal, observer) * scale, -1, 1);
+                float along = max(0, other - depth * cosine);
+                // 거의 평행한 접선에서 무한히 먼 교점을 만들지 않도록 최소 각도를 둔다.
+                return sqrt(depth * depth + along * along / max(.04, 1 - cosine * cosine));
             }
 
             fixed4 Frag(Varyings input) : SV_Target
@@ -137,15 +141,20 @@ Shader "UI/The Developer/Field Map"
                             tex2D(_TerrainTex, terrainUV + dy).rgb + tex2D(_TerrainTex, terrainUV - dy).rgb) * .25;
                         terrain = lerp(terrain, neighboring, .48 * _TerrainBlur);
                     }
+                    if (_DetailWeight > 0)
+                    {
+                        float2 closeUV = (world - _DetailBounds.xy) / _DetailBounds.zw;
+                        if (Inside(closeUV))
+                            terrain = lerp(terrain, tex2D(_DetailTex, closeUV).rgb, _DetailWeight);
+                    }
                     float lightness = dot(terrain, float3(.26, .58, .16));
                     float fidelity = _TerrainDetail * (1 - _TerrainBlur);
                     terrain = lerp(terrain, lightness.xxx, lerp(.54, .08, fidelity)) * lerp(.82, .96, fidelity);
                     // 탐사한 부분만 지형을 기억합니다. 미탐사 영역에는 해안 등 정적 정보도 드러나지 않습니다.
-                    color.rgb = current ? terrain : terrain * float3(.48, .57, .59) * seen;
+                    // 현재 시야의 색을 보간하면 G 채널 한 칸마다 원형 경계가 계단처럼 끊기지 않는다.
+                    float3 memory = terrain * float3(.48, .57, .59) * seen;
+                    color.rgb = _RevealAll > .5 ? terrain : lerp(memory, terrain, visibility);
                 }
-
-                if (onMap && current && _RevealAll < .5)
-                    color.rgb *= lerp(.80, 1, visibility);
 
                 if (_Surface > .5 && current && captured)
                     color.rgb = lerp(color.rgb, float3(.31, .43, .34), .16);
