@@ -9,7 +9,7 @@ using UnityEngine;
 public sealed class PlayerWeaponAmmoTests
 {
     [TestCase(WeaponType.DefaultGun, 15)]
-    [TestCase(WeaponType.CryoBlaster, 15)]
+    [TestCase(WeaponType.CryoBlaster, 30)]
     [TestCase(WeaponType.Sniper, 5)]
     public void EmptyMagazinePreventsFurtherShots(WeaponType weapon, int capacity)
     {
@@ -29,7 +29,7 @@ public sealed class PlayerWeaponAmmoTests
         ammo.TryConsumeRound(WeaponType.Sniper);
         for (int i = 0; i < 100; i++) Assert.That(ammo.TryConsumeRound(WeaponType.Spanner), Is.True);
         Assert.That(ammo.GetRounds(WeaponType.DefaultGun), Is.EqualTo(12));
-        Assert.That(ammo.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(14));
+        Assert.That(ammo.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(29));
         Assert.That(ammo.GetRounds(WeaponType.Sniper), Is.EqualTo(4));
         Assert.That(ammo.TryStartReload(WeaponType.Spanner, 1.5), Is.False);
     }
@@ -78,7 +78,20 @@ public sealed class PlayerWeaponAmmoTests
         foreach (double delta in new[] { 0d, -1d, double.NaN, double.PositiveInfinity }) ammo.AdvanceReload(delta);
         Assert.That(ammo.ReloadProgress, Is.Zero);
         ammo.AdvanceReload(5);
-        Assert.That(ammo.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(15));
+        Assert.That(ammo.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(30));
+    }
+
+    [Test]
+    public void CryoRestoreKeepsRemainingRoundsAndReloadUsesCurrentCapacity()
+    {
+        var saved = new PlayerWeaponAmmoState(cryoCapacity: 15);
+        saved.TryConsumeRound(WeaponType.CryoBlaster);
+        var current = new PlayerWeaponAmmoState();
+        current.RestoreCheckpoint(saved.CaptureCheckpoint());
+        Assert.That(current.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(14));
+        Assert.That(current.TryStartReload(WeaponType.CryoBlaster, .75), Is.True);
+        current.AdvanceReload(.75);
+        Assert.That(current.GetRounds(WeaponType.CryoBlaster), Is.EqualTo(30));
     }
 
     [Test]
@@ -121,8 +134,18 @@ public sealed class PlayerWeaponAmmoTests
     }
 
 #if UNITY_EDITOR
+    private static void SetBulletPrefabs(PlayerWeaponSelection selection)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var source = new SerializedObject(prefab.GetComponent<PlayerWeaponSelection>());
+        var target = new SerializedObject(selection);
+        foreach (string name in new[] { "_bulletPrefab", "_sniperBulletPrefab" })
+            target.FindProperty(name).objectReferenceValue = source.FindProperty(name).objectReferenceValue;
+        target.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     [Test]
-    public void CryoHudShowsPercentageAndRefreshesWhenEqualCapacityWeaponsSwitch()
+    public void CryoHudShowsPercentageAndRefreshesWhenWeaponsSwitch()
     {
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var player = new GameObject("Cryo percentage test player");
@@ -131,6 +154,8 @@ public sealed class PlayerWeaponAmmoTests
         {
             var ammo = player.AddComponent<PlayerWeaponAmmo>();
             var selection = player.GetComponent<PlayerWeaponSelection>();
+            SetBulletPrefabs(selection);
+            typeof(PlayerWeaponSelection).GetField("_currentWeapon", flags).SetValue(selection, WeaponType.DefaultGun);
             typeof(PlayerWeaponSelection).GetMethod("Awake", flags).Invoke(selection, null);
             typeof(PlayerWeaponAmmo).GetMethod("Awake", flags).Invoke(ammo, null);
             hud = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/PlayerSkillHUD.prefab"));
@@ -145,13 +170,13 @@ public sealed class PlayerWeaponAmmoTests
             weapon.SetValue(selection, WeaponType.CryoBlaster);
             refresh.Invoke(view, null); Assert.That(label.text, Is.EqualTo("100%"));
             consume.Invoke(ammo, new object[] { WeaponType.CryoBlaster });
-            refresh.Invoke(view, null); Assert.That(label.text, Is.EqualTo("94%"));
+            refresh.Invoke(view, null); Assert.That(label.text, Is.EqualTo("97%"));
             weapon.SetValue(selection, WeaponType.DefaultGun);
             consume.Invoke(ammo, new object[] { WeaponType.DefaultGun });
             refresh.Invoke(view, null); Assert.That(label.text, Is.EqualTo("14/15"));
             weapon.SetValue(selection, WeaponType.CryoBlaster);
-            refresh.Invoke(view, null); Assert.That(label.text, Is.EqualTo("94%"));
-            for (int i = 0; i < 14; i++) consume.Invoke(ammo, new object[] { WeaponType.CryoBlaster });
+            refresh.Invoke(view, null); Assert.That(label.text, Is.EqualTo("97%"));
+            for (int i = 0; i < 29; i++) consume.Invoke(ammo, new object[] { WeaponType.CryoBlaster });
             Assert.That(ammo.CurrentPercentage, Is.Zero);
         }
         finally
@@ -175,7 +200,7 @@ public sealed class PlayerWeaponAmmoTests
     }
 
     [TestCase(WeaponType.DefaultGun, 15)]
-    [TestCase(WeaponType.CryoBlaster, 15)]
+    [TestCase(WeaponType.CryoBlaster, 30)]
     [TestCase(WeaponType.Sniper, 5)]
     public void LastSuccessfulShotStartsAutomaticReload(WeaponType weapon, int capacity)
     {
@@ -186,6 +211,7 @@ public sealed class PlayerWeaponAmmoTests
             Time.timeScale = 1f;
             var ammo = player.AddComponent<PlayerWeaponAmmo>();
             var selection = player.GetComponent<PlayerWeaponSelection>();
+            SetBulletPrefabs(selection);
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             typeof(PlayerWeaponSelection).GetField("_currentWeapon", flags).SetValue(selection, weapon);
             typeof(PlayerWeaponSelection).GetMethod("Awake", flags).Invoke(selection, null);

@@ -74,7 +74,241 @@ public sealed class PlayerCryoSprayTests
     }
 
     [Test]
-    public void CryoSlowAllowsStandardHitFlashAndReturnsToOriginalColor()
+    public void CryoTraitExtendsDamageAndParticleTravelToTheSameRange()
+    {
+        var target = Enemy(new Vector2(7.2f, 0));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth));
+
+        _spray.BindPresentationRandom(new PresentationRandom());
+        _spray.Show(Vector3.zero, Vector2.right);
+        var particles = (ParticleSystem[])typeof(PlayerCryoSpray).GetField("_particles", Private).GetValue(_spray);
+        var baseLifetime = particles[0].main.startLifetime;
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 1;
+
+        Assert.That(_spray.Range, Is.EqualTo(8.775f).Within(.001f));
+        Assert.That(_spray.Contains(new Vector2(6.25f, 1.5f), Vector2.zero, Vector2.right), Is.True);
+        Assert.That(_spray.Contains(new Vector2(7.5f, 1.65f), Vector2.zero, Vector2.right), Is.False);
+        Assert.That(_spray.Contains(new Vector2(8.9f, 0), Vector2.zero, Vector2.right), Is.False);
+        _spray.Show(Vector3.zero, Vector2.right);
+        _spray.Show(Vector3.zero, Vector2.right);
+        var extendedLifetime = particles[0].main.startLifetime;
+        Assert.That(extendedLifetime.constantMin, Is.EqualTo(baseLifetime.constantMin * 1.35f).Within(.001f));
+        Assert.That(extendedLifetime.constantMax, Is.EqualTo(baseLifetime.constantMax * 1.35f).Within(.001f));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth - 1));
+
+        target.transform.position = new Vector3(7f, 2f);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 5;
+        _spray.Show(Vector3.zero, Vector2.right);
+        Assert.That(_spray.Range, Is.EqualTo(8.775f).Within(.001f));
+        Assert.That(_spray.SlowDuration, Is.EqualTo(1.5f).Within(.001f));
+        Assert.That(particles[0].main.startLifetime.constantMax, Is.EqualTo(baseLifetime.constantMax * 1.35f).Within(.001f));
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth - 2));
+    }
+
+    [Test]
+    public void FrostbiteOnlyBoostsSprayAfterIceExistsAndIceAgeHitsOverlapsOnce()
+    {
+        var clock = new Clock();
+        FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 4;
+        var target = Enemy(new Vector2(3, 0));
+        typeof(EnemyHealth).GetField("maxHealth", Private).SetValue(target, 200);
+        target.Initialize();
+        FieldSimulationActor.Attach(target.gameObject, clock);
+        var probe = target.gameObject.AddComponent<SlowProbe>();
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 10);
+        Assert.That(target.CurrentHealth, Is.EqualTo(190));
+        clock.Now = .4;
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 10);
+        Assert.That(target.CurrentHealth, Is.EqualTo(177));
+        Call("TriggerIceAge");
+        Assert.That(target.CurrentHealth, Is.EqualTo(177));
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 5;
+        target.transform.position = Vector2.right * 4;
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 10);
+        Assert.That(FieldRoot().childCount, Is.EqualTo(2));
+        int before = target.CurrentHealth;
+        Call("TriggerIceAge");
+        Call("TriggerIceAge");
+        Assert.That(target.CurrentHealth, Is.EqualTo(before - 40));
+        Assert.That(probe.Multiplier, Is.LessThan(.001f));
+        Assert.That(probe.Duration, Is.EqualTo(1f));
+        var center = FieldRoot().Find("Ice Age Burst Shards").GetComponent<SpriteRenderer>();
+        Assert.That(center.sprite, Is.SameAs(Resources.Load<Sprite>("CryoSpire")));
+        float startHeight = center.bounds.size.y;
+        clock.Now = .6;
+        Call("TickColdEffects");
+        Assert.That(center.bounds.size.y, Is.GreaterThan(startHeight));
+        var outer = FieldRoot().Find("Ice Age Ice Crystal 1").GetComponent<SpriteRenderer>();
+        Assert.That(outer.enabled, Is.True);
+        Assert.That(outer.sharedMaterial, Is.SameAs(center.sharedMaterial));
+        clock.Now = 1.1;
+        Call("TickColdEffects");
+        Assert.That(center.enabled || outer.enabled, Is.False);
+        Assert.That(FieldRoot().GetChild(0).GetComponent<SpriteRenderer>().enabled, Is.False);
+    }
+
+    [TestCase(.1f, false)]
+    [TestCase(1.5f, true)]
+    public void LargeTargetsSpreadWiderIceThatAlsoSlowsLateEntrants(float radius, bool reaches)
+    {
+        var clock = new Clock();
+        FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 3;
+        var target = Enemy(Vector2.right * 4, radius);
+        FieldSimulationActor.Attach(target.gameObject, clock);
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
+        var bystander = Enemy(new Vector2(4, 2.8f));
+        FieldSimulationActor.Attach(bystander.gameObject, clock);
+        var slow = bystander.gameObject.AddComponent<SlowProbe>();
+        Physics2D.SyncTransforms();
+        clock.Now = .4;
+        Call("TickColdEffects");
+        Assert.That(slow.Calls, Is.EqualTo(reaches ? 1 : 0));
+        Assert.That(bystander.CurrentHealth, Is.EqualTo(bystander.MaxHealth));
+    }
+
+    [Test]
+    public void IceFieldRequiresAnActualHitAndStartsAtTheFootOnLethalDamage()
+    {
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        var target = Enemy(Vector2.right * 3);
+        var foot = Create("Foot", new Vector2(3, -.6f));
+        foot.transform.SetParent(target.transform);
+        foot.AddComponent<BoxCollider2D>().offset = new Vector2(.2f, -.15f);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 2;
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 3;
+        _spray.ApplyDamage(Vector2.zero, Vector2.left, 1);
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 0);
+        Assert.That(FieldRoot(), Is.Null, "미해금, 빗나감, 피해 거절 시에는 지대를 만들지 않습니다.");
+
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, target.MaxHealth);
+        Assert.That(target.IsDead, Is.True);
+        Assert.That(FieldRoot().childCount, Is.EqualTo(1));
+        var patch = FieldRoot().GetChild(0).GetComponent<SpriteRenderer>();
+        Assert.That(Vector2.Distance(patch.transform.position, new Vector2(3.2f, -.75f)), Is.LessThan(.001f));
+        Assert.That(patch.sortingLayerName, Is.EqualTo("Territory"));
+        Assert.That(patch.sprite.name, Does.StartWith("CryoGroundSpread_"));
+    }
+
+    [Test]
+    public void IceSpreadsFromTheImpactAndRehitsRefreshWithoutRestarting()
+    {
+        var clock = new Clock();
+        FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 3;
+        var target = Enemy(Vector2.right * 3);
+        FieldSimulationActor.Attach(target.gameObject, clock);
+        var nearby = Enemy(new Vector2(3, 1.7f));
+        FieldSimulationActor.Attach(nearby.gameObject, clock);
+        var slow = nearby.gameObject.AddComponent<SlowProbe>();
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
+        var patch = FieldRoot().GetChild(0).GetComponent<SpriteRenderer>();
+        var first = patch.sprite;
+        clock.Now = .15;
+        Call("TickColdEffects");
+        var spreading = patch.sprite;
+        Assert.That(spreading, Is.Not.SameAs(first));
+        Assert.That(slow.Calls, Is.Zero);
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
+        Assert.That(FieldRoot().childCount, Is.EqualTo(1));
+        Assert.That(patch.sprite, Is.SameAs(spreading));
+        target.transform.position = Vector2.right * 6;
+        Physics2D.SyncTransforms();
+        clock.Now = .36;
+        Call("TickColdEffects");
+        Assert.That(patch.transform.position, Is.EqualTo(Vector3.right * 3));
+        Assert.That(patch.sprite.name, Is.EqualTo("CryoGroundSpread_40"));
+        Assert.That(slow.Calls, Is.EqualTo(1));
+        Assert.That(nearby.CurrentHealth, Is.EqualTo(nearby.MaxHealth));
+        clock.Now = 3.05;
+        Call("TickColdEffects");
+        Assert.That(patch.enabled, Is.True);
+        clock.Now = 3.16;
+        Call("TickColdEffects");
+        Assert.That(patch.enabled, Is.False);
+    }
+
+    private Transform FieldRoot() => (Transform)typeof(PlayerCryoSpray).GetField("_iceRoot", Private).GetValue(_spray);
+
+    [Test]
+    public void SeparateImpactsSpreadIndependentlyButOverlappingIceSlowsOncePerTick()
+    {
+        var clock = new Clock();
+        FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 3;
+        var upper = Enemy(new Vector2(4, .75f));
+        var lower = Enemy(new Vector2(4, -.75f));
+        FieldSimulationActor.Attach(upper.gameObject, clock);
+        FieldSimulationActor.Attach(lower.gameObject, clock);
+        _spray.ApplyDamage(Vector2.zero, Vector2.right, 1);
+        var ice = FieldRoot().GetComponentsInChildren<SpriteRenderer>();
+        Assert.That(ice.Length, Is.EqualTo(2));
+        Assert.That(new[] { ice[0].transform.position, ice[1].transform.position },
+            Is.EquivalentTo(new[] { upper.transform.position, lower.transform.position }));
+        Assert.That(ice[0].sharedMaterial, Is.SameAs(ice[1].sharedMaterial));
+
+        var between = Enemy(Vector2.right * 4);
+        FieldSimulationActor.Attach(between.gameObject, clock);
+        var slow = between.gameObject.AddComponent<SlowProbe>();
+        Physics2D.SyncTransforms();
+        clock.Now = .4;
+        Call("TickColdEffects");
+        Assert.That(slow.Calls, Is.EqualTo(1));
+        Assert.That(between.CurrentHealth, Is.EqualTo(between.MaxHealth));
+    }
+
+    [Test]
+    public void IceFieldSlowsLateEntrantsAndExpiresWithoutDoingDamage()
+    {
+        var clock = new Clock();
+        FieldSimulationActor.Attach(_spray.gameObject, clock);
+        var research = _spray.gameObject.AddComponent<PlayerSkillResearch>();
+        var ranks = (int[])typeof(PlayerSkillResearch).GetField("_passiveLevels", Private).GetValue(research);
+        ranks[(int)PlayerPassiveSkill.CryoTrait] = 3;
+        var hit = Enemy(new Vector2(3, 0));
+        FieldSimulationActor.Attach(hit.gameObject, clock);
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
+        hit.transform.position = new Vector2(0, 3);
+        var target = Enemy(new Vector2(3, 0));
+        FieldSimulationActor.Attach(target.gameObject, clock);
+        var probe = target.gameObject.AddComponent<SlowProbe>();
+        Physics2D.SyncTransforms();
+        clock.Now = 2.5;
+        Call("TickColdEffects");
+        Assert.That(probe.Calls, Is.EqualTo(1));
+        clock.Now = 3.1;
+        Call("TickColdEffects");
+        Assert.That(probe.Calls, Is.EqualTo(1));
+        // 지대가 모두 만료된 뒤 다시 적중하면 새 위치에서 얼음이 펼쳐집니다.
+        Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.up, 1), Is.True);
+        Assert.That(FieldRoot().childCount, Is.EqualTo(1));
+        Assert.That(FieldRoot().GetChild(0).position, Is.EqualTo(Vector3.up * 3));
+        target.transform.position = new Vector2(0, 3);
+        Physics2D.SyncTransforms();
+        clock.Now = 3.4;
+        Call("TickColdEffects");
+        Assert.That(probe.Calls, Is.EqualTo(2));
+        Assert.That(target.CurrentHealth, Is.EqualTo(target.MaxHealth));
+    }
+
+    [Test]
+    public void CryoSlowTakesPriorityOverHitFlashAndFadesToOriginalColor()
     {
         var clock = new Clock(); FieldSimulationActor.Attach(_spray.gameObject, clock);
         var target = Enemy(Vector2.right * 2); FieldSimulationActor.Attach(target.gameObject, clock);
@@ -86,25 +320,29 @@ public sealed class PlayerCryoSprayTests
         var visual = target.gameObject.AddComponent<EnemyHitDeathVisual>();
         typeof(EnemyHitDeathVisual).GetMethod("Awake", Private).Invoke(visual, null);
         visual.ResetPresentation();
-        var elapsed = typeof(EnemyHitDeathVisual).GetField("_hitFlashElapsed", Private);
-        var update = typeof(EnemyHitDeathVisual).GetMethod("Update", Private);
+        var elapsed = typeof(EnemyHitDeathVisual).GetField("_hitReactionElapsed", Private);
+        var update = typeof(EnemyHitDeathVisual).GetMethod("LateUpdate", Private);
         target.DamageApplied += (_, _, _) => visual.PlayHitFlash();
 
         int hpBeforeSpray = target.CurrentHealth;
         Assert.That(_spray.ApplyDamage(Vector2.zero, Vector2.right, 1), Is.True);
         Assert.That(target.CurrentHealth, Is.EqualTo(hpBeforeSpray - 1));
         Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(.8f).Within(.001f));
-        Assert.That(display.color.r, Is.GreaterThan(original.r));
-        Assert.That(display.color.b, Is.LessThan(original.b));
+        // 적의 냉기 틴트가 일반 피격 색을 덮으며 감속 종료 후 잠깐에 걸쳐 사라집니다.
+        var cold = display.color;
+        Assert.That(cold.r, Is.LessThan(original.r));
+        Assert.That(cold.b, Is.GreaterThan(cold.r));
         Assert.That(display.color.a, Is.EqualTo(original.a));
         elapsed.SetValue(visual, .12f);
         update.Invoke(visual, null);
-        Assert.That(display.color, Is.EqualTo(original));
+        Assert.That(display.color, Is.EqualTo(cold));
         Assert.That(movement.SlowSpeedMultiplier, Is.LessThan(1f));
 
         clock.Now = 1.51;
         update.Invoke(visual, null);
         Assert.That(movement.SlowSpeedMultiplier, Is.EqualTo(1f));
+        clock.Now = 1.7;
+        update.Invoke(visual, null);
         Assert.That(display.color, Is.EqualTo(original));
     }
 

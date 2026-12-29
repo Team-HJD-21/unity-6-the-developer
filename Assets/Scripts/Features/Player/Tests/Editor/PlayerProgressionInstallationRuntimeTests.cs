@@ -83,6 +83,140 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator VersionOneBaseStatsImportOnlyTheFirstSuccessfulWorldResearch()
+    {
+        using (var xp = ExperienceStep(1900)) xp.Apply();
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        var growth = (ICheckpointParticipant)stats;
+        var settings = (PlayerBaseStatsSettings)typeof(PlayerBaseStats)
+            .GetField("_settings", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stats);
+        var legacy = _codec.Write(growth.Key, 1, growth.Kind, w =>
+        {
+            _codec.WriteText(w, "installation-player");
+            w.Write(_experience.MaximumLevel);
+            w.Write(settings.AttackPerPoint); w.Write(settings.MovementPerPoint);
+            w.Write(settings.CriticalChancePerPoint); w.Write(settings.CriticalChanceCap);
+            w.Write(settings.CriticalDamageMultiplier); w.Write(settings.PointsPerLevelReward);
+            w.Write(0); w.Write(0); w.Write(0);
+            w.Write(2); w.Write(2); w.Write(10);
+        });
+        using (var step = growth.PrepareRestore(RestoreContext(legacy), legacy, _codec)) step.Apply();
+        yield return null;
+        Assert.That(stats.IsRewardClaimed(2), Is.True);
+        Assert.That(stats.IsRewardClaimed(10), Is.True);
+        Assert.That(stats.IsRewardClaimed(3), Is.False);
+        Assert.That(_research.Tokens, Is.EqualTo(2));
+
+        // 월드 복원 전 XP 등의 이유로 개인 저장을 다시 기록해도 이전 기회가 남아야 합니다.
+        var interim = growth.Capture(_context, _codec);
+        using (var step = growth.PrepareRestore(RestoreContext(interim), interim, _codec)) step.Apply();
+        var world = (ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();
+        var empty = world.Capture(_context, _codec);
+        Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+        Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.DualWield), Is.True);
+        var upgraded = world.Capture(_context, _codec);
+        using (var step = world.PrepareRestore(RestoreContext(empty), empty, _codec)) step.Apply();
+
+        int saves = 0;
+        stats.GrowthChanged += _ => saves++;
+        using (var step = world.PrepareRestore(RestoreContext(upgraded), upgraded, _codec))
+        {
+            step.Apply();
+            step.Rollback();
+        }
+        Assert.That(saves, Is.Zero);
+        Assert.That(_research.IsUnlocked(PlayerSkillId.DualWield), Is.False);
+        using (var step = world.PrepareRestore(RestoreContext(upgraded), upgraded, _codec)) step.Apply();
+        Assert.That(saves, Is.EqualTo(1));
+        var migrated = growth.Capture(_context, _codec);
+        using (var step = growth.PrepareRestore(RestoreContext(migrated), migrated, _codec)) step.Apply();
+        using (var step = world.PrepareRestore(RestoreContext(empty), empty, _codec)) step.Apply();
+        yield return null;
+        Assert.That(_research.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(1));
+        Assert.That(_research.Candidate(1), Is.EqualTo(PlayerSkillId.DualWield));
+        Assert.That(_research.Tokens, Is.Zero);
+        Assert.That(saves, Is.EqualTo(1));
+    }
+
+    [UnityTest]
+    public IEnumerator PersonalResearchSurvivesAnOlderWorldAndRefundsOnlyOnce()
+    {
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        var growth = (ICheckpointParticipant)stats;
+        var world = (ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();
+        using (var step = ExperienceStep(1900)) step.Apply();
+        yield return null;
+        Assert.That(stats.TryClaimAllRewards(), Is.True);
+        int available = _research.Tokens;
+        var oldWorld = world.Capture(_context, _codec);
+        int saves = 0;
+        int notifications = 0;
+        stats.Changed += () => notifications++;
+        stats.GrowthChanged += urgency =>
+        {
+            Assert.That(urgency, Is.EqualTo(GrowthSaveUrgency.Immediate));
+            saves++;
+        };
+        Assert.That(stats.TryInvest(PlayerBaseStat.Attack), Is.True);
+        Assert.That(_research.TryUpgrade(PlayerSkillId.Bomb), Is.True);
+        Assert.That(notifications, Is.EqualTo(1));
+        var saved = growth.Capture(_context, _codec);
+        Assert.That(stats.TryRefund(PlayerBaseStat.Attack), Is.True);
+        Assert.That(notifications, Is.EqualTo(2));
+        Assert.That(saves, Is.EqualTo(3));
+        using (var restore = growth.PrepareRestore(RestoreContext(saved), saved, _codec))
+        {
+            restore.Apply();
+            Assert.That(stats.Invested(PlayerBaseStat.Attack), Is.EqualTo(1));
+            restore.Rollback();
+            Assert.That(stats.Invested(PlayerBaseStat.Attack), Is.Zero);
+        }
+        using (var step = growth.PrepareRestore(RestoreContext(saved), saved, _codec)) step.Apply();
+        using (var step = world.PrepareRestore(RestoreContext(oldWorld), oldWorld, _codec)) step.Apply();
+        yield return null;
+        Assert.That(stats.Invested(PlayerBaseStat.Attack), Is.EqualTo(1));
+        Assert.That(_research.Level(PlayerSkillId.Bomb), Is.EqualTo(2));
+        Assert.That(_research.Tokens, Is.EqualTo(available - 2));
+        Assert.That(saves, Is.EqualTo(3));
+        notifications = 0;
+        Assert.That(stats.TryResetInvestments(), Is.True);
+        Assert.That(stats.TryResetInvestments(), Is.False);
+        Assert.That(notifications, Is.EqualTo(1));
+        Assert.That(saves, Is.EqualTo(4));
+        Assert.That(_research.Tokens, Is.EqualTo(available - 1));
+    }
+
+    [UnityTest]
+    public IEnumerator VersionNineKeepsLegacyRangeAndAlreadyPaidLevels()
+    {
+        using (var step = ExperienceStep(1900)) step.Apply();
+        yield return null;
+        var stats = _player.GetComponent<PlayerBaseStats>();
+        Assert.That(stats.TryClaimAllRewards(), Is.True);
+        var world = (ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();
+        var section = _codec.Write(world.Key, 9, CheckpointSectionKind.World, w =>
+        {
+            _codec.WriteText(w, "installation-player");
+            w.Write(0); w.Write(0); w.Write(true);
+            w.Write(7); w.Write(20); w.Write(1 << (int)PlayerSkillId.Bomb);
+            w.Write((int)PlayerSkillId.Bomb);
+            for (int i = 0; i < 3; i++) w.Write(0);
+            for (int i = 0; i <= (int)PlayerSkillId.CryoBurst; i++) w.Write(0);
+            w.Write(0);
+            // 5레벨까지 5개, 이후 10·15레벨의 보상도 이미 지급된 저장입니다.
+            w.Write(5); w.Write(5); w.Write(2); w.Write(10); w.Write(15);
+            w.Write(0f); w.Write(0f); w.Write(0f);
+        });
+        using (var step = world.PrepareRestore(RestoreContext(section), section, _codec)) step.Apply();
+        yield return null;
+        Assert.That(_research.Tokens, Is.EqualTo(7 + 15 - 2));
+        _research.enabled = false;
+        _research.enabled = true;
+        Assert.That(_research.Tokens, Is.EqualTo(20));
+    }
+
+    [UnityTest]
     public IEnumerator RestoredAndMissedLevelsPayClaimedMilestonesWithoutRefundingSpentTokens()
     {
         Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
@@ -92,19 +226,19 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         Assert.That(_experience.Level,Is.EqualTo(20));Assert.That(levelUps,Is.Zero);
         Assert.That(_research.Tokens,Is.Zero);Assert.That(_armory.State.Tokens,Is.Zero);
         Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
-        Assert.That(_research.Tokens,Is.EqualTo(3));Assert.That(_armory.State.Tokens,Is.EqualTo(3));
+        Assert.That(_research.Tokens,Is.EqualTo(19));Assert.That(_armory.State.Tokens,Is.EqualTo(3));
         Assert.That(_research.TryUnlock(PlayerSkillId.PlayerTurret),Is.True);Assert.That(_research.TryUpgrade(PlayerSkillId.Bomb),Is.True);
         Assert.That(_armory.State.Upgrade(WeaponType.DefaultGun),Is.True);
         using(var step=ExperienceStep(1900))step.Apply();
         yield return null;
-        Assert.That(_research.Tokens,Is.EqualTo(1));Assert.That(_armory.State.Tokens,Is.EqualTo(2));
+        Assert.That(_research.Tokens,Is.EqualTo(17));Assert.That(_armory.State.Tokens,Is.EqualTo(2));
         _research.enabled=false;_armory.enabled=false;
         Assert.That(_experience.AddExperience(1000),Is.True);
         Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         _research.enabled=true;_armory.enabled=true;
-        Assert.That(_research.Tokens,Is.EqualTo(2));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
+        Assert.That(_research.Tokens,Is.EqualTo(27));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
         _research.enabled=false;_armory.enabled=false;_research.enabled=true;_armory.enabled=true;
-        Assert.That(_research.Tokens,Is.EqualTo(2));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
+        Assert.That(_research.Tokens,Is.EqualTo(27));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
     }
     [UnityTest]
     public IEnumerator FailedExperienceRestoreDoesNotPayTheIntermediateLevel()
@@ -123,7 +257,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         }
         yield return null;
         Assert.That(_research.Tokens,Is.Zero);Assert.Throws<InvalidDataException>(()=>LegacySkillStep(1));
-        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(7));
+        var writer=(ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();Assert.That(writer.Capture(_context,_codec).Version,Is.EqualTo(writer.Version));
     }
 
     [UnityTest]

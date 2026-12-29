@@ -10,7 +10,6 @@ public sealed partial class PlayerSkillResearch : IFieldTurretCampaignResearchOw
     private const int MaximumCampaigns = 256;
     private Dictionary<string, TurretCampaign> _turretCampaigns = new(StringComparer.Ordinal);
     private int _campaignTokenSpent;
-    internal bool HasPersonalResearch { get; private set; }
     private Func<FieldTurretResearchSession> _openCampaignResearch;
     private Func<IDisposable> _acquireResearchInput;
     private FieldTurretResearchPanel _campaignPanel;
@@ -53,7 +52,7 @@ public sealed partial class PlayerSkillResearch : IFieldTurretCampaignResearchOw
 
     bool IFieldTurretCampaignResearchOwner.TryCommitCampaignResearch(string campaign, FieldTurretResearchSnapshot research, Action flush)
     {
-        if (string.IsNullOrWhiteSpace(campaign) || research == null || flush == null ||
+        if (PracticeEnabled || string.IsNullOrWhiteSpace(campaign) || research == null || flush == null ||
             research.tokens > Tokens || research.tokens < 0) return false;
         var progress = research.RestoreProgress();
         bool hadPrevious = _turretCampaigns.TryGetValue(campaign, out var previous);
@@ -68,6 +67,7 @@ public sealed partial class PlayerSkillResearch : IFieldTurretCampaignResearchOw
         try
         {
             Changed?.Invoke();
+            _baseStats?.OnResearchInvestment(baseStat: false);
             flush();
             return true;
         }
@@ -90,8 +90,7 @@ public sealed partial class PlayerSkillResearch : IFieldTurretCampaignResearchOw
     {
         _turretCampaigns = new Dictionary<string, TurretCampaign>(state.Campaigns, StringComparer.Ordinal);
         _campaignTokenSpent = state.TotalSpent;
-        HasPersonalResearch = state.IsStored;
-        Restore(state.Player);
+        RestorePersonalResearch(state.Player, state.IsStored);
     }
 
     internal readonly struct TurretCampaign
@@ -138,11 +137,12 @@ public sealed partial class PlayerSkillResearch : IFieldTurretCampaignResearchOw
             }
         }
 
-        internal static PersonalResearchState Read(BinaryReader reader, ICheckpointPayloadCodec codec)
+        internal static PersonalResearchState Read(BinaryReader reader, ICheckpointPayloadCodec codec, bool hasCampaigns)
         {
-            var player = Snapshot.Read(reader, hasLegacyUnlocks: true, hasClaimHistory: true, hasPrecisionShot: true);
+            var player = Snapshot.Read(reader, PlayerSkillId.OrbitalStrike, legacy: false,
+                hasLegacyUnlocks: true, hasClaimHistory: true, version: SupportSaveVersion);
             var campaigns = new Dictionary<string, TurretCampaign>(StringComparer.Ordinal);
-            int count = codec.ReadCount(reader, MaximumCampaigns);
+            int count = hasCampaigns ? codec.ReadCount(reader, MaximumCampaigns) : 0;
             for (int i = 0; i < count; i++)
             {
                 string key = codec.ReadText(reader);

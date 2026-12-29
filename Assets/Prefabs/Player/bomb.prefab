@@ -229,7 +229,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerBombExplosion
   _bombVisual: {fileID: 6757870014131357828}
   _damage: 250
-  _radius: 9
+  _radius: 7.6
   _fuseSeconds: 2.1
   _effectSeconds: 0.8
   _animator: {fileID: 0}
@@ -251,6 +251,7 @@ MonoBehaviour:
   _body: {fileID: 5991018625898441018}
   _explosionAnimator: {fileID: 9500002}
   _explosionDiameterAtScaleOne: 4.19688
+  _explosionSpriteScale: 1.1842105
   _displayFont: {fileID: 11400000, guid: 166b688a4516207439d5ad9c643bd8aa, type: 2}
   _displayOffset: {x: 0, y: 0.06}
   _displayAnchor: {fileID: 1643181227209277852}
