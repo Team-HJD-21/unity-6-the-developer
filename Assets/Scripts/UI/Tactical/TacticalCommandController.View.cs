@@ -12,6 +12,7 @@ public sealed partial class TacticalCommandController
 {
     private readonly Dictionary<Image, Image> _turretDetails = new();
     private TacticalGoalArrow _playerHeading;
+    private MissionHealthRing _teammateMapRing;
     private readonly List<(Vector2 point, int count)> _labelGroups = new();
     private readonly List<Vector2> _placedEnemyLabels = new();
     internal static readonly Vector2 EnemyBadgeSize = new(60, 24);
@@ -165,6 +166,7 @@ public sealed partial class TacticalCommandController
                 View.ControlMarker.rectTransform.sizeDelta=Vector2.one*31*readableScale;
                 View.ControlMarker.rectTransform.anchoredPosition = WorldCanvasPoint(OutputCamera.WorldToScreenPoint(cuPoint)) + Vector2.up * (29*readableScale)+_cuVitality.Offset(Time.unscaledTime)*readableScale;
             }
+            RenderTeammateOnMap(readableScale);
         }
         if(DisplayedRegions!=null && View.TerritoryFill.texture!=null)
         {
@@ -174,6 +176,41 @@ public sealed partial class TacticalCommandController
             View.TerritoryFill.rectTransform.anchoredPosition=(a+b)*.5f;View.TerritoryFill.rectTransform.sizeDelta=b-a;
         }
         View.WorldGraphic.SetVerticesDirty(); View.OverviewGraphic.SetVerticesDirty();
+    }
+
+    private void RenderTeammateOnMap(float scale)
+    {
+        bool available = TryGetTeammate(out var position, out float health);
+        Vector2 screen = available ? OutputCamera.WorldToScreenPoint(position) : Vector2.zero;
+        bool visible = available && IsInMapViewport(screen);
+        RenderPartnerMarker(ref _teammateMapRing, View.WorldClip, visible, visible ? WorldCanvasPoint(screen) : default,
+            scale, health);
+    }
+
+    private void RenderPartnerMarker(ref MissionHealthRing ring, Transform parent, bool visible,
+        Vector2 point, float scale, float health)
+    {
+        if (ring == null && visible)
+        {
+            var marker = new GameObject("Field partner", typeof(RectTransform));
+            var rect = (RectTransform)marker.transform;
+            rect.SetParent(parent, false);
+            rect.sizeDelta = Vector2.one * 34;
+            ring = MissionHealthRing.Mount(rect, 34);
+            var icon = new GameObject("Teammate", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            icon.rectTransform.SetParent(rect, false);
+            icon.rectTransform.sizeDelta = Vector2.one * 20;
+            icon.sprite = Style.Common.Get("owner_player");
+            icon.color = TeamPingColor;
+            icon.raycastTarget = false;
+        }
+        if (ring == null) return;
+        var root = (RectTransform)ring.transform.parent;
+        root.gameObject.SetActive(visible);
+        if (!visible) return;
+        root.anchoredPosition = point;
+        root.localScale = Vector3.one * scale;
+        ring.Set(health, TeamPingColor);
     }
 
     private void RenderEnemyLabels(float scale)

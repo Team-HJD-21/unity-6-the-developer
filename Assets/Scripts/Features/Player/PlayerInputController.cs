@@ -19,6 +19,7 @@ internal abstract class PlayerInputController
     public virtual void Activate() { }
     public virtual void Deactivate() { }
     public virtual void SampleFrame() { }
+    public virtual bool IsSkillHeld(int slot) => false;
     public abstract bool ResolvePrimaryAttack(bool canAttack);
     public abstract void CancelAttackGesture();
 

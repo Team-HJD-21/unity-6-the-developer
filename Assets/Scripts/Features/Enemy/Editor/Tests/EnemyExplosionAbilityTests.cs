@@ -170,6 +170,46 @@ public sealed class EnemyExplosionAbilityTests
         Assert.That(agent.isStopped, Is.True);
     }
 
+    [Test]
+    public void QueenGel_UsesFootPivotForSplashAndKeepsDirectAndFacilityHits()
+    {
+        const float radius = .75f;
+        const int damage = 12;
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemies/Runtime/Projectile/SlimeQueenGel.prefab");
+        var source = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+        _objects.Add(source);
+        source.transform.position = Origin;
+        Physics2D.SyncTransforms();
+        Vector3 center = Origin;
+        EnemyExplosionTargetProbe PlayerAt(float distance)
+        {
+            var player = CreateTarget("Player", center + Vector3.right * distance);
+            player.TargetType = TargetType.Player;
+            player.gameObject.layer = LayerMask.NameToLayer("PlayerFeetBox");
+            var sensor = player.gameObject.AddComponent<CircleCollider2D>();
+            sensor.radius = 4.5f;
+            sensor.isTrigger = true;
+            return player;
+        }
+        var edge = PlayerAt(radius);
+        var outside = PlayerAt(radius + .01f);
+        var detectorOnly = PlayerAt(radius + 4f);
+        var direct = PlayerAt(radius + .2f);
+        var turret = CreateTarget("Turret", center + Vector3.left * (radius + .2f));
+        turret.GetComponent<BoxCollider2D>().isTrigger = true;
+        Physics2D.SyncTransforms();
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var projectile = source.GetComponent<EnemyExplosionProjectile>();
+        typeof(EnemyDamageProjectile).GetField("_projectileDamage", hidden).SetValue(projectile, damage);
+        typeof(EnemyExplosionProjectile).GetMethod("OnHit", hidden).Invoke(projectile, new object[] { direct });
+        Assert.That(edge.CurrentHealth, Is.EqualTo(100 - damage));
+        Assert.That(outside.CurrentHealth, Is.EqualTo(100));
+        Assert.That(detectorOnly.CurrentHealth, Is.EqualTo(100));
+        Assert.That(direct.CurrentHealth, Is.EqualTo(100 - damage));
+        Assert.That(turret.CurrentHealth, Is.EqualTo(100 - damage));
+    }
+
     private GameObject Create(string name, Vector3 position)
     {
         var instance = new GameObject(name);
@@ -199,7 +239,7 @@ public sealed class EnemyExplosionTargetProbe : MonoBehaviour, ITargetable, IDam
 
     public bool Available = true;
     public Transform TargetTransform => transform;
-    public TargetType TargetType => global::TargetType.Turret;
+    public TargetType TargetType { get; set; } = global::TargetType.Turret;
     public int MaxAttackers => 10;
     public int AssignedAttackerCount { get; private set; }
     public float HealthRatio => CurrentHealth / (float)MaxHealth;

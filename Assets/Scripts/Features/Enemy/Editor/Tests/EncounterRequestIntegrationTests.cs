@@ -1,11 +1,15 @@
-// 실제 Initial_Stage에서 정식 요청·재전송·변조 요청과 생성 수를 대조합니다.
+// EnemyTest에서는 안전장치 복귀와 롤백을, Initial_Stage에서는 정식 요청·재전송·변조 요청과 생성 수를 대조합니다.
 // 1인 Host 검증이며 원격 Client 전송을 대신하지 않습니다.
 using System;
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation.Scene;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -20,6 +24,107 @@ public sealed class EncounterRequestIntegrationTests
     {
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
+    /// <summary>
+    /// 실제 Host에서 안전장치 저장 전후의 적 데이터를 비교합니다. 재도전에는 슬라임과 탄환이 남지 않아야 하며,
+    /// 다른 참여자의 복원 실패로 롤백하면 이전 페어와 탄환이 한 번씩만 돌아와야 합니다.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator ActualHost_SlimePairIsTransientButSurvivesRollback()
+    {
+        // 자동 편성이 꺼진 씬에서 페어 생성 전후의 적 자료만 비교합니다.
+        EditorSceneManager.OpenScene("Assets/Scenes/Tests/EnemyTest.unity", OpenSceneMode.Single);
+        yield return new EnterPlayMode();
+        var launcher = Object.FindAnyObjectByType<EncounterSceneBinding>();
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while ((!launcher.IsServer || launcher.BoundMatchId.IsEmpty || launcher.ExecutionTarget == null ||
+                !launcher.ExecutionTarget.CanSpawn) && Time.realtimeSinceStartup < deadline) yield return null;
+
+        var executor = launcher.ExecutionTarget;
+        Assert.That(executor.CanSpawn, Is.True);
+        var writer = ((ICheckpointParticipantProvider)launcher).GetCheckpointParticipants().Single(p => p.Key == "world/enemies");
+        var codec = new BinaryCheckpointPayloadCodec();
+        var config = new MatchConfig(launcher.BoundMatchId, MatchMode.Story, new StageId("stage"), new DefinitionId("normal"),
+            "test", 1, new[] { new PlayerLoadoutSnapshot(new PlayerId("local-player"), null) });
+        var context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
+        // EnemyTest의 연습 표적도 실제 플레이어처럼 롤백 후 분대 타깃으로 다시 찾을 수 있어야 합니다.
+        foreach (var target in Object.FindObjectsByType<EnemyDamageTestTarget>(FindObjectsSortMode.None))
+            CheckpointActorFactory.EnsureIdentity(target.gameObject);
+        var before = writer.Capture(context, codec);
+        Assert.That(before.Version, Is.EqualTo(7));
+
+        var point = executor.SpawnPointList.GetAvailableSpawnPoints().First(p => p.SpawnPointId == "EnemyTest-03_Movement");
+        var pair = new SpawnInstruction("MidbossSlimePair", point.SpawnPointId,
+            new[] { new EnemySpawnEntry("SlimeKing", 1), new EnemySpawnEntry("SlimeQueen", 1) });
+        Assert.That(executor.Execute(pair), Is.EqualTo(2));
+        var kingHealth = Object.FindAnyObjectByType<SlimeKingSpikeAbility>().GetComponent<EnemyHealth>();
+        kingHealth.TakeDamage(10);
+        int woundedHealth = kingHealth.CurrentHealth;
+        Assert.That(woundedHealth, Is.LessThan(kingHealth.MaxHealth));
+        var queen = Object.FindAnyObjectByType<SlimeQueenVolleyAbility>();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Runtime/Projectile/SlimeQueenGel.prefab");
+        var shot = Object.Instantiate(prefab).GetComponent<SlimeQueenGelProjectile>();
+        shot.BindOwner(queen);
+        shot.Initialize(1, Vector2.right);
+        shot.NetworkObject.Spawn();
+        // 같은 프레임에서 비교해 기존 일반 적의 이동이나 시간 변화가 섞이지 않게 합니다.
+        Assert.That(writer.Capture(context, codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+        var data = new CheckpointData(Guid.NewGuid(), DateTimeOffset.UtcNow, config.MatchId, config.StageId,
+            config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, 0, 1, new[] { before });
+        var restore = new CheckpointRestoreContext(context, data, CheckpointRestorePolicy.Default);
+        var enraged = typeof(SlimeMidbossEnrage).GetProperty("IsEnraged", BindingFlags.Instance | BindingFlags.NonPublic);
+        using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, before, codec))
+        {
+            step.Apply();
+            step.ResolveReferences();
+            Assert.That(LivePair().Length, Is.Zero);
+            Assert.That(LiveShots(), Is.Zero);
+
+            step.Rollback();
+            step.ResolveRollbackReferences();
+            var restored = LivePair();
+            Assert.That(restored.Length, Is.EqualTo(2));
+            Assert.That(LiveShots(), Is.EqualTo(1));
+            var partner = typeof(SlimeMidbossEnrage).GetProperty("Partner",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(partner.GetValue(restored[0]), Is.EqualTo(restored[1].transform));
+            Assert.That(partner.GetValue(restored[1]), Is.EqualTo(restored[0].transform));
+
+            var king = restored.Single(s => s.GetComponent<SlimeKingSpikeAbility>() != null);
+            Assert.That(king.GetComponent<EnemyHealth>().CurrentHealth, Is.EqualTo(woundedHealth));
+
+            // 퀸이 먼저 죽어 광폭화가 시작되어도 생존한 킹과 남은 퀸 탄환은 저장하지 않습니다.
+            var health = restored.Single(s => s.GetComponent<SlimeQueenVolleyAbility>() != null).GetComponent<EnemyHealth>();
+            health.TakeDamage(9999);
+            Assert.That(health.IsDead, Is.True);
+            Assert.That(enraged.GetValue(king), Is.True);
+            Assert.That(LiveShots(), Is.EqualTo(1));
+            Assert.That(writer.Capture(context, codec).CopyPayload(), Is.EqualTo(before.CopyPayload()));
+        }
+        // 복원 직전 필드 시각이 멈춰도 광폭화 종료를 기다리지 않고 이전 전투를 정리해야 합니다.
+        using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, before, codec))
+        {
+            step.Apply();
+            step.ResolveReferences();
+            Assert.That(LivePair().Length, Is.Zero);
+            Assert.That(LiveShots(), Is.Zero);
+        }
+        Assert.That(executor.Execute(pair), Is.EqualTo(2));
+        var retry = LivePair();
+        Assert.That(retry.Length, Is.EqualTo(2));
+        foreach (var slime in retry)
+        {
+            var health = slime.GetComponent<EnemyHealth>();
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth));
+            Assert.That(enraged.GetValue(slime), Is.False);
+        }
+        yield return new ExitPlayMode();
+
+        static SlimeMidbossEnrage[] LivePair() =>
+            Object.FindObjectsByType<SlimeMidbossEnrage>(FindObjectsSortMode.None).Where(s => s.IsSpawned).ToArray();
+        static int LiveShots() =>
+            Object.FindObjectsByType<SlimeQueenGelProjectile>(FindObjectsSortMode.None).Count(s => s.IsSpawned);
+    }
+
     [UnityTest]
     public IEnumerator ActualHost_ExecutesOnceAndRejectsChangedPayloadAndIssuer()
     {

@@ -116,7 +116,63 @@ namespace TeamHJD.Game.Tests.EditMode
             host.MarkLocalReady(); Assert.That(host.TryStart(), Is.False);
         }
         [Test]
-        public void CohortDisconnectEndsBothSides_ObserverFailureDoesNotSkipCleanup()
+        public void RunningGuestDisconnectKeepsHostAndSlotButRevokesInputAndResultDelivery()
+        {
+            var session = new Session(true, 0);
+            var channel = new Channel { Id = 0 };
+            var guest = new Channel { Id = 42, Other = channel };
+            channel.Other = guest;
+            using var host = new NetworkMatchCoordinator(session, channel);
+            using var client = new NetworkMatchCoordinator(new Session(false, 42), guest);
+            Assert.That(host.TryPrepare(Config(true), Grid(), RegionPolicyMode.Static, Bindings(true)), Is.True);
+            var original = host.Descriptor;
+            host.MarkLocalReady();
+            client.MarkLocalReady();
+            Assert.That(host.TryStart(), Is.True);
+            session.Disconnect(99);
+            Assert.That(host.TryResolveParticipant(42, out _), Is.True);
+            session.Disconnect(42);
+            session.Disconnect(42);
+            Assert.That(host.IsGameplayRunning, Is.True);
+            Assert.That(host.Descriptor, Is.SameAs(original));
+            Assert.That(host.ConnectedParticipantCount, Is.EqualTo(1));
+            Assert.That(host.TryResolveParticipant(0, out var owner) && owner == Host, Is.True);
+            Assert.That(host.TryResolveParticipant(42, out _), Is.False);
+            Assert.That(original.TryGetSlot(42, out int slot) && slot == 1, Is.True);
+
+            var id = original.Config.MatchId;
+            var result = new MatchResult(id, MatchOutcome.Defeat, 0, DateTimeOffset.UtcNow);
+            var receipt = new RewardReceipt(id, result.Outcome, Array.Empty<CurrencyDelta>());
+            Assert.That(host.TryPublishCompletion(new MatchCompletion(result, receipt)), Is.True);
+            Assert.That(host.HasPendingCompletion, Is.False);
+            Assert.That(client.Completion, Is.Null);
+            Assert.That(host.TryEnd(), Is.True);
+            Assert.That(client.IsGameplayRunning, Is.True, "The retired connection must not receive Ended.");
+            Assert.That(host.TryPrepare(Config(true), Grid(), RegionPolicyMode.Static, Bindings(true)), Is.True);
+            Assert.That(host.TryResolveParticipant(42, out _), Is.True);
+            Assert.That(host.ConnectedParticipantCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void LosingTheHostStillEndsTheGuestMatch()
+        {
+            var session = new Session(false, 42);
+            var channel = new Channel { Id = 42 };
+            var server = new Channel { Id = 0, Other = channel };
+            channel.Other = server;
+            using var host = new NetworkMatchCoordinator(new Session(true, 0), server);
+            using var guest = new NetworkMatchCoordinator(session, channel);
+            Assert.That(host.TryPrepare(Config(true), Grid(), RegionPolicyMode.Static, Bindings(true)), Is.True);
+            host.MarkLocalReady();
+            guest.MarkLocalReady();
+            Assert.That(host.TryStart(), Is.True);
+            session.Disconnect(0);
+            Assert.That(guest.Phase, Is.EqualTo(NetworkMatchPhase.Ended));
+            Assert.That(guest.ConnectedParticipantCount, Is.Zero);
+        }
+
+        [Test]
+        public void PreparingGuestDisconnectEndsBothSides_ObserverFailureDoesNotSkipCleanup()
         {
             var hs = new Session(true, 0); var cs = new Session(false, 42);
             var hc = new Channel { Id = 0 }; var cc = new Channel { Id = 42 }; hc.Other = cc; cc.Other = hc;

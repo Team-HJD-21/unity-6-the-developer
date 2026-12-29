@@ -20,6 +20,7 @@ namespace TeamHJD.Game.Presentation
         private readonly SkillPickerInput _skillInputBefore;
         private readonly FacilityAlertPlacement _facilityAlertsBefore;
         private readonly bool _reduceMotionBefore;
+        private readonly bool _teammateBearingBefore;
         private readonly int _lowFacilityHealthBefore, _facilityHitHoldBefore;
         private readonly FieldSettingsTabs _fieldTabs;
         private readonly GameAudioSettings _audio;
@@ -40,6 +41,7 @@ namespace TeamHJD.Game.Presentation
             _skillInputBefore = display.SkillInput;
             _facilityAlertsBefore = display.FacilityAlerts;
             _reduceMotionBefore = display.ReduceHudMotion;
+            _teammateBearingBefore = display.ShowTeammateBearing;
             _lowFacilityHealthBefore = display.LowFacilityHealthPercent;
             _facilityHitHoldBefore = display.FacilityHitHoldSeconds;
             _audio = audio ?? new GameAudioSettings(); _audioBefore = _audio.Values;
@@ -82,6 +84,7 @@ namespace TeamHJD.Game.Presentation
             _display.SkillInput = SkillPickerInput.Scroll;
             _display.FacilityAlerts = FacilityAlertPlacement.ScreenEdge;
             _display.ReduceHudMotion = false;
+            _display.ShowTeammateBearing = true;
             _display.LowFacilityHealthPercent = 10;
             _display.FacilityHitHoldSeconds = 0;
             _fieldTabs.RefreshLabels();
@@ -120,6 +123,7 @@ namespace TeamHJD.Game.Presentation
                 _display.SkillInput = _skillInputBefore;
                 _display.FacilityAlerts = _facilityAlertsBefore;
                 _display.ReduceHudMotion = _reduceMotionBefore;
+                _display.ShowTeammateBearing = _teammateBearingBefore;
                 _display.LowFacilityHealthPercent = _lowFacilityHealthBefore;
                 _display.FacilityHitHoldSeconds = _facilityHitHoldBefore;
             }

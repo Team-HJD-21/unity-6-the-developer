@@ -51,6 +51,7 @@ public partial class EnemySpawnExecutor : IFieldSimulationConsumer
             _fieldActors.ContainsKey(enemy)) return;
         // NGO 객체의 제거는 Host Executor가 담당합니다. Client에서 직접 Destroy하지 않습니다.
         _fieldActors.Add(enemy, FieldSimulationActor.Attach(enemy.gameObject, _fieldTime, _gameplay));
+        if (IsServer) BindBossRandom(enemy);
     }
 
     private void UnbindEnemyTime(EnemyNetworkController enemy)

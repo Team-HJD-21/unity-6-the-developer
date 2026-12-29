@@ -13,6 +13,9 @@ public sealed class EnemyAssassinAbility : EnemyCloseRangeAbility
 
     public override bool IsExecuting => _isExecuting;
 
+    /// <summary>은신 연출이 눈빛과 본체 노출을 맞추는 데 사용하는 공격 준비 시간(초)입니다.</summary>
+    internal float AttackWindupSeconds => attackWindupDuration;
+
     // Unity 생명주기
 
     /// <summary>공격 준비 대기를 취소하고 실행 잠금을 해제한다.</summary>

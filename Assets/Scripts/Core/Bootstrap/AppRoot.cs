@@ -207,6 +207,7 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("AppRoot has already been initialized.");
 
             Services = services ?? throw new ArgumentNullException(nameof(services));
+            if (Services.Platform is SteamPlatformService steam) steam.SignedIn += OnSteamSignedIn;
             DisplaySettings = new UiDisplaySettings();
             AudioSettings = new GameAudioSettings();
             if (UnityEngine.Application.isPlaying)
@@ -229,7 +230,8 @@ namespace TeamHJD.Game.Bootstrap
                     Services.Alerts, AudioSettings,
                     () => LastMissionRecoveryError, RetryPendingMissionRecoveryAsync,
                     () => _activeMission?.Recovery, UseMissionSafetyAsync,
-                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync);
+                    TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync,
+                    ReadHubParty, ChangeHubPartyAsync);
         }
 
         // Scene 조립부의 권위 시계를 현재 Match와 함께 보관합니다. 저장·복귀가 없어도 사용합니다.
@@ -241,11 +243,13 @@ namespace TeamHJD.Game.Bootstrap
         }
 
         private IDisposable TryPauseSoloMatchFromMenu() =>
-            IsCurrentMatchRunning && _currentMatch.Config.Players.Count == 1 && _currentMatchTime?.IsGameplayRunning == true
+            IsCurrentMatchRunning && _currentMatchTime?.IsGameplayRunning == true &&
+            (_currentMatch.Config.Players.Count == 1 || NetworkMatches?.IsGameplayRunning == true &&
+                NetworkMatches.ConnectedParticipantCount == 1)
                 ? _currentMatchTime.AcquirePause("LocalPauseMenu") : null;
 
         private bool IsSharedMatchRunning() => NetworkMatches?.IsGameplayRunning == true &&
-            NetworkMatches.Descriptor.Participants.Count > 1;
+            NetworkMatches.ConnectedParticipantCount > 1;
 
         private const string TacticalMapPause = "TacticalMap";
         /// <summary>전술지도가 열린 동안 사람 동료가 없는 권위 매치의 시계를 멈춥니다.</summary>
@@ -524,6 +528,11 @@ namespace TeamHJD.Game.Bootstrap
             finally { Audio = null; }
 
             AppServices services = Services;
+            if (services?.Platform is SteamPlatformService steam)
+            {
+                steam.SignedIn -= OnSteamSignedIn;
+                steam.JoinRequested -= AcceptSteamInvite;
+            }
             if (services?.NetworkMatches != null)
             {
                 services.NetworkMatches.Started -= OnNetworkMatchStarted;
@@ -624,7 +633,7 @@ namespace TeamHJD.Game.Bootstrap
                 return ReplaceGameplaySceneAsync(DefaultStage1Scene);
             }
             return GameFlow.Phase == GameFlowPhase.Spaceship
-                ? GameFlow.LaunchMissionAsync(DefaultStage1Scene)
+                ? LaunchFromHubAsync(DefaultStage1Scene, destroyCancellationToken)
                 : GameFlow.RestartMissionAsync();
         }
 

@@ -8,7 +8,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
     [DisallowMultipleComponent]
     public sealed class FinalBattleSceneLayout : MonoBehaviour
     {
-        [Tooltip("Match 출격 슬롯 순서으로 사용하는 실제 NavMesh/이동 가능 도착점입니다.")]
+        [Tooltip("매치 출격 슬롯 순서대로 사용하는 보스방 도착점입니다. 이동 가능한 지점을 지정합니다.")]
         public Transform[] playerStarts;
         [Tooltip("같은 Scene의 IFinalBattleBossSource 구현입니다. 실제 보스·Executor를 지정합니다.")]
         public MonoBehaviour bossSource;

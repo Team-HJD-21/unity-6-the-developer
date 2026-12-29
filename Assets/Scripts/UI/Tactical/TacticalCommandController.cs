@@ -46,6 +46,17 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     public bool MultipleSelection { get; private set; }
     public Vector2 GoalPosition => _goal;
     internal MatchTeamPings TeamPings => _fieldStage?.TeamPings;
+    // 세 화면이 같은 Match의 최근 관측만 사용합니다. 추정 좌표나 이전 매치의 값을 보관하지 않습니다.
+    internal bool TryGetTeammate(out Vector2 position, out float healthFraction)
+    {
+        position = default;
+        healthFraction = 0;
+        if (_fieldStage == null || _fieldStage.FieldPartner is not FieldPartnerState peer || peer.MaxHealth <= 0)
+            return false;
+        position = new Vector2((float)peer.Position.X, (float)peer.Position.Y);
+        healthFraction = Mathf.Clamp01(peer.Health / (float)peer.MaxHealth);
+        return true;
+    }
     internal static readonly Color TeamPingColor = new(.43f, .88f, .92f);
     private PlayerInfo _player;
     private PlayerControlState _control;

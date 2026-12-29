@@ -50,6 +50,7 @@ jobs:
           REVIEW_GIT_TOKEN: ${{ github.token }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
+          retries: 2
           script: |
             const fs = require('node:fs');
             const eventPr = context.payload.pull_request;
@@ -64,9 +65,8 @@ jobs:
             const from = reviewFrom(context.payload.action, comments, current);
             const { scoped: files } = gitReviewScope(current.base.sha, current.head.sha, from);
             if (!files.length) return;
+            // Git diffs these exact SHAs. Publish rechecks the live PR before writing.
             core.setOutput('review_from', from);
-            const { data: after } = await github.rest.pulls.get(params);
-            if (after.head.sha !== current.head.sha || after.base.sha !== current.base.sha) return;
 
             const changedPaths = files.map(file => `${file.status}: ${file.filename}`);
             const sourceFirst = file => /\.(cs|asmdef|yml|yaml|py|cjs|js|ts|json|md)$/i.test(file.filename);

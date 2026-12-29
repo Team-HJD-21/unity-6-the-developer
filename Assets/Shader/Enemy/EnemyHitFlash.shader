@@ -7,6 +7,7 @@ Shader "TheDeveloper/Enemy/HitFlash"
         _NormalMap("Normal Map", 2D) = "bump" {}
         [MaterialToggle] _ZWrite("ZWrite", Float) = 0
         _HitFlash("Hit Flash", Range(0, 1)) = 0
+        [HideInInspector] _Enrage("Enrage", Range(0, 1)) = 0
         [HideInInspector] _CryoHit("Cryo Hit", Range(0, 1)) = 0
         [PerRendererData] [HideInInspector] _CryoShadowTint("Cryo Shadow Tint", Color) = (0,0,0,0)
         [PerRendererData] [HideInInspector] _CryoHighlightTint("Cryo Highlight Tint", Color) = (0,0,0,0)
@@ -40,12 +41,16 @@ Shader "TheDeveloper/Enemy/HitFlash"
         half3 ApplyHitColor(
             half3 color,
             half flash,
+            half enrage,
             half cryo,
             half3 cryoShadowTint,
             half3 cryoHighlightTint,
             half cryoTintStrength)
         {
-            half3 flashedColor = lerp(color, half3(1, 1, 1), saturate(flash));
+            // Preserve the dark pixel outline and let impacts and frost take precedence.
+            half light = max(color.r, max(color.g, color.b));
+            half3 heated = lerp(color, light * half3(1.5h, 0.09h, 0.02h), enrage);
+            half3 flashedColor = lerp(heated, half3(1, 1, 1), saturate(flash));
             return ApplyEnemyCryoTint(flashedColor, cryo, cryoShadowTint, cryoHighlightTint, cryoTintStrength);
         }
 
@@ -113,6 +118,7 @@ Shader "TheDeveloper/Enemy/HitFlash"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 half _HitFlash;
+                half _Enrage;
                 half _CryoHit;
                 half4 _CryoShadowTint;
                 half4 _CryoHighlightTint;
@@ -145,7 +151,7 @@ Shader "TheDeveloper/Enemy/HitFlash"
             half4 LitFragment(Varyings input) : SV_Target
             {
                 half4 color = CommonLitFragment(input, input.color);
-                color.rgb = ApplyHitColor(color.rgb, _HitFlash, _CryoHit,
+                color.rgb = ApplyHitColor(color.rgb, _HitFlash, _Enrage, _CryoHit,
                     _CryoShadowTint.rgb, _CryoHighlightTint.rgb, _CryoTintStrength);
                 color.rgb = ApplyEnemyCryoFrost(color.rgb, input.uv, _CryoHit, _CryoFrostProgress, _CryoFrostUvTransform);
                 return color;
@@ -184,6 +190,7 @@ Shader "TheDeveloper/Enemy/HitFlash"
             CBUFFER_START( UnityPerMaterial )
                 half4 _Color;
                 half _HitFlash;
+                half _Enrage;
                 half _CryoHit;
                 half4 _CryoShadowTint;
                 half4 _CryoHighlightTint;
@@ -251,6 +258,7 @@ Shader "TheDeveloper/Enemy/HitFlash"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 half _HitFlash;
+                half _Enrage;
                 half _CryoHit;
                 half4 _CryoShadowTint;
                 half4 _CryoHighlightTint;
@@ -282,7 +290,7 @@ Shader "TheDeveloper/Enemy/HitFlash"
             half4 UnlitFragment(Varyings input) : SV_Target
             {
                 half4 color = CommonUnlitFragment(input, input.color);
-                color.rgb = ApplyHitColor(color.rgb, _HitFlash, _CryoHit,
+                color.rgb = ApplyHitColor(color.rgb, _HitFlash, _Enrage, _CryoHit,
                     _CryoShadowTint.rgb, _CryoHighlightTint.rgb, _CryoTintStrength);
                 color.rgb = ApplyEnemyCryoFrost(color.rgb, input.uv, _CryoHit, _CryoFrostProgress, _CryoFrostUvTransform);
                 return color;
