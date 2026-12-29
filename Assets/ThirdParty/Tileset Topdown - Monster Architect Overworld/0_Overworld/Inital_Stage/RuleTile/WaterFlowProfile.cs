@@ -22,6 +22,16 @@ public sealed class WaterFlowProfile : ScriptableObject
     [SerializeField] private Color waveTint = Color.white;
     [SerializeField] private Color depthTint = Color.white;
 
+    [Header("Pond Fish")]
+    [SerializeField, Tooltip("Show fish shadows in ponds, lakes and still areas of rivers.")]
+    private bool pondFish;
+    [SerializeField, Tooltip("Minimum and maximum size multipliers. Each fish picks a size for its entire pass.")]
+    private Vector2 pondFishSizeRange = new(.7f, 1.35f);
+    [SerializeField, Range(0f, 1f), Tooltip("Chance that a fish appears on each pass.")]
+    private float pondFishFrequency = 1f;
+    [SerializeField, Range(.1f, 3f)] private float pondFishSpeed = 1f;
+    [SerializeField, Range(0f, .75f)] private float pondFishShadowStrength = .38f;
+
     internal WaterMode Mode => mode;
     internal static event System.Action<WaterFlowProfile> Changed;
 
@@ -45,5 +55,12 @@ public sealed class WaterFlowProfile : ScriptableObject
         material.SetFloat("_DepthDistance", Mathf.Max(.25f, depthDistance));
         material.SetColor("_WaveTint", waveTint);
         material.SetColor("_DepthTint", depthTint);
+        float fishMin = Mathf.Clamp(Mathf.Min(pondFishSizeRange.x, pondFishSizeRange.y), .35f, 1.5f);
+        float fishMax = Mathf.Clamp(Mathf.Max(pondFishSizeRange.x, pondFishSizeRange.y), fishMin, 1.5f);
+        material.SetFloat("_PondFish", pondFish ? 1f : 0f);
+        material.SetVector("_PondFishSizeRange", new Vector4(fishMin, fishMax));
+        material.SetFloat("_PondFishFrequency", Mathf.Clamp01(pondFishFrequency));
+        material.SetFloat("_PondFishSpeed", Mathf.Clamp(pondFishSpeed, .1f, 3f));
+        material.SetFloat("_PondFishShadowStrength", Mathf.Clamp(pondFishShadowStrength, 0f, .75f));
     }
 }

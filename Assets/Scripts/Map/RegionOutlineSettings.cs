@@ -70,50 +70,134 @@ namespace Map
 
             [Tooltip("Override the material appearance of the region lines drawn across land.")]
             public bool OverrideAppearance;
-            public bool ShowCaptured = true;
-            public bool ShowAvailable = true;
-            public bool ShowLocked = true;
-            public Vector2 PositionOffset;
-            [Min(.01f)] public float CapturedInsideWidth = 2.4f;
-            [Min(.01f)] public float CapturedOutsideWidth = 1.7f;
-            [Min(.01f)] public float AvailableWidth = 1.23f;
-            [Min(.01f)] public float LockedWidth = 1.02f;
-            public Color CapturedLineColor = new Color(.32f, .94f, .69f, 1f);
-            public Color AvailableLineColor = new Color(.35f, .78f, 1f, 1f);
-            public Color LockedLineColor = new Color(1f, .68f, .28f, 1f);
-            [Range(.005f, .3f)] public float CapturedStrokeWidth = .039f;
-            [Range(.005f, .3f)] public float AccessStrokeWidth = .065f;
-            [Range(0f, 1f)] public float AccessLinePlacement = .48f;
+            public CapturedStyle Captured = new();
+            public AvailableStyle Available = new();
+            public AccessStyle Locked = new();
 
-            [Range(0f, .99f)] public float AccessEndFadeStart = .83f;
-            [Min(0f)] public float SweepSpeed = 1.6f;
-            [Range(0f, 1f), Tooltip("Zero removes the moving highlight while keeping the boundary visible.")]
-            public float SweepStrength = .44f;
-            [Tooltip("Match the access lines by choosing World XY and entering the same XY direction.")]
-            public CapturedSweepPath CapturedSweepMode;
-            [Tooltip("World XY direction for captured lines when Captured Sweep Mode is World XY.")]
-            public Vector2 CapturedSweepDirection = new Vector2(.39f, .31f);
-            [Tooltip("World XY direction for available lines. Positive X moves right and positive Y moves up.")]
-            public Vector2 AvailableSweepDirection = new Vector2(.39f, .31f);
-            [Tooltip("World XY direction for locked lines. Negate both values to reverse the flow.")]
-            public Vector2 LockedSweepDirection = new Vector2(.39f, .31f);
+            [System.Serializable]
+            internal class LineStyle
+            {
+                public bool Visible = true;
+                public Color LineColor;
+                public Vector2 PositionOffset;
+                [Range(.005f, .5f), Tooltip("중심선 굵기 (띠 폭에 대한 비율)")] public float StrokeWidth;
+                public Vector2 SweepDirection;
+                [Min(0)] public float SweepSpeed;
+                [Range(0, 3)] public float SweepStrength;
+                [Range(.1f, 8)] public float SweepLength = 1;
+                [Range(.1f, 16)] public float GlowFalloff = 2;
+            }
+
+            [System.Serializable]
+            internal sealed class CapturedStyle : LineStyle
+            {
+                [Min(.01f)] public float InsideWidth, OutsideWidth;
+                public CapturedSweepPath SweepMode;
+                [Range(0, 2), Tooltip("선 전체에서 양옆으로 번지는 빛의 밝기입니다.")]
+                public float GlowStrength = .38f;
+                [Range(0, 1), Tooltip("중심선에 수직으로 빛이 퍼지는 거리입니다. 안쪽과 바깥쪽 폭에 각각 비례합니다.")]
+                public float GlowRange = .75f;
+                [Range(.1f, 16)] public float FillFalloff = 1.6f;
+                public CapturedStyle() { GlowFalloff = 3; }
+            }
+
+            [System.Serializable]
+            internal sealed class AvailableStyle : AccessStyle
+            {
+                public bool SeparateOuterPlacement;
+                [Range(-1, 1), Tooltip("미해금 쪽 파란선 위치. 음수일수록 잠금 구역 안쪽으로 이동합니다.")]
+                public float OuterLinePlacement;
+            }
+
+            [System.Serializable]
+            internal class AccessStyle : LineStyle
+            {
+                [Min(.01f), Tooltip("빛과 중심선을 그리는 전체 폭 (월드 단위)")] public float BandWidth;
+                [Range(0, 1)] public float LinePlacement;
+                [Range(0, 4), Tooltip("0 keeps the full segment. Larger values shorten open ends.")]
+                public float CornerGap = 1;
+                [Range(0, 1)] public float EndFadeLength;
+                [Range(.1f, 16)] public float EndFalloff = 1;
+                [Range(0, 1)] public float CoreOpacity = .78f;
+                [Range(0, 2)] public float GlowStrength = .23f;
+
+                internal Vector4 Shape => new(StrokeWidth, 0, EndFadeLength, EndFalloff);
+                internal Vector4 Light => new(SweepSpeed, SweepStrength, SweepLength, GlowFalloff);
+                internal Vector4 Opacity => new(CoreOpacity, GlowStrength, 0, 0);
+            }
+
+            // 기존 프로필의 공용 값을 최초 로드 때만 각 선에 복사합니다.
+            [SerializeField, HideInInspector] private bool separated;
+            [SerializeField, HideInInspector] private bool ShowCaptured = true;
+            [SerializeField, HideInInspector] private bool ShowAvailable = true;
+            [SerializeField, HideInInspector] private bool ShowLocked = true;
+            [SerializeField, HideInInspector] private Vector2 PositionOffset;
+            [SerializeField, HideInInspector] private float CapturedInsideWidth = 2.4f;
+            [SerializeField, HideInInspector] private float CapturedOutsideWidth = 1.7f;
+            [SerializeField, HideInInspector] private float AvailableWidth = 1.23f;
+            [SerializeField, HideInInspector] private float LockedWidth = 1.02f;
+            [SerializeField, HideInInspector] private Color CapturedLineColor = new Color(.32f, .94f, .69f, 1f);
+            [SerializeField, HideInInspector] private Color AvailableLineColor = new Color(.35f, .78f, 1f, 1f);
+            [SerializeField, HideInInspector] private Color LockedLineColor = new Color(1f, .68f, .28f, 1f);
+            [SerializeField, HideInInspector] private float CapturedStrokeWidth = .039f;
+            [SerializeField, HideInInspector] private float AccessStrokeWidth = .065f;
+            [SerializeField, HideInInspector] private float AccessLinePlacement = .48f;
+            [SerializeField, HideInInspector] private float AccessEndFadeStart = .83f;
+            [SerializeField, HideInInspector] private float SweepSpeed = 1.6f;
+            [SerializeField, HideInInspector] private float SweepStrength = .44f;
+            [SerializeField, HideInInspector] private CapturedSweepPath CapturedSweepMode;
+            [SerializeField, HideInInspector] private Vector2 CapturedSweepDirection = new Vector2(.39f, .31f);
+            [SerializeField, HideInInspector] private Vector2 AvailableSweepDirection = new Vector2(.39f, .31f);
+            [SerializeField, HideInInspector] private Vector2 LockedSweepDirection = new Vector2(.39f, .31f);
+
+            internal void Upgrade()
+            {
+                if (separated) return;
+                Copy(Captured, ShowCaptured, CapturedLineColor, CapturedSweepDirection, CapturedStrokeWidth);
+                Captured.InsideWidth = CapturedInsideWidth;
+                Captured.OutsideWidth = CapturedOutsideWidth;
+                Captured.SweepMode = CapturedSweepMode;
+                Copy(Available, ShowAvailable, AvailableLineColor, AvailableSweepDirection, AccessStrokeWidth);
+                Copy(Locked, ShowLocked, LockedLineColor, LockedSweepDirection, AccessStrokeWidth);
+                Available.BandWidth = AvailableWidth;
+                Locked.BandWidth = LockedWidth;
+                Available.LinePlacement = Locked.LinePlacement = AccessLinePlacement;
+                Available.EndFadeLength = Locked.EndFadeLength = 1 - AccessEndFadeStart;
+                separated = true;
+            }
+
+            private void Copy(LineStyle line, bool visible, Color color, Vector2 direction, float stroke)
+            {
+                line.Visible = visible;
+                line.LineColor = color;
+                line.PositionOffset = PositionOffset;
+                line.StrokeWidth = stroke;
+                line.SweepDirection = direction;
+                line.SweepSpeed = SweepSpeed;
+                line.SweepStrength = SweepStrength;
+            }
 
             internal void Apply(Material material)
             {
-                material.SetColor("_GroundCapturedColor", CapturedLineColor);
-                material.SetColor("_GroundAvailableColor", AvailableLineColor);
-                material.SetColor("_GroundLockedColor", LockedLineColor);
-                material.SetVector("_GroundStroke",
-                    new Vector4(CapturedStrokeWidth, AccessStrokeWidth, AccessLinePlacement, AccessEndFadeStart));
-                material.SetVector("_GroundSweep", new Vector4(Mathf.Max(0f, SweepSpeed), Mathf.Clamp01(SweepStrength), 0f, 0f));
-                material.SetVector("_GroundCapturedSweep",
-                    new Vector4(CapturedSweepDirection.x, CapturedSweepDirection.y, (float)CapturedSweepMode, 0f));
-                material.SetVector("_GroundAccessSweepDirections",
-                    new Vector4(AvailableSweepDirection.x, AvailableSweepDirection.y, LockedSweepDirection.x, LockedSweepDirection.y));
-                material.SetVector("_GroundVisibility",
-                    new Vector4(ShowCaptured ? 1f : 0f, ShowAvailable ? 1f : 0f, ShowLocked ? 1f : 0f, 0f));
+                material.SetColor("_GroundCapturedColor", Captured.LineColor);
+                material.SetColor("_GroundAvailableColor", Available.LineColor);
+                material.SetColor("_GroundLockedColor", Locked.LineColor);
+                material.SetVector("_CapturedGlow", new Vector4(Captured.GlowStrength, Captured.GlowRange, 0, 0));
+                material.SetVector("_GroundStroke", new Vector4(Captured.StrokeWidth, Captured.GlowFalloff, Captured.FillFalloff, 0));
+                material.SetVector("_GroundSweep", new Vector4(Captured.SweepSpeed, Captured.SweepStrength, Captured.SweepLength, 0));
+                material.SetVector("_GroundCapturedSweep", new Vector4(Captured.SweepDirection.x, Captured.SweepDirection.y, (float)Captured.SweepMode, 0));
+                material.SetVector("_GroundAccessSweepDirections", new Vector4(Available.SweepDirection.x, Available.SweepDirection.y, Locked.SweepDirection.x, Locked.SweepDirection.y));
+                material.SetVector("_GroundVisibility", new Vector4(Captured.Visible ? 1 : 0, Available.Visible ? 1 : 0, Locked.Visible ? 1 : 0, 0));
+                material.SetVector("_AvailableShape", Available.Shape);
+                material.SetVector("_LockedShape", Locked.Shape);
+                material.SetVector("_AvailableLight", Available.Light);
+                material.SetVector("_LockedLight", Locked.Light);
+                material.SetVector("_AvailableOpacity", Available.Opacity);
+                material.SetVector("_LockedOpacity", Locked.Opacity);
             }
         }
+
+        private void OnEnable() => groundBoundaries?.Upgrade();
 
         internal bool ShowShoreline => showShoreline;
         internal bool ShowFacilities => showFacilities;
@@ -152,6 +236,7 @@ namespace Map
 
         private void OnValidate()
         {
+            groundBoundaries?.Upgrade();
             shorelineOffset += positionOffset;
             positionOffset = Vector2.zero;
             shoreInset = ShoreInset;
