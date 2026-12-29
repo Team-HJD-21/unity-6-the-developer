@@ -1,22 +1,22 @@
 fileFormatVersion: 2
-guid: 321eca5de9cfc36488723265c67bb56f
+guid: 633e416b81c0de04289df335961b36ee
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 5838348088081461549
-    second: MissileTurret(Cemetery)LV2_0
+      213: 8449381512539816015
+    second: MissileTurret(Stage5-Cemetery)LV2_0
   - first:
-      213: -2204186530863269958
-    second: MissileTurret(Cemetery)LV2_1
+      213: 7568526753736868417
+    second: MissileTurret(Stage5-Cemetery)LV2_1
   - first:
-      213: -3260437974577179873
-    second: MissileTurret(Cemetery)LV2_2
+      213: -2385842655158800401
+    second: MissileTurret(Stage5-Cemetery)LV2_2
   - first:
-      213: -2847171326735016451
-    second: MissileTurret(Cemetery)LV2_3
+      213: 8106451916735722762
+    second: MissileTurret(Stage5-Cemetery)LV2_3
   - first:
-      213: 5891669910029255891
-    second: MissileTurret(Cemetery)LV2_4
+      213: -1274029430353425373
+    second: MissileTurret(Stage5-Cemetery)LV2_4
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -49,7 +49,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -63,7 +63,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -138,111 +138,111 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: MissileTurret(Cemetery)LV2_0
+      name: MissileTurret(Stage5-Cemetery)LV2_0
       rect:
         serializedVersion: 2
-        x: 17
-        y: 20
-        width: 97
-        height: 76
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: d213d2937aaf50150800000000000000
-      internalID: 5838348088081461549
+      spriteID: f4040ba08bb324570800000000000000
+      internalID: 8449381512539816015
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Cemetery)LV2_1
+      name: MissileTurret(Stage5-Cemetery)LV2_1
       rect:
         serializedVersion: 2
-        x: 147
-        y: 20
-        width: 97
-        height: 76
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: ab7b13947082961e0800000000000000
-      internalID: -2204186530863269958
+      spriteID: 142c6859bfec80960800000000000000
+      internalID: 7568526753736868417
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Cemetery)LV2_2
+      name: MissileTurret(Stage5-Cemetery)LV2_2
       rect:
         serializedVersion: 2
-        x: 275
-        y: 20
-        width: 97
-        height: 76
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: f131229cfe890c2d0800000000000000
-      internalID: -3260437974577179873
+      spriteID: fefe841feb8c3eed0800000000000000
+      internalID: -2385842655158800401
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Cemetery)LV2_3
+      name: MissileTurret(Stage5-Cemetery)LV2_3
       rect:
         serializedVersion: 2
-        x: 402
-        y: 20
-        width: 98
-        height: 76
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: dfd184763c0dc78d0800000000000000
-      internalID: -2847171326735016451
+      spriteID: a0531d58117ef7070800000000000000
+      internalID: 8106451916735722762
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Cemetery)LV2_4
+      name: MissileTurret(Stage5-Cemetery)LV2_4
       rect:
         serializedVersion: 2
-        x: 532
-        y: 20
-        width: 97
-        height: 78
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3d4c629519a63c150800000000000000
-      internalID: 5891669910029255891
+      spriteID: 32c0462bbfcb15ee0800000000000000
+      internalID: -1274029430353425373
       vertices: []
       indices: 
       edges: []
@@ -261,11 +261,11 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      MissileTurret(Cemetery)LV2_0: 5838348088081461549
-      MissileTurret(Cemetery)LV2_1: -2204186530863269958
-      MissileTurret(Cemetery)LV2_2: -3260437974577179873
-      MissileTurret(Cemetery)LV2_3: -2847171326735016451
-      MissileTurret(Cemetery)LV2_4: 5891669910029255891
+      MissileTurret(Stage5-Cemetery)LV2_0: 8449381512539816015
+      MissileTurret(Stage5-Cemetery)LV2_1: 7568526753736868417
+      MissileTurret(Stage5-Cemetery)LV2_2: -2385842655158800401
+      MissileTurret(Stage5-Cemetery)LV2_3: 8106451916735722762
+      MissileTurret(Stage5-Cemetery)LV2_4: -1274029430353425373
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
