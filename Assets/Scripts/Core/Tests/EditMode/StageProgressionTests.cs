@@ -59,12 +59,25 @@ namespace TeamHJD.Game.Tests.EditMode
         public void BattleBetweenSamplesStillInvalidatesCaptureClock()
         {
             var stage = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, new Spawns());
-            var timer = new AdjacentCellCapture(Region(33).Definition, 0);
+            var definition = new RegionGridDefinition(
+                new BattlefieldGridConfiguration(new BattlefieldPoint(1, .5), 0, 2, 1, 2, 1), new[] { 1, 2 });
+            var grid = RegionGridSnapshot.FromCapturedCells(Match, Guid.NewGuid(), 1, RegionPolicyMode.Static,
+                definition, new[] { 0 });
+            var timer = new AdjacentCellCapture(definition, 0);
+            var output = new List<int>();
+            bool Sample(double seconds) => timer.Tick(seconds, grid, Array.Empty<EnemySpatialInput>(),
+                30, 30, output, out _, out _);
+            Sample(0);
+            Sample(29.95);
+            Assert.That(timer.Progress.Single().HoldSeconds, Is.EqualTo(29.95).Within(.001));
             int resets = 0;
             stage.FieldBossStarted += () => { resets++; timer.PauseClock(); };
-            stage.Pump(Region(33));
+            stage.Pump(grid);
             stage.ObserveEnemyDeath(stage.Snapshot.FirstFieldBoss);
-            stage.Pump(Region(33));
+            stage.Pump(grid);
+            Assert.That(Sample(30.05), Is.False);
+            Assert.That(timer.Progress.Single().HoldSeconds, Is.EqualTo(29.95).Within(.001));
+            Assert.That(Sample(30.15), Is.True);
             Assert.That(stage.IsCaptureSuspended, Is.False);
             Assert.That(resets, Is.EqualTo(1));
         }
