@@ -41,6 +41,17 @@ namespace TeamHJD.Game.Domain
             if (failure == Guid.Empty || PendingFailure != failure) throw new InvalidOperationException("Complete only the pending recovery.");
             PendingFailure = Guid.Empty; CriticalChanged?.Invoke();
         }
+        /// <summary>안전장치로 방을 나간 뒤 사라진 보스방 저장 대신 이전 전장 저장으로 되돌립니다.</summary>
+        public void ReturnToFieldCheckpoint(Guid failure, CheckpointSlot field, Guid checkpoint)
+        {
+            if (failure == Guid.Empty || PendingFailure != failure || IsEnded ||
+                field.IsEmpty != (checkpoint == Guid.Empty))
+                throw new InvalidOperationException("Only the pending recovery may restore its Field slot.");
+            LastCheckpoint = field;
+            LastCheckpointId = checkpoint;
+            CriticalChanged?.Invoke();
+        }
+
         public void RecordCheckpoint(CheckpointSlot slot, Guid checkpoint)
         {
             if (slot.IsEmpty || checkpoint == Guid.Empty) throw new ArgumentException("A committed checkpoint is required.");

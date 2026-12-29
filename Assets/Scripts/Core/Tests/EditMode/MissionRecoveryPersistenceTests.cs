@@ -12,6 +12,27 @@ namespace TeamHJD.Game.Tests.EditMode
         private static CheckpointCaptureContext Context() => new(new MatchConfig(new MatchId("recovery-test"), MatchMode.Story,
             new StageId("stage-1"), new DefinitionId("normal"), "v1", 1,
             new[] { new PlayerLoadoutSnapshot(new PlayerId("host"), null) }), 10, Guid.NewGuid());
+        [TestCase(true)]
+        [TestCase(false)]
+        public void BossFailureReturnsOnlyToThePreviousFieldSlot(bool hasFieldSave)
+        {
+            var ledger = new MissionRecoveryLedger();
+            var failure = Guid.NewGuid();
+            var field = hasFieldSave ? new CheckpointSlot("field") : default;
+            var id = hasFieldSave ? Guid.NewGuid() : default;
+            ledger.RecordCheckpoint(new CheckpointSlot("boss"), Guid.NewGuid());
+            ledger.SpendRescueTime(8);
+            Assert.That(ledger.TryBeginFailure(failure), Is.True);
+            Assert.Throws<InvalidOperationException>(() => ledger.ReturnToFieldCheckpoint(Guid.NewGuid(), field, id));
+            ledger.ReturnToFieldCheckpoint(failure, field, id);
+            ledger.CompleteRecovery(failure);
+            Assert.That(ledger.LastCheckpoint, Is.EqualTo(field));
+            Assert.That(ledger.LastCheckpointId, Is.EqualTo(id));
+            Assert.That(ledger.SafetyUses, Is.EqualTo(1));
+            Assert.That(ledger.RescueSeconds, Is.EqualTo(52));
+            Assert.Throws<InvalidOperationException>(() => ledger.ReturnToFieldCheckpoint(failure, field, id));
+        }
+
         [Test]
         public void LatestLedgerRestoresTheSameRunAndPendingFailureWithoutRefund()
         {

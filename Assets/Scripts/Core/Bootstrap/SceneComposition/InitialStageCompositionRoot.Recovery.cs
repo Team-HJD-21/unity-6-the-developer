@@ -45,6 +45,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_recoveryLedger.PendingFailure == Guid.Empty) return;
             Guid failure = _recoveryLedger.PendingFailure;
             Recovery.AdoptPendingRecovery(failure);
+            ResetSafetyExperience(failure);
             Recovery.CompleteRecovery(failure);
             FlushGrowthSaves();
             (_matchHost as AppRoot)?.CompleteMissionRecovery();
@@ -92,23 +93,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 FlushGrowthSaves();
                 if (BossStartCheckpoint != null && BossBattlePhase == StageBossBattlePhase.Battle)
                 {
-                    var gameplay = _coordinator.GameplayCancellation;
-                    var data = await app.ReadCheckpointAsync(service.Ledger.LastCheckpoint, gameplay);
-                    gameplay.ThrowIfCancellationRequested();
-                    if (data == null || data.CheckpointId != service.Ledger.LastCheckpointId)
-                        throw new InvalidOperationException("보스전 시작 안전장치가 없거나 교체되었습니다.");
-                    _finalSceneOperation.Scene.GetRootGameObjects()
-                        .SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true))
-                        .OfType<IFinalBattleBossSource>().Single().AbandonAttemptForRecovery();
-                    var restored = BossStartCheckpoint.Restore(data, cancellation: gameplay);
-                    if (restored.Status != CheckpointOperationStatus.Restored)
-                        throw new InvalidOperationException("보스전 복원 실패: " + restored.Reason, restored.Error);
-                    _bossActor = FindPreparedBossActor();
+                    await ReturnFromBossFailureAsync(app, service, failure);
                     service.CompleteRecovery(failure);
                     FlushGrowthSaves(); app.CompleteMissionRecovery();
-                    using var introPause = _matchTime.AcquirePause("BossRecoveryIntro");
                     _recoveryPause.Dispose(); _recoveryPause = null;
-                    await _bossPresentation.ShowBattleIntroAsync(_bossActor, "감염된 트리언트", gameplay);
+                    GameAlerts.Show("보스전에 다시 도전하려면 입구에서 Enter", AlertTone.Info);
                     return;
                 }
                 await LeaveFinalBattleForRecoveryAsync();
@@ -126,6 +115,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     var result = checkpoints.Restore(data, cancellation: gameplay);
                     if (result.Status != CheckpointOperationStatus.Restored)
                         throw new InvalidOperationException("Recovery restore failed: " + result.Reason, result.Error);
+                    ResetSafetyExperience(failure);
                     service.CompleteRecovery(failure);
                     FlushGrowthSaves();
                     app?.CompleteMissionRecovery();

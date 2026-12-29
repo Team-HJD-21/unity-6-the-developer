@@ -4,6 +4,12 @@ using System;
 namespace TeamHJD.Game.Contracts
 {
     public enum GrowthSaveUrgency { Coalesced, Immediate }
+    /// <summary>Player가 소유한 레벨 내 XP만 비웁니다. 같은 복귀 ID가 재전달되어도 중복 차감하지 않습니다.</summary>
+    public interface ISafetyExperienceOwner
+    {
+        void ClearInLevelExperience(Guid failure);
+    }
+
     public interface IGrowthCheckpointParticipant : ICheckpointParticipant
     {
         string PersistenceKey { get; }

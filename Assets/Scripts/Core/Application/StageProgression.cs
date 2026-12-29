@@ -84,6 +84,15 @@ namespace TeamHJD.Game.Application
             if (actor == _final && !_finalDead) { _finalDead = true; Victory?.Invoke(); }
         }
 
+        /// <summary>보스방 정리와 전원 복귀가 끝난 경우에만 해당 시도의 살아 있던 보스 ID를 해제합니다.</summary>
+        public void ReleaseFinalAttempt(EntityId expected)
+        {
+            if (expected.IsEmpty || _final != expected || _finalDead)
+                throw new InvalidOperationException("A completed or different final attempt cannot be retried.");
+            _final = default;
+            _pending = null;
+        }
+
         internal void Restore(StageProgressSnapshot saved)
         {
             ValidateRestore(saved);

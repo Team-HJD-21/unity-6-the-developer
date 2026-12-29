@@ -6,6 +6,12 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
+    public interface IStageBossRetryInput
+    {
+        bool RetryPressed { get; }
+        void PrepareRetry();
+    }
+
     public interface IStageBossBattlePresentation
     {
         Task PlayEntranceAsync(CancellationToken cancellation);

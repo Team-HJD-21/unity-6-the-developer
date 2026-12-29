@@ -38,6 +38,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private void PumpStageBossBattle()
         {
             if (!enableStage1BossFlow || !HasCurrentMatch || _bossBattleTask is { IsCompleted: false }) return;
+            if (_waitingForBossRetry && BossBattlePhase == StageBossBattlePhase.Field)
+            {
+                if (_bossPresentation is IStageBossRetryInput input && input.RetryPressed) TryRequestBossRetry();
+                return;
+            }
             if (BossBattlePhase == StageBossBattlePhase.Field && StageProgress?.CanEnterFinalBattle == true && CanPrepareFinalBattle())
                 _bossBattleTask = EnterStageBossBattleAsync();
             else if (BossBattlePhase == StageBossBattlePhase.Battle && StageProgress?.FinalBossDefeated == true)
@@ -56,7 +61,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     ?? throw new InvalidOperationException("Stage1 보스 연출 연결이 필요합니다.");
                 using var pause = _matchTime.AcquirePause("BossEntrance");
                 using var input = app.LocalInput.Acquire("BossEntrance");
-                await _bossPresentation.PlayEntranceAsync(cancellation);
+                if (_waitingForBossRetry && _bossPresentation is IStageBossRetryInput retry) retry.PrepareRetry();
+                else await _bossPresentation.PlayEntranceAsync(cancellation);
                 Task intro = null;
                 await app.FadeSceneTravelAsync(async () =>
                 {
@@ -69,8 +75,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }, cancellation);
                 await intro;
                 cancellation.ThrowIfCancellationRequested();
+                _priorFieldSlot = _recoveryLedger.LastCheckpoint;
+                _priorFieldId = _recoveryLedger.LastCheckpointId;
                 await SaveBossStartAsync(app, cancellation);
                 ConfirmFinalBossReady(match, _preparedBossId);
+                _waitingForBossRetry = false;
                 BossBattlePhase = StageBossBattlePhase.Battle;
             }
             catch (Exception error)
@@ -162,6 +171,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void ReleaseBossBattle()
         {
+            _waitingForBossRetry = _bossRestoreApplied = false;
+            _priorFieldSlot = default;
+            _priorFieldId = default;
             _bossPresentation?.ResetBattle(); _bossPresentation = null;
             _bossCheckpointScope?.Dispose(); _bossCheckpointScope = null;
             _bossActor = null; _preparedBossId = default; BossBattlePhase = StageBossBattlePhase.Field;
