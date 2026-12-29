@@ -66,6 +66,7 @@ Material:
     - _Cutoff: 0.5
     - _DetailNormalMapScale: 1
     - _DistortionAmount: 0
+    - _DistortionRadiusPixels: 4
     - _DistortionSpeed: 0.1
     - _DistortionStrength: 0.46
     - _DstBlend: 0
@@ -79,7 +80,7 @@ Material:
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
-    - _StealthAlpha: 0.04
+    - _StealthAlpha: 0
     - _StealthAmount: 0.8
     - _UVSec: 0
     - _ZWrite: 1
@@ -87,6 +88,5 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _DistortionDirection: {r: 0, g: 0, b: 0, a: 0}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _StealthTint: {r: 0.75, g: 0.85, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
