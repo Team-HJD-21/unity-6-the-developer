@@ -126,7 +126,7 @@ AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업�
 1. Host의 `InitialStageCompositionRoot`는 로컬 생성 목록 대신 `MatchFieldSceneScope`의 현재 등록을 읽는다. 보스방 진입 전에 Guest가 교체되었다면 같은 PlayerId로 등록된 새 개체가 그 슬롯을 사용한다. 등록 누락·중복 및 전환 도중의 개체 교체는 완료로 처리하지 않는다.
 2. NGO가 `Stage_1_BossRoom`을 추가로 로드한다. `FinalBattleSceneDriver`가 `MatchConfig.Players` 순서에 맞춰 서로 다른 `FinalBattleSceneLayout.playerStarts`에 권위 개체를 배치하고 Host만 보스를 생성한다.
 3. `NetworkBossParty`는 출격별 채널과 요청 순번으로 이동을 구분한다. Client는 자신의 연결로 결정된 슬롯에만 로컬 개체를 옮기고 응답한다. 응답에 플레이어 ID나 좌표를 받지 않는다. Host는 대기 중인 연결의 같은 순번 응답만 처리한다. 접속자가 없는 대체 슬롯은 Host가 직접 옮긴다.
-4. Host는 등록 명단과 실제 도착 씬을 다시 확인하고 각 참가자의 월드 저장을 포함해 보스전 시작점을 저장한다. 실패하면 Client와 Host가 원래 위치를 복구하고 반환을 확인한 뒤 방을 해제한다. 이 경로는 보스방에 들어가는 절차만 담당한다. Client의 보스 연출, 전투 표현과 보스전 중 이탈 처리는 별도 검수 대상이다.
+4. Host는 최초 도착, 도입 연출이 끝난 뒤의 저장 직전, 저장 완료 후 복귀 지점 등록 전에 같은 PlayerId의 실제 개체와 도착 씬을 대조한다. 저장 대상은 이동을 시작한 명단으로 고정한다. 도중에 교체되면 기존 진입 실패 복구로 넘기고 그 저장을 복귀 지점으로 확정하지 않는다. 실패하면 Client와 Host가 원래 위치를 복구하고 반환을 확인한 뒤 방을 해제한다. 이 경로는 보스방에 들어가는 절차만 담당한다. Client의 보스 연출, 전투 표현과 보스전 중 이탈 처리는 별도 검수 대상이다.
 
 ### 재현
 

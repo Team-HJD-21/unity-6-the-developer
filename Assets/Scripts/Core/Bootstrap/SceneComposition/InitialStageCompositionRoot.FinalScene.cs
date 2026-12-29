@@ -95,12 +95,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     if (operation.NetworkParty != null)
                         await operation.NetworkParty.EnterAsync(transition.Cancellation);
                     transition.Cancellation.ThrowIfCancellationRequested();
-                    var current = AuthorityActors;
                     if (!HasCurrentMatch || _ownedMatchId != match || !operation.Scene.isLoaded || ready == null || ready.MatchId != match ||
                         !new HashSet<PlayerId>(_matchSession.Config.Players.Select(p => p.PlayerId)).SetEquals(ready.ArrivedPlayers) ||
-                        current == null || current.Count != ready.ArrivedPlayers.Count ||
-                        party.Any(p => !current.TryGetValue(p.Key, out var actor) || actor == null ||
-                            actor != p.Value || actor.scene != operation.Scene))
+                        _fieldScope?.MatchesArrival(party, operation.Scene) != true)
                         throw new InvalidOperationException("현재 Match의 모든 실제 참가자가 Boss Scene에 도착해야 합니다.");
                     var components = operation.Scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true)).ToArray();
                     if (!components.OfType<IEntityIdentity>().Any(a => a.EntityId == ready.Boss))

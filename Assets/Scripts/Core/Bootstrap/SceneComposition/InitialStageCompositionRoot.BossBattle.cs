@@ -88,10 +88,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private async Task SaveBossStartAsync(AppRoot app, CancellationToken cancellation)
         {
-            var providers = _finalSceneOperation.Scene.GetRootGameObjects()
+            // 도착 응답 뒤에도 도입 연출·저장 I/O 동안 Guest가 교체될 수 있다.
+            // 이번 전환의 명단에서만 writer를 얻고, 변경된 명단으로는 복귀 지점을 확정하지 않는다.
+            var operation = _finalSceneOperation;
+            void RequireArrivals()
+            {
+                if (operation == null || !ReferenceEquals(operation, _finalSceneOperation) ||
+                    _fieldScope?.MatchesArrival(operation.Party, operation.Scene) != true)
+                    throw new InvalidOperationException("보스방 도착 이후 참가자 등록이 바뀌어 시작 저장을 중단합니다.");
+            }
+
+            RequireArrivals();
+            var providers = operation.Scene.GetRootGameObjects()
                 .SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true)).OfType<ICheckpointParticipantProvider>();
             var participants = providers.SelectMany(p => p.GetCheckpointParticipants()).ToList();
-            foreach (var actor in AuthorityActors.Values)
+            foreach (var actor in operation.Party.Values)
                 participants.AddRange(actor.GetComponentsInChildren<MonoBehaviour>(true).OfType<ICheckpointParticipant>()
                     .Where(p => p.Kind == CheckpointSectionKind.World));
             participants.Add(_matchSession.CreateRandomCheckpointParticipant());
@@ -106,9 +117,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 () => BossBattlePhase == StageBossBattlePhase.Battle);
             _bossCheckpointScope?.Dispose();
             _bossCheckpointScope = app.CreateCheckpointScope(runtime, participants, required);
+            RequireArrivals();
             var result = await _bossCheckpointScope.Service.SaveAsync(new CheckpointSlot("boss-start-" + _recoveryLedger.RunId.ToString("N")), cancellation);
             if (result.Status != CheckpointOperationStatus.Saved || !result.IsCurrentScope)
                 throw new InvalidOperationException("보스전 시작 안전장치 저장 실패: " + result.Reason, result.Error);
+            RequireArrivals();
             _recoveryLedger.RecordCheckpoint(_bossCheckpointScope.Service.LastSavedSlot, _bossCheckpointScope.Service.LastSavedData.CheckpointId);
         }
 

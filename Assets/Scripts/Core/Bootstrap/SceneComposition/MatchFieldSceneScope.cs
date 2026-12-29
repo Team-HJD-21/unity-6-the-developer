@@ -58,6 +58,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             return actors;
         }
 
+        // 같은 PlayerId가 재등록될 수 있다. 씬 이동을 시작한 실제 개체와 현재 등록을 함께 확인한다.
+        public bool MatchesArrival(IReadOnlyDictionary<PlayerId, GameObject> party, Scene destination)
+        {
+            if (_disposed || party == null || party.Count == 0 || party.Count != _actors.Count ||
+                !destination.IsValid() || !destination.isLoaded) return false;
+            foreach (var lease in _actors)
+            {
+                var actor = lease.Actor;
+                if (actor == null || !party.TryGetValue(lease.Player, out var expected) ||
+                    actor != expected || actor.scene != destination) return false;
+            }
+            return true;
+        }
+
         /// <summary>같은 씬에 등록된 살아 있는 필드 참가자의 권위 위치를 읽습니다.</summary>
         public List<PlayerSpatialInput> CaptureLivingFieldPlayers(Scene scene)
         {

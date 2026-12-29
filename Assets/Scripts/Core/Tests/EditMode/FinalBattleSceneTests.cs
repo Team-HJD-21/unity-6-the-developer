@@ -84,13 +84,21 @@ namespace TeamHJD.Game.Tests.EditMode
                 IReadOnlyDictionary<PlayerId, GameObject> Capture() =>
                     (IReadOnlyDictionary<PlayerId, GameObject>)type.GetMethod("CaptureActors").Invoke(scope, null);
 
+                bool Arrived(IReadOnlyDictionary<PlayerId, GameObject> party, Scene scene) =>
+                    (bool)type.GetMethod("MatchesArrival").Invoke(scope, new object[] { party, scene });
+
                 var first = Register(remote);
                 var before = Capture();
                 Assert.That(before[guest], Is.SameAs(remote));
+                Assert.That(Arrived(before, local.scene), Is.True);
+                Assert.That(Arrived(before, default), Is.False);
                 first.Dispose();
+                Assert.That(Arrived(before, local.scene), Is.False);
                 Assert.That(Capture().ContainsKey(guest), Is.False);
                 using var replacement = Register(ally);
                 var after = Capture();
+                Assert.That(Arrived(before, local.scene), Is.False, "도입 중 교체된 개체로 이전 도착을 확정할 수 없습니다.");
+                Assert.That(Arrived(after, local.scene), Is.True, "전환 전에 교체된 개체는 새 명단으로 검증합니다.");
                 Assert.That(after.Count, Is.EqualTo(2));
                 Assert.That(after[host], Is.SameAs(local));
                 Assert.That(after[guest], Is.SameAs(ally));
