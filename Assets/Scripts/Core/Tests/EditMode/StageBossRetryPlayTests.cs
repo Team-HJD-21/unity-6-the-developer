@@ -54,6 +54,8 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(stage.Recovery.Ledger.SafetyUses, Is.EqualTo(1));
             Assert.That(stage.WaitingForBossRetry, Is.True);
             Assert.That(stage.BossBattlePhase, Is.EqualTo(StageBossBattlePhase.Field));
+            using (app.TryPauseMatchFromTacticalMap())
+                Assert.That(stage.TryRequestBossRetry(), Is.False);
             yield return Until(stage.TryRequestBossRetry, "retry request");
             yield return Until(() => stage.BossBattlePhase == StageBossBattlePhase.Battle, "second entry");
             Assert.That(stage.TryRequestBossRetry(), Is.False);

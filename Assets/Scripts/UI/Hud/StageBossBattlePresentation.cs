@@ -36,9 +36,9 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
     private bool _tacticalCaptured, _tacticalEnabled, _tacticalViewActive;
     public bool IsBusy => _operation != null;
 
-    bool IStageBossRetryInput.RetryPressed => isActiveAndEnabled && !IsBusy && _input?.IsBlocked == false &&
-        StageHud != null && StageHud.Tactical?.IsOpen != true && StageHud.Tactical?.IsTransitioning != true &&
-        GameInput.WasPressedThisFrame(GameKey.Return);
+    bool IStageBossRetryInput.CanRetry => isActiveAndEnabled && !IsBusy && _input?.IsBlocked == false &&
+        StageHud != null && StageHud.Tactical?.IsOpen != true && StageHud.Tactical?.IsTransitioning != true;
+    bool IStageBossRetryInput.RetryPressed => GameInput.WasPressedThisFrame(GameKey.Return);
 
     void IStageBossRetryInput.PrepareRetry()
     {

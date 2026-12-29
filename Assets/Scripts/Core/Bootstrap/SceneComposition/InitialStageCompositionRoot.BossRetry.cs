@@ -23,7 +23,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         /// <summary>Host의 명시적인 재입장 요청만 처리한다. 복귀 직후 남은 100%로 자동 재진입하지 않는다.</summary>
         public bool TryRequestBossRetry()
         {
-            if (!_waitingForBossRetry || BossBattlePhase != StageBossBattlePhase.Field ||
+            if (!_waitingForBossRetry || _bossPresentation is not IStageBossRetryInput { CanRetry: true } ||
+                BossBattlePhase != StageBossBattlePhase.Field ||
                 _bossBattleTask is { IsCompleted: false } || _matchTime.Clock.Snapshot.IsPaused ||
                 _matchHost is not AppRoot app || app.LocalInput.IsBlocked || !CanPrepareFinalBattle()) return false;
             if (Vector2.Distance(_retryOrigin, _playerActors.Actors.Values.First().transform.position) > bossRetryDistance)
