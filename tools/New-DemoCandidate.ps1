@@ -27,10 +27,19 @@ $entries = @(Get-ChildItem -LiteralPath $source.FullName -Force | Where-Object {
 foreach ($entry in $entries) {
     if ($allowed -notcontains $entry.Name) { throw "Unexpected build item $($entry.Name)" }
 }
-foreach ($required in 'TheDeveloper.exe','UnityPlayer.dll','TheDeveloper_Data/Managed/com.rlabrecque.steamworks.net.dll',
-        'TheDeveloper_Data/Plugins/x86_64/steam_api64.dll','TheDeveloper_Data/Managed/TeamHJD.Game.Bootstrap.dll') {
+# 현재 StandaloneWindows64 후보는 Mono 백엔드다. 관리 어셈블리만으로는 실행할 수 없다.
+$runtime = @('TheDeveloper.exe','UnityPlayer.dll',
+    'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll','MonoBleedingEdge/EmbedRuntime/MonoPosixHelper.dll',
+    'MonoBleedingEdge/etc/mono/config','TheDeveloper_Data/Managed/mscorlib.dll',
+    'TheDeveloper_Data/globalgamemanagers','TheDeveloper_Data/globalgamemanagers.assets',
+    'TheDeveloper_Data/resources.assets','TheDeveloper_Data/Managed/com.rlabrecque.steamworks.net.dll',
+    'TheDeveloper_Data/Plugins/x86_64/steam_api64.dll','TheDeveloper_Data/Managed/TeamHJD.Game.Bootstrap.dll')
+for ($i = 0; $i -lt $expected.Count; $i++) {
+    $runtime += "TheDeveloper_Data/level$i", "TheDeveloper_Data/sharedassets$i.assets"
+}
+foreach ($required in $runtime) {
     $file = Get-Item -LiteralPath (Join-Path $source.FullName $required)
-    if ($file.Length -eq 0) { throw "Empty runtime file $required" }
+    if ($file.PSIsContainer -or $file.Length -eq 0) { throw "Invalid runtime file $required" }
 }
 foreach ($entry in $entries) {
     $items = @($entry)

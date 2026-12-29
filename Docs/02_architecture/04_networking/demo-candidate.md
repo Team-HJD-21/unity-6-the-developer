@@ -28,7 +28,7 @@ Select-String 'DEMO_CANDIDATE' Logs/demo.log
 ```
 
 - 첫 씬 Startup, Stage_1, Spaceship과 양쪽 방, Credits, Stage_1_BossRoom만 현행 순서로 포함한다. 테스트 씬·Stage_2는 제외한다. 씬이 빠지거나 중복되면 중단한다.
-- 새 폴더에만 복사한다. 실행 파일, Steam 라이브러리, 부팅 GUID, 씬 기록, 금지 파일과 복사한 각 파일의 SHA-256을 확인한다. Unity의 `*_DoNotShip` 폴더는 원본에 남긴다. 검사가 실패한 폴더는 사용하지 않는다.
+- 새 폴더에만 복사한다. 실행 파일, Mono 런타임 DLL과 설정, 각 씬 데이터, Steam 라이브러리, 부팅 GUID, 씬 기록, 금지 파일과 복사한 각 파일의 SHA-256을 확인한다. Unity의 `*_DoNotShip` 폴더는 원본에 남긴다. 검사가 실패한 폴더는 사용하지 않는다.
 - `Candidate-<GUID>`만 PC 간 동일하게 사용하고 옆의 `.sha256`과 원본 `.txt`는 검수 기록에 보관한다. 배포 업로드나 Steam 인증을 수행하지 않는다.
 
 ## 3. 두 PC에서 동일 후보를 확인한다
