@@ -87,12 +87,13 @@ public sealed class TerritoryExpansionState
                 (long)next.CapturedCellCount * 10 / capturable > (long)previous.CapturedCellCount * 10 / capturable;
             if (!lost && !crossedMilestone)
             {
+                if (_pending) return Receipt.Capture; // 대기 파동은 시작 상태를 유지하고 Snapshot만 목표로 갱신합니다.
                 _resting = next;
                 _stalePixels = true; // 다음 파동은 최신 점유 상태에서 시작합니다.
                 return Receipt.Capture;
             }
             if (!lost && Animating(now) && now - _started < MergeSeconds) _pending = true;
-            else Build(previous, now, lost);
+            else Build(_pending && !lost ? _resting : previous, now, lost);
         }
         return Receipt.Capture;
     }
