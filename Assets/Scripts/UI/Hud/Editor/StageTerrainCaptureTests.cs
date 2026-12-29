@@ -6,6 +6,8 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using UnityEngine.Tilemaps;
@@ -39,15 +41,59 @@ public sealed class StageTerrainCaptureTests
             yield return Until(() => task.IsCompleted);
             task.GetAwaiter().GetResult();
         }
-        var hud = Object.FindAnyObjectByType<InitialStagePlayerHUD>();
-        var map = hud.Tactical;
+        var map = Object.FindAnyObjectByType<InitialStagePlayerHUD>().Tactical;
+        yield return Until(() => map.IsHudEntryComplete && map.UsesSharedFieldSight);
+        yield return CheckTerrainAndCamera(app, actor, map);
+    }
+
+    private static IEnumerator CheckCursorZoom(TacticalCommandController map)
+    {
+        var surface = map.View.GetComponentsInChildren<TacticalMapPointer>().Single(p => !p.IsOverview);
+        var events = EventSystem.current;
+        var camera = map.OutputCamera;
+        float tick = ((InputSystemUIInputModule)events.currentInputModule).scrollDeltaPerTick;
+        var cursor = camera.pixelRect.center + Vector2.Scale(camera.pixelRect.size, new Vector2(.22f, -.18f));
+        Vector2 world = map.ScreenToWorld(cursor);
+        float initial = camera.orthographicSize;
+        void Wheel(Vector2 point, float ticks)
+        {
+            var e = new PointerEventData(events) { position = point, scrollDelta = Vector2.up * (ticks * tick) };
+            Assert.That(ExecuteEvents.Execute(surface.gameObject, e, ExecuteEvents.scrollHandler), Is.True);
+        }
+        void CheckPivot()
+        {
+            float error = Vector2.Distance(camera.WorldToScreenPoint(world), cursor);
+            Assert.That(error, Is.LessThan(1f), "줌 도중 커서 아래의 월드 좌표가 이동했습니다.");
+        }
+
+        Wheel(camera.pixelRect.max + Vector2.one, 1);
+        yield return new WaitForSecondsRealtime(map.Style.CameraZoomSeconds + .05f);
+        Assert.That(camera.orthographicSize, Is.EqualTo(initial).Within(.001f));
+        for (int i = 0; i < 5; i++)
+        {
+            Wheel(cursor, .5f);
+            yield return null;
+            CheckPivot();
+        }
+        Assert.That(camera.orthographicSize, Is.LessThan(initial), "연속 입력이 끝나기 전에도 줌이 진행되어야 합니다.");
+        yield return new WaitForSecondsRealtime(map.Style.CameraZoomSeconds + .05f);
+        float close = initial / Mathf.Pow(map.Style.ZoomStep, 2.5f);
+        Assert.That(camera.orthographicSize, Is.EqualTo(close).Within(.01f));
+        CheckPivot();
+        Wheel(cursor, -20);
+        yield return new WaitForSecondsRealtime(map.Style.CameraZoomSeconds + .05f);
+        Assert.That(camera.orthographicSize, Is.EqualTo(close * map.Style.ZoomStep).Within(.01f));
+        CheckPivot();
+    }
+
+    private static IEnumerator CheckTerrainAndCamera(AppRoot app, PlayerInfo actor, TacticalCommandController map)
+    {
         var settings = app.DisplaySettings;
         bool oldMini = settings.ShowFieldMinimap;
         bool oldOverview = settings.ShowTacticalOverview;
         try
         {
             settings.SetMapViews(true, true);
-            yield return Until(() => map.IsHudEntryComplete && map.UsesSharedFieldSight);
             yield return null;
             Material Layer(string name) => map.View.GetComponentsInChildren<RawImage>(true)
                 .Single(image => image.name == name).material;
@@ -62,6 +108,7 @@ public sealed class StageTerrainCaptureTests
             Assert.That(mapLayer.GetTexture("_TerrainTex"), Is.SameAs(terrain));
             Assert.That(Layer("Shared overview terrain").GetTexture("_TerrainTex"), Is.SameAs(terrain));
             Assert.That(mapLayer.GetVector("_TerrainBounds"), Is.EqualTo(mini.GetVector("_TerrainBounds")));
+            yield return CheckCursorZoom(map);
             for (int i = 0; i < 10; i++) map.Zoom(1);
             yield return Until(() => mapLayer.GetFloat("_DetailWeight") > .99f);
             yield return new WaitForSecondsRealtime(.4f);
