@@ -26,6 +26,14 @@ Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제
 | [AllyPlayerBehaviorActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBehaviorActions.cs) | 그래프의 타깃 탐색·교전·수리 노드를 기존 아군 행동에 연결한다. 실행 조건을 충족한 노드는 성공을 반환하고, 다음 프레임에는 그래프가 우선순위를 다시 평가한다. |
 | [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 `FieldSimulationActor`에 같은 필드 시계와 매치 종료 신호를 연결한다. 제어장치 Transform과 순찰용 지역 상태를 프리팹에 붙은 Brain에 전달한다. |
 
+## 새 행동 판단과 이동 코드
+
+현재 그래프와 Brain에는 후속 작업에서 연결한다. 아래 메서드는 호출자가 관측값과 행동 후보를 전달할 때 실행된다.
+
+- [AllyPlayerDecision.Evaluate](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerDecision.cs)는 행동 가능 여부를 먼저 확인하고 후보 중 행동과 목표를 선택한다. 유효한 후보가 없고 추종할 사람이 있으면 `Follow`를 선택한다.
+- [AllyPlayerFollow](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerFollow.cs)는 필드에서 10유닛 이상 떨어지면 따라가기 시작하고 2유닛 이내에서 멈춘다. [AllyPlayerMoveToTarget](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerMoveToTarget.cs)은 행동에 필요한 접근점까지의 이동을 요청한다. 두 경로 모두 [AllyPlayerNavigation](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerNavigation.cs)에서 경로를 확인하고 [AllyPlayerActionIntent](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerActionIntent.cs)로 결과를 반환한다.
+- 접근 이동 중에는 [AllyPlayerMovement](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerMovement.cs)의 `SteerTowards`에 다음 경유지를 전달하고 물리 갱신 때 `FixedTick`을 호출한다. 도착하거나 행동을 취소하면 `Release`로 속도를 초기화하고 `PlayerMovement`에 이동 제어를 돌려준다.
+
 ## 행동 우선순위
 
 테스트 씬의 행동 순서와 전환 조건은 **임시 설정**이다. 정식 아군 행동 우선순위와 스킬 선택 기준은 김진태가 담당한다. [팀 역할과 책임](../../03_team/TEAM_ROLE_OWNERSHIP.md)
