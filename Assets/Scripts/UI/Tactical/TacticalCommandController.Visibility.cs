@@ -27,6 +27,8 @@ public sealed partial class TacticalCommandController
     private bool _hasTileBounds;
     private Rect _tileBounds;
     private float _fieldSightRadius;
+    private Vector2? ControlUnitSightPosition =>
+        _cuVitality.Health > 0 && TryControlPosition(out var point) ? point : (Vector2?)null;
 
     // 단독 실습은 전장과 같은 지도를 그리되 실제 출격의 탐사 기록은 공유하지 않습니다.
     internal bool StandaloneFieldSight { get; set; }
@@ -43,12 +45,16 @@ public sealed partial class TacticalCommandController
     // 지도의 현재 시야 밖으로 필드 경계 표시가 새어 나가지 않도록 반경을 공유합니다.
     internal float LimitBoundarySight(float distance) =>
         _fieldVisibility == null ? distance : Mathf.Min(distance, _fieldSightRadius);
-    internal bool ShowFieldTerritory(bool changing) => (_app?.DisplaySettings.FieldTerritory ?? TerritoryDisplay.Always) switch
+    internal bool ShowFieldTerritory(bool changing)
+    {
+        var display = _app != null && _app.IsInitialized ? _app.DisplaySettings : null;
+        return (display?.FieldTerritory ?? TerritoryDisplay.Always) switch
     {
         TerritoryDisplay.Hidden => false,
         TerritoryDisplay.Changes => changing,
         _ => true
-    };
+        };
+    }
 
     private void UpdateSharedFieldSight()
     {
@@ -99,7 +105,7 @@ public sealed partial class TacticalCommandController
 #if UNITY_EDITOR
         if (IsEditorTerritoryPreviewing) return;
 #endif
-        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows);
+        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows, ControlUnitSightPosition);
     }
 
     private void PruneUnobservedSelection()
@@ -114,6 +120,7 @@ public sealed partial class TacticalCommandController
     private Rect SharedSightBounds()
     {
         Rect bounds = _hasTileBounds ? Enclose(_tileBounds, WorldBounds) : WorldBounds;
+        if (gameObject.scene.path == AppRoot.DefaultStage1Scene) return bounds;
         return Style.OverviewTerrain != null && Style.TerrainScene == gameObject.scene.path
             ? Enclose(bounds, Style.TerrainBounds) : bounds;
     }
@@ -144,7 +151,7 @@ public sealed partial class TacticalCommandController
                 _editorTerritorySight = new FieldVisibility(_fieldVisibility.Bounds, new FieldVisibility.Exploration());
             }
             sight = _editorTerritorySight;
-            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions);
+            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions, controlUnitPosition: ControlUnitSightPosition);
         }
         else
 #endif

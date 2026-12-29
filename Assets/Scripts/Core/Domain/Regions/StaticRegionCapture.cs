@@ -21,6 +21,12 @@ namespace TeamHJD.Game.Domain
         private double? _lastTime;
         private bool _wasHolding, _wasAbsent, _wasUnderPressure;
 
+        /// <summary>미확보 구역의 시계만 끊고 확보 구역의 압력 판정은 계속합니다.</summary>
+        public void PauseExpansion()
+        {
+            if (!IsSecured) _lastTime = null;
+        }
+
         public StaticRegionCapture(int regionId)
         {
             if (regionId <= 0) throw new ArgumentOutOfRangeException(nameof(regionId));
