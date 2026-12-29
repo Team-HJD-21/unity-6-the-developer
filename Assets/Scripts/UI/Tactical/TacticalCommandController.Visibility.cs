@@ -27,6 +27,8 @@ public sealed partial class TacticalCommandController
     private bool _hasTileBounds;
     private Rect _tileBounds;
     private float _fieldSightRadius;
+    private Vector2? ControlUnitSightPosition =>
+        _cuVitality.Health > 0 && TryControlPosition(out var point) ? point : (Vector2?)null;
 
     // 단독 실습은 전장과 같은 지도를 그리되 실제 출격의 탐사 기록은 공유하지 않습니다.
     internal bool StandaloneFieldSight { get; set; }
@@ -99,7 +101,7 @@ public sealed partial class TacticalCommandController
 #if UNITY_EDITOR
         if (IsEditorTerritoryPreviewing) return;
 #endif
-        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows);
+        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows, ControlUnitSightPosition);
     }
 
     private void PruneUnobservedSelection()
@@ -144,7 +146,7 @@ public sealed partial class TacticalCommandController
                 _editorTerritorySight = new FieldVisibility(_fieldVisibility.Bounds, new FieldVisibility.Exploration());
             }
             sight = _editorTerritorySight;
-            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions);
+            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions, controlUnitPosition: ControlUnitSightPosition);
         }
         else
 #endif

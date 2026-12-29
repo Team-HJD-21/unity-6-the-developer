@@ -11,6 +11,7 @@ Shader "UI/The Developer/Field Map"
         [HideInInspector] _TerrainDetail ("Show terrain detail", Float) = 1
         [HideInInspector] _TerrainBlur ("Zoom blur", Range(0,1)) = 0
         [HideInInspector] _SightCircle ("Observer world XY and radius", Vector) = (0,0,0,0)
+        [HideInInspector] _SightFadeWidth ("Sight edge width in world units", Float) = 2.2
         [HideInInspector] _MapFocus ("Map pointer focus", Float) = 0
         [HideInInspector] _Surface ("Surface presentation mode", Float) = 0
         _StencilComp ("Stencil Comparison", Float) = 8
@@ -38,6 +39,7 @@ Shader "UI/The Developer/Field Map"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
@@ -49,7 +51,7 @@ Shader "UI/The Developer/Field Map"
 
             sampler2D _MainTex, _TerrainTex;
             float4 _DrawBounds, _VisionBounds, _TerrainBounds, _ClipRect, _SightCircle, _TerrainTex_TexelSize, _MainTex_TexelSize;
-            float _RevealAll, _Surface, _TerrainDetail, _MapFocus, _TerrainBlur;
+            float _RevealAll, _Surface, _TerrainDetail, _MapFocus, _TerrainBlur, _SightFadeWidth;
 
             Varyings Vert(AppData input)
             {
@@ -63,6 +65,32 @@ Shader "UI/The Developer/Field Map"
 
             bool Inside(float2 uv) { return all(uv >= 0) && all(uv < 1); }
 
+            // 두 경계가 가까운 픽셀에서만 주위의 미관측 지점을 찾는다. 각 원의 알파를 더하지 않는다.
+            float UnionDepth(float2 world, float player, float fixedSight, float width)
+            {
+                float depth = max(player, fixedSight);
+                UNITY_BRANCH
+                if (depth <= 0 || depth >= width || min(player, fixedSight) <= -width)
+                    return depth;
+
+                const float diagonal = .70710678;
+                const float2 directions[8] = {
+                    float2(1,0), float2(-1,0), float2(0,1), float2(0,-1),
+                    float2(diagonal,diagonal), float2(-diagonal,diagonal),
+                    float2(diagonal,-diagonal), float2(-diagonal,-diagonal)
+                };
+                float nearest = width;
+                [unroll] for (int i = 0; i < 8; i++)
+                {
+                    float2 sampleWorld = world + directions[i] * width;
+                    float2 uv = (sampleWorld - _VisionBounds.xy) / _VisionBounds.zw;
+                    float fixedDepth = Inside(uv) ? (tex2Dlod(_MainTex, float4(uv,0,0)).b - .5) * (2 * width) : -width;
+                    float playerDepth = _SightCircle.z - distance(sampleWorld, _SightCircle.xy);
+                    nearest = min(nearest, width + max(playerDepth, fixedDepth));
+                }
+                return max(depth, nearest);
+            }
+
             fixed4 Frag(Varyings input) : SV_Target
             {
                 float2 world = _DrawBounds.xy + input.uv * _DrawBounds.zw;
@@ -71,18 +99,25 @@ Shader "UI/The Developer/Field Map"
                 bool onMap = Inside(visionUV);
                 float4 sight = onMap ? tex2D(_MainTex, visionUV) : 0;
                 float seen = sight.r;
-                // 탐사 자국만 보간합니다. 확보 셀 샘플이 인접 셀로 퍼지지 않게 표본 중심에서 읽습니다.
+                // 점유 및 지도 표시 자격은 원래 표본에서 읽습니다. B만 부드러운 표시용 경계입니다.
                 float2 sampleUV = (floor(visionUV * _MainTex_TexelSize.zw) + .5) * _MainTex_TexelSize.xy;
-                bool captured = onMap && tex2D(_MainTex, sampleUV).a > .5;
-                float insideSight = _SightCircle.z - distance(world, _SightCircle.xy);
-                // 개별 반투명 마스크를 겹치지 않고 시야의 합집합을 한 번 어둡게 합니다.
-                insideSight = max(insideSight, (sight.b - .5) * 4.4);
-                bool current = _RevealAll > .5 || (onMap && (captured || insideSight >= 0));
+                float4 cellSight = onMap ? tex2D(_MainTex, sampleUV) : 0;
+                bool captured = onMap && cellSight.a > .5;
+                float observerDistance = _SightCircle.z - distance(world, _SightCircle.xy);
+                float fadeWidth = max(.001, _SightFadeWidth);
+                float externalDistance = (sight.b - .5) * (2 * fadeWidth);
+                // 플레이어, 터렛, 확보된 땅의 합집합에 한 번만 같은 경계 감쇠를 적용합니다.
+                float2 toEdge = min(visionUV, 1 - visionUV) * _VisionBounds.zw;
+                externalDistance = min(externalDistance, min(toEdge.x, toEdge.y));
+                float insideSight = UnionDepth(world, observerDistance, externalDistance, fadeWidth);
+                float visibility = smoothstep(0, fadeWidth, insideSight);
+                bool current = _RevealAll > .5 || (onMap && (captured || cellSight.g > .5 || observerDistance >= 0));
 
                 if (_Surface < .5)
                 {
                     // 화면의 실제 지형 위에는 시야 알파만 얹습니다. 축소된 지도 원본은 지도에서만 읽습니다.
-                    float alpha = (_RevealAll > .5 || !onMap || captured) ? 0 : 1 - smoothstep(0, 2.2, insideSight);
+                    // 마스크 밖에서 알파를 0으로 만들면 직사각형으로 필드가 드러난다.
+                    float alpha = _RevealAll > .5 ? 0 : 1 - visibility;
                     #ifdef UNITY_UI_CLIP_RECT
                     alpha *= UnityGet2DClipping(input.local, _ClipRect);
                     #endif
@@ -109,8 +144,8 @@ Shader "UI/The Developer/Field Map"
                     color.rgb = current ? terrain : terrain * float3(.48, .57, .59) * seen;
                 }
 
-                if (onMap && current && !captured && _RevealAll < .5)
-                    color.rgb *= lerp(.80, 1, smoothstep(0, 2, insideSight));
+                if (onMap && current && _RevealAll < .5)
+                    color.rgb *= lerp(.80, 1, visibility);
 
                 if (_Surface > .5 && current && captured)
                     color.rgb = lerp(color.rgb, float3(.31, .43, .34), .16);
