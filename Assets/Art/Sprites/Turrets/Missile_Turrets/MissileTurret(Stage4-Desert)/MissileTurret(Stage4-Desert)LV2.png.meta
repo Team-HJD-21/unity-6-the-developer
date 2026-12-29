@@ -1,22 +1,22 @@
 fileFormatVersion: 2
-guid: eb948ae12a3dd6b44b9d0506ac4f6519
+guid: 321eca5de9cfc36488723265c67bb56f
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -2266926636084849915
-    second: MissileTurret(Stage4)LV1_0
+      213: 5838348088081461549
+    second: MissileTurret(Stage4-Desert)LV2_0
   - first:
-      213: 2610963383814721751
-    second: MissileTurret(Stage4)LV1_1
+      213: -2204186530863269958
+    second: MissileTurret(Stage4-Desert)LV2_1
   - first:
-      213: -8673174637776132352
-    second: MissileTurret(Stage4)LV1_2
+      213: -3260437974577179873
+    second: MissileTurret(Stage4-Desert)LV2_2
   - first:
-      213: -5407934407096183447
-    second: MissileTurret(Stage4)LV1_3
+      213: -2847171326735016451
+    second: MissileTurret(Stage4-Desert)LV2_3
   - first:
-      213: -838564946237817381
-    second: MissileTurret(Stage4)LV1_4
+      213: 5891669910029255891
+    second: MissileTurret(Stage4-Desert)LV2_4
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -49,7 +49,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -63,7 +63,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -138,111 +138,111 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: MissileTurret(Stage4)LV1_0
+      name: MissileTurret(Stage4-Desert)LV2_0
       rect:
         serializedVersion: 2
-        x: 27
-        y: 26
-        width: 68
-        height: 72
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 5039a443c324a80e0800000000000000
-      internalID: -2266926636084849915
+      spriteID: d213d2937aaf50150800000000000000
+      internalID: 5838348088081461549
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Stage4)LV1_1
+      name: MissileTurret(Stage4-Desert)LV2_1
       rect:
         serializedVersion: 2
-        x: 158
-        y: 26
-        width: 68
-        height: 72
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 7d014d53d510c3420800000000000000
-      internalID: 2610963383814721751
+      spriteID: ab7b13947082961e0800000000000000
+      internalID: -2204186530863269958
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Stage4)LV1_2
+      name: MissileTurret(Stage4-Desert)LV2_2
       rect:
         serializedVersion: 2
-        x: 291
-        y: 26
-        width: 68
-        height: 72
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0072d609e91b2a780800000000000000
-      internalID: -8673174637776132352
+      spriteID: f131229cfe890c2d0800000000000000
+      internalID: -3260437974577179873
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Stage4)LV1_3
+      name: MissileTurret(Stage4-Desert)LV2_3
       rect:
         serializedVersion: 2
-        x: 414
-        y: 26
-        width: 68
-        height: 73
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 9655b682f4823f4b0800000000000000
-      internalID: -5407934407096183447
+      spriteID: dfd184763c0dc78d0800000000000000
+      internalID: -2847171326735016451
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: MissileTurret(Stage4)LV1_4
+      name: MissileTurret(Stage4-Desert)LV2_4
       rect:
         serializedVersion: 2
-        x: 541
-        y: 26
-        width: 68
-        height: 77
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: bdd7662df91dc54f0800000000000000
-      internalID: -838564946237817381
+      spriteID: 3d4c629519a63c150800000000000000
+      internalID: 5891669910029255891
       vertices: []
       indices: 
       edges: []
@@ -261,11 +261,11 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      MissileTurret(Stage4)LV1_0: -2266926636084849915
-      MissileTurret(Stage4)LV1_1: 2610963383814721751
-      MissileTurret(Stage4)LV1_2: -8673174637776132352
-      MissileTurret(Stage4)LV1_3: -5407934407096183447
-      MissileTurret(Stage4)LV1_4: -838564946237817381
+      MissileTurret(Stage4-Desert)LV2_0: 5838348088081461549
+      MissileTurret(Stage4-Desert)LV2_1: -2204186530863269958
+      MissileTurret(Stage4-Desert)LV2_2: -3260437974577179873
+      MissileTurret(Stage4-Desert)LV2_3: -2847171326735016451
+      MissileTurret(Stage4-Desert)LV2_4: 5891669910029255891
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
