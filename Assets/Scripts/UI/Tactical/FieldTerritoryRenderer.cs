@@ -559,14 +559,8 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         var snapshot = presentation.Snapshot;
         bool changing = presentation.Animating(now);
         bool reduceMotion = _owner != null && _owner.ReduceHudMotion;
-        bool showAccess = _owner != null && _owner.ShowFieldTerritory(false);
-        bool showTerritory = _owner != null && _owner.ShowFieldTerritory(changing);
 #if UNITY_EDITOR
-        if (IsEditorPreviewing)
-        {
-            reduceMotion = _editorReducedMotion;
-            showAccess = showTerritory = true;
-        }
+        if (IsEditorPreviewing) reduceMotion = _editorReducedMotion;
 #endif
         // 숨김/지도 중에도 timeline과 Texture를 갱신하여 복귀 때 과거 점유를 재생하지 않습니다.
         if (snapshot == null)
@@ -647,7 +641,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
                 _mergeFrom = _captureSlide.HasValue ? null : _snapshot;
                 _accessSweepEnd = now + AccessSweepSeconds;
             }
-            else if (!sameGrid || lost || _captureSlide.HasValue)
+            else if (!sameGrid || lost)
             {
                 _captureSlide = null;
                 _mergeFrom = null;
@@ -657,6 +651,11 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             AvailableBoundarySegments = available;
             LockedBoundarySegments = locked;
         }
+        // 10% 파동이 없는 셀도 경계 이동이 끝날 때까지 표시합니다.
+        bool showTerritory = _owner != null && _owner.ShowFieldTerritory(changing || now < _accessSweepEnd);
+#if UNITY_EDITOR
+        if (IsEditorPreviewing) showTerritory = true;
+#endif
         bool accessSweep = !reduceMotion && now < _accessSweepEnd;
         int mergeFrame = accessSweep && _mergeFrom != null
             ? Mathf.Clamp(Mathf.FloorToInt((1f - (float)((_accessSweepEnd - now) / AccessSweepSeconds)) * MergeSamples), 0, MergeSamples - 1)
@@ -724,7 +723,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             !_owner.IsOpen && !_owner.IsTransitioning && CameraManager.Current?.HasOverride != true &&
             !HudPresentationVisibility.IsSuppressed && showTerritory &&
             (BoundarySegments.Count > 0 || ShoreLines.Count > 0 || expanding ||
-             showAccess && (AvailableBoundarySegments.Count > 0 || LockedBoundarySegments.Count > 0));
+             showTerritory && (AvailableBoundarySegments.Count > 0 || LockedBoundarySegments.Count > 0));
         if (visible)
         {
             Vector2 position = _owner.PlayerPosition;
@@ -734,7 +733,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 #endif
             float near = Mathf.Min(_material.GetFloat("_BoundaryNear"), far * .6f);
             _material.SetVector("_BoundaryViewer", new Vector4(position.x, position.y, near, far));
-            _material.SetFloat("_ShowAccess", showAccess ? 1 : 0);
+            _material.SetFloat("_ShowAccess", showTerritory ? 1 : 0);
         }
         _renderer.enabled = visible;
         _fixedOutlineRenderer.enabled = visible;

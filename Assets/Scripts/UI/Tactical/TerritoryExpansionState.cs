@@ -24,7 +24,7 @@ public sealed class TerritoryExpansionState
     private float _sweep, _hold, _settle, _loss, _margin, _dx, _dy;
     private int _samples, _padX, _padY;
     private long _noticeRevision = -1;
-    private bool _pending;
+    private bool _pending, _stalePixels;
     private RegionGridSnapshot _resting;
     private const float Far = 1e20f;
 
@@ -85,7 +85,12 @@ public sealed class TerritoryExpansionState
             int capturable = next.Definition.CapturableCellCount;
             bool crossedMilestone = capturable > 0 &&
                 (long)next.CapturedCellCount * 10 / capturable > (long)previous.CapturedCellCount * 10 / capturable;
-            if (!lost && !crossedMilestone) return Receipt.Capture;
+            if (!lost && !crossedMilestone)
+            {
+                _resting = next;
+                _stalePixels = true; // 다음 파동은 최신 점유 상태에서 시작합니다.
+                return Receipt.Capture;
+            }
             if (!lost && Animating(now) && now - _started < MergeSeconds) _pending = true;
             else Build(previous, now, lost);
         }
@@ -104,7 +109,7 @@ public sealed class TerritoryExpansionState
     public void Reset(RegionGridSnapshot snapshot)
     {
         Snapshot = _resting = snapshot; _noticeRevision = snapshot?.Change.Revision ?? -1;
-        _pending = false; Pixels = null; Width = Height = 0; Bounds = default;
+        _pending = _stalePixels = false; Pixels = null; Width = Height = 0; Bounds = default;
         _started = double.NegativeInfinity; MaximumArrival = 0; IsLoss = false; Version++;
     }
 
@@ -120,7 +125,7 @@ public sealed class TerritoryExpansionState
         _margin = Mathf.Max(_dx, _dy) + Mathf.Min(Mathf.Max(.001f, BandWidth), (float)Math.Min(grid.CellWidth, grid.CellHeight) * .45f) * 2;
         _padX = Mathf.CeilToInt(_margin / _dx) + 2; _padY = Mathf.CeilToInt(_margin / _dy) + 2;
         int width = grid.CellsX * _samples + _padX * 2, height = grid.CellsY * _samples + _padY * 2;
-        bool reusable = oldPixels != null && Width == width && Height == height;
+        bool reusable = !_stalePixels && oldPixels != null && Width == width && Height == height;
         Width = width; Height = height;
         Bounds = new Rect((float)grid.MinimumX - _padX * _dx, (float)grid.MinimumY - _padY * _dy, Width * _dx, Height * _dy);
         var target = Raster(Snapshot);
@@ -166,7 +171,7 @@ public sealed class TerritoryExpansionState
         }
         _started = now; _sweep = Mathf.Max(.01f, SweepSeconds); _hold = Mathf.Max(0, HoldSeconds);
         _settle = Mathf.Max(.01f, SettleSeconds); _loss = Mathf.Max(.01f, LossSeconds);
-        _pending = false; _resting = Snapshot; Version++;
+        _pending = _stalePixels = false; _resting = Snapshot; Version++;
     }
 
     public float DisplayedAtPixel(int index, double now)
