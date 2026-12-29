@@ -62,7 +62,11 @@ internal static class LocalFieldRescueProbe
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F));
             }
             await Until(() => HostHp() > 0, "guest rescues host");
+            // 양쪽 프로세스가 각각 본 최대 체력으로 복귀 규칙을 검증한다.
             int restored = HostHp();
+            int hostMax = host ? self.MaxHealth : network.FieldPartner.Value.MaxHealth;
+            if (restored != (int)Math.Ceiling(hostMax * 0.3d))
+                throw new InvalidOperationException($"Host rescue HP {restored}/{hostMax}.");
             if (host)
             {
                 if (stage.Recovery.Ledger.SafetyUses != 0) throw new InvalidOperationException("Unexpected safety use.");
@@ -77,6 +81,8 @@ internal static class LocalFieldRescueProbe
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F));
             }
             await Until(() => guest.CurrentHealth > 0, "host rescues guest");
+            if (guest.CurrentHealth != (int)Math.Ceiling(guest.MaxHealth * 0.3d))
+                throw new InvalidOperationException($"Guest rescue HP {guest.CurrentHealth}/{guest.MaxHealth}.");
             if (host && (stage.Recovery.Ledger.SafetyUses != 0 || stage.Recovery.Ledger.RescueSeconds >= 60))
                 throw new InvalidOperationException("Unexpected shared rescue budget.");
             if (!(network.SharedRescueSeconds is double seconds && seconds > 0 && seconds < 60))

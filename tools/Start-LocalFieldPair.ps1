@@ -108,8 +108,11 @@ try {
         $a.Groups[3].Value -ne $b.Groups[3].Value) { throw "Match, participants or build mismatch. See $run" }
     if ($Verify) {
         if ($CheckRescue) {
+            $observed = $null
             foreach ($role in 'host','client') {
                 $proof = Wait-FieldSignal $players[$role] $role 'CORE_PAIR_RESCUED host=([1-9]\d*) guest=([1-9]\d*)'
+                if ($observed -and $observed -cne $proof.Value) { throw "Inconsistent rescue HP. See $run" }
+                $observed = $proof.Value
                 Write-Output "$role $($proof.Value)"
             }
         }
