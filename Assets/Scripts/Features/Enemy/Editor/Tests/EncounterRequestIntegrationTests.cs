@@ -117,6 +117,70 @@ public sealed class EncounterRequestIntegrationTests
     }
 
     /// <summary>
+    /// 일반 메이지와 중간보스가 같은 탄환 클래스를 사용해도 발사자별로 복귀 여부가 달라야 합니다.
+    /// 중간보스가 먼저 사라진 뒤 복귀해도 일반 메이지의 탄환 한 발만 복구되는지 검사합니다.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator ActualHost_MageProjectilesFollowTheirSourceAfterDespawn()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Tests/EnemyTest.unity", OpenSceneMode.Single);
+        yield return new EnterPlayMode();
+        var launcher = Object.FindAnyObjectByType<EncounterSceneBinding>();
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while ((!launcher.IsServer || launcher.BoundMatchId.IsEmpty || launcher.ExecutionTarget == null ||
+                !launcher.ExecutionTarget.CanSpawn) && Time.realtimeSinceStartup < deadline) yield return null;
+
+        var executor = launcher.ExecutionTarget;
+        Assert.That(executor.CanSpawn, Is.True);
+        var writer = ((ICheckpointParticipantProvider)launcher).GetCheckpointParticipants().Single(p => p.Key == "world/enemies");
+        var codec = new BinaryCheckpointPayloadCodec();
+        var config = new MatchConfig(launcher.BoundMatchId, MatchMode.Story, new StageId("stage"), new DefinitionId("normal"),
+            "test", 1, new[] { new PlayerLoadoutSnapshot(new PlayerId("local-player"), null) });
+        var context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
+        // EnemyTest의 연습 표적도 실제 플레이어처럼 롤백 후 분대 타깃으로 다시 찾을 수 있어야 합니다.
+        foreach (var target in Object.FindObjectsByType<EnemyDamageTestTarget>(FindObjectsSortMode.None))
+            CheckpointActorFactory.EnsureIdentity(target.gameObject);
+        var point = executor.SpawnPointList.GetAvailableSpawnPoints().First(p => p.SpawnPointId == "EnemyTest-03_Movement");
+        var normal = new SpawnInstruction("Normal", point.SpawnPointId, new[] { new EnemySpawnEntry("GoblinMage", 1) });
+        Assert.That(executor.Execute(normal), Is.EqualTo(1));
+        var mage = Object.FindObjectsByType<EnemyProjectileAbility>(FindObjectsSortMode.None)
+            .Single(actor => actor.GetComponent<EnemyNetworkController>().IsSpawned && actor is not GoblinMageBossAbility);
+        SpawnOrb(mage, "GoblinMageProjectile");
+        var expected = writer.Capture(context, codec);
+
+        var boss = new SpawnInstruction("MidbossGoblinMage", point.SpawnPointId, new[] { new EnemySpawnEntry("GoblinMageMidboss", 1) });
+        Assert.That(executor.Execute(boss), Is.EqualTo(1));
+        var midboss = Object.FindAnyObjectByType<GoblinMageBossAbility>();
+        SpawnOrb(midboss, "GoblinMageMidbossProjectile");
+        midboss.GetComponent<EnemyNetworkController>().NetworkObject.Despawn(true);
+        Assert.That(LiveOrbs(), Is.EqualTo(2));
+        var saved = writer.Capture(context, codec);
+        Assert.That(saved.CopyPayload(), Is.EqualTo(expected.CopyPayload()));
+
+        var data = new CheckpointData(Guid.NewGuid(), DateTimeOffset.UtcNow, config.MatchId, config.StageId,
+            config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, 0, 1, new[] { saved });
+        var restore = new CheckpointRestoreContext(context, data, CheckpointRestorePolicy.Default);
+        using (var step = (ICheckpointReferenceRestoreStep)writer.PrepareRestore(restore, saved, codec))
+        {
+            step.Apply();
+            step.ResolveReferences();
+            Assert.That(LiveOrbs(), Is.EqualTo(1));
+        }
+        yield return new ExitPlayMode();
+
+        static int LiveOrbs() => Object.FindObjectsByType<ArcaneOrbProjectile>(FindObjectsSortMode.None).Count(p => p.IsSpawned);
+
+        static void SpawnOrb(EnemyProjectileAbility owner, string prefabName)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Runtime/Projectile/{prefabName}.prefab");
+            var shot = Object.Instantiate(prefab).GetComponent<ArcaneOrbProjectile>();
+            shot.BindOwner(owner);
+            shot.Initialize(12, Vector2.right);
+            shot.NetworkObject.Spawn();
+        }
+    }
+
+    /// <summary>
     /// 실제 Host에서 안전장치 저장 전후의 적 데이터를 비교합니다. 재도전에는 슬라임과 탄환이 남지 않아야 하며,
     /// 다른 참여자의 복원 실패로 롤백하면 이전 페어와 탄환이 한 번씩만 돌아와야 합니다.
     /// </summary>
