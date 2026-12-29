@@ -36,6 +36,33 @@ namespace TeamHJD.Game.FieldTurrets
             return definition.Id;
         }
 
+        private string ResolveGrowthDefinition(string authoredId, string savedId)
+        {
+            string authoredFamily = GrowthFamily(authoredId);
+            if (authoredFamily == GrowthFamily(savedId)) return savedId;
+
+            var authoredRoot = ResolvePrefab(authoredFamily);
+            var savedPrefab = ResolvePrefab(savedId);
+            var target = authoredRoot.Definition;
+            if (authoredRoot.Kind != savedPrefab.Kind || target.SharedStatus == null ||
+                target.SharedStatus != savedPrefab.Definition.SharedStatus)
+                throw new InvalidDataException("Turret identity was reused for a different definition family: " + savedId);
+
+            // 같은 종류의 색상 프리팹으로 바뀌면 제작된 스테이지의 승급 경로에서 저장 레벨을 찾습니다.
+            int savedLevel = savedPrefab.Definition.Level;
+            while (target.Level < savedLevel)
+            {
+                if (!_checkpointCatalog.TryGetNext(target, out var next) || next.Kind != authoredRoot.Kind ||
+                    next.Definition.Level != target.Level + 1 || next.Definition.SharedStatus != target.SharedStatus)
+                    throw new InvalidDataException("Saved level is unavailable for the current turret variant: " + savedId);
+                target = next.Definition;
+            }
+
+            if (target.Level != savedLevel)
+                throw new InvalidDataException("Saved level is unavailable for the current turret variant: " + savedId);
+            return target.Id;
+        }
+
         // World는 과거 전투 상태, growth는 최신 영구 상태입니다. 읽기/검증 후 새 불변 계획을 만듭니다.
         private SavedWorld MergeGrowth(SavedWorld world, IReadOnlyDictionary<EntityId, TurretGrowth> growth,
             int capacity, out string[] warnings)
@@ -186,9 +213,8 @@ namespace TeamHJD.Game.FieldTurrets
                         retained.Add(pair.Key, pair.Value);
                         continue;
                     }
-                    if (_owner.GrowthFamily(authored.Definition) != _owner.GrowthFamily(pair.Value.Definition))
-                        throw new InvalidDataException("Turret identity was reused for a different definition family: " + pair.Key);
-                    current[pair.Key] = pair.Value;
+                    string definition = _owner.ResolveGrowthDefinition(authored.Definition, pair.Value.Definition);
+                    current[pair.Key] = new TurretGrowth(definition, "", 0, pair.Value.DamageBonus);
                 }
                 // The Stage 1 campaign slot predates the scene-authored power baseline.
                 int baseCapacity = context.Current.Config.StageId.Value == "initial-stage"
