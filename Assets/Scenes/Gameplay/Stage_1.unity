@@ -1762558,6 +1762558,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7cb2692fd04b9db0249566506f5ce4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  extinguishedSprite: {fileID: 4455567654717045057, guid: 66f09e7004f614148aabf16417c04706, type: 3}
 --- !u!1 &4100000004
 GameObject:
   m_ObjectHideFlags: 0
@@ -1762655,6 +1762656,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7cb2692fd04b9db0249566506f5ce4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  extinguishedSprite: {fileID: 4455567654717045057, guid: 66f09e7004f614148aabf16417c04706, type: 3}
 --- !u!1 &4100000008
 GameObject:
   m_ObjectHideFlags: 0
@@ -1762752,6 +1762754,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7cb2692fd04b9db0249566506f5ce4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  extinguishedSprite: {fileID: 4455567654717045057, guid: 66f09e7004f614148aabf16417c04706, type: 3}
 --- !u!1 &4100000012
 GameObject:
   m_ObjectHideFlags: 0
@@ -1762849,6 +1762852,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7cb2692fd04b9db0249566506f5ce4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  extinguishedSprite: {fileID: 4455567654717045057, guid: 66f09e7004f614148aabf16417c04706, type: 3}
 --- !u!1 &4100000016
 GameObject:
   m_ObjectHideFlags: 0
@@ -1762946,6 +1762950,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7cb2692fd04b9db0249566506f5ce4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  extinguishedSprite: {fileID: 4455567654717045057, guid: 66f09e7004f614148aabf16417c04706, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
