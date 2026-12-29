@@ -16,13 +16,5 @@ MonoBehaviour:
   _displayName: Laser Turret LV.1
   _role: 0
   _level: 1
-  _damage: 12
-  _range: 90
-  _rotationSpeed: 200
-  _targetingAngle: 10
-  _fireRate: 1
-  _maxHealth: 100
-  _power: 80
-  _overHeatTime: 20
-  _overHeatMissileCount: 0
-  _coolTime: 10
+  _legacyCheckpointBaseHealth: 100
+  _sharedStatus: {fileID: 11400000, guid: 7ab0ac4d1d37472e9d37b156651f08b1, type: 2}

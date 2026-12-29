@@ -31,6 +31,7 @@ public sealed class FieldMissileHeatTests
         var prefab = prefabAsset.GetComponent<FieldMissileTurretLV2>();
         _definition = Track(Object.Instantiate(prefab.Definition));
         SetField(_definition, "_id", "missile-heat-regression");
+        SetField(_definition, "_sharedStatus", Track(Object.Instantiate(prefab.Definition.SharedStatus)));
         var staging = Track(new GameObject("Inactive missile test template"));
         staging.SetActive(false);
         var template = Track(Object.Instantiate(prefab, staging.transform));
@@ -176,7 +177,7 @@ public sealed class FieldMissileHeatTests
     {
         Invoke(_turret, "NoTargetInRange");
         SetField(_turret, "_currentMissileCount", (float)_definition.OverHeatMissileCount);
-        SetField(_definition, "_targetingAngle", 0f);
+        SetField(_definition.SharedStatus, "_targetingAngle", 0f);
         SetField(_turret, "turretRotationPoint", _turret.transform);
         _turret.transform.rotation = Quaternion.Euler(0, 0, 180);
 
@@ -216,8 +217,8 @@ public sealed class FieldMissileHeatTests
     [UnityTest]
     public IEnumerator RepeatedSalvosReachThresholdAndResumeAfterCooling()
     {
-        SetField(_definition, "_overHeatMissileCount", 2);
-        SetField(_definition, "_coolTime", 0.1f);
+        SetField(_definition.SharedStatus, "_overHeatMissileCount", 2);
+        SetField(_definition.SharedStatus, "_coolTime", 0.1f);
         int reservedPower = _turret.ReservedPower;
         Invoke(_turret, "NoTargetInRange");
         Invoke(_turret, "Shoot");

@@ -380,6 +380,86 @@ public sealed class FieldTurretRestoreVisualTests
     }
 
     [UnityTest]
+    public IEnumerator GrowthRestoresSavedLevelUsingTheAuthoredStageVariant()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture(baseCapacity: 250, stageId: "stage-2");
+        var prefab = fixture.Controller.ResolveCheckpointPrefab("canon_stage2_lv1");
+        var turret = FieldTurretFactory.Create(prefab, FieldTurretInitializationData.CreateDefault(prefab.Definition),
+            fixture.Controller, Vector3.zero, Quaternion.identity);
+        CheckpointActorFactory.EnsureIdentity(turret.gameObject);
+        Assert.That(turret.TryGetEntityId(out var id), Is.True);
+        turret.RequestActivation(true);
+        Assert.That(turret.IsActivated, Is.True);
+
+        var codec = new BinaryCheckpointPayloadCodec();
+        var growth = fixture.Controller.CreateGrowthParticipant();
+        var old = codec.Write(growth.Key, growth.Version, growth.Kind, writer =>
+        {
+            writer.Write(250);
+            writer.Write(1);
+            codec.WriteText(writer, id.Value);
+            codec.WriteText(writer, "canon_stage1_lv2");
+            codec.WriteText(writer, "");
+            writer.Write(0);
+            writer.Write(17);
+        });
+
+        using var restore = growth.PrepareRestore(fixture.Restore(old), old, codec);
+        restore.Apply();
+        var restored = fixture.Actors.Single();
+        Assert.That(restored.TryGetEntityId(out var restoredId), Is.True);
+        Assert.That(restoredId, Is.EqualTo(id));
+        Assert.That(restored.Definition.Id, Is.EqualTo("canon_stage2_lv2"));
+        Assert.That(restored.EffectiveDamage, Is.EqualTo(restored.Definition.Damage + 17));
+        Assert.That(restored.ReservedPower, Is.EqualTo(25));
+    }
+
+    [UnityTest]
+    public IEnumerator HistoricalPromotedCannonRestoresWithTheSharedStatusHealthRatio()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        using var fixture = new Fixture();
+        var prefab = fixture.Controller.ResolveCheckpointPrefab("canon_stage1_lv2");
+        var turret = FieldTurretFactory.Create(prefab, FieldTurretInitializationData.CreateDefault(prefab.Definition),
+            fixture.Controller, Vector3.zero, Quaternion.identity);
+        CheckpointActorFactory.EnsureIdentity(turret.gameObject);
+        turret.RequestActivation(true);
+        Assert.That(turret.IsActivated, Is.True);
+
+        var codec = new BinaryCheckpointPayloadCodec();
+        ICheckpointParticipant world = fixture.Controller;
+        var current = world.Capture(fixture.Context, codec);
+        byte[] payload = current.CopyPayload();
+        using (var stream = new System.IO.MemoryStream(payload, writable: true))
+        using (var reader = new System.IO.BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new System.IO.BinaryWriter(stream))
+        {
+            stream.Position = sizeof(int) * 3 + sizeof(double) * 2 + sizeof(bool);
+            Assert.That(reader.ReadInt32(), Is.Zero, "Expected an empty auto-activation queue.");
+            Assert.That(reader.ReadInt32(), Is.EqualTo(1));
+            codec.ReadText(reader);
+            Assert.That(codec.ReadText(reader), Is.EqualTo("canon_stage1_lv2"));
+            writer.Write(500);
+            writer.Write(250);
+        }
+
+        var historical = new CheckpointSection(current.Key, current.Version, current.Kind, payload);
+        using var restore = world.PrepareRestore(fixture.Restore(historical), historical, codec);
+        restore.Apply();
+        ((ICheckpointReferenceRestoreStep)restore).ResolveReferences();
+
+        var restored = fixture.Actors.Single();
+        Assert.That(restored.Definition.Id, Is.EqualTo("canon_stage1_lv2"));
+        Assert.That(restored.MaxHealth, Is.EqualTo(525));
+        Assert.That(restored.CurrentHealth, Is.EqualTo(263));
+        Assert.That(restored.IsActivated, Is.True);
+        Assert.That(restored.ReservedPower, Is.EqualTo(restored.EffectivePower));
+    }
+
+    [UnityTest]
     public IEnumerator WorldAndGrowthRestoreKeepColdOffGunsUntintedAndLocksUnchanged()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

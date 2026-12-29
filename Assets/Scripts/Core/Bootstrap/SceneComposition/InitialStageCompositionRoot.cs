@@ -31,6 +31,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField] private MonoBehaviour _encounterConsumerBehaviour;
         [SerializeField] private InitialStageNetworkBinding _networkBinding;
         public MatchTeamPings TeamPings => _networkBinding != null ? _networkBinding.TeamPings : null;
+        public FieldPartnerState? FieldPartner => _networkBinding != null ? _networkBinding.FieldPartner : null;
 
         private IAppMatchHost _matchHost;
         private MatchSession _matchSession;
@@ -337,6 +338,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_networkBinding != null && !_networkBinding.Matches.TryPublishCompletion(completion))
                     throw new InvalidOperationException("The current Host could not commit its final Match result.");
             }, errors);
+            if (completion.Result.Outcome == MatchOutcome.Victory) RunCleanup(RecordTurretResearchStageClear, errors);
             // 불변 결과를 보존/게시한 후 실제 Feature 작업을 닫습니다. 연결·Session은 결과 인수까지 유지합니다.
             RunCleanup(() => ReleaseEncounterConsumer(completion.Result.MatchId), errors);
             RunCleanup(() => _turretBinding?.StopMatchOperations(), errors);

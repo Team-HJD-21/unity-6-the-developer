@@ -14,7 +14,7 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
         throw new InvalidOperationException("Bind the Player identity before base stats checkpoints.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/base-stats";
     // 기존 개인 저장 키를 유지해 연구 데이터가 없던 버전도 같은 저장소에서 읽습니다.
-    private const int StatsVersion = 2;
+    private const int StatsVersion = 3;
     private bool _awaitingWorldResearch;
     int ICheckpointParticipant.Version => StatsVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.Progression;
@@ -37,7 +37,7 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
             bool saveResearch = _research != null && !_research.PracticeEnabled &&
                 (!_awaitingWorldResearch || _research.HasPersonalResearch);
             writer.Write(saveResearch);
-            if (saveResearch) _research.Capture().Write(writer);
+            if (saveResearch) _research.CapturePersonalResearch().Write(writer, codec);
         });
     }
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context,
@@ -46,7 +46,7 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
         RequireCheckpointPlayer(context.Current);
         if (section.Version < 1 || section.Version > StatsVersion)
             throw new InvalidDataException("지원하지 않는 개인 스탯 저장 버전입니다.");
-        PlayerSkillResearch.Snapshot research = null;
+        PlayerSkillResearch.PersonalResearchState research = null;
         var target = codec.Read(section, section.Version, reader =>
         {
             if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value || reader.ReadInt32() != _experience.MaximumLevel ||
@@ -63,15 +63,13 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
             if (section.Version >= 2 && reader.ReadBoolean())
             {
                 if (_research == null) throw new InvalidDataException("연구 상태를 적용할 컴포넌트가 없습니다.");
-                research = PlayerSkillResearch.Snapshot.Read(reader, PlayerSkillId.OrbitalStrike,
-                    legacy: false, hasLegacyUnlocks: true, hasClaimHistory: true, version: PlayerSkillResearch.SupportSaveVersion);
+                research = PlayerSkillResearch.PersonalResearchState.Read(reader, codec, hasCampaigns: section.Version >= 3);
             }
             return saved;
         });
         var backup = State.Capture();
         bool wasAwaitingWorldResearch = _awaitingWorldResearch;
-        var previousResearch = research != null ? _research.Capture() : null;
-        bool hadResearch = _research != null && _research.HasPersonalResearch;
+        var previousResearch = research != null ? _research.BackUpPersonalResearch() : null;
         var loadout = research != null ? GetComponent<PlayerSkillController>()?.Loadout : null;
         var previousQ = loadout?.Q ?? PlayerSkillId.None;
         var previousE = loadout?.E ?? PlayerSkillId.None;
@@ -79,21 +77,21 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
             () =>
             {
                 _awaitingWorldResearch = research == null;
-                RestoreStats(target, research, true);
+                RestoreStats(target, research);
             },
             () =>
             {
                 _awaitingWorldResearch = wasAwaitingWorldResearch;
-                RestoreStats(backup, previousResearch, hadResearch);
+                RestoreStats(backup, previousResearch);
                 // 복원한 후보에서 제외돼 해제됐던 Q/E까지 원상 복구합니다.
                 loadout?.Restore(previousQ, previousE);
             });
     }
 
-    private void RestoreStats(PlayerBaseStatsState.Snapshot saved, PlayerSkillResearch.Snapshot research, bool personal)
+    private void RestoreStats(PlayerBaseStatsState.Snapshot saved, PlayerSkillResearch.PersonalResearchState research)
     {
         State.Restore(saved);
-        if (research != null) _research.RestorePersonalResearch(research, personal);
+        if (research != null) _research.ApplyPersonalResearch(research);
         Changed?.Invoke();
     }
     private void RequireCheckpointPlayer(CheckpointCaptureContext context)

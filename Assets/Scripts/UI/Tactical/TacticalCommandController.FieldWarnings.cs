@@ -21,6 +21,7 @@ public sealed partial class TacticalCommandController
         public bool WasAlertable;
         public bool WasCaptured;
         public bool IsControlUnit;
+        public bool IsTeammate;
         public EntityId TurretId;
         public bool Persistent;
         public float VisibleUntil => Persistent ? float.PositiveInfinity : Until;
@@ -42,7 +43,7 @@ public sealed partial class TacticalCommandController
         public Color ColorFor(TacticalHudStyle style) => Kind switch
         {
             FieldWarningKind.TerritoryLost => style.Common.Accent,
-            FieldWarningKind.Tracking => style.Common.Power,
+            FieldWarningKind.Tracking => IsTeammate ? TeamPingColor : style.Common.Power,
             FieldWarningKind.Critical => Color.Lerp(style.Enemy, style.Common.Power, .32f),
             _ => Color.Lerp(style.Enemy, style.Common.Text, IsControlUnit ? .35f : .2f)
         };
@@ -83,10 +84,13 @@ public sealed partial class TacticalCommandController
     private CombatWeaponStack _warningWeapons;
     private RectTransform _fieldWarningLayer;
     private FieldWarningMarker _controlUnitWarningMarker;
+    private FieldWarningMarker _teammateMarker;
+    private MissionHealthRing _teammateFieldRing;
     private readonly FacilityWarning _controlUnitWarning = new() { IsControlUnit = true };
     private readonly FacilityWarning _controlUnitTracking = new()
     { IsControlUnit = true, Persistent = true, Kind = FieldWarningKind.Tracking, Since = float.NegativeInfinity };
-
+    private readonly FacilityWarning _teammateTracking = new()
+    { IsTeammate = true, Kind = FieldWarningKind.Tracking, Since = float.NegativeInfinity, Until = float.PositiveInfinity };
     private Guid _fieldWarningGrid;
 
     private void ResetFieldTurretWarnings()
@@ -250,7 +254,32 @@ public sealed partial class TacticalCommandController
             control = _controlUnitTracking;
         }
         bool controlOffscreen = TryProject(control, cuRail, out var controlThreat, trackControl);
-        if (!controlOffscreen && _fieldWarningClusters.Count == 0)
+        FieldWarningCluster peerThreat = default;
+        bool peerOffscreen = false;
+        bool showPartner = TryGetTeammate(out var partner, out float health);
+        Vector3 projected = showPartner ? camera.WorldToViewportPoint(partner) : default;
+        bool inView = projected.z > 0 && InCameraViewport(projected);
+        // Host에서는 동료의 머리를 가리지 않습니다. 동료 외형이 없는 Client에서는 표식 자체가 위치입니다.
+        Vector2 markerPoint = WarningCanvasPoint(projected);
+        float markerInset = 17f * scale;
+        if (inView && _app != null && _app.NetworkSession?.IsServer == true)
+        {
+            // 기준 외형 높이와 여백을 월드 단위로 잡아 카메라 확대 배율을 따릅니다.
+            float clearance = 2.2f * canvas.height * viewport.height / (2f * camera.orthographicSize);
+            float above = markerPoint.y + clearance + markerInset;
+            markerPoint.y = above + markerInset <= safeArea.yMax ? above : markerPoint.y - markerInset;
+        }
+        markerPoint.x = Mathf.Clamp(markerPoint.x, safeArea.xMin + markerInset, safeArea.xMax - markerInset);
+        markerPoint.y = Mathf.Clamp(markerPoint.y, safeArea.yMin + markerInset, safeArea.yMax - markerInset);
+        RenderPartnerMarker(ref _teammateFieldRing, root, inView, markerPoint, .85f * scale, health);
+        if (showPartner && !inView && display?.ShowTeammateBearing != false)
+        {
+            _teammateTracking.LastPosition = partner;
+            _teammateTracking.HealthFraction = health;
+            _teammateTracking.Glyph = Style.Common.Get("owner_player");
+            peerOffscreen = TryProject(_teammateTracking, turretRail, out peerThreat);
+        }
+        if (!controlOffscreen && !peerOffscreen && !inView && _fieldWarningClusters.Count == 0)
         {
             HideFieldWarnings();
             return;
@@ -264,6 +293,17 @@ public sealed partial class TacticalCommandController
             _controlUnitWarningMarker.Show(controlThreat, canvas, scale, now, Style, reduceMotion);
         }
         else if (_controlUnitWarningMarker != null) _controlUnitWarningMarker.Root.gameObject.SetActive(false);
+
+        if (peerOffscreen && TryPlaceWarning(peerThreat, turretRail, turretHalf, scale, orbit, origin, out peerThreat.Point))
+        {
+            if (_teammateMarker == null)
+            {
+                _teammateMarker = new FieldWarningMarker(root, Style, false);
+                _teammateMarker.Root.name = "Teammate bearing";
+            }
+            _teammateMarker.Show(peerThreat, canvas, scale, now, Style, reduceMotion);
+        }
+        else if (_teammateMarker != null) _teammateMarker.Root.gameObject.SetActive(false);
 
         int visible = 0;
         foreach (var pending in _fieldWarningClusters)
@@ -478,6 +518,8 @@ public sealed partial class TacticalCommandController
     {
         if (_fieldWarningLayer != null) _fieldWarningLayer.gameObject.SetActive(false);
         if (_controlUnitWarningMarker != null) _controlUnitWarningMarker.Root.gameObject.SetActive(false);
+        if (_teammateMarker != null) _teammateMarker.Root.gameObject.SetActive(false);
+        if (_teammateFieldRing != null) _teammateFieldRing.transform.parent.gameObject.SetActive(false);
     }
 
     private void AddFieldWarningCluster(FieldWarningCluster threat, Vector2 half, float scale)
