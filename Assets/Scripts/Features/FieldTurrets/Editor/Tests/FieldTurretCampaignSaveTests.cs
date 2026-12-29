@@ -93,6 +93,43 @@ public sealed class FieldTurretCampaignSaveTests
         Assert.That(restoredSkills.Tokens, Is.EqualTo(remaining));
     }
 
+    [UnityTest]
+    public IEnumerator RestoreStatsV1AndPlayerResearchV2ThenWriteV3()
+    {
+        using var input = new InputLockService();
+        var host = new PlayerId("legacy-growth-host");
+        var actor = SpawnPlayer(host, input);
+        var stats = (ICheckpointParticipant)actor.GetComponent<PlayerBaseStats>();
+        var config = new MatchConfig(new MatchId("legacy-growth"), MatchMode.Story, new StageId("stage-1"),
+            new DefinitionId("normal"), "test", 1, new[] { new PlayerLoadoutSnapshot(host, null) });
+        var context = new CheckpointCaptureContext(config, 0, Guid.NewGuid());
+        var codec = new BinaryCheckpointPayloadCodec();
+        var current = stats.Capture(context, codec);
+        Assert.That(current.Version, Is.EqualTo(3));
+        var bytes = current.CopyPayload();
+        using var reader = new BinaryReader(new MemoryStream(bytes));
+        codec.ReadText(reader);
+        reader.BaseStream.Position += 10 * sizeof(int); // 설정 7개와 투자량 3개
+        int levels = reader.ReadInt32();
+        reader.BaseStream.Position += levels * sizeof(int);
+        int endV1 = (int)reader.BaseStream.Position;
+        Assert.That(reader.ReadBoolean(), Is.True);
+        Assert.That(BitConverter.ToInt32(bytes, bytes.Length - sizeof(int)), Is.Zero);
+        foreach (int version in new[] { 1, 2 })
+        {
+            int length = version == 1 ? endV1 : bytes.Length - sizeof(int); // v2는 캠페인 수가 없다.
+            var section = new CheckpointSection(current.Key, version, current.Kind, bytes.Take(length).ToArray());
+            var data = new CheckpointData(Guid.NewGuid(), DateTimeOffset.UtcNow, config.MatchId, config.StageId,
+                config.DifficultyProfileId, MatchMode.Story, 1, "test", 0, 1, new[] { section });
+            using var step = stats.PrepareRestore(new CheckpointRestoreContext(context, data, CheckpointRestorePolicy.Default), section, codec);
+            step.Apply();
+            var migrated = stats.Capture(context, codec);
+            Assert.That(migrated.Version, Is.EqualTo(3));
+            Assert.That(migrated.CopyPayload()[endV1], Is.EqualTo(version - 1));
+        }
+        yield return null;
+    }
+
     private GameObject SpawnPlayer(PlayerId id, InputLockService input)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
