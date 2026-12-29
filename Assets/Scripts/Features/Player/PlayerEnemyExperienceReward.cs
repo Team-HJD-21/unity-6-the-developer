@@ -16,10 +16,10 @@ public sealed class PlayerEnemyExperienceReward : NetworkBehaviour
     internal static int RewardFor(string enemyId, int fallback) => enemyId switch
     {
         null or "" => fallback,
-        "Stage1Boss" => 40000,
-        "BattleTroll" or "GreenGolem" or "SpawnerMushroom" or "SlimeKing" or "SlimeQueen" => 260,
-        "BlackWolf" or "CannonSlime" or "GoblinMage" or "PartyMushroom" or "Treant" or "Troll" => 160,
-        _ => 100
+        "Stage1Boss" => 1000,
+        "BattleTroll" or "GreenGolem" or "SpawnerMushroom" or "SlimeKing" or "SlimeQueen" => 300,
+        "BlackWolf" or "CannonSlime" or "GoblinMage" or "PartyMushroom" or "Treant" or "Troll" => 15,
+        _ => 10
     };
 
     private void OnEnable()

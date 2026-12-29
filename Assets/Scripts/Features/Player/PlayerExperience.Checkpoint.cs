@@ -13,7 +13,7 @@ public sealed partial class PlayerExperience : IGrowthCheckpointParticipant
     private PlayerActorIdentity CheckpointIdentity => GetComponent<PlayerActorIdentity>() ??
         throw new InvalidOperationException("Bind the Player identity before saving experience.");
     string ICheckpointParticipant.Key => CheckpointIdentity.CheckpointKeyPrefix + "/experience";
-    private const int ExperienceVersion = 2;
+    private const int ExperienceVersion = 3;
     int ICheckpointParticipant.Version => ExperienceVersion;
     CheckpointSectionKind ICheckpointParticipant.Kind => CheckpointSectionKind.Progression;
     int ICheckpointParticipant.RestoreOrder => 230;
@@ -33,7 +33,7 @@ public sealed partial class PlayerExperience : IGrowthCheckpointParticipant
     ICheckpointRestoreStep ICheckpointParticipant.PrepareRestore(CheckpointRestoreContext context, CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        if (section.Version != 1 && section.Version != ExperienceVersion)
+        if (section.Version < 1 || section.Version > ExperienceVersion)
             throw new InvalidDataException("Unsupported experience version.");
         var target = codec.Read(section, section.Version, reader =>
         {
@@ -46,9 +46,11 @@ public sealed partial class PlayerExperience : IGrowthCheckpointParticipant
             long total = reader.ReadInt64();
             int stage = section.Version == 1 ? 1 : reader.ReadInt32();
             if (stage < 1 || stage > 8 || total < 0) throw new InvalidDataException("Invalid saved progression.");
-            if (section.Version == 1)
+            if (section.Version < ExperienceVersion)
             {
-                var old = new PlayerExperienceState(_firstLevelExperience, _experienceIncreasePerLevel, State.MaximumLevel);
+                var old = section.Version == 1
+                    ? new PlayerExperienceState(_firstLevelExperience, _experienceIncreasePerLevel, State.MaximumLevel)
+                    : PlayerExperienceState.LegacyCampaign(State.MaximumLevel);
                 if (total > old.TotalRequiredForLevel(old.MaximumLevel)) throw new InvalidDataException("Invalid legacy experience.");
                 old.RestoreTotalExperience(total);
                 total = State.TotalRequiredForLevel(old.Level);

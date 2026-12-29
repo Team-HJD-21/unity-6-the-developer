@@ -545,13 +545,13 @@ public sealed class PlayerStatusPanelTests
         var xp = _player.GetComponent<PlayerExperience>();
         var hud = _hud.GetComponent<PlayerExperienceView>();
         T Read<T>(string name) => (T)typeof(PlayerExperienceView).GetField(name, Private).GetValue(hud);
-        Assert.That(xp.AddExperience(1200), Is.True);
+        Assert.That(xp.AddExperience((int)xp.RequiredExperience / 2), Is.True);
         yield return null;
         var clip = Read<RectTransform>("_experienceClip");
         var label = Read<TMP_Text>("_experienceText");
         Assert.That(clip.rect.width, Is.EqualTo(Read<float>("_barWidth") / 2).Within(.01f));
         Assert.That(label.text, Is.EqualTo($"XP {50f:0.0}%"));
-        Assert.That(xp.AddExperience(1200), Is.True);
+        Assert.That(xp.AddExperience((int)xp.RemainingToNextLevel), Is.True);
         Assert.That(clip.rect.width, Is.EqualTo(0).Within(.01f));
         Assert.That(Read<TMP_Text>("_levelText").text, Is.EqualTo("02"));
     }

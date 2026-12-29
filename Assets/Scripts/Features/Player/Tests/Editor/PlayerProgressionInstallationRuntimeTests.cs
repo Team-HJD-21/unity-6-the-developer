@@ -97,12 +97,37 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         {
             step.Apply();
             Assert.That(_experience.HighestStage, Is.EqualTo(3));
-            Assert.That(_experience.TotalExperience, Is.EqualTo(19000));
+            Assert.That(_experience.Level, Is.EqualTo(4));
+            Assert.That(_experience.Progress, Is.EqualTo(.5f));
             step.Rollback();
         }
         yield return null;
         Assert.That(_experience.HighestStage, Is.EqualTo(1));
         Assert.That(_experience.Level, Is.EqualTo(1));
+        Assert.That(_research.Tokens, Is.Zero);
+    }
+
+    [UnityTest]
+    public IEnumerator PreviousCampaignKeepsLevelFractionAndStageAfterRebalancing()
+    {
+        var writer = (ICheckpointParticipant)_experience;
+        var saved = _codec.Write(writer.Key, 2, CheckpointSectionKind.Progression, w =>
+        {
+            _codec.WriteText(w, "installation-player");
+            w.Write(_experience.MaximumLevel);
+            w.Write(327500L); // 이전 표에서 11레벨의 절반입니다.
+            w.Write(2);
+        });
+        using (var step = writer.PrepareRestore(RestoreContext(saved), saved, _codec)) step.Apply();
+        Assert.That(_experience.Level, Is.EqualTo(11));
+        Assert.That(_experience.Progress, Is.EqualTo(.5f));
+        Assert.That(_experience.HighestStage, Is.EqualTo(2));
+        var current = writer.Capture(_context, _codec);
+        Assert.That(current.Version, Is.EqualTo(3));
+        using (var step = writer.PrepareRestore(RestoreContext(current), current, _codec)) step.Apply();
+        yield return null;
+        Assert.That(_experience.Level, Is.EqualTo(11));
+        Assert.That(_experience.Progress, Is.EqualTo(.5f));
         Assert.That(_research.Tokens, Is.Zero);
     }
 
