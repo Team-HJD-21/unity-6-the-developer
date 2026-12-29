@@ -4,37 +4,37 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: 996478785163723147
-    second: Laser_Turret(Stage3)_LV1_0
+    second: Laser_Turret(Stage3-Snow)_LV1_0
   - first:
       213: -6043568028592279534
-    second: Laser_Turret(Stage3)_LV1_1
+    second: Laser_Turret(Stage3-Snow)_LV1_1
   - first:
       213: -3410635196854557327
-    second: Laser_Turret(Stage3)_LV1_2
+    second: Laser_Turret(Stage3-Snow)_LV1_2
   - first:
       213: -3121579783574485255
-    second: Laser_Turret(Stage3)_LV1_3
+    second: Laser_Turret(Stage3-Snow)_LV1_3
   - first:
       213: -5284368609000948922
-    second: Laser_Turret(Stage3)_LV1_4
+    second: Laser_Turret(Stage3-Snow)_LV1_4
   - first:
       213: -8555087900804081691
-    second: Laser_Turret(Stage3)_LV1_5
+    second: Laser_Turret(Stage3-Snow)_LV1_5
   - first:
       213: -5766234388967992888
-    second: Laser_Turret(Stage3)_LV1_6
+    second: Laser_Turret(Stage3-Snow)_LV1_6
   - first:
       213: 6100885180817359790
-    second: Laser_Turret(Stage3)_LV1_7
+    second: Laser_Turret(Stage3-Snow)_LV1_7
   - first:
       213: 5189191792185625067
-    second: Laser_Turret(Stage3)_LV1_8
+    second: Laser_Turret(Stage3-Snow)_LV1_8
   - first:
       213: -5632928606772204687
-    second: Laser_Turret(Stage3)_LV1_9
+    second: Laser_Turret(Stage3-Snow)_LV1_9
   - first:
       213: -7616574031018701787
-    second: Laser_Turret(Stage3)_LV1_10
+    second: Laser_Turret(Stage3-Snow)_LV1_10
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -67,7 +67,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -81,7 +81,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -156,15 +156,15 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_0
+      name: Laser_Turret(Stage3-Snow)_LV1_0
       rect:
         serializedVersion: 2
-        x: 41
-        y: 32
-        width: 46
-        height: 79
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -178,15 +178,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_1
+      name: Laser_Turret(Stage3-Snow)_LV1_1
       rect:
         serializedVersion: 2
-        x: 169
-        y: 32
-        width: 46
-        height: 79
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -200,15 +200,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_2
+      name: Laser_Turret(Stage3-Snow)_LV1_2
       rect:
         serializedVersion: 2
-        x: 297
-        y: 32
-        width: 46
-        height: 81
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -222,15 +222,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_3
+      name: Laser_Turret(Stage3-Snow)_LV1_3
       rect:
         serializedVersion: 2
-        x: 425
-        y: 32
-        width: 46
-        height: 82
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -244,15 +244,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_4
+      name: Laser_Turret(Stage3-Snow)_LV1_4
       rect:
         serializedVersion: 2
-        x: 553
-        y: 32
-        width: 46
-        height: 82
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -266,15 +266,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_5
+      name: Laser_Turret(Stage3-Snow)_LV1_5
       rect:
         serializedVersion: 2
-        x: 681
-        y: 32
-        width: 46
-        height: 82
+        x: 640
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -288,15 +288,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_6
+      name: Laser_Turret(Stage3-Snow)_LV1_6
       rect:
         serializedVersion: 2
-        x: 809
-        y: 32
-        width: 46
-        height: 82
+        x: 768
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -310,15 +310,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_7
+      name: Laser_Turret(Stage3-Snow)_LV1_7
       rect:
         serializedVersion: 2
-        x: 937
-        y: 32
-        width: 46
-        height: 82
+        x: 896
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -332,15 +332,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_8
+      name: Laser_Turret(Stage3-Snow)_LV1_8
       rect:
         serializedVersion: 2
-        x: 1065
-        y: 32
-        width: 46
-        height: 82
+        x: 1024
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -354,15 +354,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_9
+      name: Laser_Turret(Stage3-Snow)_LV1_9
       rect:
         serializedVersion: 2
-        x: 1193
-        y: 32
-        width: 46
-        height: 81
+        x: 1152
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -376,15 +376,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Laser_Turret(Stage3)_LV1_10
+      name: Laser_Turret(Stage3-Snow)_LV1_10
       rect:
         serializedVersion: 2
-        x: 1321
-        y: 32
-        width: 46
-        height: 79
+        x: 1280
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -411,17 +411,17 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Laser_Turret(Stage3)_LV1_0: 996478785163723147
-      Laser_Turret(Stage3)_LV1_1: -6043568028592279534
-      Laser_Turret(Stage3)_LV1_10: -7616574031018701787
-      Laser_Turret(Stage3)_LV1_2: -3410635196854557327
-      Laser_Turret(Stage3)_LV1_3: -3121579783574485255
-      Laser_Turret(Stage3)_LV1_4: -5284368609000948922
-      Laser_Turret(Stage3)_LV1_5: -8555087900804081691
-      Laser_Turret(Stage3)_LV1_6: -5766234388967992888
-      Laser_Turret(Stage3)_LV1_7: 6100885180817359790
-      Laser_Turret(Stage3)_LV1_8: 5189191792185625067
-      Laser_Turret(Stage3)_LV1_9: -5632928606772204687
+      Laser_Turret(Stage3-Snow)_LV1_0: 996478785163723147
+      Laser_Turret(Stage3-Snow)_LV1_1: -6043568028592279534
+      Laser_Turret(Stage3-Snow)_LV1_10: -7616574031018701787
+      Laser_Turret(Stage3-Snow)_LV1_2: -3410635196854557327
+      Laser_Turret(Stage3-Snow)_LV1_3: -3121579783574485255
+      Laser_Turret(Stage3-Snow)_LV1_4: -5284368609000948922
+      Laser_Turret(Stage3-Snow)_LV1_5: -8555087900804081691
+      Laser_Turret(Stage3-Snow)_LV1_6: -5766234388967992888
+      Laser_Turret(Stage3-Snow)_LV1_7: 6100885180817359790
+      Laser_Turret(Stage3-Snow)_LV1_8: 5189191792185625067
+      Laser_Turret(Stage3-Snow)_LV1_9: -5632928606772204687
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
