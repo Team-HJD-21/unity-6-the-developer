@@ -6,12 +6,12 @@
 
 2026-11-15: Stage_1의 터렛 제작 목록이 달라져도 같은 논리 ID·같은 무기 계열의 성장은 유지한다. 새 ID는 제작 기본값, 빠진 ID의 성장 기록은 저장에 보존한다. 임의 위치 매칭·환급·파일 삭제는 하지 않는다. 이는 성장 이관이며 과거 월드 체크포인트의 배치 호환을 자동 보장하지 않는다. [실제 검사와 미연결 범위](../../03_team/00_reviews/mission-safety-audit-20261115.md)를 참고한다.
 
-월드 체크포인트로 과거 전투에 돌아가도 최신 경험치·성장은 남긴다. 현재 실제 원본은 `PlayerExperience`, `PlayerBaseStats`, Host 전장의 `FieldTurretController` 성장 writer다. 실제 스킬 강화·재화 소비 원본이 없는 기능을 저장 완료로 표시하지 않는다.
+월드 체크포인트로 과거 전투에 돌아가도 최신 경험치·성장은 남긴다. 실제 원본은 `PlayerExperience`, `PlayerBaseStats`에 연결된 `PlayerSkillResearch`, Host 전장의 `FieldTurretController`다.
 
 ```mermaid
 flowchart LR
     XP[PlayerExperience 실제 획득] --> Change[GrowthChanged]
-    Stats[PlayerBaseStats 보상·투자·환불] --> Change
+    PlayerGrowth[기본 스탯·플레이어 연구·터렛 연구] --> Change
     Change --> Save[GrowthSaveService]
     Save --> Copy[메인 스레드에서 모든 성장 원본 복사]
     Copy --> Disk[BinaryCheckpointStore 원자적 파일 교체]
@@ -54,11 +54,13 @@ flowchart LR
 
 ## Host 공용 전장 성장과 월드 복귀
 
-`FieldTurretController.CreateGrowthParticipant()`는 실제 터렛의 논리 ID별 제작 Definition(승급 레벨), 강화 종류/단계·DamageBonus, CU 기본 전력을 한 원본으로 캡처한다. 실제 강화/승급·기본 전력 변경 사건만 즉시 저장한다. 연구 단계와 토큰은 이후 캠페인 연구 저장을 연결할 때 이 슬롯 밖에서 관리한다. 일반 피해·냉각·ON/OFF는 성장 쓰기를 발생시키지 않는다.
+`FieldTurretController.CreateGrowthParticipant()`는 실제 터렛의 논리 ID별 제작 Definition ID(승급 레벨), 별도 `DamageBonus`, CU 기본 전력을 캡처한다. 폐기한 개별 강화 종류와 단계의 저장 칸은 이전 파일과 읽기 호환을 위해 비워 둔다. 실제 승급·강등·기본 전력 변경 사건만 즉시 저장한다. 공용 Status의 기본 능력치와 승급 보정은 성장 파일에 복제하지 않는다. 일반 피해·냉각·ON/OFF는 성장 쓰기를 발생시키지 않는다.
 
-성장 로드는 현재 전투 상태를 보존해 실제 터렛을 재구성한다. Cannon/Missile의 포신은 일반 실행과 같은 과열 표현과 프리팹별 비활성 색을 사용한다. Stage1 Canon·Missile LV1은 식은 포신을 기본 색으로 복원하고 LED에 해금과 전원 상태를 표시한다. 상태를 소비하는 호출부는 IsLocked와 IsActivated를 읽는다. [Stage1 LV1 전원 LED](../07_turrets/turret-system-guide.md#stage1-lv1-전원-led)
+호스트의 개인 성장 파일에서 `base-stats` v3는 플레이어 연구와 캠페인별 터렛 연구를 함께 저장한다. 캠페인 레코드에는 최고 해금 Stage, 노드 ID와 구매 단계, 실제로 지불한 스킬 토큰 합계가 들어간다. 잔액은 플레이어 스킬 토큰에서 캠페인별 결제 합계를 빼서 복원한다. 동일 호스트의 캠페인은 잔액을 공유하고 해금과 구매 내역은 각각 관리한다. v1은 기존 기본 스탯을 복원하고 v2는 플레이어 연구까지 읽으며 캠페인 목록은 비워 둔다.
 
-공용 파일 귀속은 `field/<Host PlayerId>/<CampaignSlot>/<StageId>`다. `AppRoot.CampaignSlot`의 기본은 `campaign-1`이고 시작/허브 흐름이 Mission 입장 전 `SelectCampaign(new CheckpointSlot("campaign-2"))`로 다른 캠페인을 고를 수 있다. 활성 Match 중 변경은 거절하며 기존 파일을 삭제하지 않는다. 개인 성장 파일은 이 캠페인 선택과 별개다.
+성장 로드는 현재 전투 상태를 보존해 실제 터렛을 재구성한다. 같은 논리 ID의 제작 프리팹이 같은 종류와 공용 Status를 쓰는 다른 스테이지 색상으로 교체되면, 현재 제작 프리팹의 승급 경로로 저장된 레벨을 복원한다. 현재 경로에 저장 레벨이 없거나 다른 종류로 변경된 경우에는 이관을 요구한다. Cannon/Missile의 포신은 일반 실행과 같은 과열 표현과 프리팹별 비활성 색을 사용한다. Stage1 Canon·Missile LV1은 식은 포신을 기본 색으로 복원하고 LED에 해금과 전원 상태를 표시한다. 상태를 소비하는 호출부는 IsLocked와 IsActivated를 읽는다. [Stage1 LV1 전원 LED](../07_turrets/turret-system-guide.md#stage1-lv1-전원-led)
+
+공용 파일 귀속은 `field/<Host PlayerId>/<CampaignSlot>/<StageId>`다. `AppRoot.CampaignSlot`의 기본은 `campaign-1`이고 시작/허브 흐름이 Mission 입장 전 `SelectCampaign(new CheckpointSlot("campaign-2"))`로 다른 캠페인을 고를 수 있다. 활성 Match 중 변경은 거절하며 기존 파일을 삭제하지 않는다. 개인 성장 파일의 귀속은 호스트 계정이며, 터렛 연구 내역은 파일 안에서 캠페인 키로 조회한다.
 
 `world/campaign`은 월드가 참조하는 캠페인 ID다. 이어하기의 `ConfigureCheckpointArrival`가 이를 먼저 읽고 최신 공용 성장→새 actor→월드 순서로 조립한다. ID가 없는 옛 전체 월드 파일은 명시 이관이 필요하다고 반환하며 현재 파일을 임의 삭제하거나 다른 성장 파일을 붙이지 않는다.
 
