@@ -1,4 +1,5 @@
 // Scene의 실제 Enemy 구성과 Core Match·요청·진단·저장 연결을 조립합니다.
+// 매치 연결 전에 받은 Core의 시야 조회 함수를 파이프라인에 전달하고, 매치를 해제할 때 참조를 정리합니다.
 // Core가 예약한 정규 Wave는 요청 서비스로 들어오고, 독립 Tick은 Update에서 필드 시각을 전달해 검사합니다.
 // 두 경로에서 확정한 이벤트는 같은 요청 서비스의 Host 검증을 거쳐 지정한 편성으로 실행합니다.
 // App 소유 연결을 직접 개설·종료하지 않으며 Match 해제 때 구독과 요청을 정리합니다.
@@ -14,11 +15,12 @@ using UnityEngine;
 using UnityEngine.Serialization;
 
 /// <summary>
-/// 현재 Scene의 Match 바인딩과 검증된 요청을 EncounterPipeline에 전달한다.
-/// 연결 개설·자동 생산·테스트 UI를 직접 시작하지 않는 정식 Scene 어댑터다.
+/// 현재 매치의 전장과 시야 조회 함수를 연결하고 검증된 요청을 EncounterPipeline에 전달합니다.
+/// 네트워크 연결과 자동 생산은 Core에서 시작하며 이 어댑터는 테스트 UI를 열지 않습니다.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDebugCommandTarget, IAppOwnedEncounterMatchConsumer, IGameDiagnosticsSource, IOriginAwareEncounterExecutor, IEncounterRequestService, IRandomConsumer
+public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDebugCommandTarget, IAppOwnedEncounterMatchConsumer,
+    IEncounterPlayerViewConsumer, IGameDiagnosticsSource, IOriginAwareEncounterExecutor, IEncounterRequestService, IRandomConsumer
 {
     [SerializeField, Min(1), FormerlySerializedAs("initialEnemyLimit")]
     [Tooltip("수동 진단 요청의 마릿수 상한입니다. 정규 생산은 Core의 encounterProduction 설정을 사용합니다.")]
@@ -42,6 +44,8 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
     private EncounterPipeline _pipeline;
     private MatchId _boundMatchId;
     private Func<BattlefieldSpatialSnapshot> _snapshotProvider;
+    // 화면은 이동하거나 바뀔 수 있으므로 매치 동안 조회 함수만 보관하고 자동 편성 요청마다 Collector가 호출합니다.
+    private Func<MatchId, IReadOnlyList<Rect>> _getPlayerViewBounds;
     private EncounterRequestService _requests;
     private IRandomSource _squadRandom;
     private readonly EncounterBudgetSettings _runtimeBudgetSettings = new();
@@ -94,6 +98,13 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
     {
         _pipeline?.Events.CancelPending();
         CancelScheduledEncounters();
+    }
+
+    /// <summary>Core가 매치 연결 전에 시야 조회 함수를 전달하고, 매치를 해제한 뒤 연결을 정리합니다.</summary>
+    /// <param name="source">플레이어별 필드 화면을 월드 XY 사각형으로 반환하는 함수입니다. null이면 시야 제한을 적용하지 않습니다.</param>
+    public void SetPlayerViewSource(Func<MatchId, IReadOnlyList<Rect>> source)
+    {
+        _getPlayerViewBounds = source;
     }
 
     /// <summary>호출자가 소유한 Match의 최신 전장 조회 경로를 연결합니다. 연결만으로 스폰하지 않습니다.</summary>
@@ -177,6 +188,7 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             }
             _pipeline = null;
             _snapshotProvider = null;
+            _getPlayerViewBounds = null;
             UnbindEnvironment(matchId);
             UnbindSpawnContext(matchId);
             _boundMatchId = default;
@@ -438,7 +450,8 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             if (ReferenceEquals(_pipeline.Executor.SummonRequests, this)) _pipeline.Executor.SummonRequests = null;
         }
         _pipeline = new EncounterPipeline(_boundMatchId, _spawnExecutor, _squadCatalog, _runtimeBudgetSettings,
-            () => regionBinding?.Source?.Snapshot, this, _snapshotProvider);
+            currentRegion: () => regionBinding?.Source?.Snapshot, deferred: this,
+            snapshot: _snapshotProvider, getPlayerViewBounds: _getPlayerViewBounds);
         // 이벤트도 일반 요청과 같은 Host 권한과 요청 장부를 사용하도록 현재 매치의 연결을 전달합니다.
         _pipeline.BindEvents(this, _authorityIssuer, CanSubmitEvent, EventSettings);
         _pipeline.Executor?.SpawnPointList.ResetRegionGroups();

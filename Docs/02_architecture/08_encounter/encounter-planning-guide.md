@@ -16,7 +16,8 @@ flowchart TD
     Runtime --> Mode{편성 요청 종류}
     Mode -->|고정 Order| Fixed[지정 프리셋의 완전한 세트]
     Mode -->|상황별 선택| Area[지점별 최근접 유효 Turret 선택]
-    Area --> Group[타깃 셀별 상황 집계·공유 예산]
+    Area --> Unlock[현재 점유율로 자동 편성 후보 선별]
+    Unlock --> Group[타깃 셀별 상황 집계·공유 예산]
     Group --> Policy[조건별 가중치 + Core 난수]
     Fixed --> Planner[SpawnCompositionPlanner: 비용·수량·공간 제약]
     Policy --> Planner
@@ -29,7 +30,7 @@ flowchart TD
 - `EncounterPipeline`은 일반 C# 클래스다. Match ID·명시 Executor·SquadPresetCatalog·EncounterBudgetSettings를 생성자로 받는다. 씬에 컴포넌트로 붙이거나 Core가 이 구체 타입을 직접 참조한다고 설명하지 않는다.
 - `SpawnCompositionPlanner`는 Definition 비용과 편성·상황·배치 제약으로 생성 명령을 만든다. NGO 객체를 만들지 않는다.
 - `EnemySpawnExecutor`는 실행 시점의 지점 상태·정의·서버 권한을 다시 확인하고 생성·분대 등록·사망/제거를 추적한다. 실제 생성 결과만 Planner 이력에 반영한다.
-- 정규 요청은 Host의 [MatchEncounterProduction](encounter-production-api.md)이 예약한다. SceneBinding은 Match 연결과 Field 시간 전달을 담당한다.
+- Host의 [MatchEncounterProduction](encounter-production-api.md)이 정규 생산을 예약하고 자동 편성을 요청한다. SceneBinding은 Match 연결과 Field 시간 전달을 담당한다. [운영 연결과 시험 경로](encounter-runtime-and-testing.md)를 참고한다.
 
 ## 이벤트 스폰
 
@@ -41,7 +42,7 @@ Registry가 검사할 정책의 `GetRequirements`를 호출하고 Collector는 �
 
 정책은 `EncounterEventSpawnPlan.OnExecuted`에서 최종 `EncounterRequestResult`를 한 번 받는다. 대체 위치로 재요청해 응답을 받으면 그 응답을 전달한다. 대체 위치 탐색이나 재요청 생성 중 예외가 발생하면 첫 응답을 전달하고 예외를 기록한 뒤 다음 이벤트를 처리한다. 각 정책은 실제 생성 수와 상태를 확인해 완료 여부를 정한다. 제출 전에 권한이 사라져 요청을 보내지 않은 계획에는 실행 결과가 없다.
 
-- `Wave`는 정규 자동 요청에서만 평가한다. 일반 스폰 처리 후 `EncounterPlan.EventSpawns`의 계획마다 `ForEvent`를 제출한다. 일반 편성이 거절돼도 독립 이벤트를 실행할 수 있다. 기존 `Deferred`는 일반 편성에서 한 세트를 떼어 예약한다.
+- `Wave`는 정규 자동 요청에서만 평가한다. 일반 스폰 처리 후 `EncounterPlan.EventSpawns`의 계획마다 `ForEvent`를 제출한다. 점유율이나 예산 부족으로 일반 편성이 거절되면 `EncounterSituation.EventSpawns`에 미리 확정한 이벤트를 제출한다. 기존 `Deferred`는 일반 편성에서 한 세트를 떼어 예약한다.
 - `Tick`은 SceneBinding의 `Update`가 Field 시각을 전달한다. Planner는 각 정책의 `IntervalSeconds`를 기준으로 검사 시각이 된 정책만 평가한다. 긴 프레임 이후에도 지난 검사를 몰아서 실행하지 않는다. 현재 등록된 `NightAssassinSpawnPolicy`는 0.2필드초마다 늑대 생존을 확인하고 밤에 기습이 가능할 때만 플레이어를 조회한다. 위치 탐색은 경고 직전과 출현 시점에 진행한다.
 
 이벤트 요청은 공통 요청 서비스에서 Host 권한과 현재 배치를 확인하고 고정 프리셋 경로로 실행한다. 이벤트 실행은 정규 생산 회차나 일반 편성 예산을 소모하지 않는다.
@@ -59,11 +60,17 @@ Registry가 검사할 정책의 `GetRequirements`를 호출하고 Collector는 �
 | 진입점 | 현재 의미 |
 | --- | --- |
 | Game Debugger의 `Squad Preset Order` + Encounter 요청 버튼 | 입력한 Order를 그대로 지정하는 고정 편성. `Normal`이면 Normal만 나온다 |
-| Match 시작 시 런처의 초기 요청 | `initialSquadOrder`로 지정한 고정 편성 1회. 현재 기본은 Normal |
-| 런처의 `Plan & Spawn` / `RequestSpawn(out result)` | 최신 자료·Core 난수로 지점별 상황을 보고 서로 다른 편성을 선택 |
+| 정규 생산 / `EncounterSceneBinding.RequestSpawn(out result)` | 현재 점유율로 해금된 후보 중에서 지점별 상황과 Core 난수로 편성을 선택 |
 | origin 요청 | 기존 Core의 검증된 요청/환경/source/취소 경계를 거친 지정 편성. [상세 API](encounter-spawn-origin-api.md) 참조 |
 
-Core의 `EncounterRequest.PresetId`는 현재 필수다. Game Debugger의 고정 요청을 상황별 선택으로 해석하지 않는다. 상황별 선택을 운영 요청 계약에서 어떻게 표현할지는 운영 소비자 분리 때 합의한다.
+## 분대별 최소 점유율
+
+`EnemySquadPreset`의 **자동 편성 → Minimum Capture Percent (%)**에 0~100 사이의 정수를 지정한다. 기본값 0이면 처음부터 후보가 된다. 예를 들어 40으로 설정한 분대는 현재 점유율이 40% 이상인 요청부터 추첨할 수 있다. 기준 도달이 즉시 생성을 요청하지는 않는다.
+
+- `EncounterPlanner`가 요청 시점의 `RegionGridSnapshot.CaptureRatio`를 `AreaSpawnPlanRequest`에 전달한다. HUD와 같이 점유 가능 셀 수를 분모로 사용하며, 화면에 반올림된 수치는 사용하지 않는다. 아래 전체 비용 예산은 기존대로 전체 셀 수를 기준으로 계산한다.
+- `SpawnCompositionPlanner`가 지역별 최소 편성 비용을 구하기 전에 잠긴 분대를 제외한다. 환경 규칙이 지정한 자동 편성에도 같은 조건을 적용한다. 후보가 모두 잠겨 있으면 추첨을 생략하고 요청 결과에 점유율 부족 사유를 남긴다.
+- 점유율이 하락하면 다음 자동 계획에서 다시 판정한다. 이미 생성된 적과 예약된 예고형 추가 출현은 유지한다. 해금 이력은 별도로 저장하지 않는다.
+- 고정 편성과 이벤트 요청에는 최소 점유율을 적용하지 않는다. 해금 여부를 시험할 때는 고정 Order 대신 자동 편성을 요청한다.
 
 ## 전체 비용 예산
 
@@ -87,6 +94,14 @@ Core의 `EncounterRequest.PresetId`는 현재 필수다. Game Debugger의 고정
 증가 단위는 초가 아닌 요청이다. 최신 목표는 매번 다시 산출한다. 예를 들어 적용 예산 32에서 목표 63으로 바뀌고 증가폭 5라면 이후 요청에서 37→42→47…63으로 접근한다. 최초 요청부터 점유율 목표가 63이면 처음부터 63이다.
 
 권한·Match·입력 검사를 통과한 뒤 예산을 갱신하고 계획한다. 이후 편성 비용/공간 문제로 계획이 실패해도 이미 갱신한 Static 예산이 되돌아가는 구조는 아니다. 예산은 요청별 생성 비용 한도이며 실제 플레이 재화나 요청 사이 누적 잔액이 아니다.
+
+## 일반 자동 편성의 시야 제한
+
+- Core는 매치 연결 전에 `IEncounterPlayerViewConsumer.SetPlayerViewSource`로 [생존한 필드 플레이어별 화면 조회 함수](../04_networking/network-match-api.md#일반-스폰용-플레이어별-화면)를 전달한다. `EncounterSceneBinding`은 이 함수를 `EncounterPipeline`의 `getPlayerViewBounds`에 연결하고 매치 해제 시 참조를 정리한다.
+- `EncounterCollector`는 일반 자동 편성 요청마다 현재 매치의 화면을 월드 XY 사각형으로 한 번 읽는다. 빈 화면과 유효하지 않은 사각형은 개별적으로 건너뛴다. 조회 함수나 유효한 화면이 없으면 시야 제한 없이 기존 스폰 규칙을 적용한다.
+- 각 화면의 네 변을 `SquadSelectionSettings.visibilityMargin`(기본 2 월드 단위)만큼 확장하고 최소·최대 좌표를 그대로 보관한다. `EncounterProcessor`는 한 화면 또는 여러 화면이 함께 원형 스폰 영역 전체를 덮으면 예산 배분 전에 해당 지점을 제외한다. 화면 사이에 원 안쪽으로 빈 공간이 남아 있으면 후보를 유지한다.
+- `EnemySpawnPlacementPolicy`는 NavMesh 보정이 끝난 좌표가 어느 한 화면의 확장 영역이나 경계에 들어가면 다시 추첨한다. 적마다 최대 16회까지 시도하고, 끝까지 시야 밖 좌표를 찾지 못하면 해당 적을 건너뛴다. 시야로 인한 제외 사유는 `InsidePlayerView`로 기록한다.
+- 고정 편성, 이벤트, 예고형 추가 출현, 소환과 저장 복원에는 이 제한을 적용하지 않는다.
 
 ## 상황별 계획의 기준 타깃과 조사 범위
 
@@ -138,6 +153,14 @@ radius 1이면 타깃 셀과 상하좌우/대각선 최대 9개 셀을 조사하
 투입 가능한 지역이 하나 이상 있으면 배정 예산 합계는 전체 예산과 같다. 아무 지역도 최소 비용을 감당하지 못하면 배정은 비어 있다. 배정 합계와 실제 소비 합계는 다르다. 세트 비용·잔여 마릿수·셀 용량 때문에 지역 잔액이 남을 수 있고, 잔액을 다른 지역으로 자동 재분배하지 않는다.
 
 ## 편성 선택 규칙
+
+분대 프리셋 Inspector의 **Squad ID**는 대소문자를 구분하며 [게임 카탈로그](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset) 안에서 고유해야 한다. 지정 편성 요청은 ID 앞뒤의 공백을 제거하므로, 자동 편성과 같은 분대를 가리키도록 프리셋 ID 앞뒤에는 공백을 허용하지 않는다. `Heavy Patrol`처럼 단어 사이의 공백은 허용한다. 기존 저장 필드 `_squadOrder`와 코드의 `SquadOrder`는 유지한다.
+
+카탈로그 목록이나 개별 프리셋을 편집하면 에디터가 게임 카탈로그를 검사한다. ID가 중복되거나 앞뒤에 공백이 있으면 Console에 수정할 프리셋의 이름과 등록 위치를 표시한다. 중복인 경우 최초 등록 위치도 함께 표시한다. 재생과 플레이어 빌드 직전에 다시 검사하며, 오류가 남아 있으면 해당 작업을 중단한다. 게임 카탈로그에 포함되지 않은 테스트용 임시 프리셋은 차단 대상에서 제외한다.
+
+카탈로그는 원본 ID를 자동으로 수정하지 않는다. 빈 슬롯과 빈 문자열은 건너뛴다. 공백만 있는 ID를 포함해 앞뒤에 공백이 있는 ID는 오류로 처리하고 자동 편성 후보와 직접 조회에서 모두 제외한다. `Presets`와 `TryGetPreset()`은 유효한 ID마다 처음 등록한 프리셋만 제공한다. 등록 순서나 개별 프리셋의 ID가 바뀌면 다음 조회에서 두 결과에 함께 반영한다.
+
+`SpawnCompositionPlanner`는 카탈로그가 제공한 후보에 편성 조건만 적용한다. 첫 번째 프리셋이 자동 생산에서 제외되거나 점유율·예산 등 조건을 충족하지 못해도 같은 ID의 다른 프리셋으로 대체하지 않는다. 다른 분대로 사용하려면 별도의 ID를 지정한다.
 
 자동 편성은 **Role을 먼저 선택한 다음, 해당 Role 안에서 프리셋을 선택**한다. 요청 예산·요청 잔여 마릿수·지역 잔여 예산을 감당하는 프리셋이 하나 이상 있는 Role만 후보가 된다. Role 기본 가중치는 Scene의 `SquadSelectionSettings.roleWeights`에서 읽고, 상황 우대 조건을 만족하면 `preferredMultiplier`(기본 3)를 곱한다. 조건 미충족 Role도 기본 가중치가 양수면 후보로 남으므로 확률적 우대이지 강제 규칙은 아니다.
 

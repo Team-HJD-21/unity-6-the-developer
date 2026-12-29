@@ -1,0 +1,507 @@
+fileFormatVersion: 2
+guid: 70ade76b7d1417f42935c4c1f16ba99a
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 3178259882778435058
+    second: SlimeKing_LandingShockwave_0
+  - first:
+      213: -4566534658751312380
+    second: SlimeKing_LandingShockwave_1
+  - first:
+      213: 7536323489943887682
+    second: SlimeKing_LandingShockwave_2
+  - first:
+      213: -7682090994169551703
+    second: SlimeKing_LandingShockwave_3
+  - first:
+      213: -8493395507174159104
+    second: SlimeKing_LandingShockwave_4
+  - first:
+      213: -5995443700243836783
+    second: SlimeKing_LandingShockwave_5
+  - first:
+      213: -3628252123579748306
+    second: SlimeKing_LandingShockwave_6
+  - first:
+      213: -4704140759766308571
+    second: SlimeKing_LandingShockwave_7
+  - first:
+      213: 6405187409893948066
+    second: SlimeKing_LandingShockwave_8
+  - first:
+      213: -2581739076330245886
+    second: SlimeKing_LandingShockwave_9
+  - first:
+      213: -3119400590867626363
+    second: SlimeKing_LandingShockwave_10
+  - first:
+      213: -8663321828537217122
+    second: SlimeKing_LandingShockwave_11
+  - first:
+      213: -6484933783244167671
+    second: SlimeKing_LandingShockwave_12
+  - first:
+      213: 3221190905882128823
+    second: SlimeKing_LandingShockwave_13
+  - first:
+      213: 7719783924535148198
+    second: SlimeKing_LandingShockwave_14
+  - first:
+      213: -1874290091346141523
+    second: SlimeKing_LandingShockwave_15
+  - first:
+      213: -3623247664589345088
+    second: SlimeKing_LandingShockwave_16
+  - first:
+      213: 34012099142532647
+    second: SlimeKing_LandingShockwave_17
+  - first:
+      213: -7921127615535773897
+    second: SlimeKing_LandingShockwave_18
+  - first:
+      213: -7740151643930554943
+    second: SlimeKing_LandingShockwave_19
+  - first:
+      213: 4712772330058579410
+    second: SlimeKing_LandingShockwave_20
+  - first:
+      213: -6188967180436414824
+    second: SlimeKing_LandingShockwave_21
+  - first:
+      213: 4283985910234675829
+    second: SlimeKing_LandingShockwave_22
+  - first:
+      213: 3620765875977030468
+    second: SlimeKing_LandingShockwave_23
+  - first:
+      213: -3364356761093583772
+    second: SlimeKing_LandingShockwave_24
+  - first:
+      213: -6298009392191071198
+    second: SlimeKing_LandingShockwave_25
+  - first:
+      213: -6356031315130945108
+    second: SlimeKing_LandingShockwave_26
+  - first:
+      213: -1672461520710004343
+    second: SlimeKing_LandingShockwave_27
+  - first:
+      213: 8360819605197559893
+    second: SlimeKing_LandingShockwave_28
+  - first:
+      213: -7304162645552319933
+    second: SlimeKing_LandingShockwave_29
+  - first:
+      213: 5629122149317362252
+    second: SlimeKing_LandingShockwave_30
+  - first:
+      213: -3842208530701015454
+    second: SlimeKing_LandingShockwave_31
+  - first:
+      213: 1440654310930109891
+    second: SlimeKing_LandingShockwave_32
+  - first:
+      213: 2477998298683346030
+    second: SlimeKing_LandingShockwave_33
+  - first:
+      213: -6054530259610773404
+    second: SlimeKing_LandingShockwave_34
+  - first:
+      213: 3659520731508801675
+    second: SlimeKing_LandingShockwave_35
+  - first:
+      213: -1810558663432761255
+    second: SlimeKing_LandingShockwave_36
+  - first:
+      213: -26124775296567927
+    second: SlimeKing_LandingShockwave_37
+  - first:
+      213: -684113872010583644
+    second: SlimeKing_LandingShockwave_38
+  - first:
+      213: 6947270507149703361
+    second: SlimeKing_LandingShockwave_39
+  - first:
+      213: -7576015336093213435
+    second: SlimeKing_LandingShockwave_40
+  - first:
+      213: 3317702335177094885
+    second: SlimeKing_LandingShockwave_41
+  - first:
+      213: -2835568403186953815
+    second: SlimeKing_LandingShockwave_42
+  - first:
+      213: -1955653626427925550
+    second: SlimeKing_LandingShockwave_43
+  - first:
+      213: 1000497504636347660
+    second: SlimeKing_LandingShockwave_44
+  - first:
+      213: -2869832616584426256
+    second: SlimeKing_LandingShockwave_45
+  - first:
+      213: -6404967172806355848
+    second: SlimeKing_LandingShockwave_46
+  - first:
+      213: 7466941534225050604
+    second: SlimeKing_LandingShockwave_47
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 64
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2fd12e436827b1c20800000000000000
+      internalID: 3178259882778435058
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_1
+      rect:
+        serializedVersion: 2
+        x: 64
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 40e4e922ce860a0c0800000000000000
+      internalID: -4566534658751312380
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_2
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 24f9982f846669860800000000000000
+      internalID: 7536323489943887682
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_3
+      rect:
+        serializedVersion: 2
+        x: 192
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9a4eb4831fab36590800000000000000
+      internalID: -7682090994169551703
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_4
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 00d4cf149c5612a80800000000000000
+      internalID: -8493395507174159104
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_5
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 190dc1848b7ebcca0800000000000000
+      internalID: -5995443700243836783
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_6
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e20f87abaebd5adc0800000000000000
+      internalID: -3628252123579748306
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_7
+      rect:
+        serializedVersion: 2
+        x: 448
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 52961b017e887beb0800000000000000
+      internalID: -4704140759766308571
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SlimeKing_LandingShockwave_8
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2aa788e530cc3e850800000000000000
+      internalID: 6405187409893948066
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      SlimeKing_LandingShockwave_0: 3178259882778435058
+      SlimeKing_LandingShockwave_1: -4566534658751312380
+      SlimeKing_LandingShockwave_10: -3119400590867626363
+      SlimeKing_LandingShockwave_11: -8663321828537217122
+      SlimeKing_LandingShockwave_12: -6484933783244167671
+      SlimeKing_LandingShockwave_13: 3221190905882128823
+      SlimeKing_LandingShockwave_14: 7719783924535148198
+      SlimeKing_LandingShockwave_15: -1874290091346141523
+      SlimeKing_LandingShockwave_16: -3623247664589345088
+      SlimeKing_LandingShockwave_17: 34012099142532647
+      SlimeKing_LandingShockwave_18: -7921127615535773897
+      SlimeKing_LandingShockwave_19: -7740151643930554943
+      SlimeKing_LandingShockwave_2: 7536323489943887682
+      SlimeKing_LandingShockwave_20: 4712772330058579410
+      SlimeKing_LandingShockwave_21: -6188967180436414824
+      SlimeKing_LandingShockwave_22: 4283985910234675829
+      SlimeKing_LandingShockwave_23: 3620765875977030468
+      SlimeKing_LandingShockwave_24: -3364356761093583772
+      SlimeKing_LandingShockwave_25: -6298009392191071198
+      SlimeKing_LandingShockwave_26: -6356031315130945108
+      SlimeKing_LandingShockwave_27: -1672461520710004343
+      SlimeKing_LandingShockwave_28: 8360819605197559893
+      SlimeKing_LandingShockwave_29: -7304162645552319933
+      SlimeKing_LandingShockwave_3: -7682090994169551703
+      SlimeKing_LandingShockwave_30: 5629122149317362252
+      SlimeKing_LandingShockwave_31: -3842208530701015454
+      SlimeKing_LandingShockwave_32: 1440654310930109891
+      SlimeKing_LandingShockwave_33: 2477998298683346030
+      SlimeKing_LandingShockwave_34: -6054530259610773404
+      SlimeKing_LandingShockwave_35: 3659520731508801675
+      SlimeKing_LandingShockwave_36: -1810558663432761255
+      SlimeKing_LandingShockwave_37: -26124775296567927
+      SlimeKing_LandingShockwave_38: -684113872010583644
+      SlimeKing_LandingShockwave_39: 6947270507149703361
+      SlimeKing_LandingShockwave_4: -8493395507174159104
+      SlimeKing_LandingShockwave_40: -7576015336093213435
+      SlimeKing_LandingShockwave_41: 3317702335177094885
+      SlimeKing_LandingShockwave_42: -2835568403186953815
+      SlimeKing_LandingShockwave_43: -1955653626427925550
+      SlimeKing_LandingShockwave_44: 1000497504636347660
+      SlimeKing_LandingShockwave_45: -2869832616584426256
+      SlimeKing_LandingShockwave_46: -6404967172806355848
+      SlimeKing_LandingShockwave_47: 7466941534225050604
+      SlimeKing_LandingShockwave_5: -5995443700243836783
+      SlimeKing_LandingShockwave_6: -3628252123579748306
+      SlimeKing_LandingShockwave_7: -4704140759766308571
+      SlimeKing_LandingShockwave_8: 6405187409893948066
+      SlimeKing_LandingShockwave_9: -2581739076330245886
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
