@@ -74,11 +74,16 @@ namespace TeamHJD.Game.FieldTurrets
             {
                 if (definition == null || definition.Id != DefinitionId ||
                     (expectedMaximum.HasValue ? MaximumHealth != expectedMaximum.Value :
-                        !FieldTurretResearchProgress.IsSupportedSavedHealth(definition.MaxHealth, MaximumHealth)))
+                        !MatchesHistoricalHealth(definition)))
                     throw new ArgumentException("The saved turret definition does not match current content.", nameof(definition));
                 _ = new FieldTurretInitializationData(definition, Math.Min(CurrentHealth, definition.MaxHealth), IsLocked,
                     false, DamageBonus);
             }
+
+            private bool MatchesHistoricalHealth(FieldTurretDefinition definition) =>
+                FieldTurretResearchProgress.IsSupportedSavedHealth(definition.MaxHealth, MaximumHealth) ||
+                (definition.LegacyCheckpointBaseHealth > 0 &&
+                    FieldTurretResearchProgress.IsSupportedSavedHealth(definition.LegacyCheckpointBaseHealth, MaximumHealth));
 
             internal static State FromSavedFields(string definitionId, int maximumHealth, int currentHealth,
                 bool isDestroyed, bool isActivated, bool isLocked, bool suspended, int damageBonus,
