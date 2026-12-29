@@ -63,9 +63,24 @@ namespace TeamHJD.Game.Tests.EditMode
                 yield return null;
                 Assert.That(FieldSimulationTime.CanAdvance(actorTime), Is.False);
                 Assert.That(actorTime.Seconds, Is.EqualTo(stopped));
+                Assert.That(FieldSimulationTime.Seconds(ally.transform), Is.EqualTo(stopped));
             }
             yield return null;
             Assert.That(actorTime.CanAdvance, Is.True);
+
+            // 행동과 쿨다운이 읽는 시각을 검사한다. Unity 배속을 한 번 더 곱하면 안 된다.
+            float previousRate = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0.5f;
+                yield return Until(() => stage.FieldTime.Snapshot.Rate == 0.5);
+                double startSeconds = stage.FieldTime.ElapsedSeconds;
+                yield return Until(() => stage.FieldTime.ElapsedSeconds > startSeconds && Time.deltaTime > 0f);
+                Assert.That(FieldSimulationTime.Seconds(ally.transform), Is.EqualTo(stage.FieldTime.ElapsedSeconds));
+                Assert.That(FieldSimulationTime.DeltaTime(ally.transform), Is.EqualTo(Time.deltaTime).Within(0.00001f));
+            }
+            finally { Time.timeScale = previousRate; }
+
             var owner = ally.GetComponent<PlayerActorIdentity>();
             Assert.That(owner == null || owner.PlayerId.IsEmpty, Is.True);
             Assert.That(app.TryUnregisterHubAlly(ally), Is.False);
