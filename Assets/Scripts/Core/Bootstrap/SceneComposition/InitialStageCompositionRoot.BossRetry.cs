@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading.Tasks;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
@@ -13,9 +12,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [Tooltip("Field 보스방 입구 앞의 안전한 위치입니다. 지정하지 않은 슬롯은 입장 직전 위치로 돌아갑니다.")]
         [SerializeField] private Transform[] bossRetryPoints = Array.Empty<Transform>();
         [SerializeField, Min(.1f)] private float bossRetryDistance = 3;
-        private bool _waitingForBossRetry, _bossRestoreApplied;
-        private CheckpointSlot _priorFieldSlot;
-        private Guid _priorFieldId;
+        private bool _waitingForBossRetry;
         private Vector2 _retryOrigin;
 
         public bool WaitingForBossRetry => _waitingForBossRetry;
@@ -36,31 +33,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             return true;
         }
 
-        private async Task ReturnFromBossFailureAsync(AppRoot app, MatchRecovery service, Guid failure)
+        // 보스방은 이미 해제됐고, 전장 저장이 점유·Field 시계·참가자와 전투 직전의 진행을 복원했다.
+        private void FinishBossReturn()
         {
-            var gameplay = _coordinator.GameplayCancellation;
-            var stage = _coordinator.StageProgression;
-            if (stage.Snapshot.FinalBoss != _preparedBossId || stage.Snapshot.FinalBossDefeated)
-                throw new InvalidOperationException("복귀할 보스전이 현재 시도와 다릅니다.");
-
-            // 참가자 상태는 기존 보스전 writer가 검증하고 복원한다. 제거한 시도의 저장은 Field에서 읽지 않는다.
-            if (!_bossRestoreApplied)
-            {
-                var data = await app.ReadCheckpointAsync(service.Ledger.LastCheckpoint, gameplay);
-                gameplay.ThrowIfCancellationRequested();
-                if (data == null || data.CheckpointId != service.Ledger.LastCheckpointId)
-                    throw new InvalidOperationException("보스전 시작 안전장치가 없거나 교체되었습니다.");
-                _finalSceneOperation.Scene.GetRootGameObjects()
-                    .SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true))
-                    .OfType<IFinalBattleBossSource>().Single().AbandonAttemptForRecovery();
-                var restored = BossStartCheckpoint.Restore(data, cancellation: gameplay);
-                if (restored.Status != CheckpointOperationStatus.Restored)
-                    throw new InvalidOperationException("보스전 복원 실패 " + restored.Reason, restored.Error);
-                _bossRestoreApplied = true;
-            }
-
-            await LeaveFinalBattleForRecoveryAsync();
-            gameplay.ThrowIfCancellationRequested();
             foreach (var pair in AuthorityActors)
             {
                 var actor = pair.Value;
@@ -76,15 +51,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 body.angularVelocity = 0;
             }
             _retryOrigin = _playerActors.Actors.Values.First().transform.position;
-            ResetSafetyExperience(failure);
             _bossPresentation.ResetBattle();
-            service.Ledger.ReturnToFieldCheckpoint(failure, _priorFieldSlot, _priorFieldId);
-            stage.ReleaseFinalAttempt(_preparedBossId);
-            _bossCheckpointScope.Dispose();
-            _bossCheckpointScope = null;
             _bossActor = null;
             _preparedBossId = default;
-            _bossRestoreApplied = false;
             _waitingForBossRetry = true;
             BossBattlePhase = StageBossBattlePhase.Field;
         }

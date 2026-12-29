@@ -19,23 +19,6 @@ namespace TeamHJD.Game.Tests.EditMode
             public bool TryReadSeconds(out double seconds) { seconds = Now; return true; }
         }
 
-        [Test]
-        public void ReleasedAttemptCannotWinOrAffectTheRetry()
-        {
-            using var f = new Harness();
-            var first = new EntityId("first");
-            var second = new EntityId("second");
-            f.Stage.ConfirmFinalBossReady(first);
-            Assert.Throws<InvalidOperationException>(() => f.Stage.ReleaseFinalAttempt(second));
-            f.Stage.ReleaseFinalAttempt(first);
-            Assert.That(f.Stage.Snapshot.CanEnterFinalBattle, Is.True);
-            f.Stage.ConfirmFinalBossReady(second);
-            f.Stage.ObserveEnemyDeath(first);
-            Assert.That(f.Stage.Snapshot.FinalBossDefeated, Is.False);
-            f.Stage.ObserveEnemyDeath(second);
-            Assert.Throws<InvalidOperationException>(() => f.Stage.ReleaseFinalAttempt(second));
-        }
-
         private sealed class Spawns : IFieldBossSpawnService
         {
             public bool TrySpawnFieldBoss(Guid id, int threshold, RegionGridSnapshot regions, out EntityId actor, out string reason)
