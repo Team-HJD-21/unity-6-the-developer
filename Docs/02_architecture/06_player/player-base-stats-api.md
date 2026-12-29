@@ -36,7 +36,7 @@
 
 ## 저장
 
-`PlayerBaseStats.Checkpoint.cs`는 기존 `IGrowthCheckpointParticipant`의 `base-stats` 키를 사용한다. 월드의 섹션 키는 actor prefix + `/base-stats`, 종류는 **Progression**, 복원 순서는 240이다. v2는 v1의 기존 투자량·수령 레벨 목록 뒤에 연구 포함 여부와 [스킬 연구 상태](player-skill-tree-api.md)를 기록한다. v1도 그대로 읽는다. 일반 월드 되감기는 XP처럼 개인 성장을 유지한다.
+`PlayerBaseStats.Checkpoint.cs`는 기존 `IGrowthCheckpointParticipant`의 `base-stats` 키를 사용한다. 월드의 섹션 키는 actor prefix + `/base-stats`, 종류는 **Progression**, 복원 순서는 240이다. v2는 v1의 기존 투자량·수령 레벨 목록 뒤에 연구 포함 여부와 [스킬 연구 상태](player-skill-tree-api.md)를 기록한다. v3는 개인 연구가 있을 때 그 뒤에 캠페인별 터렛 연구를 추가한다. v1과 v2도 그대로 읽는다. 일반 월드 되감기는 XP처럼 개인 성장을 유지한다.
 
 패시브에 투자하거나 회수하면 즉시 성장 저장을 요청한다. 기본 스탯 변경은 `PlayerBaseStats.Changed`도 발행한다. 전체 회수는 모든 항목을 처리한 뒤 한 번만 알리고 저장한다. 일반 복원·롤백과 PlayerTest의 무료 연구는 저장 요청을 발생시키지 않는다.
 
