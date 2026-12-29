@@ -25,7 +25,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _stageCheckpoints = new StageCheckpointGate(_ownedMatchId, _recoveryLedger.RunId,
                 () => Checkpoints?.Epoch ?? Guid.Empty, SaveStageCheckpointAsync, sources.SingleOrDefault(), _coordinator.GameplayCancellation);
             _coordinator.ConfigureStageProgression(_recoveryLedger.RunId, _matchTime.FieldClock,
-                _stageCheckpoints.HasSpawnSource ? _stageCheckpoints : null);
+                _stageCheckpoints.HasSpawnSource ? _stageCheckpoints : null, sources.SingleOrDefault() as IFieldBossGroupStatus);
             _coordinator.StageProgression.FieldBossDefeated += _stageCheckpoints.RecordFieldBossDefeated;
 
             foreach (var source in FindSceneBehaviours().OfType<IEnemyCombatSource>().Distinct())

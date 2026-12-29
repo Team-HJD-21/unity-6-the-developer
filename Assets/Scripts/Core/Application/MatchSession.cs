@@ -96,12 +96,16 @@ namespace TeamHJD.Game.Application
         }
         public RegionCaptureTrend CaptureTrend => _regions?.CaptureHistory.Current ?? default;
 
+        internal StageProgression StageProgression { get; set; }
+        public bool IsCaptureSuspended => StageProgression?.IsCaptureSuspended == true;
+
         public RegionUpdateStatus UpdateRegionCapture(RegionGridSnapshot basis, IEnumerable<int> cells,
             RegionCaptureUpdateMode updateMode, RegionChangeKind reason = RegionChangeKind.StateChanged,
             IEnumerable<int> securedRegionIds = null)
         {
             ThrowIfDisposed();
             if (_regions == null) throw new InvalidOperationException("Regions are not initialized.");
+            if (IsCaptureSuspended) return RegionUpdateStatus.FieldBossActive;
             return _regions.TryApply(basis, cells, updateMode, reason, securedRegionIds);
         }
 

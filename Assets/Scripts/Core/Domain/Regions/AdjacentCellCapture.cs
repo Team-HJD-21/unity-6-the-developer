@@ -30,6 +30,8 @@ namespace TeamHJD.Game.Domain
         private readonly bool[] _connected, _previousCandidate;
         private readonly List<AdjacentCellCaptureProgress> _progress = new();
         private double? _lastTime;
+        /// <summary>누적한 확보·상실 진행은 유지하고 다음 표본을 새 시간 기준으로 삼습니다.</summary>
+        public void PauseClock() => _lastTime = null;
 
         public IReadOnlyList<AdjacentCellCaptureProgress> Progress => _progress;
 

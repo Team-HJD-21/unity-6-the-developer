@@ -16,7 +16,9 @@ namespace TeamHJD.Game.Domain
         public bool SecondFieldBossDefeated { get; }
         public bool FinalBossDefeated { get; }
         public string PendingReason { get; }
-        public bool CanEnterFinalBattle => CaptureRatio >= 1 && FinalBoss.IsEmpty;
+        public bool FieldBossActive => (!FirstFieldBoss.IsEmpty && !FirstFieldBossDefeated) ||
+            (!SecondFieldBoss.IsEmpty && !SecondFieldBossDefeated);
+        public bool CanEnterFinalBattle => CaptureRatio >= 1 && FinalBoss.IsEmpty && !FieldBossActive;
         public StageProgressSnapshot(MatchId match, Guid run, double current, double highest, EntityId first, EntityId second,
             EntityId final, bool firstDead, bool secondDead, bool finalDead, string pending)
         {

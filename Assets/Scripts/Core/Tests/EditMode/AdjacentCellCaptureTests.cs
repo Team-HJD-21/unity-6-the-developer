@@ -31,6 +31,20 @@ namespace TeamHJD.Game.Tests.EditMode
         }
 
         [Test]
+        public void FieldBossPauseKeepsEarnedSecondsAndExcludesBattleDuration()
+        {
+            var grid = MakeGrid(new[] { 1, 2 }, new[] { 0 });
+            var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 0);
+            var result = new List<int>();
+            rule.Tick(0, grid.Snapshot, NoEnemies, 30, 30, result, out _, out _);
+            rule.Tick(10, grid.Snapshot, NoEnemies, 30, 30, result, out _, out _);
+            rule.PauseClock();
+            Assert.That(rule.Tick(200, grid.Snapshot, NoEnemies, 30, 30, result, out _, out _), Is.False);
+            Assert.That(rule.Progress.Single().HoldSeconds, Is.EqualTo(10));
+            Assert.That(rule.Tick(220, grid.Snapshot, NoEnemies, 30, 30, result, out _, out _), Is.True);
+        }
+
+        [Test]
         public void OneEnemyPausesAndClearedCellResumesButSingleEnemyCannotTakeAnOwnedCell()
         {
             var grid = MakeGrid(new[] { 1, 2 }, new[] { 0 });

@@ -111,7 +111,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         public bool ResetPolicy(RegionPolicyMode mode, bool resetConfirmed)
         {
-            if (!resetConfirmed || !HasWriteAuthority) return false;
+            if (!resetConfirmed || !HasWriteAuthority || _session.IsCaptureSuspended) return false;
             RegionGridDefinition definition = CreateDefinition(mode, out int zoneCount);
             RegionCaptureEvaluation evaluation = null;
             IReadOnlyList<int> cells;
@@ -195,7 +195,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void Update()
         {
-            if (!HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Dynamic ||
+            if (!HasWriteAuthority || _session.IsCaptureSuspended || _source.Snapshot.Mode != RegionPolicyMode.Dynamic ||
                 _session.State.Phase != MatchPhase.Running) return;
             if (!_dirty && Time.unscaledTime < _nextSample) return;
             _nextSample = Time.unscaledTime + 0.1f;

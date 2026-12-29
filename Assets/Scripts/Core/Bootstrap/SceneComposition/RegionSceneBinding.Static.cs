@@ -60,7 +60,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void OnEnemyDamage(EnemyDamageObservation damage)
         {
-            if (_cellCapture != null || !HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Static ||
+            if (_cellCapture != null || !HasWriteAuthority || _session.IsCaptureSuspended || _source.Snapshot.Mode != RegionPolicyMode.Static ||
                 damage.MatchId != _source.Snapshot.MatchId ||
                 (damage.Contributor != EnemyDamageContributor.Player && damage.Contributor != EnemyDamageContributor.Turret) ||
                 !_definition.TryGetCellIndex(damage.Position, out int cell)) return;
@@ -119,6 +119,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             IReadOnlyList<EnemySpatialInput> livingEnemies)
         {
             if (!HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Static) return;
+            if (_session.IsCaptureSuspended)
+            {
+                // Field 시계는 전투 도중에도 흐른다. 재개 첫 표본에서 전투 시간을 더하지 않는다.
+                _cellCapture?.PauseClock();
+                foreach (var progress in _staticCapture.Values) progress.PauseClock();
+                return;
+            }
             if (_source.Snapshot.UnlockedRegionIds.Count == 0) InitializeStaticCapture();
             if (_cellCapture != null)
             {
