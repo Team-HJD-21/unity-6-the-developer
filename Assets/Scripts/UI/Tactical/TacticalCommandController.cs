@@ -95,6 +95,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (Source == null || Style == null || Style.ViewPrefab == null) { enabled = false; return; }
         _hudIntro = Source.GetComponent<CombatHudIntro>();
         View = Instantiate(Style.ViewPrefab, transform, false); View.name = "Tactical HUD (Local)"; View.Bind(this);
+        if (Style.ControlGlyph != null) View.ControlMarker.sprite = Style.ControlGlyph;
         View.BindVitals(Style);
         var viewRect = (RectTransform)View.transform;
         viewRect.pivot = new Vector2(.5f, .5f);
