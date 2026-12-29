@@ -20,13 +20,15 @@ internal sealed class FieldTerrainCapture : IDisposable
     private readonly List<TilemapRenderer> _layers = new();
     private Camera _camera;
     private Material _unlit;
-    private RenderTexture _overview, _detail;
+    private RenderTexture _overview, _ground, _detail;
+    private readonly int _sceneryMask = LayerMask.GetMask("Forest");
     private bool _dirty = true, _failed;
     private int _signature;
     private float _detailScale;
     public Rect Bounds { get; private set; }
     public Rect DetailBounds { get; private set; }
     public Texture Overview => _overview;
+    public Texture Ground => _ground != null ? _ground : _overview;
     public Texture Detail => _detail;
     public float DetailWeight { get; private set; }
 
@@ -64,6 +66,8 @@ internal sealed class FieldTerrainCapture : IDisposable
                 if (layer == null || !layer.enabled || !layer.gameObject.activeInHierarchy) continue;
                 mask |= 1 << layer.gameObject.layer;
                 signature.Add(layer.GetInstanceID());
+                signature.Add(layer.gameObject.layer);
+                signature.Add(layer.forceRenderingOff);
                 signature.Add(layer.localToWorldMatrix);
                 signature.Add(layer.sortingLayerID);
                 signature.Add(layer.sortingOrder);
@@ -72,12 +76,19 @@ internal sealed class FieldTerrainCapture : IDisposable
             if (mask == 0)
             {
                 Release(ref _overview);
+                Release(ref _ground);
                 Release(ref _detail);
                 return;
             }
-            if (_dirty || Bounds != world || revision != _signature || _overview == null || !_overview.IsCreated())
+            // Stage_1의 장식 두 Tilemap은 Forest, 물과 바닥은 별도 레이어다. 이름이나 Scene 참조를 바꾸지 않는다.
+            int groundMask = mask & ~_sceneryMask;
+            bool separateGround = groundMask != 0 && groundMask != mask;
+            if (_dirty || Bounds != world || revision != _signature || _overview == null || !_overview.IsCreated() ||
+                (separateGround && (_ground == null || !_ground.IsCreated())))
             {
                 Draw(ref _overview, world, 2048, mask, "Stage terrain");
+                if (separateGround) Draw(ref _ground, world, 1024, groundMask, "Stage ground");
+                else Release(ref _ground);
                 Bounds = world;
                 _signature = revision;
                 _dirty = false;
@@ -88,7 +99,8 @@ internal sealed class FieldTerrainCapture : IDisposable
             // 배율을 두 배 단위로 묶는다. 팬·줌 보간 중에는 같은 지형을 UV만 바꾸어 사용한다.
             float span = Mathf.Max(viewport.width, viewport.height);
             float size = Mathf.NextPowerOfTwo(Mathf.CeilToInt(span * 1.3f));
-            if (_detail == null || !_detail.IsCreated() || _detailScale != size ||
+            // 확대 중에는 해상도가 부족해질 때 교체한다. 축소 중에는 기존 여백을 벗어날 때까지 재사용한다.
+            if (_detail == null || !_detail.IsCreated() || _detailScale == 0 || _detailScale > size ||
                 !DetailBounds.Contains(viewport.min) || !DetailBounds.Contains(viewport.max))
             {
                 var bounds = new Rect(viewport.center - Vector2.one * (size * .5f), Vector2.one * size);
@@ -132,7 +144,8 @@ internal sealed class FieldTerrainCapture : IDisposable
         if (target == null)
             target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
             {
-                name = label, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                name = label, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear,
+                useMipMap = true, autoGenerateMips = false,
                 hideFlags = HideFlags.HideAndDontSave
             };
         if (!target.IsCreated() && !target.Create()) throw new InvalidOperationException("지형 렌더 타깃 생성 실패");
@@ -153,6 +166,8 @@ internal sealed class FieldTerrainCapture : IDisposable
                 if (!RenderPipeline.SupportsRenderRequest(_camera, request)) throw new NotSupportedException("지도 카메라 미지원");
                 RenderPipeline.SubmitRenderRequest(_camera, request);
             }
+            // 줌과 무관하게 캐시를 갱신한 프레임에서만 축소본을 만든다.
+            target.GenerateMips();
         }
         finally
         {
@@ -207,6 +222,7 @@ internal sealed class FieldTerrainCapture : IDisposable
     {
         Tilemap.tilemapTileChanged -= OnTilesChanged;
         Release(ref _detail);
+        Release(ref _ground);
         Release(ref _overview);
         if (_camera != null) CoreUtils.Destroy(_camera.gameObject);
         if (_unlit != null) CoreUtils.Destroy(_unlit);

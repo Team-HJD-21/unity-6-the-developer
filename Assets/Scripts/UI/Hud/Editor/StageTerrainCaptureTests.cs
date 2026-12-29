@@ -91,20 +91,28 @@ public sealed class StageTerrainCaptureTests
         var settings = app.DisplaySettings;
         bool oldMini = settings.ShowFieldMinimap;
         bool oldOverview = settings.ShowTacticalOverview;
+        bool oldDetail = settings.ShowTerrainDetail;
         try
         {
             settings.SetMapViews(true, true);
+            settings.ShowTerrainDetail = true;
             yield return null;
             Material Layer(string name) => map.View.GetComponentsInChildren<RawImage>(true)
                 .Single(image => image.name == name).material;
             var mini = Layer("Local minimap");
             var terrain = mini.GetTexture("_TerrainTex") as RenderTexture;
             Assert.That(terrain != null && terrain.IsCreated(), Is.True, "Stage_1에서 고정 이미지로 대체되면 안 됩니다.");
+            var ground = mini.GetTexture("_GroundTex") as RenderTexture;
+            Assert.That(ground != null && ground.IsCreated() && ground.useMipMap, Is.True);
+            Assert.That(ground, Is.Not.SameAs(terrain), "축소 지형에 Forest 타일을 섞으면 안 됩니다.");
+            Assert.That(mini.GetFloat("_TerrainBlur"), Is.InRange(.3f, 1f));
             Assert.That(map.Open(), Is.True);
             yield return Until(() => !map.IsTransitioning);
             yield return null;
 
             var mapLayer = Layer("Shared tactical terrain");
+            Assert.That(mapLayer.GetTexture("_GroundTex"), Is.SameAs(ground));
+            Assert.That(Layer("Shared overview terrain").GetFloat("_TerrainBlur"), Is.EqualTo(1f));
             Assert.That(mapLayer.GetTexture("_TerrainTex"), Is.SameAs(terrain));
             Assert.That(Layer("Shared overview terrain").GetTexture("_TerrainTex"), Is.SameAs(terrain));
             Assert.That(mapLayer.GetVector("_TerrainBounds"), Is.EqualTo(mini.GetVector("_TerrainBounds")));
@@ -119,11 +127,13 @@ public sealed class StageTerrainCaptureTests
             var window = new Rect(cover.x, cover.y, cover.z, cover.w);
             Assert.That(window.Contains(map.CurrentCameraRect.min) && window.Contains(map.CurrentCameraRect.max), Is.True);
             // URP 동기 렌더 요청에서는 updateCount가 다시 그린 횟수와 일치하지 않는다.
-            // 두 캐시에 표시색을 남겨 평상시에는 유지되고 정렬 변경 시에만 지워지는지 직접 확인한다.
+            // 세 캐시에 표시색을 남겨 평상시에는 유지되고 정렬 변경 시에만 지워지는지 직접 확인한다.
             HasMarker(terrain, write: true);
+            HasMarker(ground, write: true);
             HasMarker(close, write: true);
             yield return new WaitForSecondsRealtime(.25f);
             Assert.That(HasMarker(terrain), Is.True, "정지한 지도의 전체 지형을 다시 그렸습니다.");
+            Assert.That(HasMarker(ground), Is.True, "정지한 지도의 바닥을 다시 그렸습니다.");
             Assert.That(HasMarker(close), Is.True, "정지한 지도의 확대 지형을 다시 그렸습니다.");
 
             // 같은 Order in Layer라도 Sorting Layer가 바뀌면 두 배율에서 모두 정렬을 다시 그려야 한다.
@@ -137,14 +147,43 @@ public sealed class StageTerrainCaptureTests
                 Assert.That(layer.sortingOrder, Is.EqualTo(order));
                 yield return new WaitForSecondsRealtime(.35f);
                 Assert.That(HasMarker(terrain), Is.False, "전체 지형 갱신 누락");
+                Assert.That(HasMarker(ground), Is.False, "바닥 지형 갱신 누락");
                 Assert.That(HasMarker(close), Is.False, "확대 지형 갱신 누락");
             }
             finally { layer.sortingLayerID = originalLayer; }
+            map.SetMapVisibility(map.ShowAllRanges, false, save: false);
+            yield return null;
+            Assert.That(settings.ShowTerrainDetail, Is.False);
+            Assert.That(mapLayer.GetFloat("_TerrainDetail"), Is.Zero);
+            Assert.That(mapLayer.GetFloat("_DetailWeight"), Is.Zero);
+            map.SetMapVisibility(map.ShowAllRanges, true, save: false);
+            yield return Until(() => mapLayer.GetFloat("_DetailWeight") > .99f);
+            for (int i = 0; i < 24; i++) map.Zoom(-1);
+            yield return new WaitForSecondsRealtime(map.Style.CameraZoomSeconds + .1f);
+            Assert.That(mapLayer.GetFloat("_TerrainBlur"), Is.GreaterThanOrEqualTo(.93f));
+            Assert.That(mapLayer.GetFloat("_DetailWeight"), Is.Zero);
             map.Close();
             yield return Until(() => !map.IsTransitioning);
             Assert.That(mini.GetTexture("_TerrainTex"), Is.SameAs(terrain));
+            settings.ShowTerrainDetail = false;
+            yield return null;
+            Assert.That(mini.GetFloat("_TerrainDetail"), Is.Zero);
+            app.Screens.ShowMenu();
+            app.Screens.ShowSettings();
+            yield return new WaitForSecondsRealtime(.3f);
+            var panel = Object.FindAnyObjectByType<TeamHJD.Game.Presentation.AppSettingsView>();
+            var terrainOption = panel.GetComponentsInChildren<Button>().Single(b => b.name == "Map terrain detail");
+            terrainOption.onClick.Invoke();
+            Assert.That(map.ShowScenery, Is.True);
+            panel.Back.onClick.Invoke();
+            app.Screens.Back();
+            Assert.That(map.ShowScenery, Is.False, "설정에서 취소하면 지도에서 선택한 값으로 돌아와야 합니다.");
         }
-        finally { settings.SetMapViews(oldMini, oldOverview); }
+        finally
+        {
+            settings.SetMapViews(oldMini, oldOverview);
+            settings.ShowTerrainDetail = oldDetail;
+        }
     }
 
     private static bool HasMarker(RenderTexture target, bool write = false)

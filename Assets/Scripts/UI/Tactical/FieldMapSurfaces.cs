@@ -136,7 +136,7 @@ internal sealed class FieldMapSurfaces : IDisposable
         if ((showMini || mapCamera || showOverview) && owner.gameObject.scene.path == TeamHJD.Game.Bootstrap.AppRoot.DefaultStage1Scene)
         {
             _terrain ??= new FieldTerrainCapture(owner.gameObject.scene);
-            _terrain.Update(sight.Bounds, owner.CurrentCameraRect, mapCamera, owner.MapTerrainBlur);
+            _terrain.Update(sight.Bounds, owner.CurrentCameraRect, mapCamera && owner.ShowScenery, owner.MapTerrainBlur);
         }
         if (showFog)
         {
@@ -183,7 +183,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             Rect fit = TacticalMapMath.Fit(_view.Overview.rect, owner.WorldBounds);
             _overview.Rect.anchoredPosition = fit.center;
             _overview.Rect.sizeDelta = fit.size;
-            _overview.Paint(sight, _style, owner.WorldBounds, debugReveal, owner.ShowScenery, terrain: _terrain);
+            _overview.Paint(sight, _style, owner.WorldBounds, debugReveal, owner.ShowScenery, blur: 1, terrain: _terrain);
         }
         _overview.SetVisible(showOverview);
         _mini.SetVisible(showMini);
@@ -231,8 +231,9 @@ internal sealed class FieldMapSurfaces : IDisposable
         _mini.Rect.sizeDelta = Vector2.one * size;
         _mini.Rect.localScale = Vector3.one * hudScale;
         _mini.Rect.anchoredPosition = TeamHJD.Game.Presentation.FieldHudLayout.MinimapCenter(size) * hudScale;
+        float zoomOut = Mathf.InverseLerp(.4f, 2.05f, 1 / _minimapInput.Zoom);
         _mini.Paint(sight, _style, new Rect(player - Vector2.one * radius, Vector2.one * radius * 2), debugReveal,
-            focus: _minimapInput.Focus, terrain: _terrain);
+            owner.ShowScenery, _minimapInput.Focus, Mathf.Lerp(.3f, 1, zoomOut), _terrain);
         int meters = radius < 28 ? 10 : radius < 56 ? 20 : 40;
         if (_scaleMeters != meters)
         {
@@ -461,6 +462,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             bool live = terrain?.Overview != null;
             bool fallback = !live && style.OverviewTerrain != null && _image.gameObject.scene.path == style.TerrainScene;
             _material.SetTexture("_TerrainTex", live ? terrain.Overview : fallback ? style.OverviewTerrain : Texture2D.blackTexture);
+            _material.SetTexture("_GroundTex", live ? terrain.Ground : fallback ? style.OverviewTerrain : Texture2D.blackTexture);
             _material.SetVector("_TerrainBounds", Vector(live ? terrain.Bounds : fallback ? style.TerrainBounds : sight.Bounds));
             bool detail = closeView && live && terrain.DetailWeight > 0 && terrain.Detail != null;
             _material.SetTexture("_DetailTex", detail ? terrain.Detail : Texture2D.blackTexture);

@@ -4,6 +4,7 @@ Shader "UI/The Developer/Field Map"
     {
         [PerRendererData] _MainTex ("Visibility", 2D) = "black" {}
         _TerrainTex ("Field terrain", 2D) = "black" {}
+        [HideInInspector] _GroundTex ("Ground and water", 2D) = "black" {}
         [HideInInspector] _DetailTex ("Close terrain", 2D) = "black" {}
         [HideInInspector] _DetailBounds ("Close world XY", Vector) = (0,0,1,1)
         [HideInInspector] _DetailWeight ("Close weight", Range(0,1)) = 0
@@ -52,10 +53,10 @@ Shader "UI/The Developer/Field Map"
             struct AppData { float4 position : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float2 local : TEXCOORD1; fixed4 color : COLOR; };
 
-            sampler2D _MainTex, _TerrainTex, _DetailTex;
+            sampler2D _MainTex, _TerrainTex, _GroundTex, _DetailTex;
             float4 _DetailBounds;
             float _DetailWeight;
-            float4 _DrawBounds, _VisionBounds, _TerrainBounds, _ClipRect, _SightCircle, _TerrainTex_TexelSize, _MainTex_TexelSize;
+            float4 _DrawBounds, _VisionBounds, _TerrainBounds, _ClipRect, _SightCircle, _MainTex_TexelSize;
             float _RevealAll, _Surface, _TerrainDetail, _MapFocus, _TerrainBlur, _SightFadeWidth;
 
             Varyings Vert(AppData input)
@@ -95,6 +96,45 @@ Shader "UI/The Developer/Field Map"
                 return sqrt(depth * depth + along * along / max(.04, 1 - cosine * cosine));
             }
 
+            // 밉에서 먼저 잔무늬를 낮추고 화면 픽셀 단위의 커널로 묶는다. 시야와 표식에는 적용하지 않는다.
+            float3 FilterGround(float2 uv, float2 pixel, float distance)
+            {
+                float2 stepUV = pixel * lerp(.65, 1.65, distance);
+                float2 x = float2(stepUV.x, 0), y = float2(0, stepUV.y);
+                float bias = lerp(.6, 1.65, distance);
+                float3 center = tex2Dbias(_GroundTex, float4(uv, 0, bias)).rgb;
+                float3 cross = tex2Dbias(_GroundTex, float4(uv + x, 0, bias)).rgb
+                             + tex2Dbias(_GroundTex, float4(uv - x, 0, bias)).rgb
+                             + tex2Dbias(_GroundTex, float4(uv + y, 0, bias)).rgb
+                             + tex2Dbias(_GroundTex, float4(uv - y, 0, bias)).rgb;
+                return center * .36 + cross * .16;
+            }
+
+            float3 MapTerrain(float2 world, float2 uv)
+            {
+                float distant = saturate(_TerrainBlur);
+                float simplify = 1 - _TerrainDetail * (1 - smoothstep(.08, .93, distant));
+                float2 pixel = fwidth(uv);
+                float3 terrain = 0;
+                if (simplify < 1)
+                {
+                    float bias = distant * 2.1;
+                    terrain = tex2Dbias(_TerrainTex, float4(uv, 0, bias)).rgb;
+                    if (_DetailWeight > 0)
+                    {
+                        float2 closeUV = (world - _DetailBounds.xy) / _DetailBounds.zw;
+                        if (Inside(closeUV))
+                            terrain = lerp(terrain, tex2Dbias(_DetailTex, float4(closeUV, 0, bias)).rgb, _DetailWeight);
+                    }
+                }
+                if (simplify > 0)
+                    terrain = lerp(terrain, FilterGround(uv, pixel, distant), simplify);
+                float lightness = dot(terrain, float3(.26, .58, .16));
+                float3 normal = lerp(terrain, lightness.xxx, .06 + .32 * distant) * (.98 - .15 * distant);
+                float3 quiet = lerp(terrain, lightness.xxx, .52) * float3(.66, .73, .71);
+                return lerp(quiet, normal, _TerrainDetail);
+            }
+
             fixed4 Frag(Varyings input) : SV_Target
             {
                 float2 world = _DrawBounds.xy + input.uv * _DrawBounds.zw;
@@ -131,25 +171,7 @@ Shader "UI/The Developer/Field Map"
                 fixed4 color = fixed4(.014, .019, .022, 1);
                 if (Inside(terrainUV) && onMap)
                 {
-                    float3 terrain = tex2D(_TerrainTex, terrainUV).rgb;
-                    // 먼 배율에서만 지형을 낮추고, 가까운 현시야는 Stage 타일의 색과 픽셀 디테일을 살립니다.
-                    if (_TerrainBlur > .01)
-                    {
-                        float2 texel = _TerrainTex_TexelSize.xy * lerp(.75, 2.5, _TerrainBlur);
-                        float2 dx = float2(texel.x, 0), dy = float2(0, texel.y);
-                        float3 neighboring = (tex2D(_TerrainTex, terrainUV + dx).rgb + tex2D(_TerrainTex, terrainUV - dx).rgb +
-                            tex2D(_TerrainTex, terrainUV + dy).rgb + tex2D(_TerrainTex, terrainUV - dy).rgb) * .25;
-                        terrain = lerp(terrain, neighboring, .48 * _TerrainBlur);
-                    }
-                    if (_DetailWeight > 0)
-                    {
-                        float2 closeUV = (world - _DetailBounds.xy) / _DetailBounds.zw;
-                        if (Inside(closeUV))
-                            terrain = lerp(terrain, tex2D(_DetailTex, closeUV).rgb, _DetailWeight);
-                    }
-                    float lightness = dot(terrain, float3(.26, .58, .16));
-                    float fidelity = _TerrainDetail * (1 - _TerrainBlur);
-                    terrain = lerp(terrain, lightness.xxx, lerp(.54, .08, fidelity)) * lerp(.82, .96, fidelity);
+                    float3 terrain = MapTerrain(world, terrainUV);
                     // 탐사한 부분만 지형을 기억합니다. 미탐사 영역에는 해안 등 정적 정보도 드러나지 않습니다.
                     // 현재 시야의 색을 보간하면 G 채널 한 칸마다 원형 경계가 계단처럼 끊기지 않는다.
                     float3 memory = terrain * float3(.48, .57, .59) * seen;
