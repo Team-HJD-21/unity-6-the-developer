@@ -35,6 +35,8 @@ public sealed class InitialStagePlayerHUD : MonoBehaviour, ILocalPlayerActorCons
     private PlayerInfo _player;
     private PlayerControlState _playerControl;
     private PlayerSkillController _playerSkills;
+    private PlayerSkillHud _matchSkillHud;
+    private PlayerSkillHudSceneBinding _standaloneBinding;
     private float _nextSourceRetry;
     private float _nextDisplayRefresh;
     private bool _vitalsReady;
@@ -125,6 +127,7 @@ public sealed class InitialStagePlayerHUD : MonoBehaviour, ILocalPlayerActorCons
     public void PrepareLocalActor(MatchId matchId, PlayerId playerId)
     {
         if (matchId.IsEmpty || playerId.IsEmpty) throw new ArgumentException("A valid local Match/Player binding is required.");
+        ReleaseSkillHud();
         if (_commands != null && (_commands.MatchId != matchId || _commands.PlayerId != playerId)) ClearCommands();
         _boundMatchId = matchId; _boundPlayerId = playerId; _boundActor = null;
         _hasExplicitBinding = true; _waitingForMatch = false;
@@ -153,6 +156,7 @@ public sealed class InitialStagePlayerHUD : MonoBehaviour, ILocalPlayerActorCons
     {
         if (!_hasExplicitBinding || matchId != _boundMatchId) return;
         UnbindTurretCommands(matchId);
+        ReleaseSkillHud();
         _boundMatchId = default; _boundPlayerId = default; _boundActor = null;
         _hasExplicitBinding = false; _waitingForMatch = true;
         _player = null; _playerControl = null; _hasLocalActor = false; _controller = null;
@@ -358,9 +362,39 @@ public sealed class InitialStagePlayerHUD : MonoBehaviour, ILocalPlayerActorCons
             _hasLocalActor = identity != null && (_hasExplicitBinding ? identity.PlayerId == _boundPlayerId : identity.PlayerId.Value == StandaloneLocalPlayerId);
         }
         if (_vitalsReady) vitalsView.BindPlayer(_player);
+        if (_hasExplicitBinding && _hasLocalActor && _playerSkills != null && _playerSkills.gameObject.scene == gameObject.scene)
+            BindMatchSkillHud();
 
         if (_vitalsReady && !_requiresCommands && !vitalsView.HasControlUnit)
             vitalsView.BindControlUnit(FindControlUnit());
+    }
+
+    // 단독 씬의 자동 탐색은 local-player만 허용한다. 매치에서는 검증된 로컬 참가자가
+    // 스킬 HUD의 소유자여야 무기와 상단 시계도 동일한 플레이어를 따라간다.
+    private void BindMatchSkillHud()
+    {
+        if (_matchSkillHud == null)
+        {
+            foreach (var binding in FindObjectsByType<PlayerSkillHudSceneBinding>(FindObjectsSortMode.None))
+            {
+                if (binding.gameObject.scene != gameObject.scene || !binding.isActiveAndEnabled) continue;
+                _matchSkillHud = binding.GetComponent<PlayerSkillHud>();
+                _standaloneBinding = binding;
+                binding.enabled = false;
+                break;
+            }
+        }
+        if (_matchSkillHud != null && _matchSkillHud.Owner != _playerSkills)
+            _playerSkills.BindHud(_matchSkillHud);
+    }
+
+    private void ReleaseSkillHud()
+    {
+        if (_matchSkillHud != null && _matchSkillHud.Owner != null && _matchSkillHud.Owner.gameObject == _boundActor)
+            _matchSkillHud.Unbind();
+        if (_standaloneBinding != null) _standaloneBinding.enabled = true;
+        _matchSkillHud = null;
+        _standaloneBinding = null;
     }
 
     private PlayerInfo FindLocalPlayer()
@@ -410,5 +444,9 @@ public sealed class InitialStagePlayerHUD : MonoBehaviour, ILocalPlayerActorCons
         _vitalsReady = false;
         _turretControlsReady = false;
     }
-    private void OnDestroy() => ClearCommands();
+    private void OnDestroy()
+    {
+        ReleaseSkillHud();
+        ClearCommands();
+    }
 }
