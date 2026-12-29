@@ -1,0 +1,429 @@
+fileFormatVersion: 2
+guid: 8628233c6633e6f4d928a9e9a61d525e
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -4203788668944704366
+    second: Laser_Turret(Stage6)_LV1_0
+  - first:
+      213: -8916998459045734454
+    second: Laser_Turret(Stage6)_LV1_1
+  - first:
+      213: 9162871049251692109
+    second: Laser_Turret(Stage6)_LV1_2
+  - first:
+      213: -4945032879977932668
+    second: Laser_Turret(Stage6)_LV1_3
+  - first:
+      213: 4227946803696131651
+    second: Laser_Turret(Stage6)_LV1_4
+  - first:
+      213: -7781678717378146742
+    second: Laser_Turret(Stage6)_LV1_5
+  - first:
+      213: 1218207403821075336
+    second: Laser_Turret(Stage6)_LV1_6
+  - first:
+      213: 1877270193777023576
+    second: Laser_Turret(Stage6)_LV1_7
+  - first:
+      213: 7674264048145777548
+    second: Laser_Turret(Stage6)_LV1_8
+  - first:
+      213: -3395718396761353082
+    second: Laser_Turret(Stage6)_LV1_9
+  - first:
+      213: 5283016494269738651
+    second: Laser_Turret(Stage6)_LV1_10
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_0
+      rect:
+        serializedVersion: 2
+        x: 41
+        y: 32
+        width: 46
+        height: 79
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 29c1dbc6a7429a5c0800000000000000
+      internalID: -4203788668944704366
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_1
+      rect:
+        serializedVersion: 2
+        x: 169
+        y: 32
+        width: 46
+        height: 79
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ac79fd15525704480800000000000000
+      internalID: -8916998459045734454
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_2
+      rect:
+        serializedVersion: 2
+        x: 297
+        y: 32
+        width: 46
+        height: 81
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d4e9b5d1cae092f70800000000000000
+      internalID: 9162871049251692109
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_3
+      rect:
+        serializedVersion: 2
+        x: 425
+        y: 32
+        width: 46
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 488d94aabc6bf5bb0800000000000000
+      internalID: -4945032879977932668
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_4
+      rect:
+        serializedVersion: 2
+        x: 553
+        y: 32
+        width: 46
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 34e5e83a73facaa30800000000000000
+      internalID: 4227946803696131651
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_5
+      rect:
+        serializedVersion: 2
+        x: 681
+        y: 32
+        width: 46
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a4e45768f6ce10490800000000000000
+      internalID: -7781678717378146742
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_6
+      rect:
+        serializedVersion: 2
+        x: 809
+        y: 32
+        width: 46
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 88b818fed21f7e010800000000000000
+      internalID: 1218207403821075336
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_7
+      rect:
+        serializedVersion: 2
+        x: 937
+        y: 32
+        width: 46
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 85a12878b476d0a10800000000000000
+      internalID: 1877270193777023576
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_8
+      rect:
+        serializedVersion: 2
+        x: 1065
+        y: 32
+        width: 46
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c83c746ed76708a60800000000000000
+      internalID: 7674264048145777548
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_9
+      rect:
+        serializedVersion: 2
+        x: 1193
+        y: 32
+        width: 46
+        height: 81
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 684d7c30c1cffd0d0800000000000000
+      internalID: -3395718396761353082
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laser_Turret(Stage6)_LV1_10
+      rect:
+        serializedVersion: 2
+        x: 1321
+        y: 32
+        width: 46
+        height: 79
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b9e2a7bc28b015940800000000000000
+      internalID: 5283016494269738651
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Laser_Turret(Stage6)_LV1_0: -4203788668944704366
+      Laser_Turret(Stage6)_LV1_1: -8916998459045734454
+      Laser_Turret(Stage6)_LV1_10: 5283016494269738651
+      Laser_Turret(Stage6)_LV1_2: 9162871049251692109
+      Laser_Turret(Stage6)_LV1_3: -4945032879977932668
+      Laser_Turret(Stage6)_LV1_4: 4227946803696131651
+      Laser_Turret(Stage6)_LV1_5: -7781678717378146742
+      Laser_Turret(Stage6)_LV1_6: 1218207403821075336
+      Laser_Turret(Stage6)_LV1_7: 1877270193777023576
+      Laser_Turret(Stage6)_LV1_8: 7674264048145777548
+      Laser_Turret(Stage6)_LV1_9: -3395718396761353082
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
