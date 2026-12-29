@@ -17,7 +17,7 @@ public sealed class PlayerEnemyExperienceReward : NetworkBehaviour
     {
         null or "" => fallback,
         "Stage1Boss" => 1000,
-        "BattleTroll" or "GreenGolem" or "SpawnerMushroom" or "SlimeKing" or "SlimeQueen" => 300,
+        "BattleTroll" or "GreenGolem" or "SpawnerMushroom" or "SlimeKing" or "SlimeQueen" or "GoblinMageMidboss" => 300,
         "BlackWolf" or "CannonSlime" or "GoblinMage" or "PartyMushroom" or "Treant" or "Troll" => 15,
         _ => 10
     };

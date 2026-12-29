@@ -151,8 +151,10 @@ public sealed class PlayerExperienceTests
 
     [TestCase("Slime", 10)]
     [TestCase("BlackWolf", 15)]
+    [TestCase("GoblinMage", 15)]
     [TestCase("GreenGolem", 300)]
     [TestCase("SlimeKing", 300)]
+    [TestCase("GoblinMageMidboss", 300)]
     [TestCase("Stage1Boss", 1000)]
     [TestCase(null, 25)]
     public void SpawnedEnemyRewardMatchesItsType(string enemyId, int expected)

@@ -28,7 +28,7 @@ Enemy와 Core의 C#은 변경하지 않았다. Player 영역의 보상 어댑터
 | --- | --- | ---: |
 | 일반 | 아래 목록에 없는 생성기 ID | 10 |
 | 강적 | BlackWolf, CannonSlime, GoblinMage, PartyMushroom, Treant, Troll | 15 |
-| 정예·중간 보스 | BattleTroll, GreenGolem, SpawnerMushroom, SlimeKing, SlimeQueen | 300 |
+| 정예·중간 보스 | BattleTroll, GreenGolem, SpawnerMushroom, SlimeKing, SlimeQueen, GoblinMageMidboss | 300 |
 | 스테이지 1 최종 보스 | Stage1Boss | 1,000 |
 
 일반 1,800마리, 강적 480마리, 정예·중간 보스 120마리라면 필드에서 61,200 XP로 Lv.10, 최종 보스 처치 후 62,200 XP로 Lv.11이다. 이 수는 밸런스 계산용 가정이다.
