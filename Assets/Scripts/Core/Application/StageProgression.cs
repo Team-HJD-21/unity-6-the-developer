@@ -23,6 +23,7 @@ namespace TeamHJD.Game.Application
         private string _pending;
         /// <summary>등록된 최종 개체의 사망 알림입니다. 기존 API 이름이며 Coordinator의 자동 승리/결과 처리에는 연결하지 않습니다.</summary>
         public event Action Victory;
+        public event Action FieldBossStarted;
         public event Action<int> FieldBossDefeated;
         public StageProgressSnapshot Snapshot => new(_match, _run, _current, _highest, _first, _second, _final,
             _firstDead, _secondDead, _finalDead, _pending);
@@ -74,6 +75,7 @@ namespace TeamHJD.Game.Application
             if (actual == _first || actual == _second) throw new InvalidOperationException("Distinct Field events require distinct actual actors.");
             actor = actual;
             _pending = null;
+            FieldBossStarted?.Invoke();
         }
         /// <summary>실제 최종 보스 Scene·연출 조립부가 같은 Match의 살아있는 보스 준비를 확인한 뒤 호출합니다.</summary>
         public void ConfirmFinalBossReady(EntityId actor)

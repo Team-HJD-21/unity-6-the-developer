@@ -56,6 +56,20 @@ namespace TeamHJD.Game.Tests.EditMode
                 new RegionGridDefinition(grid), Enumerable.Range(0, count));
         }
         [Test]
+        public void BattleBetweenSamplesStillInvalidatesCaptureClock()
+        {
+            var stage = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, new Spawns());
+            var timer = new AdjacentCellCapture(Region(33).Definition, 0);
+            int resets = 0;
+            stage.FieldBossStarted += () => { resets++; timer.PauseClock(); };
+            stage.Pump(Region(33));
+            stage.ObserveEnemyDeath(stage.Snapshot.FirstFieldBoss);
+            stage.Pump(Region(33));
+            Assert.That(stage.IsCaptureSuspended, Is.False);
+            Assert.That(resets, Is.EqualTo(1));
+        }
+
+        [Test]
         public void OneJumpAcrossBothThresholdsStartsOnlyOneBattleAtATime()
         {
             var spawns = new Spawns(); var progress = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, spawns);

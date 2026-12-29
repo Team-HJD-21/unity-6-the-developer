@@ -114,6 +114,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             ResetStaticCapture(_definition);
         }
 
+        // 생성·전원 사망이 두 공간 표본 사이에 모두 끝날 수 있어 생성 직후에도 호출한다.
+        internal void PauseCaptureClock()
+        {
+            _cellCapture?.PauseClock();
+            foreach (var progress in _staticCapture.Values) progress.PauseClock();
+        }
+
         /// <summary>Scene의 실제 생존 위치 표본 후 호출합니다. 참가자 수는 타이머 배속으로 사용하지 않습니다.</summary>
         public void TickStaticCapture(double gameSeconds, IReadOnlyList<PlayerSpatialInput> livingPlayers,
             IReadOnlyList<EnemySpatialInput> livingEnemies)
@@ -122,8 +129,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_session.IsCaptureSuspended)
             {
                 // Field 시계는 전투 도중에도 흐른다. 재개 첫 표본에서 전투 시간을 더하지 않는다.
-                _cellCapture?.PauseClock();
-                foreach (var progress in _staticCapture.Values) progress.PauseClock();
+                PauseCaptureClock();
                 return;
             }
             if (_source.Snapshot.UnlockedRegionIds.Count == 0) InitializeStaticCapture();
