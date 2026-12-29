@@ -1,43 +1,7 @@
 fileFormatVersion: 2
 guid: a2d1743fd996fe8489ae86467e190348
 TextureImporter:
-  internalIDToNameTable:
-  - first:
-      213: -476406386520748498
-    second: CanonTurret(Air)LV1_0
-  - first:
-      213: -6197197597893508521
-    second: CanonTurret(Air)LV1_1
-  - first:
-      213: -4864573687570037169
-    second: CanonTurret(Air)LV1_2
-  - first:
-      213: 5145260824010690732
-    second: CanonTurret(Air)LV1_3
-  - first:
-      213: 3233132459811824336
-    second: CanonTurret(Air)LV1_4
-  - first:
-      213: -4838966970675897232
-    second: CanonTurret(Air)LV1_5
-  - first:
-      213: 3277294913177474764
-    second: CanonTurret(Air)LV1_6
-  - first:
-      213: -4660812861927568376
-    second: CanonTurret(Air)LV1_7
-  - first:
-      213: -3753006229961203409
-    second: CanonTurret(Air)LV1_8
-  - first:
-      213: 1403027722718677236
-    second: CanonTurret(Air)LV1_9
-  - first:
-      213: 1357417644827297689
-    second: CanonTurret(Air)LV1_10
-  - first:
-      213: -7202591805669629729
-    second: CanonTurret(Air)LV1_11
+  internalIDToNameTable: []
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -70,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -84,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -159,15 +123,15 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_0
+      name: CanonTurret(Stage6-Air)LV1_0
       rect:
         serializedVersion: 2
-        x: 44
-        y: 33
-        width: 40
-        height: 79
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -181,15 +145,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_1
+      name: CanonTurret(Stage6-Air)LV1_1
       rect:
         serializedVersion: 2
-        x: 172
-        y: 33
-        width: 40
-        height: 82
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -203,15 +167,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_2
+      name: CanonTurret(Stage6-Air)LV1_2
       rect:
         serializedVersion: 2
-        x: 300
-        y: 33
-        width: 40
-        height: 93
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -225,15 +189,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_3
+      name: CanonTurret(Stage6-Air)LV1_3
       rect:
         serializedVersion: 2
-        x: 432
-        y: 108
-        width: 28
-        height: 15
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -247,15 +211,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_4
+      name: CanonTurret(Stage6-Air)LV1_4
       rect:
         serializedVersion: 2
-        x: 562
-        y: 112
-        width: 8
-        height: 10
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -269,15 +233,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_5
+      name: CanonTurret(Stage6-Air)LV1_5
       rect:
         serializedVersion: 2
-        x: 570
-        y: 110
-        width: 11
-        height: 14
+        x: 640
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -291,15 +255,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_6
+      name: CanonTurret(Stage6-Air)LV1_6
       rect:
         serializedVersion: 2
-        x: 576
-        y: 110
-        width: 11
-        height: 14
+        x: 768
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -313,15 +277,15 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Air)LV1_7
+      name: CanonTurret(Stage6-Air)LV1_7
       rect:
         serializedVersion: 2
-        x: 684
-        y: 33
-        width: 40
-        height: 90
+        x: 896
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -330,94 +294,6 @@ TextureImporter:
       bones: []
       spriteID: 80c4c386567715fb0800000000000000
       internalID: -4660812861927568376
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Air)LV1_8
-      rect:
-        serializedVersion: 2
-        x: 812
-        y: 33
-        width: 40
-        height: 77
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: f21a557d7b4aaebc0800000000000000
-      internalID: -3753006229961203409
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Air)LV1_9
-      rect:
-        serializedVersion: 2
-        x: 940
-        y: 33
-        width: 40
-        height: 78
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 4f80caeb74e887310800000000000000
-      internalID: 1403027722718677236
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Air)LV1_10
-      rect:
-        serializedVersion: 2
-        x: 428
-        y: 33
-        width: 40
-        height: 74
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 99747c3f72486d210800000000000000
-      internalID: 1357417644827297689
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Air)LV1_11
-      rect:
-        serializedVersion: 2
-        x: 556
-        y: 33
-        width: 40
-        height: 75
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: fd02ce8e9e04b0c90800000000000000
-      internalID: -7202591805669629729
       vertices: []
       indices: 
       edges: []
@@ -436,18 +312,14 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      CanonTurret(Air)LV1_0: -476406386520748498
-      CanonTurret(Air)LV1_1: -6197197597893508521
-      CanonTurret(Air)LV1_10: 1357417644827297689
-      CanonTurret(Air)LV1_11: -7202591805669629729
-      CanonTurret(Air)LV1_2: -4864573687570037169
-      CanonTurret(Air)LV1_3: 5145260824010690732
-      CanonTurret(Air)LV1_4: 3233132459811824336
-      CanonTurret(Air)LV1_5: -4838966970675897232
-      CanonTurret(Air)LV1_6: 3277294913177474764
-      CanonTurret(Air)LV1_7: -4660812861927568376
-      CanonTurret(Air)LV1_8: -3753006229961203409
-      CanonTurret(Air)LV1_9: 1403027722718677236
+      CanonTurret(Stage6-Air)LV1_0: -476406386520748498
+      CanonTurret(Stage6-Air)LV1_1: -6197197597893508521
+      CanonTurret(Stage6-Air)LV1_2: -4864573687570037169
+      CanonTurret(Stage6-Air)LV1_3: 5145260824010690732
+      CanonTurret(Stage6-Air)LV1_4: 3233132459811824336
+      CanonTurret(Stage6-Air)LV1_5: -4838966970675897232
+      CanonTurret(Stage6-Air)LV1_6: 3277294913177474764
+      CanonTurret(Stage6-Air)LV1_7: -4660812861927568376
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
