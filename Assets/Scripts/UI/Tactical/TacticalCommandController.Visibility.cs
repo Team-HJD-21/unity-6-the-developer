@@ -43,12 +43,16 @@ public sealed partial class TacticalCommandController
     // 지도의 현재 시야 밖으로 필드 경계 표시가 새어 나가지 않도록 반경을 공유합니다.
     internal float LimitBoundarySight(float distance) =>
         _fieldVisibility == null ? distance : Mathf.Min(distance, _fieldSightRadius);
-    internal bool ShowFieldTerritory(bool changing) => (_app?.DisplaySettings.FieldTerritory ?? TerritoryDisplay.Always) switch
+    internal bool ShowFieldTerritory(bool changing)
+    {
+        var display = _app != null && _app.IsInitialized ? _app.DisplaySettings : null;
+        return (display?.FieldTerritory ?? TerritoryDisplay.Always) switch
     {
         TerritoryDisplay.Hidden => false,
         TerritoryDisplay.Changes => changing,
         _ => true
-    };
+        };
+    }
 
     private void UpdateSharedFieldSight()
     {
