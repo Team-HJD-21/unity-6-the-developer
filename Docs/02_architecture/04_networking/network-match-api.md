@@ -70,12 +70,16 @@ NGO 프로토콜 2부터 Host와 Guest는 같은 빌드를 사용한다. NGO가 
 |---|---|
 | `InitialStageNetworkBinding.FieldPartner` | Host는 원격 캐릭터를 직접 읽고, Guest는 위치·체력 메시지에 함께 온 Host 상태를 읽는다. 양쪽 중 한 명이 필드를 떠나면 각 클라이언트가 이탈을 확인한 시점에 관측값을 지운다. 매치 종료 또는 1초간 미수신 시에도 null이다. 복귀 후 새 관측 전까지 이전 값을 표시하지 않는다. 이 값으로 충돌체나 두 번째 로컬 Player를 생성하지 않는다. |
 | `NetworkFieldPlayerScope.ReceiveInput` | Host는 사망·필드 이탈·시뮬레이션 정지 중 이동을 중단한다. 이때 도착한 이동과 대시 순번은 소비하고 적용하지 않는다. 유효한 입력이 0.3초 동안 끊겨도 이동을 중단한다. |
-| `IFieldCombatBinding.Requested` | Guest가 1~4 무기 슬롯, 사격, Q/E와 목표 좌표를 전달한다. 입력에 행위자나 피해량을 싣지 않는다. |
+| `IFieldCombatBinding.Requested` | Guest가 1~4 무기 슬롯, 사격 시작·해제·취소, 재장전, Q/E 장착·시전·해제와 목표 좌표를 전달한다. 입력에 행위자나 피해량을 싣지 않는다. |
 | `NgoFieldPlayerTransport.OnCombat` | 고정 2인 연결의 발신자, 세대, 순번, 자료 크기와 값 범위를 확인한다. 중복·과거 요청은 폐기한다. |
 | `NetworkFieldPlayerScope.ReceiveAction` | 해당 연결의 살아 있는 Field 캐릭터가 필드 시계에 따라 행동할 수 있을 때만 `QueueRemoteRequest`로 넘긴다. 실제 수행한 Player가 `Performed`를 발행해야만 Host가 수행자와 결과를 전송한다. |
 | `PresentConfirmed` | Guest에서 해당 캐릭터의 결과를 표현한다. 장비 소모·피해·보상을 다시 계산하지 않는다. |
 
-**Player 담당 연결이 남아 있다.** `Assets/Scripts/Features/Player/PlayerControlState.NetworkField.cs`에는 이동 바인딩만 있다. 같은 캐릭터에 위 선택 계약을 연결하고 `RemotePlayerInputController.SampleFrame`, `ResolvePrimaryAttack`, `PlayerControlState.CanAct`에서 원격 요청과 로컬 입력을 구분해야 한다. 원격 캐릭터의 로컬 키 입력 차단은 유지한다. 표시 담당은 동료의 월드 표시와 지도에 `FieldPartner`를 사용한다. 현재 Core만으로 실제 원격 총기·스킬 연출이 나오지는 않는다.
+`PlayerControlState.Combat.cs`가 Player 루트에서 계약을 구현한다. Host의 `RemotePlayerInputController`는 신뢰 채널로 수신한 요청을 프레임마다 하나씩 순서대로 꺼낸다. 원격 캐릭터는 Host의 키보드·마우스를 읽지 않는다. `PlayerWeaponSelection`, `PlayerAttack`, `PlayerWeaponAmmo`와 `PlayerSkillController`가 해당 캐릭터의 장비·연구·설치 범위·쿨다운을 검사한다. Guest의 설치 미리보기와 실제 Host 설치를 분리한다. 유효한 입력이 0.3초 끊기거나 필드를 떠나면 대기 입력과 누르고 있던 조작을 해제한다.
+
+`teamhjd.match.field-combat-status.v1`은 이동 전송 주기에 맞춰 조준 방향과 표시 상태를 교환한다. Guest는 조준 방향을 보내며 Host는 Guest의 현재 무기·잔탄·재장전, Q/E 종류·수량·대기 시간, 정밀 사격 잔탄, 냉기 충전·연사 자세, 사용 불가 터렛 슬롯, 안전장치 복귀 횟수와 동료의 무기·조준·이동 효과를 보낸다. 이 채널은 최신 상태만 적용하고 단발 연출은 기존 신뢰 채널의 행동 확정으로만 실행한다. 시전 확정에는 실행 당시의 스킬 번호가 들어간다.
+
+Guest에서 `PlayerPartnerView`는 `FieldPartner`가 유효할 때만 동료의 캐릭터·무기·동작과 감속·속박을 표시한다. 동료나 시한폭탄 표시에는 물리·피해 판정을 추가하지 않는다. 스킬 슬롯 상태와 시전 확정은 설치물의 수명·피격 전부를 실시간 복제하거나 상대의 개인 성장 저장을 전송하는 기능까지 포함하지 않는다.
 
 `NgoFieldPlayerTransportTests`는 같은 프로세스의 UTP 두 연결을 사용한다. 중복·이전 세대·잘못된 발신 방향을 거부하고 Host의 명시적 확인이 오기 전에는 결과가 없음을 확인한다. 개발 빌드의 `CoreNetworkBuild.ObserveClient`도 동료의 정상적인 체력과 Host ID를 받은 뒤에만 다음 단계로 넘어간다. 실제 장비·적 피격은 별도로 두 PC에서 확인한다.
 

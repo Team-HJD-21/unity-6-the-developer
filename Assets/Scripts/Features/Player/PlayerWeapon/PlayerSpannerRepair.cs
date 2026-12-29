@@ -89,7 +89,7 @@ public sealed class PlayerSpannerRepair : MonoBehaviour
             !PlayerAimUtility.IsValidDirection(direction) || !float.IsFinite(origin.x) || !float.IsFinite(origin.y) ||
             !float.IsFinite(range) || range <= 0 || !float.IsFinite(minimumForward) || minimumForward < 0 ||
             !FieldSimulationTime.CanAdvance(owner) ||
-            (owner.TryGetComponent<PlayerControlState>(out var controls) && !controls.CanAct)) return default;
+            (owner.TryGetComponent<PlayerControlState>(out var controls) && !controls.CanOperateCombat)) return default;
         var presence = owner.GetComponentInParent<PlayerMatchPresence>();
         bool forSorting = search == TargetSearch.Sorting;
         if (presence != null && ((!forSorting && !presence.CanReport) || !presence.CanSimulateField)) return default;

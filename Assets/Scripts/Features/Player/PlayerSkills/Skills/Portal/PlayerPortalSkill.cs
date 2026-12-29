@@ -19,7 +19,8 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     internal float TravelCooldown => Mathf.Max(.1f, _travelCooldown);
     public override float RemainingCooldown => 0;
     internal override void ResetPracticeCooldown() { _travelReadyAt = 0; _shieldReadyAt = 0; }
-    public override bool IsReady => base.IsReady && CanMutate;
+    private bool CanPreview => ControlState != null && ControlState.IsCombatReplica && ControlState.CanAct;
+    public override bool IsReady => base.IsReady && (CanPreview || CanMutate);
     public bool IsLinked => IsEndpointActive(0) && IsEndpointActive(1);
     public float TravelRemaining => (float)System.Math.Max(0, _travelReadyAt - FieldSimulationTime.Seconds(this));
     public string InteractionFailure { get; private set; } = "";
@@ -35,7 +36,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
         get
         {
             if (!isActiveAndEnabled || Time.timeScale <= 0 || !FieldSimulationTime.CanAdvance(this)
-                || ControlState != null && !ControlState.CanAct) return false;
+                || ControlState != null && !ControlState.CanOperateCombat) return false;
             if (!float.IsFinite(_interactionRange) || _interactionRange <= 0
                 || !float.IsFinite(_minimumSeparation) || _minimumSeparation <= 0
                 || !float.IsFinite(_travelCooldown) || _travelCooldown <= 0) return false;
@@ -51,7 +52,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
 
     protected override string GetPlacementFailure(Vector3 position)
     {
-        if (!CanMutate) return "지금은 포털을 설치할 수 없습니다.";
+        if (!CanPreview && !CanMutate) return "지금은 포털을 설치할 수 없습니다.";
         if (NextSlot < 0) return "포털은 한 쌍만 유지할 수 있습니다. 먼저 회수해 주세요.";
         if (_prefab == null || !_prefab.IsConfigured) return "포털 본체 설정을 확인해 주세요.";
         foreach (var endpoint in _endpoints)

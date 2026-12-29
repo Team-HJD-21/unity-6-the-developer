@@ -80,6 +80,17 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
     }
     protected override bool TryActivate()
     {
+        if (ControlState != null && ControlState.IsRemoteCombat)
+        {
+            if (_input.ActiveController is not RemotePlayerInputController remote || !_input.HasAimTarget) return false;
+            int slot = remote.Command.Slot;
+            if (_installationRemaining > 0 || slot >= MaxTurretCount ||
+                _inventory.GetSlot(slot).Status != PlayerTurretInventory.SlotStatus.Available) return false;
+            _selectedSlot = slot;
+            bool deployed = Deploy(GetPlacementPosition(_input.MouseWorldPosition));
+            if (!deployed) CancelPlacement();
+            return deployed;
+        }
         GameInput.ReservePrimaryPointerForPlacement();
         if (IsPending) { CancelPlacement(); return true; }
         _selecting = true;
@@ -88,7 +99,11 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
 
     public PlayerTurretInventory.Slot GetSlot(int index) => _inventory.GetSlot(index);
     public bool CanSelectSlot(int index) => IsSelecting && CanContinueSelection() && _installationRemaining <= 0 &&
-        index >= 0 && index < MaxTurretCount && _inventory.GetSlot(index).Status == PlayerTurretInventory.SlotStatus.Available;
+        index >= 0 && index < MaxTurretCount && IsSlotAvailable(index);
+
+    private bool IsSlotAvailable(int index) => ControlState != null && ControlState.HasCombatStatus
+        ? index < 8 && (ControlState.CombatStatus.UnavailableTurrets & (1 << index)) == 0
+        : _inventory.GetSlot(index).Status == PlayerTurretInventory.SlotStatus.Available;
 
     public bool TrySelectSlot(int index)
     {
@@ -137,7 +152,7 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         && (Controller == null || Controller.CanUse && Controller.Loadout.Contains(Id));
     private bool CanContinuePlacement() => CanContinueSelection() && _installationRemaining <= 0 &&
         _selectedSlot >= 0 && _selectedSlot < MaxTurretCount &&
-        _inventory.GetSlot(_selectedSlot).Status == PlayerTurretInventory.SlotStatus.Available;
+        IsSlotAvailable(_selectedSlot);
 
     /// <summary>커서까지의 거리와 관계없이 플레이어 주변 8칸 중 조준 방향의 한 칸을 반환합니다.</summary>
     public Vector3 GetPlacementPosition(Vector2 pointerPosition)
@@ -164,8 +179,20 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         if (float.IsNaN(pointerPosition.x) || float.IsInfinity(pointerPosition.x) ||
             float.IsNaN(pointerPosition.y) || float.IsInfinity(pointerPosition.y)) return false;
         Vector3 position = GetPlacementPosition(pointerPosition);
+        return Deploy(position);
+    }
+
+    private bool Deploy(Vector3 position)
+    {
         _placementFeedback = EvaluatePlacement(position);
-        _preview.Refresh(position, _placementFeedback == PlayerTurretPlacementResult.Allowed);
+        if (_preview != null) _preview.Refresh(position, _placementFeedback == PlayerTurretPlacementResult.Allowed);
+        if (ControlState != null && ControlState.IsCombatReplica)
+        {
+            if (_placementFeedback != PlayerTurretPlacementResult.Allowed ||
+                !ControlState.RequestPlacement(Id, position, _selectedSlot)) return false;
+            CancelPlacement();
+            return true;
+        }
         if (_placementFeedback != PlayerTurretPlacementResult.Allowed || !_inventory.TryDeploy(_selectedSlot))
         {
             if (Controller != null) Controller.NotifyPlacementRejected(PlayerSkillDescriptions.TurretPlacementFailure(_placementFeedback));

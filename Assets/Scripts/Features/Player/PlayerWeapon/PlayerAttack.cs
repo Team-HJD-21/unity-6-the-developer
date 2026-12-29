@@ -72,6 +72,8 @@ public partial class PlayerAttack : MonoBehaviour
     public event System.Action<WeaponType> ShotFired;
     /// <summary>실제 발사 또는 근접 휘두르기에 성공했을 때 발생합니다. 비전투 Hover 표시의 기준입니다.</summary>
     public event System.Action AttackPerformed;
+    private PlayerControlState _combatControls;
+    private float _replicaSprayUntil;
     private bool HasAttackContext => isActiveAndEnabled && _selection != null && _selection.transform == transform &&
         (_skills == null || (!_skills.IsPlacingSkill && !_skills.IsExclusiveSkillActive));
     private bool CanAttack => HasAttackContext && _selection.IsWeaponAvailable(_selection.CurrentWeapon) &&
@@ -80,6 +82,7 @@ public partial class PlayerAttack : MonoBehaviour
 
     private void Awake()
     {
+        _combatControls = GetComponent<PlayerControlState>();
         if (_input == null) _input = GetComponent<PlayerInputHandler>();
         if (_selection == null) _selection = GetComponent<PlayerWeaponSelection>();
         if (_muzzleAnchor == null) _muzzleAnchor = GetComponentInChildren<PlayerMuzzleAnchor>(true);
@@ -99,6 +102,13 @@ public partial class PlayerAttack : MonoBehaviour
     {
         bool aiming = _precision != null && _precision.IsAiming;
         bool held = _input != null && _input.ResolvePrimaryAttack(CanAttack && !aiming);
+        if (_combatControls != null && _combatControls.IsCombatReplica)
+        {
+            _combatControls.ReadGuestAttack(held, CanAttack);
+            if (_cryoSpray != null && _cryoSpray.IsEmitting && Time.unscaledTime >= _replicaSprayUntil)
+                _cryoSpray.Stop();
+            return;
+        }
         if (!HandleSniperInput(held, aiming) && held) TryFire();
         _focus?.Tick(_sniperHits.Count, GameSeconds);
         if (_cryoSpray == null) return;
@@ -133,6 +143,26 @@ public partial class PlayerAttack : MonoBehaviour
 
     public bool TryFire() => FireWeapon(0f);
 
+    /// <summary>호스트가 성공한 사격만 보여줍니다. 탄환·피해·공격 이벤트는 생성하지 않습니다.</summary>
+    internal void PresentConfirmedShot(Vector2 target)
+    {
+        if (_selection == null) return;
+        if (_selection.DisplayedWeapon == WeaponType.Spanner)
+        {
+            _motion?.PlayToolAction(false);
+            return;
+        }
+        _motion?.PlayRangedShot();
+        if (_selection.DisplayedWeapon == WeaponType.CryoBlaster && _cryoSpray != null &&
+            TryGetMuzzle(out var muzzle))
+        {
+            _replicaSprayUntil = Time.unscaledTime + Mathf.Max(.15f, _cryoInterval * 1.5f);
+            _cryoSpray.Show(muzzle.position, (target - (Vector2)muzzle.position).normalized);
+        }
+        else _weaponRig?.ShowShotFlash();
+        TeamHJD.Game.Presentation.GameAudioManager.Play(TeamHJD.Game.Presentation.GameSound.PlayerShot, this);
+    }
+
     // 한 무기의 특성을 비교해도 다른 무기의 준비 상태는 유지합니다. 전체 초기화만 인자 없이 호출합니다.
     internal void ResetPracticeWeaponState(PlayerPassiveSkill? trait = null)
     {
@@ -154,6 +184,7 @@ public partial class PlayerAttack : MonoBehaviour
 
     private bool FireWeapon(float charge)
     {
+        if (_combatControls != null && _combatControls.IsCombatReplica) return false;
         if ((_precision != null && _precision.IsAiming) || !FieldSimulationTime.CanAdvance(this) || !CanAttack || GameSeconds < _nextShotTime) return false;
         // 재장전은 실제 발사만 막습니다. LMB 유지 입력은 보존해 완료 뒤 사격을 이어갑니다.
         if (_ammo != null && !_ammo.CanFire(_selection.CurrentWeapon)) return false;
@@ -253,6 +284,7 @@ public partial class PlayerAttack : MonoBehaviour
     {
         if (_motion != null) _motion.PlayRangedShot();
         ShotFired?.Invoke(weapon);
+        _combatControls?.ConfirmFire();
         AttackPerformed?.Invoke();
         TeamHJD.Game.Presentation.GameAudioManager.Play(TeamHJD.Game.Presentation.GameSound.PlayerShot, this);
     }
@@ -379,6 +411,7 @@ public partial class PlayerAttack : MonoBehaviour
         var spanner = _selection.Spanner;
         if (spanner == null || !TryGetAimDirection(out Vector2 direction) || !spanner.TryAttack(direction)) return false;
         _nextShotTime = GameSeconds + spanner.AttackInterval;
+        _combatControls?.ConfirmFire();
         AttackPerformed?.Invoke();
         return true;
     }

@@ -19,6 +19,8 @@ public abstract class PlayerSkillBase : MonoBehaviour
     protected virtual void Awake() { _controller = GetComponent<PlayerSkillController>(); _control = GetComponent<PlayerControlState>(); }
     public bool TryUseSkill()
     {
+        if (ControlState != null && ControlState.IsCombatReplica && this is not (PlayerPlacementSkillBase or PlayerTurretSkill))
+            return false;
         if (!FieldSimulationTime.CanAdvance(this) || !isActiveAndEnabled || !IsReady) return false;
         if (Controller != null)
         {

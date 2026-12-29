@@ -2,6 +2,12 @@
 // 입력 패킷의 좌표/HP 주장을 원본으로 사용하지 않습니다.
 namespace TeamHJD.Game.Contracts
 {
+    /// <summary>안전장치로 전원 복귀가 확정된 뒤에만 참가자의 개인 성장에 반영합니다.</summary>
+    public interface ISafetyRecoveryParticipant
+    {
+        void OnSafetyRecoveryCompleted();
+    }
+
     public interface IPlayerRescueActor
     {
         bool TryCaptureRescue(out PlayerInteractionSnapshot snapshot);

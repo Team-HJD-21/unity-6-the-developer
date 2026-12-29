@@ -61,14 +61,33 @@ public sealed partial class PlayerWeaponVisual
     private bool IsContinuousAimConfigured => _aimDefaultGun != null && _aimDefaultGun.IsConfigured &&
         _aimCryoBlaster != null && _aimCryoBlaster.IsConfigured &&
         _aimSniper != null && _aimSniper.IsConfigured && _aimSpanner != null && _aimSpanner.IsConfigured;
-    private AimWeapon CurrentAimWeapon => _motion != null && _motion.IsHoldingRepair ? _aimSpanner :
-        _selection.DisplayedWeapon switch
+    private AimWeapon CurrentAimWeapon => _motion != null && _motion.IsHoldingRepair ? _aimSpanner : ArtFor(_selection.DisplayedWeapon);
+    private AimWeapon ArtFor(WeaponType weapon) => weapon switch
         {
             WeaponType.CryoBlaster => _aimCryoBlaster,
             WeaponType.Sniper => _aimSniper,
             WeaponType.Spanner => _aimSpanner,
             _ => _aimDefaultGun
         };
+
+    /// <summary>동료 무기는 같은 손잡이와 총구 좌표를 쓰되 로컬 캐릭터의 자세에 영향받지 않습니다.</summary>
+    internal Vector3 PosePartnerWeapon(SpriteRenderer image, WeaponType weapon, Vector2 aim, bool right, float recoil)
+    {
+        var art = ArtFor(weapon);
+        if (art == null || !art.IsConfigured) return image.transform.position;
+        var anchor = _aimMount;
+        if (right) anchor.x = -anchor.x;
+        bool flip = aim.x < 0;
+        Quaternion rotation = Quaternion.Euler(0, 0, Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg);
+        float scale = art.length / art.sprite.bounds.size.x;
+        image.sprite = art.sprite;
+        image.flipY = flip;
+        image.transform.localScale = new Vector3(scale, scale, 1);
+        image.transform.localRotation = rotation;
+        image.transform.localPosition = (Vector3)(anchor + aim * (_aimRadius - recoil)) -
+            rotation * (SpritePoint(art.sprite, art.grip, flip) * scale);
+        return image.transform.TransformPoint(SpritePoint(art.sprite, art.muzzle, flip));
+    }
 
     private void InitializeContinuousAim()
     {

@@ -10,8 +10,10 @@ namespace TeamHJD.Game.Tests.EditMode
     {
         private static readonly PlayerId A = new("a"), B = new("b"), C = new("c");
         private sealed class Clock : IMatchClock { public double Now; public double ElapsedSeconds => Now; }
-        private sealed class Actor : IPlayerRescueActor
+        private sealed class Actor : IPlayerRescueActor, ISafetyRecoveryParticipant
         {
+            public int Recoveries;
+            public void OnSafetyRecoveryCompleted() => Recoveries++;
             public bool Alive = true, Available = true, Interact = true;
             public double X, Ratio; public int Revived;
             public bool TryCaptureRescue(out PlayerInteractionSnapshot snapshot)
@@ -31,6 +33,7 @@ namespace TeamHJD.Game.Tests.EditMode
             for (int i = 1; i <= 30; i++)
             { clock.Now = i / 10d; recovery.SetRescueHeld(A, B, true); recovery.Pump(); }
             Assert.That(down.Revived, Is.EqualTo(1)); Assert.That(down.Ratio, Is.EqualTo(.3));
+            Assert.That(down.Recoveries, Is.Zero);
             Assert.That(recovery.CanCaptureWorld, Is.True);
             Assert.That(ledger.RescueSeconds, Is.EqualTo(57).Within(.00001));
             clock.Now = 10; recovery.Pump(); Assert.That(down.Revived, Is.EqualTo(1));
@@ -125,11 +128,15 @@ namespace TeamHJD.Game.Tests.EditMode
             using var recovery = Create(ledger, clock, A); recovery.Register(A, player);
             recovery.AdoptPendingRecovery(failure);
             Assert.Throws<InvalidOperationException>(() => recovery.CompleteRecovery(failure));
+            Assert.That(player.Recoveries, Is.Zero);
             Assert.That(ledger.PendingFailure, Is.EqualTo(failure));
             Assert.That(ledger.SafetyUses, Is.EqualTo(1));
             Assert.That(recovery.AcceptSafety(), Is.True);
             Assert.That(ledger.SafetyUses, Is.EqualTo(1));
             player.Alive = true; recovery.CompleteRecovery(failure);
+            Assert.That(player.Recoveries, Is.EqualTo(1));
+            Assert.Throws<InvalidOperationException>(() => recovery.CompleteRecovery(failure));
+            Assert.That(player.Recoveries, Is.EqualTo(1));
             Assert.That(ledger.RescueSeconds, Is.EqualTo(45));
             Assert.That(ledger.SafetyUses, Is.EqualTo(1));
             Assert.That(ledger.PendingFailure, Is.EqualTo(Guid.Empty));

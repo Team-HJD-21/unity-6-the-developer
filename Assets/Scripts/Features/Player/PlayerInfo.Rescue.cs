@@ -4,8 +4,11 @@ using System;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using UnityEngine;
-public partial class PlayerInfo : IPlayerRescueActor, IPlayerRescueConsumer
+public partial class PlayerInfo : IPlayerRescueActor, IPlayerRescueConsumer, ISafetyRecoveryParticipant
 {
+    void ISafetyRecoveryParticipant.OnSafetyRecoveryCompleted() =>
+        GetComponent<PlayerExperience>()?.ResetLevelProgress();
+
     private PlayerId _rescuePlayer;
     private IPlayerRescueService _rescueRequests;
     /// <summary>F 상호작용 중재용 실제 구조 대상입니다. UI가 새 구조 자격을 만들지 않습니다.</summary>

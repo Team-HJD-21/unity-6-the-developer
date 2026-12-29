@@ -54,6 +54,18 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
         return ApplyExperience(amount);
     }
 
+    internal uint RecoveryCount { get; private set; }
+
+    /// <summary>안전장치 복귀 시 달성한 레벨과 수령한 보상은 유지하고 진행 중인 경험치만 비웁니다.</summary>
+    internal void ResetLevelProgress()
+    {
+        RecoveryCount++;
+        if (ExperienceInLevel == 0) return;
+        State.RestoreTotalExperience(State.TotalRequiredForLevel(Level));
+        Changed?.Invoke();
+        GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate);
+    }
+
     private bool HasCurrentMatch => !_matchBound || (_authority
         ? _session != null && _session.IsGameplayRunning
         : _networkMatch != null && _networkMatch.IsGameplayRunning);

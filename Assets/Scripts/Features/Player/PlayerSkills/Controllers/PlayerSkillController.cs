@@ -17,13 +17,11 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     private PlayerPrecisionShotSkill _precision;
     private PlayerFocusedBarrageSkill _barrage;
     private PlayerCryoBurstSkill _cryoBurst;
-    public bool IsPrecisionAiming => _precision != null && _precision.IsAiming;
-    internal bool IsCryoCharging => _cryoBurst != null && _cryoBurst.IsCharging;
-    internal bool IsBarragePosing => _barrage != null && _barrage.IsPosing;
-    internal float BarrageRecoil => IsBarragePosing ? _barrage.WeaponRecoil : 0f;
-    internal Vector2 BarrageAimDirection => _barrage.WeaponDirection;
+    public bool IsPrecisionAiming => IsReplica ? _control.CombatStatus.PrecisionRounds > 0 : _precision != null && _precision.IsAiming;
+    internal float BarrageRecoil => !IsReplica && IsBarragePosing ? _barrage.WeaponRecoil : 0f;
+    internal Vector2 BarrageAimDirection => IsReplica ? _input.AimDirection : _barrage.WeaponDirection;
     internal bool IsExclusiveSkillActive => IsCryoCharging || IsBarragePosing;
-    public int PrecisionRounds => IsPrecisionAiming ? _precision.RoundsRemaining : 0;
+    public int PrecisionRounds => IsReplica ? _control.CombatStatus.PrecisionRounds : IsPrecisionAiming ? _precision.RoundsRemaining : 0;
     internal Sprite PrecisionIcon => _precision != null ? _precision.Icon : null;
     public bool PortalConsumesR { get; private set; }
     private Func<bool> _canPrepare;
@@ -96,12 +94,16 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public event Action<string> PlacementRejected;
     /// <summary>설치 지점 확정 또는 즉시 스킬 성공 뒤에만 발생하는 로컬 연출 이벤트입니다.</summary>
     public event Action<PlayerSkillId, Vector3> CastPerformed;
-    internal void NotifyCastPerformed(PlayerSkillId id, Vector3 target) => CastPerformed?.Invoke(id, target);
+    internal void NotifyCastPerformed(PlayerSkillId id, Vector3 target)
+    {
+        CastPerformed?.Invoke(id, target);
+        if (Loadout.Contains(id)) _control?.ConfirmSkill(Loadout.Q == id ? 0 : 1, id, target);
+    }
     internal void NotifyPlacementRejected(string reason)
     { PlacementRejected?.Invoke(string.IsNullOrEmpty(reason) ? "이 위치에 설치할 수 없습니다." : reason); }
     public bool IsSelectionOpen => _hud != null && _hud.AcceptsSelectionInput;
     public bool CanPrepare => isActiveAndEnabled && (_control == null || _control.CanPrepare) && (_control != null && _control.HasMatchBinding || _canPrepare == null || _canPrepare());
-    public bool CanUse => isActiveAndEnabled && !IsSelectionOpen && (_control == null || _control.CanAct) && (_control != null && _control.HasMatchBinding || _canUse == null || _canUse());
+    public bool CanUse => isActiveAndEnabled && !IsSelectionOpen && (_control == null || _control.CanOperateCombat) && (_control != null && _control.HasMatchBinding || _canUse == null || _canUse());
     public bool CanRecover => isActiveAndEnabled && !IsSelectionOpen && !IsPlacingSkill && !IsPrecisionAiming && !IsCryoCharging && (_info==null || !_info.HasRescueTarget) && (CanPrepare || CanUse);
     public bool IsPlacingTurret => _turret != null && _turret.IsPlacing;
     public bool IsSelectingTurret => _turret != null && _turret.IsSelecting;
@@ -173,31 +175,37 @@ public sealed partial class PlayerSkillController : MonoBehaviour
 
     public void CloseSelection() { if (_hud != null) _hud.Close(); }
 
-    public bool TrySelect(PlayerSkillId skill) => CanPrepare && IsAvailable(skill) && IsCandidate(skill) && Loadout.TrySelect(skill);
+    public bool TrySelect(PlayerSkillId skill) => IsReplica
+        ? !Loadout.Contains(skill) && TryEquip(Loadout.Q == PlayerSkillId.None ? 0 : Loadout.E == PlayerSkillId.None ? 1 : -1, skill)
+        : CanPrepare && IsAvailable(skill) && IsCandidate(skill) && Loadout.TrySelect(skill);
     /// <summary>HUD의 슬롯 확정 요청을 검증하고 장착합니다. 다른 칸에 있던 스킬은 서로 교환합니다.</summary>
     public bool TryEquip(int slot, PlayerSkillId skill)
     {
         if (!CanPrepare || !IsAvailable(skill) || !IsCandidate(skill) || slot < 0 || slot > 1 ||
             (slot == 0 ? Loadout.Q : Loadout.E) == skill) return false;
         CancelPlacements();
+        if (IsReplica) return _control.RequestLoadout(slot, skill);
         return Loadout.TryEquip(slot, skill);
     }
 
     /// <summary>설치·정밀 조준 중인 우클릭은 해당 스킬이 처리하도록 먼저 양보합니다.</summary>
     public bool TryUnequip(int slot) =>
-        CanPrepare && !IsPlacingSkill && !IsPrecisionAiming && Loadout.TryUnequip(slot);
+        CanPrepare && !IsPlacingSkill && !IsPrecisionAiming && slot is 0 or 1 &&
+        (IsReplica ? _control.RequestLoadout(slot, PlayerSkillId.None) : Loadout.TryUnequip(slot));
 
     public void ClearSelection()
     {
         if (!CanPrepare) return;
         CancelPlacements();
+        if (IsReplica) { TryUnequip(0); TryUnequip(1); return; }
         Loadout.Clear();
     }
     internal PlayerSkillBase FindSkill(PlayerSkillId id) => _skills.TryGetValue(id, out var skill) ? skill : null;
     public bool IsConfiguredSkill(PlayerSkillId id) => FindSkill(id) is PlayerSkillBase skill && skill.HasPrefab;
     public bool IsAvailable(PlayerSkillId id) => IsConfiguredSkill(id) && (Research == null || Research.IsUnlocked(id));
-    public int SkillCount(PlayerSkillId id) => FindSkill(id)?.AvailableCount ?? 0;
-    public bool IsSkillReady(PlayerSkillId id) => FindSkill(id)?.IsReady ?? false;
+    public int SkillCount(PlayerSkillId id) => ReplicaSkill(id)?.Count ?? FindSkill(id)?.AvailableCount ?? 0;
+    public bool IsSkillReady(PlayerSkillId id) => ReplicaSkill(id) is { } status
+        ? status.Count > 0 && status.Cooldown <= 0 : FindSkill(id)?.IsReady ?? false;
     public string BarrierPlacementHint => _barrier != null ? _barrier.PlacementHint : "";
     public string PlacementHint => IsPlacingTurret ? _turret.PlacementHint : ActivePlacement?.PlacementHint ?? "";
     public PlayerTurretPlacementResult TurretPlacementFeedback =>
@@ -212,8 +220,8 @@ public sealed partial class PlayerSkillController : MonoBehaviour
             return PlayerSkillDescriptions.BombPlacementFailure(_bomb.PlacementFeedback);
         }
     }
-    public int BombCount => _bomb.CurrentBombCount;
-    public int TurretCount => _turret.CurrentTurretCount;
+    public int BombCount => SkillCount(PlayerSkillId.Bomb);
+    public int TurretCount => SkillCount(PlayerSkillId.PlayerTurret);
     public Transform RecoverableTurret
     {
         get
@@ -248,9 +256,10 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         FindRecoveryTarget(out var turret, out var portal);
         return portal != null ? _portal.TryRecoverNearest() : turret != null && turret.TryRecover(_turret);
     }
-    public float RemainingCooldown(PlayerSkillId id) => FindSkill(id)?.RemainingCooldown ?? 0;
+    public float RemainingCooldown(PlayerSkillId id) => ReplicaSkill(id)?.Cooldown ?? FindSkill(id)?.RemainingCooldown ?? 0;
     public float CooldownProgress(PlayerSkillId id)
     {
+        if (ReplicaSkill(id) is { } status) return status.Duration > 0 ? Mathf.Clamp01(status.Cooldown / status.Duration) : 0;
         var skill = FindSkill(id);
         return skill != null && skill.CooldownDuration > 0 ? Mathf.Clamp01(skill.RemainingCooldown / skill.CooldownDuration) : 0;
     }
@@ -258,9 +267,14 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     {
         if (!CanUse || IsPrecisionAiming || IsExclusiveSkillActive || !Loadout.Contains(id) || !IsAvailable(id) || !IsCandidate(id)) return false;
         var skill = FindSkill(id);
-        if (skill == null || !skill.IsReady) return false;
+        if (skill == null || !IsSkillReady(id)) return false;
         CancelPlacements(id);
-        return skill.TryUseSkill();
+        if (IsReplica && skill is not (PlayerPlacementSkillBase or PlayerTurretSkill))
+            return _control.RequestSkill(Loadout.Q == id ? 0 : 1);
+        bool accepted = skill.TryUseSkill();
+        if (accepted && skill is PlayerPrecisionShotSkill or PlayerFocusedBarrageSkill or PlayerCryoBurstSkill)
+            _control?.ConfirmSkill(Loadout.Q == id ? 0 : 1, id, _input.MouseWorldPosition);
+        return accepted;
     }
 
     /// <summary>Q/E 입력 경로. 비전투/메뉴 잠금은 사용 요청으로 송출하지 않습니다.</summary>
@@ -291,6 +305,11 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     private void Update()
     {
         if (_input == null) return;
+        if (_input.ActiveController is RemotePlayerInputController remote)
+        {
+            UpdateRemoteCombat(remote.Command);
+            return;
+        }
         if (!GameInput.IsPressed(GameKey.R)) PortalConsumesR = false;
         if (IsCryoCharging)
         {

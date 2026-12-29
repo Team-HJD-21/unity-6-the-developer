@@ -32,6 +32,20 @@ public abstract class PlayerPlacementSkillBase : PlayerSavedSkillBase
 
     protected sealed override bool TryActivate()
     {
+        if (ControlState != null && ControlState.IsRemoteCombat)
+        {
+            // 호스트의 마우스와 미리보기를 거치지 않고 수신한 지점을 같은 규칙으로 다시 검사합니다.
+            if (_placementInput == null || !_placementInput.HasAimTarget) return false;
+            Vector3 point = GetPlacementPosition(_placementInput.MouseWorldPosition);
+            EvaluateCandidate(point);
+            if (PlacementFailure.Length > 0 || !TryPlace(point, out bool completed)) return false;
+            if (completed)
+            {
+                Controller?.NotifyCastPerformed(Id, point);
+                CancelPlacement();
+            }
+            return true;
+        }
         GameInput.ReservePrimaryPointerForPlacement();
         if (IsPlacing) { CancelPlacement(); return true; }
         CreatePlacementPreview();
@@ -92,6 +106,14 @@ public abstract class PlayerPlacementSkillBase : PlayerSavedSkillBase
         EvaluateCandidate(position);
         _preview.Refresh(position, PlacementFailure.Length == 0, PlacementAnchor);
         _preview.RefreshRange(PlacementCenter, PlacementRadius);
+        if (ControlState != null && ControlState.IsCombatReplica)
+        {
+            if (PlacementFailure.Length > 0) { Controller?.NotifyPlacementRejected(PlacementFailure); return false; }
+            if (SetPreviewAnchor(position)) return true;
+            if (!ControlState.RequestPlacement(Id, position, anchor: PlacementAnchor)) return false;
+            CancelPlacement();
+            return true;
+        }
         if (PlacementFailure.Length > 0 || !TryPlace(position, out bool complete))
         {
             if (Controller != null) Controller.NotifyPlacementRejected(PlacementFailure);
@@ -133,6 +155,7 @@ public abstract class PlayerPlacementSkillBase : PlayerSavedSkillBase
     }
 
     protected abstract string GetPlacementFailure(Vector3 position);
+    protected virtual bool SetPreviewAnchor(Vector3 position) => false;
     protected abstract bool TryPlace(Vector3 position, out bool complete);
     protected virtual void OnPlacementStarted() { }
     protected virtual void OnPlacementCancelled() { }

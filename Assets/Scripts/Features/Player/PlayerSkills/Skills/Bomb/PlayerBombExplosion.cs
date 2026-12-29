@@ -33,6 +33,12 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     internal event Action<PlayerBombExplosion, EnemyHealth> EnemyDefeated;
     public float Damage => _damage * (_research?.Multiplier(PlayerSkillId.Bomb) ?? 1f);
 
+    internal void PresentReplica(PlayerBomb owner, Vector3 point)
+    {
+        if (TryGetComponent(out PlayerTimeBombVisual art))
+            art.CreateReplica(owner, point, _fuseSeconds, _radius, _effectSeconds);
+    }
+
     public void BindOwner(Transform owner) { _depth?.Bind(owner); _research = owner != null ? owner.GetComponent<PlayerSkillResearch>() : null; }
 
     private void Awake()

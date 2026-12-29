@@ -29,6 +29,8 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(new FieldCombatAction(FieldCombatKind.Fire, float.NaN, 0).IsValid, Is.False);
             Assert.That(new FieldCombatAction(FieldCombatKind.SkillE, 0, float.PositiveInfinity).IsValid, Is.False);
             Assert.That(new FieldCombatAction((FieldCombatKind)99, 0, 0).IsValid, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3, 1).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3, 1).IsValid, Is.True);
         }
 
         [UnityTest]
@@ -62,6 +64,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(_authority.SendRequest(1, fire), Is.False);
             Assert.That(_replica.SendConfirmation(0, 0, 1, fire), Is.False);
             Assert.That(_replica.SendRequest(0, fire), Is.False);
+            Assert.That(_replica.SendRequest(1, new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3, 1)), Is.False);
             Assert.That(_replica.SendRequest(1, new FieldCombatAction(FieldCombatKind.Equip, 0, 0, 2)), Is.True);
             Assert.That(_replica.SendRequest(2, fire), Is.True);
             _replica.SendRequest(2, fire);
@@ -79,6 +82,12 @@ namespace TeamHJD.Game.Infrastructure.Tests
             _authority.SendConfirmation(guest, _host.LocalClientId, 2, fire);
             yield return WaitFor(() => results.Count >= 2);
             Assert.That(results, Is.EqualTo(new[] { guest, _host.LocalClientId }));
+            FieldCombatAction cast = default;
+            _replica.ConfirmationReceived += (_, action) => cast = action;
+            var bomb = new FieldCombatAction(FieldCombatKind.SkillE, -2, 3, 1);
+            Assert.That(_authority.SendConfirmation(guest, guest, 3, bomb), Is.True);
+            yield return WaitFor(() => cast.Kind == FieldCombatKind.SkillE);
+            Assert.That(cast, Is.EqualTo(bomb));
 
             FieldPartnerState? partner = null;
             uint latest = 0;
@@ -100,6 +109,25 @@ namespace TeamHJD.Game.Infrastructure.Tests
             yield return WaitFor(() => latest == 2);
             Assert.That(partner.HasValue, Is.False);
             Assert.That(movement, Is.EqualTo((1f, false)));
+
+            Vector2 aim = Vector2.zero;
+            _authority.AimReceived += (_, direction) => aim = direction;
+            _replica.SendAim(1, Vector2.left);
+            yield return WaitFor(() => aim == Vector2.left);
+            FieldCombatStatus confirmed = default;
+            FieldActorPose pose = default;
+            _replica.CombatStatusReceived += (state, peer) => { confirmed = state; pose = peer; };
+            var status = new FieldCombatStatus(2, 14, 15, .5f, new FieldSkillStatus(1, 2, 1f, 3f), default,
+                0, 1, FieldSkillPose.CryoCharge, 5);
+            var partnerPose = new FieldActorPose(-1, 0, 3, .85f, true);
+            _authority.SendCombatStatus(guest, 2, status, partnerPose);
+            yield return WaitFor(() => confirmed.Weapon == 2);
+            Assert.That(confirmed, Is.EqualTo(status));
+            Assert.That(pose, Is.EqualTo(partnerPose));
+            _authority.SendCombatStatus(guest, 1, new FieldCombatStatus(1, 0, 0, -1, default, default, 0, 0), partnerPose);
+            yield return null;
+            yield return null;
+            Assert.That(confirmed, Is.EqualTo(status));
         }
 
         private static NetworkManager Create(string name, ushort port)

@@ -102,7 +102,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
 
     public bool TryAttack(Vector2 direction)
     {
-        if (!isActiveAndEnabled || _owner == null || (_controls != null && !_controls.CanAct) ||
+        if (!isActiveAndEnabled || _owner == null || (_controls != null && !_controls.CanOperateCombat) ||
             !PlayerAimUtility.IsValidDirection(direction) || _pendingStrike || GameSeconds < _nextAttackTime)
             return false;
         _nextAttackTime = GameSeconds + AttackInterval;
@@ -121,7 +121,7 @@ public sealed partial class PlayerSpannerWeapon : MonoBehaviour
     private void Update()
     {
         if (!_pendingStrike || !FieldSimulationTime.CanAdvance(this)) return;
-        if (_owner == null || (_controls != null && !_controls.CanAct))
+        if (_owner == null || (_controls != null && !_controls.CanOperateCombat))
         {
             _pendingStrike = false;
             return;
