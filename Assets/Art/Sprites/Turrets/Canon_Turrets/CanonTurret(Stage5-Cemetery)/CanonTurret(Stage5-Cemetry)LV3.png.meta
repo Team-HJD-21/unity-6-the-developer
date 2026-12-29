@@ -1,43 +1,7 @@
 fileFormatVersion: 2
-guid: ff27d68f56c4d4649b0a3ed713932255
+guid: 974e051d8244bd74f9d53bde2900ede0
 TextureImporter:
-  internalIDToNameTable:
-  - first:
-      213: -468666494218591932
-    second: CanonTurret(Cemetery)LV1_0
-  - first:
-      213: 7913551850001588462
-    second: CanonTurret(Cemetery)LV1_1
-  - first:
-      213: 3281215304166197936
-    second: CanonTurret(Cemetery)LV1_2
-  - first:
-      213: -4933482878656724825
-    second: CanonTurret(Cemetery)LV1_3
-  - first:
-      213: 2116888384836247791
-    second: CanonTurret(Cemetery)LV1_4
-  - first:
-      213: -5314465650609516109
-    second: CanonTurret(Cemetery)LV1_5
-  - first:
-      213: -8788649025659708729
-    second: CanonTurret(Cemetery)LV1_6
-  - first:
-      213: -6779401172202689035
-    second: CanonTurret(Cemetery)LV1_7
-  - first:
-      213: 2284190458054522718
-    second: CanonTurret(Cemetery)LV1_8
-  - first:
-      213: 3450234454027188361
-    second: CanonTurret(Cemetery)LV1_9
-  - first:
-      213: 4808010433520846957
-    second: CanonTurret(Cemetery)LV1_10
-  - first:
-      213: 5414724355365543664
-    second: CanonTurret(Cemetery)LV1_11
+  internalIDToNameTable: []
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -70,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -84,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 10
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -159,265 +123,177 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_0
+      name: CanonTurret(Stage5-Cemetry)LV3_0
       rect:
         serializedVersion: 2
-        x: 44
-        y: 33
-        width: 40
-        height: 79
+        x: 0
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 44129fd7e46fe79f0800000000000000
-      internalID: -468666494218591932
+      spriteID: 7827d4770a8e7a030800000000000000
+      internalID: 3506026610825196167
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_1
+      name: CanonTurret(Stage5-Cemetry)LV3_1
       rect:
         serializedVersion: 2
-        x: 172
-        y: 33
-        width: 40
-        height: 82
+        x: 128
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: ee0eaf2da7592dd60800000000000000
-      internalID: 7913551850001588462
+      spriteID: ebe5efc4de8b4bad0800000000000000
+      internalID: -2687319748294844738
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_2
+      name: CanonTurret(Stage5-Cemetry)LV3_2
       rect:
         serializedVersion: 2
-        x: 300
-        y: 33
-        width: 40
-        height: 93
+        x: 256
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0bac66c3fe7398d20800000000000000
-      internalID: 3281215304166197936
+      spriteID: 756cb1f6abd65ff20800000000000000
+      internalID: 3455788936572159575
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_3
+      name: CanonTurret(Stage5-Cemetry)LV3_3
       rect:
         serializedVersion: 2
-        x: 432
-        y: 108
-        width: 28
-        height: 15
+        x: 384
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 7a0c138e57fb88bb0800000000000000
-      internalID: -4933482878656724825
+      spriteID: ce9f250828b8580e0800000000000000
+      internalID: -2268253444696245780
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_4
+      name: CanonTurret(Stage5-Cemetry)LV3_4
       rect:
         serializedVersion: 2
-        x: 562
-        y: 112
-        width: 8
-        height: 10
+        x: 512
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: fe0a05f25c2b06d10800000000000000
-      internalID: 2116888384836247791
+      spriteID: a9be50b489d70f380800000000000000
+      internalID: -8939507167283254374
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_5
+      name: CanonTurret(Stage5-Cemetry)LV3_5
       rect:
         serializedVersion: 2
-        x: 570
-        y: 110
-        width: 11
-        height: 14
+        x: 640
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3b19764e5a93f36b0800000000000000
-      internalID: -5314465650609516109
+      spriteID: 18806048b4f306310800000000000000
+      internalID: 1396185478054938753
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_6
+      name: CanonTurret(Stage5-Cemetry)LV3_6
       rect:
         serializedVersion: 2
-        x: 576
-        y: 110
-        width: 11
-        height: 14
+        x: 768
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 7ca58f18642780680800000000000000
-      internalID: -8788649025659708729
+      spriteID: 4730ed77ffaa7c560800000000000000
+      internalID: 7334018532400563060
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_7
+      name: CanonTurret(Stage5-Cemetry)LV3_7
       rect:
         serializedVersion: 2
-        x: 684
-        y: 33
-        width: 40
-        height: 90
+        x: 896
+        y: 0
+        width: 128
+        height: 128
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 5fdedfc7d8abae1a0800000000000000
-      internalID: -6779401172202689035
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_8
-      rect:
-        serializedVersion: 2
-        x: 812
-        y: 33
-        width: 40
-        height: 77
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: e573da39e1313bf10800000000000000
-      internalID: 2284190458054522718
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_9
-      rect:
-        serializedVersion: 2
-        x: 940
-        y: 33
-        width: 40
-        height: 78
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 988ba10b4f1b1ef20800000000000000
-      internalID: 3450234454027188361
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_10
-      rect:
-        serializedVersion: 2
-        x: 428
-        y: 33
-        width: 40
-        height: 74
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: d68c16ee30c79b240800000000000000
-      internalID: 4808010433520846957
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: CanonTurret(Cemetery)LV1_11
-      rect:
-        serializedVersion: 2
-        x: 556
-        y: 33
-        width: 40
-        height: 75
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 0fe183edc17f42b40800000000000000
-      internalID: 5414724355365543664
+      spriteID: 1fe5af0a97482f990800000000000000
+      internalID: -7353669583615926543
       vertices: []
       indices: 
       edges: []
@@ -436,18 +312,14 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      CanonTurret(Cemetery)LV1_0: -468666494218591932
-      CanonTurret(Cemetery)LV1_1: 7913551850001588462
-      CanonTurret(Cemetery)LV1_10: 4808010433520846957
-      CanonTurret(Cemetery)LV1_11: 5414724355365543664
-      CanonTurret(Cemetery)LV1_2: 3281215304166197936
-      CanonTurret(Cemetery)LV1_3: -4933482878656724825
-      CanonTurret(Cemetery)LV1_4: 2116888384836247791
-      CanonTurret(Cemetery)LV1_5: -5314465650609516109
-      CanonTurret(Cemetery)LV1_6: -8788649025659708729
-      CanonTurret(Cemetery)LV1_7: -6779401172202689035
-      CanonTurret(Cemetery)LV1_8: 2284190458054522718
-      CanonTurret(Cemetery)LV1_9: 3450234454027188361
+      CanonTurret(Stage5-Cemetry)LV3_0: 3506026610825196167
+      CanonTurret(Stage5-Cemetry)LV3_1: -2687319748294844738
+      CanonTurret(Stage5-Cemetry)LV3_2: 3455788936572159575
+      CanonTurret(Stage5-Cemetry)LV3_3: -2268253444696245780
+      CanonTurret(Stage5-Cemetry)LV3_4: -8939507167283254374
+      CanonTurret(Stage5-Cemetry)LV3_5: 1396185478054938753
+      CanonTurret(Stage5-Cemetry)LV3_6: 7334018532400563060
+      CanonTurret(Stage5-Cemetry)LV3_7: -7353669583615926543
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
