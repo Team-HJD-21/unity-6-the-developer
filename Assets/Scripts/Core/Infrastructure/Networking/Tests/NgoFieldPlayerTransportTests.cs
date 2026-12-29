@@ -82,16 +82,24 @@ namespace TeamHJD.Game.Infrastructure.Tests
 
             FieldPartnerState? partner = null;
             uint latest = 0;
-            _replica.StateReceived += (sequence, position, health, max, other) => { partner = other; latest = sequence; };
-            _authority.SendState(guest, 1, Vector2.right, 80, 100,
+            (float Speed, bool Rooted) movement = default;
+            _replica.StateReceived += (sequence, position, health, max, speed, rooted, other) =>
+            {
+                partner = other;
+                movement = (speed, rooted);
+                latest = sequence;
+            };
+            _authority.SendState(guest, 1, Vector2.right, 80, 100, .85f, true,
                 new FieldPartnerState(_owner, new BattlefieldPoint(5, -6), 73, 150));
             yield return WaitFor(() => latest == 1);
             Assert.That(partner.Value.Player, Is.EqualTo(_owner));
             Assert.That(partner.Value.Health, Is.EqualTo(73));
             Assert.That(partner.Value.Position, Is.EqualTo(new BattlefieldPoint(5, -6)));
-            _authority.SendState(guest, 2, Vector2.right, 80, 100, null);
+            Assert.That(movement, Is.EqualTo((.85f, true)));
+            _authority.SendState(guest, 2, Vector2.right, 80, 100, 1f, false, null);
             yield return WaitFor(() => latest == 2);
             Assert.That(partner.HasValue, Is.False);
+            Assert.That(movement, Is.EqualTo((1f, false)));
         }
 
         private static NetworkManager Create(string name, ushort port)

@@ -1,0 +1,1165 @@
+fileFormatVersion: 2
+guid: e4ffe207eba30a04c8f0a4f5b601ab19
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -2961199848448135500
+    second: Slime_Queen_Ability_0
+  - first:
+      213: -4383809195776722469
+    second: Slime_Queen_Ability_1
+  - first:
+      213: -1747553646892695767
+    second: Slime_Queen_Ability_2
+  - first:
+      213: -8810564643724766870
+    second: Slime_Queen_Ability_3
+  - first:
+      213: 8972153198040767894
+    second: Slime_Queen_Ability_4
+  - first:
+      213: 9171829282496852133
+    second: Slime_Queen_Ability_5
+  - first:
+      213: 1615172097071527035
+    second: Slime_Queen_Ability_6
+  - first:
+      213: -2292218239845201355
+    second: Slime_Queen_Ability_7
+  - first:
+      213: 9122499129706742074
+    second: Slime_Queen_Ability_8
+  - first:
+      213: -57970523033727950
+    second: Slime_Queen_Ability_9
+  - first:
+      213: 8534308801702673747
+    second: Slime_Queen_Ability_10
+  - first:
+      213: -6094976943892109663
+    second: Slime_Queen_Ability_11
+  - first:
+      213: -2892550909370840014
+    second: Slime_Queen_Ability_12
+  - first:
+      213: 321846766715243411
+    second: Slime_Queen_Ability_13
+  - first:
+      213: -6044522192883088706
+    second: Slime_Queen_Ability_14
+  - first:
+      213: -843174900906007050
+    second: Slime_Queen_Ability_15
+  - first:
+      213: -8176430488923004266
+    second: Slime_Queen_Ability_16
+  - first:
+      213: -1012209112174782100
+    second: Slime_Queen_Ability_17
+  - first:
+      213: 6354635338971130533
+    second: Slime_Queen_Ability_18
+  - first:
+      213: 8144181637368523061
+    second: Slime_Queen_Ability_19
+  - first:
+      213: 4691521692486569344
+    second: Slime_Queen_Ability_20
+  - first:
+      213: 3623209660823961868
+    second: Slime_Queen_Ability_21
+  - first:
+      213: -7531298202555802316
+    second: Slime_Queen_Ability_22
+  - first:
+      213: 2702118603322368238
+    second: Slime_Queen_Ability_23
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 21
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_10
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 22}
+        - {x: 19, y: 22}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 35d3af073a4ff6670800000000000000
+      internalID: 8534308801702673747
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_11
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 18}
+        - {x: 19, y: 18}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1a66d1913ca4a6ba0800000000000000
+      internalID: -6094976943892109663
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 21}
+        - {x: 17, y: 21}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 23cc738f5489bd7d0800000000000000
+      internalID: -2892550909370840014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 23}
+        - {x: 17, y: 23}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 39b8b2added677400800000000000000
+      internalID: 321846766715243411
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 18}
+        - {x: 17, y: 18}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb20d30471b8d1ca0800000000000000
+      internalID: -6044522192883088706
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 24}
+        - {x: 17, y: 24}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6f5e8fb15e07c44f0800000000000000
+      internalID: -843174900906007050
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 22}
+        - {x: 17, y: 22}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 69222197acb778e80800000000000000
+      internalID: -8176430488923004266
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 18}
+        - {x: 17, y: 18}
+        - {x: 17, y: -11}
+        - {x: 16, y: -11}
+        - {x: 16, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c699866ec29e3f1f0800000000000000
+      internalID: -1012209112174782100
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_18
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 21}
+        - {x: 18, y: 21}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5aaa4882c23303850800000000000000
+      internalID: 6354635338971130533
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_19
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 23}
+        - {x: 19, y: 23}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5392c99ac02f50170800000000000000
+      internalID: 8144181637368523061
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_20
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 18}
+        - {x: 19, y: 18}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 08d83b06f12ab1140800000000000000
+      internalID: 4691521692486569344
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_21
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 24}
+        - {x: 18, y: 24}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c010d2c6df9384230800000000000000
+      internalID: 3623209660823961868
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_22
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 22}
+        - {x: 18, y: 22}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 43d9f13ff247b7790800000000000000
+      internalID: -7531298202555802316
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_23
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 18}
+        - {x: 18, y: 18}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ee02104ad8adf7520800000000000000
+      internalID: 2702118603322368238
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 21}
+        - {x: 18, y: 21}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 511b98f70bd0f8e4a83665a92abfcff7
+      internalID: -1757046439
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 23}
+        - {x: 19, y: 23}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2a465d400994cc94e81ab999264b292a
+      internalID: -1638966178
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 18}
+        - {x: 19, y: 18}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8e5cb4d89ec091b49a3fc9ad9eaea95d
+      internalID: 923310685
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 24}
+        - {x: 18, y: 24}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: be12b087571d24943a1f7f9bb99e080c
+      internalID: 1237535526
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 22}
+        - {x: 18, y: 22}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 542983c31b8910042a5e02c86ddec025
+      internalID: -86931716
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 18}
+        - {x: 18, y: 18}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ee61b48a54953244e9947cf98a2301df
+      internalID: -2123769795
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_06
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 21}
+        - {x: 19, y: 21}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c58c84b7fac0db94cb9373254741fc2f
+      internalID: 1124448427
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_07
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 23}
+        - {x: 18, y: 23}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 420879d61722f84419d89a0b563d52ad
+      internalID: -1073023531
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_08
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 18}
+        - {x: 18, y: 18}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b2110542a8fc8ac42a3f7878b7877c6a
+      internalID: -130426852
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_Queen_Ability_09
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -17, y: 24}
+        - {x: 18, y: 24}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -11}
+        - {x: -17, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1e07f54e7e8eb4143a5c988e57875bc6
+      internalID: -16508584
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 8d38afa5a6129c44f8613ea57daf02f9
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Slime_Queen_Ability_00: -1757046439
+      Slime_Queen_Ability_01: -1638966178
+      Slime_Queen_Ability_02: 923310685
+      Slime_Queen_Ability_03: 1237535526
+      Slime_Queen_Ability_04: -86931716
+      Slime_Queen_Ability_05: -2123769795
+      Slime_Queen_Ability_06: 1124448427
+      Slime_Queen_Ability_07: -1073023531
+      Slime_Queen_Ability_08: -130426852
+      Slime_Queen_Ability_09: -16508584
+      Slime_Queen_Ability_10: 8534308801702673747
+      Slime_Queen_Ability_11: -6094976943892109663
+      Slime_Queen_Ability_12: -2892550909370840014
+      Slime_Queen_Ability_13: 321846766715243411
+      Slime_Queen_Ability_14: -6044522192883088706
+      Slime_Queen_Ability_15: -843174900906007050
+      Slime_Queen_Ability_16: -8176430488923004266
+      Slime_Queen_Ability_17: -1012209112174782100
+      Slime_Queen_Ability_18: 6354635338971130533
+      Slime_Queen_Ability_19: 8144181637368523061
+      Slime_Queen_Ability_20: 4691521692486569344
+      Slime_Queen_Ability_21: 3623209660823961868
+      Slime_Queen_Ability_22: -7531298202555802316
+      Slime_Queen_Ability_23: 2702118603322368238
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

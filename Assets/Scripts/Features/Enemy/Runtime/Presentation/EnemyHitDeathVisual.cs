@@ -18,6 +18,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private const float LargeEnemyLeanMultiplier = 0.6f;
     private const float HitDeformationHoldDuration = 0.035f;
     private const float HitDeformationRecoveryGap = 0.07f;
+    private const float HitParticleBoundaryPadding = 0.025f;
     private const float MovingHitPoseDuration = 0.12f;
     private const float HitPoseInterval = 0.40f;
     private const float CryoTintFadeDuration = 0.16f;
@@ -26,6 +27,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private static readonly Color CryoHighlightTint = new(0.08f, 0.38f, 0.58f, 1f);
     private const float CryoTintStrength = 0.58f;
     private static readonly int HitFlashId = Shader.PropertyToID("_HitFlash");
+    private static readonly int EnrageId = Shader.PropertyToID("_Enrage");
     private static readonly int CryoHitId = Shader.PropertyToID("_CryoHit");
     private static readonly int CryoShadowTintId = Shader.PropertyToID("_CryoShadowTint");
     private static readonly int CryoHighlightTintId = Shader.PropertyToID("_CryoHighlightTint");
@@ -61,6 +63,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     [SerializeField] private Sprite downHitPose;
     [SerializeField] private ParticleSystem hitParticles;
     [SerializeField] private Vector2 hitParticleOffsetRange;
+    [SerializeField] private bool scatterHitParticlesAroundBody;
 
     [Header("사망 연출")]
     [SerializeField, Min(0f)] private float deathFadeDuration = 0.55f;
@@ -68,6 +71,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     // 실행 중 참조와 상태
     private SpriteRenderer[] _spriteRenderers;
     private Color[] _originalColors;
+    private SpriteRenderer _bodyRenderer;
     private SpriteRenderer _flashRenderer;
     private bool _supportsCryoFrost;
     private bool _supportsHitRecoil;
@@ -80,6 +84,9 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private Sprite _activeHitPose;
     private float _hitPoseStartedAt = float.NegativeInfinity;
     private float _hitDeformationStartedAt = float.NegativeInfinity;
+    private Vector2 _attackSquash;
+    private float _attackLean;
+    internal Vector2 BodyOffset { get; private set; }
     private float _hitLeanDirection;
     private float _hitPitchDirection;
     private BodyReaction _hitBodyReaction;
@@ -100,8 +107,12 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private float _nextHitParticleTime;
     private Vector3 _hitParticleOrigin;
     private System.Random _hitParticleRandom;
+    private SlimeMidbossVisual _slimeVisual;
     private float _deathElapsed;
     private bool _isDying;
+
+    /// <summary>서버와 클라이언트에서 사망 페이드가 시작되면 은신 연출이 본체를 다시 표시할 수 있도록 알립니다.</summary>
+    internal bool IsDeathFading => _isDying;
 
     /// <summary>서버가 네트워크 제거까지 기다릴 사망 페이드 시간을 반환한다.</summary>
     public float DeathFadeDuration => deathFadeDuration;
@@ -121,7 +132,8 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         Vector3 worldScale = transform.lossyScale;
         _usesLargeEnemyHitFeedback = Mathf.Max(Mathf.Abs(worldScale.x), Mathf.Abs(worldScale.y)) >= LargeEnemyScaleThreshold;
 
-        var body = GetComponent<SpriteRenderer>();
+        _bodyRenderer = GetComponent<SpriteRenderer>();
+        var body = _bodyRenderer;
         if (body != null && body.sharedMaterial != null && body.sharedMaterial.HasProperty(HitFlashId))
         {
             _flashRenderer = body;
@@ -139,10 +151,20 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
                 _bodyDetection = GetComponent<EnemyDetection>();
         }
 
-        if (hitParticles != null && hitParticleOffsetRange != Vector2.zero)
+        if (hitParticles != null && (hitParticleOffsetRange != Vector2.zero || scatterHitParticlesAroundBody))
         {
             _hitParticleOrigin = hitParticles.transform.localPosition;
             _hitParticleRandom = new System.Random(GetInstanceID());
+            if (scatterHitParticlesAroundBody)
+            {
+                TryGetComponent(out _slimeVisual);
+                var particleRenderer = hitParticles.GetComponent<ParticleSystemRenderer>();
+                if (particleRenderer != null && _bodyRenderer != null)
+                {
+                    particleRenderer.sortingLayerID = _bodyRenderer.sortingLayerID;
+                    particleRenderer.sortingOrder = _bodyRenderer.sortingOrder + 1;
+                }
+            }
         }
 
         _colliders = GetComponentsInChildren<Collider2D>(true);
@@ -216,6 +238,16 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
     /// <summary>피격 점멸과 몸통 반동을 시작하고 짧게 감쇠시킨다.</summary>
     public void PlayHitFlash() => PlayHitFlash(BodyReaction.Default);
+
+    /// <summary>광폭화 색의 강도를 적용하고 사망 중에는 색을 해제한다.</summary>
+    internal void SetEnrageTint(float strength)
+    {
+        if (_flashRenderer == null) return;
+        _flashProperties ??= new MaterialPropertyBlock();
+        _flashRenderer.GetPropertyBlock(_flashProperties);
+        _flashProperties.SetFloat(EnrageId, _isDying ? 0f : strength);
+        _flashRenderer.SetPropertyBlock(_flashProperties);
+    }
 
     internal void PlayHitFlash(BodyReaction bodyReaction)
     {
@@ -357,6 +389,12 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
         float particleInterval = _usesLargeEnemyHitFeedback ? LargeEnemyHitEffectInterval : HitParticleInterval;
         _nextHitParticleTime = Time.time + particleInterval;
+        if (scatterHitParticlesAroundBody)
+        {
+            EmitBodyEdgeParticles();
+            return;
+        }
+
         hitParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         if (_hitParticleRandom != null)
         {
@@ -367,6 +405,74 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         }
 
         hitParticles.Play(true);
+    }
+
+    private void EmitBodyEdgeParticles()
+    {
+        if (_bodyRenderer == null || _bodyRenderer.sprite == null || _hitParticleRandom == null)
+            return;
+
+        Sprite sprite = _bodyRenderer.sprite;
+        var vertices = sprite.vertices;
+        var triangles = sprite.triangles;
+        if (triangles.Length == 0)
+            return;
+
+        float bottom = float.PositiveInfinity;
+        float top = float.NegativeInfinity;
+        foreach (Vector2 vertex in vertices)
+        {
+            bottom = Mathf.Min(bottom, vertex.y);
+            top = Mathf.Max(top, vertex.y);
+        }
+
+        bool rightSide = _hitParticleRandom.Next(2) == 0;
+        float height = Mathf.Lerp(bottom, top, Mathf.Lerp(0.32f, 0.60f, (float)_hitParticleRandom.NextDouble()));
+        float bodyEdge = rightSide ? float.NegativeInfinity : float.PositiveInfinity;
+        for (int triangle = 0; triangle < triangles.Length; triangle += 3)
+        {
+            for (int edge = 0; edge < 3; edge++)
+            {
+                Vector2 from = vertices[triangles[triangle + edge]];
+                Vector2 to = vertices[triangles[triangle + (edge + 1) % 3]];
+                if ((from.y > height) == (to.y > height))
+                    continue;
+
+                float x = Mathf.Lerp(from.x, to.x, (height - from.y) / (to.y - from.y));
+                bodyEdge = rightSide ? Mathf.Max(bodyEdge, x) : Mathf.Min(bodyEdge, x);
+            }
+        }
+
+        if (float.IsInfinity(bodyEdge))
+            return;
+
+        float flipX = _bodyRenderer.flipX ? -1f : 1f;
+        float flipY = _bodyRenderer.flipY ? -1f : 1f;
+        Transform bodyTransform = _bodyRenderer.transform;
+        Vector3 outward = bodyTransform.TransformVector(new Vector3(rightSide ? flipX : -flipX, 0f, 0f)).normalized;
+        Vector3 tangent = bodyTransform.TransformVector(Vector3.up).normalized;
+        Vector3 position = bodyTransform.TransformPoint(bodyEdge * flipX, height * flipY, 0f)
+            + outward * HitParticleBoundaryPadding;
+
+        if (_slimeVisual != null)
+        {
+            _slimeVisual.SplashOnHit(position + (Vector3)BodyOffset, outward);
+            return;
+        }
+
+        hitParticles.Play(false);
+        const int particleCount = 7;
+        for (int i = 0; i < particleCount; i++)
+        {
+            float speed = Mathf.Lerp(0.8f, 1.6f, (float)_hitParticleRandom.NextDouble());
+            float spread = Mathf.Lerp(-0.55f, 0.55f, (float)_hitParticleRandom.NextDouble());
+            hitParticles.Emit(new ParticleSystem.EmitParams
+            {
+                position = position,
+                velocity = (outward + tangent * spread).normalized * speed,
+                applyShapeToPosition = false
+            }, 1);
+        }
     }
 
     /// <summary>네트워크 사망 시각을 기준으로 페이드를 시작하고 물리 충돌을 끈다.</summary>
@@ -411,6 +517,11 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
     private void EndHitFlash(bool clearCryo = true)
     {
+        if (clearCryo)
+        {
+            if (_slimeVisual != null) SetEnrageTint(0f);
+            SetAttackBodyPose(Vector2.zero, 0f);
+        }
         _nextHitFlashTime = 0f;
         _hitPoseStartedAt = float.NegativeInfinity;
         EndHitPose();
@@ -516,25 +627,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
                 _flashProperties.SetFloat(HitRecoilOffsetId, offset);
             }
             if (_supportsHitDeformation)
-            {
-                float lean = 0f;
-                Vector4 squash = IsHitDeforming &&
-                    (_bodyDetection == null || _bodyDetection.IsDetected)
-                    ? GetHitDeformation(out lean)
-                    : Vector4.zero;
-                _flashProperties.SetVector(HitSquashId, squash);
-                _flashProperties.SetFloat(HitLeanId, lean);
-                if (_usesRendererSpaceHitDeformation)
-                {
-                    bool hasDeformation = squash.x != 0f || squash.y != 0f || lean != 0f;
-                    _flashProperties.SetFloat(UseRendererSpaceHitDeformationId, hasDeformation ? 1f : 0f);
-                    if (hasDeformation)
-                    {
-                        _flashProperties.SetMatrix(HitRendererLocalToWorldId, _flashRenderer.localToWorldMatrix);
-                        _flashProperties.SetMatrix(HitRendererWorldToLocalId, _flashRenderer.worldToLocalMatrix);
-                    }
-                }
-            }
+                WriteBodyDeformationProperties();
             _flashRenderer.SetPropertyBlock(_flashProperties);
             return;
         }
@@ -592,7 +685,57 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         return color;
     }
 
-    private bool IsHitDeforming => Time.time < _hitDeformationStartedAt + HitDeformationDuration;
+    internal bool IsHitDeforming => Time.time < _hitDeformationStartedAt + HitDeformationDuration;
+
+    /// <summary>충돌 위치를 유지하면서 본체의 눌림과 기울기, 화면상 위치를 조절한다.</summary>
+    internal void SetAttackBodyPose(Vector2 squash, float lean, Vector2 worldOffset = default)
+    {
+        if (!_usesRendererSpaceHitDeformation || _flashRenderer == null)
+            return;
+        if (_isDying)
+        {
+            squash = Vector2.zero;
+            lean = 0f;
+            worldOffset = Vector2.zero;
+        }
+        if (squash == Vector2.zero && lean == 0f && worldOffset == Vector2.zero &&
+            _attackSquash == Vector2.zero && _attackLean == 0f && BodyOffset == Vector2.zero)
+            return;
+
+        _attackSquash = squash;
+        _attackLean = lean;
+        BodyOffset = worldOffset;
+        _flashProperties ??= new MaterialPropertyBlock();
+        _flashRenderer.GetPropertyBlock(_flashProperties);
+        WriteBodyDeformationProperties();
+        _flashRenderer.SetPropertyBlock(_flashProperties);
+    }
+
+    /// <summary>공격 자세와 피격 반동을 반영해 본체 변형 값을 셰이더에 전달한다.</summary>
+    private void WriteBodyDeformationProperties()
+    {
+        float lean = 0f;
+        Vector4 squash = !_isDying && (_attackSquash != Vector2.zero || _attackLean != 0f ||
+            (IsHitDeforming && (_bodyDetection == null || _bodyDetection.IsDetected)))
+            ? GetBodyDeformation(out lean)
+            : Vector4.zero;
+        _flashProperties.SetVector(HitSquashId, squash);
+        _flashProperties.SetFloat(HitLeanId, lean);
+        if (!_usesRendererSpaceHitDeformation)
+            return;
+
+        bool hasDeformation = squash.x != 0f || squash.y != 0f || lean != 0f || BodyOffset != Vector2.zero;
+        _flashProperties.SetFloat(UseRendererSpaceHitDeformationId, hasDeformation ? 1f : 0f);
+        if (hasDeformation)
+        {
+            // 이동과 도약의 표시 변위만 월드 변환에 더한다. 물리 루트는 이동시키지 않는다.
+            var toWorld = _flashRenderer.localToWorldMatrix;
+            toWorld.m03 += BodyOffset.x;
+            toWorld.m13 += BodyOffset.y;
+            _flashProperties.SetMatrix(HitRendererLocalToWorldId, toWorld);
+            _flashProperties.SetMatrix(HitRendererWorldToLocalId, _flashRenderer.worldToLocalMatrix);
+        }
+    }
 
     private void StopHitDeformation()
     {
@@ -600,7 +743,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         _hitBodyReaction = BodyReaction.None;
     }
 
-    private Vector4 GetHitDeformation(out float lean)
+    private Vector4 GetBodyDeformation(out float lean)
     {
         lean = 0f;
         var sprite = _flashRenderer.sprite;
@@ -622,14 +765,25 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         }
 
         float center = (left + right) * 0.5f;
+        // 슬라임의 공격 프레임은 가시와 파편이 발 피벗 아래까지 내려온다.
+        if (_slimeVisual != null)
+            bottom = 0f;
         if (_flashRenderer.flipX)
             center = -center;
+
+        if (_attackSquash != Vector2.zero || _attackLean != 0f)
+        {
+            lean = _attackLean;
+            return new Vector4(_attackSquash.x, _attackSquash.y, center, bottom);
+        }
 
         float duration = HitDeformationDuration;
         float hold = Mathf.Min(HitDeformationHoldDuration, duration * 0.5f);
         float elapsed = hitDeformationDuration > 0f ? Time.time - _hitDeformationStartedAt : _hitReactionElapsed;
         float remaining = 1f - Mathf.InverseLerp(hold, duration, elapsed);
         float strength = remaining * remaining;
+        if (_slimeVisual != null)
+            strength = remaining * Mathf.Cos((1f - remaining) * 2f * Mathf.PI);
         float squash = _hitBodyReaction == BodyReaction.LeanOnly ? 0f : hitSquashStrength * strength;
         float pitch = 0f;
         if (_hitBodyReaction != BodyReaction.SquashOnly)
@@ -642,7 +796,6 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         return new Vector4(squash * 0.75f, pitch - squash, center, bottom);
     }
 
-    /// <summary>사망 경과 시간에 따라 모든 자식 스프라이트의 투명도를 낮춘다.</summary>
     private void ApplyDeathFade()
     {
         float progress = deathFadeDuration <= 0f

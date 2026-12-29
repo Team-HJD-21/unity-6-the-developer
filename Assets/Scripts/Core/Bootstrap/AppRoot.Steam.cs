@@ -1,7 +1,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.Infrastructure;
 using UnityEngine;
 
@@ -12,6 +14,28 @@ namespace TeamHJD.Game.Bootstrap
         private bool _openingLobby;
         private bool _waitingForPartner;
         private bool HasConnection => NetworkSession != null && NetworkSession.State != NetworkConnectionState.Disconnected;
+
+        // 새 파티는 출격 전 우주선에서만 관리합니다. 연결된 재출격과 필드 중 임시 방문은 제외합니다.
+        private (bool Available, PlatformLobby Lobby) ReadHubParty()
+        {
+            if (_isDisposed || _waitingForPartner || _openingLobby || HasConnection || !CurrentMatchId.IsEmpty ||
+                GameFlow?.Phase != GameFlowPhase.Spaceship || GameFlow.IsTransitioning ||
+                Platform is not IPlatformLobbyService lobby || !Services.IsPlatformReadyForPlay ||
+                Platform is SteamPlatformService { Departure: not null })
+                return default;
+            return (true, lobby.CurrentLobby);
+        }
+
+        private Task ChangeHubPartyAsync(PlatformLobby displayed)
+        {
+            var party = ReadHubParty();
+            if (!party.Available) return Task.CompletedTask;
+            if (displayed == null)
+                return party.Lobby == null ? InviteSteamFriendAsync() : Task.CompletedTask;
+
+            PlatformInvitation.TryLeave((IPlatformLobbyService)Platform, displayed);
+            return Task.CompletedTask;
+        }
 
         // 최초 성공 시 한 번만 실행한다. 실패 뒤 재시도해도 초대를 놓치거나 중복 구독하지 않는다.
         private async void OnSteamSignedIn()
@@ -34,14 +58,13 @@ namespace TeamHJD.Game.Bootstrap
         /// <summary>우주선의 초대 버튼 또는 개발 실행 옵션에서 사용합니다. 로비 생성은 출격과 별개입니다.</summary>
         public async Task InviteSteamFriendAsync()
         {
-            if (!(Platform is SteamPlatformService steam) || !steam.IsInitialized || _openingLobby ||
+            if (_isDisposed || Platform is not IPlatformLobbyService lobby || !Services.IsPlatformReadyForPlay || _openingLobby ||
                 _waitingForPartner || HasConnection || !CurrentMatchId.IsEmpty)
                 throw new InvalidOperationException("Steam 초기화와 기존 연결 종료를 확인하세요.");
             _openingLobby = true;
             try
             {
-                if (steam.CurrentLobby == null) await steam.CreateLobbyAsync(destroyCancellationToken);
-                steam.OpenInviteOverlay();
+                await PlatformInvitation.OpenAsync(lobby, destroyCancellationToken);
             }
             finally { _openingLobby = false; }
         }

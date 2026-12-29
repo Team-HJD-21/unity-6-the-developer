@@ -41,6 +41,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             Time.unscaledTimeAsDouble - _lastStateAt < 1 ? _partner : null;
         private bool _disposed;
 
+        // 팀원이 두 창의 로그를 대조할 때만 사용합니다. 계정 정보나 네트워크 주소는 기록하지 않습니다.
+#if DEVELOPMENT_BUILD
+        private readonly bool _traceCombat = Array.IndexOf(Environment.GetCommandLineArgs(), "--core-combat-trace") >= 0;
+#endif
+        [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private void TraceCombat(string step, PlayerId actor, FieldCombatAction action = default)
+        {
+#if DEVELOPMENT_BUILD
+            if (!_traceCombat) return;
+            string prefix = $"CORE_COMBAT match={_descriptor.Config.MatchId.Value} actor={actor.Value} step={step}";
+            Debug.Log(action.Kind == 0 ? prefix : prefix + FormattableString.Invariant(
+                $" kind={action.Kind} slot={action.Slot} x={action.TargetX:R} y={action.TargetY:R}"));
+#endif
+        }
+
         private sealed class RemotePlayer
         {
             public GameObject Actor;
@@ -51,6 +66,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public IFieldCombatBinding Combat;
             public IDisposable Registration;
             public uint InputSequence;
+            public uint ViewSequence;
+            public double ViewExpiresAt;
+            public Vector2 CameraOffset;
+            public float Aspect;
             public uint DashSequence;
             public double LastInputAt;
             public bool IsReceivingInput;
@@ -71,6 +90,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _localActor = scene.LocalPlayerActors[_host.PlayerId];
                     _hostHealth = _localActor.GetComponent<IDamageableTarget>();
                     _localCombat = _localActor.GetComponent<IFieldCombatBinding>();
+                    TraceCombat(_localCombat == null ? "host-missing" : "host-bound", _host.PlayerId);
                     if (_localCombat != null) _localCombat.Performed += ConfirmHostAction;
                     _authorityActors = scene.SpawnRemoteAuthorityPlayers(_descriptor, manager.LocalClientId);
                     foreach (var peer in _descriptor.Participants)
@@ -90,9 +110,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                             Actor = actor, Input = input, Health = health, Registration = registration
                         };
                         _remotePlayers.Add(peer.ConnectionId, remote);
+                        TraceCombat(remote.Combat == null ? "remote-missing" : "remote-bound", peer.PlayerId);
                         remote.Presence.LeftField += OnGuestLeftField;
                         if (remote.Combat != null) remote.Combat.Performed += ConfirmGuestAction;
                     }
+                    _transport.ViewReceived += ReceiveView;
                     _transport.InputReceived += ReceiveInput;
                     _transport.RequestReceived += ReceiveAction;
                 }
@@ -106,6 +128,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         throw new InvalidOperationException("The field Player prefab must accept Host position and health.");
                     _localReplica.BindLocalReplica();
                     _localCombat = actor.GetComponent<IFieldCombatBinding>();
+                    TraceCombat(_localCombat == null ? "guest-missing" : "guest-bound", player);
                     if (_localCombat != null) _localCombat.Requested += RequestAction;
                     _transport.ConfirmationReceived += ReceiveConfirmation;
                     _transport.StateReceived += ReceiveState;
@@ -188,14 +211,24 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void RequestAction(FieldCombatAction action)
         {
-            if (IsCurrent && HasLocalFieldActor) _transport.SendRequest(++_actionSequence, action);
+            if (!IsCurrent || !HasLocalFieldActor) return;
+            bool sent = _transport.SendRequest(++_actionSequence, action);
+#if DEVELOPMENT_BUILD
+            if (_traceCombat && _localActor.TryGetComponent<PlayerActorIdentity>(out var identity))
+                TraceCombat(sent ? "request" : "send-rejected", identity.PlayerId, action);
+#endif
         }
 
         private void ReceiveAction(ulong sender, FieldCombatAction action)
         {
-            if (!IsCurrent || !_remotePlayers.TryGetValue(sender, out var player) || player.Combat == null ||
-                player.Actor == null || !player.Actor.activeInHierarchy || player.Actor.scene != _fieldScene ||
-                !CanAcceptInput(player)) return;
+            if (!IsCurrent || !_remotePlayers.TryGetValue(sender, out var player)) return;
+            if (player.Combat == null || player.Actor == null || !player.Actor.activeInHierarchy ||
+                player.Actor.scene != _fieldScene || !CanAcceptInput(player))
+            {
+                TraceCombat("input-blocked", player.Id, action);
+                return;
+            }
+            TraceCombat("queue", player.Id, action);
             // 발사 가능 여부와 탄약·쿨다운 검사는 해당 캐릭터가 담당합니다. 수신만으로 성공을 전파하지 않습니다.
             player.Combat.QueueRemoteRequest(action);
         }
@@ -207,16 +240,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (!IsCurrent) return;
             foreach (var peer in _remotePlayers)
-                _transport.SendConfirmation(peer.Key, host ? _host.ConnectionId : peer.Key, ++_actionSequence, action);
+            {
+                bool sent = _transport.SendConfirmation(peer.Key, host ? _host.ConnectionId : peer.Key, ++_actionSequence, action);
+                TraceCombat(sent ? "performed" : "confirm-rejected", host ? _host.PlayerId : peer.Value.Id, action);
+            }
         }
 
         private void ReceiveConfirmation(ulong actor, FieldCombatAction action)
         {
-            if (IsCurrent && HasLocalFieldActor && _matches.TryResolveParticipant(actor, out var id))
-                _localCombat?.PresentConfirmed(id, action);
+            if (!IsCurrent || !HasLocalFieldActor || _localCombat == null || !_matches.TryResolveParticipant(actor, out var id)) return;
+            _localCombat.PresentConfirmed(id, action);
+            TraceCombat("present", id, action);
         }
 
-        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth, FieldPartnerState? partner)
+        private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth,
+            float speedMultiplier, bool rooted, FieldPartnerState? partner)
         {
             if (!IsCurrent || sequence <= _receivedState) return;
             _receivedState = sequence;
@@ -227,7 +265,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
             _partner = partner;
             _lastStateAt = Time.unscaledTimeAsDouble;
-            _localReplica.ApplyAuthorityState(position, health, maximumHealth);
+            _localReplica.ApplyAuthorityState(position, health, maximumHealth, speedMultiplier, rooted);
         }
 
         private FieldPartnerState? Observe(PlayerId id, GameObject actor, IDamageableTarget health)
@@ -254,7 +292,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (!localInField) return;
                 Vector2 movement = Vector2.ClampMagnitude(_localReplica.ReadLocalMovement(out bool dashPressed), 1f);
                 if (dashPressed) _localDashSequence++;
-                if (send) _transport.SendInput(++_sequence, movement, _localDashSequence);
+                if (send)
+                {
+                    _transport.SendInput(++_sequence, movement, _localDashSequence);
+                    // 최대 초당 10회. 화면 갱신 주기가 이동 전송을 늘리지 않습니다.
+                    if (_sequence % 3 == 1 && InitialStageCompositionRoot.TryReadFieldCamera(
+                        CameraManager.Current, _localActor.transform, out var offset, out float aspect))
+                        _transport.SendView(_sequence, offset, aspect);
+                }
                 return;
             }
 
@@ -275,7 +320,47 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (send)
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
                         player.Health.CurrentHealth, player.Health.MaxHealth,
+                        player.Input.FieldSpeedMultiplier, player.Input.IsFieldMovementRooted,
                         localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
+            }
+        }
+
+        private bool CanReportView(RemotePlayer player) =>
+            player.Actor != null && player.Actor.scene == _fieldScene && player.Actor.activeInHierarchy &&
+            player.Health.CurrentHealth > 0 && player.Actor.TryGetComponent<PlayerMatchPresence>(out var presence) &&
+            presence.isActiveAndEnabled && presence.MatchId == _descriptor.Config.MatchId &&
+            presence.CanReport && presence.Location == TeamHJD.Game.Domain.MatchPlayerLocation.Field;
+
+        private void ReceiveView(ulong connection, uint sequence, Vector2 offset, float aspect)
+        {
+            if (!IsCurrent || !_remotePlayers.TryGetValue(connection, out var player) || sequence <= player.ViewSequence) return;
+            player.ViewSequence = sequence;
+            if (!CanReportView(player))
+            {
+                player.ViewExpiresAt = 0;
+                return;
+            }
+            player.CameraOffset = offset;
+            player.Aspect = aspect;
+            player.ViewExpiresAt = Time.unscaledTimeAsDouble + .5;
+        }
+
+        internal void AppendGuestViews(List<Rect> views, float halfHeight)
+        {
+            if (!IsCurrent) return;
+            foreach (var player in _remotePlayers.Values)
+            {
+                if (player.ViewExpiresAt <= Time.unscaledTimeAsDouble) continue;
+                if (!CanReportView(player))
+                {
+                    player.ViewExpiresAt = 0;
+                    continue;
+                }
+                // 추적 지연은 플레이어가 화면 안에 머무는 범위에서만 허용합니다.
+                var offset = player.CameraOffset;
+                if (Mathf.Abs(offset.y) > halfHeight || Mathf.Abs(offset.x) > halfHeight * player.Aspect) continue;
+                views.Add(InitialStageCompositionRoot.FieldRect((Vector2)player.Actor.transform.position + offset,
+                    halfHeight, player.Aspect));
             }
         }
 

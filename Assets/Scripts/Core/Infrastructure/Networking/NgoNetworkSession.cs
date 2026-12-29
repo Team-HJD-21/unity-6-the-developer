@@ -11,8 +11,8 @@ namespace TeamHJD.Game.Infrastructure
 {
     public sealed class NgoNetworkSession : INetworkSession, INetworkConnectionStatus
     {
-        // v2부터 Field 상태에 동료가 포함되고 전투 요청·확인 채널을 사용합니다.
-        public const ushort CoreProtocolVersion = 2;
+        // v3는 동료 상태 패킷에 감속 배율과 속박 여부를 함께 보냅니다.
+        public const ushort CoreProtocolVersion = 3;
         private readonly NetworkManager _manager;
         private bool _ownsConnection;
         private bool _isDisposed;

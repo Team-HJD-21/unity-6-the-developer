@@ -31,13 +31,13 @@ public sealed class PlayerArmoryRuntimeTests
         Assert.That(_armory.State.Tokens, Is.EqualTo(1)); Assert.That(research.Tokens, Is.EqualTo(1));
         Assert.That(stats.TryClaimReward(20), Is.False);
         Assert.That(stats.TryClaimReward(5), Is.True);
-        Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(1));
-        Assert.That(stats.TryClaimReward(15), Is.True);
         Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(2));
+        Assert.That(stats.TryClaimReward(15), Is.True);
+        Assert.That(_armory.State.Tokens, Is.EqualTo(2)); Assert.That(research.Tokens, Is.EqualTo(3));
         Assert.That(stats.TryClaimReward(10), Is.True);
         Assert.That(stats.TryClaimAllRewards(), Is.True);
         Assert.That(stats.AvailablePoints, Is.EqualTo(19));
-        Assert.That(_armory.State.Tokens, Is.EqualTo(3)); Assert.That(research.Tokens, Is.EqualTo(3));
+        Assert.That(_armory.State.Tokens, Is.EqualTo(3)); Assert.That(research.Tokens, Is.EqualTo(19));
         Assert.That(stats.TryClaimAllRewards(), Is.False);
         Assert.That(_station.TryOpen(_armory), Is.True);
         _station.View.Select(WeaponType.Spanner);
@@ -100,6 +100,55 @@ public sealed class PlayerArmoryRuntimeTests
         InputSystem.QueueStateEvent(_keyboard,new KeyboardState()); InputSystem.Update();
         yield return null; yield return null;
     }
+    [UnityTest]
+    public IEnumerator ArmoryCardsShowTheSelectedWeaponWithoutChangingEquipmentOrClipping()
+    {
+        Assert.That(_station.TryOpen(_armory), Is.True);
+        var view = _station.View;
+        var buttons = view.GetComponentsInChildren<Button>();
+        Button Find(string name) => buttons.Single(b => b.name == name);
+        var upgrade = Find("Upgrade");
+        Assert.That(upgrade.interactable, Is.False);
+        var cards = new[] { "SPANNER", "DEFAULT GUN", "CRYO SPRAY", "SNIPER" };
+        var weapons = new[] { WeaponType.Spanner, WeaponType.DefaultGun, WeaponType.CryoBlaster, WeaponType.Sniper };
+        var first = _armory.State.First;
+        var second = _armory.State.Second;
+        for (int i = 0; i < cards.Length; i++)
+        {
+            Find(cards[i]).onClick.Invoke();
+            yield return null;
+            Assert.That(view.ComparisonText, Does.Contain(PlayerArmoryView.Name(weapons[i])));
+            Assert.That(_armory.State.First, Is.EqualTo(first));
+            Assert.That(_armory.State.Second, Is.EqualTo(second));
+            Assert.That(Find("Equip Gun 1").interactable, Is.EqualTo(i != 0 && weapons[i] != first));
+            Assert.That(Find("Equip Gun 2").interactable, Is.EqualTo(i != 0 && weapons[i] != second));
+            CheckLabels();
+        }
+
+        Find("Equip Gun 1").onClick.Invoke();
+        Assert.That(_armory.State.First, Is.EqualTo(WeaponType.Sniper));
+        // 무기고가 열려 있으면 일반 성장 화면의 보상 입력이 잠기므로 수령 후 다시 엽니다.
+        _station.Close();
+        ClaimWeaponBudget(3);
+        Assert.That(_station.TryOpen(_armory), Is.True);
+        Assert.That(upgrade.interactable, Is.True);
+        upgrade.onClick.Invoke();
+        upgrade.onClick.Invoke();
+        Assert.That(upgrade.interactable, Is.False);
+        Assert.That(view.ComparisonText, Does.Contain("최고"));
+        CheckLabels();
+
+        void CheckLabels()
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var label in view.GetComponentsInChildren<TMPro.TMP_Text>())
+            {
+                label.ForceMeshUpdate();
+                Assert.That(label.isTextTruncated, Is.False, label.name + " " + label.text);
+            }
+        }
+    }
+
     [UnityTest]
     public IEnumerator FOpensAuthoredUiAndEscapeOrLeavingReleasesOnlyOwnInputLock()
     {
@@ -207,7 +256,8 @@ public sealed class PlayerArmoryRuntimeTests
     public IEnumerator UpgradedDefaultGunActuallySpawnsFivePelletsAndPreviewMatchesTheirDamage()
     {
         ClaimWeaponBudget(3);
-        yield return KeyFrame(Key.F);
+        // 입력은 별도 테스트에서 검사합니다. 여기서는 무기고를 열고 산탄 수와 실제 피해를 비교합니다.
+        Assert.That(_station.TryOpen(_armory), Is.True);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun), Is.True);
         Assert.That(_armory.TryUpgrade(WeaponType.DefaultGun), Is.True);
         _armory.TryGetStats(WeaponType.DefaultGun,false,out var stats);
@@ -278,6 +328,42 @@ public sealed class PlayerArmoryRuntimeTests
         Assert.That(label.text,Is.EqualTo($"강화 토큰  {tokens}개"));
     }
     [UnityTest]
+    public IEnumerator HubResearchPersistsThroughGrowthStoreWithoutInputSession()
+    {
+        var id = new PlayerId("local-player");
+        (_player.GetComponent<PlayerActorIdentity>() ?? _player.AddComponent<PlayerActorIdentity>()).Bind(id, 0);
+        var config = new MatchConfig(new MatchId("hub-research"), MatchMode.Story, new StageId("stage"),
+            new DefinitionId("normal"), "test", 1, new[] { new PlayerLoadoutSnapshot(id, null) });
+        var context = new CheckpointCaptureContext(config, 0, System.Guid.NewGuid());
+        var codec = new BinaryCheckpointPayloadCodec();
+        var store = new HubGrowthStore();
+        var slot = GrowthSaveService.SlotForOwner("player/" + id.Value);
+        var sources = _player.GetComponentsInChildren<MonoBehaviour>(true).OfType<IGrowthCheckpointParticipant>();
+        using (var growth = new GrowthSaveService(store, codec, slot, () => context, sources))
+        {
+            growth.Load();
+            var research = _player.GetComponent<PlayerSkillResearch>();
+            PlayerSkillResearchTestHub.GrantTokens(research, 5);
+            Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+            Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
+            Assert.That(research.TrySetCandidate(1, PlayerSkillId.DualWield), Is.True);
+            Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.Attack), Is.True);
+            growth.Flush();
+        }
+        _player.SetActive(false);
+        // 새 입력 객체를 사용해 같은 실행에서 전달하는 연구 사본을 읽지 않도록 합니다.
+        var hub = SpawnReplacement(true, new InputLockService());
+        RestoreHubGrowth(hub, store, codec, id);
+        yield return null;
+        var restored = hub.GetComponent<PlayerSkillResearch>();
+        Assert.That(restored.Tokens, Is.EqualTo(2));
+        Assert.That(restored.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(1));
+        Assert.That(restored.Candidate(1), Is.EqualTo(PlayerSkillId.DualWield));
+        Assert.That(hub.GetComponent<PlayerBaseStats>().Invested(PlayerBaseStat.Attack), Is.EqualTo(1));
+        Assert.That(hub.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.False);
+    }
+
+    [UnityTest]
     public IEnumerator FirstHubAtRestoredLevelTenKeepsSpentTokensAcrossActorReplacement()
     {yield return FirstOpenAtRestoredLevel(10);}
     [UnityTest]
@@ -293,14 +379,19 @@ public sealed class PlayerArmoryRuntimeTests
         {
             saved.Load();Assert.That(_player.GetComponent<PlayerExperience>().AddExperience((level-1)*100),Is.True);
             Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimReward(2),Is.True);
-            Assert.That(_player.GetComponent<PlayerBaseStats>().TryInvest(PlayerBaseStat.Attack),Is.True);saved.Flush();
+            var stats = _player.GetComponent<PlayerBaseStats>();
+            var legacyState = (PlayerBaseStatsState)typeof(PlayerBaseStats)
+                .GetProperty("State", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stats);
+            Assert.That(legacyState.TryInvest(PlayerBaseStat.Attack), Is.True);
+            Assert.That(_player.GetComponent<PlayerExperience>().AddExperience(1), Is.True);
+            saved.Flush();
         }
         var freshInput=new InputLockService();var first=SpawnReplacement(true,freshInput);RestoreHubGrowth(first,store,codec,id);_player.SetActive(false);
         yield return null;
         Assert.That(first.GetComponent<PlayerExperience>().Level,Is.EqualTo(level));Assert.That(first.State.Tokens,Is.Zero);
         Assert.That(first.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         int budget=Enumerable.Range(2,level-1).Count(PlayerLevelTokenRewards.HasWeapon);
-        int skillBudget=Enumerable.Range(2,level-1).Count(PlayerLevelTokenRewards.HasSkill);
+        int skillBudget=level-2;
         Assert.That(_station.TryOpen(first),Is.True);AssertDisplayedTokens(budget);
         Assert.That(first.GetComponent<PlayerBaseStats>().Invested(PlayerBaseStat.Attack),Is.EqualTo(1));Assert.That(first.GetComponent<PlayerBaseStats>().IsRewardClaimed(2),Is.True);
         Assert.That(first.GetComponent<PlayerSkillResearch>().Tokens,Is.EqualTo(skillBudget));
