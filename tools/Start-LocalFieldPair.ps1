@@ -10,9 +10,15 @@ param(
     [switch]$RoundTrip,
     [switch]$Together,
     [switch]$TraceCombat,
+    [switch]$CheckRescue,
     [ValidateRange(0, 65535)][int]$Port = 0
 )
 $ErrorActionPreference = 'Stop'
+if ($CheckRescue) {
+    if ($RoundTrip -or $CheckMovement -or $Capture) { throw 'Run the rescue check separately.' }
+    $Verify = $true
+    $Together = $true
+}
 if ($RoundTrip -and ($CheckMovement -or $Capture)) { throw 'Run round trip and field captures separately.' }
 if ($RoundTrip) { $Verify = $true }
 if ($CheckMovement) { $Capture = $true }
@@ -55,6 +61,7 @@ function Start-FieldPlayer([string]$Role, [int]$Left) {
     if ($Together) { $options += '--core-play-together' }
     if ($TraceCombat) { $options += '--core-combat-trace' }
     if ($Verify) {
+        if ($CheckRescue) { $options += '--core-play-rescue' }
         if ($CheckMovement) { $options += '--core-play-movement' }
         if ($RoundTrip) { $options += '--core-play-roundtrip' }
         if ($Capture) {
@@ -100,6 +107,12 @@ try {
     if ($a.Groups[1].Value -ne $b.Groups[1].Value -or $a.Groups[2].Value -eq $b.Groups[2].Value -or
         $a.Groups[3].Value -ne $b.Groups[3].Value) { throw "Match, participants or build mismatch. See $run" }
     if ($Verify) {
+        if ($CheckRescue) {
+            foreach ($role in 'host','client') {
+                $proof = Wait-FieldSignal $players[$role] $role 'CORE_PAIR_RESCUED host=([1-9]\d*) guest=([1-9]\d*)'
+                Write-Output "$role $($proof.Value)"
+            }
+        }
         if ($RoundTrip) {
             $relaunch = (Wait-FieldSignal $players.host 'host' 'CORE_PAIR_RELAUNCH (\S+)').Groups[1].Value
             if ($relaunch -eq $a.Groups[1].Value) { throw "Relaunch reused the first match. See $run" }
