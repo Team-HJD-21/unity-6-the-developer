@@ -9,7 +9,7 @@ using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 // 순간이동과 회전 마법구를 처리하고 주문의 저장과 복원을 담당한다.
-public sealed partial class GoblinMageBossAbility
+public sealed partial class GoblinMageBossAbility : IMidbossCheckpoint
 {
     internal IRandomSource AttackRandom { get; set; }
 
@@ -306,14 +306,16 @@ public sealed partial class GoblinMageBossAbility
     }
 
     // [안전장치 복원 실패 시 롤백]
+    bool IMidbossCheckpoint.UsesStandardAttackState => true;
+
     /// <summary>생성기가 복원 직전에 주문을 보관합니다. 재도전용 파일에는 이 상태를 쓰지 않습니다.</summary>
     /// <returns>Core가 원래 필드 시각을 복구한 뒤 새로 생성한 메이지에 적용할 동작입니다.</returns>
-    internal Action<GoblinMageBossAbility> CaptureRollback()
+    MidbossRollback IMidbossCheckpoint.CaptureRollback()
     {
         if (!StormActive && !_circles.Storm)
         {
             var spells = CaptureSpells();
-            return mage => mage.RestoreSpells(spells);
+            return new MidbossRollback(restoreState: actor => actor.GetComponent<GoblinMageBossAbility>().RestoreSpells(spells));
         }
 
         // 폭풍은 일반 주문과 달리 열 개의 구체와 같은 시각에 터지는 마법진을 사용합니다.
@@ -323,8 +325,9 @@ public sealed partial class GoblinMageBossAbility
         var enrage = _enrage;
         int nextCircle = _nextCircleIndex;
         double blink = _blinkReadyAt, ready = _stormReadyAt, finale = _stormFinaleAt, recovery = _stormRecoveryUntil;
-        return mage =>
+        return new MidbossRollback(restoreState: actor =>
         {
+            var mage = actor.GetComponent<GoblinMageBossAbility>();
             mage.SetEnrage(enrage.Phase, enrage.EndsAt);
             mage._blinkReadyAt = blink;
             mage._stormReadyAt = ready;
@@ -335,7 +338,7 @@ public sealed partial class GoblinMageBossAbility
             mage._nextCircleIndex = nextCircle;
             mage._presentation?.SyncMageOrbit(orbit);
             mage._presentation?.SyncMageCircles(circles);
-        };
+        });
     }
 
     // [일반 주문 상태]
