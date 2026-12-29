@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 4b97650d75b954cd09d6538e2b5c0eea
+guid: 62a887ecbd33b46639b3b027aa213415
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -123,7 +123,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: turret_01_mk2_0
+      name: CanonTurret(Stage1-Green)LV3_0
       rect:
         serializedVersion: 2
         x: 0
@@ -136,42 +136,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 1
       bones: []
-      spriteID: 3a1d5b0ff1877474f962ee79a80a909d
-      internalID: -1817200591
+      spriteID: dc8340af79d224496bf4e6aeb25982de
+      internalID: 909743035
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_1
+      name: CanonTurret(Stage1-Green)LV3_1
       rect:
         serializedVersion: 2
         x: 128
@@ -184,42 +184,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: a4348753a8b72489c9a0db080e33c976
-      internalID: 802989124
+      spriteID: 5f258c9ca38f2476d86285c0bbbdcbc6
+      internalID: -1097863967
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_2
+      name: CanonTurret(Stage1-Green)LV3_2
       rect:
         serializedVersion: 2
         x: 256
@@ -232,42 +232,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: 1c50e865b1733490980d3b47802b0203
-      internalID: -56556701
+      spriteID: 966b89a96d6354ddabe80e14f8144d68
+      internalID: -2037257866
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_3
+      name: CanonTurret(Stage1-Green)LV3_3
       rect:
         serializedVersion: 2
         x: 384
@@ -280,42 +280,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: 55d59ed3a706e4eff850746e449c8f15
-      internalID: -857890460
+      spriteID: 60faaf9b4f08d48cf8499817603e5df1
+      internalID: -1640262817
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_4
+      name: CanonTurret(Stage1-Green)LV3_4
       rect:
         serializedVersion: 2
         x: 512
@@ -328,42 +328,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: fe3e9ee8d5ed54474b0de071d9e81cca
-      internalID: -1072542281
+      spriteID: 36f0a979be9344b83936979cff6bb267
+      internalID: -2022697124
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_5
+      name: CanonTurret(Stage1-Green)LV3_5
       rect:
         serializedVersion: 2
         x: 640
@@ -376,42 +376,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: 325e3f106fadc463ba37bd9c3dd44d87
-      internalID: -1517994483
+      spriteID: 7fe43d9fbeee5470596a86311567a451
+      internalID: 378507680
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_6
+      name: CanonTurret(Stage1-Green)LV3_6
       rect:
         serializedVersion: 2
         x: 768
@@ -424,42 +424,42 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: 739aeb157a201439fb5c27a3101bfb9b
-      internalID: 1309452006
+      spriteID: bd316f1e292644364a31a88a4945d6af
+      internalID: 1236388157
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk2_7
+      name: CanonTurret(Stage1-Green)LV3_7
       rect:
         serializedVersion: 2
         x: 896
@@ -472,36 +472,36 @@ TextureImporter:
       customData: 
       outline: []
       physicsShape:
-      - - {x: 11, y: -29}
-        - {x: 14, y: -24}
-        - {x: 15, y: -21}
-        - {x: 18, y: -17}
-        - {x: 18, y: -9}
-        - {x: 19, y: -8}
-        - {x: 19, y: 9}
-        - {x: 18, y: 10}
-        - {x: 18, y: 18}
+      - - {x: 13, y: -29}
+        - {x: 14, y: -26}
+        - {x: 16, y: -24}
+        - {x: 17, y: -21}
+        - {x: 19, y: -19}
+        - {x: 21, y: -14}
+        - {x: 21, y: 9}
+        - {x: 20, y: 10}
+        - {x: 20, y: 18}
+        - {x: 17, y: 21}
         - {x: 15, y: 21}
-        - {x: 11, y: 21}
-        - {x: 3, y: 21}
-        - {x: -3, y: 21}
-        - {x: -11, y: 21}
+        - {x: 14, y: 24}
+        - {x: -14, y: 24}
         - {x: -15, y: 21}
-        - {x: -18, y: 18}
-        - {x: -18, y: 10}
-        - {x: -19, y: 9}
-        - {x: -19, y: -8}
-        - {x: -18, y: -9}
-        - {x: -18, y: -17}
-        - {x: -15, y: -21}
-        - {x: -14, y: -24}
-        - {x: -12, y: -26}
-        - {x: -10, y: -30}
-        - {x: 10, y: -30}
+        - {x: -17, y: 21}
+        - {x: -20, y: 18}
+        - {x: -20, y: 10}
+        - {x: -21, y: 9}
+        - {x: -21, y: -14}
+        - {x: -20, y: -15}
+        - {x: -19, y: -19}
+        - {x: -17, y: -21}
+        - {x: -16, y: -24}
+        - {x: -14, y: -26}
+        - {x: -12, y: -30}
+        - {x: 12, y: -30}
       tessellationDetail: 0
       bones: []
-      spriteID: c8bf3a0d089154e77a250124d4edf99a
-      internalID: -1964413438
+      spriteID: d1ae2fee2d4144be5a1c01ba5870693d
+      internalID: 1189275399
       vertices: []
       indices: 
       edges: []
@@ -520,14 +520,14 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      turret_01_mk2_0: -1817200591
-      turret_01_mk2_1: 802989124
-      turret_01_mk2_2: -56556701
-      turret_01_mk2_3: -857890460
-      turret_01_mk2_4: -1072542281
-      turret_01_mk2_5: -1517994483
-      turret_01_mk2_6: 1309452006
-      turret_01_mk2_7: -1964413438
+      CanonTurret(Stage1-Green)LV3_0: 909743035
+      CanonTurret(Stage1-Green)LV3_1: -1097863967
+      CanonTurret(Stage1-Green)LV3_2: -2037257866
+      CanonTurret(Stage1-Green)LV3_3: -1640262817
+      CanonTurret(Stage1-Green)LV3_4: -2022697124
+      CanonTurret(Stage1-Green)LV3_5: 378507680
+      CanonTurret(Stage1-Green)LV3_6: 1236388157
+      CanonTurret(Stage1-Green)LV3_7: 1189275399
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

@@ -123,7 +123,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: turret_01_mk1_0
+      name: CanonTurret(Stage1-Green)LV1_0
       rect:
         serializedVersion: 2
         x: 0
@@ -169,7 +169,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_1
+      name: CanonTurret(Stage1-Green)LV1_1
       rect:
         serializedVersion: 2
         x: 128
@@ -215,7 +215,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_2
+      name: CanonTurret(Stage1-Green)LV1_2
       rect:
         serializedVersion: 2
         x: 256
@@ -261,7 +261,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_3
+      name: CanonTurret(Stage1-Green)LV1_3
       rect:
         serializedVersion: 2
         x: 384
@@ -307,7 +307,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_4
+      name: CanonTurret(Stage1-Green)LV1_4
       rect:
         serializedVersion: 2
         x: 512
@@ -353,7 +353,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_5
+      name: CanonTurret(Stage1-Green)LV1_5
       rect:
         serializedVersion: 2
         x: 640
@@ -399,7 +399,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_6
+      name: CanonTurret(Stage1-Green)LV1_6
       rect:
         serializedVersion: 2
         x: 768
@@ -445,7 +445,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: turret_01_mk1_7
+      name: CanonTurret(Stage1-Green)LV1_7
       rect:
         serializedVersion: 2
         x: 896
@@ -504,14 +504,14 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      turret_01_mk1_0: 1070840998
-      turret_01_mk1_1: -190229626
-      turret_01_mk1_2: -802290960
-      turret_01_mk1_3: -1953649989
-      turret_01_mk1_4: -718184501
-      turret_01_mk1_5: -1413009438
-      turret_01_mk1_6: -375525861
-      turret_01_mk1_7: -1109069892
+      CanonTurret(Stage1-Green)LV1_0: 1070840998
+      CanonTurret(Stage1-Green)LV1_1: -190229626
+      CanonTurret(Stage1-Green)LV1_2: -802290960
+      CanonTurret(Stage1-Green)LV1_3: -1953649989
+      CanonTurret(Stage1-Green)LV1_4: -718184501
+      CanonTurret(Stage1-Green)LV1_5: -1413009438
+      CanonTurret(Stage1-Green)LV1_6: -375525861
+      CanonTurret(Stage1-Green)LV1_7: -1109069892
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
