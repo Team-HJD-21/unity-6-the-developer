@@ -1,0 +1,849 @@
+fileFormatVersion: 2
+guid: e4234a9f460a66c47bdf9bd069586e31
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 2674944222477887697
+    second: Slime_King_Idle_0
+  - first:
+      213: -1255574298909828645
+    second: Slime_King_Idle_1
+  - first:
+      213: 104510343379666013
+    second: Slime_King_Idle_2
+  - first:
+      213: -3852362639362859735
+    second: Slime_King_Idle_3
+  - first:
+      213: 2294658442530790351
+    second: Slime_King_Idle_4
+  - first:
+      213: -9082644270631896824
+    second: Slime_King_Idle_5
+  - first:
+      213: -2968543419691267022
+    second: Slime_King_Idle_6
+  - first:
+      213: -1397121526615263299
+    second: Slime_King_Idle_7
+  - first:
+      213: -2703883450965659389
+    second: Slime_King_Idle_8
+  - first:
+      213: -4678465908375508597
+    second: Slime_King_Idle_9
+  - first:
+      213: 958536866299908025
+    second: Slime_King_Idle_10
+  - first:
+      213: 5240724281326026918
+    second: Slime_King_Idle_11
+  - first:
+      213: 110082315225471476
+    second: Slime_King_Idle_12
+  - first:
+      213: 7764882258461790841
+    second: Slime_King_Idle_13
+  - first:
+      213: 7690234114357683902
+    second: Slime_King_Idle_14
+  - first:
+      213: 3783770810336330813
+    second: Slime_King_Idle_15
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 19
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Slime_King_Idle_10
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 21}
+        - {x: 18, y: 21}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -12}
+        - {x: -19, y: -12}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9bf0ceb83386d4d00800000000000000
+      internalID: 958536866299908025
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_11
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -21, y: 20}
+        - {x: 19, y: 20}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -12}
+        - {x: -19, y: -12}
+        - {x: -19, y: -11}
+        - {x: -21, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6a0c332a7facab840800000000000000
+      internalID: 5240724281326026918
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 21}
+        - {x: 19, y: 21}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4f9111f4847178100800000000000000
+      internalID: 110082315225471476
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 20}
+        - {x: 20, y: 20}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9721952264762cb60800000000000000
+      internalID: 7764882258461790841
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 21}
+        - {x: 19, y: 21}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb661e1be2339ba60800000000000000
+      internalID: 7690234114357683902
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 22}
+        - {x: 18, y: 22}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d34c6953187a28430800000000000000
+      internalID: 3783770810336330813
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 21}
+        - {x: 19, y: 21}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 60b634250ce8ddf48905bc606aca1102
+      internalID: -730094736
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 20}
+        - {x: 20, y: 20}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 93c5a0db274deab488b4e2d1242962c1
+      internalID: -1464247291
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 21}
+        - {x: 19, y: 21}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bee10142f62299443bdbb64dca09e79f
+      internalID: -128233925
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 22}
+        - {x: 18, y: 22}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -17, y: -13}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f1fb8aff948531f4fa408f5dbd6a5e84
+      internalID: -2075086270
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_04
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 21}
+        - {x: 20, y: 21}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -13}
+        - {x: 17, y: -13}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 61453bfaebfcf0a4aaf02cf21acde4ad
+      internalID: 762326179
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_05
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 22}
+        - {x: 19, y: 22}
+        - {x: 19, y: -11}
+        - {x: 18, y: -11}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e7c7068c9b8b64d4d912f7263b496496
+      internalID: 1153805637
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_06
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -18, y: 21}
+        - {x: 20, y: 21}
+        - {x: 20, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -12}
+        - {x: 18, y: -12}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -11, y: -16}
+        - {x: -11, y: -15}
+        - {x: -15, y: -15}
+        - {x: -15, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -11}
+        - {x: -18, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e6f8cdd1ea4b9c49a646e67f60fd2b4
+      internalID: -1181988976
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_07
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 20}
+        - {x: 21, y: 20}
+        - {x: 21, y: -11}
+        - {x: 19, y: -11}
+        - {x: 19, y: -12}
+        - {x: 18, y: -12}
+        - {x: 18, y: -13}
+        - {x: 16, y: -13}
+        - {x: 16, y: -14}
+        - {x: 13, y: -14}
+        - {x: 13, y: -15}
+        - {x: 9, y: -15}
+        - {x: 9, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 09562b474739cf94c8ecad40ae478e11
+      internalID: 178986130
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_08
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -20, y: 21}
+        - {x: 18, y: 21}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 14, y: -14}
+        - {x: 14, y: -15}
+        - {x: 10, y: -15}
+        - {x: 10, y: -16}
+        - {x: -10, y: -16}
+        - {x: -10, y: -15}
+        - {x: -14, y: -15}
+        - {x: -14, y: -14}
+        - {x: -17, y: -14}
+        - {x: -17, y: -13}
+        - {x: -19, y: -13}
+        - {x: -19, y: -11}
+        - {x: -20, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b1f975bab2f011044976fa2128f075dc
+      internalID: -1730708046
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_Idle_09
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.375}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline:
+      - - {x: -19, y: 22}
+        - {x: 18, y: 22}
+        - {x: 18, y: -11}
+        - {x: 17, y: -11}
+        - {x: 17, y: -14}
+        - {x: 15, y: -14}
+        - {x: 15, y: -15}
+        - {x: 11, y: -15}
+        - {x: 11, y: -16}
+        - {x: -9, y: -16}
+        - {x: -9, y: -15}
+        - {x: -13, y: -15}
+        - {x: -13, y: -14}
+        - {x: -16, y: -14}
+        - {x: -16, y: -13}
+        - {x: -18, y: -13}
+        - {x: -18, y: -11}
+        - {x: -19, y: -11}
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d78f8e140111b0348b84650cbf21ad65
+      internalID: -888394286
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 93236d9ec6d3f7341affe61fed46b00f
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Slime_King_Idle_00: -730094736
+      Slime_King_Idle_01: -1464247291
+      Slime_King_Idle_02: -128233925
+      Slime_King_Idle_03: -2075086270
+      Slime_King_Idle_04: 762326179
+      Slime_King_Idle_05: 1153805637
+      Slime_King_Idle_06: -1181988976
+      Slime_King_Idle_07: 178986130
+      Slime_King_Idle_08: -1730708046
+      Slime_King_Idle_09: -888394286
+      Slime_King_Idle_10: 958536866299908025
+      Slime_King_Idle_11: 5240724281326026918
+      Slime_King_Idle_12: 110082315225471476
+      Slime_King_Idle_13: 7764882258461790841
+      Slime_King_Idle_14: 7690234114357683902
+      Slime_King_Idle_15: 3783770810336330813
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -34,6 +34,8 @@ namespace TeamHJD.Game.Bootstrap
             var rootObject = new GameObject(nameof(AppRoot));
             try
             {
+                // 여러 몬스터가 동시에 경로를 요청할 때 대기 시간을 줄이기 위해 프레임당 탐색 노드 수를 늘립니다.
+                UnityEngine.AI.NavMesh.pathfindingIterationsPerFrame = 500;
                 var root = rootObject.AddComponent<AppRoot>();
                 root.Initialize(CreateServices());
                 Object.DontDestroyOnLoad(rootObject);

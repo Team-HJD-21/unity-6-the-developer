@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using UnityEngine;
 
 namespace TeamHJD.Game.Enemies.Encounter
 {
@@ -52,13 +53,24 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         internal int CapturedBudget => _planner.CapturedBudget;
 
+        /// <summary>한 매치의 수집, 후보 선정, 편성 계획과 생성을 연결합니다. 시야는 자동 편성 요청을 처리할 때만 읽습니다.</summary>
+        /// <param name="matchId">스폰을 허용할 매치의 식별자입니다.</param>
+        /// <param name="executor">해당 매치의 스폰 지점과 실제 적 생성을 관리하는 실행기입니다.</param>
+        /// <param name="squads">편성 계획에 사용할 분대 프리셋 목록입니다.</param>
+        /// <param name="settings">요청별 생성 비용과 추가 출현을 결정할 설정입니다.</param>
+        /// <param name="currentRegion">배치 직전에 점유 조건을 다시 검사할 때 사용할 최신 지역 조회 함수입니다.</param>
+        /// <param name="getPlayerViewBounds">매치별 필드 시야를 월드 XY 사각형으로 돌려주는 함수입니다. 생략하면 시야 제한을 적용하지 않습니다.</param>
+        /// <exception cref="ArgumentException">매치 식별자가 비어 있습니다.</exception>
+        /// <exception cref="ArgumentNullException">실행기 또는 예산 설정이 없습니다.</exception>
         public EncounterPipeline(MatchId matchId, EnemySpawnExecutor executor, EnemySquadPresetCatalog squads,
-            EncounterBudgetSettings settings, Func<RegionGridSnapshot> currentRegion = null)
-            : this(matchId, executor, squads, settings, currentRegion, null) { }
+            EncounterBudgetSettings settings, Func<RegionGridSnapshot> currentRegion = null,
+            Func<MatchId, IReadOnlyList<Rect>> getPlayerViewBounds = null)
+            : this(matchId, executor, squads, settings, currentRegion, deferred: null, getPlayerViewBounds: getPlayerViewBounds) { }
 
         internal EncounterPipeline(MatchId matchId, EnemySpawnExecutor executor, EnemySquadPresetCatalog squads,
             EncounterBudgetSettings settings, Func<RegionGridSnapshot> currentRegion, IEncounterDeferredSpawnSink deferred,
-            Func<BattlefieldSpatialSnapshot> snapshot = null)
+            Func<BattlefieldSpatialSnapshot> snapshot = null,
+            Func<MatchId, IReadOnlyList<Rect>> getPlayerViewBounds = null)
         {
             if (matchId.IsEmpty) throw new ArgumentException("A Match ID is required.", nameof(matchId));
             _matchId = matchId;
@@ -66,7 +78,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             _deferred = deferred;
             _executor = executor != null ? executor : throw new ArgumentNullException(nameof(executor));
             _currentRegion = currentRegion;
-            _collector = new EncounterCollector(executor, matchId, squads, snapshot);
+            _collector = new EncounterCollector(executor, matchId, squads, snapshot, getPlayerViewBounds);
             _planner = new EncounterPlanner(matchId, squads, executor.Catalog, settings);
             _execution = new EncounterExecutorStep(executor, currentRegion);
         }
@@ -292,9 +304,10 @@ namespace TeamHJD.Game.Enemies.Encounter
 
             bool canDefer = preset == null && _deferred?.CanShowWarning == true;
             bool collectInternal = canDefer && _planner.ShouldCollectAdditional(region, context.CaptureTrend);
-            EncounterCollection collected;
-            collected = _collector.Collect(battlefield, region, CapturedSpawnMargin,
-                collectInternal, _settings.additionalSpawns?.minimumPlayerDistance ?? 8);
+            // 일반 자동 편성에만 시야 제한을 요청합니다. 0은 화면 경계까지 차단하고 null은 조회 자체를 생략합니다.
+            float? visibilityMargin = preset == null ? settings.visibilityMargin : null;
+            EncounterCollection collected = _collector.Collect(battlefield, region, CapturedSpawnMargin,
+                collectInternal, _settings.additionalSpawns?.minimumPlayerDistance ?? 8, visibilityMargin);
             EncounterSituation situation = _processor.Process(collected);
             // 정규 자동 편성에서만 Wave 조건을 검사해 자식 ForEvent 요청이 새 Wave를 일으키지 않도록 합니다.
             if (preset == null && context.Source == EncounterRequestSource.MatchProduction &&

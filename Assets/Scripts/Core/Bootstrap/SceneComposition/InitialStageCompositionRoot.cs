@@ -170,6 +170,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _ownsMatch = true;
                 _ownedMatchId = matchId;
                 _matchSession = session;
+                _fieldFollow = cameraFollow;
                 // D의 Match lease가 쓰기를 허용한 뒤, Core 지역 정책을 붙이기 전에 초기화합니다.
                 ConfigureUnlockZones(regionBinding, network?.Descriptor.RegionMode ?? regionBinding.InitialMode);
                 var controlUnitHealth = regionBinding.ControlUnit.GetComponents<MonoBehaviour>()
@@ -226,6 +227,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     // 새 환경·추가 스폰 계약은 Feature가 구현한 경우에만 연결합니다.
                     // 현행 main consumer의 기존 Battlefield 스폰 경로는 계속 사용할 수 있습니다.
+                    if (_encounterConsumer is IEncounterPlayerViewConsumer viewConsumer)
+                        viewConsumer.SetPlayerViewSource(GetPlayerViewBounds);
                     if (_encounterConsumer is IEncounterEnvironmentConsumer environmentConsumer)
                         environmentConsumer.BindEnvironment(matchId, () => HasCurrentMatch && _matchSession != null &&
                             _matchSession.IsGameplayRunning ? _matchSession.Environment?.Snapshot : null);
@@ -413,6 +416,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _playerActors = null; _regionBinding = null; _turretBinding = null; _turretInputSource = null;
             _ownsMatch = false;
             _ownedMatchId = default;
+            _fieldFollow = null;
             _enemyPositionSources = Array.Empty<IBattlefieldEnemyPositionSource>();
             _lastEntityCells.Clear();
             RunCleanup(ReleaseGrowthSaves, errors);
@@ -486,7 +490,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _encounterConsumer = null;
             try
             {
-                try { consumer?.UnbindMatch(matchId); }
+                try
+                {
+                    try { consumer?.UnbindMatch(matchId); }
+                    finally { (consumer as IEncounterPlayerViewConsumer)?.SetPlayerViewSource(null); }
+                }
                 finally
                 {
                     try { (consumer as IEncounterEnvironmentConsumer)?.UnbindEnvironment(matchId); }
