@@ -25,7 +25,10 @@ namespace TeamHJD.Game.Bootstrap
         {
             await _app.ReplaceGameplaySceneAsync(sceneKey, cancellation);
             if (_app.TryGetCompositionFailure(sceneKey, out var error))
+            {
+                _app.FinishAllyTravel();
                 throw new InvalidOperationException("Scene composition failed: " + error.Message, error);
+            }
         }
         public async Task WaitForMissionReadyAsync(string sceneKey, CancellationToken cancellation)
         {
@@ -69,6 +72,7 @@ namespace TeamHJD.Game.Bootstrap
                 catch (Exception cleanup) { throw new AggregateException("Mission arrival cleanup failed.", error, cleanup); }
                 throw;
             }
+            finally { _app.FinishAllyTravel(); }
         }
     }
 }

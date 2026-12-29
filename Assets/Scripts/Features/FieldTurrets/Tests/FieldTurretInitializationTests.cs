@@ -26,10 +26,16 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         {
             ResetRegistry();
             _definition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var definitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(_definition, "_sharedStatus", definitionStatus);
+            SetField(definitionStatus, "_powerPerPromotion", 0);
+            SetField(definitionStatus, "_damagePerPromotion", 0);
+            SetField(definitionStatus, "_rangePerPromotion", 0f);
+            SetField(definitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(_definition, "_id", "test-canon");
             SetField(_definition, "_maxHealth", 100);
-            SetField(_definition, "_power", 20);
-            SetField(_definition, "_damage", 40);
+            SetField(definitionStatus, "_power", 20);
+            SetField(definitionStatus, "_damage", 40);
         }
 
         [TearDown]
@@ -155,7 +161,7 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         [Test]
         public void ResearchAffectsStatsAfterInitialization()
         {
-            SetField(_definition, "_range", 40f);
+            SetField(_definition.SharedStatus, "_range", 40f);
             var turret = MakeInactiveTurret();
             turret.PrepareInitialization(new FieldTurretInitializationData(_definition, 100, false, false, 0), new FakePower());
             Assert.That(turret.ConfigureForTest(), Is.True);
@@ -709,8 +715,12 @@ namespace TeamHJD.Game.FieldTurrets.Tests
                 FieldTurretInitializationData.CreateDefault(_definition), controller,
                 Vector3.zero, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
             var secondDefinition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var secondDefinitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(secondDefinition, "_sharedStatus", secondDefinitionStatus);
+            SetField(secondDefinitionStatus, "_powerPerPromotion", 0);
+            SetField(secondDefinitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(secondDefinition, "_id", "second");
-            SetField(secondDefinition, "_power", 10);
+            SetField(secondDefinitionStatus, "_power", 10);
             var secondPrefab = MakeInactiveTurret();
             SetField(secondPrefab, "_definition", secondDefinition, typeof(FieldTurretBase));
             var second = Track(FieldTurretFactory.Create(secondPrefab,
@@ -741,9 +751,13 @@ namespace TeamHJD.Game.FieldTurrets.Tests
                 FieldTurretInitializationData.CreateDefault(_definition), controller,
                 Vector3.zero, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
             var efficientDefinition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var efficientDefinitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(efficientDefinition, "_sharedStatus", efficientDefinitionStatus);
+            SetField(efficientDefinitionStatus, "_powerPerPromotion", 0);
+            SetField(efficientDefinitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(efficientDefinition, "_id", "efficient");
-            SetField(efficientDefinition, "_power", 20);
-            SetField(efficientDefinition, "_damage", 80);
+            SetField(efficientDefinitionStatus, "_power", 20);
+            SetField(efficientDefinitionStatus, "_damage", 80);
             var prefab = MakeInactiveTurret();
             SetField(prefab, "_definition", efficientDefinition, typeof(FieldTurretBase));
             var efficient = Track(FieldTurretFactory.Create(prefab,
@@ -765,8 +779,12 @@ namespace TeamHJD.Game.FieldTurrets.Tests
                 FieldTurretInitializationData.CreateDefault(_definition), controller,
                 Vector3.zero, Quaternion.identity).gameObject).GetComponent<FieldTurretBase>();
             var cheapDefinition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var cheapDefinitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(cheapDefinition, "_sharedStatus", cheapDefinitionStatus);
+            SetField(cheapDefinitionStatus, "_powerPerPromotion", 0);
+            SetField(cheapDefinitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(cheapDefinition, "_id", "cheap");
-            SetField(cheapDefinition, "_power", 5);
+            SetField(cheapDefinitionStatus, "_power", 5);
             var cheapPrefab = MakeInactiveTurret();
             SetField(cheapPrefab, "_definition", cheapDefinition, typeof(FieldTurretBase));
             var cheap = Track(FieldTurretFactory.Create(cheapPrefab,
@@ -939,10 +957,16 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         private InitializationProbeFieldTurret MakeLevelPrefab(int level)
         {
             var definition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var definitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(definition, "_sharedStatus", definitionStatus);
+            SetField(definitionStatus, "_powerPerPromotion", 0);
+            SetField(definitionStatus, "_damagePerPromotion", 0);
+            SetField(definitionStatus, "_rangePerPromotion", 0f);
+            SetField(definitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(definition, "_id", $"test-canon-level-{level}");
             SetField(definition, "_level", level);
             SetField(definition, "_maxHealth", 100);
-            SetField(definition, "_power", 20);
+            SetField(definitionStatus, "_power", 20);
             var prefab = MakeInactiveTurret();
             SetField(prefab, "_definition", definition, typeof(FieldTurretBase));
             return prefab;
