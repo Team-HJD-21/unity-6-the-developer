@@ -2,6 +2,8 @@
 
 우주선은 출격 전 준비, 1인 출격 도중 방문, 결과 뒤 귀환을 연결한다. 1인 방문은 실제 필드 출입구에서 요청한다. 필드와 기존 플레이어를 그대로 둔 채 우주선을 Additive로 열고, 내부에서는 필드 시계만 정지한다. 출구로 나가면 접촉했던 필드 출입구 밖으로 돌아가 같은 매치가 재개된다. 좌우 방 이동은 [우주선 내부 방 이동](spaceship-room-flow.md)을 참고한다.
 
+첫 출격 안내는 HUD와 별도 Canvas에 표시된다. 안내가 나타난 상태에서 필드를 떠나면 `CombatHudIntro`가 배경·입력 잠금과 `FieldEntryAnnouncement`의 문구·스캔을 함께 해제한다. 같은 판에서 다시 문을 나올 때는 첫 안내를 반복하지 않는다. 첫 출격 전의 우주선 대기와 보스전에서 요청하는 `ReplayForBattle`은 따로 유지한다.
+
 ```mermaid
 flowchart TD
   A[Startup / 시작 화면] --> B[GameFlow.EnterSpaceshipAsync]

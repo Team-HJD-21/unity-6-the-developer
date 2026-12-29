@@ -1,0 +1,1916 @@
+fileFormatVersion: 2
+guid: a1ebe7fffb3cf524f9d964f29d6b44a4
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 2795052577333256257
+    second: GoblinMageRuneBreak_0
+  - first:
+      213: 1746311762499459946
+    second: GoblinMageRuneBreak_1
+  - first:
+      213: 1215833776984260014
+    second: GoblinMageRuneBreak_2
+  - first:
+      213: -8392581334183904042
+    second: GoblinMageRuneBreak_3
+  - first:
+      213: -6927380908335035089
+    second: GoblinMageRuneBreak_4
+  - first:
+      213: 9018764362135966391
+    second: GoblinMageRuneBreak_5
+  - first:
+      213: 848595686945344117
+    second: GoblinMageRuneBreak_6
+  - first:
+      213: 1727438581993068271
+    second: GoblinMageRuneBreak_7
+  - first:
+      213: -8798937775073678800
+    second: GoblinMageRuneBreak_8
+  - first:
+      213: -4662047005474039054
+    second: GoblinMageRuneBreak_9
+  - first:
+      213: -4278505910816867684
+    second: GoblinMageRuneBreak_10
+  - first:
+      213: -2217276046663143138
+    second: GoblinMageRuneBreak_11
+  - first:
+      213: 7987903287452876202
+    second: GoblinMageRuneBreak_12
+  - first:
+      213: 2529053565343491473
+    second: GoblinMageRuneBreak_13
+  - first:
+      213: 8986084537526589557
+    second: GoblinMageRuneBreak_14
+  - first:
+      213: -79741439128411598
+    second: GoblinMageRuneBreak_15
+  - first:
+      213: 6555745718796874917
+    second: GoblinMageRuneBreak_16
+  - first:
+      213: -2012357387969905263
+    second: GoblinMageRuneBreak_17
+  - first:
+      213: 7289147240058274838
+    second: GoblinMageRuneBreak_18
+  - first:
+      213: -5782567976535976860
+    second: GoblinMageRuneBreak_19
+  - first:
+      213: 1106758944160425370
+    second: GoblinMageRuneBreak_20
+  - first:
+      213: 5462250483397474841
+    second: GoblinMageRuneBreak_21
+  - first:
+      213: -6520816599809279866
+    second: GoblinMageRuneBreak_22
+  - first:
+      213: -3964050840351962760
+    second: GoblinMageRuneBreak_23
+  - first:
+      213: 1976640830729190886
+    second: GoblinMageRuneBreak_24
+  - first:
+      213: 827733710908791582
+    second: GoblinMageRuneBreak_25
+  - first:
+      213: 4745279385462356823
+    second: GoblinMageRuneBreak_26
+  - first:
+      213: -1512474475707865096
+    second: GoblinMageRuneBreak_27
+  - first:
+      213: 5795621302269450487
+    second: GoblinMageRuneBreak_28
+  - first:
+      213: 3026164351484345236
+    second: GoblinMageRuneBreak_29
+  - first:
+      213: 2594749274867259756
+    second: GoblinMageRuneBreak_30
+  - first:
+      213: -5186338706472375216
+    second: GoblinMageRuneBreak_31
+  - first:
+      213: 4197642180963557931
+    second: GoblinMageRuneBreak_32
+  - first:
+      213: -4708680786080326605
+    second: GoblinMageRuneBreak_33
+  - first:
+      213: 3701717887276083348
+    second: GoblinMageRuneBreak_34
+  - first:
+      213: 5557988359116848779
+    second: GoblinMageRuneBreak_35
+  - first:
+      213: 8825755914793616309
+    second: GoblinMageRuneBreak_36
+  - first:
+      213: 3482485719962472041
+    second: GoblinMageRuneBreak_37
+  - first:
+      213: 6019286649943538703
+    second: GoblinMageRuneBreak_38
+  - first:
+      213: -995898558227552153
+    second: GoblinMageRuneBreak_39
+  - first:
+      213: 1573243535192247130
+    second: GoblinMageRuneBreak_40
+  - first:
+      213: -5751853697289985971
+    second: GoblinMageRuneBreak_41
+  - first:
+      213: 2236779958369030744
+    second: GoblinMageRuneBreak_42
+  - first:
+      213: -349826206327146703
+    second: GoblinMageRuneBreak_43
+  - first:
+      213: -3087666657924363696
+    second: GoblinMageRuneBreak_44
+  - first:
+      213: -2538362437140447897
+    second: GoblinMageRuneBreak_45
+  - first:
+      213: 108656979122561377
+    second: GoblinMageRuneBreak_46
+  - first:
+      213: -4140568459473294381
+    second: GoblinMageRuneBreak_47
+  - first:
+      213: -8587009462886771705
+    second: GoblinMageRuneBreak_48
+  - first:
+      213: 4136156168325254074
+    second: GoblinMageRuneBreak_49
+  - first:
+      213: -8848791243893336549
+    second: GoblinMageRuneBreak_50
+  - first:
+      213: 8033252963146394564
+    second: GoblinMageRuneBreak_51
+  - first:
+      213: 1651186979580235513
+    second: GoblinMageRuneBreak_52
+  - first:
+      213: -3004744788931666325
+    second: GoblinMageRuneBreak_53
+  - first:
+      213: 7800317597343035044
+    second: GoblinMageRuneBreak_54
+  - first:
+      213: -5210232535645314446
+    second: GoblinMageRuneBreak_55
+  - first:
+      213: -5731289229150213186
+    second: GoblinMageRuneBreak_56
+  - first:
+      213: 2266479167390645902
+    second: GoblinMageRuneBreak_57
+  - first:
+      213: -8223257517993393963
+    second: GoblinMageRuneBreak_58
+  - first:
+      213: -6222725136007361887
+    second: GoblinMageRuneBreak_59
+  - first:
+      213: 2433348704206871815
+    second: GoblinMageRuneBreak_60
+  - first:
+      213: 6064666270837694412
+    second: GoblinMageRuneBreak_61
+  - first:
+      213: 8617790821214482460
+    second: GoblinMageRuneBreak_62
+  - first:
+      213: 3324996406966672850
+    second: GoblinMageRuneBreak_63
+  - first:
+      213: 7080315133958135849
+    second: GoblinMageRuneBreak_64
+  - first:
+      213: 868667563056008629
+    second: GoblinMageRuneBreak_65
+  - first:
+      213: 256939390781689578
+    second: GoblinMageRuneBreak_66
+  - first:
+      213: 4437460532712483210
+    second: GoblinMageRuneBreak_67
+  - first:
+      213: -863506238705609741
+    second: GoblinMageRuneBreak_68
+  - first:
+      213: -5449599203272307792
+    second: GoblinMageRuneBreak_69
+  - first:
+      213: 4202422747017477887
+    second: GoblinMageRuneBreak_70
+  - first:
+      213: 5765450209872792021
+    second: GoblinMageRuneBreak_71
+  - first:
+      213: -7712086599605946418
+    second: GoblinMageRuneBreak_72
+  - first:
+      213: -3992579444939838927
+    second: GoblinMageRuneBreak_73
+  - first:
+      213: -1955258195043130974
+    second: GoblinMageRuneBreak_74
+  - first:
+      213: -5516058707357153317
+    second: GoblinMageRuneBreak_75
+  - first:
+      213: -6319122734515238327
+    second: GoblinMageRuneBreak_76
+  - first:
+      213: -4395292054148260385
+    second: GoblinMageRuneBreak_77
+  - first:
+      213: 7273784348816703435
+    second: GoblinMageRuneBreak_78
+  - first:
+      213: -7385269454498544778
+    second: GoblinMageRuneBreak_79
+  - first:
+      213: 4909564258396718667
+    second: GoblinMageRuneBreak_80
+  - first:
+      213: 2138978548272480153
+    second: GoblinMageRuneBreak_81
+  - first:
+      213: 9130223459742303119
+    second: GoblinMageRuneBreak_82
+  - first:
+      213: -3390107927887107177
+    second: GoblinMageRuneBreak_83
+  - first:
+      213: -5816660368109258273
+    second: GoblinMageRuneBreak_84
+  - first:
+      213: 7626646926776428358
+    second: GoblinMageRuneBreak_85
+  - first:
+      213: -7691539305111986809
+    second: GoblinMageRuneBreak_86
+  - first:
+      213: -1258164057798284817
+    second: GoblinMageRuneBreak_87
+  - first:
+      213: 2572706192231169748
+    second: GoblinMageRuneBreak_88
+  - first:
+      213: 689778172047392203
+    second: GoblinMageRuneBreak_89
+  - first:
+      213: -7614827272735001452
+    second: GoblinMageRuneBreak_90
+  - first:
+      213: 763862208369154485
+    second: GoblinMageRuneBreak_91
+  - first:
+      213: -4958269096775008130
+    second: GoblinMageRuneBreak_92
+  - first:
+      213: -9103603670868156314
+    second: GoblinMageRuneBreak_93
+  - first:
+      213: -5280920355892298358
+    second: GoblinMageRuneBreak_94
+  - first:
+      213: -3755329758253430435
+    second: GoblinMageRuneBreak_95
+  - first:
+      213: -3173740729026296041
+    second: GoblinMageRuneBreak_96
+  - first:
+      213: 9085984446341739544
+    second: GoblinMageRuneBreak_97
+  - first:
+      213: 6448887812500934070
+    second: GoblinMageRuneBreak_98
+  - first:
+      213: -9026155913266114320
+    second: GoblinMageRuneBreak_99
+  - first:
+      213: -8944552622834197054
+    second: GoblinMageRuneBreak_100
+  - first:
+      213: -2276273727590157334
+    second: GoblinMageRuneBreak_101
+  - first:
+      213: -8048512053476396160
+    second: GoblinMageRuneBreak_102
+  - first:
+      213: 189370636403514376
+    second: GoblinMageRuneBreak_103
+  - first:
+      213: -8699649356861850922
+    second: GoblinMageRuneBreak_104
+  - first:
+      213: 6580925190044212068
+    second: GoblinMageRuneBreak_105
+  - first:
+      213: 9208067913635073981
+    second: GoblinMageRuneBreak_106
+  - first:
+      213: 7825858934740271850
+    second: GoblinMageRuneBreak_107
+  - first:
+      213: -4074964829709888445
+    second: GoblinMageRuneBreak_108
+  - first:
+      213: -7081801100438152142
+    second: GoblinMageRuneBreak_109
+  - first:
+      213: -3392583853647076094
+    second: GoblinMageRuneBreak_110
+  - first:
+      213: -2358252468765236683
+    second: GoblinMageRuneBreak_111
+  - first:
+      213: -5127084806581028556
+    second: GoblinMageRuneBreak_112
+  - first:
+      213: -8743469848165028457
+    second: GoblinMageRuneBreak_113
+  - first:
+      213: 4260477708400131465
+    second: GoblinMageRuneBreak_114
+  - first:
+      213: -6106566268916165039
+    second: GoblinMageRuneBreak_115
+  - first:
+      213: 1797803578502938681
+    second: GoblinMageRuneBreak_116
+  - first:
+      213: 8029245837516491230
+    second: GoblinMageRuneBreak_117
+  - first:
+      213: 2202820336872713830
+    second: GoblinMageRuneBreak_118
+  - first:
+      213: -2124140756125541345
+    second: GoblinMageRuneBreak_119
+  - first:
+      213: -6270342851910990918
+    second: GoblinMageRuneBreak_120
+  - first:
+      213: -4445434623131187345
+    second: GoblinMageRuneBreak_121
+  - first:
+      213: 3933547732863386205
+    second: GoblinMageRuneBreak_122
+  - first:
+      213: 3803928584827703288
+    second: GoblinMageRuneBreak_123
+  - first:
+      213: 9222603741203811697
+    second: GoblinMageRuneBreak_124
+  - first:
+      213: 4474910456313953633
+    second: GoblinMageRuneBreak_125
+  - first:
+      213: -9208653055844628349
+    second: GoblinMageRuneBreak_126
+  - first:
+      213: 2271053727031685357
+    second: GoblinMageRuneBreak_127
+  - first:
+      213: -1248438752439644825
+    second: GoblinMageRuneBreak_128
+  - first:
+      213: -5234904309735241065
+    second: GoblinMageRuneBreak_129
+  - first:
+      213: 6425604138111725234
+    second: GoblinMageRuneBreak_130
+  - first:
+      213: 1285111618989484274
+    second: GoblinMageRuneBreak_131
+  - first:
+      213: -3189543579947135537
+    second: GoblinMageRuneBreak_132
+  - first:
+      213: 6248391502226385523
+    second: GoblinMageRuneBreak_133
+  - first:
+      213: 7645577443743722176
+    second: GoblinMageRuneBreak_134
+  - first:
+      213: -8359251681714586434
+    second: GoblinMageRuneBreak_135
+  - first:
+      213: -2393199768575906005
+    second: GoblinMageRuneBreak_136
+  - first:
+      213: 1552795410974276328
+    second: GoblinMageRuneBreak_137
+  - first:
+      213: -9221537107299434468
+    second: GoblinMageRuneBreak_138
+  - first:
+      213: -755494361415310905
+    second: GoblinMageRuneBreak_139
+  - first:
+      213: 6592588663806962870
+    second: GoblinMageRuneBreak_140
+  - first:
+      213: -5096047545148907637
+    second: GoblinMageRuneBreak_141
+  - first:
+      213: -7318976987580373829
+    second: GoblinMageRuneBreak_142
+  - first:
+      213: -8201316977867808037
+    second: GoblinMageRuneBreak_143
+  - first:
+      213: -3207948650919898802
+    second: GoblinMageRuneBreak_144
+  - first:
+      213: -1768984956797210868
+    second: GoblinMageRuneBreak_145
+  - first:
+      213: -1746090729497339300
+    second: GoblinMageRuneBreak_146
+  - first:
+      213: -6993611409066067488
+    second: GoblinMageRuneBreak_147
+  - first:
+      213: -7524270201135906519
+    second: GoblinMageRuneBreak_148
+  - first:
+      213: -5055685033464809205
+    second: GoblinMageRuneBreak_149
+  - first:
+      213: 1187419036682756834
+    second: GoblinMageRuneBreak_150
+  - first:
+      213: -4091576819924980932
+    second: GoblinMageRuneBreak_151
+  - first:
+      213: -5026526793806669259
+    second: GoblinMageRuneBreak_152
+  - first:
+      213: -2233786197571020550
+    second: GoblinMageRuneBreak_153
+  - first:
+      213: 8187434187788231269
+    second: GoblinMageRuneBreak_154
+  - first:
+      213: -4697466926107401309
+    second: GoblinMageRuneBreak_155
+  - first:
+      213: -1310608344672838353
+    second: GoblinMageRuneBreak_156
+  - first:
+      213: 4984822261488128607
+    second: GoblinMageRuneBreak_157
+  - first:
+      213: -3644299517054739435
+    second: GoblinMageRuneBreak_158
+  - first:
+      213: -5926262811058350707
+    second: GoblinMageRuneBreak_159
+  - first:
+      213: -5915040832596618527
+    second: GoblinMageRuneBreak_160
+  - first:
+      213: 576764018281843129
+    second: GoblinMageRuneBreak_161
+  - first:
+      213: -3744796717374426683
+    second: GoblinMageRuneBreak_162
+  - first:
+      213: 8027485066334661914
+    second: GoblinMageRuneBreak_163
+  - first:
+      213: 7253309914746810387
+    second: GoblinMageRuneBreak_164
+  - first:
+      213: 7189289427620461620
+    second: GoblinMageRuneBreak_165
+  - first:
+      213: -4806999166549250922
+    second: GoblinMageRuneBreak_166
+  - first:
+      213: 2370599709353683962
+    second: GoblinMageRuneBreak_167
+  - first:
+      213: -2854293411371951604
+    second: GoblinMageRuneBreak_168
+  - first:
+      213: -7528555838085089278
+    second: GoblinMageRuneBreak_169
+  - first:
+      213: 8484380930379512971
+    second: GoblinMageRuneBreak_170
+  - first:
+      213: 3050944060938589841
+    second: GoblinMageRuneBreak_171
+  - first:
+      213: 7058207630650797113
+    second: GoblinMageRuneBreak_172
+  - first:
+      213: -7197484533874210673
+    second: GoblinMageRuneBreak_173
+  - first:
+      213: 5588184489993355185
+    second: GoblinMageRuneBreak_174
+  - first:
+      213: -5598607597285839200
+    second: GoblinMageRuneBreak_175
+  - first:
+      213: 6371107068512983389
+    second: GoblinMageRuneBreak_176
+  - first:
+      213: -9008264229898193484
+    second: GoblinMageRuneBreak_177
+  - first:
+      213: -6830800253003772309
+    second: GoblinMageRuneBreak_178
+  - first:
+      213: -7951062041561415151
+    second: GoblinMageRuneBreak_179
+  - first:
+      213: -526691408338804236
+    second: GoblinMageRuneBreak_180
+  - first:
+      213: -1471682358189973046
+    second: GoblinMageRuneBreak_181
+  - first:
+      213: 1208880667262975775
+    second: GoblinMageRuneBreak_182
+  - first:
+      213: -3059301369523991416
+    second: GoblinMageRuneBreak_183
+  - first:
+      213: -1866317533722255278
+    second: GoblinMageRuneBreak_184
+  - first:
+      213: -2318065108512687346
+    second: GoblinMageRuneBreak_185
+  - first:
+      213: -5287674949182170472
+    second: GoblinMageRuneBreak_186
+  - first:
+      213: 8897569310377432482
+    second: GoblinMageRuneBreak_187
+  - first:
+      213: 3961726762028649284
+    second: GoblinMageRuneBreak_188
+  - first:
+      213: -3198636130877674557
+    second: GoblinMageRuneBreak_189
+  - first:
+      213: 3303485899066954628
+    second: GoblinMageRuneBreak_190
+  - first:
+      213: -1848791980606827135
+    second: GoblinMageRuneBreak_191
+  - first:
+      213: 407006006192863082
+    second: GoblinMageRuneBreak_192
+  - first:
+      213: 8675142490149584348
+    second: GoblinMageRuneBreak_193
+  - first:
+      213: 3598969936604543487
+    second: GoblinMageRuneBreak_194
+  - first:
+      213: 692374639209351071
+    second: GoblinMageRuneBreak_195
+  - first:
+      213: -4817677489591552776
+    second: GoblinMageRuneBreak_196
+  - first:
+      213: 6836418479323936212
+    second: GoblinMageRuneBreak_197
+  - first:
+      213: 3022534967979114263
+    second: GoblinMageRuneBreak_198
+  - first:
+      213: -3668229147935916692
+    second: GoblinMageRuneBreak_199
+  - first:
+      213: -935438764084595759
+    second: GoblinMageRuneBreak_200
+  - first:
+      213: -2526543078605721906
+    second: GoblinMageRuneBreak_201
+  - first:
+      213: 6269788782924397135
+    second: GoblinMageRuneBreak_202
+  - first:
+      213: 2101108225948461567
+    second: GoblinMageRuneBreak_203
+  - first:
+      213: -1248046423962416493
+    second: GoblinMageRuneBreak_204
+  - first:
+      213: -2940554852488344008
+    second: GoblinMageRuneBreak_205
+  - first:
+      213: 6759122189032657629
+    second: GoblinMageRuneBreak_206
+  - first:
+      213: -1120446459180983474
+    second: GoblinMageRuneBreak_207
+  - first:
+      213: 4998827441490480948
+    second: GoblinMageRuneBreak_208
+  - first:
+      213: 8610080459153372547
+    second: GoblinMageRuneBreak_209
+  - first:
+      213: 421410918125571411
+    second: GoblinMageRuneBreak_210
+  - first:
+      213: 2616599535989696299
+    second: GoblinMageRuneBreak_211
+  - first:
+      213: -1562356651088142430
+    second: GoblinMageRuneBreak_212
+  - first:
+      213: -4520606975355644486
+    second: GoblinMageRuneBreak_213
+  - first:
+      213: -5150919772007331528
+    second: GoblinMageRuneBreak_214
+  - first:
+      213: 8695512908651603817
+    second: GoblinMageRuneBreak_215
+  - first:
+      213: 4519673864179849385
+    second: GoblinMageRuneBreak_216
+  - first:
+      213: 6384387833622133776
+    second: GoblinMageRuneBreak_217
+  - first:
+      213: -7000272524637281208
+    second: GoblinMageRuneBreak_218
+  - first:
+      213: 6712883149848074115
+    second: GoblinMageRuneBreak_219
+  - first:
+      213: -2063118594990619836
+    second: GoblinMageRuneBreak_220
+  - first:
+      213: 746293772418337970
+    second: GoblinMageRuneBreak_221
+  - first:
+      213: -1468297633751882510
+    second: GoblinMageRuneBreak_222
+  - first:
+      213: -7855686849008125418
+    second: GoblinMageRuneBreak_223
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 23.880596
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 760d9d988bab65843aee86d4ad29f5fb
+      internalID: 1117378542
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dba429eb6479610478c42209a14fd7ae
+      internalID: -2146009122
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ea175fb562e5af94fa4b1f31911b8b76
+      internalID: 1930158986
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f13a458e283b1584e9dc0d1ff6b607bd
+      internalID: 1340655496
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6ee26d3d18ddc4a4aa3a2e55f72cb45f
+      internalID: 1779651402
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 568625ea98576e24eb7b5b391b1f1257
+      internalID: 1581197199
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_06
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cf0d01c4f88f9dc47ab11287c6f32e43
+      internalID: 1086303788
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_07
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 50922defe7f0ce64b878b8ca55dbd8af
+      internalID: -1523030003
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_08
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7fb4219a1f572b04b860b479cc1953a6
+      internalID: 859676073
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_09
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3985cc46fa293c04cb36aba57fd78b85
+      internalID: 147228675
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_10
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 144b675891906f74b9c30f7ed720162e
+      internalID: -4278505910816867684
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_11
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 94c252a41a3cf9744aad667baac15113
+      internalID: -2217276046663143138
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_12
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f339fe40694815d4c84aa180e568ce7b
+      internalID: 7987903287452876202
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_13
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 25c886dd48d02cb4f81128360284c56a
+      internalID: 2529053565343491473
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_14
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c8f0c4c754dbc12439fe8ccde751d26c
+      internalID: 8986084537526589557
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_15
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6d0dd3b59a84f024c8c6d6d0d2ebf696
+      internalID: -79741439128411598
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_16
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: af4fa8d9465d8da48af85da22b144784
+      internalID: 6555745718796874917
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_17
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 63312c93439a81d4a839776b375db828
+      internalID: -2012357387969905263
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_18
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3fe121525ecc26a43b1b6c39db6d7f47
+      internalID: 7289147240058274838
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_19
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4b6254b20a33b4845bc9db1fa8a91406
+      internalID: -5782567976535976860
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_20
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3c6338a8f2ec5dc4c8d415fd9c9202c4
+      internalID: 1106758944160425370
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_21
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 309dff50713d00440bb97038d11d0f05
+      internalID: 5462250483397474841
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_22
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 10fa4b922cbf0de428d53347a6bad854
+      internalID: -6520816599809279866
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_23
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 767e179deba26aa4aa6dbef745520d75
+      internalID: -3964050840351962760
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_24
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5961fdd3d114a644c94810d62ce2b1ca
+      internalID: 1976640830729190886
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_25
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 867db83015c0f504a828313c0c842ecf
+      internalID: 827733710908791582
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_26
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5dc79adeed9b847419ccf4493e834051
+      internalID: 4745279385462356823
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_27
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 047a5e019bece734588a03c7639823e7
+      internalID: -1512474475707865096
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_28
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 12bf49d5630092b4aa1de7b61669cf71
+      internalID: 5795621302269450487
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_29
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 87561497f6e14b045a87738c2c66bad8
+      internalID: 3026164351484345236
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_30
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c37ffe72800301445ab18afa0cbcd308
+      internalID: 2594749274867259756
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_31
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 64333f7061097424abbfb90ecb0c1016
+      internalID: -5186338706472375216
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_32
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7bac852668f3d024db28f16a8fa654f5
+      internalID: 4197642180963557931
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_33
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 71fc90840b828f546975140f7914b82f
+      internalID: -4708680786080326605
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_34
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c29a60312dc5c2446ae76063fbdf88f1
+      internalID: 3701717887276083348
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_35
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 82e5fc400bf70654d9b9d483f41b065d
+      internalID: 5557988359116848779
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_36
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 99236bddc1edabd4c99bd5ead65e9933
+      internalID: 8825755914793616309
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_37
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 65ef9192527ae9c4da902588d592c3c7
+      internalID: 3482485719962472041
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_38
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fbbf732972e57464c9f8d8b501b9cb61
+      internalID: 6019286649943538703
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_39
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e02756420b54c94409c4b9ec04b1ccb9
+      internalID: -995898558227552153
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_40
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6041aea889722114c95438f4d3b07c57
+      internalID: 1573243535192247130
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_41
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d351f7d1176652347820c3123f543eaf
+      internalID: -5751853697289985971
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_42
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 30ed00df3312b3c488a08473e7b86654
+      internalID: 2236779958369030744
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_43
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: eeffd8b7c99794e4b85d4a04266187c7
+      internalID: -349826206327146703
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_44
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9bd1002539c063142abbed430b952c81
+      internalID: -3087666657924363696
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_45
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9f38725aa66a7ab4b8f084ecbcdcec87
+      internalID: -2538362437140447897
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_46
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9a0845293e005da4788718e31739225d
+      internalID: 108656979122561377
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_47
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0e6e3ab8f4e5ce4499c6340101573847
+      internalID: -4140568459473294381
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GoblinMageRuneBreak_48
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4238dbddcb946254abefad88dc3665a2
+      internalID: -8587009462886771705
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 1dfcddde3fb3c77458929f392ba264ea
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      GoblinMageRuneBreak_00: 1117378542
+      GoblinMageRuneBreak_01: -2146009122
+      GoblinMageRuneBreak_02: 1930158986
+      GoblinMageRuneBreak_03: 1340655496
+      GoblinMageRuneBreak_04: 1779651402
+      GoblinMageRuneBreak_05: 1581197199
+      GoblinMageRuneBreak_06: 1086303788
+      GoblinMageRuneBreak_07: -1523030003
+      GoblinMageRuneBreak_08: 859676073
+      GoblinMageRuneBreak_09: 147228675
+      GoblinMageRuneBreak_10: -4278505910816867684
+      GoblinMageRuneBreak_11: -2217276046663143138
+      GoblinMageRuneBreak_12: 7987903287452876202
+      GoblinMageRuneBreak_13: 2529053565343491473
+      GoblinMageRuneBreak_14: 8986084537526589557
+      GoblinMageRuneBreak_15: -79741439128411598
+      GoblinMageRuneBreak_16: 6555745718796874917
+      GoblinMageRuneBreak_17: -2012357387969905263
+      GoblinMageRuneBreak_18: 7289147240058274838
+      GoblinMageRuneBreak_19: -5782567976535976860
+      GoblinMageRuneBreak_20: 1106758944160425370
+      GoblinMageRuneBreak_21: 5462250483397474841
+      GoblinMageRuneBreak_22: -6520816599809279866
+      GoblinMageRuneBreak_23: -3964050840351962760
+      GoblinMageRuneBreak_24: 1976640830729190886
+      GoblinMageRuneBreak_25: 827733710908791582
+      GoblinMageRuneBreak_26: 4745279385462356823
+      GoblinMageRuneBreak_27: -1512474475707865096
+      GoblinMageRuneBreak_28: 5795621302269450487
+      GoblinMageRuneBreak_29: 3026164351484345236
+      GoblinMageRuneBreak_30: 2594749274867259756
+      GoblinMageRuneBreak_31: -5186338706472375216
+      GoblinMageRuneBreak_32: 4197642180963557931
+      GoblinMageRuneBreak_33: -4708680786080326605
+      GoblinMageRuneBreak_34: 3701717887276083348
+      GoblinMageRuneBreak_35: 5557988359116848779
+      GoblinMageRuneBreak_36: 8825755914793616309
+      GoblinMageRuneBreak_37: 3482485719962472041
+      GoblinMageRuneBreak_38: 6019286649943538703
+      GoblinMageRuneBreak_39: -995898558227552153
+      GoblinMageRuneBreak_40: 1573243535192247130
+      GoblinMageRuneBreak_41: -5751853697289985971
+      GoblinMageRuneBreak_42: 2236779958369030744
+      GoblinMageRuneBreak_43: -349826206327146703
+      GoblinMageRuneBreak_44: -3087666657924363696
+      GoblinMageRuneBreak_45: -2538362437140447897
+      GoblinMageRuneBreak_46: 108656979122561377
+      GoblinMageRuneBreak_47: -4140568459473294381
+      GoblinMageRuneBreak_48: -8587009462886771705
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

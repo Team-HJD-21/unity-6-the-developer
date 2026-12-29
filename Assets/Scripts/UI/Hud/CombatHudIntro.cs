@@ -59,7 +59,7 @@ public sealed class CombatHudIntro : MonoBehaviour
         _battleReplay = false; Completed = true; SetProgress(1);
         Group.alpha = 1; Group.blocksRaycasts = Group.interactable = true;
         RevealMask.enabled = MaskGraphic.enabled = ScanGraphic.enabled = false;
-        if (_announcement != null) _announcement.Render(AnnouncementSeconds + 1, MessageFadeSeconds, MessageHoldSeconds, MessageEraseSeconds);
+        if (_announcement != null) _announcement.HideMessage();
     }
     private void Awake()
     {
@@ -86,7 +86,14 @@ public sealed class CombatHudIntro : MonoBehaviour
         bool ready = field && (_battleReplay || _app == null || (_app.IsInitialized && !_app.LocalInput.IsBlocked));
         if (!field)
         {
+            // 안내 Canvas는 HUD 밖에 있다. 첫 출격 전 대기는 유지하고, 도중 귀환한 안내는 소비한다.
+            if (_started && !_battleReplay)
+            {
+                CompleteEntry();
+                return;
+            }
             ClearBackdrop();
+            if (_announcement != null) _announcement.HideMessage();
             _elapsed = 0; _started = false; Group.alpha = 0; ScanGraphic.enabled = false; SetProgress(0); return;
         }
         if (!_started)
@@ -125,12 +132,22 @@ public sealed class CombatHudIntro : MonoBehaviour
     }
     private void ClearBackdrop()
     {
-        _announcement?.SetBackdropOpacity(0);
+        if (_announcement != null) _announcement.SetBackdropOpacity(0);
         _backdropInput?.Dispose();
         _backdropInput = null;
     }
 
-    private void OnDisable() => ClearBackdrop();
+    private void OnDisable()
+    {
+        if (_started && !Completed && !_battleReplay && Group != null && RevealMask != null && MaskGraphic != null &&
+            ScanGraphic != null && _maskMaterial != null && _scanMaterial != null)
+        {
+            CompleteEntry();
+            return;
+        }
+        ClearBackdrop();
+        if (_announcement != null) _announcement.HideMessage();
+    }
 
     private void SetProgress(float progress)
     {

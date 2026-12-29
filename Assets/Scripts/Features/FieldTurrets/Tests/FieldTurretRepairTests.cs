@@ -21,9 +21,13 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         {
             ResetRegistry();
             _definition = Track(ScriptableObject.CreateInstance<FieldTurretDefinition>());
+            var definitionStatus = Track(ScriptableObject.CreateInstance<FieldTurretStatus>());
+            SetField(_definition, "_sharedStatus", definitionStatus);
+            SetField(definitionStatus, "_powerPerPromotion", 0);
+            SetField(definitionStatus, "_healthPercentPerPromotion", 0f);
             SetField(_definition, "_id", "repair-test");
             SetField(_definition, "_maxHealth", 100);
-            SetField(_definition, "_power", 20);
+            SetField(definitionStatus, "_power", 20);
         }
 
         [TearDown]
