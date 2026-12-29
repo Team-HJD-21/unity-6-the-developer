@@ -93,28 +93,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 selected.Add(centerCell);
             }
 
-            var grid = definition.Geometry;
-            foreach (var footprint in _controlUnit.GetComponentsInChildren<CompositeCollider2D>())
-            {
-                if (!footprint || !footprint.enabled || footprint.isTrigger) continue;
-                Bounds bounds = footprint.bounds;
-                int minX = Math.Max(0, (int)Math.Floor((bounds.min.x - grid.MinimumX) / grid.CellWidth));
-                int maxX = Math.Min(grid.CellsX - 1, (int)Math.Floor((bounds.max.x - grid.MinimumX) / grid.CellWidth));
-                int minY = Math.Max(0, (int)Math.Floor((bounds.min.y - grid.MinimumY) / grid.CellHeight));
-                int maxY = Math.Min(grid.CellsY - 1, (int)Math.Floor((bounds.max.y - grid.MinimumY) / grid.CellHeight));
-                for (int y = minY; y <= maxY; y++)
-                for (int x = minX; x <= maxX; x++)
-                {
-                    int index = definition.GetCellIndex(x, y);
-                    if (!definition.CapturableCells[index]) continue;
-                    double left = grid.MinimumX + x * grid.CellWidth;
-                    double bottom = grid.MinimumY + y * grid.CellHeight;
-                    if (bounds.max.x <= left || bounds.min.x >= left + grid.CellWidth ||
-                        bounds.max.y <= bottom || bounds.min.y >= bottom + grid.CellHeight || !selected.Add(index))
-                        continue;
-                    cells.Add(index);
-                }
-            }
+            foreach (int index in ControlUnitFootprintCells(definition))
+                if (definition.CapturableCells[index] && selected.Add(index)) cells.Add(index);
             if (cells.Count == 0)
                 throw new InvalidOperationException("CU footprint must overlap at least one capturable land cell.");
             return cells;
@@ -224,6 +204,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var grid = definition.Geometry;
             var mask = definition.CapturableCells.ToArray();
             bool changed = false;
+            foreach (int index in ControlUnitFootprintCells(definition))
+            {
+                if (mask[index]) continue;
+                mask[index] = true;
+                changed = true;
+            }
+            return changed ? new RegionGridDefinition(grid, definition.RegionIds, mask) : definition;
+        }
+
+        private IEnumerable<int> ControlUnitFootprintCells(RegionGridDefinition definition)
+        {
+            var grid = definition.Geometry;
             foreach (var footprint in _controlUnit.GetComponentsInChildren<CompositeCollider2D>())
             {
                 if (!footprint || !footprint.enabled || footprint.isTrigger) continue;
@@ -240,14 +232,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     if (bounds.max.x <= left || bounds.min.x >= left + grid.CellWidth ||
                         bounds.max.y <= bottom || bounds.min.y >= bottom + grid.CellHeight)
                         continue;
-                    int index = definition.GetCellIndex(x, y);
-                    if (mask[index]) continue;
-                    mask[index] = true;
-                    changed = true;
+                    yield return definition.GetCellIndex(x, y);
                 }
             }
-            return changed ? new RegionGridDefinition(grid, definition.RegionIds, mask) : definition;
         }
+
         // 지형의 통행 가능성과 별도로 지정 진입로 등을 점유 분모에서 뺍니다. 선/점 접촉만으로 이웃 셀을 제외하지 않습니다.
         private RegionGridDefinition WithCaptureExclusions(RegionGridDefinition definition)
         {
