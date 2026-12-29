@@ -68,7 +68,7 @@ public sealed class EncounterRequestIntegrationTests
         var catalog = EnemySquadPresetCatalog.Load();
         Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
         var pipeline = new EncounterPipeline(match, executor, catalog, new EncounterBudgetSettings(), () => region);
-        // 아직 비어 있는 Stage1의 66% 슬롯은 건드리지 않고 테스트 매치에서만 구별 가능한 다른 분대를 연결합니다.
+        // Stage1의 실제 설정과 독립적으로 사건 ID 충돌을 검증하기 위해 이 매치의 66% 슬롯에만 늑대 분대를 연결합니다.
         Assert.That(catalog.TryGetPreset("AssassinSquad", out var wolves), Is.True);
         pipeline.BindFieldBossSquads(pair, wolves);
         Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan33, out var reason), Is.True, reason);

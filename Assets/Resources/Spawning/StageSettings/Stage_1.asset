@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Stage_1
   m_EditorClassIdentifier: Assembly-CSharp::StageEncounterSettings
   fieldBossSquad33: {fileID: 11400000, guid: 42d1cfdbd64a479db3fb87d61636aa11, type: 2}
-  fieldBossSquad66: {fileID: 0}
+  fieldBossSquad66: {fileID: 11400000, guid: e75d66da5ad84a028148fb3de7326f31, type: 2}

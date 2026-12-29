@@ -68,14 +68,18 @@ public sealed class EncounterEventSpawnTests
         Assert.That(StageEncounterSettings.Load("../StageSettings/Stage_1"), Is.Null);
     }
 
-    /// <summary>Stage1의 33% 설정이 카탈로그에 등록된 킹·퀸 분대를 직접 참조하는지 확인합니다.</summary>
-    [Test]
-    public void Stage1_FirstFieldBossUsesRegisteredSlimePair()
+    /// <summary>Stage1의 두 단계가 각각 카탈로그에 등록된 전용 분대를 참조하고 일반 자동 편성에서는 제외되는지 확인합니다.</summary>
+    /// <param name="thresholdPercent">Stage1에서 조회할 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+    /// <param name="squadId">해당 단계에서 사용할 분대의 카탈로그 ID입니다.</param>
+    [TestCase(33, "MidbossSlimePair")]
+    [TestCase(66, "MidbossGoblinMage")]
+    public void Stage1_UsesRegisteredFieldBossSquad(int thresholdPercent, string squadId)
     {
         var settings = StageEncounterSettings.Load("Stage_1");
         Assert.That(settings, Is.Not.Null);
-        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset("MidbossSlimePair", out var pair), Is.True);
-        Assert.That(settings.FieldBossSquad33, Is.SameAs(pair));
+        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset(squadId, out var preset), Is.True);
+        Assert.That(thresholdPercent == 33 ? settings.FieldBossSquad33 : settings.FieldBossSquad66, Is.SameAs(preset));
+        Assert.That(preset.ExcludeFromProduction, Is.True);
     }
 
     /// <summary>한 단계만 비운 테스트 설정에서 다른 단계의 분대나 이전에 연결한 분대로 대체하지 않는지 확인합니다.</summary>
@@ -525,58 +529,102 @@ public sealed class Stage1WaveEventIntegrationTests
         VerifyMidbossSlimes(binding);
     }
 
-    /// <summary>현재 매치의 스포너와 실제 개체 ID를 대조합니다. 같은 사건을 다시 요청해도 죽은 파트너가 돌아오면 안 됩니다.</summary>
-    /// <param name="binding">Stage1의 스폰 지점과 현재 매치의 전장 상태를 제공하는 호스트 연결부입니다.</param>
-    private static void VerifyMidbossSlimes(EncounterSceneBinding binding)
+    /// <summary>같은 Stage1 매치에서 33% 분대를 처치한 뒤 66% 사건을 요청합니다. 각 사건을 다시 보내도 추가 생성이 없어야 합니다.</summary>
+    /// <returns>정규 생산을 기다린 뒤 실제 점유율 판정은 생략하고 Core 승인 이후의 분대 요청을 순서대로 실행합니다.</returns>
+    [UnityTest, Explicit("Stage_1 호스트의 33% 슬라임과 66% 고블린 메이지 순차 생성 검증")]
+    public System.Collections.IEnumerator Stage1_SpawnsSlimePairAt33AndGoblinMageAt66()
+    {
+        PrepareStage1Host();
+        yield return new EnterPlayMode();
+        var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
+        Assert.That(binding, Is.Not.Null);
+        yield return WaitForRegularWave(binding);
+
+        var slimes = RequestFieldBoss(binding, 33, Guid.NewGuid(), 1);
+        var pair = ResolveSlimePair(slimes);
+        pair.King.GetComponent<EnemyHealth>().TakeDamage(9999);
+        pair.Queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(pair.King.GetComponent<EnemyHealth>().IsDead, Is.True);
+        Assert.That(pair.Queen.GetComponent<EnemyHealth>().IsDead, Is.True);
+
+        int beforeMage = binding.ActiveEnemyCount;
+        var mage = RequestFieldBoss(binding, 66, Guid.NewGuid(), 2);
+        Assert.That(mage.PresetId, Is.EqualTo("MidbossGoblinMage"));
+        Assert.That(mage.ActorIds, Has.Count.EqualTo(1));
+        Assert.That(slimes.ActorIds.Intersect(mage.ActorIds), Is.Empty);
+        Assert.That(binding.ActiveEnemyCount, Is.EqualTo(beforeMage + 1));
+
+        // 일반 메이지나 다른 개체가 생성된 경우를 구분하기 위해 반환된 ID를 실제 네트워크 중간보스와 대조합니다.
+        var bosses = UnityEngine.Object.FindObjectsByType<GoblinMageBossAbility>(FindObjectsSortMode.None)
+            .Where(actor => actor.GetComponent<EnemyNetworkController>().IsSpawned).ToArray();
+        Assert.That(bosses, Has.Length.EqualTo(1));
+        Assert.That(bosses[0].GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId,
+            Is.EqualTo(mage.ActorIds[0]));
+
+        Assert.That(RequestFieldBoss(binding, 33, slimes.EventId, 3), Is.SameAs(slimes));
+        Assert.That(RequestFieldBoss(binding, 66, mage.EventId, 4), Is.SameAs(mage));
+        Assert.That(binding.ActiveEnemyCount, Is.EqualTo(beforeMage + 1));
+    }
+
+    /// <summary>호스트에 실제로 연결된 단계별 분대를 조회해 일반 스폰 지점에서 생성을 요청합니다. 테스트용 분대를 주입하지 않습니다.</summary>
+    /// <param name="binding">Stage1의 매치와 전장 상태를 제공하는 호스트 연결부입니다.</param>
+    /// <param name="thresholdPercent">Core가 승인했다고 가정하는 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+    /// <param name="eventId">같은 사건을 재요청할 때 유지하는 식별자입니다.</param>
+    /// <param name="sequence">재요청을 포함해 매번 증가시키는 요청 순번입니다.</param>
+    /// <returns>해당 사건의 실제 생성 지점과 개체 ID를 담은 최초 성공 결과입니다.</returns>
+    private static FieldBossSpawnResult RequestFieldBoss(EncounterSceneBinding binding, int thresholdPercent, Guid eventId, long sequence)
     {
         Assert.That(binding.IsServer, Is.True);
         var pipeline = (EncounterPipeline)typeof(EncounterSceneBinding).GetField("_pipeline", Private).GetValue(binding);
         var snapshot = ((Func<BattlefieldSpatialSnapshot>)typeof(EncounterSceneBinding)
             .GetField("_snapshotProvider", Private).GetValue(binding))();
         var region = UnityEngine.Object.FindAnyObjectByType<TeamHJD.Game.Bootstrap.SceneComposition.RegionSceneBinding>().Source.Snapshot;
-        // 테스트에서 분대를 주입하면 씬 설정과 매치 연결이 누락되어도 통과하므로 실제 파이프라인의 결과만 조회합니다.
-        Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out var reason), Is.True, reason);
-        Assert.That(plan.PresetId.Value, Is.EqualTo("MidbossSlimePair"));
+        Assert.That(pipeline.TryGetFieldBossPlan(thresholdPercent, out var plan, out var reason), Is.True, reason);
+        var context = new EncounterExecutionContext(binding.BoundMatchId, sequence, snapshot.Revision,
+            EncounterRequestSource.StageProgression, plan.PresetId.Value, requestGuid: Guid.NewGuid(),
+            causeEventId: eventId, origin: plan.Origin);
+        Assert.That(pipeline.SpawnEventPreset(snapshot, region, plan.PresetId.Value, plan.SetCount, context,
+            out string message, out _, out var result), Is.True, message);
+        Assert.That(result.EventId, Is.EqualTo(eventId));
+        Assert.That(pipeline.Executor.SpawnPointList.TryGetSpawnPoint(result.SpawnPointId, out _), Is.True);
+        return result;
+    }
 
-        long sequence = 0;
-        FieldBossSpawnResult Request(Guid eventId)
-        {
-            var context = new EncounterExecutionContext(binding.BoundMatchId, ++sequence, snapshot.Revision,
-                EncounterRequestSource.StageProgression, plan.PresetId.Value, requestGuid: Guid.NewGuid(),
-                causeEventId: eventId, origin: plan.Origin);
-            Assert.That(pipeline.SpawnEventPreset(snapshot, region, plan.PresetId.Value, plan.SetCount, context,
-                out string message, out _, out var result), Is.True, message);
-            return result;
-        }
+    /// <summary>생성 결과의 두 ID가 서로 짝을 맺은 킹과 퀸인지 확인합니다.</summary>
+    /// <param name="result">Stage1의 33% 사건에서 받은 생성 결과입니다.</param>
+    /// <returns>광폭화 전의 킹과 퀸입니다.</returns>
+    private static (SlimeMidbossEnrage King, SlimeMidbossEnrage Queen) ResolveSlimePair(FieldBossSpawnResult result)
+    {
+        Assert.That(result.PresetId, Is.EqualTo("MidbossSlimePair"));
+        Assert.That(result.ActorIds, Has.Count.EqualTo(2));
+        var members = UnityEngine.Object.FindObjectsByType<SlimeMidbossEnrage>(FindObjectsSortMode.None)
+            .Where(actor => actor.IsSpawned && result.ActorIds.Contains(
+                actor.GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId)).ToArray();
+        Assert.That(members, Has.Length.EqualTo(2));
+        var king = members.Single(actor => actor.TryGetComponent<SlimeKingSpikeAbility>(out _));
+        var queen = members.Single(actor => actor.TryGetComponent<SlimeQueenVolleyAbility>(out _));
+        Assert.That(king.Partner, Is.SameAs(queen.transform));
+        Assert.That(queen.Partner, Is.SameAs(king.transform));
+        Assert.That(king.IsEnraged || queen.IsEnraged, Is.False);
+        return (king, queen);
+    }
 
-        (SlimeMidbossEnrage King, SlimeMidbossEnrage Queen) ResolvePair(FieldBossSpawnResult result)
-        {
-            Assert.That(result.ActorIds, Has.Count.EqualTo(2));
-            Assert.That(pipeline.Executor.SpawnPointList.TryGetSpawnPoint(result.SpawnPointId, out _), Is.True);
-            var members = UnityEngine.Object.FindObjectsByType<SlimeMidbossEnrage>(FindObjectsSortMode.None)
-                .Where(actor => actor.IsSpawned && result.ActorIds.Contains(
-                    actor.GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId)).ToArray();
-            Assert.That(members, Has.Length.EqualTo(2));
-            var king = members.Single(actor => actor.TryGetComponent<SlimeKingSpikeAbility>(out _));
-            var queen = members.Single(actor => actor.TryGetComponent<SlimeQueenVolleyAbility>(out _));
-            Assert.That(king.Partner, Is.SameAs(queen.transform));
-            Assert.That(queen.Partner, Is.SameAs(king.transform));
-            Assert.That(king.IsEnraged || queen.IsEnraged, Is.False);
-            return (king, queen);
-        }
-
-        var first = Request(Guid.NewGuid());
-        var second = Request(Guid.NewGuid());
+    /// <summary>같은 사건을 다시 요청해도 죽은 파트너가 돌아오지 않고, 광폭화가 다른 분대로 전파되지 않아야 합니다.</summary>
+    /// <param name="binding">두 슬라임 분대를 생성할 Stage1의 호스트 연결부입니다.</param>
+    private static void VerifyMidbossSlimes(EncounterSceneBinding binding)
+    {
+        var first = RequestFieldBoss(binding, 33, Guid.NewGuid(), 1);
+        var second = RequestFieldBoss(binding, 33, Guid.NewGuid(), 2);
         Assert.That(first.ActorIds.Intersect(second.ActorIds), Is.Empty);
-        var firstPair = ResolvePair(first);
-        var secondPair = ResolvePair(second);
+        var firstPair = ResolveSlimePair(first);
+        var secondPair = ResolveSlimePair(second);
         firstPair.King.GetComponent<EnemyHealth>().TakeDamage(9999);
         Assert.That(firstPair.Queen.IsEnraged, Is.True);
         Assert.That(secondPair.Queen.IsEnraged || secondPair.King.IsEnraged, Is.False);
         secondPair.Queen.GetComponent<EnemyHealth>().TakeDamage(9999);
         Assert.That(secondPair.King.IsEnraged, Is.True);
         int survivors = binding.ActiveEnemyCount;
-        Assert.That(Request(first.EventId), Is.SameAs(first));
+        Assert.That(RequestFieldBoss(binding, 33, first.EventId, 3), Is.SameAs(first));
         Assert.That(binding.ActiveEnemyCount, Is.EqualTo(survivors));
     }
 
