@@ -71,7 +71,7 @@ namespace Map
             [Tooltip("Override the material appearance of the region lines drawn across land.")]
             public bool OverrideAppearance;
             public CapturedStyle Captured = new();
-            public AccessStyle Available = new();
+            public AvailableStyle Available = new();
             public AccessStyle Locked = new();
 
             [System.Serializable]
@@ -102,7 +102,15 @@ namespace Map
             }
 
             [System.Serializable]
-            internal sealed class AccessStyle : LineStyle
+            internal sealed class AvailableStyle : AccessStyle
+            {
+                public bool SeparateOuterPlacement;
+                [Range(-1, 1), Tooltip("미해금 쪽 파란선 위치. 음수일수록 잠금 구역 안쪽으로 이동합니다.")]
+                public float OuterLinePlacement;
+            }
+
+            [System.Serializable]
+            internal class AccessStyle : LineStyle
             {
                 [Min(.01f), Tooltip("빛과 중심선을 그리는 전체 폭 (월드 단위)")] public float BandWidth;
                 [Range(0, 1)] public float LinePlacement;

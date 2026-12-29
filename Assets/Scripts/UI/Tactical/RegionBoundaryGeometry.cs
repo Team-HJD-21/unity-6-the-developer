@@ -14,12 +14,14 @@ public readonly struct RegionBoundarySegment
     public Vector2 Inward { get; }
 
     internal float BandLimit { get; }
+    internal bool FacesLocked { get; }
 
     public RegionBoundarySegment(Vector2 start, Vector2 end) : this(start, end, float.PositiveInfinity) { }
 
-    internal RegionBoundarySegment(Vector2 start, Vector2 end, float bandLimit)
+    internal RegionBoundarySegment(Vector2 start, Vector2 end, float bandLimit, bool facesLocked = false)
     {
         BandLimit = bandLimit;
+        FacesLocked = facesLocked;
         Start = start;
         End = end;
         var direction = (end - start).normalized;
@@ -69,8 +71,8 @@ public static class RegionBoundaryGeometry
 
             Vector2 worldStart = ToWorld(grid, start);
             Vector2 worldEnd = ToWorld(grid, end);
-            AddSide(left, new RegionBoundarySegment(worldStart, worldEnd));
-            AddSide(right, new RegionBoundarySegment(worldEnd, worldStart));
+            AddSide(left, new RegionBoundarySegment(worldStart, worldEnd, float.PositiveInfinity, right == TacticalPresentationRules.CellState.Locked));
+            AddSide(right, new RegionBoundarySegment(worldEnd, worldStart, float.PositiveInfinity, left == TacticalPresentationRules.CellState.Locked));
         }
 
         void AddSide(TacticalPresentationRules.CellState state, RegionBoundarySegment segment)
@@ -226,7 +228,7 @@ public static class RegionBoundaryGeometry
                 return;
             }
             if (opposite == 0) return;
-            if (state == (int)TacticalPresentationRules.CellState.Available) available.Add(new RegionBoundarySegment(World(a), World(b), bandLimit));
+            if (state == (int)TacticalPresentationRules.CellState.Available) available.Add(new RegionBoundarySegment(World(a), World(b), bandLimit, opposite == (int)TacticalPresentationRules.CellState.Locked));
             else if (state == (int)TacticalPresentationRules.CellState.Locked) locked.Add(new RegionBoundarySegment(World(a), World(b), bandLimit));
         }
 
@@ -315,7 +317,7 @@ public static class RegionBoundaryGeometry
         }
     }
 
-    internal static IEnumerable<(RegionBoundarySegment Edge, Vector2 Start, Vector2 End, bool OpenStart, bool OpenEnd)> JoinAccessEdges(
+    internal static IEnumerable<(RegionBoundarySegment Edge, Vector2 Start, Vector2 End, bool OpenStart, bool OpenEnd, bool MixedStart, bool MixedEnd)> JoinAccessEdges(
         IReadOnlyList<RegionBoundarySegment> edges, float fieldWidth = 0)
     {
         var starts = new Dictionary<Vector2, List<RegionBoundarySegment>>();
@@ -327,9 +329,9 @@ public static class RegionBoundaryGeometry
         }
         foreach (var edge in edges)
         {
-            var start = Join(ends, edge.Start, edge, true, out bool openStart);
-            var end = Join(starts, edge.End, edge, false, out bool openEnd);
-            yield return (edge, start, end, openStart, openEnd);
+            var start = Join(ends, edge.Start, edge, true, out bool openStart, out bool mixedStart);
+            var end = Join(starts, edge.End, edge, false, out bool openEnd, out bool mixedEnd);
+            yield return (edge, start, end, openStart, openEnd, mixedStart, mixedEnd);
         }
 
         static void Add(Dictionary<Vector2, List<RegionBoundarySegment>> lookup, Vector2 point, RegionBoundarySegment edge)
@@ -339,8 +341,9 @@ public static class RegionBoundaryGeometry
         }
 
         Vector2 Join(Dictionary<Vector2, List<RegionBoundarySegment>> lookup, Vector2 point,
-            RegionBoundarySegment edge, bool atStart, out bool open)
+            RegionBoundarySegment edge, bool atStart, out bool open, out bool mixed)
         {
+            mixed = false;
             open = true;
             var normal = edge.Inward;
             if (!lookup.TryGetValue(point, out var candidates)) return normal;
@@ -358,6 +361,7 @@ public static class RegionBoundaryGeometry
                 if (fieldWidth <= 0 || (atStart ? -turn : turn) < .999f) continue;
                 float width = Mathf.Min(fieldWidth, edge.BandLimit);
                 if (width <= 0) continue;
+                mixed = edge.FacesLocked != other.FacesLocked;
                 corner = normal + adjacent * (Mathf.Min(fieldWidth, other.BandLimit) / width);
                 open = false;
             }

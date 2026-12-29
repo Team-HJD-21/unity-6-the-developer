@@ -28,6 +28,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
 
     private readonly List<RegionBoundarySegment> _shore = new();
     private readonly List<(int Previous, int Next)> _shoreNeighbors = new();
+    private readonly List<float> _shoreLengths = new();
     private Color[] _shoreWeights = Array.Empty<Color>(), _shoreBlend = Array.Empty<Color>();
     internal readonly List<(RegionBoundarySegment Edge, Color Start, Color Middle, Color End)> ShoreLines = new();
 
@@ -111,6 +112,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         _shore.Clear();
         _shoreJoins.Clear();
         _shoreNeighbors.Clear();
+        _shoreLengths.Clear();
         if (!_shoreMap || _shoreLand == null) return;
         var bounds = _shoreMap.cellBounds;
         int width = bounds.size.x;
@@ -193,6 +195,7 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             var inset = new RegionBoundarySegment(
                 InsetCorner(edge.Start, startJoin), InsetCorner(edge.End, endJoin));
             _shore.Add(inset);
+            _shoreLengths.Add(Vector2.Distance(inset.Start, inset.End));
             _shoreJoins[inset] = (startJoin, endJoin);
         }
 
@@ -371,22 +374,27 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             _shoreWeights[i] = state == TacticalPresentationRules.CellState.Unoccupied ? Color.clear : ShoreWeights(state);
         }
 
-        // 점유 대상이 아닌 구간은 같은 해안선의 양 끝 색만 이어 줍니다.
+        // 점유 대상이 아닌 구간은 양쪽 해안의 색을 실제 길이에 따라 이어 준다.
         for (int i = 0; i < _shore.Count; i++)
         {
             int first = _shoreNeighbors[i].Next;
             if (_shoreWeights[i].a == 0 || first < 0 || _shoreWeights[first].a > 0) continue;
             int end = first, count = 0;
+            float length = 0;
             while (end >= 0 && _shoreWeights[end].a == 0 && count < _shore.Count)
             {
+                length += _shoreLengths[end];
                 count++;
                 end = _shoreNeighbors[end].Next;
             }
-            if (end < 0 || _shoreWeights[end].a == 0) continue;
+            if (end < 0 || _shoreWeights[end].a == 0 || length <= 0) continue;
             int current = first;
-            for (int j = 1; j <= count; j++)
+            float distance = 0;
+            for (int j = 0; j < count; j++)
             {
-                _shoreWeights[current] = Color.Lerp(_shoreWeights[i], _shoreWeights[end], j / (count + 1f));
+                float half = _shoreLengths[current] * .5f;
+                _shoreWeights[current] = Color.Lerp(_shoreWeights[i], _shoreWeights[end], (distance + half) / length);
+                distance += 2 * half;
                 current = _shoreNeighbors[current].Next;
             }
         }
@@ -395,19 +403,45 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         {
             var (previous, next) = _shoreNeighbors[i];
             Color center = _shoreWeights[i];
-            _shoreBlend[i] = center * .5f + (Sample(_shoreWeights, previous, center) + Sample(_shoreWeights, next, center)) * .25f;
-        }
-        for (int i = 0; i < _shore.Count; i++)
-        {
-            if (_shoreWeights[i].a == 0) continue;
-            var (previous, next) = _shoreNeighbors[i];
-            Color middle = _shoreBlend[i];
-            ShoreLines.Add((_shore[i], (middle + Sample(_shoreBlend, previous, middle)) * .5f,
-                middle, (middle + Sample(_shoreBlend, next, middle)) * .5f));
+            // 해금선 사이에 한 타일 이하로 걸친 잠금색만 제거한다. 점유선은 유지한다.
+            bool isolated = center == Color.blue && _shoreLengths[i] <= 1.001f &&
+                previous >= 0 && next >= 0 && _shoreWeights[previous] == Color.green && _shoreWeights[next] == Color.green;
+            _shoreBlend[i] = isolated ? Color.green : center;
         }
 
-        Color Sample(Color[] colors, int index, Color fallback) =>
-            index < 0 || _shoreWeights[index].a == 0 ? fallback : colors[index];
+        for (int i = 0; i < _shore.Count; i++)
+        {
+            if (_shoreBlend[i].a == 0) continue;
+            float length = _shoreLengths[i];
+            ShoreLines.Add((_shore[i], BlendAt(i, 0), BlendAt(i, length * .5f), BlendAt(i, length)));
+        }
+
+        Color BlendAt(int index, float offset) =>
+            (Along(index, offset, false) + Along(index, _shoreLengths[index] - offset, true)) * .5f;
+
+        // 양방향으로 해안선을 따라가며 거리 구간별 가중치를 합산한다.
+        Color Along(int index, float distance, bool forward)
+        {
+            const float radius = 2f;
+            Color sum = Color.clear;
+            float remaining = 1f;
+            for (int n = 0; n < _shore.Count; n++)
+            {
+                var color = _shoreBlend[index];
+                var neighbors = _shoreNeighbors[index];
+                int next = forward ? neighbors.Next : neighbors.Previous;
+                if (distance >= radius || next < 0 || _shoreBlend[next].a == 0)
+                    return sum + color * remaining;
+
+                float t = distance / radius;
+                float tail = 1f - t * (1.5f - .5f * t * t);
+                sum += color * (remaining - tail);
+                remaining = tail;
+                index = next;
+                distance += _shoreLengths[index];
+            }
+            return sum + _shoreBlend[index] * remaining;
+        }
 
         return facilityStateChanged;
 
@@ -881,7 +915,8 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             if (ShowFacilities) foreach (var facility in Facilities)
             {
                 if (facility.State == TacticalPresentationRules.CellState.Unoccupied) continue;
-                foreach (var edge in facility.Edges) AddFacilityOutline(edge, facility.State);
+                foreach (var (edge, start, end) in facility.FieldEdges)
+                    AddFacilityOutline(edge, start, end, facility.State);
             }
             Upload(_fixedOutlineMesh);
             ClearGeometry();
@@ -894,15 +929,15 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
             AddStrip(edge, -start, -end, -1, 0, 1, 7, startTint, endTint);
         }
 
-        void AddFacilityOutline(RegionBoundarySegment edge, TacticalPresentationRules.CellState state)
+        void AddFacilityOutline(RegionBoundarySegment edge, Vector2 start, Vector2 end, TacticalPresentationRules.CellState state)
         {
             float mode = state == TacticalPresentationRules.CellState.Captured ? 4 :
                 state == TacticalPresentationRules.CellState.Available ? 5 : 6;
             var offset = OutlinePositionOffset(false);
             var translated = new RegionBoundarySegment(edge.Start + offset, edge.End + offset);
-            Vector2 normal = edge.Inward * (OutlineWidth(false) * .5f);
-            AddStrip(translated, normal, normal, 1, 0, 1, mode);
-            AddStrip(translated, -normal, -normal, -1, 0, 1, mode);
+            float radius = OutlineWidth(false) * .5f;
+            AddStrip(translated, start * radius, end * radius, 1, 0, 1, mode);
+            AddStrip(translated, -start * radius, -end * radius, -1, 0, 1, mode);
         }
         AddAccessStrips(locked, lockWidth, 2);
         AddAccessStrips(available, availableWidth, 3);
@@ -1009,26 +1044,44 @@ public sealed class FieldTerritoryRenderer : MonoBehaviour
         {
             var style = mode == 3 ? ground?.Available : ground?.Locked;
             Vector2 offset = style?.PositionOffset ?? Vector2.zero;
-            foreach (var (edge, start, end, openStart, openEnd) in RegionBoundaryGeometry.JoinAccessEdges(segments, width))
+            foreach (var (edge, start, end, openStart, openEnd, mixedStart, mixedEnd) in RegionBoundaryGeometry.JoinAccessEdges(segments, width))
             {
                 var (from, to, transition) = mode == 3 ? Motion(edge) : (Vector2.zero, Vector2.zero, 0f);
-                AddAccessEdge(edge, start, end, openStart, openEnd, from, to, transition);
+                AddAccessEdge(edge, start, end, openStart, openEnd, mixedStart, mixedEnd, from, to, transition);
             }
 
             void AddAccessEdge(RegionBoundarySegment edge, Vector2 start, Vector2 end, bool openStart, bool openEnd,
-                Vector2 from, Vector2 to, float transition)
+                bool mixedStart, bool mixedEnd, Vector2 from, Vector2 to, float transition)
             {
                 Vector2 delta = edge.End - edge.Start;
                 float bandWidth = Mathf.Min(width, edge.BandLimit);
                 Vector2 gap = delta.normalized * Mathf.Min(delta.magnitude * .49f, (style?.CornerGap ?? 1f) * Mathf.Min(bandWidth * .65f, delta.magnitude * .18f));
                 // 중심선이 띠 가장자리에서 잘리지 않도록 발광 영역까지 함께 옮깁니다.
-                float placement = ((style?.LinePlacement ?? .48f) - .5f) * bandWidth;
-                var trimmed = new RegionBoundarySegment(edge.Start + offset + start * placement + (openStart ? gap : Vector2.zero),
-                    edge.End + offset + end * placement - (openEnd ? gap : Vector2.zero));
+                float inner = style?.LinePlacement ?? .48f;
+                float outer = ground?.Available.OuterLinePlacement ?? inner;
+                bool split = mode == 3 && ground?.Available.SeparateOuterPlacement == true && !Mathf.Approximately(inner, outer);
+                float placement = ((split && edge.FacesLocked ? outer : inner) - .5f) * bandWidth;
+                Vector2 a = start * placement, b = end * placement;
+                // 서로 다른 파란선의 끝은 기존 길이에서 직각으로 자르고 폭 방향으로만 옮긴다.
+                if (split && mixedStart)
+                {
+                    a = edge.Inward * placement + (start - edge.Inward) * (inner * bandWidth);
+                    start = edge.Inward;
+                }
+                if (split && mixedEnd)
+                {
+                    b = edge.Inward * placement + (end - edge.Inward) * (inner * bandWidth);
+                    end = edge.Inward;
+                }
+                var trimmed = new RegionBoundarySegment(edge.Start + offset + a + (openStart ? gap : Vector2.zero),
+                    edge.End + offset + b - (openEnd ? gap : Vector2.zero));
                 float trimScale = transition == 4 ? 1 - Vector2.Distance(from, to) / delta.magnitude : 1;
                 Vector2 oldStart = from + (openStart ? gap * (trimScale - 1) : Vector2.zero);
                 Vector2 oldEnd = to - (openEnd ? gap * (trimScale - 1) : Vector2.zero);
-                AddStrip(trimmed, start * bandWidth, end * bandWidth, 1, openStart ? -1 : 0, openEnd ? 1 : 0,
+                // 분리된 끝은 길이를 줄이지 않고 기존 끝 페이드만 적용한다.
+                bool fadeStart = openStart || (split && mixedStart);
+                bool fadeEnd = openEnd || (split && mixedEnd);
+                AddStrip(trimmed, start * bandWidth, end * bandWidth, 1, fadeStart ? -1 : 0, fadeEnd ? 1 : 0,
                     mode, new Color(oldStart.x, oldStart.y, 0, 0), new Color(oldEnd.x, oldEnd.y, 0, 0), transition);
             }
         }

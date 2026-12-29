@@ -183,10 +183,18 @@ Shader "The Developer/World/FieldTerritory"
                 float glowStrength = coast ? _OutlineStroke.z : customGround ? intensity.y : .23;
                 float glowFalloff = coast ? _OutlineStroke.w : customGround ? lighting.w : 2;
                 float sweepStrength = coast ? _OutlineSweep.w : (customGround ? lighting.y : .44);
-                float opacity = coreStroke * (coreOpacity + .18 * sweep * sweepStrength / .44)
-                                + pow(glow, glowFalloff) * glowStrength;
-                if (customGround)
+                float opacity;
+                if (coast)
+                {
+                    // 해안과 시설 윤곽은 중심에서 양쪽 끝까지 그리드와 같은 방식으로 감쇠한다.
+                    opacity = GroundLight(x, _OutlineStroke.x, coreOpacity, .55, glowStrength, glowFalloff)
+                              * (1 - smoothstep(.8, 1, x));
+                }
+                else if (customGround)
                     opacity = GroundLight(x, shape.x, coreOpacity, .18, glowStrength, glowFalloff) * (1 - smoothstep(.4, .5, x));
+                else
+                    opacity = coreStroke * (coreOpacity + .18 * sweep * sweepStrength / .44)
+                              + pow(glow, glowFalloff) * glowStrength;
                 float alpha = coast ? outline.a : customGround
                     ? groundColor.a * (available ? _GroundVisibility.y : _GroundVisibility.z) : 1;
                 float visibility = blendedShore ? lerp(_ShowAccess, _BoundaryBlend, shoreBlend.r)
@@ -311,7 +319,7 @@ Shader "The Developer/World/FieldTerritory"
                 Layer(paint, _AvailableTint.rgb, seal * .83);
                 return half4(paint.rgb / max(.001, paint.a), paint.a);
             }
-            half4 UnderFacilities(half4 boundaryColor, float2 world)
+            half4 UnderFacilities(half4 boundaryColor, float2 world, bool gridLine)
             {
                 if (_FacilityBounds.z <= 0) return boundaryColor;
                 float2 uv = (world - _FacilityBounds.xy) / _FacilityBounds.zw;
@@ -321,7 +329,8 @@ Shader "The Developer/World/FieldTerritory"
                 float3 tint = (_OutlineCapturedColor.rgb * field.r + _OutlineAvailableColor.rgb * field.g
                     + _OutlineLockedColor.rgb * field.b) / max(.001, amount);
                 boundaryColor.rgb = lerp(boundaryColor.rgb, tint, amount);
-                boundaryColor.a *= (1 - field.a) * (1 - .65 * amount);
+                float fade = 1 - amount;
+                boundaryColor.a *= (1 - field.a) * (gridLine ? fade * fade : 1 - .65 * amount);
                 return boundaryColor;
             }
 
@@ -334,12 +343,15 @@ Shader "The Developer/World/FieldTerritory"
                     if (any(land < 0) || any(land >= 1)) discard;
                     clip(SAMPLE_TEXTURE2D(_LandMask,sampler_LandMask,land).r - .5);
                     if (input.uv.z < .5 || (input.uv.z > 1.5 && input.uv.z < 3.5))
-                        proximity *= smoothstep(.30, 1, SAMPLE_TEXTURE2D(_ShoreDistance,sampler_ShoreDistance,land).r);
+                    {
+                        float shoreFade = smoothstep(.40, 1, SAMPLE_TEXTURE2D(_ShoreDistance,sampler_ShoreDistance,land).r);
+                        proximity *= shoreFade * shoreFade;
+                    }
                 }
                 if (input.uv.z > 3.5) return AccessLine(input.uv, input.world, proximity, input.shoreBlend);
-                if (input.uv.z > 1.5) return UnderFacilities(AccessLine(input.uv, input.world, proximity, input.shoreBlend), input.world);
+                if (input.uv.z > 1.5) return UnderFacilities(AccessLine(input.uv, input.world, proximity, input.shoreBlend), input.world, true);
                 if (_GroundOverride > .5 && _GroundVisibility.x < .5) return 0;
-                if (input.uv.z > .5) return UnderFacilities(Expansion(input.uv.xy, input.world, proximity), input.world);
+                if (input.uv.z > .5) return UnderFacilities(Expansion(input.uv.xy, input.world, proximity), input.world, false);
                 // Keep the captured rail's existing cycle and intensity at the default profile values.
                 bool customGround = _GroundOverride > .5;
                 float capturedMode = customGround ? _GroundCapturedSweep.z : 0;
@@ -356,7 +368,7 @@ Shader "The Developer/World/FieldTerritory"
                     visibility *= 1 - smoothstep(0, .65, _AccessSweepProgress);
                 else if (input.uv.w > 1.5 && input.uv.w < 2.5)
                     visibility *= smoothstep(.2, 1, _AccessSweepProgress);
-                return UnderFacilities(half4(color.rgb, color.a * visibility * proximity), input.world);
+                return UnderFacilities(half4(color.rgb, color.a * visibility * proximity), input.world, true);
             }
             ENDHLSL
         }

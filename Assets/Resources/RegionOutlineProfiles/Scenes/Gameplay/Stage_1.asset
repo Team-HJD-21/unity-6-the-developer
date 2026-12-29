@@ -63,14 +63,16 @@ MonoBehaviour:
       SweepSpeed: 3.6
       SweepStrength: 0.85
       SweepLength: 1
-      GlowFalloff: 2
+      GlowFalloff: 1
       BandWidth: 0.79
       LinePlacement: 0.417
-      CornerGap: 0
-      EndFadeLength: 0.25199997
-      EndFalloff: 0.9
-      CoreOpacity: 0.78
+      CornerGap: 1
+      EndFadeLength: 0.252
+      EndFalloff: 1.76
+      CoreOpacity: 0.367
       GlowStrength: 0.65
+      SeparateOuterPlacement: 1
+      OuterLinePlacement: -0.332
     Locked:
       Visible: 1
       LineColor: {r: 1, g: 0.68, b: 0.28, a: 1}
@@ -80,9 +82,9 @@ MonoBehaviour:
       SweepSpeed: 3.6
       SweepStrength: 0.85
       SweepLength: 1
-      GlowFalloff: 1.24
+      GlowFalloff: 1
       BandWidth: 0.79
-      LinePlacement: 0
+      LinePlacement: 0.749
       CornerGap: 1
       EndFadeLength: 0.25199997
       EndFalloff: 1
