@@ -16,17 +16,17 @@ public partial class PlayerTurret : MonoBehaviour
     [SerializeField] private Transform firePoint;
 
     [Tooltip("포탑 탄환 피해량")]
-    [SerializeField, Min(0f)] private float damagePerShot = 6f;
+    [SerializeField, Min(0f)] private float damagePerShot = 9f;
 
     [Tooltip("포탑 탄환 색상")]
     [SerializeField] private Color bulletColor = Color.white;
 
     [Header("Turret Attributes")]
     [Tooltip("적 탐지 사거리 반경")]
-    [SerializeField] private float attackRange = 21f;
+    [SerializeField] private float attackRange = 25f;
 
-    [Tooltip("발사 간격 (초당 약 3.3발)")]
-    [SerializeField] private float fireRate = 0.3f;
+    [Tooltip("발사 간격 (초)")]
+    [SerializeField] private float fireRate = 0.25f;
 
     [Tooltip("회전할 포탑 헤드/배럴 트랜스폼 (미할당 시 본체 회전)")]
     [SerializeField] private Transform turretHead;
