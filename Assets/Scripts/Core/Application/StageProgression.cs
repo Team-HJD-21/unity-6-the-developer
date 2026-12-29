@@ -46,7 +46,7 @@ namespace TeamHJD.Game.Application
         {
             if (!_available() || regions == null || regions.MatchId != _match || !_final.IsEmpty) return;
             _current = regions.CaptureRatio; _highest = Math.Max(_highest, _current);
-            if (IsCaptureSuspended || _clock.ElapsedSeconds < _nextAttempt) return;
+            if (IsFieldBossActive || _clock.ElapsedSeconds < _nextAttempt) return;
             if (_spawns == null) { _pending = "FieldBossContentNotConnected"; return; }
             // 점유가 한 번에 66%를 넘더라도 실제 33% 전투부터 끝냅니다.
             if (_highest >= .33 && _first.IsEmpty)
@@ -61,7 +61,7 @@ namespace TeamHJD.Game.Application
             }
             _pending = _current >= 1 ? "FinalBossSceneAndPresentationRequired" : null;
         }
-        public bool IsCaptureSuspended => (!_first.IsEmpty && !_firstDead) || (!_second.IsEmpty && !_secondDead);
+        public bool IsFieldBossActive => (!_first.IsEmpty && !_firstDead) || (!_second.IsEmpty && !_secondDead);
 
         private void TrySpawn(Guid id, int threshold, RegionGridSnapshot regions, ref EntityId actor)
         {

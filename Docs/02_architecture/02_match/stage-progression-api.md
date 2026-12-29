@@ -1,6 +1,6 @@
 # Stage 점유와 보스 진행 연결
 
-> **12/11 갱신** 실제로 출현한 중간보스 전투가 진행 중이면 신규 확보와 기존 점유 상실을 함께 멈춘다. [현재 실행 계획](../../01_planning/current-execution-plan.md)을 따른다.
+> **중간보스 전투 중에는 확장만 중단한다.** 기존 셀의 상실 판정과 현재 점유율 갱신은 계속한다. [12/11 최종 합의](https://github.com/Team-HJD-21/unity-6-the-developer/pull/796#discussion_r4888769265) · [현재 실행 계획](../../01_planning/current-execution-plan.md)
 
 > **11/15 기록** 현재 점유 100%에서 Stage1 입장 컷씬·실제 보스전·시작 안전장치·승리 귀환을 연결한다. 33/66% 중간보스 생성·처치는 최종 진입의 선행 조건이 아니다. 자세한 제작·호출·검수 범위는 [보스 진행 통합 기록](../../03_team/00_reviews/boss-battle-flow-20261115.md)을 따른다.
 
@@ -12,7 +12,7 @@
 2. Root Update가 CU 패배·구조 실패를 먼저 처리하고 현재 점유 스냅샷을 `Pump`한다.
 3.33%를 넘으면 `StageCheckpointGate`가 등장 전 저장을 요청한다. 같은 복원 epoch의 실제 디스크 저장이 완료된 뒤 `IFieldBossSpawnService.TrySpawnFieldBoss`에 실행별 안정된 사건 ID를 준다. true와 실제 EntityId를 모두 받아야 생성 확인이다.66%도 같은 경로이며 한 번에100%가 되어도33→66 순서다.
 4. 생성 실패는 같은 사건 ID로1 Field초 뒤 재시도한다. 미출현 취소·일반 적 대체·허위 성공은 없다. 이미 확인된 첫 사건은 다시 만들지 않는다.
-5. 실제 생성된 사건은 전원 처치까지 다음 사건과 최종 진입을 보류한다. `MatchSession.UpdateRegionCapture`는 이 동안 `FieldBossActive`를 반환한다. 타이머의 누적값은 보존하고 전투 시간은 제외한다. 처치 뒤 현재 점유 100%이고 진행 중인 사건이 없으면 최종 진입할 수 있다. 미배치·실패는 전투 시작으로 인정하지 않는다.
+5. 생성이 확인되면 전원 처치까지 다음 사건과 최종 진입을 보류한다. `MatchSession.IsExpansionSuspended`가 참이면 `UpdateRegionCapture`는 기존 셀만 남기는 갱신을 허용한다. 새 셀을 섞거나 구역 확보를 확정하려는 요청은 `FieldBossActive`로 거절한다. 동적 점유는 기존 셀과 평가 결과의 교집합만 반영하고 전투 종료 시 다시 평가한다. 미배치·생성 실패는 확장을 막지 않는다.
 6. Stage_1의 `enableStage1BossFlow`가 켜진 Root Update는 100%에서 기존 입장 컷씬을 시작하고, 같은 Match의 BossRoom Additive 준비·HUD 등장·시작 저장이 끝나면 전투를 재개한다.
 7. 실제 HP 사망은 IEnemyCombatSource.DeathObserved → Root.ReportStageEnemyDeath → StageProgression에 전달한다. Stage1 Root는 등록된 최종 개체 사망을 확인한 뒤 성공 연출5초·암전·승리 확정·우주선 귀환을 실행한다. 다른 Scene의 일반 결과 경로는 유지한다. UI·Despawn·Scene 해제는 사망 사실로 제출하지 않는다.
 

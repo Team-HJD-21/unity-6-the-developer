@@ -19,9 +19,13 @@ namespace TeamHJD.Game.Domain
         public StaticRegionCaptureReason Reason { get; private set; } = StaticRegionCaptureReason.Locked;
         public StaticRegionCaptureSnapshot Snapshot => new StaticRegionCaptureSnapshot(this);
         private double? _lastTime;
-        /// <summary>누적한 확보·상실 진행은 유지하고 다음 표본을 새 시간 기준으로 삼습니다.</summary>
-        public void PauseClock() => _lastTime = null;
         private bool _wasHolding, _wasAbsent, _wasUnderPressure;
+
+        /// <summary>미확보 구역의 시계만 끊고 확보 구역의 압력 판정은 계속합니다.</summary>
+        public void PauseExpansion()
+        {
+            if (!IsSecured) _lastTime = null;
+        }
 
         public StaticRegionCapture(int regionId)
         {

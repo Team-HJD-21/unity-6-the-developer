@@ -60,7 +60,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private void OnEnemyDamage(EnemyDamageObservation damage)
         {
-            if (_cellCapture != null || !HasWriteAuthority || _session.IsCaptureSuspended || _source.Snapshot.Mode != RegionPolicyMode.Static ||
+            if (_cellCapture != null || !HasWriteAuthority || _session.IsExpansionSuspended || _source.Snapshot.Mode != RegionPolicyMode.Static ||
                 damage.MatchId != _source.Snapshot.MatchId ||
                 (damage.Contributor != EnemyDamageContributor.Player && damage.Contributor != EnemyDamageContributor.Turret) ||
                 !_definition.TryGetCellIndex(damage.Position, out int cell)) return;
@@ -115,10 +115,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         // 생성·전원 사망이 두 공간 표본 사이에 모두 끝날 수 있어 생성 직후에도 호출한다.
-        internal void PauseCaptureClock()
+        internal void PauseExpansion()
         {
-            _cellCapture?.PauseClock();
-            foreach (var progress in _staticCapture.Values) progress.PauseClock();
+            _cellCapture?.PauseExpansion();
+            foreach (var progress in _staticCapture.Values) progress.PauseExpansion();
         }
 
         /// <summary>Scene의 실제 생존 위치 표본 후 호출합니다. 참가자 수는 타이머 배속으로 사용하지 않습니다.</summary>
@@ -126,12 +126,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             IReadOnlyList<EnemySpatialInput> livingEnemies)
         {
             if (!HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Static) return;
-            if (_session.IsCaptureSuspended)
-            {
-                // Field 시계는 전투 도중에도 흐른다. 재개 첫 표본에서 전투 시간을 더하지 않는다.
-                PauseCaptureClock();
-                return;
-            }
+            bool suspendExpansion = _session.IsExpansionSuspended;
             if (_source.Snapshot.UnlockedRegionIds.Count == 0) InitializeStaticCapture();
             if (_cellCapture != null)
             {
@@ -151,6 +146,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             int unlockThrough = 0;
             foreach (var progress in _staticCapture.Values)
             {
+                if (suspendExpansion && !progress.IsSecured)
+                {
+                    progress.PauseExpansion();
+                    continue;
+                }
                 participants.TryGetValue(progress.RegionId, out int allies);
                 enemies.TryGetValue(progress.RegionId, out int pressure);
                 bool changed = progress.Tick(gameSeconds, _source.Snapshot.IsRegionUnlocked(progress.RegionId), allies, pressure, settings);
@@ -166,7 +166,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                             else cells.Remove(i);
                         }
                 }
-                if (progress.IsSecured)
+                if (!suspendExpansion && progress.IsSecured)
                 {
                     // 물만 있는 빈 구역은 건너뛰고 다음 실제 점유 대상 구역을 엽니다.
                     int next = _staticCapture.Keys.FirstOrDefault(id => id > progress.RegionId);

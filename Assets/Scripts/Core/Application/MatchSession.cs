@@ -97,7 +97,8 @@ namespace TeamHJD.Game.Application
         public RegionCaptureTrend CaptureTrend => _regions?.CaptureHistory.Current ?? default;
 
         internal StageProgression StageProgression { get; set; }
-        public bool IsCaptureSuspended => StageProgression?.IsCaptureSuspended == true;
+        /// <summary>중간보스가 살아 있는 동안 신규 점유만 막습니다. 기존 셀은 계속 상실할 수 있습니다.</summary>
+        public bool IsExpansionSuspended => StageProgression?.IsFieldBossActive == true;
 
         public RegionUpdateStatus UpdateRegionCapture(RegionGridSnapshot basis, IEnumerable<int> cells,
             RegionCaptureUpdateMode updateMode, RegionChangeKind reason = RegionChangeKind.StateChanged,
@@ -105,8 +106,7 @@ namespace TeamHJD.Game.Application
         {
             ThrowIfDisposed();
             if (_regions == null) throw new InvalidOperationException("Regions are not initialized.");
-            if (IsCaptureSuspended) return RegionUpdateStatus.FieldBossActive;
-            return _regions.TryApply(basis, cells, updateMode, reason, securedRegionIds);
+            return _regions.TryApply(basis, cells, updateMode, reason, securedRegionIds, IsExpansionSuspended);
         }
 
         /// <summary>권한을 가진 Scene 조립부가 정적 구역을 엽니다. 확보 진행/점유 셀은 바꾸지 않습니다.</summary>

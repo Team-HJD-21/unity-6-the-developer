@@ -26,7 +26,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 () => Checkpoints?.Epoch ?? Guid.Empty, SaveStageCheckpointAsync, sources.SingleOrDefault(), _coordinator.GameplayCancellation);
             _coordinator.ConfigureStageProgression(_recoveryLedger.RunId, _matchTime.FieldClock,
                 _stageCheckpoints.HasSpawnSource ? _stageCheckpoints : null, sources.SingleOrDefault() as IFieldBossGroupStatus);
-            _coordinator.StageProgression.FieldBossStarted += PauseFieldCapture;
+            _coordinator.StageProgression.FieldBossStarted += PauseFieldExpansion;
             _coordinator.StageProgression.FieldBossDefeated += _stageCheckpoints.RecordFieldBossDefeated;
 
             foreach (var source in FindSceneBehaviours().OfType<IEnemyCombatSource>().Distinct())
@@ -49,7 +49,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 if (_coordinator?.StageProgression != null)
                 {
-                    _coordinator.StageProgression.FieldBossStarted -= PauseFieldCapture;
+                    _coordinator.StageProgression.FieldBossStarted -= PauseFieldExpansion;
                     _coordinator.StageProgression.FieldBossDefeated -= _stageCheckpoints.RecordFieldBossDefeated;
                 }
                 RunCleanup(_stageCheckpoints.Dispose, errors);
@@ -58,7 +58,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (errors.Count > 0) throw new AggregateException("Stage 전환·전투 원본을 해제하는 중 오류가 발생했습니다.", errors);
         }
 
-        private void PauseFieldCapture() => RegionBinding?.PauseCaptureClock();
+        private void PauseFieldExpansion() => RegionBinding?.PauseExpansion();
 
         private Task<CheckpointOperationResult> SaveStageCheckpointAsync(CheckpointSlot slot, CancellationToken cancellation)
         {
