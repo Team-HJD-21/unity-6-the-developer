@@ -65,6 +65,7 @@ internal sealed class FieldTerrainCapture : IDisposable
                 mask |= 1 << layer.gameObject.layer;
                 signature.Add(layer.GetInstanceID());
                 signature.Add(layer.localToWorldMatrix);
+                signature.Add(layer.sortingLayerID);
                 signature.Add(layer.sortingOrder);
             }
             int revision = signature.ToHashCode();
