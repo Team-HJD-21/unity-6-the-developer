@@ -37,6 +37,15 @@ namespace TeamHJD.Game.Presentation.Scene
             _companion = actor;
         }
 
+        /// <summary>전장 연결에 실패한 동료만 해제합니다. 정리 콜백이 실패해도 재시도할 수 있게 참조를 먼저 비웁니다.</summary>
+        public void UnbindCompanion(GameObject actor)
+        {
+            if (!ReferenceEquals(_companion, actor)) return;
+            _companion = null;
+            if (actor != null && actor.TryGetComponent<PlayerSceneAdapter>(out var adapter))
+                adapter.Unbind();
+        }
+
         public static MatchPlayerActorScope SpawnPlayers(
             MatchSession session,
             IPlayerActorSpawner spawner,

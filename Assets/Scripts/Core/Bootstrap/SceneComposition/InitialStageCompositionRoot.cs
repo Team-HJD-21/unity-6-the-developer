@@ -306,8 +306,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 throw new ArgumentException("The companion must be in this Stage.", nameof(companion));
             if (_matchSession?.IsGameplayRunning != true)
                 throw new InvalidOperationException("An active local Match is required to bind a companion.");
-            _playerActors.BindCompanion(actor.gameObject, _matchSession);
-            BindStageCompanion(companion);
+            var actors = _playerActors;
+            var instance = actor.gameObject;
+            actors.BindCompanion(instance, _matchSession);
+            try { BindStageCompanion(companion); }
+            catch (Exception failure)
+            {
+                try { actors.UnbindCompanion(instance); }
+                catch (Exception cleanup)
+                {
+                    throw new AggregateException("Companion stage binding and rollback failed.", failure, cleanup);
+                }
+                throw;
+            }
         }
 
         // Guest 슬롯은 SpawnRemotePlayers에서, 테스트·우주선 동행자는 BindLocalCompanion에서 이미 연결됐습니다.
