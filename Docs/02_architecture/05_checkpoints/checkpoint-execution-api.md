@@ -55,6 +55,12 @@ var resumed = await app.ResumeCheckpointAsync(slot,
 
 `Status`, `Reason`, `IsCurrentScope`를 확인한다. 이미 파일 교체가 끝난 저장을 Scene 종료만으로 실패라고 바꾸지 않는다. 이전 실행의 결과로 현재 UI를 갱신하지 않는다. 슬롯 이름은 경로가 아니라 1~64자 ASCII 논리 이름이다.
 
+## 복원 목적과 항목 선택
+
+`CheckpointRestorePolicy.Default`의 기본 모드는 일반 이어하기(`Resume`)다. `CheckpointRestorePolicy.SafetyRecovery`는 안전장치 복귀용이다. `ShouldRestore(kind)`는 데이터 분류만 판단한다. 개별 항목은 `ShouldRestore(kind, key)`로 확인하면 안전장치 복귀에서만 `world/weather`를 제외한다. 낮밤(`world/time-of-day`)과 필드 시간(`world/field-time`)은 두 모드 모두 복원 대상이다.
+
+현재는 정책의 판별 기능까지 제공한다. `CheckpointService`는 아직 분류만 확인하므로 실제 복원 경로와 저장 시 필수 항목 검사는 기존과 같다.
+
 ## 경제 정책과 실제 actor
 
 World는 저장 값으로 복원한다. Progression과 Currency는 기본적으로 현재 값을 보존하며 Currency만 명시 선택으로 되돌릴 수 있다. 이 정책은 실제 제품 경제/Backend 구현 완료를 뜻하지 않는다.
