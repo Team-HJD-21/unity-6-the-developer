@@ -73,14 +73,30 @@ public sealed class MatchTeamPingTests
         Assert.That(pings.CanShare, Is.False);
         Assert.That(pings.TrySend(new Vector2(float.NaN, point.y)), Is.False);
         Assert.That(pings.TrySend(new Vector2((float)grid.Geometry.MaximumX + 1, point.y)), Is.False);
-        Assert.That(pings.TrySend(point), Is.True);
+        Assert.That(pings.TrySend(point, (TeamPingKind)255), Is.False);
+        Assert.That(pings.TrySend(point, TeamPingKind.Retreat), Is.True);
         Assert.That(pings.TrySend(point + Vector2.up), Is.False);
         Assert.That(pings.TryLatest(true, out _, out _), Is.False);
-        Assert.That(pings.TryLatest(false, out var local, out float remaining), Is.True);
+        Assert.That(pings.TryLatest(false, out var local, out float remaining, out var kind), Is.True);
+        Assert.That(kind, Is.EqualTo(TeamPingKind.Retreat));
         Assert.That(local, Is.EqualTo(point));
         Assert.That(remaining, Is.GreaterThan(0).And.LessThanOrEqualTo(MatchTeamPings.VisibleSeconds));
         pings.Dispose();
         Assert.That(pings.CanPlace || pings.TryLatest(false, out _, out _) || pings.TrySend(point), Is.False);
+    }
+
+    [TestCase(0, 0, TeamPingKind.Location)]
+    [TestCase(0, 60, TeamPingKind.Attack)]
+    [TestCase(-56, -32, TeamPingKind.Defend)]
+    [TestCase(56, -32, TeamPingKind.Retreat)]
+    [TestCase(8, 20, TeamPingKind.Location)]
+    public void WheelMapsDirectionsAndKeepsSmallMovementsNeutral(int x, int y, TeamPingKind expected)
+    {
+        var pick = typeof(TacticalPingWheel).GetMethod("Pick", BindingFlags.Static | BindingFlags.NonPublic);
+        var delta = new Vector2(x, y);
+        Assert.That(pick.Invoke(null, new object[] { delta, delta }), Is.EqualTo(expected));
+        // 가장자리에서 휠만 안쪽으로 이동해도 가만히 누른 입력은 위치 표식입니다.
+        Assert.That(pick.Invoke(null, new object[] { Vector2.zero, delta }), Is.EqualTo(TeamPingKind.Location));
     }
 
     [UnityTearDown]
@@ -125,7 +141,7 @@ public sealed class MatchTeamPingTests
                 (float)((grid.Geometry.MinimumY + grid.Geometry.MaximumY) * .5));
             var hostTarget = center + Vector2.down;
             Assert.That(clientPings.TrySend(new Vector2(float.NaN, 0)), Is.False);
-            Assert.That(clientPings.TrySend(center), Is.True);
+            Assert.That(clientPings.TrySend(center, TeamPingKind.Defend), Is.True);
             Assert.That(clientPings.TrySend(hostTarget), Is.False);
             float deadline = Time.realtimeSinceStartup + 5;
             while (!hostPings.TryLatest(true, out _, out _) && Time.realtimeSinceStartup < deadline)
@@ -133,16 +149,18 @@ public sealed class MatchTeamPingTests
                 Pump(hostPings, clientPings);
                 yield return null;
             }
-            Assert.That(hostPings.TryLatest(true, out var fromClient, out _), Is.True);
+            Assert.That(hostPings.TryLatest(true, out var fromClient, out _, out var fromClientKind), Is.True);
+            Assert.That(fromClientKind, Is.EqualTo(TeamPingKind.Defend));
             Assert.That(fromClient, Is.EqualTo(center));
-            Assert.That(hostPings.TrySend(hostTarget), Is.True);
+            Assert.That(hostPings.TrySend(hostTarget, TeamPingKind.Attack), Is.True);
             deadline = Time.realtimeSinceStartup + 5;
             while (!clientPings.TryLatest(true, out _, out _) && Time.realtimeSinceStartup < deadline)
             {
                 Pump(hostPings, clientPings);
                 yield return null;
             }
-            Assert.That(clientPings.TryLatest(true, out var fromHost, out float remaining), Is.True);
+            Assert.That(clientPings.TryLatest(true, out var fromHost, out float remaining, out var fromHostKind), Is.True);
+            Assert.That(fromHostKind, Is.EqualTo(TeamPingKind.Attack));
             Assert.That(fromHost, Is.EqualTo(hostTarget));
             Assert.That(remaining, Is.GreaterThan(0).And.LessThanOrEqualTo(MatchTeamPings.VisibleSeconds));
             clientPings.Dispose();
@@ -160,7 +178,8 @@ public sealed class MatchTeamPingTests
             Assert.That(hostPings.CanShare, Is.False);
             yield return new WaitForSecondsRealtime(1.1f);
             Assert.That(hostPings.TrySend(center), Is.True);
-            Assert.That(hostPings.TryLatest(false, out var soloPoint, out _), Is.True);
+            Assert.That(hostPings.TryLatest(false, out var soloPoint, out _, out var soloKind), Is.True);
+            Assert.That(soloKind, Is.EqualTo(TeamPingKind.Location));
             Assert.That(soloPoint, Is.EqualTo(center));
             Assert.That(hostPings.TryLatest(true, out _, out _), Is.False);
         }

@@ -148,14 +148,15 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ToggleMap.gameObject.SetActive(false);
         if (IsOpen && (!available || _camera == null || (!IsTransitioning && _camera.ActiveTarget != _rig))) CloseImmediate();
         if (available && GameInput.WasPressedThisFrame(GameKey.M)) Toggle();
-        if (available && !IsOpen && CanRenderFacilityWarnings && TeamPings is { CanPlace: true } pings &&
+        if (available && !IsOpen && CanRenderFacilityWarnings && TeamPings is { CanPlace: true } &&
             GameInput.TeamPingModifierPressed && GameInput.PrimaryPointerWasPressedThisFrame &&
             IsInMapViewport(GameInput.PointerPosition) && !GameInput.IsPointerOverUi() &&
             GameInput.TryConsumePrimaryPointerPress())
         {
             // 월드 상호작용보다 먼저 받아 같은 클릭이 사격이나 설치로 이어지지 않게 합니다.
-            pings.TrySend(ScreenToWorld(GameInput.PointerPosition));
+            BeginPing(ScreenToWorld(GameInput.PointerPosition), GameInput.PointerPosition);
         }
+        UpdatePingInput(available, hudScale);
         if (IsOpen && UIEscapeInput.TryConsume()) Close();
         if (Time.unscaledTime >= _nextSample)
         {
@@ -287,17 +288,71 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         Select(target.EntityId);
     }
 
-    internal void ShareMapPoint(Vector2 screen, bool overview)
+    private MatchTeamPings _pingSession;
+    private TacticalPingWheel _pingWheel;
+    private Vector2 _pingScreen, _pingWorld;
+    private float _pingStartTime;
+    private bool _pingOnMap;
+    private const float PingHoldSeconds = .22f;
+
+    internal void BeginMapPing(Vector2 screen, bool overview)
     {
         if (!IsOpen || !CanRenderFacilityWarnings || (!overview && !IsInMapViewport(screen))) return;
-        TeamPings?.TrySend(overview ? OverviewToWorld(screen) : ScreenToWorld(screen));
+        BeginPing(overview ? OverviewToWorld(screen) : ScreenToWorld(screen), screen);
     }
 
-    internal void ShareMinimapPoint(Vector2 offset)
+    internal void BeginMinimapPing(Vector2 offset)
     {
         if (!IsOpen && CanRenderFacilityWarnings)
-            TeamPings?.TrySend(PlayerPosition + offset);
+            BeginPing(PlayerPosition + offset, GameInput.PointerPosition);
     }
+
+    private void BeginPing(Vector2 position, Vector2 screen)
+    {
+        if (_pingSession != null || TeamPings is not { CanPlace: true } session) return;
+        _pingSession = session;
+        _pingOnMap = IsOpen;
+        _pingScreen = screen;
+        _pingWorld = position;
+        _pingStartTime = Time.unscaledTime;
+    }
+
+    // UI의 클릭 콜백은 버튼 밖에서 놓으면 오지 않습니다. 세 입력 경로의 확정은 여기서 한 번만 처리합니다.
+    private void UpdatePingInput(bool available, float hudScale)
+    {
+        if (_pingSession == null) return;
+        if (!available || !CanRenderFacilityWarnings || IsOpen != _pingOnMap ||
+            TeamPings != _pingSession || !_pingSession.CanPlace || UIEscapeInput.TryConsume())
+        {
+            CancelPing();
+            return;
+        }
+
+        float elapsed = Time.unscaledTime - _pingStartTime;
+        var kind = TeamPingKind.Location;
+        if (elapsed >= PingHoldSeconds)
+        {
+            if (_pingWheel == null) _pingWheel = TacticalPingWheel.Create(View, Style);
+            _pingWheel.Show(_pingScreen, GameInput.PointerPosition, hudScale,
+                ReduceMapMotion ? 1 : Mathf.Clamp01((elapsed - PingHoldSeconds) / .09f));
+            kind = _pingWheel.Selected;
+        }
+        if (GameInput.PrimaryPointerIsPressed) return;
+        _pingSession.TrySend(_pingWorld, kind);
+        CancelPing();
+    }
+
+    private void CancelPing()
+    {
+        _pingSession = null;
+        if (_pingWheel != null) _pingWheel.gameObject.SetActive(false);
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused) CancelPing();
+    }
+
     public void PointerDrag(Vector2 start, Vector2 screen, Vector2 delta, bool overview, bool left)
     {
         if (!IsOpen || IsTransitioning) return;
@@ -392,6 +447,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     }
     private void OnDisable()
     {
+        CancelPing();
         if (_fieldRepairHud != null) _fieldRepairHud.UsesUnifiedFieldCard = false;
         StopTerritoryFeedback();
         ResetFieldTurretWarnings();

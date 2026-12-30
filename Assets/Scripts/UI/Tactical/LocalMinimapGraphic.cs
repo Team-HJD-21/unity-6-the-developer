@@ -55,19 +55,24 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
     public void OnPointerDown(PointerEventData data)
     {
         // 매치가 끝나 표식을 놓을 수 없으면 일반 클릭 동작을 유지한다.
-        _pingClick = data.button == PointerEventData.InputButton.Left && GameInput.TeamPingModifierPressed &&
-            _sharePoint != null && _canPlacePoint?.Invoke() == true;
+        _pingClick = false;
+        if (data.button != PointerEventData.InputButton.Left || !GameInput.TeamPingModifierPressed ||
+            _sharePoint == null || _canPlacePoint?.Invoke() != true ||
+            !TryGetNormalizedOffset(data.position, data.pressEventCamera, out var offset)) return;
+        // 손을 뗄 때 커서가 원을 벗어나도 처음 누른 지점으로 보냅니다.
+        _pingClick = true;
+        _resetAt = float.PositiveInfinity;
+        GameInput.TryConsumePrimaryPointerPress();
+        _sharePoint(offset * (2 * Radius));
     }
 
     public void OnPointerClick(PointerEventData data)
     {
         if (!isActiveAndEnabled || data.button != PointerEventData.InputButton.Left ||
-            !TryGetNormalizedOffset(data.position, data.pressEventCamera, out var offset)) return;
+            !TryGetNormalizedOffset(data.position, data.pressEventCamera, out _)) return;
         if (_pingClick)
         {
             _pingClick = false;
-            _resetAt = float.PositiveInfinity;
-            _sharePoint?.Invoke(offset * (2 * Radius));
             // 핑 클릭은 뒤따르는 일반 클릭과 묶여 지도 열기로 이어지지 않습니다.
             data.clickCount = 0;
             data.Use();

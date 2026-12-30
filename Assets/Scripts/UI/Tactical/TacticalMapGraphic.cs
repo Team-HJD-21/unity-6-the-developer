@@ -83,17 +83,16 @@ public sealed class TacticalMapGraphic : MaskableGraphic
 
         if (owner.HasGoal)
             Brackets(Project(owner.GoalPosition), Overview ? 5 : 12 * PixelScale, owner.Style.Common.Accent);
-        if (owner.TeamPings != null && owner.TeamPings.TryLatest(false, out var ping, out float remaining))
+        if (owner.TeamPings != null && owner.TeamPings.TryLatest(false, out var ping, out float remaining, out var kind))
         {
-            var color = TacticalCommandController.TeamPingColor;
-            color.a = Mathf.Clamp01(remaining);
+            var color = TacticalPingArt.Tone(kind);
             Vector2 point = Project(ping);
-            float scale = Overview ? .54f : PixelScale;
-            float ripple = Mathf.Repeat(Time.unscaledTime * 1.4f, 1);
-            Diamond(point, 7 * scale, MarkerShadow);
-            Diamond(point, 4 * scale, color);
-            color.a *= 1 - ripple * .7f;
-            Circle(point, Mathf.Lerp(10, 23, ripple) * scale, 1.5f * scale, color, 24);
+            float scale = Overview ? .72f : PixelScale;
+            float ripple = owner.ReduceMapMotion ? 0 : Mathf.Repeat(Time.unscaledTime * 1.4f, 1);
+            float opacity = Mathf.Clamp01(remaining);
+            color.a = opacity * (1 - ripple * .85f);
+            Circle(point, Mathf.Lerp(17, 32, ripple) * scale, 1.6f * scale, color, 32);
+            TacticalPingArt.Draw(mesh, kind, point, 27 * scale, opacity);
         }
     }
 

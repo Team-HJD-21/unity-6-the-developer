@@ -1,3 +1,4 @@
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -33,6 +34,17 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
     };
 
     public Symbol Shape;
+    public TeamPingKind PingKind { get; private set; }
+
+    public void SetPing(TeamPingKind kind, float opacity)
+    {
+        var tone = TacticalPingArt.Tone(kind);
+        tone.a = opacity;
+        if (Shape == Symbol.TeamPing && PingKind == kind && color == tone) return;
+        PingKind = kind;
+        Set(Symbol.TeamPing, tone);
+    }
+
     public void Set(Symbol shape,Color tone){Shape=shape;color=tone;SetVerticesDirty();}
     public static Symbol ForState(TacticalPresentationRules.TurretState state)=>state switch
     {
@@ -68,8 +80,7 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
                 break;
             case Symbol.Capturing: Circle(8,25,325);Line(0,-3,0,3,2);break;
             case Symbol.TeamPing:
-                Line(0,9,9,0,2); Line(9,0,0,-9,2); Line(0,-9,-9,0,2); Line(-9,0,0,9,2);
-                Line(-2,0,2,0,2); Line(0,-2,0,2,2);
+                TacticalPingArt.Draw(vh, PingKind, r.center, Mathf.Min(r.width, r.height), color.a);
                 break;
             case Symbol.Previous:
                 Line(7,6,-6,6);Line(-6,6,-6,-6);Line(-6,-6,7,-6);Line(-6,6,-1,11);Line(-6,6,-11,1);break;

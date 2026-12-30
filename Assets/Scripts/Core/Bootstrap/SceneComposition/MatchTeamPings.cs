@@ -7,12 +7,15 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
+    /// <summary>플레이어가 표시할 의도입니다. 값은 네트워크 메시지에 그대로 기록됩니다.</summary>
+    public enum TeamPingKind : byte { Location = 0, Attack = 1, Defend = 2, Retreat = 3 }
+
     /// <summary>현재 매치의 위치 표식을 관리합니다. 동료가 접속해 있으면 Host가 좌표를 확인한 뒤 공유합니다.</summary>
     public sealed class MatchTeamPings : IDisposable
     {
-        private const string MessageName = "teamhjd.core.match-ping.v1";
+        private const string MessageName = "teamhjd.core.match-ping.v2";
         private const byte Request = byte.MaxValue;
-        private const int PayloadBytes = 25;
+        private const int PayloadBytes = 26; // 매치 16 + 슬롯 1 + 좌표 8 + 종류 1
         private const double SendInterval = 1;
         public const float VisibleSeconds = 7;
 
@@ -27,6 +30,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private struct Ping
         {
             public Vector2 Position;
+            public TeamPingKind Kind;
             public double ShowUntil;
         }
 
@@ -59,27 +63,31 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             (_manager != null && _manager.IsListening && _manager.IsServer));
 
         /// <summary>월드 좌표에 표식을 남깁니다. Ally 행동이나 이동 목표는 변경하지 않습니다.</summary>
-        public bool TrySend(Vector2 position)
+        public bool TrySend(Vector2 position, TeamPingKind kind = TeamPingKind.Location)
         {
             double now = Time.realtimeSinceStartupAsDouble;
-            if (!CanPlace || now < _nextLocal || !IsWithinBattlefield(position)) return false;
+            if (!CanPlace || now < _nextLocal || !IsValid(kind) || !IsWithinBattlefield(position)) return false;
             int slot = 0;
             if (_channel != null && !_descriptor.TryGetSlot(_manager.LocalClientId, out slot)) return false;
             if (!CanShare)
             {
-                Remember(slot, position, now);
+                Remember(slot, position, kind, now);
                 _nextLocal = now + SendInterval;
                 return true;
             }
             bool sent = _manager.IsServer
-                ? Confirm(slot, position, now)
-                : _channel.TrySend(NetworkManager.ServerClientId, Encode(Request, position));
+                ? Confirm(slot, position, kind, now)
+                : _channel.TrySend(NetworkManager.ServerClientId, Encode(Request, position, kind));
             if (sent) _nextLocal = now + SendInterval;
             return sent;
         }
 
         public bool TryLatest(bool teammatesOnly, out Vector2 position, out float remainingSeconds)
+            => TryLatest(teammatesOnly, out position, out remainingSeconds, out _);
+
+        public bool TryLatest(bool teammatesOnly, out Vector2 position, out float remainingSeconds, out TeamPingKind kind)
         {
+            kind = default;
             position = default;
             remainingSeconds = 0;
             if (_disposed) return false;
@@ -94,6 +102,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (remaining <= remainingSeconds) continue;
                 remainingSeconds = remaining;
                 position = _pings[i].Position;
+                kind = _pings[i].Kind;
             }
             return remainingSeconds > 0;
         }
@@ -103,24 +112,28 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_disposed || payload.Length != PayloadBytes || new Guid(payload.AsSpan(0, 16)) != _descriptor.DescriptorId) return;
             byte slot = payload[16];
             var position = new Vector2(BitConverter.ToSingle(payload, 17), BitConverter.ToSingle(payload, 21));
-            if (!IsWithinBattlefield(position)) return;
+            var kind = (TeamPingKind)payload[25];
+            if (!IsValid(kind) || !IsWithinBattlefield(position)) return;
             double now = Time.realtimeSinceStartupAsDouble;
             if (_manager.IsServer)
             {
                 // 송신자가 본문에 적은 슬롯이 아닌 접속 정보에서 참가자를 확인합니다.
                 if (slot == Request && _descriptor.TryGetSlot(sender, out int verifiedSlot))
-                    Confirm(verifiedSlot, position, now);
+                    Confirm(verifiedSlot, position, kind, now);
             }
             else if (sender == NetworkManager.ServerClientId && slot < _pings.Length)
-                Remember(slot, position, now);
+                Remember(slot, position, kind, now);
         }
 
-        private bool Confirm(int slot, Vector2 position, double now)
+        private static bool IsValid(TeamPingKind kind) => kind is TeamPingKind.Location or TeamPingKind.Attack
+            or TeamPingKind.Defend or TeamPingKind.Retreat;
+
+        private bool Confirm(int slot, Vector2 position, TeamPingKind kind, double now)
         {
             if (now < _nextAllowed[slot] || _manager.ConnectedClientsIds.Count < 2) return false;
             _nextAllowed[slot] = now + SendInterval;
-            Remember(slot, position, now);
-            var payload = Encode((byte)slot, position);
+            Remember(slot, position, kind, now);
+            var payload = Encode((byte)slot, position, kind);
             foreach (var participant in _descriptor.Participants)
                 if (participant.ConnectionId != _manager.LocalClientId)
                     _channel.TrySend(participant.ConnectionId, payload);
@@ -135,18 +148,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 position.y >= grid.MinimumY && position.y <= grid.MaximumY;
         }
 
-        private byte[] Encode(byte slot, Vector2 position)
+        private byte[] Encode(byte slot, Vector2 position, TeamPingKind kind)
         {
             var payload = new byte[PayloadBytes];
             _descriptor.DescriptorId.TryWriteBytes(payload.AsSpan(0, 16));
             payload[16] = slot;
             BitConverter.TryWriteBytes(payload.AsSpan(17, 4), position.x);
             BitConverter.TryWriteBytes(payload.AsSpan(21, 4), position.y);
+            payload[25] = (byte)kind;
             return payload;
         }
 
-        private void Remember(int slot, Vector2 position, double now) =>
-            _pings[slot] = new Ping { Position = position, ShowUntil = now + VisibleSeconds };
+        private void Remember(int slot, Vector2 position, TeamPingKind kind, double now) =>
+            _pings[slot] = new Ping { Position = position, Kind = kind, ShowUntil = now + VisibleSeconds };
 
         private void Forget(ulong connectionId)
         {
