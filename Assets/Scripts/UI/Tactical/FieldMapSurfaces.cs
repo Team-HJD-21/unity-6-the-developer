@@ -101,7 +101,7 @@ internal sealed class FieldMapSurfaces : IDisposable
         _fieldPingBearing = AddGraphic<TacticalGoalArrow>("Team ping bearing", _fieldTeamPing.rectTransform, new Vector2(13, 19));
         AddMarkerOutline(_fieldPingBearing);
         _controlUnit = AddGraphic<Image>("Known CU", _mini.Rect, Vector2.one * 24);
-        _controlUnit.sprite = style.Common.Get("owner_cu");
+        _controlUnit.sprite = style.ControlGlyph != null ? style.ControlGlyph : style.Common.Get("owner_cu");
         _controlUnit.preserveAspect = true;
         _controlUnit.color = style.Common.Power;
         AddMarkerOutline(_controlUnit);

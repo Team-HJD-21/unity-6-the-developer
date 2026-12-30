@@ -28,7 +28,10 @@ public static class TacticalArtSetup
         var style=AssetDatabase.LoadAssetAtPath<TacticalHudStyle>(TacticalHudSetup.StylePath);
         if(style==null)throw new InvalidOperationException("Configure the tactical HUD style first.");
         var symbols=Atlas("tactical-symbols-candidate-02.png","TacticalSymbols-v1",new[]{"cannon","missile","enemy_swarm","goal_beacon"});
-        style.CannonGlyph=symbols[0]; style.MissileGlyph=symbols[1]; style.EnemyGlyph=symbols[2]; style.GoalGlyph=symbols[3];
+        style.CannonGlyph = AssetDatabase.LoadAssetAtPath<Sprite>(Art + "/marker-cannon.svg");
+        style.MissileGlyph = AssetDatabase.LoadAssetAtPath<Sprite>(Art + "/marker-missile.svg");
+        style.ControlGlyph = AssetDatabase.LoadAssetAtPath<Sprite>(Art + "/marker-cu.svg");
+        style.EnemyGlyph=symbols[2]; style.GoalGlyph=symbols[3];
         var commands=Atlas("tactical-command-glyphs-candidate-01.png","TacticalCommands-v1",new[]{"power","upgrade","selection","automatic"});
         style.PowerGlyph=commands[0]; style.UpgradeGlyph=commands[1]; style.SelectionGlyph=commands[2]; style.AutomaticGlyph=commands[3];
         BakeTurrets(style); BakeTerrain(style);
