@@ -254,8 +254,6 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     }
     private void OnDisable()
     {
-        if (_campaignPanel != null) _campaignPanel.Close();
-        ReleaseCampaignInput();
         ResetCombatPassives();
         if (_experience == null) return;
         _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards;

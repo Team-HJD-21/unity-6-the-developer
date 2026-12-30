@@ -7,13 +7,14 @@ using static PlayerTerminalUi;
 /// <summary>우주선과 필드에서 같은 단말을 쓰도록 기존 HUD의 버튼과 텍스트를 재배치합니다.</summary>
 public sealed partial class PlayerSkillTreePanel
 {
-    private const float RowHeight = 190, RowPitch = 202, PassiveWidth = 1006;
-    private const int ActiveRows = 3, WeaponRows = 3, GroupCount = ActiveRows + 1;
-    private const float PassivePitch = 199, PassiveHeight = 187;
-    private readonly TMP_Text[] _rowCounts = new TMP_Text[GroupCount];
+    private const float MenuScale = .675f, PassiveWidth = 1490;
+    private const int WeaponRows = 3;
+    private const float PassivePitch = 350, PassiveHeight = 250;
     private Button _activeTab, _passiveTab;
     private RectTransform _candidates, _globals, _details;
-    private TMP_Text _hint, _detailType, _detailLevel, _summary, _timing, _requirement, _effectLabel;
+    private TMP_Text _detailType, _detailLevel, _summary, _requirement, _effectLabel;
+    private RectTransform _timing;
+    private readonly (TMP_Text label, TMP_Text value)[] _timingRows = new (TMP_Text, TMP_Text)[3];
     private Image _detailIcon;
     private Image[] _progress;
     private Vector2 _originalPosition;
@@ -30,8 +31,14 @@ public sealed partial class PlayerSkillTreePanel
     }
 
     private void Format(TMP_Text text, float x, float y, float w, float h, float size, Color tint,
-        TextAlignmentOptions align = TextAlignmentOptions.Left) =>
-        FormatText(_status.BodyFont, text, x, y, w, h, size, tint, align);
+        TextAlignmentOptions align = TextAlignmentOptions.Left)
+    {
+        FormatText(MenuFont, text, x, y, w, h, size, tint, align);
+        text.wordSpacing = -4f;
+        text.enableAutoSizing = true;
+        text.fontSizeMax = size;
+        text.fontSizeMin = Mathf.Min(size, 11);
+    }
 
     private static void EnableNavigation(Button button)
     {
@@ -73,6 +80,7 @@ public sealed partial class PlayerSkillTreePanel
         root.Find("Candidate Section Background").gameObject.SetActive(false);
 
         // 단말을 열 때 캐릭터 정보와 상태창의 닫기 버튼까지 함께 숨깁니다.
+        StyleStatus();
         var sections = new System.Collections.Generic.List<GameObject>();
         foreach (Transform item in _windowBackground)
             if (item != root && item.gameObject.activeSelf) sections.Add(item.gameObject);
@@ -82,44 +90,70 @@ public sealed partial class PlayerSkillTreePanel
         Format(title, 36, 18, 355, 62, 37, Paper);
         title.fontStyle = FontStyles.Bold;
         title.text = "스킬 강화";
-        _activeTab = NewKey(root, "Active Tab", "액티브 스킬", 453, 18, 214, 62, () => ChangePage(false));
-        _passiveTab = NewKey(root, "Passive Tab", "패시브 강화", 677, 18, 214, 62, () => ChangePage(true));
+        _activeTab = NewKey(root, "Active Tab", "액티브 스킬", 326, 18, 214, 62, () => ChangePage(false));
+        _passiveTab = NewKey(root, "Passive Tab", "패시브 강화", 550, 18, 214, 62, () => ChangePage(true));
+        _turretTab = NewKey(root, "Turret Tab", "터렛 연구", 774, 18, 214, 62, OpenTurrets);
         Format(_tokens, 1026, 18, 367, 60, 26, Gold, TextAlignmentOptions.Right);
         Key(_backButton, 1430, 20, 164, 56, 23);
         SurfaceAt(root, "Header Rule", 26, 96, 1568, 2, Line);
-        _map = SurfaceAt(root, "Skill Rows", 26, 118, 1030, 784, Surface).rectTransform;
+        _map = SurfaceAt(root, "Skill Rows", 26, 118, 1526, 883, GridInk).rectTransform;
+        _map.pivot = new Vector2(0, 1);
+        _map.anchoredPosition = new Vector2(26, -118);
         BuildCandidates(root);
         BuildDetails(root);
+        PlayerGraph();
         BuildCards();
     }
 
-    private void BuildGroup(RectTransform parent, int row, int group, string name)
+    private void EquipmentRow(RectTransform parent, float y, float width)
     {
-        bool active = parent == _map;
-        var frame = Frame(parent, $"Row {row + 1}", 0, row * (active ? RowPitch : PassivePitch),
-            parent.rect.width, active ? RowHeight : PassiveHeight);
-        Caption(frame, "Index", $"0{row + 1}", 26, 32, 120, 28, 20, Ready);
-        Caption(frame, "Group", name, 25, 64, 157, 42, 26, Paper);
-        var progress = Caption(frame, "Progress", group < 0 ? "스킬 특성" : "", 26, 114, 146, 32, 20, Quiet);
-        if (group >= 0) _rowCounts[group] = progress;
-        SurfaceAt(frame, "Separator", 177, 30, 2, 130, Line);
+        var strip = SurfaceAt(parent, "Equipment bay", 18, y, width, 250, new Color32(58, 89, 117, 82));
+        SurfaceAt(strip.transform, "Deck", 2, 2, width - 4, 246, new Color32(12, 25, 41, 215));
+        for (int i = 0; i < 3; i++)
+            SurfaceAt(strip.transform, "Mark", width - 55 + i * 12, 223, 6, 13, Line).transform.localRotation = Quaternion.Euler(0, 0, -25);
+    }
+
+    private void BuildGroup(RectTransform parent, int row, string name)
+    {
+        float y = row * PassivePitch;
+        string category = name switch
+        {
+            "전투 특성" => "COMBAT\nTRAITS",
+            "기본 전투" => "BASIC\nCOMBAT",
+            "전술 배치" => "TACTICAL\nDEPLOYMENT",
+            "궁극기" => "ULTIMATE",
+            _ => name
+        };
+        string[] lines = category.Split('\n');
+        EquipmentRow(parent, y, 1454);
+        for (int i = 0; i < lines.Length; i++)
+            Caption(parent, "Group", lines[i], 40, y + 16 + i * 34, 215, 32, 20, Ready);
     }
 
     private void BuildPassiveList()
     {
         // 프리팹의 스크롤바와 뷰포트는 유지하고, 옛 트리의 연결선은 새 목록에서 제외합니다.
         _scroll.content.gameObject.SetActive(false);
-        const float visibleHeight = WeaponRows * PassivePitch + PassiveHeight;
+        const float visibleHeight = 784;
         Box(_scroll.transform, 26, 118, 1030, visibleHeight);
-        Box(_scroll.viewport, 0, 0, PassiveWidth, visibleHeight);
+        Box(_scroll.viewport, 0, 0, 1006, visibleHeight);
         _scroll.viewport.GetComponent<Image>().color = Surface;
         if (!_scroll.viewport.TryGetComponent<RectMask2D>(out _))
             _scroll.viewport.gameObject.AddComponent<RectMask2D>();
+        Grid(_scroll.viewport, 1006, visibleHeight);
+        _scroll.horizontal = false;
+        _scroll.vertical = true;
+        _scroll.scrollSensitivity = 0;
+        _scroll.gameObject.AddComponent<PassiveSkillScroll>();
+        _scroll.movementType = ScrollRect.MovementType.Clamped;
+        _scroll.viewport.GetComponent<Image>().raycastTarget = true;
         _scroll.content = SurfaceAt(_scroll.viewport, "Passive Rows", 0, 0, PassiveWidth,
-            visibleHeight + ActiveRows * PassivePitch, Surface).rectTransform;
+            6 * PassivePitch + PassiveHeight + 20, Color.clear).rectTransform;
         _scroll.content.pivot = new Vector2(.5f, 1);
-        _scroll.content.anchoredPosition = new Vector2(PassiveWidth * .5f, 0);
-        BuildGroup(_scroll.content, WeaponRows, ActiveRows, "전투 특성");
+        _scroll.content.anchoredPosition = new Vector2(503, 0);
+        _scroll.content.localScale = Vector3.one * MenuScale;
+
+        BuildGroup(_scroll.content, WeaponRows, "전투 특성");
     }
 
     private void BuildCandidates(RectTransform root)
@@ -129,9 +163,7 @@ public sealed partial class PlayerSkillTreePanel
         title.transform.SetParent(_candidates, false);
         Format(title, 23, 10, 350, 39, 23, Gold);
         title.text = "원형 선택창 후보";
-        _hint = root.Find("Candidate Section Hint").GetComponent<TMP_Text>();
-        _hint.transform.SetParent(_candidates, false);
-        Format(_hint, 360, 10, 647, 39, 20, Quiet, TextAlignmentOptions.Right);
+        root.Find("Candidate Section Hint").gameObject.SetActive(false);
         for (int i = 0; i < _candidateButtons.Length; i++)
         {
             var button = _candidateButtons[i];
@@ -152,6 +184,30 @@ public sealed partial class PlayerSkillTreePanel
         }
     }
 
+    private static void DetailSpacing(params TMP_Text[] texts)
+    {
+        foreach (var text in texts)
+        {
+            text.wordSpacing = -30;
+            text.lineSpacing = 28;
+            text.characterSpacing = 0;
+        }
+    }
+
+    private void ShowTiming(PlayerSkillId skill)
+    {
+        var stats = PlayerSkillDescriptions.Timing(skill, _owner);
+        for (int i = 0; i < _timingRows.Length; i++)
+        {
+            var row = _timingRows[i];
+            row.label.transform.parent.gameObject.SetActive(i < stats.Length);
+            if (i >= stats.Length) continue;
+            Box(row.label.transform.parent, 0, (3 - stats.Length) * 21 + i * 42, 456, 40);
+            row.label.text = stats[i].label;
+            row.value.text = stats[i].value;
+        }
+    }
+
     private void BuildDetails(RectTransform root)
     {
         _globals = Frame(root, "Base Attributes", 1078, 118, 516, 291);
@@ -165,12 +221,21 @@ public sealed partial class PlayerSkillTreePanel
         _selectionText.transform.SetParent(_details, false);
         _detailLevel = Caption(_details, "Level", "", 155, 137, 314, 32, 22, Gold);
         _progress = Segments(_details, 30, 207, 456);
-        _summary = Caption(_details, "Summary", "", 30, 234, 455, 78, 23, Paper);
+        _summary = Caption(_details, "Summary", "", 30, 208, 456, 86, 21, Paper);
         _summary.textWrappingMode = TextWrappingModes.Normal;
-        _timing = Caption(_details, "Timing", "", 30, 324, 456, 78, 22, Ready);
+        _timing = SurfaceAt(_details, "Specifications", 30, 303, 456, 126, Color.clear).rectTransform;
+        for (int i = 0; i < _timingRows.Length; i++)
+        {
+            var row = SurfaceAt(_timing, "Specification", 0, i * 42, 456, 40, new Color32(11, 23, 37, 165));
+            var label = Caption(row.transform, "Label", "", 14, 0, 214, 40, 20, Quiet);
+            var value = Caption(row.transform, "Value", "", 232, 0, 210, 40, 20, Ready, TextAlignmentOptions.Right);
+            DetailSpacing(label, value);
+            _timingRows[i] = (label, value);
+        }
         _effectLabel = Caption(_details, "Effect", "강화 효과", 30, 412, 460, 42, 22, Quiet);
         _upgradeStats.transform.SetParent(_details, false);
         _requirement = Caption(_details, "Requirement", "", 30, 607, 456, 62, 22, Gold);
+        SurfaceAt(_details, "Action rule", 30, 600, 456, 2, Line);
         _requirement.textWrappingMode = TextWrappingModes.Normal;
         foreach (var button in new[] { _unlock, _upgrade })
         {
@@ -218,11 +283,11 @@ public sealed partial class PlayerSkillTreePanel
     {
         var card = Passive(passive);
         PrepareCard(card, _globals, 18, 87 + index * 63, 408, 58);
-        card.Row = -1;
-        Format(card.Title, 52, 0, 137, 58, 21, Paper);
-        Format(card.State, 315, 0, 90, 58, 21, Learned, TextAlignmentOptions.Center);
+        Format(card.Title, 52, 0, 123, 58, 20, Paper);
+        Format(card.State, 309, 0, 106, 58, 19, Learned, TextAlignmentOptions.Center);
         Box(card.Icon.transform, 8, 12, 34, 34);
-        card.Bars = Segments(card.Button.transform, 178, 23, 145);
+        DetailSpacing(card.Title, card.State);
+        card.Bars = Segments(card.Button.transform, 178, 23, 125);
         card.Plus = NewKey(_globals, passive + " Plus", "+", 439, 91 + index * 63, 49, 49, () =>
         {
             if (!IsOpen || _selectedPassive == null || !card.Plus.interactable) return;
@@ -235,14 +300,11 @@ public sealed partial class PlayerSkillTreePanel
     {
         var card = Passive(id);
         float y = row * PassivePitch;
-        Frame(_scroll.content, $"{id} Row", 0, y, PassiveWidth, PassiveHeight);
-        card.Row = -1;
+        SurfaceAt(_scroll.content, "Weapon progression", 125, y + 124, 1240, 2, Trace);
         PrepareCard(card, _scroll.content, 0, y, PassiveWidth, PassiveHeight);
         var rect = (RectTransform)card.Button.transform;
-        SurfaceAt(rect, "Separator", 177, 26, 2, 135, Line);
-        AddCardIcon(card, 38, 10);
-        Format(card.Title, 0, 113, 177, 35, 23, Paper, TextAlignmentOptions.Center);
-        Format(card.State, 0, 147, 177, 28, 19, Quiet, TextAlignmentOptions.Center);
+
+        AddCardIcon(card, 37, 37);
 
         // 총기당 한 번에 한 단계만 구매합니다. 단계별 그림과 이름은 아래 선택 정보와 같은 순서를 따릅니다.
         card.Bars = new Image[PlayerSkillResearch.MaximumPassiveNodeLevel];
@@ -250,18 +312,22 @@ public sealed partial class PlayerSkillTreePanel
         for (int i = 0; i < card.Bars.Length; i++)
         {
             int rank = i + 1;
-            var step = SurfaceAt(rect, $"Rank {rank}", 200 + i * 161, 19, 141, 149, Line);
+            var step = SurfaceAt(rect, $"Rank {rank}", 285 + i * 248, 37, 176, 176, Line);
             card.Bars[i] = step;
-            var inset = SurfaceAt(step.transform, "Inset", 3, 3, 135, 143, Surface);
-            Caption(step.transform, "Rank", $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(rank)}",
-                0, 7, 141, 29, 18, Paper, TextAlignmentOptions.Center);
-            var icon = SurfaceAt(step.transform, "Icon", 43, 43, 55, 55, Color.white);
-            icon.sprite = PlayerSkillTreeIcons.WeaponTrait(id, rank);
-            Caption(step.transform, "Title", WeaponRankName(id, rank), 0, 105, 141, 35, 22, Paper, TextAlignmentOptions.Center);
+            var inset = SurfaceAt(step.transform, "Inset", 2, 2, 172, 172, Surface);
+            NodeScreen(inset, SkillTint(card));
+            var icon = SurfaceAt(step.transform, "Icon", 30, 32, 116, 116, Color.white);
+            icon.preserveAspect = true;
+            icon.sprite = Glyph($"{id}-{rank}") ?? PlayerSkillTreeIcons.WeaponTrait(id, rank);
+            icon.color = Color.white;
+            NodeName(step.transform, WeaponLabel(id, rank));
             step.raycastTarget = true;
-            card.RankGates[i] = SurfaceAt(step.transform, "Progress Lock", 3, 3, 135, 143, new Color(0, 0, 0, .72f));
-            card.RankGates[i].raycastTarget = false;
-            Caption(card.RankGates[i].transform, "Required Level", $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(rank)}", 0, 49, 135, 42, 28, Paper, TextAlignmentOptions.Center).raycastTarget = false;
+            card.RankGates[i] = SurfaceAt(step.transform, "Progress Lock", 2, 28, 172, 144, new Color(0, 0, 0, .65f));
+            var levelLabel = Caption(card.RankGates[i].transform, "Rank", $"PLAYER\nLV.{PlayerSkillResearch.WeaponRankRequiredLevel(rank)}",
+                0, 26, 172, 72, 19, Paper, TextAlignmentOptions.Center);
+            levelLabel.lineSpacing = 35;
+            levelLabel.raycastTarget = false;
+
             var button = step.gameObject.AddComponent<Button>();
             button.targetGraphic = inset;
             EnableNavigation(button);
@@ -277,12 +343,10 @@ public sealed partial class PlayerSkillTreePanel
         }
     }
 
-    // 두 탭의 같은 칸에 스킬과 전용 특성이 오도록 순서는 한 곳에서만 정합니다.
     private void BuildSkillRow(int row, string title, params PlayerSkillId[] skills)
     {
         int traitRow = WeaponRows + 1 + row;
-        BuildGroup(_map, row, row, title);
-        BuildGroup(_scroll.content, traitRow, -1, title);
+        BuildGroup(_scroll.content, traitRow, title);
         for (int column = 0; column < skills.Length; column++)
         {
             var skill = skills[column];
@@ -316,15 +380,16 @@ public sealed partial class PlayerSkillTreePanel
         void Preview(string name, string description)
         {
             var hitArea = SurfaceAt(_scroll.content, $"{skill} Preview", CardX(PassiveWidth, column, count),
-                row * PassivePitch + 9, 188, 172, Color.clear);
+                row * PassivePitch + 37, 176, 176, Color.clear);
             hitArea.raycastTarget = true;
-            var frame = SurfaceAt(hitArea.transform, "Icon Frame", 44, 4, 100, 100, Line);
-            var inset = SurfaceAt(frame.transform, "Inset", 3, 3, 94, 94, Surface);
-            var icon = SurfaceAt(frame.transform, "Icon", 18, 18, 64, 64, Color.white);
-            icon.sprite = PlayerSkillTreeIcons.Active(skill);
+            var frame = SurfaceAt(hitArea.transform, "Icon Frame", 0, 0, 176, 176, Line);
+            var inset = SurfaceAt(frame.transform, "Inset", 2, 2, 172, 172, Surface);
+            NodeScreen(inset, Ready);
+            var icon = SurfaceAt(frame.transform, "Icon", 30, 30, 116, 116, Color.white);
+            icon.sprite = Glyph(skill.ToString()) ?? PlayerSkillTreeIcons.Active(skill);
             icon.preserveAspect = true;
-            Caption(frame.transform, "Title", name, -44, 104, 188, 34, 23, Paper, TextAlignmentOptions.Center);
-            Caption(frame.transform, "State", "준비 중", -44, 137, 188, 29, 19, Quiet, TextAlignmentOptions.Center);
+            NodeName(frame.transform, PreviewLabel(skill));
+            Caption(frame.transform, "State", "준비 중", 8, 141, 160, 30, 18, Quiet, TextAlignmentOptions.Center);
             var button = hitArea.gameObject.AddComponent<Button>();
             button.targetGraphic = inset;
             BindPreview(button, frame, icon.sprite, name, PlayerSkillDescriptions.Name(skill), description);
@@ -335,9 +400,9 @@ public sealed partial class PlayerSkillTreePanel
     private void AddTraitGate(Transform parent, PlayerSkillId skill)
     {
         if (_traitGates.TryGetValue(skill, out var old) && old != null) Destroy(old.gameObject);
-        var gate = SurfaceAt(parent, "Trait Lock", 47, 7, 94, 94, new Color(0, 0, 0, .72f));
+        var gate = SurfaceAt(parent, "Trait Lock", 2, 30, 172, 108, new Color(0, 0, 0, .72f));
         gate.raycastTarget = false;
-        Caption(gate.transform, "Required Level", $"Lv.{PlayerSkillResearch.UnlockRequirement(skill).Level}\n해금 필요", 0, 17, 94, 60, 20, Paper, TextAlignmentOptions.Center).raycastTarget = false;
+        Caption(gate.transform, "Required skill", "LOCKED", 10, 30, 152, 48, 19, Paper, TextAlignmentOptions.Center).raycastTarget = false;
         _traitGates[skill] = gate;
     }
     private void BindPreview(Button button, Image frame, Sprite icon, string name, string source, string description)
@@ -358,41 +423,83 @@ public sealed partial class PlayerSkillTreePanel
     }
 
     private static float CardX(float width, int column, int count) =>
-        Mathf.Round(186 + (column + .5f) * ((width - 198) / count) - 94);
+        Mathf.Round(242 + (column + .5f) * ((width - 290) / count) - 88);
 
     private void Place(SkillCard card, int row, int column, int count)
     {
         bool passive = card.Passive.HasValue;
         var parent = passive ? _scroll.content : _map;
-        card.Row = passive ? (row == WeaponRows ? ActiveRows : -1) : row;
-        PrepareCard(card, parent, CardX(parent.rect.width, column, count), 9 + row * (passive ? PassivePitch : RowPitch), 188, 172);
-        card.Button.transform.SetAsLastSibling();
-        AddCardIcon(card, 44, 4);
-        Format(card.Title, 0, 108, 188, 34, 23, Paper, TextAlignmentOptions.Center);
-        Format(card.State, 0, 141, 188, 29, 19, Quiet, TextAlignmentOptions.Center);
+        float x = CardX(parent.rect.width, column, count);
+        float y = 37 + row * PassivePitch;
+        if (!passive)
+        {
+            int index = _menuOrder[card.Skill];
+            x = 150 + index % 4 * 350;
+            y = 59 + index / 4 * 286;
+        }
+        PrepareCard(card, parent, x, y, 176, 176);
+        AddCardIcon(card, 0, 0);
     }
+
+    private static string WeaponLabel(PlayerPassiveSkill weapon, int rank) => weapon switch
+    {
+        PlayerPassiveSkill.CryoTrait => rank switch { 1 => "Long Reach", 2 => "Wide Nozzle", 3 => "Slow Field", 4 => "Frostbite", _ => "Ice Age" },
+        PlayerPassiveSkill.SniperTrait => rank switch { 1 => "Long Shot", 2 => "Rapid Fire", 3 => "Focus", 4 => "Quick Scope", _ => "Weak Spot" },
+        _ => rank switch { 1 => "Ext. Mag", 2 => "Hard Round", 3 => "Fire Rate", 4 => "Blast Tip", _ => "Overclock" }
+    };
+
+    private static string PreviewLabel(PlayerSkillId skill) => skill switch
+    {
+        PlayerSkillId.PlayerTurret => "Target Lock", PlayerSkillId.DualWield => "Crossfire",
+        PlayerSkillId.EnergyBarrier => "Reflect", PlayerSkillId.LureBeacon => "Lure Pulse",
+        PlayerSkillId.Portal => "Afterburn", PlayerSkillId.FocusedBarrage => "Heat Volley",
+        PlayerSkillId.CryoBurst => "Ice Field", PlayerSkillId.PrecisionShot => "Final Shot",
+        _ => skill.ToString()
+    };
+
+    private static string SkillLabel(SkillCard card) => card.Passive switch
+    {
+        PlayerPassiveSkill.DefaultGunTrait => "Rifle", PlayerPassiveSkill.CryoTrait => "Cryo Gun",
+        PlayerPassiveSkill.SniperTrait => "Sniper", PlayerPassiveSkill.SpannerRepair => "Repair",
+        PlayerPassiveSkill.EmergencyRepair => "First Aid", PlayerPassiveSkill.CryoShatter => "Shatter",
+        PlayerPassiveSkill.ChainDetonation => "Chain Blast", PlayerPassiveSkill.LaserAmplifier => "Laser Amp",
+        PlayerPassiveSkill.ProjectionTime => "Projection", PlayerPassiveSkill.BlastRadius => "Blast Radius",
+        _ => card.Skill switch
+        {
+            PlayerSkillId.Bomb => "Time Bomb", PlayerSkillId.PlayerTurret => "Turret",
+            PlayerSkillId.AttackDrone => "Drone", PlayerSkillId.EnergyBarrier => "Barrier",
+            PlayerSkillId.LureBeacon => "Beacon", PlayerSkillId.DualWield => "Dual Wield",
+            PlayerSkillId.FocusedBarrage => "Barrage", PlayerSkillId.CryoBurst => "Cryo Burst",
+            PlayerSkillId.PrecisionShot => "Deadeye", PlayerSkillId.OrbitalStrike => "Orbital",
+            _ => card.Skill.ToString()
+        }
+    };
+
+    private void NodeName(Transform parent, string title) =>
+        Caption(parent, "Name", title, 9, 4, 158, 26, 17, Paper).raycastTarget = false;
 
     private void AddCardIcon(SkillCard card, float x, float y)
     {
         var rect = (RectTransform)card.Button.transform;
-        card.Frame = SurfaceAt(rect, "Icon Frame", x, y, 100, 100, Line);
+        card.Frame = SurfaceAt(rect, "Icon Frame", x, y, 176, 176, Line);
         card.Frame.transform.SetAsFirstSibling();
-        card.Inset = SurfaceAt(card.Frame.transform, "Inset", 3, 3, 94, 94, Surface);
-        Box(card.Icon.transform, x + 18, y + 18, 64, 64);
-        if (!card.Passive.HasValue)
+        card.Inset = SurfaceAt(card.Frame.transform, "Inset", 2, 2, 172, 172, Surface);
+        NodeScreen(card.Inset, SkillTint(card));
+        NodeName(card.Frame.transform, SkillLabel(card));
+        card.Title.gameObject.SetActive(false);
+        card.State.gameObject.SetActive(false);
+        int count = card.Passive.HasValue ? PlayerSkillResearch.MaximumPassiveRank(card.Passive.Value) : PlayerSkillResearch.MaximumLevel;
+        card.Gauge = RankGauge(card.Frame.transform, count);
+        float size = card.Passive.HasValue && PlayerSkillResearch.IsWeaponTrait(card.Passive.Value) ? 158 : 116;
+        Box(card.Icon.transform, x + 88 - size / 2, y + 88 - size / 2, size, size);
+        if (!card.Passive.HasValue || PlayerSkillResearch.IsWeaponTrait(card.Passive.Value))
         {
-            var gate = PlayerSkillResearch.UnlockRequirement(card.Skill);
-            card.Gate = SurfaceAt(rect, "Progress Lock", x + 3, y + 3, 94, 94, new Color(0, 0, 0, .72f));
-            var label = Caption(card.Gate.transform, "Required Level", $"Lv.{gate.Level}",
-                0, 22, 94, 46, 28, Paper, TextAlignmentOptions.Center);
-            label.raycastTarget = false;
+            card.Gate = SurfaceAt(rect, "Progress Lock", x + 2, y + 30, 172, 114, new Color(0, 0, 0, .66f));
+            SurfaceAt(card.Gate.transform, "Readout", 0, 23, 172, 68, new Color32(6, 12, 27, 165));
+            card.GateText = Caption(card.Gate.transform, "Requirement", "", 12, 23, 148, 68, 19, Paper, TextAlignmentOptions.Center);
+            card.GateText.lineSpacing = 35;
+            card.GateText.raycastTarget = false;
         }
-        card.Lock = new GameObject("Lock Mark", typeof(RectTransform), typeof(CombatHudSymbol)).GetComponent<CombatHudSymbol>();
-        card.Lock.transform.SetParent(rect, false);
-        Box(card.Lock.transform, x + 75, y + 75, 22, 22);
-        card.Lock.Symbol = CombatHudSymbol.Shape.Lock;
-        card.Lock.color = Quiet;
-        card.Lock.raycastTarget = false;
     }
 
     private void PrepareCard(SkillCard card, RectTransform parent, float x, float y, float w, float h)
@@ -417,7 +524,8 @@ public sealed partial class PlayerSkillTreePanel
         EnableNavigation(button);
         card.Summary.gameObject.SetActive(false);
         card.Icon.sprite = card.Passive is PlayerPassiveSkill passive
-            ? PlayerSkillTreeIcons.Passive(passive) : PlayerSkillTreeIcons.Active(card.Skill);
+            ? Glyph(passive.ToString()) ?? PlayerSkillTreeIcons.Passive(passive)
+            : Glyph(card.Skill.ToString()) ?? PlayerSkillTreeIcons.Active(card.Skill);
         card.Icon.enabled = true;
         card.Icon.preserveAspect = true;
         card.Icon.raycastTarget = false;
@@ -427,6 +535,11 @@ public sealed partial class PlayerSkillTreePanel
     private void ShowPage(bool passive)
     {
         ClearPreview();
+        _turretPage = false;
+        _session = null;
+        if (_researchRoot != null) _researchRoot.gameObject.SetActive(false);
+        _details.gameObject.SetActive(true);
+        SetKeyFace(_turretTab, false);
         _map.gameObject.SetActive(!passive);
         _scroll.gameObject.SetActive(passive);
         _globals.gameObject.SetActive(passive);
@@ -437,16 +550,18 @@ public sealed partial class PlayerSkillTreePanel
         float height = passive ? 477 : 784;
         Box(_details, 1078, 902 - height, 516, height);
         Box(_details.Find("Inset"), 2, 2, 512, height - 4);
-        float size = passive ? 74 : 108, left = passive ? 128 : 164;
-        Box(_detailIcon.transform, 31, 74, size, size);
-        Format(_selectionText, left, passive ? 65 : 82, 497 - left, 53, 32, Paper);
+        float size = passive ? 76 : 100, left = passive ? 124 : 150;
+        Box(_detailIcon.transform, 30, passive ? 63 : 66, size, size);
+        Format(_selectionText, left, passive ? 58 : 67, 486 - left, 46, 29, Paper);
         _selectionText.fontStyle = FontStyles.Bold;
-        Box(_detailLevel.transform, left, passive ? 114 : 137, 316, 36);
+        Box(_detailLevel.transform, left, passive ? 104 : 119, 486 - left, 36);
         _summary.gameObject.SetActive(!passive);
         _timing.gameObject.SetActive(!passive);
-        Box(_effectLabel.transform, 30, passive ? 182 : 412, 456, 41);
-        Format(_upgradeStats, 30, passive ? 222 : 455, 456, passive ? 80 : 149, 22, Paper, TextAlignmentOptions.TopLeft);
+        Box(_effectLabel.transform, 30, passive ? 179 : 439, 456, 36);
+        Format(_upgradeStats, 30, passive ? 220 : 481, 456, passive ? 72 : 112, 21, Paper, TextAlignmentOptions.TopLeft);
         _upgradeStats.textWrappingMode = TextWrappingModes.Normal;
+        DetailSpacing(_detailType, _selectionText, _detailLevel, _summary, _effectLabel, _upgradeStats, _requirement);
+        Box(_details.Find("Action rule"), 30, height - 182, 456, 2);
         Box(_requirement.transform, 30, height - 176, 456, 64);
         Key(_unlock, 30, height - 102, 456, 72, 26);
         Key(_upgrade, 30, height - 102, 456, 72, 26);
@@ -459,5 +574,10 @@ public sealed partial class PlayerSkillTreePanel
     }
 
     // 개발용 경험치 패널까지 합친 너비로 맞춰 좁은 창에서도 양쪽 버튼이 잘리지 않게 합니다.
-    private void FitWindow() => FitTerminal(_window);
+    private void FitWindow()
+    {
+        FitTerminal(_window);
+        _window.anchoredPosition = Vector2.zero;
+        _status.FitDebugPanel();
+    }
 }

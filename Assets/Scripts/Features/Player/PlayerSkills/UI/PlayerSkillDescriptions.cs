@@ -64,22 +64,22 @@ public static class PlayerSkillDescriptions
     };
 
     /// <summary>스킬마다 다른 설치 간격과 충전 규칙을 실제 시전자 설정에서 읽습니다.</summary>
-    internal static string Timing(PlayerSkillId skill, PlayerSkillController owner)
+    internal static (string label, string value)[] Timing(PlayerSkillId skill, PlayerSkillController owner)
     {
         var active = owner.FindSkill(skill);
-        if (active == null) return "";
-        string cooldown = $"재사용 대기   {active.CooldownDuration:0.##}초";
+        if (active == null) return System.Array.Empty<(string, string)>();
+        var cooldown = ("재사용 대기", $"{active.CooldownDuration:0.##}초");
         return active switch
         {
-            PlayerBomb bomb => $"설치 간격   {bomb.CooldownDuration:0.##}초   ·   최대 {bomb.MaxBombCount}개\n재충전   {bomb.RechargeSeconds:0.##}초마다 1개",
-            PlayerBarrierSkill wall => $"보유 한도   {wall.MaxCharges}개\n재충전   {wall.RechargeSeconds:0.##}초마다 1개",
-            PlayerTurretSkill turret => $"설치 간격   {turret.SkillCooldown:0.##}초   ·   최대 {turret.MaxTurretCount}대\n파괴 후 복구   {turret.MaximumRepairSeconds:0.##}초",
-            PlayerPortalSkill portal => $"이동 대기   {portal.TravelCooldown:0.##}초\n보호막 생성 대기   {portal.ShieldCooldown:0.##}초",
-            PlayerPrecisionShotSkill => $"{cooldown}\n조준   {PlayerPrecisionShotSkill.AimDuration:0.#}초   ·   최대 {PlayerPrecisionShotSkill.ShotLimit}발",
-            PlayerFocusedBarrageSkill => $"{cooldown}\n연사   {PlayerFocusedBarrageSkill.ShotInterval:0.##}초 간격   ·   {PlayerFocusedBarrageSkill.ShotCount}발",
-            PlayerCryoBurstSkill frost => $"{cooldown}\n최대 충전   {PlayerCryoBurstSkill.MaximumChargeSeconds:0.#}초   ·   감속 {frost.SlowDuration:0.#}초",
-            PlayerSupportSkill support => $"{cooldown}\n지속시간   {support.Duration:0.##}초",
-            _ => cooldown
+            PlayerBomb bomb => new[] { ("설치 간격", $"{bomb.CooldownDuration:0.##}초"), ("최대 수량", $"{bomb.MaxBombCount}개"), ("재충전", $"{bomb.RechargeSeconds:0.##}초마다 1개") },
+            PlayerBarrierSkill wall => new[] { ("보유 한도", $"{wall.MaxCharges}개"), ("재충전", $"{wall.RechargeSeconds:0.##}초마다 1개") },
+            PlayerTurretSkill turret => new[] { ("설치 간격", $"{turret.SkillCooldown:0.##}초"), ("최대 설치", $"{turret.MaxTurretCount}대"), ("파괴 후 복구", $"{turret.MaximumRepairSeconds:0.##}초") },
+            PlayerPortalSkill portal => new[] { ("이동 대기", $"{portal.TravelCooldown:0.##}초"), ("보호막 생성 대기", $"{portal.ShieldCooldown:0.##}초") },
+            PlayerPrecisionShotSkill => new[] { cooldown, ("조준 시간", $"{PlayerPrecisionShotSkill.AimDuration:0.#}초"), ("최대 발사", $"{PlayerPrecisionShotSkill.ShotLimit}발") },
+            PlayerFocusedBarrageSkill => new[] { cooldown, ("연사 간격", $"{PlayerFocusedBarrageSkill.ShotInterval:0.##}초"), ("발사 수", $"{PlayerFocusedBarrageSkill.ShotCount}발") },
+            PlayerCryoBurstSkill frost => new[] { cooldown, ("최대 충전", $"{PlayerCryoBurstSkill.MaximumChargeSeconds:0.#}초"), ("감속 시간", $"{frost.SlowDuration:0.#}초") },
+            PlayerSupportSkill support => new[] { cooldown, ("지속 시간", $"{support.Duration:0.##}초") },
+            _ => new[] { cooldown }
         };
     }
 
@@ -91,11 +91,10 @@ public static class PlayerSkillDescriptions
         bool maximum = level >= PlayerSkillResearch.MaximumLevel;
         float ratio = maximum ? 1 : PlayerSkillResearch.MultiplierAtLevel(level + 1) / research.Multiplier(skill);
         string Row(string label, float value, string suffix = "") => maximum
-            ? $"{label}  {value:0.#}{suffix}"
-            : $"{label}  {value:0.#}{suffix}   →   <color=#6FE8B5>{value * ratio:0.#}{suffix}</color>";
+            ? $"{label}<pos=38%>{value:0.#}{suffix}"
+            : $"{label}<pos=38%>{value:0.#}{suffix}<pos=64%>→<pos=74%><color=#6FE8B5>{value * ratio:0.#}{suffix}</color>";
         string text = Row(owner.UpgradeStatName(skill), owner.UpgradeStatValue(skill),
             skill is PlayerSkillId.DualWield or PlayerSkillId.PrecisionShot or PlayerSkillId.Hologram ? "%" : "");
-        if (maximum) text += "  ·  최고 레벨";
         float health = owner.UpgradeHealthValue(skill), duration = owner.UpgradeDurationValue(skill);
         if (health > 0) text += "\n" + Row("체력", health);
         if (skill == PlayerSkillId.Portal) text += "\n" + Row("보호량", owner.PortalShieldCapacity, " HP");
