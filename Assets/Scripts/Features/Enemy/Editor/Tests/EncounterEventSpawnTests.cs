@@ -531,7 +531,7 @@ public sealed class Stage1WaveEventIntegrationTests
     /// 각 테스트가 재생 모드에 진입하기 전에 Stage1 호스트를 준비합니다. 직전 테스트에서 돌아온 씬을 다시 열면
     /// 같은 에디터 갱신 중에 이미 해제된 물 표면의 미리보기 콜백이 실행될 수 있어 같은 씬은 유지합니다.
     /// </summary>
-    private static void PrepareStage1Host()
+    internal static void PrepareStage1Host()
     {
         const string stagePath = "Assets/Scenes/Gameplay/Stage_1.unity";
         if (SceneManager.sceneCount != 1 || SceneManager.GetActiveScene().path != stagePath)
@@ -541,6 +541,14 @@ public sealed class Stage1WaveEventIntegrationTests
         var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
         Assert.That(transport, Is.Not.Null, "Stage_1에서 UnityTransport를 찾지 못했습니다.");
         transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+
+        // 로컬 빌드 프로필에 Stage1이 없으면 Netcode가 재생 직전에 씬 추가를 묻습니다.
+        // 배치 모드에서만 이 안내창의 단일 로그를 확인합니다. 빌드 목록을 바꾸거나 다른 오류를 무시하지 않습니다.
+        var manager = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
+        if (Application.isBatchMode && manager != null && manager.NetworkConfig.EnableSceneManagement &&
+            UnityEditor.EditorBuildSettings.scenes.Count(scene => scene.path == stagePath) != 1)
+            LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex(
+                "^DisplayDialog: Add Scene to Scenes in Build The current scene was not found in the scenes in build"));
     }
 
     /// <summary>성공과 실패에 관계없이 통합 테스트에서 시작한 플레이 모드를 종료합니다.</summary>

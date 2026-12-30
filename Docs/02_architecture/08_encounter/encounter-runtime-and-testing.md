@@ -65,8 +65,12 @@ Unity Test Runner의 EditMode에서 아래 테스트를 선택한다. 호스트 
 | `EncounterRequestIntegrationTests.ActualHost_SlimePairIsTransientButSurvivesRollback` | `world/enemies`와 `world/encounter`를 함께 복원한다. 롤백 후 동일 사건의 응답은 실제 복구된 개체 ID와 일치하고, 재도전 시에는 새 ID가 발급된다. |
 | `Stage1WaveEventIntegrationTests.Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner` | 명시적으로 선택해 실행한다. Stage1에서 첫 정규 생산 후 실제 33% 설정으로 두 쌍을 생성한다. 킹과 퀸을 서로 다른 쌍에서 한 마리씩 처치하면 각 짝만 광폭화하고 같은 사건 재요청으로 죽은 개체가 다시 생성되지 않는다. |
 | `Stage1WaveEventIntegrationTests.Stage1_SpawnsSlimePairAt33AndGoblinMageAt66` | 명시적으로 선택해 실행한다. 같은 Stage1 호스트에서 33% 분대의 킹과 퀸을 처치한 뒤 66% 분대를 요청한다. 고블린 메이지 중간보스 한 마리의 실제 ID를 확인하고, 두 사건을 다시 요청해도 개체 수가 늘지 않는지 검사한다. |
+| `Stage1MidbossProgressionTests.CaptureMilestones_SaveBeforeSpawningAndAfterLastDeath` | 33%와 66%의 한 셀 전부터 각 단계의 저장·생성·실제 처치와 확장 재개를 검사한다. 점유율 하락 후 재도달한 사건은 반복되지 않아야 한다. |
+| `Stage1MidbossProgressionTests.CaptureJumpTo66_ResolvesSlimesBeforeMage` | 한 번에 66%를 넘겨도 슬라임 전원 처치 후에만 메이지가 등장하는지 검사한다. |
 
-호스트 테스트는 Core가 사건을 승인한 시점부터 Enemy의 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. 실제 점유율 도달, 이벤트 전후 체크포인트 시점 및 전원 처치에 따른 진행 재개는 Core 연동 후 별도로 확인한다.
+`Stage1WaveEventIntegrationTests`는 Core가 승인한 시점부터 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. `Stage1MidbossProgressionTests`는 EditMode에서 명시적으로 선택해 실행하며, 재생 모드로 진입한 뒤 호스트의 `MatchSession.UpdateRegionCapture`로 연결된 점유 셀을 갱신한다. 점유 판정 이후의 진행은 씬의 Update에 맡긴다. 적 생성 순간에 마지막 저장 슬롯을 기록하고 처치 후 저장 완료까지 기다린다. 저장한 월드의 복원은 검사하지 않는다.
+
+두 진행 테스트에는 Stage1의 [전체 체크포인트 저장 참여자](../05_checkpoints/checkpoint-execution-api.md)가 필요하다. `before-33`에서 `RequiredFeatureWritersUnavailable`이 발생하면 테스트가 표시한 미등록 항목을 먼저 확인한다. 날씨가 연결된 필드에서 `world/weather`가 빠지면 첫 분대 생성 전에 저장이 거부된다.
 
 ## 저장 호환
 
