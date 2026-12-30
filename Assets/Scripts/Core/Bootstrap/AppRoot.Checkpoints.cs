@@ -59,6 +59,10 @@ namespace TeamHJD.Game.Bootstrap
                 arrival = new CheckpointArrival(data, missionScene, policy, cancellation);
                 _checkpointArrival = arrival;
                 await GameFlow.ResumeMissionAsync(missionScene, cancellation);
+                // 같은 실패는 씬에서 저장 직후 정리합니다. 다른 임무의 재시도 기록은 이어하기가 성공한 뒤에만 해제합니다.
+                if (arrival.Result?.Status == CheckpointOperationStatus.Restored && _activeMission != null &&
+                    CurrentMatchId == arrival.TargetMatchId)
+                    CompleteMissionRecovery();
                 return LastCheckpointResume = arrival.Result ?? throw new InvalidOperationException("The Mission did not consume its checkpoint arrival.");
             }
             catch (Exception error)
@@ -97,8 +101,10 @@ namespace TeamHJD.Game.Bootstrap
                 authored.StageId != saved.StageId || authored.ContentVersion != saved.ContentVersion || authored.DifficultyProfileId != saved.DifficultyProfileId)
                 throw new InvalidOperationException("The chosen Mission, participants or content version do not match the checkpoint.");
             // 새 actor가 만들어지기 전에 해당 월드가 참조하는 최신 Host 성장 슬롯을 선택합니다.
+            arrival.RunId = TeamHJD.Game.Application.CampaignCheckpointParticipant.ReadRun(saved, Services.CheckpointPayloads);
+            if (arrival.RunId == Guid.Empty || (arrival.Policy.Mode == CheckpointRestoreMode.SafetyRecovery && arrival.RunId != _expectedMissionRun))
+                throw new InvalidOperationException("The saved Mission run does not match this checkpoint arrival.");
             _campaignSlot = TeamHJD.Game.Application.CampaignCheckpointParticipant.Read(saved, Services.CheckpointPayloads);
-            ExpectCheckpointRun(TeamHJD.Game.Application.CampaignCheckpointParticipant.ReadRun(saved, Services.CheckpointPayloads));
             arrival.TargetMatchId = authored.MatchId;
             return new MatchConfig(authored.MatchId, saved.Mode, saved.StageId, saved.DifficultyProfileId,
                 saved.ContentVersion, saved.RandomSeed, authored.Players);
@@ -112,7 +118,7 @@ namespace TeamHJD.Game.Bootstrap
             if (scene.gameObject.scene.path != arrival.Scene || arrival.Result != null || scene.Checkpoints == null)
                 throw new InvalidOperationException("The current Mission cannot accept this checkpoint arrival.");
             // 일반 이어하기와 안전장치 재진입이 이 지점을 공유하므로 씬 전환 전에 선택한 정책을 그대로 전달합니다.
-            arrival.Result = scene.Checkpoints.Restore(arrival.Data, arrival.Policy, arrival.Cancellation);
+            arrival.Result = scene.Checkpoints.Restore(arrival.Data, arrival.Policy, arrival.Cancellation, arrival.RecoveryWeather);
             if (arrival.Result.Status != CheckpointOperationStatus.Restored)
                 throw new InvalidOperationException("Checkpoint arrival failed: " + arrival.Result.Reason, arrival.Result.Error);
         }
@@ -122,14 +128,19 @@ namespace TeamHJD.Game.Bootstrap
             public readonly CheckpointData Data;
             public readonly string Scene;
             public readonly CheckpointRestorePolicy Policy;
+            public readonly RecoveryWeatherSnapshot RecoveryWeather;
             public readonly CancellationToken Cancellation;
+            // 이 요청이 읽은 저장의 실행 ID입니다. 전장 준비가 끝나기 전에는 기존 안전장치 기록에 반영하지 않습니다.
+            public Guid RunId;
             public MatchId TargetMatchId;
             public CheckpointOperationResult Result;
-            public CheckpointArrival(CheckpointData data, string scene, CheckpointRestorePolicy policy, CancellationToken cancellation)
+            public CheckpointArrival(CheckpointData data, string scene, CheckpointRestorePolicy policy, CancellationToken cancellation,
+                RecoveryWeatherSnapshot recoveryWeather = null)
             {
                 Data = data;
                 Scene = scene;
                 Policy = policy;
+                RecoveryWeather = recoveryWeather;
                 Cancellation = cancellation;
             }
         }

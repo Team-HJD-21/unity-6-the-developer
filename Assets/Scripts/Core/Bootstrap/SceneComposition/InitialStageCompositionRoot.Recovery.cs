@@ -41,6 +41,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _rescueActorLeases.Add(RegisterRescueActor(pair.Key, pair.Value, pair.Key == local));
             Recovery.Failure += OnRecoveryFailure;
         }
+        /// <summary>새 전장에서 안전장치 복귀 기록을 저장한 뒤 앱에 같은 실패의 재시도 종료를 알립니다.</summary>
         private void FinishRecoveryArrival()
         {
             if (_recoveryLedger.PendingFailure == Guid.Empty) return;
@@ -49,7 +50,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             ResetSafetyExperience(failure);
             Recovery.CompleteRecovery(failure);
             FlushGrowthSaves();
-            (_matchHost as AppRoot)?.CompleteMissionRecovery();
+            // 이후 전장 진입이 취소돼도 디스크에는 이미 완료된 실패이므로 다시 요청할 수 없습니다.
+            (_matchHost as AppRoot)?.CompleteMissionRecovery(_recoveryLedger.RunId, failure);
         }
         private void PumpRecovery()
         {
@@ -74,13 +76,25 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
             _recoveryPause ??= _matchTime.AcquirePause("MissionRecoveryChoice");
         }
-        /// <summary>Game Debugger/실패 UI가 기술 실패 후 같은 복귀를 재시도합니다. 안전장치를 추가 차감하지 않습니다.</summary>
+        /// <summary>앱이 기존 매치를 해제하기 전에 정지된 날씨와 예고를 다음 씬으로 넘길 수 있도록 복사합니다.</summary>
+        /// <param name="codec">날씨 담당자가 일반 저장과 같은 형식으로 메모리에 기록할 때 사용하는 코덱입니다.</param>
+        /// <returns>날씨와 다음 추첨에 쓸 난수 상태를 반환합니다. 날씨 담당자가 없는 전장에서는 비어 있습니다.</returns>
+        internal RecoveryWeatherSnapshot CaptureRecoveryWeather(ICheckpointPayloadCodec codec)
+        {
+            if (_weatherSource is not ICheckpointParticipant weather) return null;
+            var clock = _matchTime.Clock;
+            var context = new CheckpointCaptureContext(_matchSession.Config, clock.ElapsedSeconds, clock.Snapshot.Epoch);
+            return _matchSession.CaptureRecoveryWeather(weather.Capture(context, codec));
+        }
+
+        /// <summary>플레이어가 안전장치를 선택하면 한 번 차감하고 같은 실패에 대한 복귀를 시작합니다.</summary>
         public async Task UseSafetyAsync()
         {
             if (_recoveryBusy || Recovery?.IsAwaitingSafetyChoice != true || !Recovery.AcceptSafety())
                 throw new InvalidOperationException("No authority safety choice is available.");
             await RetryRecoveryAsync();
         }
+        /// <summary>실패한 복귀를 다시 요청해도 안전장치를 추가 차감하지 않습니다.</summary>
         public async Task RetryRecoveryAsync()
         {
             if (_recoveryBusy || Recovery?.IsRecoveryPending != true) return;
@@ -89,11 +103,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 throw new InvalidOperationException("Confirm safety use before retrying recovery.");
             var app = _matchHost as AppRoot;
             Guid run = service.Ledger.RunId, failure = service.Ledger.PendingFailure;
-            app?.RememberMissionRecovery(gameObject.scene.path, service.Ledger);
             _recoveryBusy = true; RecoveryError = null;
             _recoveryPause ??= _matchTime.AcquirePause("MissionRecovery");
             try
             {
+                app?.RememberMissionRecovery(gameObject.scene.path, service.Ledger);
                 FlushGrowthSaves();
                 bool fromBoss = BossBattlePhase == StageBossBattlePhase.Battle;
                 var ledger = service.Ledger;
