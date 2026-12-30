@@ -27,6 +27,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly double[] _nextAllowed;
         private double _nextLocal;
         private bool _disposed;
+        internal event Action<AllyPingKind, BattlefieldPoint> LocalIntentAccepted;
+
         private struct Ping
         {
             public Vector2 Position;
@@ -62,7 +64,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool CanPlace => !_disposed && (_channel == null || CanShare ||
             (_manager != null && _manager.IsListening && _manager.IsServer));
 
-        /// <summary>월드 좌표에 표식을 남깁니다. Ally 행동이나 이동 목표는 변경하지 않습니다.</summary>
+        /// <summary>검증된 표식을 남깁니다. 로컬 요청 중 행동 의도가 있는 종류만 동료 판단에 전달합니다.</summary>
         public bool TrySend(Vector2 position, TeamPingKind kind = TeamPingKind.Location)
         {
             double now = Time.realtimeSinceStartupAsDouble;
@@ -73,6 +75,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 Remember(slot, position, kind, now);
                 _nextLocal = now + SendInterval;
+                // 사람 간 공유 메시지나 Guest가 남긴 표식을 새 동료의 요청으로 재생하지 않습니다.
+                AllyPingKind? intent = kind switch
+                {
+                    TeamPingKind.Attack => AllyPingKind.Attack,
+                    TeamPingKind.Defend => AllyPingKind.Defend,
+                    TeamPingKind.Retreat => AllyPingKind.Retreat,
+                    _ => null
+                };
+                if (intent.HasValue)
+                    LocalIntentAccepted?.Invoke(intent.Value, new BattlefieldPoint(position.x, position.y));
                 return true;
             }
             bool sent = _manager.IsServer
@@ -172,6 +184,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_disposed) return;
             _disposed = true;
+            LocalIntentAccepted = null;
             if (_channel == null) return;
             _manager.OnClientDisconnectCallback -= Forget;
             _channel.MessageReceived -= Receive;

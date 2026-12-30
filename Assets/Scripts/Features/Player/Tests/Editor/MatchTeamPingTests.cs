@@ -154,6 +154,13 @@ public sealed class MatchTeamPingTests
                 new[] { new MatchParticipantBinding(host.LocalClientId, hostPlayer, true), new MatchParticipantBinding(client.LocalClientId, clientPlayer, false) });
             using var hostPings = CreatePings(host, descriptor);
             using var clientPings = CreatePings(client, descriptor);
+            // 사람 간 패킷이 로컬 동료에게도 전달되지 않는지 실제 NGO 연결에서 확인합니다.
+            var intents = new System.Collections.Generic.List<AllyPingKind>();
+            Action<AllyPingKind, BattlefieldPoint> record = (kind, _) => intents.Add(kind);
+            var subscribe = typeof(MatchTeamPings).GetEvent("LocalIntentAccepted",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetAddMethod(true);
+            subscribe.Invoke(hostPings, new object[] { record });
+            subscribe.Invoke(clientPings, new object[] { record });
             Vector2 center = new((float)((grid.Geometry.MinimumX + grid.Geometry.MaximumX) * .5),
                 (float)((grid.Geometry.MinimumY + grid.Geometry.MaximumY) * .5));
             var hostTarget = center + Vector2.down;
@@ -180,6 +187,18 @@ public sealed class MatchTeamPingTests
             Assert.That(fromHostKind, Is.EqualTo(TeamPingKind.Attack));
             Assert.That(fromHost, Is.EqualTo(hostTarget));
             Assert.That(remaining, Is.GreaterThan(0).And.LessThanOrEqualTo(MatchTeamPings.VisibleSeconds));
+            yield return new WaitForSecondsRealtime(1.1f);
+            Assert.That(clientPings.TrySend(hostTarget, TeamPingKind.Defend), Is.True);
+            deadline = Time.realtimeSinceStartup + 5;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                Pump(hostPings, clientPings);
+                if (hostPings.TryLatest(true, out _, out _, out fromClientKind) && fromClientKind == TeamPingKind.Defend)
+                    break;
+                yield return null;
+            }
+            Assert.That(fromClientKind, Is.EqualTo(TeamPingKind.Defend));
+            Assert.That(intents, Is.Empty);
             clientPings.Dispose();
             Assert.That(clientPings.TryLatest(true, out _, out _), Is.False);
             client.Shutdown();
@@ -198,6 +217,10 @@ public sealed class MatchTeamPingTests
             Assert.That(hostPings.TryLatest(false, out var soloPoint, out _, out var soloKind), Is.True);
             Assert.That(soloKind, Is.EqualTo(TeamPingKind.Location));
             Assert.That(soloPoint, Is.EqualTo(center));
+            Assert.That(intents, Is.Empty);
+            yield return new WaitForSecondsRealtime(1.1f);
+            Assert.That(hostPings.TrySend(center, TeamPingKind.Retreat), Is.True);
+            Assert.That(intents, Is.EqualTo(new[] { AllyPingKind.Retreat }));
             Assert.That(hostPings.TryLatest(true, out _, out _), Is.False);
         }
         finally

@@ -31,6 +31,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [SerializeField] private MonoBehaviour _encounterConsumerBehaviour;
         [SerializeField] private InitialStageNetworkBinding _networkBinding;
         private MatchTeamPings _localPings;
+        private FieldAllyPingSource _allyPings;
+        private PlayerMatchPresence _pingSender;
         public MatchTeamPings TeamPings => _networkBinding != null ? _networkBinding.TeamPings : _localPings;
         public FieldPartnerState? FieldPartner => _networkBinding != null ? _networkBinding.FieldPartner : null;
 
@@ -220,6 +222,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     _regionBinding.BindMatch(session, entityIds: _turretBinding);
                     _localPings = new MatchTeamPings(_regionBinding.Source.Snapshot.Definition);
+                    _localPings.LocalIntentAccepted += OnLocalPingIntent;
                 }
                 else
                 {
@@ -331,8 +334,50 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_matchSession?.IsGameplayRunning != true || _matchHost is not AppRoot app)
                 throw new InvalidOperationException("An active Host Match is required to bind a companion.");
-            companion.BindStage(_matchSession, FieldTime, _coordinator.GameplayCancellation,
-                _playerActors.Actors.Values.Single(), app.Services.InputLocks);
+            var player = _playerActors.Actors.Values.Single();
+            companion.BindStage(_matchSession, FieldTime, _coordinator.GameplayCancellation, player, app.Services.InputLocks);
+            ReleaseAllyPings();
+            if (companion is not IAllyPingConsumer consumer) return;
+            try
+            {
+                _pingSender = player.GetComponent<PlayerMatchPresence>();
+                _allyPings = new FieldAllyPingSource(FieldTime, () => CanGuideAlly(companion));
+                _pingSender.LeftField += _allyPings.Clear;
+                consumer.BindAllyPings(_allyPings);
+            }
+            catch
+            {
+                ReleaseAllyPings();
+                companion.UnbindStage();
+                throw;
+            }
+        }
+
+        // 우주선 동행자는 NGO 핑 채널보다 먼저, Guest 대체 동료는 나중에 바인딩됩니다.
+        internal void OnLocalPingIntent(AllyPingKind kind, BattlefieldPoint point) => _allyPings?.Offer(kind, point);
+
+        private bool CanGuideAlly(IMissionCompanion companion)
+        {
+            if (!HasCurrentMatch || _matchSession?.IsGameplayRunning != true || IsRecovering ||
+                _restoringCheckpoint || Recovery?.IsRecoveryPending == true || BossBattlePhase != StageBossBattlePhase.Field ||
+                (_networkBinding != null && !_networkBinding.CanGuideAlly)) return false;
+
+            return companion is Behaviour actor && actor != null && actor.isActiveAndEnabled &&
+                actor.gameObject.scene == gameObject.scene && companion.IsStageBound &&
+                _pingSender != null && _pingSender.isActiveAndEnabled && _pingSender.CanReport &&
+                _pingSender.MatchId == _ownedMatchId && _pingSender.Location == MatchPlayerLocation.Field &&
+                _pingSender.gameObject.scene == gameObject.scene &&
+                _pingSender.TryGetComponent<IPlayerInteractionActor>(out var player) &&
+                player.TryCaptureInteraction(out var state) && state.IsAlive;
+        }
+
+        private void ReleaseAllyPings()
+        {
+            if (_allyPings == null) return;
+            if (_pingSender != null) _pingSender.LeftField -= _allyPings.Clear;
+            _pingSender = null;
+            _allyPings.Dispose();
+            _allyPings = null;
         }
 
         private RegionSceneBinding ValidateRegionAuthoring()
@@ -447,6 +492,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             IAppMatchHost host = _matchHost;
             bool ownedMatch = _ownsMatch;
             var errors = new List<Exception>();
+            ReleaseAllyPings();
             RunCleanup(FlushGrowthSaves, errors);
             RunCleanup(ReleaseStageCombatSources, errors);
             RunCleanup(ReleaseRecovery, errors);
@@ -588,6 +634,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private void Update()
         {
             _matchTime?.Pump(Time.timeScale);
+            _allyPings?.Pump();
             PumpGrowthSaves();
             if (_restoringCheckpoint) return;
             // main의 기존 CU 읽기 Port를 사용합니다. Feature가 새 파괴 이벤트 계약을 구현할 필요는 없습니다.
