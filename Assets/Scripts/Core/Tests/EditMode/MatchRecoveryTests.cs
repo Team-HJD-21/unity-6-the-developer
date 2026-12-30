@@ -22,6 +22,27 @@ namespace TeamHJD.Game.Tests.EditMode
             => new(ledger, clock, () => true, roster, new MissionRecoverySettings());
 
         [Test]
+        public void LateHeldPacketAndReplacedTargetCannotResumePreviousHold()
+        {
+            var clock = new Clock();
+            using var recovery = Create(new MissionRecoveryLedger(), clock, A, B);
+            var down = new Actor { Alive = false };
+            recovery.Register(A, down);
+            recovery.Register(B, new Actor());
+            Assert.That(recovery.SetRescueHeld(B, A, true), Is.True);
+            clock.Now = 4;
+            // 같은 프레임에서 입력이 Pump보다 먼저 처리되어도 유실된 4초를 누적하지 않는다.
+            recovery.SetRescueHeld(B, A, true);
+            recovery.Pump();
+            Assert.That(down.Revived, Is.Zero);
+            clock.Now += .2;
+            Assert.That(recovery.HoldProgress(B), Is.GreaterThan(0));
+            recovery.Unregister(A);
+            recovery.Register(A, new Actor { Alive = false });
+            Assert.That(recovery.HoldProgress(B), Is.Zero);
+        }
+
+        [Test]
         public void ContinuousValidHoldRevivesOnceAtThirtyPercentWithoutRefundingTeamTime()
         {
             var ledger = new MissionRecoveryLedger(); var clock = new Clock(); var living = new Actor(); var down = new Actor { Alive = false };

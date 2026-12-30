@@ -1,6 +1,8 @@
 # Stage 점유와 보스 진행 연결
 
-> **11/15 확정:** 현재 점유 100%에서 Stage1 입장 컷씬·실제 보스전·시작 안전장치·승리 귀환을 연결한다. 33/66% 중간보스 생성·처치는 최종 진입의 선행 조건이 아니다. 자세한 제작·호출·검수 범위는 [보스 진행 통합 기록](../../03_team/00_reviews/boss-battle-flow-20261115.md)을 따른다.
+> **중간보스 전투 중에는 확장만 중단한다.** 기존 셀의 상실 판정과 현재 점유율 갱신은 계속한다. [12/11 최종 합의](https://github.com/Team-HJD-21/unity-6-the-developer/pull/796#discussion_r4888769265) · [현재 실행 계획](../../01_planning/current-execution-plan.md)
+
+> **11/15 기록** 현재 점유 100%에서 Stage1 입장 컷씬·실제 보스전·시작 안전장치·승리 귀환을 연결한다. 33/66% 중간보스 생성·처치는 최종 진입의 선행 조건이 아니다. 자세한 제작·호출·검수 범위는 [보스 진행 통합 기록](../../03_team/00_reviews/boss-battle-flow-20261115.md)을 따른다.
 
 `StageProgression`은 `MatchCoordinator`가 소유하고, 실제 Scene의 `RegionGridSnapshot.CaptureRatio`를 읽는다. 현재 셀 점유와 최고 도달률은 구분한다. 최고 도달률은 이미 발생한33/66 사건을 점유 상실로 취소하지 않기 위한 값이며, 일반 스폰 난이도 정책을 대체하지 않는다.
 
@@ -10,11 +12,13 @@
 2. Root Update가 CU 패배·구조 실패를 먼저 처리하고 현재 점유 스냅샷을 `Pump`한다.
 3.33%를 넘으면 `StageCheckpointGate`가 등장 전 저장을 요청한다. 같은 복원 epoch의 실제 디스크 저장이 완료된 뒤 `IFieldBossSpawnService.TrySpawnFieldBoss`에 실행별 안정된 사건 ID를 준다. true와 실제 EntityId를 모두 받아야 생성 확인이다.66%도 같은 경로이며 한 번에100%가 되어도33→66 순서다.
 4. 생성 실패는 같은 사건 ID로1 Field초 뒤 재시도한다. 미출현 취소·일반 적 대체·허위 성공은 없다. 이미 확인된 첫 사건은 다시 만들지 않는다.
-5. 현재 점유100%를 만족하면 `StageProgress.CanEnterFinalBattle`이 true다. 두 중간보스의 처치는 진입 조건이 아니다.
+5. 생성이 확인되면 전원 처치까지 다음 사건과 최종 진입을 보류한다. `MatchSession.IsExpansionSuspended`가 참이면 `UpdateRegionCapture`는 기존 셀만 남기는 갱신을 허용한다. 새 셀을 섞거나 구역 확보를 확정하려는 요청은 `FieldBossActive`로 거절한다. 동적 점유는 기존 셀과 평가 결과의 교집합만 반영하고 전투 종료 시 다시 평가한다. 미배치·생성 실패는 확장을 막지 않는다.
 6. Stage_1의 `enableStage1BossFlow`가 켜진 Root Update는 100%에서 기존 입장 컷씬을 시작하고, 같은 Match의 BossRoom Additive 준비·HUD 등장·시작 저장이 끝나면 전투를 재개한다.
 7. 실제 HP 사망은 IEnemyCombatSource.DeathObserved → Root.ReportStageEnemyDeath → StageProgression에 전달한다. Stage1 Root는 등록된 최종 개체 사망을 확인한 뒤 성공 연출5초·암전·승리 확정·우주선 귀환을 실행한다. 다른 Scene의 일반 결과 경로는 유지한다. UI·Despawn·Scene 해제는 사망 사실로 제출하지 않는다.
 
 ## Enemy 생성 구현자가 지킬 경계
+
+단일 개체는 생성 때 받은 ID의 사망으로 끝난다. 여러 개체를 한 번에 생성하는 경우에는 같은 생성기가 `IFieldBossGroupStatus`도 구현한다. `IsLastMemberDeath(eventId, actor)`는 실제로 해당 사건 소속인 마지막 생존자가 사망했을 때만 true를 반환한다. 대표 개체가 먼저 죽는 경우와 다른 사건의 사망을 구분한다. 사망 통지 시점에 사건 소속을 조회할 수 있도록 유지한다. 현재 Stage_1의 편성과 등장점 및 다중 편성 연결은 별도 검수 대상이다.
 
 `IFieldBossSpawnService`는 현재 Scene에 정확히 하나이거나 실제 Encounter consumer가 구현한다. 현재 구현은 `EncounterSceneBinding.StageEvents`이며, `EnemySpawnExecutor.StageEvents`에서 실제 공통 생성/NGO·분대·위치·HP 관측·저장 경계를 사용한다. 편성을 다시 무작위로 뽑거나 정규 예산을 임의 소비하지 않는다.
 

@@ -131,7 +131,7 @@ public sealed partial class TacticalCommandController
         else
         {
             _controlUnitWarning.LastPosition = controlPosition;
-            _controlUnitWarning.Glyph = Style.Common.Get("owner_cu");
+            _controlUnitWarning.Glyph = Style.ControlGlyph != null ? Style.ControlGlyph : Style.Common.Get("owner_cu");
             if (_cuVitality.HitAt == now) SetFieldWarning(_controlUnitWarning, DamageKind(_cuVitality), now);
             else if (_controlUnitWarning.Persistent && _controlUnitWarning.Until <= now)
                 _controlUnitWarning.Kind = FieldWarningKind.Critical;
@@ -249,6 +249,7 @@ public sealed partial class TacticalCommandController
         if (trackControl && control.VisibleUntil <= now &&
             _cuVitality.Health > 0 && TryControlPosition(out var controlPosition))
         {
+            _controlUnitTracking.Glyph = Style.ControlGlyph;
             _controlUnitTracking.LastPosition = controlPosition;
             _controlUnitTracking.HealthFraction = _cuVitality.Fraction;
             control = _controlUnitTracking;
