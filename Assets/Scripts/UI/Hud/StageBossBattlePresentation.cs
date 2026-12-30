@@ -12,7 +12,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 [DisallowMultipleComponent]
-public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattlePresentation, ILocalInputConsumer
+public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattlePresentation, ILocalInputConsumer, IStageBossRetryInput
 {
     [Header("Existing Stage1 views")]
     public InitialStagePlayerHUD StageHud;
@@ -35,6 +35,16 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
     private TacticalCommandController _tactical;
     private bool _tacticalCaptured, _tacticalEnabled, _tacticalViewActive;
     public bool IsBusy => _operation != null;
+
+    bool IStageBossRetryInput.CanRetry => isActiveAndEnabled && !IsBusy && _input?.IsBlocked == false &&
+        StageHud != null && StageHud.Tactical?.IsOpen != true && StageHud.Tactical?.IsTransitioning != true;
+    bool IStageBossRetryInput.RetryPressed => GameInput.WasPressedThisFrame(GameKey.Return);
+
+    void IStageBossRetryInput.PrepareRetry()
+    {
+        ResolveViews();
+        HoldInputAndHud();
+    }
 
     public void BindInputBlocker(IInputBlocker input) => _input = input ?? throw new ArgumentNullException(nameof(input));
 

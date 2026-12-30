@@ -96,6 +96,8 @@ UI는 `CanModifyUpgrades`로 승급·강등 버튼을 활성화하고, 요청 �
 
 레벨 승급과 강등은 `RequestLevelUpgrade`와 `RequestLevelDowngrade`로 프리팹 교체를 요청한다. 매개변수와 상태 승계 규칙은 [전체 가이드](turret-system-guide.md)의 레벨 승급 항목을 확인한다.
 
+캐논·미사일·레이저의 기본 전투 수치는 `Assets/Data/FieldTurrets/Status`의 종류별 에셋에서 관리한다. 스테이지와 레벨별 Definition은 ID, 표시 이름, 레벨을 유지하고 같은 종류의 Status를 참조한다. 승급 자격을 열고 필드에서 실제로 승급하면 새 레벨에 해당하는 공격력·사거리·최대 체력·전력 보정이 적용된다. 캠페인 연구는 승급 보정이 반영된 수치를 기준으로 계산한다.
+
 ### 플레이어의 지속 수리
 
 플레이어가 상호작용 가능한 무기·도구를 들었는지, 입력을 유지하는지, 대상과 거리가 유효한지는 **플레이어 측에서 검사**한다. 조건이 유지되는 동안 매 갱신에서 다음 API를 한 번 호출한다. 아래는 플레이어 연동 예시이며 기존 입력 코드에 연결된 상태는 아니다.
@@ -177,10 +179,11 @@ Unity 메인 스레드에서 조회한다. 구독한 소비자는 종료 시 구
 
 ### 우주선 터렛 연구와 호스트 캠페인
 
-- 캠페인마다 `FieldTurretResearchSession(snapshot, isHost, canPurchase, tryCommit)`을 구성한다. `isHost`는 현재 호스트 권한을, `canPurchase`는 우주선에서 연구 구매가 가능한 상태를 실시간으로 확인한다. 게스트에게는 호스트의 스냅샷을 읽기 전용으로 제공한다. 캠페인이나 호스트가 바뀌면 이전 창을 닫고 해당 캠페인 데이터로 다시 구성한다.
-- `FieldTurretResearchSnapshot.Create(stage, balance, progress)`와 `session.Capture()`는 해금된 최고 Stage, 연구 토큰 잔액, 구매한 노드의 고정 ID와 단계만 담는다. 새 캠페인은 Stage 1과 `FieldTurretResearchProgress.Empty`로 시작한다. 초기 토큰 수는 캠페인에서 정한다. 복원 시 잘못된 ID, 중복, 선행 조건 누락, 단계 초과는 거절한다.
-- `session.TryPurchase(node)` 및 최초 클리어 시의 `session.TryAdvanceStage(nextStage, awardedTokens)`는 후보 스냅샷을 `tryCommit`에 전달한다. 호스트 저장 계층은 캠페인과 잔액을 검증하고 한 번에 확정한 경우에만 true를 반환한다. 실패 시 false를 반환하면 기존 상태가 유지된다. 성공하면 `Changed`가 발생한다. Stage 진행은 8까지 한 단계씩만 허용한다.
-- 우주선에서는 `FieldTurretResearchPanel.Open(session)`으로 창을 열고 `Close()`와 `Closed`로 모달 입력을 정리한다. 테스트용 Stage 완료, 초기화, 108토큰은 FieldTurretTest에서만 제공한다. 우주선에서는 실제 터렛 없이 노드별 누적 효과와 다음 단계 효과를 확인할 수 있다.
-- 출격 시 호스트가 Match 쓰기 권한을 얻은 뒤 월드 체크포인트 복원 전에 `session.TryApplyToField(controller, unit)`에 같은 씬의 컨트롤러와 CU를 넘기고 성공 여부를 확인한다. 실패하면 적용 완료로 처리하지 않는다.
+- 호스트가 우주선에서 터렛 연구를 열면 현재 캠페인에 연결된 연구가 표시된다. 새 캠페인은 Stage 1과 구매 내역이 없는 상태로 시작한다.
+- 캠페인별로 최고 해금 Stage, 구매한 노드의 고정 ID와 단계, 실제 결제한 스킬 토큰 합계를 저장한다. Stage 첫 승리 시 다음 Stage를 해금한다. 최대 해금은 Stage 8이다.
+- 플레이어와 터렛 연구는 호스트의 플레이어 스킬 토큰을 함께 사용한다. 남은 토큰은 플레이어 연구 상태와 각 캠페인의 터렛 연구 결제 내역으로 복원한다. 첫 승리로 별도의 터렛 연구 토큰은 지급하지 않는다.
+- 터렛 연구 구매는 노드 단계와 토큰 차감을 같은 성장 파일에 저장한다. 저장에 실패하면 기존 단계와 토큰 잔액을 복구한다.
+- 출격할 때 호스트는 현재 캠페인의 연구 효과를 터렛과 CU에 적용한 뒤 전장 성장과 월드 체크포인트를 복원한다. 월드 체크포인트를 불러와도 플레이어 스킬 토큰과 캠페인 연구 구매는 되감지 않는다.
+- 실제 터렛 없이 누적 효과와 다음 단계 효과를 확인할 수 있다. 테스트용 Stage 완료, 초기화, 108토큰은 FieldTurretTest에서만 제공한다. 게스트 연구 화면 동기화는 후속 범위다.
 
-실제 캠페인 저장과 첫 클리어 보상, 네트워크 동기화, 출격 초기화 호출, 우주선 메뉴 연결은 후속 통합 범위다. 노드별 효과와 가격은 [선행 조건 표](../../01_planning/00_turrets/00_skill-tree/turret-cu-skill-tree-prerequisites.md#노드-명세)를 따른다.
+노드별 효과와 가격은 [선행 조건 표](../../01_planning/00_turrets/00_skill-tree/turret-cu-skill-tree-prerequisites.md#노드-명세)를 따른다.

@@ -32,6 +32,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public MatchTeamPings TeamPings { get; private set; }
         /// <summary>같은 전장에 있는 동료의 최근 위치와 체력입니다. 미수신·이탈·종료 시 null입니다.</summary>
         public FieldPartnerState? FieldPartner => _fieldPlayers?.Partner;
+        /// <summary>Host가 차감한 공용 구조 시간. Client는 마지막 표본이 없거나 오래됐으면 표시하지 않는다.</summary>
+        public double? SharedRescueSeconds => _fieldPlayers?.SharedRescueSeconds;
 
         /// <summary>Player/UI의 서버 spawn·교체 경로가 현재 Match의 실제 Host 측 actor를 등록합니다.</summary>
         /// <returns>호출자가 교체·despawn·Match 해제 시 Dispose할 등록 lease입니다. GameObject의 수명을 소유하지 않습니다.</returns>

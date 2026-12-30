@@ -26,6 +26,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             public AppRoot App;
             public IFinalBattleSceneDriver Driver;
+            public IFinalBattleBossSource Attempt;
             public NetworkBossParty NetworkParty;
             public IReadOnlyDictionary<PlayerId, GameObject> Party;
             public bool TransactionStarted, OwnsScene;
@@ -43,7 +44,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private bool AllowsFieldCheckpointWorld => _finalSceneOperation?.TransactionStarted != true && _finalBossTransition?.IsPrepared != true;
 
         /// <summary>Host의 진행 소유자가 호출합니다. Stage1은100% 입장 흐름에서 호출하고 다른 Scene은 명시적으로 연결합니다.</summary>
-        /// <remarks>실제 Scene·도착·보스 준비를 기다립니다. Stage1의 시작 저장·HUD 완료는 상위 보스 진행이 책임집니다.</remarks>
+        /// <remarks>실제 Scene·도착·보스 준비를 기다립니다. 전장 저장 후 Scene을 열고, Stage1의 HUD 완료는 상위 보스 진행이 책임집니다.</remarks>
         public Task EnterFinalBattleSceneAsync(MatchId match, CancellationToken cancellation = default)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -111,7 +112,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         operation.CombatSources.Add(source);
                     }
                     if (operation.CombatSources.Count == 0) throw new InvalidOperationException("실제 Boss HP 사망 원본이 연결되지 않았습니다.");
-                    if (enableStage1BossFlow) _preparedBossId = ready.Boss;
+                    if (enableStage1BossFlow)
+                    {
+                        // 보스방이 소유한 투사체까지 정리할 때 준비 단계에서 확인한 원본을 사용한다.
+                        operation.Attempt = (IFinalBattleBossSource)components.OfType<FinalBattleSceneLayout>().Single().bossSource;
+                        _preparedBossId = ready.Boss;
+                    }
                     else ConfirmFinalBossReady(match, ready.Boss);
                 }
                 catch
@@ -157,14 +163,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (ReferenceEquals(_finalSceneOperation, operation)) _finalSceneOperation = null;
         }
 
-        private async Task LeaveFinalBattleForRecoveryAsync()
+        private async Task LeaveFinalBattleForRecoveryAsync(bool abandonAttempt = false)
         {
             if (!FinalBattleFlowBusy) _finalBossTransition?.Dispose();
             else _finalBossTransition?.CancelPreparation();
             if (FinalBattleFlowBusy)
                 try { await _finalBattleFlow; }
                 catch (OperationCanceledException) { /* 복귀가 취소한 준비의 원복은 위 Task에서 완료합니다. */ }
-            if (_finalSceneOperation != null) await ReleaseFinalBattleSceneAsync(_finalSceneOperation);
+            var operation = _finalSceneOperation;
+            if (operation == null) return;
+            if (abandonAttempt && operation.Attempt != null)
+            {
+                operation.Attempt.AbandonAttemptForRecovery();
+                operation.Attempt = null;
+            }
+            await ReleaseFinalBattleSceneAsync(operation);
         }
 
         private static async Task<T> AwaitFinalPreparation<T>(Task<T> pending, CancellationToken cancellation)

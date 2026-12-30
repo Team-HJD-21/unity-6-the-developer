@@ -214,7 +214,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
 
         void DrawAccess(IReadOnlyList<RegionBoundarySegment> edges, Color tint)
         {
-            foreach (var (edge, start, end, openStart, openEnd) in RegionBoundaryGeometry.JoinAccessEdges(edges))
+            foreach (var (edge, start, end, openStart, openEnd, _, _) in RegionBoundaryGeometry.JoinAccessEdges(edges))
                 Draw(edge, tint, false, false, joins: (start, end, openStart, openEnd));
         }
 

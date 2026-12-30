@@ -4,6 +4,13 @@ using System;
 using TeamHJD.Game.Domain;
 namespace TeamHJD.Game.Contracts
 {
+    /// <summary>여럿이 한 사건에 속할 때만 생성 담당자가 함께 구현합니다.</summary>
+    public interface IFieldBossGroupStatus
+    {
+        /// <summary>이번 사망이 해당 사건 소속이고, 마지막 생존 개체까지 죽었을 때만 true입니다.</summary>
+        bool IsLastMemberDeath(Guid eventId, EntityId actor);
+    }
+
     public interface IFieldBossSpawnService
     {
         /// <summary>Host가 호출합니다. true는 실제 생성된 개체 ID가 있을 때만 반환하며 처치는 요구하지 않습니다.</summary>

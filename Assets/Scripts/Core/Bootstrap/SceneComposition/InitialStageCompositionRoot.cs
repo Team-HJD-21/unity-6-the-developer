@@ -271,6 +271,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 BindCheckpoints();
                 if (appMatchHost is AppRoot restoringApp) restoringApp.ApplyCheckpointArrival(this);
                 FinishRecoveryArrival();
+                if (appMatchHost is AppRoot owner && config.Players.Count == 1)
+                {
+                    var guard = starts.FirstOrDefault(s => s.SlotIndex == 1) ?? starts.First(s => s.SlotIndex == localSlot);
+                    _deployedAlly = owner.AttachHubAlly(this, guard.transform, config.Players.Count);
+                }
                 BattlefieldSpatialSnapshot battlefield = session.Battlefield;
                 Debug.Log(
                     $"{gameObject.scene.name} Match started ({matchId}); spawned {_playerActors.Actors.Count} Player actor(s). " +
@@ -293,6 +298,37 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         public RegionSceneBinding RegionBinding => GetComponent<RegionSceneBinding>();
         public IReadOnlyDictionary<PlayerId, GameObject> LocalPlayerActors => _playerActors?.Actors;
+
+        /// <summary>준비된 Stage의 매치와 로컬 Player를 동행 개체에 연결합니다.</summary>
+        public void BindLocalCompanion(IMissionCompanion companion)
+        {
+            if (companion is not Component actor || actor.gameObject.scene != gameObject.scene)
+                throw new ArgumentException("The companion must be in this Stage.", nameof(companion));
+            if (_matchSession?.IsGameplayRunning != true)
+                throw new InvalidOperationException("An active local Match is required to bind a companion.");
+            var actors = _playerActors;
+            var instance = actor.gameObject;
+            actors.BindCompanion(instance, _matchSession);
+            try { BindStageCompanion(companion); }
+            catch (Exception failure)
+            {
+                try { actors.UnbindCompanion(instance); }
+                catch (Exception cleanup)
+                {
+                    throw new AggregateException("Companion stage binding and rollback failed.", failure, cleanup);
+                }
+                throw;
+            }
+        }
+
+        // Guest 슬롯은 SpawnRemotePlayers에서, 테스트·우주선 동행자는 BindLocalCompanion에서 이미 연결됐습니다.
+        internal void BindStageCompanion(IMissionCompanion companion)
+        {
+            if (_matchSession?.IsGameplayRunning != true || _matchHost is not AppRoot app)
+                throw new InvalidOperationException("An active Host Match is required to bind a companion.");
+            companion.BindStage(_matchSession, FieldTime, _coordinator.GameplayCancellation,
+                _playerActors.Actors.Values.Single(), app.Services.InputLocks);
+        }
 
         private RegionSceneBinding ValidateRegionAuthoring()
         {
@@ -338,6 +374,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_networkBinding != null && !_networkBinding.Matches.TryPublishCompletion(completion))
                     throw new InvalidOperationException("The current Host could not commit its final Match result.");
             }, errors);
+            if (completion.Result.Outcome == MatchOutcome.Victory) RunCleanup(RecordTurretResearchStageClear, errors);
             // 불변 결과를 보존/게시한 후 실제 Feature 작업을 닫습니다. 연결·Session은 결과 인수까지 유지합니다.
             RunCleanup(() => ReleaseEncounterConsumer(completion.Result.MatchId), errors);
             RunCleanup(() => _turretBinding?.StopMatchOperations(), errors);
@@ -380,6 +417,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             finally { _matchHost = null; }
         }
 
+        // 소환 동료는 사람의 권위 개체·저장 슬롯과 별도로 매치 종료 시 해제한다.
+        private GameObject _deployedAlly;
         private void ReleaseMatchBindings()
         {
             MatchSession session = _matchSession;
@@ -429,6 +468,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             RunCleanup(() => field?.Dispose(), errors);
             RunCleanup(() => replicaField?.Dispose(), errors);
             RunCleanup(() => FindSceneCameraFollow()?.Bind(null), errors);
+            if (_deployedAlly != null)
+            {
+                _deployedAlly.SetActive(false);
+                Destroy(_deployedAlly);
+            }
+            _deployedAlly = null;
             RunCleanup(() => actors?.Dispose(), errors);
             RunCleanup(() => { if (regions != null) regions.UnbindMatch(); }, errors);
             RunCleanup(() => { if (turrets != null) turrets.UnbindMatch(matchId); }, errors);
