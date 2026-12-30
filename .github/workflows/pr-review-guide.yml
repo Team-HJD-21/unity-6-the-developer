@@ -6,8 +6,8 @@ on:
       pr:
         description: Open PR number
         required: true
-        type: number
-      head:
+        type: string
+      expected_sha:
         description: Expected PR head SHA
         required: true
         type: string
@@ -18,7 +18,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: pr-review-guide-${{ github.event.pull_request.number || inputs.pr }}-${{ github.event.action == 'labeled' && github.event.label.name != 'full-review' && github.run_id || 'review' }}
+  group: pr-review-guide-${{ github.event.pull_request.number || github.event.inputs.pr }}-${{ github.event.action == 'labeled' && github.event.label.name != 'full-review' && github.run_id || 'review' }}
   cancel-in-progress: false
 
 jobs:
@@ -64,7 +64,7 @@ jobs:
           script: |
             const fs = require('node:fs');
             const eventPr = context.payload.pull_request ?? {
-              number: Number(context.payload.inputs.pr), head: { sha: context.payload.inputs.head }
+              number: Number(context.payload.inputs.pr), head: { sha: context.payload.inputs.expected_sha }
             };
             const params = { ...context.repo, pull_number: eventPr.number };
             const { data: current } = await github.rest.pulls.get(params);
@@ -149,7 +149,7 @@ jobs:
         with:
           script: |
             const eventPr = context.payload.pull_request ?? {
-              number: Number(context.payload.inputs.pr), head: { sha: context.payload.inputs.head }
+              number: Number(context.payload.inputs.pr), head: { sha: context.payload.inputs.expected_sha }
             };
             const params = { ...context.repo, issue_number: eventPr.number };
             const marker = '<!-- the-developer-pr-review-guide -->';
