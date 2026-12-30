@@ -80,25 +80,42 @@ namespace TeamHJD.Game.Infrastructure.Tests
             yield return WaitFor(() => results.Count >= 2);
             Assert.That(results, Is.EqualTo(new[] { guest, _host.LocalClientId }));
 
+            var rescueInput = new List<bool>();
+            _authority.InputReceived += (sender, seq, move, dash, held) =>
+            {
+                if (sender == guest) rescueInput.Add(held);
+            };
+            _replica.SendInput(1, Vector2.zero, 0, true);
+            yield return WaitFor(() => rescueInput.Count == 1);
+            _replica.SendInput(2, Vector2.zero, 0, false);
+            yield return WaitFor(() => rescueInput.Count == 2);
+            Assert.That(rescueInput, Is.EqualTo(new[] { true, false }));
+            byte rescue = 0;
+            ushort remaining = 0;
             FieldPartnerState? partner = null;
             uint latest = 0;
             (float Speed, bool Rooted) movement = default;
-            _replica.StateReceived += (sequence, position, health, max, speed, rooted, other) =>
+            _replica.StateReceived += (sequence, position, health, max, speed, rooted, other, availability, tenths) =>
             {
                 partner = other;
+                rescue = availability;
+                remaining = tenths;
                 movement = (speed, rooted);
                 latest = sequence;
             };
             _authority.SendState(guest, 1, Vector2.right, 80, 100, .85f, true,
-                new FieldPartnerState(_owner, new BattlefieldPoint(5, -6), 73, 150));
+                new FieldPartnerState(_owner, new BattlefieldPoint(5, -6), 0, 150), 128, 547);
             yield return WaitFor(() => latest == 1);
             Assert.That(partner.Value.Player, Is.EqualTo(_owner));
-            Assert.That(partner.Value.Health, Is.EqualTo(73));
+            Assert.That(partner.Value.Health, Is.Zero);
+            Assert.That(rescue, Is.EqualTo(128));
+            Assert.That(remaining, Is.EqualTo(547));
             Assert.That(partner.Value.Position, Is.EqualTo(new BattlefieldPoint(5, -6)));
             Assert.That(movement, Is.EqualTo((.85f, true)));
             _authority.SendState(guest, 2, Vector2.right, 80, 100, 1f, false, null);
             yield return WaitFor(() => latest == 2);
             Assert.That(partner.HasValue, Is.False);
+            Assert.That(rescue, Is.Zero);
             Assert.That(movement, Is.EqualTo((1f, false)));
         }
 
