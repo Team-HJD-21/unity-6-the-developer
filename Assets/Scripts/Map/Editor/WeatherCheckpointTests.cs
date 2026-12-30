@@ -1,10 +1,13 @@
 // 실제 WeatherManager와 Core 시계를 연결해 저장 시 추첨 여부, 독립 타이머 재예약, 실패 시 원상복구를 검사합니다.
 // Stage1에서는 실제 사망 후 안전장치를 사용하고, 우주선에서 같은 저장 슬롯으로 일반 이어하기를 실행합니다.
+// 첫 복귀가 실패해 씬까지 해제되면 앱의 재시도 경로가 이전 날씨와 다음 추첨 순서를 이어가는지도 확인합니다.
+// 일반 이어하기가 취소되거나 재진입용 날씨 캡처만 실패해도 가능한 복귀 경로를 유지하는지 검사합니다.
 using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using Map;
 using NUnit.Framework;
 using TeamHJD.Game.Application;
@@ -195,6 +198,15 @@ public sealed class WeatherCheckpointTests
     [TestCase(false)]
     [TestCase(true)]
     public void SafetyRecovery_ReschedulesLiveTimerWithoutRestoringWeather(bool failAtCompletion)
+        => VerifySafetyTimer(failAtCompletion, reenterScene: false);
+
+    /// <summary>씬 재진입이 성공하면 이전 씬의 남은 시간부터 이어가고, 실패하면 새 씬의 현재 예약과 난수를 복구해야 합니다.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SafetyReentry_RestoresPreviousTimerOrRollsBackToArrival(bool failAtCompletion)
+        => VerifySafetyTimer(failAtCompletion, reenterScene: true);
+
+    private void VerifySafetyTimer(bool failAtCompletion, bool reenterScene)
     {
         // 완료 단계에서 한 번만 실패시켜 시계와 예약이 두 번 초기화되는 롤백 경로도 검사합니다.
         int completions = 0;
@@ -210,31 +222,59 @@ public sealed class WeatherCheckpointTests
         var random = _session.CreateRandomCheckpointParticipant();
         using var randomRegistration = service.Register(random);
         using var weatherRegistration = service.Register(_weather);
-        // 난수만 들어 있는 과거 자료를 직접 전달합니다. 독립 타이머의 남은 시간은 현재 전장에서만 얻을 수 있습니다.
+        // 저장 자료에 날씨를 넣지 않아 복귀 직전의 날씨와 예약만으로 이어갈 수 있는지 확인합니다.
         var data = RestoreContext(random.Capture(Current(), _codec)).Target;
         double interval = _timer.CaptureTimerState().Interval;
         Advance(interval * 1.5);
-        var previous = _weather.WeatherId;
-        var forecast = _weather.Forecast;
-        var remaining = _timer.CaptureTimerState().Remaining;
-        var liveRandom = _random.Capture().Streams;
+        var live = ReadState();
+        RecoveryWeatherSnapshot handoff = null;
+        if (reenterScene)
+        {
+            // 타이머 모드에서는 이전 씬과 새 씬의 예고와 남은 시간이 확실히 다르도록 다음 주기의 1/4 지점까지 진행합니다.
+            handoff = _session.CaptureRecoveryWeather(_weather.Capture(Current(), _codec));
+            Advance(interval / 2);
+            Advance(interval / 4);
+            Assert.That(_timer.CaptureTimerState().Remaining, Is.Not.EqualTo(live.Remaining));
+            Assert.That(_random.Capture().Streams, Is.Not.EqualTo(live.Random));
+        }
+        var expected = failAtCompletion ? ReadState() : live;
         int changes = 0;
         _weather.Changed += () => changes++;
 
-        var result = service.Restore(data, CheckpointRestorePolicy.SafetyRecovery);
+        var result = service.Restore(data, CheckpointRestorePolicy.SafetyRecovery, default, handoff);
         Assert.That(result.Status, Is.EqualTo(failAtCompletion ? CheckpointOperationStatus.Failed : CheckpointOperationStatus.Restored), result.Reason);
         Assert.That(completions, Is.EqualTo(failAtCompletion ? 2 : 1));
         Assert.That(_time.PendingTimers, Is.EqualTo(1));
-        Assert.That(_timer.CaptureTimerState().Remaining, Is.EqualTo(remaining).Within(0.001));
-        Assert.That(_weather.WeatherId, Is.EqualTo(previous));
-        Assert.That(_weather.Forecast, Is.EqualTo(forecast));
-        Assert.That(_random.Capture().Streams, Is.EqualTo(liveRandom));
-        Advance(remaining - 0.1);
+        Assert.That(_timer.CaptureTimerState().Remaining, Is.EqualTo(expected.Remaining).Within(0.001));
+        Assert.That(_weather.WeatherId, Is.EqualTo(expected.Weather));
+        Assert.That(_weather.Forecast, Is.EqualTo(expected.Forecast));
+        Assert.That(_random.Capture().Streams, Is.EqualTo(expected.Random));
+        // 재진입에서는 날씨를 실제 적용할 때와 롤백할 때 각각 한 번 통지합니다. 이후 예약에 의한 전환만 따로 셉니다.
+        Assert.That(changes, Is.EqualTo(reenterScene ? completions : 0));
+        changes = 0;
+        Advance(expected.Remaining - 0.1);
         Assert.That(changes, Is.Zero);
         Advance(0.2);
         Assert.That(changes, Is.EqualTo(1));
-        Assert.That(_weather.WeatherId, Is.EqualTo(forecast[0]));
+        Assert.That(_weather.WeatherId, Is.EqualTo(expected.Forecast[0]));
         Assert.That(_time.PendingTimers, Is.EqualTo(1));
+
+        (DefinitionId Weather, DefinitionId[] Forecast, double Remaining, RandomStreamState[] Random) ReadState() =>
+            (_weather.WeatherId, _weather.Forecast.ToArray(), _timer.CaptureTimerState().Remaining, _random.Capture().Streams.ToArray());
+    }
+
+    /// <summary>안전장치 재진입 자료가 일반 이어하기나 다른 시드의 매치에 전달되면 적용 전에 거부해야 합니다.</summary>
+    [Test]
+    public void SafetyReentry_RejectsResumeAndMismatchedSeed()
+    {
+        var section = _weather.Capture(Current(), _codec);
+        var saved = RestoreContext(section).Target;
+        var handoff = _session.CaptureRecoveryWeather(section);
+        Assert.Throws<ArgumentException>(() =>
+            new CheckpointRestoreContext(Current(), saved, CheckpointRestorePolicy.Default, handoff));
+        var other = new RandomStateSnapshot(RandomStateSnapshot.CurrentAlgorithmVersion, _config.RandomSeed + 1, handoff.Random.Streams);
+        Assert.Throws<ArgumentException>(() =>
+            new CheckpointRestoreContext(Current(), saved, CheckpointRestorePolicy.SafetyRecovery, new RecoveryWeatherSnapshot(section, other)));
     }
 
     /// <summary>저장 자료의 예고 개수나 날씨 ID가 유효하지 않으면 실시간 예고와 예약을 건드리지 않고 거부해야 합니다.</summary>
@@ -277,9 +317,9 @@ public sealed class Stage1WeatherCheckpointTests
         if (UnityEngine.Application.isPlaying) yield return new ExitPlayMode();
     }
 
-    /// <summary>Stage1에서 사망 후 날씨 진행을 유지하고, 같은 슬롯으로 일반 이어하기를 하면 저장한 예고와 추첨 순서가 복원되는지 검사합니다.</summary>
-    [UnityTest, Explicit("Stage1 호스트에서 월드 저장과 두 가지 복원 경로를 실행합니다.")]
-    public IEnumerator SameSlot_RecoversWithoutWeatherThenResumesForecast()
+    /// <summary>앱이 소유하는 저장소와 복귀 기록을 실제 씬 교체 후에도 사용할 수 있도록 시작 화면에서 출격합니다.</summary>
+    [UnitySetUp]
+    public IEnumerator LaunchStage1()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap/Startup.unity");
         yield return new EnterPlayMode();
@@ -287,6 +327,13 @@ public sealed class Stage1WeatherCheckpointTests
         var app = Object.FindAnyObjectByType<AppRoot>();
         yield return Travel(app.GameFlow.EnterSpaceshipAsync(), "우주선 입장");
         yield return Travel(app.GameFlow.LaunchMissionAsync(AppRoot.DefaultStage1Scene), "Stage1 출격");
+    }
+
+    /// <summary>Stage1에서 사망 후 날씨 진행을 유지하고, 같은 슬롯으로 일반 이어하기를 하면 저장한 예고와 추첨 순서가 복원되는지 검사합니다.</summary>
+    [UnityTest, Explicit("Stage1 호스트에서 월드 저장과 두 가지 복원 경로를 실행합니다.")]
+    public IEnumerator SameSlot_RecoversWithoutWeatherThenResumesForecast()
+    {
+        var app = Object.FindAnyObjectByType<AppRoot>();
         var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
         Assert.That(stage.Checkpoints, Is.Not.Null);
         var weather = Object.FindAnyObjectByType<WeatherManager>();
@@ -361,6 +408,273 @@ public sealed class Stage1WeatherCheckpointTests
         Assert.That(ReadWeatherRandomState(stage), Is.EqualTo(expectedNextRandom));
         Assert.That(weather.WeatherId, Is.EqualTo(savedForecast[0]));
         Assert.That(weather.Forecast, Is.EqualTo(expectedNext));
+    }
+
+    /// <summary>저장 후에만 등록해 첫 복귀의 필수 항목 검증을 실패시킵니다. 저장 파일과 새 씬의 등록 목록은 그대로 유지합니다.</summary>
+    private sealed class MissingWorldSection : ICheckpointParticipant
+    {
+        public string Key => "test/missing-weather-retry";
+        public int Version => 1;
+        public CheckpointSectionKind Kind => CheckpointSectionKind.World;
+        public int RestoreOrder => 0;
+        public CheckpointSection Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec) =>
+            throw new InvalidOperationException("실패를 유도하는 항목은 저장하지 않습니다.");
+        public ICheckpointRestoreStep PrepareRestore(CheckpointRestoreContext context, CheckpointSection section,
+            ICheckpointPayloadCodec codec) => throw new InvalidOperationException("저장 항목 누락을 적용 전에 거부해야 합니다.");
+    }
+
+    /// <summary>안전장치 복귀에 실패한 뒤 기존 씬이 해제되어도 새 매치에서 이전 날씨와 예고를 이어가며 추가 차감하지 않아야 합니다.</summary>
+    [UnityTest, Explicit("Stage1에서 사망 후 첫 복귀 실패와 씬 교체를 거쳐 같은 사건을 재시도합니다.")]
+    public IEnumerator RetryAfterSceneUnload_PreservesWeatherAndRandomStream()
+        => RetryAfterSceneUnload(cancelResume: false);
+
+    /// <summary>기존 전장을 해제하고 일반 이어하기를 취소해도 보류된 안전장치의 날씨와 사용 횟수는 유지되어야 합니다.</summary>
+    [UnityTest, Explicit("Stage1 일반 이어하기 도중 취소한 뒤 원래 안전장치로 재진입합니다.")]
+    public IEnumerator CancelledResume_PreservesPendingSafetyWeather()
+        => RetryAfterSceneUnload(cancelResume: true);
+
+    /// <summary>안전장치 복귀가 중단된 뒤 일반 이어하기를 선택하면, 전장 진입 완료 알림이 나가기 전에 차감 기록이 확정되어야 합니다.</summary>
+    [UnityTest, Explicit("Stage1 일반 이어하기 완료 알림에서 이전 안전장치의 미완료 기록을 검사합니다.")]
+    public IEnumerator ResumeAfterFailedRecovery_CompletesLedgerBeforeMissionNotification()
+    {
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var slot = new CheckpointSlot("test-stage1-weather-resume");
+        yield return SaveSafetyCheckpoint(stage, slot);
+        yield return DieAndAwaitChoice(stage);
+        yield return FailFirstRecovery(stage);
+        var run = stage.Recovery.Ledger.RunId;
+        int uses = stage.Recovery.Ledger.SafetyUses;
+        Assert.That(stage.Recovery.Ledger.PendingFailure, Is.Not.EqualTo(Guid.Empty));
+        yield return Travel(app.ReplaceGameplaySceneAsync(AppRoot.DefaultHubScene), "이전 전장 해제");
+
+        // 관찰자 예외는 GameFlow가 별도로 처리하므로 알림 시점의 값을 복사한 후 테스트에서 검증합니다.
+        Guid? pendingAtArrival = null;
+        void ObserveArrival()
+        {
+            if (app.GameFlow.IsTransitioning || app.GameFlow.Phase != GameFlowPhase.Mission) return;
+            var arrived = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+            if (arrived != null && arrived.Recovery.Ledger.RunId == run)
+                pendingAtArrival = arrived.Recovery.Ledger.PendingFailure;
+        }
+        app.GameFlow.Changed += ObserveArrival;
+        try
+        {
+            var resume = app.ResumeCheckpointAsync(slot, AppRoot.DefaultStage1Scene);
+            yield return Travel(resume, "안전장치 복귀 실패 후 일반 이어하기");
+            Assert.That(resume.GetAwaiter().GetResult().Status, Is.EqualTo(CheckpointOperationStatus.Restored));
+        }
+        finally { app.GameFlow.Changed -= ObserveArrival; }
+
+        Assert.That(pendingAtArrival, Is.EqualTo(Guid.Empty), "전장 진입 알림 전에 복귀 기록을 확정해야 합니다.");
+        var resumed = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        Assert.That(resumed.Recovery.Ledger.SafetyUses, Is.EqualTo(uses));
+        Assert.That(app.LastMissionRecoveryError, Is.Null);
+        Assert.That(app.CanRetryMissionRecovery, Is.False);
+    }
+
+    /// <summary>차감 기록을 저장한 직후 전장 진입이 취소되면 이미 완료한 실패를 다시 요청할 수 없어야 합니다.</summary>
+    [UnityTest, Explicit("Stage1의 복귀 기록 확정 후 호스트 환경이 연결될 때 일반 이어하기를 취소합니다.")]
+    public IEnumerator ResumeCancelledAfterRecoveryCommit_DoesNotOfferCompletedRetry()
+    {
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var slot = new CheckpointSlot("test-stage1-weather-after-commit");
+        yield return SaveSafetyCheckpoint(stage, slot);
+        yield return DieAndAwaitChoice(stage);
+        yield return FailFirstRecovery(stage);
+        var run = stage.Recovery.Ledger.RunId;
+        int uses = stage.Recovery.Ledger.SafetyUses;
+        Assert.That(stage.Recovery.Ledger.PendingFailure, Is.Not.EqualTo(Guid.Empty));
+        yield return Travel(app.ReplaceGameplaySceneAsync(AppRoot.DefaultHubScene), "이전 전장 해제");
+        Assert.That(app.CanRetryMissionRecovery, Is.True);
+
+        // 호스트 환경은 씬에서 차감 기록을 저장한 뒤, GameFlow가 진입 성공을 알리기 전에 연결됩니다.
+        // 실제 전장이 해제된 뒤에도 취소 시점과 사용 횟수를 검증할 수 있도록 두 값만 복사합니다.
+        using var cancellation = new CancellationTokenSource();
+        Guid? pendingAtCancel = null;
+        int usesAtCancel = 0;
+        void CancelOnEnvironmentBound(IMatchEnvironmentSource source)
+        {
+            if (source == null || !app.GameFlow.IsTransitioning) return;
+            var arrived = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+            if (arrived == null || arrived.Recovery.Ledger.RunId != run) return;
+            pendingAtCancel = arrived.Recovery.Ledger.PendingFailure;
+            usesAtCancel = arrived.Recovery.Ledger.SafetyUses;
+            cancellation.Cancel();
+        }
+        var environments = app.NetworkEnvironments;
+        environments.SourceChanged += CancelOnEnvironmentBound;
+        try
+        {
+            var resume = app.ResumeCheckpointAsync(slot, AppRoot.DefaultStage1Scene, cancellation: cancellation.Token);
+            yield return Travel(resume, "복귀 기록 확정 직후 일반 이어하기 취소");
+            Assert.That(pendingAtCancel, Is.EqualTo(Guid.Empty), "차감을 확정한 전장에서 취소해야 합니다.");
+            Assert.That(usesAtCancel, Is.EqualTo(uses));
+            Assert.That(resume.GetAwaiter().GetResult().Status, Is.EqualTo(CheckpointOperationStatus.Cancelled));
+        }
+        finally { environments.SourceChanged -= CancelOnEnvironmentBound; }
+
+        Assert.That(app.CurrentMatchId.IsEmpty, Is.True);
+        Assert.That(app.CanRetryMissionRecovery, Is.False, "이미 저장한 복귀를 앱이 재시도 대상으로 남겨서는 안 됩니다.");
+        Assert.That(app.LastMissionRecoveryError, Is.Null);
+    }
+
+    private static IEnumerator RetryAfterSceneUnload(bool cancelResume)
+    {
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var weather = Object.FindAnyObjectByType<WeatherManager>();
+        var cycle = weather.GetComponent<MatchDayNightCycle>();
+        var originalMatch = stage.Checkpoints.MatchId;
+        var run = stage.Recovery.Ledger.RunId;
+        int uses = stage.Recovery.Ledger.SafetyUses;
+        var savedWeather = weather.WeatherId;
+        var savedPhase = cycle.Phase;
+        var slot = new CheckpointSlot("test-stage1-weather-retry");
+        yield return SaveSafetyCheckpoint(stage, slot);
+
+        // 씬 초기값과 저장 시점 모두에서 구별할 수 있도록 낮밤과 예고를 실제로 진행한 뒤 사망시킵니다.
+        ulong savedRandom = ReadWeatherRandomState(stage);
+        Assert.That(cycle.TryAdvancePhase(), Is.True);
+        AdvanceUntilWeatherDiffers(weather, savedWeather);
+        var liveWeather = weather.WeatherId;
+        var liveForecast = weather.Forecast.ToArray();
+        ulong liveRandom = ReadWeatherRandomState(stage);
+        Assert.That(liveRandom, Is.Not.EqualTo(savedRandom));
+        yield return DieAndAwaitChoice(stage);
+        yield return FailFirstRecovery(stage);
+
+        // 포기나 새 출격을 선택하면 복귀 기록이 닫힙니다. 여기서는 앱을 유지하고 실패한 전장 씬만 교체합니다.
+        yield return Travel(app.ReplaceGameplaySceneAsync(AppRoot.DefaultHubScene), "기존 전장 해제");
+        Assert.That(stage == null && weather == null, Is.True);
+        Assert.That(app.CanRetryMissionRecovery, Is.True);
+        if (cancelResume)
+        {
+            // 슬롯 읽기가 끝나고 씬 이동이 시작되는 순간에만 취소해 입장 준비와 이동 실패 사이의 상태를 검사합니다.
+            using var cancellation = new CancellationTokenSource();
+            void CancelOnTravel()
+            {
+                if (app.GameFlow.IsTransitioning) cancellation.Cancel();
+            }
+            app.GameFlow.Changed += CancelOnTravel;
+            try
+            {
+                var resume = app.ResumeCheckpointAsync(slot, AppRoot.DefaultStage1Scene, cancellation: cancellation.Token);
+                yield return Travel(resume, "일반 이어하기 취소");
+                Assert.That(resume.GetAwaiter().GetResult().Status, Is.EqualTo(CheckpointOperationStatus.Cancelled));
+                Assert.That(app.CanRetryMissionRecovery, Is.True);
+            }
+            finally { app.GameFlow.Changed -= CancelOnTravel; }
+        }
+        yield return Travel(app.RetryPendingMissionRecoveryAsync(), "체크포인트로 씬 재진입");
+
+        var resumed = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var current = Object.FindAnyObjectByType<WeatherManager>();
+        Assert.That(resumed.Checkpoints.MatchId, Is.Not.EqualTo(originalMatch));
+        Assert.That(resumed.Recovery.Ledger.RunId, Is.EqualTo(run));
+        Assert.That(resumed.Recovery.Ledger.SafetyUses, Is.EqualTo(uses + 1));
+        Assert.That(resumed.Recovery.IsRecoveryPending || app.CanRetryMissionRecovery, Is.False);
+        Assert.That(app.LastMissionRecoveryError, Is.Null);
+        Assert.That(current.WeatherId, Is.EqualTo(liveWeather));
+        Assert.That(current.Forecast, Is.EqualTo(liveForecast));
+        Assert.That(ReadWeatherRandomState(resumed), Is.EqualTo(liveRandom));
+        var resumedCycle = current.GetComponent<MatchDayNightCycle>();
+        Assert.That(resumedCycle.Phase, Is.EqualTo(savedPhase));
+        Assert.That(resumedCycle.TryAdvancePhase(), Is.True);
+        Assert.That(current.WeatherId, Is.EqualTo(liveForecast[0]));
+        Assert.That(current.Forecast.Take(liveForecast.Length - 1), Is.EqualTo(liveForecast.Skip(1)));
+        Assert.That(ReadWeatherRandomState(resumed), Is.Not.EqualTo(liveRandom));
+    }
+
+    /// <summary>날씨 캡처에 실패해도 기존 씬은 실제 예고와 난수를 그대로 사용할 수 있으므로 안전장치 복귀에 성공해야 합니다.</summary>
+    [UnityTest, Explicit("Stage1에서 재진입용 날씨 캡처만 실패시킨 뒤 같은 씬에서 복귀합니다.")]
+    public IEnumerator WeatherCaptureFailure_AllowsSameSceneRecovery()
+        => VerifyCaptureFailure(unloadScene: false);
+
+    /// <summary>날씨를 캡처하지 못한 상태에서 기존 전장까지 사라지면 새 날씨로 대체하지 않고 재진입 실패 원인을 알려야 합니다.</summary>
+    [UnityTest, Explicit("Stage1에서 날씨 캡처와 첫 복귀가 모두 실패한 뒤 씬을 해제하고 재시도합니다.")]
+    public IEnumerator WeatherCaptureFailure_RejectsSceneReentry()
+        => VerifyCaptureFailure(unloadScene: true);
+
+    private static IEnumerator VerifyCaptureFailure(bool unloadScene)
+    {
+        var app = Object.FindAnyObjectByType<AppRoot>();
+        var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
+        var weather = Object.FindAnyObjectByType<WeatherManager>();
+        int uses = stage.Recovery.Ledger.SafetyUses;
+        yield return SaveSafetyCheckpoint(stage, new CheckpointSlot("test-stage1-weather-capture"));
+        yield return DieAndAwaitChoice(stage);
+        var forecast = weather.Forecast.ToArray();
+        var random = ReadWeatherRandomState(stage);
+        // 정지된 씬에서 설정 길이만 바꿔 실제 캡처 검증을 실패시킵니다. 예고 큐와 디스크 자료는 변경하지 않습니다.
+        var size = typeof(WeatherManager).GetField("weatherQueueSize", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(size, Is.Not.Null);
+        int original = (int)size.GetValue(weather);
+        try
+        {
+            size.SetValue(weather, original + 1);
+            if (unloadScene) yield return FailFirstRecovery(stage);
+            else yield return Travel(stage.UseSafetyAsync(), "날씨 캡처 실패 후 동일 씬 복귀");
+        }
+        finally { size.SetValue(weather, original); }
+
+        Assert.That(stage.Recovery.Ledger.SafetyUses, Is.EqualTo(uses + 1));
+        if (!unloadScene)
+        {
+            Assert.That(stage.RecoveryError, Is.Null);
+            Assert.That(stage.Recovery.IsRecoveryPending, Is.False);
+            Assert.That(app.LastMissionRecoveryError, Is.Null);
+            Assert.That(weather.Forecast, Is.EqualTo(forecast));
+            Assert.That(ReadWeatherRandomState(stage), Is.EqualTo(random));
+            yield break;
+        }
+
+        Assert.That(app.CanRetryMissionRecovery, Is.True, "기존 씬의 날씨를 사용할 수 있을 때는 다시 복귀할 수 있어야 합니다.");
+        yield return Travel(app.ReplaceGameplaySceneAsync(AppRoot.DefaultHubScene), "캡처에 실패한 전장 해제");
+        Assert.That(stage == null, Is.True);
+        Assert.That(app.CanRetryMissionRecovery, Is.False, "원본 날씨가 사라진 직후부터 재진입을 허용하지 않아야 합니다.");
+        string reason = app.LastMissionRecoveryError;
+        Assert.That(reason, Does.Contain("날씨").And.Contain("weather forecast"));
+        var retry = app.RetryPendingMissionRecoveryAsync();
+        yield return Until(() => retry.IsCompleted, "날씨가 없는 재진입 거부");
+        Assert.That(retry.IsFaulted, Is.True);
+        var error = retry.Exception.GetBaseException();
+        Assert.That(error, Is.TypeOf<InvalidOperationException>());
+        Assert.That(app.LastMissionRecoveryError, Is.EqualTo(reason));
+        Assert.That(app.CanRetryMissionRecovery, Is.False);
+        Assert.That(Object.FindAnyObjectByType<InitialStageCompositionRoot>(), Is.Null);
+    }
+
+    /// <summary>디스크 쓰기와 안전장치 등록이 모두 끝난 후에만 사망을 유도합니다.</summary>
+    private static IEnumerator SaveSafetyCheckpoint(InitialStageCompositionRoot stage, CheckpointSlot slot)
+    {
+        var save = stage.Checkpoints.SaveAsync(slot);
+        yield return Travel(save, "재시도용 체크포인트 저장");
+        var saved = save.GetAwaiter().GetResult();
+        Assert.That(saved.Status, Is.EqualTo(CheckpointOperationStatus.Saved), saved.Reason);
+        yield return Until(() => stage.Recovery.Ledger.LastCheckpointId == saved.Data.CheckpointId, "안전장치 저장 등록");
+    }
+
+    private static IEnumerator DieAndAwaitChoice(InitialStageCompositionRoot stage)
+    {
+        stage.LocalPlayerActors.Values.Single().SendMessage("TakeDamage", 100000);
+        yield return Until(() => stage.Recovery.IsAwaitingSafetyChoice, "사망 후 안전장치 선택");
+    }
+
+    /// <summary>실제 복원 검증에서만 오류를 유도해 재시도할 실패와 안전장치 차감 기록을 남깁니다.</summary>
+    private static IEnumerator FailFirstRecovery(InitialStageCompositionRoot stage)
+    {
+        int uses = stage.Recovery.Ledger.SafetyUses;
+        var missing = new MissingWorldSection();
+        using (stage.RegisterCheckpointParticipant(missing))
+        {
+            string reason = "Recovery restore failed: Required saved Feature is missing: " + missing.Key;
+            LogAssert.Expect(LogType.Error, "안전장치 복귀 중단: " + reason);
+            yield return Travel(stage.UseSafetyAsync(), "첫 안전장치 복귀 실패");
+            Assert.That(stage.RecoveryError, Is.EqualTo(reason));
+            Assert.That(stage.Recovery.Ledger.SafetyUses, Is.EqualTo(uses + 1));
+        }
     }
 
     // 이어하기가 이전 매치를 폐기하므로 검사 시점의 매치에서 추첨 없이 날씨 난수 상태를 읽습니다.
