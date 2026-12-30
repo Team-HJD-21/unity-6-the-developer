@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfea569bb5784550b5464687dcc2facd, type: 3}
+  m_Name: TurretVisuals_Stage6
+  m_EditorClassIdentifier: 
+  entries:
+  - kind: 1
+    level: 1
+    sprite: {fileID: -476406386520748498, guid: a2d1743fd996fe8489ae86467e190348, type: 3}
+    controller: {fileID: 22100000, guid: 8534524b95cc47b3bfe2947e244bd654, type: 2}
+  - kind: 1
+    level: 2
+    sprite: {fileID: -6390108231929976915, guid: 33e10408f71e38f47bd02124c8ec21ca, type: 3}
+    controller: {fileID: 22100000, guid: 3822372d8cd84ff8ac86e949d92bcf22, type: 2}
+  - kind: 1
+    level: 3
+    sprite: {fileID: 8661751327317372011, guid: c7556e72368e55547be26c93d7acfd34, type: 3}
+    controller: {fileID: 22100000, guid: 88ab5b63d9c74782ae0067592ed6d019, type: 2}
+  - kind: 2
+    level: 1
+    sprite: {fileID: -2536752225394474071, guid: 9599eb4785f5de345895ea38ba947203, type: 3}
+    controller: {fileID: 22100000, guid: f93639950f4349028a788404b9f6f3fb, type: 2}
+  - kind: 2
+    level: 2
+    sprite: {fileID: -8308118026963458132, guid: 8d8dd155a60956549a86041c3a6df635, type: 3}
+    controller: {fileID: 22100000, guid: ae15dea594fd4f5a87b330dba90eccf3, type: 2}
+  - kind: 2
+    level: 3
+    sprite: {fileID: 6207162565834600274, guid: b8a99de0148b8d94194107e894a61bfa, type: 3}
+    controller: {fileID: 22100000, guid: b0f7537851fd453ab5e33eeea6241047, type: 2}
+  - kind: 3
+    level: 1
+    sprite: {fileID: -4203788668944704366, guid: 8628233c6633e6f4d928a9e9a61d525e, type: 3}
+    controller: {fileID: 22100000, guid: a3d8da3c6d6e4981a1bb2eeef8dab022, type: 2}

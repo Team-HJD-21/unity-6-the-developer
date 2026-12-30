@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CanonTurretLV1(Stage1-Green)
+  m_Controller: {fileID: 9100000, guid: dfe07fcd9c45f4046acee9ffdd3b9a72, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: adbe6f5c808d94969a63833c4638f4dd, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 6b3db5b7fe184244baa210e77227fa1b, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 43d6fc2257c9048558e6f5788c842910, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 6b3db5b7fe184244baa210e77227fa1b, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 30ec5a866fb8b420b80c9e3a479dc363, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 6b3db5b7fe184244baa210e77227fa1b, type: 2}

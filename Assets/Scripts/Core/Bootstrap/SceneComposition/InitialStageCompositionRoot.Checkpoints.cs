@@ -28,6 +28,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 throw new InvalidOperationException("A checkpoint scope already exists.");
             if (!(_matchHost is AppRoot app))
                 return; // 독립 조립 검사에는 App 파일 저장소를 강제하지 않습니다.
+            _checkpointScope = CreateFieldCheckpointScope(app, forBossRetry: false);
+        }
+
+        // 최종전은 같은 전장의 안전장치만 사용한다. 일반 이어하기의 날씨 저장 계약은 유지한다.
+        private MatchCheckpointScope CreateFieldCheckpointScope(AppRoot app, bool forBossRetry)
+        {
             var session = _matchSession;
             var coordinator = _coordinator;
             MatchId match = session.Config.MatchId;
@@ -35,7 +41,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 "core/random", "world/spatial", "world/region-start", "world/control-unit", "world/field-turrets", "world/enemies", "world/encounter"
             };
-            if (_weatherSource != null)
+            if (!forBossRetry && _weatherSource != null)
                 required.Add("world/weather");
             if (_timeOfDaySource != null)
                 required.Add("world/time-of-day");
@@ -58,6 +64,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             participants.Add(new CampaignCheckpointParticipant(app.CampaignSlot, _recoveryLedger.RunId));
             participants.Add(session.CreateRandomCheckpointParticipant());
             participants.Add(new MatchSpatialCheckpointParticipant(session, _regionBinding.RestoreCheckpoint));
+            // 최신 성장은 독립된 저장소에서 유지한다. 안전장치 파일에는 전장 데이터만 담는다.
+            if (forBossRetry)
+                participants.RemoveAll(p => p.Kind != CheckpointSectionKind.World);
             var runtime = new MatchCheckpointRuntime(session, _matchTime,
                 () => HasCurrentMatch && _matchSession == session,
                 () => coordinator.IsGameplayRunning,
@@ -71,8 +80,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     Debug.LogException(error, this);
                     if (!app.TryEndMatch(match))
                         throw new InvalidOperationException("The faulted Match could not be released.", error);
-                }, () => Recovery?.CanCaptureWorld == true && AllowsFieldCheckpointWorld, () => AllowsFieldCheckpointWorld);
-            _checkpointScope = app.CreateCheckpointScope(runtime, participants, required);
+                },
+                () => Recovery?.CanCaptureWorld == true && AllowsFieldCheckpointWorld &&
+                    (forBossRetry ? BossBattlePhase == StageBossBattlePhase.Preparing : BossBattlePhase == StageBossBattlePhase.Field),
+                () => AllowsFieldCheckpointWorld);
+            return app.CreateCheckpointScope(runtime, participants, required);
         }
 
         // 필드와 보스는 각각 저장 범위를 정하고, 참가자마다 같은 Player 월드 원본을 요구합니다.
@@ -135,6 +147,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var scope = _checkpointScope;
             _checkpointScope = null;
+            _observedFieldCheckpoint = default;
             _restoringCheckpoint = false;
             scope?.Dispose();
         }
