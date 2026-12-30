@@ -43,7 +43,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_turretCommands == null || _turretCommands.MatchId != matchId)
                 throw new InvalidOperationException("Register the actor against the current Match command scope.");
             var config = _matches?.Descriptor?.Config;
-            if (actor == null || actor.scene != gameObject.scene || config == null || config.MatchId != matchId)
+            if (actor == null || config == null || config.MatchId != matchId ||
+                (actor.scene != gameObject.scene && !_scene.IsCurrentBossActor(playerId, actor)))
                 throw new InvalidOperationException("Register the actual actor in its prepared Match.");
             int slot = -1;
             for (int index = 0; index < config.Players.Count; index++)
@@ -580,7 +581,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
 
             // 최대 2인 출격에서 Host만 남았습니다. NGO의 연결 종료 콜백 밖에서 한 번만 교체합니다.
-            if (_handoffAttempted) return;
+            if (_handoffAttempted || _scene.DeferGuestHandoff) return;
             _handoffAttempted = true;
             try { _ally = _fieldPlayers.HandOffGuest(_scene, this); }
             catch (Exception error)

@@ -146,6 +146,45 @@ namespace TeamHJD.Game.Tests.EditMode
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator BossHandoffKeepsCombatPoseAndReturnsOnlyTheAllyToTheField()
+        {
+            yield return new EnterPlayMode();
+            var field = SceneManager.GetActiveScene();
+            var room = SceneManager.CreateScene("Owned handoff room " + Guid.NewGuid());
+            var guest = new GameObject("Guest");
+            var ally = new GameObject("Ally");
+            var parent = new GameObject("Field actor parent");
+            try
+            {
+                guest.transform.SetParent(parent.transform, false);
+                guest.transform.position = new Vector3(3, 4, 0);
+                var type = typeof(InitialStageCompositionRoot).Assembly.GetType(
+                    "TeamHJD.Game.Bootstrap.SceneComposition.FinalBattleActorSnapshot", true);
+                var slot = Activator.CreateInstance(type, new object[] { guest });
+                guest.transform.SetParent(null);
+                SceneManager.MoveGameObjectToScene(guest, room);
+                guest.transform.position = new Vector3(60, 70, 0);
+
+                type.GetMethod("HandOffTo").Invoke(slot, new object[] { ally });
+                Assert.That(ally.scene, Is.EqualTo(room));
+                Assert.That(ally.transform.position, Is.EqualTo(guest.transform.position));
+                type.GetMethod("Restore").Invoke(slot, null);
+                Assert.That(guest.scene, Is.EqualTo(room));
+                Assert.That(ally.scene, Is.EqualTo(field));
+                Assert.That(ally.transform.parent, Is.SameAs(parent.transform));
+                Assert.That(ally.transform.position, Is.EqualTo(new Vector3(3, 4, 0)));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(guest);
+                UnityEngine.Object.Destroy(ally);
+                UnityEngine.Object.Destroy(parent);
+            }
+            yield return SceneManager.UnloadSceneAsync(room);
+            yield return new ExitPlayMode();
+        }
+
         [UnityTearDown]
         public IEnumerator StopOwnedPlayAfterFailure()
         {

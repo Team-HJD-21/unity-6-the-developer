@@ -52,7 +52,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         // 신규 actor에만 적용하므로 실패하면 해당 인스턴스를 폐기하고 기존 actor의 등록을 되돌립니다.
-        public void Register(InitialStageNetworkBinding binding, PlayerId playerId)
+        public GameObject Register(InitialStageNetworkBinding binding, PlayerId playerId)
         {
             var state = _transfer.Target;
             var target = _actors.Actors[playerId];
@@ -65,6 +65,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 step.Apply();
             }
             _transfer = null; // 인계용 사본을 매치가 끝날 때까지 보관하지 않습니다.
+            return target;
         }
     }
 }

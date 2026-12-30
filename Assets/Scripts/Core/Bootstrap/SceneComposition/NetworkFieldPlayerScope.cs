@@ -183,7 +183,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 // 위치·구조·명령·저장에는 같은 PlayerId를 두 번 등록할 수 없습니다.
                 guest.Registration.Dispose();
-                handoff.Register(binding, playerId);
+                var ally = handoff.Register(binding, playerId);
+                scene.HandOffBossSlot(playerId, previous, ally);
                 previous.SetActive(false);
                 return handoff;
             }
