@@ -19,7 +19,7 @@ using Object = UnityEngine.Object;
 public sealed class MatchTeamPingTests
 {
     [Test]
-    public void MinimapAltDoubleClickFollowsTheCurrentPartyWithoutRebuildingTheHud()
+    public void MinimapAltClickFollowsPingAvailabilityWithoutRebuildingTheHud()
     {
         var go = new GameObject("Minimap", typeof(RectTransform), typeof(LocalMinimapGraphic));
         var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -27,9 +27,9 @@ public sealed class MatchTeamPingTests
         {
             var map = go.GetComponent<LocalMinimapGraphic>();
             map.rectTransform.sizeDelta = new Vector2(120, 120);
-            bool shared = false;
+            bool canPlace = false;
             int opened = 0, sent = 0;
-            map.Configure(42, null, () => opened++, _ => sent++, () => shared);
+            map.Configure(42, null, () => opened++, _ => sent++, () => canPlace);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftAlt));
             InputSystem.Update();
             Assert.That(GameInput.TeamPingModifierPressed, Is.True);
@@ -46,10 +46,10 @@ public sealed class MatchTeamPingTests
 
             DoubleClick();
             Assert.That((opened, sent), Is.EqualTo((1, 0)));
-            shared = true;
+            canPlace = true;
             DoubleClick();
             Assert.That((opened, sent), Is.EqualTo((1, 1)));
-            shared = false;
+            canPlace = false;
             DoubleClick();
             Assert.That((opened, sent), Is.EqualTo((2, 1)));
         }
@@ -58,6 +58,29 @@ public sealed class MatchTeamPingTests
             InputSystem.RemoveDevice(keyboard);
             Object.DestroyImmediate(go);
         }
+    }
+
+    [Test]
+    public void SoloPingStaysLocalAndEndsWithTheMatch()
+    {
+        var grid = new RegionGridDefinition(BattlefieldGridConfiguration.Default);
+        using var pings = (MatchTeamPings)Activator.CreateInstance(typeof(MatchTeamPings),
+            BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { grid }, null);
+        Vector2 point = new((float)((grid.Geometry.MinimumX + grid.Geometry.MaximumX) * .5),
+            (float)((grid.Geometry.MinimumY + grid.Geometry.MaximumY) * .5));
+
+        Assert.That(pings.CanPlace, Is.True);
+        Assert.That(pings.CanShare, Is.False);
+        Assert.That(pings.TrySend(new Vector2(float.NaN, point.y)), Is.False);
+        Assert.That(pings.TrySend(new Vector2((float)grid.Geometry.MaximumX + 1, point.y)), Is.False);
+        Assert.That(pings.TrySend(point), Is.True);
+        Assert.That(pings.TrySend(point + Vector2.up), Is.False);
+        Assert.That(pings.TryLatest(true, out _, out _), Is.False);
+        Assert.That(pings.TryLatest(false, out var local, out float remaining), Is.True);
+        Assert.That(local, Is.EqualTo(point));
+        Assert.That(remaining, Is.GreaterThan(0).And.LessThanOrEqualTo(MatchTeamPings.VisibleSeconds));
+        pings.Dispose();
+        Assert.That(pings.CanPlace || pings.TryLatest(false, out _, out _) || pings.TrySend(point), Is.False);
     }
 
     [UnityTearDown]
@@ -132,6 +155,13 @@ public sealed class MatchTeamPingTests
                 yield return null;
             }
             Assert.That(host.ConnectedClientsIds.Count, Is.EqualTo(1));
+            Assert.That(hostPings.TryLatest(true, out _, out _), Is.False);
+            Assert.That(hostPings.CanPlace, Is.True);
+            Assert.That(hostPings.CanShare, Is.False);
+            yield return new WaitForSecondsRealtime(1.1f);
+            Assert.That(hostPings.TrySend(center), Is.True);
+            Assert.That(hostPings.TryLatest(false, out var soloPoint, out _), Is.True);
+            Assert.That(soloPoint, Is.EqualTo(center));
             Assert.That(hostPings.TryLatest(true, out _, out _), Is.False);
         }
         finally

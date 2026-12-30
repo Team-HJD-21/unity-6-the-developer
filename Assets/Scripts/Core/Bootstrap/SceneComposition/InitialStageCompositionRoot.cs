@@ -30,7 +30,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         [Tooltip("IEncounterMatchConsumer 구현체. 기존 Scene 호환을 위해 미지정 시 활성 소비자 하나를 조회합니다.")]
         [SerializeField] private MonoBehaviour _encounterConsumerBehaviour;
         [SerializeField] private InitialStageNetworkBinding _networkBinding;
-        public MatchTeamPings TeamPings => _networkBinding != null ? _networkBinding.TeamPings : null;
+        private MatchTeamPings _localPings;
+        public MatchTeamPings TeamPings => _networkBinding != null ? _networkBinding.TeamPings : _localPings;
         public FieldPartnerState? FieldPartner => _networkBinding != null ? _networkBinding.FieldPartner : null;
 
         private IAppMatchHost _matchHost;
@@ -215,7 +216,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 BindLocalInput(_playerActors.Actors[localPlayerId]);
                 BindRecoveryActors(localPlayerId);
                 _regionBinding = regionBinding;
-                if (network == null) _regionBinding?.BindMatch(session, entityIds: _turretBinding);
+                if (network == null)
+                {
+                    _regionBinding.BindMatch(session, entityIds: _turretBinding);
+                    _localPings = new MatchTeamPings(_regionBinding.Source.Snapshot.Definition);
+                }
                 else
                 {
                     if (_regionBinding == null) throw new InvalidOperationException("Network Match requires a RegionSceneBinding.");
@@ -475,6 +480,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
             _deployedAlly = null;
             RunCleanup(() => actors?.Dispose(), errors);
+            _localPings?.Dispose();
+            _localPings = null;
             RunCleanup(() => { if (regions != null) regions.UnbindMatch(); }, errors);
             RunCleanup(() => { if (turrets != null) turrets.UnbindMatch(matchId); }, errors);
             RunCleanup(() => { if (input != null) input.LayoutChanged -= OnTurretLayoutChanged; }, errors);

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
-    /// <summary>현재 협동 Match의 참가자끼리 잠깐 표시할 위치를 Host 확인 뒤 공유합니다.</summary>
+    /// <summary>현재 매치의 위치 표식을 관리합니다. 동료가 접속해 있으면 Host가 좌표를 확인한 뒤 공유합니다.</summary>
     public sealed class MatchTeamPings : IDisposable
     {
         private const string MessageName = "teamhjd.core.match-ping.v1";
@@ -16,6 +16,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private const double SendInterval = 1;
         public const float VisibleSeconds = 7;
 
+        private readonly RegionGridDefinition _grid;
         private readonly NetworkManager _manager;
         private readonly NetworkMatchDescriptor _descriptor;
         private readonly NgoMessageChannel _channel;
@@ -29,27 +30,47 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public double ShowUntil;
         }
 
-        internal MatchTeamPings(NetworkManager manager, NetworkMatchDescriptor descriptor)
+        internal MatchTeamPings(RegionGridDefinition grid) : this(grid, 1) { }
+
+        private MatchTeamPings(RegionGridDefinition grid, int slots)
         {
+            _grid = grid;
+            _pings = new Ping[slots];
+            _nextAllowed = new double[slots];
+        }
+
+        internal MatchTeamPings(NetworkManager manager, NetworkMatchDescriptor descriptor)
+            : this(descriptor.RegionGrid, descriptor.Participants.Count)
+        {
+            // 단독 출격은 로컬 표식만 필요합니다. Ally는 네트워크 수신자가 아닙니다.
+            if (descriptor.Participants.Count == 1) return;
             _manager = manager;
             _descriptor = descriptor;
-            _pings = new Ping[descriptor.Participants.Count];
-            _nextAllowed = new double[_pings.Length];
             _channel = new NgoMessageChannel(manager, MessageName, PayloadBytes);
             _channel.MessageReceived += Receive;
             _manager.OnClientDisconnectCallback += Forget;
         }
 
-        public bool CanShare => !_disposed && _manager.IsListening &&
-            _descriptor.Participants.Count > 1 && (_manager.IsServer
-                ? _manager.ConnectedClientsIds.Count > 1 : _manager.IsConnectedClient);
+        public bool CanShare => !_disposed && _manager != null && _manager.IsListening &&
+            (_manager.IsServer ? _manager.ConnectedClientsIds.Count > 1 : _manager.IsConnectedClient);
 
-        /// <summary>현재 협동 참가자에게 사용자가 찍은 월드 좌표를 공유합니다.</summary>
+        // Guest 퇴장 후에도 남은 Host는 자기 위치 표식을 계속 사용할 수 있습니다.
+        public bool CanPlace => !_disposed && (_channel == null || CanShare ||
+            (_manager != null && _manager.IsListening && _manager.IsServer));
+
+        /// <summary>월드 좌표에 표식을 남깁니다. Ally 행동이나 이동 목표는 변경하지 않습니다.</summary>
         public bool TrySend(Vector2 position)
         {
             double now = Time.realtimeSinceStartupAsDouble;
-            if (!CanShare || now < _nextLocal || !IsWithinBattlefield(position) ||
-                !_descriptor.TryGetSlot(_manager.LocalClientId, out int slot)) return false;
+            if (!CanPlace || now < _nextLocal || !IsWithinBattlefield(position)) return false;
+            int slot = 0;
+            if (_channel != null && !_descriptor.TryGetSlot(_manager.LocalClientId, out slot)) return false;
+            if (!CanShare)
+            {
+                Remember(slot, position, now);
+                _nextLocal = now + SendInterval;
+                return true;
+            }
             bool sent = _manager.IsServer
                 ? Confirm(slot, position, now)
                 : _channel.TrySend(NetworkManager.ServerClientId, Encode(Request, position));
@@ -63,7 +84,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             remainingSeconds = 0;
             if (_disposed) return false;
             double now = Time.realtimeSinceStartupAsDouble;
-            _descriptor.TryGetSlot(_manager.LocalClientId, out int local);
+            int local = 0;
+            if (_channel != null && (_manager == null || !_descriptor.TryGetSlot(_manager.LocalClientId, out local)))
+                return false;
             for (int i = 0; i < _pings.Length; i++)
             {
                 if (teammatesOnly && i == local) continue;
@@ -107,7 +130,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private bool IsWithinBattlefield(Vector2 position)
         {
             if (!float.IsFinite(position.x) || !float.IsFinite(position.y)) return false;
-            var grid = _descriptor.RegionGrid.Geometry;
+            var grid = _grid.Geometry;
             return position.x >= grid.MinimumX && position.x <= grid.MaximumX &&
                 position.y >= grid.MinimumY && position.y <= grid.MaximumY;
         }
@@ -130,11 +153,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_descriptor.TryGetSlot(connectionId, out int slot)) _pings[slot] = default;
         }
 
-        internal void Pump() => _channel.Pump();
+        internal void Pump() => _channel?.Pump();
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
+            if (_channel == null) return;
             _manager.OnClientDisconnectCallback -= Forget;
             _channel.MessageReceived -= Receive;
             _channel.Dispose();

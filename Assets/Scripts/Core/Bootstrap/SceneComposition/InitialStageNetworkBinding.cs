@@ -431,8 +431,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_environments.Source != null)
                     OnEnvironmentSource(_environments.Source);
                 _timeReplication = new MatchTimeSceneReplication(_manager, descriptor, _scene, _anchor);
-                if (descriptor.Participants.Count > 1)
-                    TeamPings = new MatchTeamPings(_manager, descriptor);
+                TeamPings = new MatchTeamPings(_manager, descriptor);
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }

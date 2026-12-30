@@ -75,7 +75,7 @@ internal sealed class FieldMapSurfaces : IDisposable
         _minimapInput = (LocalMinimapGraphic)_mini.Image;
         _minimapInput.Configure(style.LocalMapRadius, style.LocalMapCursor,
             () => view.Owner?.Open(), offset => view.Owner?.ShareMinimapPoint(offset),
-            () => view.Owner?.TeamPings?.CanShare == true);
+            () => view.Owner?.TeamPings?.CanPlace == true);
 
         var scale = AddGraphic<Image>("Map scale plate", _mini.Rect, new Vector2(80, 27));
         scale.sprite = style.Common.Get("panel_surface");

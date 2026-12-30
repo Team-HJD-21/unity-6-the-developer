@@ -13,7 +13,7 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
     private bool _ownsCursor;
     private Action _openMap;
     private Action<Vector2> _sharePoint;
-    private Func<bool> _canSharePoint;
+    private Func<bool> _canPlacePoint;
     private bool _pingClick;
     private float _resetAt = float.PositiveInfinity;
     public float Radius { get; private set; } = 42f;
@@ -22,14 +22,14 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
     public float Focus { get; private set; }
 
     public void Configure(float radius, Texture2D pointerTexture, Action openMap = null,
-        Action<Vector2> sharePoint = null, Func<bool> canSharePoint = null)
+        Action<Vector2> sharePoint = null, Func<bool> canPlacePoint = null)
     {
         _defaultRadius = Mathf.Max(1f, radius);
         Radius = _targetRadius = _defaultRadius;
         _pointerTexture = pointerTexture;
         _openMap = openMap;
         _sharePoint = sharePoint;
-        _canSharePoint = canSharePoint;
+        _canPlacePoint = canPlacePoint;
     }
 
     public void OnPointerEnter(PointerEventData data)
@@ -54,9 +54,9 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
 
     public void OnPointerDown(PointerEventData data)
     {
-        // 동료가 없을 때는 Alt를 누르고 있어도 배율 초기화와 더블클릭을 그대로 사용한다.
+        // 매치가 끝나 표식을 놓을 수 없으면 일반 클릭 동작을 유지한다.
         _pingClick = data.button == PointerEventData.InputButton.Left && GameInput.TeamPingModifierPressed &&
-            _sharePoint != null && _canSharePoint?.Invoke() == true;
+            _sharePoint != null && _canPlacePoint?.Invoke() == true;
     }
 
     public void OnPointerClick(PointerEventData data)

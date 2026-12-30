@@ -148,7 +148,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ToggleMap.gameObject.SetActive(false);
         if (IsOpen && (!available || _camera == null || (!IsTransitioning && _camera.ActiveTarget != _rig))) CloseImmediate();
         if (available && GameInput.WasPressedThisFrame(GameKey.M)) Toggle();
-        if (available && !IsOpen && CanRenderFacilityWarnings && TeamPings is { CanShare: true } pings &&
+        if (available && !IsOpen && CanRenderFacilityWarnings && TeamPings is { CanPlace: true } pings &&
             GameInput.TeamPingModifierPressed && GameInput.PrimaryPointerWasPressedThisFrame &&
             IsInMapViewport(GameInput.PointerPosition) && !GameInput.IsPointerOverUi() &&
             GameInput.TryConsumePrimaryPointerPress())

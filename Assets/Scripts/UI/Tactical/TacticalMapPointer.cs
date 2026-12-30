@@ -16,7 +16,7 @@ public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPo
         _start = e.position;
         _dragged = false;
         bool primary = e.button == PointerEventData.InputButton.Left;
-        _pingClick = primary && GameInput.TeamPingModifierPressed && View.Owner?.TeamPings?.CanShare == true;
+        _pingClick = primary && GameInput.TeamPingModifierPressed && View.Owner?.TeamPings?.CanPlace == true;
         if (primary) GameInput.TryConsumePrimaryPointerPress();
     }
     public void OnPointerClick(PointerEventData e)
