@@ -245,33 +245,10 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     {
         ReleaseMapCamera();FinishMapClose();if(View!=null)View.ModeEffect.Reset(false);
     }
-    public void Zoom(float wheel)
-    {
-        if (!IsOpen || IsTransitioning || Mathf.Approximately(wheel, 0)) return;
-        _zoomFrom = _size; _zoomAt = Time.unscaledTime;
-        float ceiling = UsesSharedFieldSight ? FullMapSize : _baseSize * Style.MaximumZoom;
-        _zoomGoal = TacticalMapMath.ClampViewSize(Mathf.Clamp(_zoomGoal / Mathf.Pow(Style.ZoomStep, Mathf.Sign(wheel)),
-            _baseSize * Style.MinimumZoom, ceiling), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        // 가장자리에서 zoom-out하면 필요한 중심도 바뀝니다. 그 중심을 즉시 바꾸지 않고 실제 현재 위치에서 함께 보간합니다.
-        _cameraFrom = CameraPosition; _cameraGoal = ClampCameraGoal(_cameraGoal); _cameraMoveAt = Time.unscaledTime;
-    }
-    private void ApplyZoomBounds()
-    {
-        UpdateBounds();
-        _zoomGoal = TacticalMapMath.ClampViewSize(_zoomGoal, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        _size = TacticalMapMath.ClampViewSize(Mathf.Lerp(_zoomFrom, _zoomGoal,
-            TacticalMapMath.SmoothProgress(Time.unscaledTime - _zoomAt, Style.CameraZoomSeconds)), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        var frame = Frame; _viewAspect = frame.Aspect;
-        _cameraGoal = ClampCameraGoal(_cameraGoal);
-        // 보간 중의 실제 viewport도 매 프레임 제한합니다. endpoint만 제한하면 zoom-out 중 경계를 넘을 수 있습니다.
-        Vector2 position = Vector2.Lerp(_cameraFrom, _cameraGoal,
-            TacticalMapMath.SmoothProgress(Time.unscaledTime - _cameraMoveAt, Style.CameraMoveSeconds));
-        _rig.position = TacticalMapMath.ClampViewCenter(position, WorldBounds, frame.Size, frame.Aspect);
-        _camera.TrySetViewSize(_rig, frame.Size); _camera.TrySetViewViewport(_rig, frame.Viewport);
-    }
     private void Pan(Vector2 delta)
     {
         if (_rig == null) return;
+        if (_zoomPivot.HasValue) BeginCameraPan();
         _cameraGoal = ClampCameraGoal(_cameraGoal + delta);
     }
     private void Focus(Vector2 position)
@@ -284,9 +261,8 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     }
     private void FocusZoom(float size)
     {
-        _zoomFrom = _size;
         _zoomGoal = TacticalMapMath.ClampViewSize(size, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        _zoomAt = Time.unscaledTime;
+        _zoomRemaining = Style.CameraZoomSeconds;
     }
     public void PointerClick(Vector2 screen, bool overview, bool secondary)
     {

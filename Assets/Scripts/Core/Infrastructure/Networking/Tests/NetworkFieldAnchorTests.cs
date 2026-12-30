@@ -103,7 +103,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
             using var send = new NgoFieldPlayerTransport(_host, descriptor, hostPlayer);
             using var receive = new NgoFieldPlayerTransport(_client, descriptor, hostPlayer);
             (Vector2 Position, int Health, int MaxHealth, float Speed, bool Rooted)? state = null;
-            receive.StateReceived += (_, position, health, maxHealth, speed, rooted, _) =>
+            receive.StateReceived += (_, position, health, maxHealth, speed, rooted, _, _, _) =>
                 state = (position, health, maxHealth, speed, rooted);
             var point = new Vector2(4, -2);
             deadline = Time.realtimeSinceStartup + 4;

@@ -59,19 +59,26 @@ jobs:
             if (current.state !== 'open' || current.draft || current.head.sha !== eventPr.head.sha) return;
 
             const retry = context.payload.action === 'labeled' && context.payload.label?.name === 'retry-review';
-            if (current.base.ref !== 'main' || current.head.repo?.id !== context.payload.repository.id) return;
+            if (!retry && current.base.sha !== context.sha) return;
             if (retry) {
               const { data: branch } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
-              if (branch.commit.sha !== context.sha) throw new Error('main changed before retry');
-            } else if (current.base.sha !== context.sha) return;
+              if (current.base.ref !== 'main' || branch.commit.sha !== context.sha) throw new Error('Retry base changed');
+            }
             const { reviewFrom, gitReviewScope } = require('./.github/scripts/pr-review-scope.cjs');
             const comments = await github.paginate(github.rest.issues.listComments,
               { ...context.repo, issue_number: eventPr.number, per_page: 100 });
-            let from = reviewFrom(retry ? 'synchronize' : context.payload.action, comments, current);
-            const scope = await gitReviewScope(context.sha, current.head.sha, from);
-            // 병합으로 추가 변경이 없으면 명시적인 재시도에서만 현재 PR diff를 다시 검토한다.
-            if (retry && !scope.scoped.length) from = '';
-            const files = from ? scope.scoped : scope.full;
+            let from = reviewFrom(context.payload.label?.name === 'retry-review' ? 'synchronize' : context.payload.action, comments, current);
+            let files;
+            if (retry) {
+              const scope = await gitReviewScope(context.sha, current.head.sha, from);
+              files = scope.scoped;
+              if (!files.length && from) {
+                files = scope.full;
+                from = '';
+              }
+            } else {
+              files = (await gitReviewScope(current.base.sha, current.head.sha, from)).scoped;
+            }
             if (!files.length) return;
             // Git diffs these exact SHAs. Publish rechecks the live PR before writing.
             core.setOutput('review_from', from);
@@ -157,12 +164,14 @@ jobs:
             const { data: current } = await github.rest.pulls.get({ ...context.repo, pull_number: eventPr.number });
             if (current.state !== 'open' || current.draft || current.head.sha !== eventPr.head.sha || current.head.repo?.id !== context.payload.repository.id) return;
 
-            if (current.base.ref !== 'main' || current.base.sha !== process.env.REVIEW_BASE_SHA) return;
-            const checkBase = async () => {
+            if (current.base.sha !== process.env.REVIEW_BASE_SHA) return;
+            const retry = context.payload.action === 'labeled' && context.payload.label?.name === 'retry-review';
+            const checkRetryBase = async () => {
+              if (!retry) return;
               const { data: branch } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
-              if (branch.commit.sha !== context.sha) throw new Error('main changed during review');
+              if (current.base.ref !== 'main' || branch.commit.sha !== context.sha) throw new Error('Retry base changed');
             };
-            await checkBase();
+            await checkRetryBase();
             const from = process.env.REVIEW_FROM;
             const sha = current.head.sha;
             const { data: headCommit } = await github.rest.git.getCommit({ ...context.repo, commit_sha: sha });
@@ -192,7 +201,7 @@ jobs:
               }
 
               const { gitReviewScope, findingAnchor, githubReviewAnchor } = require('./.github/scripts/pr-review-scope.cjs');
-              const { full, scoped } = await gitReviewScope(context.sha, sha, from);
+              const { full, scoped } = await gitReviewScope(retry ? context.sha : current.base.sha, sha, from);
               const anchorAt = findingAnchor(full, scoped);
               const files = await github.paginate(github.rest.pulls.listFiles, { ...pull, per_page: 100 });
               const githubAnchorAt = githubReviewAnchor(files);
@@ -243,7 +252,7 @@ jobs:
               }
             }
             if (result.findings.length) await publishFindings();
-            await checkBase();
+            await checkRetryBase();
             const { data: confirmed } = await github.rest.pulls.get({ ...context.repo, pull_number: eventPr.number });
             if (confirmed.state !== 'open' || confirmed.draft || confirmed.head.sha !== sha || confirmed.base.sha !== current.base.sha) return;
             if (existing) {
