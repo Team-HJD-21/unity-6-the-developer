@@ -61,7 +61,15 @@ var resumed = await app.ResumeCheckpointAsync(slot,
 
 `AppRoot.ResumeCheckpointAsync`는 일반 이어하기만 받는다. 안전장치 사용 시에는 `InitialStageCompositionRoot.RetryRecoveryAsync`가 현재 씬에서, `AppRoot.RetryMissionForRecoveryAsync`가 씬 재진입 시에 `SafetyRecovery` 정책을 전달한다. 같은 순번의 복원 요청이 서로 다른 목적을 지정하면 `CheckpointTrigger`는 이전 결과를 재사용하지 않고 `RequestConflict`를 반환한다.
 
-`CheckpointService`는 슬롯 읽기 전부터 복원 완료까지 같은 정책을 사용한다. 안전장치 복귀에서는 날씨 담당자가 없거나 저장 자료에 날씨가 없어도 진행하며 저장된 날씨를 읽거나 새로 추첨하지 않는다. [공용 난수](../01_core/core-random-api.md#저장복원-연결) 중 `weather`만 현재 상태를 유지한다. 나머지 필수 항목의 누락은 계속 거부한다. 등록 목록과 저장 자료 자체는 바꾸지 않으므로 이후의 일반 이어하기에는 저장 당시의 날씨가 필요하다.
+`CheckpointService`는 슬롯 읽기 전부터 복원 완료까지 같은 정책을 사용한다. 안전장치 복귀에서는 디스크의 날씨를 읽지 않는다. 같은 씬에서 복귀하면 현재 날씨와 예고, [공용 난수](../01_core/core-random-api.md#저장복원-연결) 중 `weather`의 진행 상태를 유지한다. 이 경로는 날씨 담당자나 저장된 날씨가 없어도 진행한다. 나머지 필수 항목의 누락은 계속 거부한다.
+
+체크포인트가 있는 상태에서 안전장치를 선택하면 `AppRoot.RememberMissionRecovery`가 첫 비동기 작업 전에 현재 날씨, 예고와 생성 시간대, 독립 타이머의 남은 시간, 날씨 난수를 `RecoveryWeatherSnapshot`으로 보관한다. 같은 실패를 재시도하는 동안 앱 메모리에만 유지한다. 첫 저장 전의 임무 재시작과 앱을 종료한 뒤의 이어하기에는 이 자료를 사용하지 않는다.
+
+일반 이어하기는 `CheckpointArrival.RunId`로 해당 슬롯을 검증한다. 씬 구성 중 `FinishRecoveryArrival()`이 복귀 완료 기록을 저장하면 앱은 실행 ID와 실패 ID가 모두 일치하는 재시도를 즉시 닫는다. 저장 전에 취소하면 원래 날씨로 재시도할 수 있고, 저장 후에 취소하면 이미 끝난 복귀를 다시 요청할 수 없다. 진행 중인 안전장치 재진입은 요청이 끝날 때까지 `CheckpointArrival`에서 날씨를 참조한다. 다른 임무의 재시도 정보는 일반 이어하기가 성공하거나 새 임무를 시작하거나 임무를 포기할 때 해제한다.
+
+재진입용 날씨를 보관하지 못해도 같은 씬에서는 현재 날씨를 사용해 복귀하거나 재시도할 수 있다. 복귀가 끝나기 전에 원본 씬까지 해제되면 `CanRetryMissionRecovery`가 즉시 거짓이 되고 `LastMissionRecoveryError`에 날씨 보관 오류가 남는다. 원래 날씨 담당자가 없는 전장에는 이 제한이 없다.
+
+복귀 실패 후 기존 씬이 해제되면 `RetryPendingMissionRecoveryAsync`가 새 매치를 구성한다. `CheckpointArrival`은 같은 실패에 해당하는 임시 자료를 `CheckpointService.Restore`에 전달한다. 새 씬의 초기 예고와 난수 대신 이전 씬의 자료를 다른 전장 항목과 함께 적용한다. 임시 자료가 있는데 새 씬에 날씨 담당자가 없거나 시드가 맞지 않으면 적용 전에 거부한다. 적용 도중 실패하면 새 씬의 초기 상태로 롤백하고 재시도를 위해 임시 자료를 남긴다. 원본 슬롯과 저장 형식은 바뀌지 않는다.
 
 공용 시각을 복원하면 모든 예약이 취소된다. 복원 대상에서 제외된 전장 항목이 `ICheckpointTimerPreserver`를 구현하면 시계를 되돌리기 전에 현재 타이머의 남은 시간을 읽는다. 서비스는 복원과 롤백 모두 해당 시계가 확정된 뒤 그 시간만큼 다시 예약한다. 낮밤 신호로 날씨가 바뀌는 Stage_1은 독립 타이머가 없어 이 단계를 생략한다.
 
@@ -86,5 +94,9 @@ Stage_1은 `WeatherManager.Checkpoint.cs`에서 `world/weather` v1을 등록한�
 실제 슬롯에 저장하고 우주선으로 귀환한 뒤 `AppRoot.ResumeCheckpointAsync`로 읽어 새 Scene/새 Match에 복원했다. 적의 논리 ID·Player HP·감속·필드 시각과 출입 위치를 확인했다. 새 ID에 저장된 stage/seed/content를 적용하며 과거 SDK ID를 재사용하지 않는다. writer 거절·읽기 전 취소·Scene 입장 도중 취소에서 새 Match/적 정리와 명시 귀환도 확인했다. 이 검사에서는 날씨 검증 대역을 사용했다.
 
 `Stage1WeatherCheckpointTests`는 Stage_1에서 플레이어 사망 후 `UseSafetyAsync()`를 호출한다. 안전장치 1회 차감, 날씨·예고·난수 유지, 다음 낮밤 전환에서 예고 1회 소비를 확인한다. 이어서 우주선에서 같은 슬롯으로 일반 이어하기를 실행한다. 새 매치의 날씨와 예고를 확인하고, 첫 추첨 직전과 직후의 `weather` 난수 상태가 원래 매치의 같은 시점과 일치하는지 직접 비교한다.
+
+`RetryAfterSceneUnload_PreservesWeatherAndRandomStream`은 저장 후 첫 씬에만 필수 항목을 추가해 복귀를 한 번 실패시킨다. 기존 전장을 해제한 뒤 같은 임무를 새 매치에서 재시도하고, 안전장치 추가 차감 없이 사망 직전 날씨·예고·난수와 다음 전환이 이어지는지 확인한다. 독립 타이머의 재진입 성공과 롤백은 `WeatherCheckpointTests`에서 각각 검사한다.
+
+`CancelledResume_PreservesPendingSafetyWeather`와 `ResumeCancelledAfterRecoveryCommit_DoesNotOfferCompletedRetry`는 복귀 완료 기록 저장 전후에 각각 일반 이어하기를 취소해 재시도 가능 여부가 달라지는지 검사한다. `ResumeAfterFailedRecovery_CompletesLedgerBeforeMissionNotification`은 일반 이어하기의 전장 진입 완료 알림 시점에 안전장치 차감이 추가 사용 없이 확정됐는지 검사한다. `WeatherCaptureFailure_AllowsSameSceneRecovery`와 `WeatherCaptureFailure_RejectsSceneReentry`는 날씨 보관 실패 후 기존 씬에서는 복귀할 수 있고 원본 씬이 해제된 직후부터 재진입이 차단되는지 확인한다.
 
 Player `movement-effects` section은 각 효과의 배율과 남은 게임 초를 가진다. Enemy writer v2는 원거리 발사 전후·완료 대기와 정지 중 보류 이벤트를 가진다. 이를 생략한 구형 개발 슬롯은 현재 필수 writer/버전에 맞지 않으면 거절한다. 테스트 중인 슬롯은 현재 버전으로 새로 저장한다.

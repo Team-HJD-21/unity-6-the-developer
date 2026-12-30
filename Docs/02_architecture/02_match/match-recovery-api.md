@@ -31,7 +31,7 @@ Editor에서는 현재 Play 안에서만 성장·안전장치 파일을 유지�
 
 `InitialStageCompositionRoot.RetryRecoveryAsync`는 같은 Scene의 실제 복원을 수행한다. UI/외부 호출자는 Scene의 생존 여부를 나누지 말고 `AppRoot.CanRetryMissionRecovery`를 확인한 뒤 `RetryPendingMissionRecoveryAsync`를 사용한다. App이 현재 Scene 복원 또는 닫힌 Scene의 재입장을 선택한다. `LastMissionRecoveryError` 원문은 진단용이다. Game Debugger의 Checkpoint/App Game Flow도 이 API를 호출한다. 기술 재시도는 안전장치를 또 차감하지 않는다.
 
-두 경로 모두 체크포인트가 있으면 [안전장치 복원 정책](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)을 적용한다. 저장된 날씨만 건너뛰며 낮밤과 필드 시각은 복원한다. 일반 이어하기의 날씨 검사와 체크포인트 저장 조건은 유지한다.
+두 경로 모두 체크포인트가 있으면 [안전장치 복원 정책](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)을 적용한다. 낮밤과 필드 시각은 복원하고 날씨·예고와 날씨 추첨용 난수는 복귀 직전 상태를 유지한다. 같은 씬에서는 현재 날씨를 사용하고, 기존 씬이 해제되면 앱이 보관한 날씨를 전달한다. 날씨 보관에 실패하고 원본 씬까지 해제되면 같은 복귀를 재시도할 수 없다. 일반 이어하기는 씬에서 차감을 확정한 뒤 전장 진입 완료를 알린다.
 
 비환급 기록은 기존 성장 파일의 source 집합을 변경하지 않는 별도 Host/campaign/Stage recovery 슬롯이다. 구조 대기는1초 병합하고 실패·복귀·정상 종료는 Flush한다. 새 Mission만 실행 ID와 예산을 초기화한다. Campaign 월드 section v2는 실행 ID도 검증한다. 옛 v1은 명시 migration 없이 이어갈 수 없으며 자동 삭제하지 않는다.
 
@@ -39,7 +39,7 @@ Editor에서는 현재 Play 안에서만 성장·안전장치 파일을 유지�
 
 자동 규칙/저장19개 통과. 실제 Stage_1에서1~3회 사망→새 Player/Match와 동일 실행 ID·사용1/2/3,4번째는 사용3 유지·Defeat 종료를 확인했다. 처음 작성한 구조 검수는 실제 Player1명+시험용 아군 port에서 공용3.015초 후0→120/400 HP였다. 물리 F·실제2인 NGO 구조 검증을 대신하지 않는다.
 
-위 검수에서는 날씨 저장 기능을 연결하기 전이라 첫 저장 없는 재진입만 확인했다. 현재 Stage_1은 `WeatherManager`가 [날씨와 예고를 저장](../09_world/day-night-api.md)하며 안전장치 복귀 시 해당 항목을 적용하지 않는다.
+위 검수에서는 날씨 저장 기능을 연결하기 전이라 첫 저장 없는 재진입만 확인했다. 현재 Stage_1은 `WeatherManager`가 [날씨와 예고를 저장](../09_world/weather-system-guide.md#5-현재-구현과-core-api의-관계)한다. `Stage1WeatherCheckpointTests`에서 저장 후 사망, 씬 재진입, 일반 이어하기 취소, 날씨 보관 오류를 각각 검증한다.
 
 
 ## 유효 저장과 기술 실패

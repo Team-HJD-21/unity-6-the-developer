@@ -211,7 +211,7 @@ requiredKeys.Add(randomWriter.Key); // core/random
 
 난수 writer는 schema 1 / World / RestoreOrder 0이다. 알고리즘 버전·seed·이름별 상태를 기록한다. 준비 단계에서 입력 전체를 검증하고 적용/백업 복구 단계에서만 변경한다. 같은 seed의 새 Match로 이어갈 수 있고, 이미 받은 source 참조도 복원된 상태를 따른다. 오래된 저장에 필수 `core/random`이 없으면 기존 체크포인트 검증에서 거부한다.
 
-일반 이어하기는 모든 난수 흐름을 저장 시점으로 되돌리고, 저장 이후 생성된 흐름은 초기 상태로 되돌린다. [안전장치 복귀](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)에서는 `WeatherStateKeys.RandomStream`에 해당하는 `weather`만 현재 매치의 상태를 유지한다. 현재 매치에 해당 흐름이 없으면 저장된 흐름도 가져오지 않는다. 복원에 실패하면 모든 흐름을 복귀 직전으로 되돌린다.
+일반 이어하기는 모든 난수 흐름을 저장 시점으로 되돌리고, 저장 이후 생성된 흐름은 초기 상태로 되돌린다. [안전장치 복귀](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)에서는 `WeatherStateKeys.RandomStream`에 해당하는 `weather`만 복귀 직전 상태를 유지한다. 같은 씬이면 현재 매치에서, 복귀 실패 후 씬에 재진입하면 앱이 임시 보관한 이전 매치의 `RecoveryWeatherSnapshot`에서 읽는다. 당시 흐름이 없으면 저장된 흐름도 가져오지 않는다. 적용에 실패하면 새 매치에서 준비한 백업을 포함해 모든 흐름을 해당 복원 시도 직전으로 되돌린다.
 
 정해진 자동 저장 사건은 추가하지 않았다. PCG32는 게임용 의사 난수이며 인증 토큰/백엔드 보상 검증용 난수가 아니다. 전체 AI/물리의 결정적 리플레이를 제공한다는 의미도 아니다.
 
