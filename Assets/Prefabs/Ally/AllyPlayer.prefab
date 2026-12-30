@@ -17,13 +17,13 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 5369298898549314971, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
-      insertIndex: -1
+      insertIndex: 2
       addedObject: {fileID: 7304410651198517260}
     - targetCorrespondingSourceObject: {fileID: 5369298898549314971, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
       insertIndex: -1
       addedObject: {fileID: 756147594273576416}
   m_SourcePrefab: {fileID: 100100000, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
---- !u!1 &2982901178027418901 stripped
+--- !u!1 &6902837620274731629 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5369298898549314971, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
   m_PrefabInstance: {fileID: 1533575559802523638}
@@ -34,19 +34,20 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2982901178027418901}
+  m_GameObject: {fileID: 6902837620274731629}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 98bb0d99f0f04d418021c0ce97edc236, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::AllyPlayerBrain
+  _combatWeapons: 0
 --- !u!114 &756147594273576416
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2982901178027418901}
+  m_GameObject: {fileID: 6902837620274731629}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f0038c16c34866b4f9e25c9c0dc0f7e6, type: 3}
@@ -70,4 +71,4 @@ MonoBehaviour:
           m_Value0: 1
           m_Value1: 0
         Name: Self
-        m_Value: {fileID: 2982901178027418901}
+        m_Value: {fileID: 6902837620274731629}

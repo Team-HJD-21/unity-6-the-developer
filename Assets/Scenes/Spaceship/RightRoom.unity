@@ -5109,8 +5109,9 @@ GameObject:
   - component: {fileID: 1355584722}
   - component: {fileID: 1355584724}
   - component: {fileID: 1355584723}
+  - component: {fileID: 1355584725}
   m_Layer: 0
-  m_Name: Cyberpunk_Interiors_BedFrame (1)
+  m_Name: SummonAlly
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5130,6 +5131,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1750231613}
+  - {fileID: 2109345187}
   m_Father: {fileID: 1416510074}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!60 &1355584723
@@ -5250,6 +5252,21 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &1355584725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1355584721}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0dcdf368f4764a92b41a0d475fb6370f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SummonAlly
+  _allyPrefab: {fileID: 6902837620274731629, guid: 83ac1a157fe8476f98cccf814d2155b0, type: 3}
+  _allySpawnPoint: {fileID: 2109345187}
+  _interactionDistance: 2.5
 --- !u!1 &1416510073
 GameObject:
   m_ObjectHideFlags: 0
@@ -6505,6 +6522,37 @@ Tilemap:
     e31: 0
     e32: 0
     e33: 1
+--- !u!1 &2109345186
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2109345187}
+  m_Layer: 0
+  m_Name: AllySpwanPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2109345187
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2109345186}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.085006714, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1355584722}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &900000000000000004
 MonoBehaviour:
   m_ObjectHideFlags: 0

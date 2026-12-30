@@ -21,6 +21,7 @@ public class SpaceshipRoomDoor : MonoBehaviour
 
     private async void OnTriggerEnter2D(Collider2D other)
     {
+        if (other.GetComponentInParent<AllyPlayerBrain>() != null) return;
         if (isTransitioning || SpaceshipReturnDoor.IsReturning) return;
         if (other.isTrigger || other.gameObject.layer != LayerMask.NameToLayer("PlayerFeetBox") ||
             other.GetComponentInParent<PlayerActorIdentity>() == null) return;
@@ -52,6 +53,8 @@ public class SpaceshipRoomDoor : MonoBehaviour
             bool hubTransferred = false;
             GameObject hubRoot = null;
             Vector2 departurePosition = playerBody.position;
+            var ally = AllyPlayerActor.FindHubFollower(spaceship, playerBody.transform);
+            Vector2 allyDeparture = ally != null ? ally.transform.position : Vector2.zero;
             try
             {
                 await LoadRoomAsync(room);
@@ -82,6 +85,10 @@ public class SpaceshipRoomDoor : MonoBehaviour
                     hubTransferred = true;
                 }
 
+                if (ally != null)
+                    ally.MoveHubFollower(destination, playerBody.position + Vector2.right * (roomOnRight ? 1f : -1f));
+                Physics2D.SyncTransforms();
+
                 AsyncOperation unload = SceneManager.UnloadSceneAsync(spaceship);
                 if (unload == null) throw new InvalidOperationException("우주선 Scene 언로드를 시작하지 못했습니다.");
                 while (!unload.isDone) await Task.Yield();
@@ -97,6 +104,8 @@ public class SpaceshipRoomDoor : MonoBehaviour
                             SceneManager.MoveGameObjectToScene(hubRoot, spaceship);
                             hubTransferred = false;
                         }
+                        if (ally != null && ally.gameObject.scene != spaceship)
+                            ally.MoveHubFollower(spaceship, allyDeparture);
                         playerBody.position = departurePosition;
                         Physics2D.SyncTransforms();
                     }
