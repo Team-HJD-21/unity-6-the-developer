@@ -1,16 +1,6 @@
 name: PR Review Guide
 
 on:
-  workflow_dispatch:
-    inputs:
-      pr:
-        description: Open PR number
-        required: true
-        type: number
-      head:
-        description: Expected PR head SHA
-        required: true
-        type: string
   pull_request_target:
     branches: [main]
     types: [opened, ready_for_review, reopened, synchronize, labeled]
@@ -18,12 +8,12 @@ on:
 permissions: {}
 
 concurrency:
-  group: pr-review-guide-${{ github.event.pull_request.number || inputs.pr }}-${{ github.event.action == 'labeled' && github.event.label.name != 'full-review' && github.run_id || 'review' }}
+  group: pr-review-guide-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name != 'full-review' && github.event.label.name != 'retry-review' && github.run_id || 'review' }}
   cancel-in-progress: false
 
 jobs:
   generate:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.action != 'labeled' || github.event.label.name == 'full-review') && github.event.pull_request.draft == false && github.event.pull_request.head.repo.id == github.event.repository.id
+    if: (github.event.action != 'labeled' || github.event.label.name == 'full-review' || github.event.label.name == 'retry-review') && github.event.pull_request.draft == false && github.event.pull_request.head.repo.id == github.event.repository.id
     # codex-action drop-sudo fails on Ubuntu 26.04 (openai/codex-action#188).
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -63,19 +53,16 @@ jobs:
           retries: 2
           script: |
             const fs = require('node:fs');
-            const eventPr = context.payload.pull_request ?? {
-              number: Number(context.payload.inputs.pr), head: { sha: context.payload.inputs.head }
-            };
+            const eventPr = context.payload.pull_request;
             const params = { ...context.repo, pull_number: eventPr.number };
             const { data: current } = await github.rest.pulls.get(params);
             if (current.state !== 'open' || current.draft || current.head.sha !== eventPr.head.sha) return;
 
-            if (current.base.ref !== 'main' || current.base.sha !== context.sha ||
-                current.head.repo?.id !== context.payload.repository.id) return;
+            if (current.base.sha !== context.sha) return;
             const { reviewFrom, gitReviewScope } = require('./.github/scripts/pr-review-scope.cjs');
             const comments = await github.paginate(github.rest.issues.listComments,
               { ...context.repo, issue_number: eventPr.number, per_page: 100 });
-            const from = reviewFrom(context.payload.action, comments, current);
+            const from = reviewFrom(context.payload.label?.name === 'retry-review' ? 'synchronize' : context.payload.action, comments, current);
             const { scoped: files } = await gitReviewScope(current.base.sha, current.head.sha, from);
             if (!files.length) return;
             // Git diffs these exact SHAs. Publish rechecks the live PR before writing.
@@ -148,9 +135,7 @@ jobs:
           REVIEW_GIT_TOKEN: ${{ github.token }}
         with:
           script: |
-            const eventPr = context.payload.pull_request ?? {
-              number: Number(context.payload.inputs.pr), head: { sha: context.payload.inputs.head }
-            };
+            const eventPr = context.payload.pull_request;
             const params = { ...context.repo, issue_number: eventPr.number };
             const marker = '<!-- the-developer-pr-review-guide -->';
             const result = JSON.parse(process.env.REVIEW);
