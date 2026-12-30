@@ -31,8 +31,9 @@ Initial_Stage에서 낮밤이 날씨 전환을 주도하면 CountTick의 기존5
 ## 저장과 기존 진태님 전달본의 변경
 
 - Core의 `MatchDayNightCycle.Checkpoint.cs`가 `world/time-of-day` section으로 구간 길이와 시작 기준을 저장한다. Core 게임 경과 시각과 함께 현재 단계/남은 구간을 복원한다.
-- 진태님의 `world/weather`는 실제 현재 날씨·예고 큐·난수 상태를 저장한다. **낮밤 모드에서 CountTick.CaptureTimerState/RestoreTimerState를 호출하지 않는다.** 낮밤 시간은 위 section이 맡는다.
-- 낮밤 없는 독립 Scene의 CountTick 저장 계약은 유지한다. 실제 Weather writer는 이번에 대신 구현하지 않았으며, 누락 시 운영 전체 Save 차단은 유지한다.
+- `WeatherManager.Checkpoint.cs`는 `world/weather`에 현재 날씨 ID, 예고를 만든 낮밤 구간, 다음 날씨부터 순서대로 나열한 예고 ID를 저장한다. `weather` 난수 흐름은 공통 `core/random`에서 복원한다. 일반 이어하기에서 예고를 다시 추첨하지 않는다.
+- 낮밤 신호로 전환하는 씬에서는 `CountTick`이 붙어 있어도 별도로 예약하지 않는다. 독립 타이머를 연결한 씬에서만 전환 간격과 남은 게임 초를 함께 저장하고, 일반 복원과 실패 시 원상 복구에 `CountTick.RestoreTimerState`를 사용한다.
+- [안전장치 복귀](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)는 저장된 낮밤과 필드 시각을 적용하지만 날씨와 예고는 덮어쓰지 않는다. 예고를 만든 구간과 실제 구간이 다르면 기존 날씨 전환 규칙에 따라 다음 전환 때 예고를 다시 구성한다.
 - 새 필수 section이 없는 과거 개발용 저장은 현재 필수 writer 검증에서 거절할 수 있다. 임의로 낮/남은300초를 채워 복원하지 않는다.
 
 ## 확인 위치

@@ -4,7 +4,7 @@
 
 ## 책임과 호출 순서
 
-`CheckpointService`는 저장/복원을 실행하고, `ICheckpointStore`는 불변 binary 자료의 IO를 맡는다. `ICheckpointParticipant`는 실제 Feature 원본을 캡처·검증·적용한다. `CheckpointRequestChannel`과 `CheckpointTrigger`는 외부 관찰자의 요청을 실행기에 연결한다. 실행기 자체는 자동 저장 시점을 결정하지 않는다. 현재 Stage의 등장 전·실제 처치 후 요청은 별도 [StageCheckpointGate](../02_match/stage-progression-api.md#등장-전처치-후-자동-저장)가 담당한다. 필수 Weather writer 연결 전에는 이 요청도 전체 저장을 거부한다.
+`CheckpointService`는 저장/복원을 실행하고, `ICheckpointStore`는 불변 binary 자료의 IO를 맡는다. `ICheckpointParticipant`는 실제 Feature 원본을 캡처·검증·적용한다. `CheckpointRequestChannel`과 `CheckpointTrigger`는 외부 관찰자의 요청을 실행기에 연결한다. 실행기 자체는 자동 저장 시점을 결정하지 않는다. 현재 Stage의 등장 전·실제 처치 후 요청은 별도 [StageCheckpointGate](../02_match/stage-progression-api.md#등장-전처치-후-자동-저장)가 담당한다. 날씨가 있는 필드에서는 이 요청도 `world/weather`를 포함한 전체 저장을 요구한다.
 
 ```mermaid
 sequenceDiagram
@@ -75,12 +75,14 @@ World는 저장 값으로 복원한다. Progression과 Currency는 기본적으�
 
 Prepare는 실제 원본을 바꾸지 않는다. 적용 실패 시 준비한 모든 백업을 역순 복구하고 참조를 다시 연결한다. 백업 복구/정리에 실패하면 Fault로 잘못된 월드를 계속 실행하지 않는다. 기술적 복원 실패를 게임 패배/보상으로 만들지 않는다.
 
-현재 Stage_1 필드는 `world/weather`가 빠져 전체 저장을 거부한다. 운영 저장에는 실제 날씨·예고 큐와 해당 모드의 예약을 복원할 Weather writer가 필요하다. 시간 복원으로 과거 예약이 취소되므로 적용 단계에서 다시 연결한다. 현재 낮밤과 Weather writer의 책임은 [낮밤 API](../09_world/day-night-api.md)에 정리했다.
+Stage_1은 `WeatherManager.Checkpoint.cs`에서 `world/weather` v1을 등록한다. 현재 날씨와 예고를 순서대로 기록하며, 예고를 만든 낮밤 구간도 저장한다. 일반 이어하기는 [낮밤 복원](../09_world/day-night-api.md) 직후 예고를 소비하지 않고 적용한다. 알 수 없는 날씨, 씬 설정과 다른 예고 개수나 타이머 방식은 적용 전에 거부한다. 이후 다른 항목의 복원이 실패하면 이전 날씨와 예고를 되돌린다.
 
 실제 Scene의 Core writer는 외부 Weather 검증 대역을 두고 HP/배치·탄환/미사일·예약을 저장한 뒤 두 번 복원했다. 이 결과와 실제 Weather 통합은 별개다. 2인 재접속, 제품 프로필/경제 원본과 자동 저장 사건은 후속이다. 과거 제외/실험 기록은 [11월2일 HOLD](../../99_archive/planning-links/2026-11-02-feature-integration-hold.md)에 보존한다.
 
 ## 파일에서 새 Match로 복원한 검사
 
-실제 슬롯에 저장하고 우주선으로 귀환한 뒤 `AppRoot.ResumeCheckpointAsync`로 읽어 새 Scene/새 Match에 복원했다. 적의 논리 ID·Player HP·감속·필드 시각과 출입 위치를 확인했다. 새 ID에 저장된 stage/seed/content를 적용하며 과거 SDK ID를 재사용하지 않는다. writer 거절·읽기 전 취소·Scene 입장 도중 취소에서 새 Match/적 정리와 명시 귀환도 확인했다. Weather는 **격리 검증 대역**이므로 운영 Scene의 누락 gate를 없애지 않았다.
+실제 슬롯에 저장하고 우주선으로 귀환한 뒤 `AppRoot.ResumeCheckpointAsync`로 읽어 새 Scene/새 Match에 복원했다. 적의 논리 ID·Player HP·감속·필드 시각과 출입 위치를 확인했다. 새 ID에 저장된 stage/seed/content를 적용하며 과거 SDK ID를 재사용하지 않는다. writer 거절·읽기 전 취소·Scene 입장 도중 취소에서 새 Match/적 정리와 명시 귀환도 확인했다. 이 검사에서는 날씨 검증 대역을 사용했다.
+
+`Stage1WeatherCheckpointTests`는 실제 Stage_1의 `WeatherManager`를 사용한다. 같은 슬롯으로 안전장치 복귀 시 현재 날씨와 예고가 유지되는지, 우주선에서 일반 이어하기로 새 매치에 입장하면 저장한 날씨와 예고가 복원되고 다음 추첨 결과까지 일치하는지 확인한다.
 
 Player `movement-effects` section은 각 효과의 배율과 남은 게임 초를 가진다. Enemy writer v2는 원거리 발사 전후·완료 대기와 정지 중 보류 이벤트를 가진다. 이를 생략한 구형 개발 슬롯은 현재 필수 writer/버전에 맞지 않으면 거절한다. 테스트 중인 슬롯은 현재 버전으로 새로 저장한다.
