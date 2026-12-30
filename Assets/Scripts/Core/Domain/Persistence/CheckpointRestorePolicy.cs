@@ -7,8 +7,6 @@ namespace TeamHJD.Game.Domain
     /// <summary>전장·성장·재화의 복원 기준과 안전장치 복귀 시 제외할 전장 항목을 정의합니다.</summary>
     public sealed class CheckpointRestorePolicy
     {
-        private const string WeatherSectionKey = "world/weather";
-
         /// <summary>별도 지정이 없으면 일반 이어하기로 처리하고 현재 재화와 성장을 유지합니다.</summary>
         public static readonly CheckpointRestorePolicy Default = new();
 
@@ -17,6 +15,9 @@ namespace TeamHJD.Game.Domain
 
         /// <summary>같은 전장 데이터에서 이번 요청에 적용할 항목을 구분하는 복원 목적입니다.</summary>
         public CheckpointRestoreMode Mode { get; }
+
+        /// <summary>현재 날씨와 예고를 유지할 때 다음 추첨에 사용하는 난수도 같은 지점에서 이어갑니다.</summary>
+        public bool PreservesWeather => Mode == CheckpointRestoreMode.SafetyRecovery;
 
         /// <summary>현재 재화를 유지할지 체크포인트의 재화를 적용할지 결정하는 기준입니다.</summary>
         public CurrencyRestorePolicy Currency { get; }
@@ -60,7 +61,7 @@ namespace TeamHJD.Game.Domain
             if (string.IsNullOrWhiteSpace(key))
                 throw new ArgumentException("A checkpoint section key is required.", nameof(key));
 
-            return Mode == CheckpointRestoreMode.SafetyRecovery && key == WeatherSectionKey;
+            return PreservesWeather && key == WeatherStateKeys.CheckpointSection;
         }
 
         /// <summary>복원할 항목을 검증하고 적용하기 전에 분류와 키로 이번 요청의 대상을 판별합니다.</summary>

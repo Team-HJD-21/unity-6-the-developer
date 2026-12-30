@@ -73,6 +73,35 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(_weather.Value, Is.EqualTo(1));
         }
 
+        /// <summary>안전장치는 날씨 추첨 순서만 이어가고 일반 이어하기는 같은 슬롯의 모든 난수 흐름을 복원해야 합니다.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task SafetyPreservesOnlyLiveWeatherRandomStream(bool weatherWasBoundAtSave)
+        {
+            var random = (RandomService)_session.InitializeRandom(() => true);
+            using var registration = _service.Register(_session.CreateRandomCheckpointParticipant());
+            var encounter = random.GetStream("encounter");
+            encounter.NextInt(0, 10);
+            // 날씨가 저장 후 처음 연결된 경우에도 안전장치 복귀 시 현재 흐름이 사라지면 안 됩니다.
+            if (weatherWasBoundAtSave) random.GetStream("weather").NextInt(0, 10);
+            var original = random.Capture().Streams;
+            var saved = await _service.SaveAsync(Slot);
+            Assert.That(saved.Status, Is.EqualTo(CheckpointOperationStatus.Saved), saved.Reason);
+
+            random.GetStream("weather").NextInt(0, 10);
+            encounter.NextInt(0, 10);
+            var live = random.Capture().Streams;
+            var recovered = _service.Restore(saved.Data, CheckpointRestorePolicy.SafetyRecovery);
+            Assert.That(recovered.Status, Is.EqualTo(CheckpointOperationStatus.Restored), recovered.Reason);
+            var afterRecovery = random.Capture().Streams;
+            Assert.That(afterRecovery.Single(s => s.StreamId == "weather"), Is.EqualTo(live.Single(s => s.StreamId == "weather")));
+            Assert.That(afterRecovery.Single(s => s.StreamId == "encounter"), Is.EqualTo(original.Single(s => s.StreamId == "encounter")));
+
+            var resumed = _service.Restore(saved.Data);
+            Assert.That(resumed.Status, Is.EqualTo(CheckpointOperationStatus.Restored), resumed.Reason);
+            Assert.That(random.Capture().Streams, Is.EqualTo(original));
+        }
+
         /// <summary>씬을 다시 열어 날씨 담당자가 없을 때도 안전장치만 복원하고 일반 저장·이어하기는 계속 차단합니다.</summary>
         [Test]
         public async Task MissingWeatherParticipant_OnlySafetyCanRestore()

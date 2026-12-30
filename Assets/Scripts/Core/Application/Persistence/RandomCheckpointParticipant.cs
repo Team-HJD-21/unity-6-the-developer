@@ -1,8 +1,10 @@
 // Core 난수 전체 흐름을 기존 체크포인트 실행기에 연결합니다.
 // Feature의 날씨·스폰 상태와 구분해 seed/알고리즘/난수 진행 상태만 저장합니다.
+// 안전장치 복귀 시에는 현재 예고를 만든 날씨 난수만 유지하고 다른 흐름은 저장 시점으로 되돌립니다.
 
 using System;
 using System.IO;
+using System.Linq;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 
@@ -76,6 +78,14 @@ namespace TeamHJD.Game.Application
             if (target.Seed != _random.Seed)
                 throw new InvalidDataException("Random checkpoint seed does not match the current Match.");
             var backup = _random.Capture();
+            if (context.Policy.PreservesWeather)
+            {
+                // 저장 후에 날씨가 연결되거나 해제된 경우에도 현재 흐름의 존재 여부까지 유지합니다.
+                // 원본 백업은 그대로 남겨야 이후 항목에서 실패해도 모든 흐름을 복귀 직전으로 되돌릴 수 있습니다.
+                var restored = target.Streams.Where(stream => stream.StreamId != WeatherStateKeys.RandomStream);
+                var currentWeather = backup.Streams.Where(stream => stream.StreamId == WeatherStateKeys.RandomStream);
+                target = new RandomStateSnapshot(target.AlgorithmVersion, target.Seed, restored.Concat(currentWeather));
+            }
             return new CheckpointRestoreStep(() => _random.Restore(target), () => _random.Restore(backup));
         }
 

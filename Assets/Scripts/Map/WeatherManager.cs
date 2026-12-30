@@ -168,7 +168,7 @@ namespace Map
 
         public IDisposable BindRandom(IRandomStreams streams)
         {
-            IDisposable lease = RandomBinding.Bind(streams, "weather", ref _random);
+            IDisposable lease = RandomBinding.Bind(streams, WeatherStateKeys.RandomStream, ref _random);
             try
             {
                 weatherQueue?.Clear();
