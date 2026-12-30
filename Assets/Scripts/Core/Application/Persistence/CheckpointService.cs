@@ -121,17 +121,28 @@ namespace TeamHJD.Game.Application
         /// <summary>재실행/출격 조율부가 먼저 읽어 새 Match를 구성한 자료를 준비 단계에서 적용합니다.</summary>
         public CheckpointOperationResult Restore(CheckpointData data, CheckpointRestorePolicy policy = null,
             CancellationToken cancellation = default)
+            => Restore(data, policy, cancellation, null);
+
+        /// <summary>새 씬에 도착한 앱이 복원 자료와 같은 실패에 속한 날씨를 전달합니다. 전장 복원이 실패하면 날씨도 함께 되돌립니다.</summary>
+        /// <param name="data">검증을 마친 기존 세이브 슬롯의 자료입니다.</param>
+        /// <param name="policy">씬을 열기 전에 선택한 복원 기준입니다.</param>
+        /// <param name="cancellation">도중에 씬 진입이 취소되면 복원을 중단합니다.</param>
+        /// <param name="recoveryWeather">안전장치 재진입에서만 전달하는 이전 씬의 날씨입니다.</param>
+        /// <returns>실제 적용 결과와 실패 시 거부 또는 롤백 사유를 반환합니다.</returns>
+        public CheckpointOperationResult Restore(CheckpointData data, CheckpointRestorePolicy policy,
+            CancellationToken cancellation, RecoveryWeatherSnapshot recoveryWeather)
         {
             Guid id = Guid.NewGuid(); if (!TryBegin(id, out var rejected)) return rejected;
             try
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _lifetime.Token, _runtime.Lifetime);
-                return RestoreCore(id, data, policy ?? CheckpointRestorePolicy.Default, linked.Token);
+                return RestoreCore(id, data, policy ?? CheckpointRestorePolicy.Default, linked.Token, recoveryWeather);
             }
             catch (Exception error) { return Failure(id, error, data); }
             finally { Volatile.Write(ref _busy, 0); }
         }
-        private CheckpointOperationResult RestoreCore(Guid id, CheckpointData data, CheckpointRestorePolicy policy, CancellationToken cancellation)
+        private CheckpointOperationResult RestoreCore(Guid id, CheckpointData data, CheckpointRestorePolicy policy,
+            CancellationToken cancellation, RecoveryWeatherSnapshot recoveryWeather = null)
         {
             var steps = new List<ICheckpointRestoreStep>(); IDisposable pause = null; bool started = false;
             CheckpointCaptureContext before = null; CheckpointOperationResult result;
@@ -139,15 +150,23 @@ namespace TeamHJD.Game.Application
             {
                 cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false, policy); ValidateTarget(data);
                 pause = _runtime.AcquirePause("CheckpointRestore"); _mutating = true; before = CaptureContext();
-                var context = new CheckpointRestoreContext(before, data, policy);
+                var context = new CheckpointRestoreContext(before, data, policy, recoveryWeather);
                 var sections = data.Sections.ToDictionary(section => section.Key, StringComparer.Ordinal);
+                // 안전장치에서는 디스크의 날씨를 항상 제외합니다. 재진입할 때만 복귀 직전 자료를 같은 순서와 롤백 범위에 넣습니다.
+                if (recoveryWeather != null)
+                {
+                    var weather = recoveryWeather.Section;
+                    if (!_participants.TryGetValue(weather.Key, out var owner) || owner.Kind != weather.Kind)
+                        throw new InvalidDataException("Missing weather participant for recovery arrival.");
+                    sections[weather.Key] = weather;
+                }
                 // 저장 파일과 현재 등록 목록 양쪽에 같은 기준을 적용해야 제외된 항목이 어느 한쪽에만 있어도 복귀할 수 있습니다.
                 foreach (var section in data.Sections)
                     if (policy.ShouldRestore(section.Kind, section.Key) && (!_participants.TryGetValue(section.Key, out var owner) || owner.Kind != section.Kind))
                         throw new InvalidDataException("No matching writer for saved Feature: " + section.Key);
                 foreach (var binding in Ordered())
                 {
-                    if (!policy.ShouldRestore(binding.Kind, binding.Key))
+                    if (binding.Key != recoveryWeather?.Section.Key && !policy.ShouldRestore(binding.Kind, binding.Key))
                     {
                         // 저장된 값은 읽지 않습니다. 공용 시각 복원으로 사라질 현재 예약만 적용·롤백 양쪽에서 이어갑니다.
                         if (binding.Kind == CheckpointSectionKind.World && binding.Participant is ICheckpointTimerPreserver timers)

@@ -83,7 +83,10 @@ namespace TeamHJD.Game.Application
                 // 저장 후에 날씨가 연결되거나 해제된 경우에도 현재 흐름의 존재 여부까지 유지합니다.
                 // 원본 백업은 그대로 남겨야 이후 항목에서 실패해도 모든 흐름을 복귀 직전으로 되돌릴 수 있습니다.
                 var restored = target.Streams.Where(stream => stream.StreamId != WeatherStateKeys.RandomStream);
-                var currentWeather = backup.Streams.Where(stream => stream.StreamId == WeatherStateKeys.RandomStream);
+                // 씬 재진입 시 백업에는 새 씬이 초기 예고를 만든 직후의 난수가 들어 있습니다.
+                // 이때는 앱이 보관한 이전 매치의 흐름을 이어가고, 새 씬의 백업은 롤백에만 사용합니다.
+                var currentWeather = context.RecoveryWeather?.Random.Streams ??
+                    backup.Streams.Where(stream => stream.StreamId == WeatherStateKeys.RandomStream);
                 target = new RandomStateSnapshot(target.AlgorithmVersion, target.Seed, restored.Concat(currentWeather));
             }
             return new CheckpointRestoreStep(() => _random.Restore(target), () => _random.Restore(backup));
