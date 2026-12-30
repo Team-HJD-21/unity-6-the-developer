@@ -108,6 +108,13 @@ public sealed class FieldEntryAnnouncement : MonoBehaviour
         Backdrop.enabled = alpha > .001f;
     }
 
+    // HUD가 비활성화되면 Render를 다시 호출하지 않아도 글자와 스캔이 함께 사라져야 한다.
+    public void HideMessage()
+    {
+        if (Group != null) Group.alpha = 0;
+        if (ScanGraphic != null) ScanGraphic.enabled = false;
+    }
+
     public void Render(float elapsed, float fade, float hold, float erase)
     {
         bool erasing = elapsed >= fade + hold;

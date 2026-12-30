@@ -26,6 +26,29 @@ namespace TeamHJD.Game.Tests.EditMode
                 reason = success ? null : "ReservedEntranceNotReady"; return success;
             }
         }
+        private sealed class Pair : IFieldBossGroupStatus
+        {
+            public Guid ExpectedEvent;
+            public bool IsLastMemberDeath(Guid eventId, EntityId actor)
+                => eventId == ExpectedEvent && actor == new EntityId("partner");
+        }
+
+        [Test]
+        public void GroupWaitsForConfirmedLastMemberEvenIfRepresentativeDiedFirst()
+        {
+            var spawns = new Spawns();
+            var pair = new Pair();
+            var progress = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, spawns, pair);
+            progress.Pump(Region(33));
+            pair.ExpectedEvent = spawns.Attempts.Single().Event;
+            progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
+            progress.ObserveEnemyDeath(new EntityId("other"));
+            Assert.That(progress.IsFieldBossActive, Is.True);
+            progress.ObserveEnemyDeath(new EntityId("partner"));
+            Assert.That(progress.Snapshot.FirstFieldBossDefeated, Is.True);
+            Assert.That(progress.IsFieldBossActive, Is.False);
+        }
+
         private static RegionGridSnapshot Region(int count)
         {
             var grid = new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 10, 10, 10, 10);
@@ -33,26 +56,64 @@ namespace TeamHJD.Game.Tests.EditMode
                 new RegionGridDefinition(grid), Enumerable.Range(0, count));
         }
         [Test]
-        public void OneJumpAcrossBothThresholdsSpawnsInOrderAndNeverRequiresTheirDeaths()
+        public void BattleBetweenSamplesStillInvalidatesCaptureClock()
+        {
+            var stage = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, new Spawns());
+            var definition = new RegionGridDefinition(
+                new BattlefieldGridConfiguration(new BattlefieldPoint(1, .5), 0, 2, 1, 2, 1), new[] { 1, 2 });
+            var grid = RegionGridSnapshot.FromCapturedCells(Match, Guid.NewGuid(), 1, RegionPolicyMode.Static,
+                definition, new[] { 0 });
+            var timer = new AdjacentCellCapture(definition, 0);
+            var output = new List<int>();
+            bool Sample(double seconds) => timer.Tick(seconds, grid, Array.Empty<EnemySpatialInput>(),
+                30, 30, output, out _, out _);
+            Sample(0);
+            Sample(29.95);
+            Assert.That(timer.Progress.Single().HoldSeconds, Is.EqualTo(29.95).Within(.001));
+            int resets = 0;
+            stage.FieldBossStarted += () => { resets++; timer.PauseExpansion(); };
+            stage.Pump(grid);
+            stage.ObserveEnemyDeath(stage.Snapshot.FirstFieldBoss);
+            stage.Pump(grid);
+            Assert.That(Sample(30.05), Is.False);
+            Assert.That(timer.Progress.Single().HoldSeconds, Is.EqualTo(29.95).Within(.001));
+            Assert.That(Sample(30.15), Is.True);
+            Assert.That(stage.IsFieldBossActive, Is.False);
+            Assert.That(resets, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OneJumpAcrossBothThresholdsStartsOnlyOneBattleAtATime()
         {
             var spawns = new Spawns(); var progress = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, spawns);
             progress.Pump(Region(100)); progress.Pump(Region(100));
+            Assert.That(spawns.Attempts.Count, Is.EqualTo(1));
+            Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.False);
+            progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
+            progress.Pump(Region(100));
+            Assert.That(progress.IsFieldBossActive, Is.True);
+            Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.False);
+            progress.ObserveEnemyDeath(progress.Snapshot.SecondFieldBoss);
             Assert.That(spawns.Attempts.Select(x => x.Percent), Is.EqualTo(new[] { 33, 66 }));
             Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.True);
-            Assert.That(progress.Snapshot.FirstFieldBossDefeated || progress.Snapshot.SecondFieldBossDefeated, Is.False);
+            Assert.That(progress.Snapshot.FirstFieldBossDefeated && progress.Snapshot.SecondFieldBossDefeated, Is.True);
         }
         [Test]
         public void UnconfirmedSecondSpawnRetriesWithoutBlockingFullyCapturedFinalEntry()
         {
             var clock = new Clock(); var spawns = new Spawns { BlockSecond = true };
             var progress = new StageProgression(Match, Guid.NewGuid(), clock, () => true, spawns);
-            progress.Pump(Region(100)); progress.Pump(Region(100));
+            progress.Pump(Region(100)); progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
+            progress.Pump(Region(100));
+            Assert.That(progress.IsFieldBossActive, Is.False);
             Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.True);
             Assert.That(progress.Snapshot.PendingReason, Is.EqualTo("ReservedEntranceNotReady"));
             Assert.That(spawns.Attempts.Count, Is.EqualTo(2));
             clock.Now = 1; spawns.BlockSecond = false; progress.Pump(Region(100));
             Assert.That(spawns.Attempts.Select(x => x.Percent), Is.EqualTo(new[] { 33, 66, 66 }));
             Assert.That(spawns.Attempts[1].Event, Is.EqualTo(spawns.Attempts[2].Event));
+            Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.False);
+            progress.ObserveEnemyDeath(progress.Snapshot.SecondFieldBoss);
             Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.True);
         }
         [Test]
@@ -70,7 +131,9 @@ namespace TeamHJD.Game.Tests.EditMode
         public void FinalReadinessUsesCurrentCaptureAndVictoryNeedsTheRegisteredFinalDeath()
         {
             var progress = new StageProgression(Match, Guid.NewGuid(), new Clock(), () => true, new Spawns());
-            progress.Pump(Region(100)); progress.Pump(Region(90));
+            progress.Pump(Region(100)); progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
+            progress.Pump(Region(100)); progress.ObserveEnemyDeath(progress.Snapshot.SecondFieldBoss);
+            progress.Pump(Region(90));
             Assert.That(progress.Snapshot.CanEnterFinalBattle, Is.False);
             progress.Pump(Region(100)); var boss = new EntityId("final-real-actor"); progress.ConfirmFinalBossReady(boss);
             int victories = 0; progress.Victory += () => victories++;
@@ -83,6 +146,7 @@ namespace TeamHJD.Game.Tests.EditMode
         {
             var spawns = new Spawns { BlockSecond = true }; var clock = new Clock();
             var progress = new StageProgression(Match, Guid.NewGuid(), clock, () => true, spawns);
+            progress.Pump(Region(70)); progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
             progress.Pump(Region(70)); spawns.BlockSecond = false; clock.Now = 1; progress.Pump(Region(20));
             Assert.That(progress.Snapshot.SecondFieldBoss.IsEmpty, Is.False);
             Assert.That(progress.Snapshot.CaptureRatio, Is.EqualTo(.2));
@@ -98,6 +162,7 @@ namespace TeamHJD.Game.Tests.EditMode
             progress.ObserveEnemyDeath(new EntityId("ordinary"));
             progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
             progress.ObserveEnemyDeath(progress.Snapshot.FirstFieldBoss);
+            progress.Pump(Region(100));
             progress.ObserveEnemyDeath(progress.Snapshot.SecondFieldBoss);
             progress.ObserveEnemyDeath(progress.Snapshot.SecondFieldBoss);
             Assert.That(observed, Is.EqualTo(new[] { 33, 66 }));
@@ -116,6 +181,49 @@ namespace TeamHJD.Game.Tests.EditMode
         }
 
         [Test]
+        public void FieldBossAllowsLossWithoutCellSwapsOrDuplicateThresholds()
+        {
+            var config = new MatchConfig(Match, MatchMode.Story, new StageId("stage-1"), new DefinitionId("normal"), "v1", 1,
+                new[] { new PlayerLoadoutSnapshot(new PlayerId("host"), null) });
+            using var session = new MatchSessionFactory().Create(config, new MatchState(Match, MatchPhase.Preparing), new StoryModeRules());
+            var clock = new Clock();
+            var spawns = new Spawns();
+            using var coordinator = new MatchCoordinator(session, new LivingControlUnit(), () => true, clock);
+            coordinator.ConfigureStageProgression(Guid.NewGuid(), clock, spawns);
+            session.Start();
+            coordinator.Start();
+            var stage = coordinator.StageProgression;
+            var regions = session.InitializeRegions(Region(100).Definition, RegionPolicyMode.Static);
+            var frontier = Enumerable.Range(0, 33);
+            session.UpdateRegionCapture(regions.Snapshot, frontier, RegionCaptureUpdateMode.Replace);
+            stage.Pump(regions.Snapshot);
+
+            var before = regions.Snapshot;
+            Assert.That(session.UpdateRegionCapture(before, new[] { 0, 50 }, RegionCaptureUpdateMode.Replace),
+                Is.EqualTo(RegionUpdateStatus.FieldBossActive), "셀 수가 줄어도 새 셀로 바꿀 수 없다.");
+            Assert.That(session.UpdateRegionCapture(before, new[] { 40 }, RegionCaptureUpdateMode.Union),
+                Is.EqualTo(RegionUpdateStatus.FieldBossActive));
+            Assert.That(session.UpdateRegionCapture(before, frontier, RegionCaptureUpdateMode.Replace,
+                RegionChangeKind.StaticSecured, new[] { 1 }), Is.EqualTo(RegionUpdateStatus.FieldBossActive));
+            Assert.That(regions.Snapshot, Is.SameAs(before));
+
+            Assert.That(session.UpdateRegionCapture(before, frontier.Take(30), RegionCaptureUpdateMode.Replace,
+                RegionChangeKind.AdjacentCapture), Is.EqualTo(RegionUpdateStatus.Applied));
+            stage.Pump(regions.Snapshot);
+            Assert.That(stage.Snapshot.CaptureRatio, Is.EqualTo(.30).Within(.0001));
+            Assert.That(stage.Snapshot.HighestCaptureRatio, Is.EqualTo(.33).Within(.0001));
+            Assert.That(session.IsExpansionSuspended, Is.True);
+            Assert.That(session.UpdateRegionCapture(before, frontier, RegionCaptureUpdateMode.Replace),
+                Is.EqualTo(RegionUpdateStatus.StaleRevision));
+
+            stage.ObserveEnemyDeath(stage.Snapshot.FirstFieldBoss);
+            Assert.That(session.UpdateRegionCapture(regions.Snapshot, frontier, RegionCaptureUpdateMode.Replace),
+                Is.EqualTo(RegionUpdateStatus.Applied));
+            stage.Pump(regions.Snapshot);
+            Assert.That(spawns.Attempts.Select(x => x.Percent), Is.EqualTo(new[] { 33 }));
+        }
+
+        [Test]
         public void FinalEnemyDeathRemainsAFactUntilExplicitPolicyCompletesMatch()
         {
             foreach (bool destroyed in new[] { false, true })
@@ -128,7 +236,17 @@ namespace TeamHJD.Game.Tests.EditMode
                 coordinator.ConfigureStageProgression(Guid.NewGuid(), new Clock(), new Spawns());
                 session.Start(); coordinator.Start();
                 var stage = coordinator.StageProgression;
+                session.InitializeRegions(Region(100).Definition, RegionPolicyMode.Static);
+                var basis = session.Regions.Snapshot;
                 stage.Pump(Region(100));
+                Assert.That(session.UpdateRegionCapture(basis, new[] { 1 }, RegionCaptureUpdateMode.Replace),
+                    Is.EqualTo(RegionUpdateStatus.FieldBossActive));
+                Assert.That(session.Regions.Snapshot, Is.SameAs(basis));
+                stage.ObserveEnemyDeath(stage.Snapshot.FirstFieldBoss);
+                stage.Pump(Region(100));
+                stage.ObserveEnemyDeath(stage.Snapshot.SecondFieldBoss);
+                Assert.That(session.UpdateRegionCapture(basis, new[] { 1 }, RegionCaptureUpdateMode.Replace),
+                    Is.EqualTo(RegionUpdateStatus.Applied));
                 var final = new EntityId("final-real-actor");
                 stage.ConfirmFinalBossReady(final);
                 int completions = 0;

@@ -70,7 +70,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         if (_baseStats.HasGrowthSink) HasPersonalResearch = true;
         _baseStats.OnResearchInvestment(baseStat);
     }
-    public int Tokens => Math.Max(0, _tokens - (_baseStats?.LegacyTokenCost ?? 0));
+    public int Tokens => (int)Math.Max(0L, (long)_tokens - (_baseStats?.LegacyTokenCost ?? 0) - _campaignTokenSpent);
     internal static int PassiveTierCount(PlayerPassiveSkill passive) => (uint)passive < BasicStatCount
         ? RepeatedPassiveTierCount : (uint)passive < PassiveCount ? 1 : 0;
     internal static int MaximumPassiveRank(PlayerPassiveSkill passive) => PassiveTierCount(passive) * MaximumPassiveNodeLevel;
@@ -235,6 +235,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     }
     private void OnDisable()
     {
+        if (_campaignPanel != null) _campaignPanel.Close();
+        ReleaseCampaignInput();
         ResetCombatPassives();
         if (_experience == null) return;
         _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards;

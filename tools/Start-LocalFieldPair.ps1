@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Executable,
+    [switch]$CheckGuestShot,
     [switch]$Build,
     [string]$UnityEditor,
     [switch]$Verify,
@@ -21,6 +22,11 @@ if ($CheckRescue) {
 }
 if ($RoundTrip -and ($CheckMovement -or $Capture)) { throw 'Run round trip and field captures separately.' }
 if ($RoundTrip) { $Verify = $true }
+if ($CheckGuestShot) {
+    if ($CheckMovement -or $RoundTrip -or $PSBoundParameters['CheckRescue']) { throw 'Check a single Guest shot separately.' }
+    $Capture = $true
+    $TraceCombat = $true
+}
 if ($CheckMovement) { $Capture = $true }
 if ($Capture) { $Verify = $true }
 $root = Split-Path -Parent $PSScriptRoot
@@ -65,6 +71,7 @@ function Start-FieldPlayer([string]$Role, [int]$Left) {
         if ($CheckMovement) { $options += '--core-play-movement' }
         if ($RoundTrip) { $options += '--core-play-roundtrip' }
         if ($Capture) {
+            if ($CheckGuestShot) { $options += '--core-guest-shot' }
             $options += @('-batchmode', '--core-play-capture', '-force-d3d11', '-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-mute-audio')
         } else { $options += @('-batchmode', '-nographics') }
         return Start-Process -FilePath $exe -ArgumentList $options -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -PassThru
@@ -163,6 +170,9 @@ try {
                 if ([Math]::Abs($x - $y) -gt 0.1) { throw "Guest position mismatch. See $run" }
             }
             Write-Output $hostMove.Value
+        }
+        if ($CheckGuestShot) {
+            & (Join-Path $PSScriptRoot 'Test-FieldCombatTrace.ps1') -Run $run -ExpectSingleShot
         }
     }
     Write-Output "READY match=$($a.Groups[1].Value) host=$($players.host.Id) client=$($players.client.Id)"
