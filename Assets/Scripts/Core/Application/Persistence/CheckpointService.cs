@@ -147,7 +147,17 @@ namespace TeamHJD.Game.Application
                         throw new InvalidDataException("No matching writer for saved Feature: " + section.Key);
                 foreach (var binding in Ordered())
                 {
-                    if (!policy.ShouldRestore(binding.Kind, binding.Key)) continue;
+                    if (!policy.ShouldRestore(binding.Kind, binding.Key))
+                    {
+                        // 저장된 값은 읽지 않습니다. 공용 시각 복원으로 사라질 현재 예약만 적용·롤백 양쪽에서 이어갑니다.
+                        if (binding.Kind == CheckpointSectionKind.World && binding.Participant is ICheckpointTimerPreserver timers)
+                        {
+                            cancellation.ThrowIfCancellationRequested();
+                            var timerStep = timers.PrepareTimerPreservation(before);
+                            if (timerStep != null) steps.Add(timerStep);
+                        }
+                        continue;
+                    }
                     cancellation.ThrowIfCancellationRequested(); binding.RequireMetadata();
                     if (!sections.TryGetValue(binding.Key, out var section) || section.Kind != binding.Kind)
                         throw new InvalidDataException("Required saved Feature is missing: " + binding.Key);

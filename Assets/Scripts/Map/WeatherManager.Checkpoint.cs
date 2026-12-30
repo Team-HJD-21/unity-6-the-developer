@@ -1,6 +1,6 @@
 // Host가 전장을 저장할 때 현재 날씨와 예고 순서, 예고를 뽑은 시간대를 world/weather에 기록합니다.
 // 일반 이어하기에서는 Core가 난수와 낮밤을 복원한 뒤 저장된 예고를 다시 추첨하지 않고 적용합니다.
-// 안전장치 복귀에서는 CheckpointService가 이 항목을 건너뛰므로 현재 날씨와 예고를 유지합니다.
+// 안전장치 복귀에서는 현재 날씨와 예고를 유지하고, 독립 타이머가 있으면 복귀 직전 남은 시간만 다시 예약합니다.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,9 +11,9 @@ using TeamHJD.Game.Domain;
 namespace Map
 {
     /// <summary>씬의 날씨 원본을 Core 체크포인트 서비스에 제공하고 복원 실패 시 이전 상태로 되돌립니다.</summary>
-    public partial class WeatherManager : ICheckpointParticipant
+    public partial class WeatherManager : ICheckpointParticipant, ICheckpointTimerPreserver
     {
-        public string Key => "world/weather";
+        public string Key => WeatherStateKeys.CheckpointSection;
         public int Version => 1;
         public CheckpointSectionKind Kind => CheckpointSectionKind.World;
 
@@ -108,11 +108,30 @@ namespace Map
             return new CheckpointRestoreStep(() => ApplyWeatherState(target), () => ApplyWeatherState(backup));
         }
 
-        private WeatherState CaptureWeatherState(CheckpointCaptureContext context)
+        /// <summary>안전장치 복귀 시 낮밤 구독은 유지하고 독립 타이머만 새 시각 기준에 맞춰 다시 예약합니다.</summary>
+        /// <param name="current">복귀를 시도한 매치의 시각을 되돌리기 전 실행 정보입니다.</param>
+        /// <returns>복원과 롤백에서 현재 남은 초를 재사용하는 작업입니다. 낮밤이 전환을 맡으면 null입니다.</returns>
+        ICheckpointRestoreStep ICheckpointTimerPreserver.PrepareTimerPreservation(CheckpointCaptureContext current)
+        {
+            var timer = _coreScope?.IntervalTimer;
+            if (timer == null) return null;
+
+            RequireWeatherAuthority(current);
+            var remaining = timer.CaptureTimerState();
+            void Reschedule() => timer.RestoreTimerState(remaining);
+            return new CheckpointRestoreStep(Reschedule, Reschedule);
+        }
+
+        private void RequireWeatherAuthority(CheckpointCaptureContext context)
         {
             if (_coreScope == null || !_coreScope.Authority || _coreScope.Match != context.Config.MatchId ||
                 _coreScope.Gameplay.IsCancellationRequested)
                 throw new InvalidOperationException("Weather requires the active authority match.");
+        }
+
+        private WeatherState CaptureWeatherState(CheckpointCaptureContext context)
+        {
+            RequireWeatherAuthority(context);
             if (!_queuedPhase.HasValue || weatherQueue == null || weatherQueue.Count != Math.Max(1, weatherQueueSize) ||
                 weatherQueue.Count > MatchEnvironmentSnapshot.MaximumForecast)
                 throw new InvalidOperationException("The weather forecast is not ready for a checkpoint.");
@@ -129,7 +148,9 @@ namespace Map
             currentWeather = state.Current;
             weatherQueue = new Queue<Weather>(state.Forecast);
             _queuedPhase = state.ForecastPhase;
-            ApplyWeatherShader();
+            // 되감기와 롤백은 같은 프레임에 연속으로 실행될 수 있어 실패한 날씨가 다음 화면에 섞이지 않도록 합니다.
+            if (_weatherShaderApply != null)
+                _weatherShaderApply.ApplyWeatherImmediately(currentWeather);
             PublishCoreWeather();
         }
     }

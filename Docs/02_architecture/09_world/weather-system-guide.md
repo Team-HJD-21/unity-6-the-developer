@@ -188,7 +188,9 @@ weatherEffects.SetEffectsEnabled(true);  // 현재 보관 중인 날씨 효과 �
 
 `ApplyWeather`는 카메라 표현만 바꾼다. WeatherManager의 상태·큐·알림을 갱신하지 않으므로 실제 날씨 변경 용도로 사용하지 않는다. 다음 Manager 갱신 시 화면은 Manager의 날씨로 다시 적용된다.
 
-첫 적용은 즉시 반영하고 이후 서로 다른 날씨 사이를 보간한다. 효과를 다시 켜면 맑음 화면에서 현재 날씨로 전환한다. 해당 날씨 Material이 없으면 원본 화면을 그대로 출력한다. URP 2D의 [StageCameraEffectsFeature](../../../Assets/Scripts/Map/StageCameraEffectsFeature.cs)가 카메라에 연결된 날씨 효과를 Render Graph 패스로 그린다. 같은 카메라에 DayNightShaderApply가 연결되어 있으면 날씨 합성 후 낮밤 효과를 적용한다.
+첫 적용은 즉시 반영하고 게임 진행 중에는 서로 다른 날씨 사이를 보간한다. [체크포인트 복원](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)으로 날씨를 적용하거나 실패 후 원래 상태로 되돌릴 때는 `ApplyWeatherImmediately`가 진행 중인 보간을 끝낸다. 다음 프레임에는 확정된 날씨만 표시한다. 안전장치 복귀에서는 저장된 날씨를 적용하지 않으므로 진행 중인 화면 전환도 유지된다.
+
+효과를 다시 켜면 맑음 화면에서 현재 날씨로 전환한다. 해당 날씨 Material이 없으면 원본 화면을 그대로 출력한다. URP 2D의 [StageCameraEffectsFeature](../../../Assets/Scripts/Map/StageCameraEffectsFeature.cs)가 카메라에 연결된 날씨 효과를 Render Graph 패스로 그린다. 같은 카메라에 DayNightShaderApply가 연결되어 있으면 날씨 합성 후 낮밤 효과를 적용한다.
 
 **낮밤 타이머와 화면 효과는 별도 연결이다.** Core는 WeatherManager 옆에 `MatchDayNightCycle`을 확보하지만 카메라 효과를 자동 추가하지 않는다. Stage_1의 Main Camera에는 `DayNightShaderApply`를 붙이고 `_weatherManager`에 같은 Scene의 WeatherManager, `_dayNightMaterial`에 `Assets/Shader/DayNight/DayNight.mat`을 지정한다. 이 연결이 없으면 타이머와 환경 snapshot은 갱신되어도 밤의 색조·비네트가 화면에 나오지 않는다. `DayNightShaderApply`는 공용 주기를 읽어 `_EffectBlend`만 계산하며 별도 시간을 누적하지 않는다.
 

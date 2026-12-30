@@ -1,7 +1,10 @@
+// WeatherManager가 확정한 날씨를 카메라에 반영하고 렌더 패스에 현재 재질과 필요한 전환 정보를 제공합니다.
+// 일반 전환은 이전 날씨를 보간하고, 체크포인트 적용과 롤백은 중간 화면을 생략합니다.
 using Map;
 using UnityEngine;
 using UnityEngine.Serialization;
 
+/// <summary>메인 카메라의 날씨 표시 상태를 관리하고 StageCameraEffectsFeature에 프레임별 재질을 제공합니다.</summary>
 [RequireComponent(typeof(Camera))]
 public class WeatherShaderApply : MonoBehaviour
 {
@@ -48,21 +51,32 @@ public class WeatherShaderApply : MonoBehaviour
         enabled = false;
     }
 
+    /// <summary>첫 날씨는 즉시 표시하고, 게임 진행 중 날씨가 바뀌면 이전 화면에서 새 날씨로 전환합니다.</summary>
+    /// <param name="weather">날씨 원본이 확정한 현재 날씨입니다.</param>
     public void ApplyWeather(WeatherManager.Weather weather)
     {
-        if (_hasInitialWeather && _currentWeather == weather)
+        if (!_hasInitialWeather)
+        {
+            ApplyWeatherImmediately(weather);
+            return;
+        }
+        if (_currentWeather == weather)
             return;
 
-        // 이전 날씨를 기억하고 전환 시작 시각을 기록한다.
         _previousWeather = _currentWeather;
         _currentWeather = weather;
         _transitionStartTime = Time.time;
-        // 처음 설정하는 날씨는 이전 화면이 없으므로 즉시 적용한다.
-        if (!_hasInitialWeather)
-        {
-            _previousWeather = weather;
-            _hasInitialWeather = true;
-        }
+        _currentStrikeIndex = int.MinValue;
+    }
+
+    /// <summary>첫 표시와 체크포인트 복원·롤백 시 진행 중인 보간을 끝내고 다음 렌더링부터 지정한 날씨만 표시합니다.</summary>
+    /// <param name="weather">이전 화면과 섞지 않고 표시할 날씨입니다.</param>
+    internal void ApplyWeatherImmediately(WeatherManager.Weather weather)
+    {
+        // 대상이 현재 날씨와 같아도 이전 전환 도중일 수 있으므로 양쪽 재질의 기준을 모두 맞춥니다.
+        _previousWeather = weather;
+        _currentWeather = weather;
+        _hasInitialWeather = true;
         _currentStrikeIndex = int.MinValue;
     }
 
