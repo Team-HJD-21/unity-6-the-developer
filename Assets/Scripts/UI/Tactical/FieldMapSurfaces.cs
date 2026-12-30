@@ -11,8 +11,10 @@ internal sealed class FieldMapSurfaces : IDisposable
 {
     private readonly TacticalHudView _view;
     private readonly TacticalHudStyle _style;
+    private FieldTerrainCapture _terrain;
     private readonly Surface _field, _tactical, _overview, _mini;
     private readonly TacticalGoalArrow _player;
+    private MissionHealthRing _teammateMiniRing;
     private readonly Image _controlUnit;
     private readonly TacticalGoalArrow _controlDirection;
     private readonly RectTransform _navigator;
@@ -72,7 +74,8 @@ internal sealed class FieldMapSurfaces : IDisposable
         _mini.Rect.anchorMin = _mini.Rect.anchorMax = Vector2.one;
         _minimapInput = (LocalMinimapGraphic)_mini.Image;
         _minimapInput.Configure(style.LocalMapRadius, style.LocalMapCursor,
-            () => view.Owner?.Open(), offset => view.Owner?.ShareMinimapPoint(offset));
+            () => view.Owner?.Open(), offset => view.Owner?.ShareMinimapPoint(offset),
+            () => view.Owner?.TeamPings?.CanShare == true);
 
         var scale = AddGraphic<Image>("Map scale plate", _mini.Rect, new Vector2(80, 27));
         scale.sprite = style.Common.Get("panel_surface");
@@ -101,7 +104,7 @@ internal sealed class FieldMapSurfaces : IDisposable
         _fieldPingBearing = AddGraphic<TacticalGoalArrow>("Team ping bearing", _fieldTeamPing.rectTransform, new Vector2(13, 19));
         AddMarkerOutline(_fieldPingBearing);
         _controlUnit = AddGraphic<Image>("Known CU", _mini.Rect, Vector2.one * 24);
-        _controlUnit.sprite = style.Common.Get("owner_cu");
+        _controlUnit.sprite = style.ControlGlyph != null ? style.ControlGlyph : style.Common.Get("owner_cu");
         _controlUnit.preserveAspect = true;
         _controlUnit.color = style.Common.Power;
         AddMarkerOutline(_controlUnit);
@@ -133,12 +136,17 @@ internal sealed class FieldMapSurfaces : IDisposable
     {
         var camera = owner.OutputCamera;
         bool mapCamera = showFog && owner.IsOpen;
+        if ((showMini || mapCamera || showOverview) && owner.gameObject.scene.path == TeamHJD.Game.Bootstrap.AppRoot.DefaultStage1Scene)
+        {
+            _terrain ??= new FieldTerrainCapture(owner.gameObject.scene);
+            _terrain.Update(sight.Bounds, owner.CurrentCameraRect, mapCamera && owner.ShowScenery, owner.MapTerrainBlur);
+        }
         if (showFog)
         {
             Rect field = owner.CurrentCameraRect;
             TacticalHudView.FitViewport(_field.Rect, camera.rect);
             _field.Paint(sight, _style, field, debugReveal);
-            if (mapCamera) _tactical.Paint(sight, _style, field, debugReveal, owner.ShowScenery, blur: owner.MapTerrainBlur);
+            if (mapCamera) _tactical.Paint(sight, _style, field, debugReveal, owner.ShowScenery, blur: owner.MapTerrainBlur, terrain: _terrain, closeView: true);
         }
         _field.SetVisible(showFog);
         _tactical.SetVisible(mapCamera);
@@ -152,6 +160,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             if (_edgeMaterial == null && surface != null && surface.LandMask != null)
             {
                 _regionMaterial.SetTexture("_LandMask", surface.LandMask);
+                _regionMaterial.SetTexture("_ShoreDistance", surface.ShoreDistance);
                 _regionMaterial.SetVector("_LandBounds", surface.LandBounds);
                 _edgeMaterial = new Material(_regionMaterial) { name = "Tactical land edges" };
                 _edgeMaterial.SetFloat("_EdgeMode", 1);
@@ -177,7 +186,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             Rect fit = TacticalMapMath.Fit(_view.Overview.rect, owner.WorldBounds);
             _overview.Rect.anchoredPosition = fit.center;
             _overview.Rect.sizeDelta = fit.size;
-            _overview.Paint(sight, _style, owner.WorldBounds, debugReveal, owner.ShowScenery);
+            _overview.Paint(sight, _style, owner.WorldBounds, debugReveal, owner.ShowScenery, blur: 1, terrain: _terrain);
         }
         _overview.SetVisible(showOverview);
         _mini.SetVisible(showMini);
@@ -232,8 +241,9 @@ internal sealed class FieldMapSurfaces : IDisposable
         _mini.Rect.sizeDelta = Vector2.one * size;
         _mini.Rect.localScale = Vector3.one * hudScale;
         _mini.Rect.anchoredPosition = TeamHJD.Game.Presentation.FieldHudLayout.MinimapCenter(size) * hudScale;
+        float zoomOut = Mathf.InverseLerp(.4f, 2.05f, 1 / _minimapInput.Zoom);
         _mini.Paint(sight, _style, new Rect(player - Vector2.one * radius, Vector2.one * radius * 2), debugReveal,
-            focus: _minimapInput.Focus);
+            owner.ShowScenery, _minimapInput.Focus, Mathf.Lerp(.3f, 1, zoomOut), _terrain);
         int meters = radius < 28 ? 10 : radius < 56 ? 20 : 40;
         if (_scaleMeters != meters)
         {
@@ -272,6 +282,25 @@ internal sealed class FieldMapSurfaces : IDisposable
         foreach (var enemy in owner.Enemies)
             if (owner.CanPresentFieldPoint(enemy)) PutMarker(enemy, _style.EnemyGlyph, _style.Enemy, 5);
         for (int i = used; i < _markers.Count; i++) _markers[i].gameObject.SetActive(false);
+        bool hasPartner = owner.TryGetTeammate(out var partner, out float health);
+        if (_teammateMiniRing == null && hasPartner)
+        {
+            var icon = AddGraphic<Image>("Teammate minimap marker", _mini.Rect, Vector2.one * 17);
+            icon.sprite = _style.Common.Get("owner_player");
+            icon.color = TacticalCommandController.TeamPingColor;
+            AddMarkerOutline(icon);
+            _teammateMiniRing = MissionHealthRing.Mount(icon.rectTransform, 23);
+        }
+        if (_teammateMiniRing != null)
+        {
+            var marker = (RectTransform)_teammateMiniRing.transform.parent;
+            marker.gameObject.SetActive(hasPartner);
+            if (hasPartner)
+            {
+                marker.anchoredPosition = Vector2.ClampMagnitude((partner - player) * (size * .5f / radius), size * .5f - 17);
+                _teammateMiniRing.Set(health, TacticalCommandController.TeamPingColor);
+            }
+        }
         RenderMiniWarnings(owner, player, radius, size);
         Vector2 ping = default;
         float remaining = 0;
@@ -437,16 +466,23 @@ internal sealed class FieldMapSurfaces : IDisposable
         }
 
         public void Paint(FieldVisibility sight, TacticalHudStyle style, Rect world, bool reveal, bool terrainDetail = true,
-            float focus = 0, float blur = 0)
+            float focus = 0, float blur = 0, FieldTerrainCapture terrain = null, bool closeView = false)
         {
             if (_material == null) return;
             _image.texture = sight.Mask;
-            bool hasTerrain = style.OverviewTerrain != null && _image.gameObject.scene.path == style.TerrainScene;
-            _material.SetTexture("_TerrainTex", hasTerrain ? style.OverviewTerrain : Texture2D.blackTexture);
-            _material.SetVector("_TerrainBounds", Vector(hasTerrain ? style.TerrainBounds : sight.Bounds));
+            bool live = terrain?.Overview != null;
+            bool fallback = !live && style.OverviewTerrain != null && _image.gameObject.scene.path == style.TerrainScene;
+            _material.SetTexture("_TerrainTex", live ? terrain.Overview : fallback ? style.OverviewTerrain : Texture2D.blackTexture);
+            _material.SetTexture("_GroundTex", live ? terrain.Ground : fallback ? style.OverviewTerrain : Texture2D.blackTexture);
+            _material.SetVector("_TerrainBounds", Vector(live ? terrain.Bounds : fallback ? style.TerrainBounds : sight.Bounds));
+            bool detail = closeView && live && terrain.DetailWeight > 0 && terrain.Detail != null;
+            _material.SetTexture("_DetailTex", detail ? terrain.Detail : Texture2D.blackTexture);
+            _material.SetVector("_DetailBounds", Vector(detail ? terrain.DetailBounds : sight.Bounds));
+            _material.SetFloat("_DetailWeight", detail ? terrain.DetailWeight : 0);
             _material.SetVector("_VisionBounds", Vector(sight.Bounds));
             _material.SetVector("_DrawBounds", Vector(world));
             _material.SetVector("_SightCircle", sight.ObserverCircle);
+            _material.SetFloat("_SightFadeWidth", FieldVisibility.FadeWidth);
             _material.SetFloat("_RevealAll", reveal ? 1 : 0);
             _material.SetFloat("_TerrainDetail", terrainDetail ? 1 : 0);
             _material.SetFloat("_TerrainBlur", blur);
@@ -469,6 +505,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             UnityEngine.Object.Destroy(_edgeMaterial);
         }
         UnityEngine.Object.Destroy(_regionMaterial);
+        _terrain?.Dispose();
         _field.Dispose();
         _tactical.Dispose();
         _overview.Dispose();

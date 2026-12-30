@@ -27,6 +27,12 @@ public sealed partial class TacticalCommandController
     private bool _hasTileBounds;
     private Rect _tileBounds;
     private float _fieldSightRadius;
+    private Vector2? ControlUnitSightPosition =>
+        _cuVitality.Health > 0 && TryControlPosition(out var point) ? point : (Vector2?)null;
+
+    // 단독 실습은 전장과 같은 지도를 그리되 실제 출격의 탐사 기록은 공유하지 않습니다.
+    internal bool StandaloneFieldSight { get; set; }
+    internal RectTransform LocalMinimap => _fieldMaps?.LocalMinimapRect;
 
     public FieldVisibilityState FieldVisibilityAt(Vector2 position) =>
         _fieldVisibility?.At(position) ?? FieldVisibilityState.Unseen;
@@ -39,21 +45,26 @@ public sealed partial class TacticalCommandController
     // 지도의 현재 시야 밖으로 필드 경계 표시가 새어 나가지 않도록 반경을 공유합니다.
     internal float LimitBoundarySight(float distance) =>
         _fieldVisibility == null ? distance : Mathf.Min(distance, _fieldSightRadius);
-    internal bool ShowFieldTerritory(bool changing) => (_app?.DisplaySettings.FieldTerritory ?? TerritoryDisplay.Always) switch
+    internal bool ShowFieldTerritory(bool changing)
+    {
+        var display = _app != null && _app.IsInitialized ? _app.DisplaySettings : null;
+        return (display?.FieldTerritory ?? TerritoryDisplay.Always) switch
     {
         TerritoryDisplay.Hidden => false,
         TerritoryDisplay.Changes => changing,
         _ => true
-    };
+        };
+    }
 
     private void UpdateSharedFieldSight()
     {
-        if (_match.IsEmpty || Source.LocalPlayer == null || _app == null || !_app.IsInitialized) return;
+        if (_match.IsEmpty || Source.LocalPlayer == null) return;
+        if (!StandaloneFieldSight && (_app == null || !_app.IsInitialized)) return;
         if (!_checkedFieldStage)
         {
             _fieldStage = FindObjectsByType<InitialStageCompositionRoot>(FindObjectsSortMode.None)
                 .FirstOrDefault(stage => stage.gameObject.scene == gameObject.scene);
-            if (_fieldStage != null)
+            if (_fieldStage != null || StandaloneFieldSight)
                 foreach (var tilemap in FindObjectsByType<TilemapRenderer>(FindObjectsSortMode.None))
                 {
                     if (tilemap.gameObject.scene != gameObject.scene || !tilemap.enabled) continue;
@@ -66,16 +77,16 @@ public sealed partial class TacticalCommandController
             _checkedFieldStage = true;
         }
         var camera = CameraManager.Current;
-        if (_fieldStage == null || camera == null || camera.OutputCamera.gameObject.scene != gameObject.scene ||
+        if ((!StandaloneFieldSight && _fieldStage == null) || camera == null || camera.OutputCamera.gameObject.scene != gameObject.scene ||
             !camera.OutputCamera.orthographic || camera.FieldOrthographicSize <= 0) return;
 
-        string run = _fieldStage.Recovery?.Ledger.RunId.ToString("N") ?? _match.Value;
+        string run = _fieldStage?.Recovery?.Ledger.RunId.ToString("N") ?? _match.Value;
         var bounds = SharedSightBounds();
         if (bounds.width <= 0 || bounds.height <= 0) return;
         if (_fieldVisibility == null || _explorationRun != run || _fieldVisibility.Bounds != bounds)
         {
             _fieldVisibility?.Dispose();
-            var scope = Explorations.GetValue(_app, _ => new ExplorationScope());
+            var scope = StandaloneFieldSight ? new ExplorationScope() : Explorations.GetValue(_app, _ => new ExplorationScope());
             if (scope.Run != run || scope.Scene != gameObject.scene.path)
             {
                 scope.Run = run;
@@ -86,15 +97,15 @@ public sealed partial class TacticalCommandController
             _fieldVisibility = new FieldVisibility(bounds, scope.Memory);
             _fieldMaps ??= new FieldMapSurfaces(View, Style);
         }
-        _app.DisplaySettings.BindFieldDebugMatch(_match.Value);
-        if (!Source.HasFieldActor || Source.LocalPlayer.curHp <= 0 || _fieldStage.IsRecovering) return;
+        if (!StandaloneFieldSight) _app.DisplaySettings.BindFieldDebugMatch(_match.Value);
+        if (!Source.HasFieldActor || Source.LocalPlayer.curHp <= 0 || _fieldStage?.IsRecovering == true) return;
 
         // 기본 카메라 높이는 기준값만 제공합니다. 화면 비율이나 지도 줌으로 탐사 반경이 변하지 않습니다.
         _fieldSightRadius = camera.FieldOrthographicSize * 1.65f;
 #if UNITY_EDITOR
         if (IsEditorTerritoryPreviewing) return;
 #endif
-        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows);
+        _fieldVisibility.Observe(PlayerPosition, _fieldSightRadius, Regions, _rows, ControlUnitSightPosition);
     }
 
     private void PruneUnobservedSelection()
@@ -109,6 +120,7 @@ public sealed partial class TacticalCommandController
     private Rect SharedSightBounds()
     {
         Rect bounds = _hasTileBounds ? Enclose(_tileBounds, WorldBounds) : WorldBounds;
+        if (gameObject.scene.path == AppRoot.DefaultStage1Scene) return bounds;
         return Style.OverviewTerrain != null && Style.TerrainScene == gameObject.scene.path
             ? Enclose(bounds, Style.TerrainBounds) : bounds;
     }
@@ -121,7 +133,8 @@ public sealed partial class TacticalCommandController
         if (_fieldMaps == null || _fieldVisibility == null) return;
         var camera = OutputCamera;
         bool active = Source.HasFieldActor && Source.LocalPlayer != null && Source.LocalPlayer.curHp > 0 &&
-            camera != null && camera.gameObject.scene == gameObject.scene && _fieldStage != null && !_fieldStage.IsRecovering;
+            camera != null && camera.gameObject.scene == gameObject.scene &&
+            (StandaloneFieldSight || (_fieldStage != null && !_fieldStage.IsRecovering));
         bool normalField = active && !IsOpen && !IsTransitioning &&
             !HudPresentationVisibility.IsSuppressed && !(_app != null && _app.IsInitialized && _app.LocalInput.IsBlocked);
         bool showMini = normalField && (_app == null || !_app.IsInitialized || _app.DisplaySettings.ShowFieldMinimap);
@@ -138,14 +151,15 @@ public sealed partial class TacticalCommandController
                 _editorTerritorySight = new FieldVisibility(_fieldVisibility.Bounds, new FieldVisibility.Exploration());
             }
             sight = _editorTerritorySight;
-            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions);
+            sight.Observe(PlayerPosition, _fieldSightRadius, DisplayedRegions, controlUnitPosition: ControlUnitSightPosition);
         }
         else
 #endif
         if (active && _fieldSightRadius > 0)
             sight.MoveObserver(PlayerPosition, _fieldSightRadius);
+        var display = _app != null && _app.IsInitialized ? _app.DisplaySettings : null;
         _fieldMaps.Render(this, sight, showFog, showMini, showOverview, RevealFieldForDebug,
-            _app.DisplaySettings.HudScale, _app.DisplaySettings.CompactMinimap);
+            display?.HudScale ?? UiDisplaySettings.DefaultScale, display?.CompactMinimap == true);
     }
 
     private void ReleaseSharedFieldSight()

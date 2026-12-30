@@ -1,0 +1,70 @@
+using System;
+using System.Linq;
+using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
+using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation.Scene;
+using UnityEngine;
+
+namespace TeamHJD.Game.Bootstrap.SceneComposition
+{
+    /// <summary>팀의 Ally 프리팹을 기존 전장에 연결하는 조립 경계입니다.</summary>
+    public interface IFieldAllyProfile
+    {
+        GameObject Prefab { get; }
+        bool Supports(GameObject actor);
+        void Bind(GameObject actor, InitialStageCompositionRoot stage, Transform guard);
+    }
+
+    /// <summary>Host가 보유한 한 슬롯의 상태만 인계합니다. 프로필이나 전장 저장 파일에는 접근하지 않습니다.</summary>
+    internal sealed class FieldAllyHandoff : IDisposable
+    {
+        private readonly BinaryCheckpointPayloadCodec _codec = new();
+        private CheckpointRestoreContext _transfer;
+
+        private readonly MatchPlayerActorScope _actors;
+        private IDisposable _registration;
+
+        public FieldAllyHandoff(GameObject source, NetworkMatchDescriptor descriptor,
+            InitialStageCompositionRoot scene, ulong hostConnection)
+        {
+            var config = descriptor.Config;
+            var clock = scene.MatchTime;
+            var context = new CheckpointCaptureContext(config, clock.ElapsedSeconds, clock.Snapshot.Epoch);
+            var sections = source.GetComponentsInChildren<MonoBehaviour>(true).OfType<ICheckpointParticipant>()
+                .Select(writer => writer.Capture(context, _codec)).ToArray();
+            if (sections.Length == 0)
+                throw new InvalidOperationException("The Guest has no transferable actor state.");
+
+            var state = new CheckpointData(Guid.NewGuid(), DateTimeOffset.UtcNow, config.MatchId, config.StageId,
+                config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, context.GameSeconds,
+                config.Players.Count, sections);
+            _transfer = new CheckpointRestoreContext(context, state, CheckpointRestorePolicy.Default);
+            var profile = Resources.Load<ScriptableObject>("Core/FieldAlly") as IFieldAllyProfile ??
+                throw new InvalidOperationException("Missing Core/FieldAlly profile.");
+            _actors = scene.SpawnRemoteAuthorityPlayers(descriptor, hostConnection, profile);
+        }
+
+        public void Dispose()
+        {
+            try { _registration?.Dispose(); }
+            finally { _actors.Dispose(); }
+        }
+
+        // 신규 actor에만 적용하므로 실패하면 해당 인스턴스를 폐기하고 기존 actor의 등록을 되돌립니다.
+        public void Register(InitialStageNetworkBinding binding, PlayerId playerId)
+        {
+            var state = _transfer.Target;
+            var target = _actors.Actors[playerId];
+            _registration = binding.RegisterAuthorityPlayerActor(state.SourceMatchId, playerId, target);
+            var writers = target.GetComponentsInChildren<MonoBehaviour>(true).OfType<ICheckpointParticipant>()
+                .ToDictionary(writer => writer.Key);
+            foreach (var section in state.Sections.OrderBy(item => writers[item.Key].RestoreOrder))
+            {
+                using var step = writers[section.Key].PrepareRestore(_transfer, section, _codec);
+                step.Apply();
+            }
+            _transfer = null; // 인계용 사본을 매치가 끝날 때까지 보관하지 않습니다.
+        }
+    }
+}

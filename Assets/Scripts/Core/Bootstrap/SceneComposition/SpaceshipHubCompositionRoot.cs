@@ -6,6 +6,7 @@ using System.Linq;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -65,6 +66,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         hub.BindHub(app.Services.InputLocks);
                 }
 
+                var research = Player.GetComponents<MonoBehaviour>().OfType<IFieldTurretCampaignResearchOwner>().SingleOrDefault();
+                research?.BindCampaignResearchMenu(() => OpenTurretResearch(app, research),
+                    () => app.Services.InputLocks.Acquire("turret-campaign-research"));
                 _follow.Bind(Player.transform);
             }
             catch
@@ -72,6 +76,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 Release();
                 throw;
             }
+        }
+
+        private FieldTurretResearchSession OpenTurretResearch(AppRoot app, IFieldTurretCampaignResearchOwner owner)
+        {
+            if (_personalGrowth == null || Player == null || !app.CurrentMatchId.IsEmpty ||
+                app.NetworkMatches?.Descriptor != null) return null;
+            string campaign = app.CampaignSlot.Value;
+            bool HasAuthority() => Player != null && app.CurrentMatchId.IsEmpty &&
+                app.NetworkMatches?.Descriptor == null && app.CampaignSlot.Value == campaign;
+            return new FieldTurretResearchSession(owner.ReadCampaignResearch(campaign),
+                HasAuthority, HasAuthority, candidate => HasAuthority() &&
+                    owner.TryCommitCampaignResearch(campaign, candidate, _personalGrowth.Flush),
+                () => owner.ResearchTokens);
         }
 
         private void BindPersonalGrowth(ICheckpointStore store, ICheckpointPayloadCodec codec, PlayerId playerId)

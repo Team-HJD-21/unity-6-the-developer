@@ -15,6 +15,7 @@ namespace TeamHJD.Game.Application
         private readonly IMatchClock _clock;
         private readonly Func<bool> _available;
         private readonly IFieldBossSpawnService _spawns;
+        private readonly IFieldBossGroupStatus _groups;
         private readonly Guid _firstEvent, _secondEvent;
         private double _current, _highest, _nextAttempt;
         private EntityId _first, _second, _final;
@@ -22,17 +23,20 @@ namespace TeamHJD.Game.Application
         private string _pending;
         /// <summary>등록된 최종 개체의 사망 알림입니다. 기존 API 이름이며 Coordinator의 자동 승리/결과 처리에는 연결하지 않습니다.</summary>
         public event Action Victory;
+        public event Action FieldBossStarted;
         public event Action<int> FieldBossDefeated;
         public StageProgressSnapshot Snapshot => new(_match, _run, _current, _highest, _first, _second, _final,
             _firstDead, _secondDead, _finalDead, _pending);
 
-        public StageProgression(MatchId match, Guid run, IMatchClock clock, Func<bool> available, IFieldBossSpawnService spawns)
+        public StageProgression(MatchId match, Guid run, IMatchClock clock, Func<bool> available, IFieldBossSpawnService spawns,
+            IFieldBossGroupStatus groups = null)
         {
             if (match.IsEmpty || run == Guid.Empty) throw new ArgumentException("A current Mission identity is required.");
             _match = match; _run = run;
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _available = available ?? throw new ArgumentNullException(nameof(available));
             _spawns = spawns;
+            _groups = groups ?? spawns as IFieldBossGroupStatus;
             _firstEvent = EventId(run, 33); _secondEvent = EventId(run, 66);
             _pending = spawns == null ? "FieldBossContentNotConnected" : null;
         }
@@ -42,23 +46,36 @@ namespace TeamHJD.Game.Application
         {
             if (!_available() || regions == null || regions.MatchId != _match || !_final.IsEmpty) return;
             _current = regions.CaptureRatio; _highest = Math.Max(_highest, _current);
-            if (_clock.ElapsedSeconds < _nextAttempt) return;
+            if (IsFieldBossActive || _clock.ElapsedSeconds < _nextAttempt) return;
             if (_spawns == null) { _pending = "FieldBossContentNotConnected"; return; }
-            if (_highest >= .33 && _first.IsEmpty && !TrySpawn(_firstEvent, 33, regions, ref _first)) return;
-            if (_highest >= .66 && _second.IsEmpty && !TrySpawn(_secondEvent, 66, regions, ref _second)) return;
+            // 점유가 한 번에 66%를 넘더라도 실제 33% 전투부터 끝냅니다.
+            if (_highest >= .33 && _first.IsEmpty)
+            {
+                TrySpawn(_firstEvent, 33, regions, ref _first);
+                return;
+            }
+            if (_highest >= .66 && _second.IsEmpty)
+            {
+                TrySpawn(_secondEvent, 66, regions, ref _second);
+                return;
+            }
             _pending = _current >= 1 ? "FinalBossSceneAndPresentationRequired" : null;
         }
-        private bool TrySpawn(Guid id, int threshold, RegionGridSnapshot regions, ref EntityId actor)
+        public bool IsFieldBossActive => (!_first.IsEmpty && !_firstDead) || (!_second.IsEmpty && !_secondDead);
+
+        private void TrySpawn(Guid id, int threshold, RegionGridSnapshot regions, ref EntityId actor)
         {
             bool spawned = _spawns.TrySpawnFieldBoss(id, threshold, regions, out var actual, out string reason);
             if (!spawned || actual.IsEmpty)
             {
                 _pending = string.IsNullOrEmpty(reason) ? "FieldBossSpawnUnconfirmed/" + threshold : reason;
                 _nextAttempt = _clock.ElapsedSeconds + 1; // 기술 재시도만 제한하며 임계값 사건을 버리지 않습니다.
-                return false;
+                return;
             }
             if (actual == _first || actual == _second) throw new InvalidOperationException("Distinct Field events require distinct actual actors.");
-            actor = actual; return true;
+            actor = actual;
+            _pending = null;
+            FieldBossStarted?.Invoke();
         }
         /// <summary>실제 최종 보스 Scene·연출 조립부가 같은 Match의 살아있는 보스 준비를 확인한 뒤 호출합니다.</summary>
         public void ConfirmFinalBossReady(EntityId actor)
@@ -71,12 +88,12 @@ namespace TeamHJD.Game.Application
         public void ObserveEnemyDeath(EntityId actor)
         {
             if (!_available() || actor.IsEmpty) return;
-            if (actor == _first && !_firstDead)
+            if (!_first.IsEmpty && !_firstDead && (_groups?.IsLastMemberDeath(_firstEvent, actor) ?? actor == _first))
             {
                 _firstDead = true;
                 FieldBossDefeated?.Invoke(33);
             }
-            if (actor == _second && !_secondDead)
+            if (!_second.IsEmpty && !_secondDead && (_groups?.IsLastMemberDeath(_secondEvent, actor) ?? actor == _second))
             {
                 _secondDead = true;
                 FieldBossDefeated?.Invoke(66);

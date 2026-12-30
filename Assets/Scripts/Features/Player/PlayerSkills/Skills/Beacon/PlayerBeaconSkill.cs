@@ -18,6 +18,7 @@ public sealed partial class PlayerBeaconSkill : PlayerPlacementSkillBase
     public float Cooldown => Mathf.Max(.1f, _cooldown);
     public override float CooldownDuration => Cooldown;
     public override float RemainingCooldown => _remainingCooldown;
+    internal override void ResetPracticeCooldown() => _remainingCooldown = 0f;
     public bool CanDeploy => _remainingCooldown <= 0;
     public float EffectRadius => _radius * UpgradeMultiplier;
     public float EffectHealth => _health * UpgradeMultiplier;

@@ -203,7 +203,9 @@ public sealed class PlayerBulletRuntimeTests
         Assert.That(_bullets.Count, Is.EqualTo(1));
         var bullet = _bullets.Single();
         Assert.That(Vector3.Distance(bullet.transform.position, _muzzle.position), Is.LessThan(.001f));
-        Assert.That(Vector2.Distance(bullet.GetComponent<Rigidbody2D>().linearVelocity, Vector2.down * 70f), Is.LessThan(.001f));
+        Assert.That(Vector2.Distance(bullet.GetComponent<Rigidbody2D>().linearVelocity, Vector2.down * 100f), Is.LessThan(.001f));
+        Assert.That(bullet.FlightSpeed * bullet.FlightLifetime, Is.EqualTo(84f).Within(.001f));
+        Assert.That(bullet.FlightLifetime, Is.LessThan(.85f));
         Assert.That(new SerializedObject(bullet).FindProperty("_damage").floatValue, Is.EqualTo(45f));
         yield return WaitGameTime(.25f);
         Assert.That(_attack.TryFire(), Is.False, "The slower sniper interval must not reuse the default gun interval.");
@@ -545,7 +547,11 @@ public sealed class PlayerBulletRuntimeTests
         wall.transform.position = _muzzle.position + Vector3.down * 1.8f;
         var bullet = CreateSniper();
         Physics2D.SyncTransforms();
-        for (int step = 0; step < 8 && bullet != null; step++) yield return new WaitForFixedUpdate();
+        // 에디터 테스트에서는 여러 렌더 프레임 동안 물리 시계가 한 번만 전진할 수 있습니다.
+        double end = Time.fixedTimeAsDouble + 8 * Time.fixedDeltaTime;
+        double timeout = Time.realtimeSinceStartupAsDouble + 5;
+        while (bullet != null && Time.fixedTimeAsDouble < end && Time.realtimeSinceStartupAsDouble < timeout)
+            yield return null;
         Assert.That(bullet == null, Is.True, "A forest body must stop a penetrating round.");
         Assert.That(first.CurrentHealth, Is.EqualTo(first.MaxHealth - 1));
         Assert.That(second.CurrentHealth, Is.EqualTo(second.MaxHealth - 1));
@@ -570,7 +576,7 @@ public sealed class PlayerBulletRuntimeTests
         stream.Position = 0;
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, true);
         var saved = state.GetType().GetMethod("Read", BindingFlags.Public | BindingFlags.Static)
-            .Invoke(null, new object[] { reader, 4, new BinaryCheckpointPayloadCodec() });
+            .Invoke(null, new object[] { reader, 6, new BinaryCheckpointPayloadCodec() });
         Assert.That(stream.Position, Is.EqualTo(stream.Length));
         Object.DestroyImmediate(bullet.gameObject);
         var restored = CreateSniper(); CallPrivate(restored, "RestoreCheckpoint", saved);
@@ -597,7 +603,8 @@ public sealed class PlayerBulletRuntimeTests
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
             state.GetType().GetMethod("Write").Invoke(state, new object[] { writer });
-        stream.SetLength(stream.Length - sizeof(int) * 2); // v1/v2 has neither the history count nor the v4 penetration limit.
+        // v1/v2에는 관통 이력 개수, 관통 한도, 기본총 탄종, 저격 발사 번호가 없습니다.
+        stream.SetLength(stream.Length - sizeof(int) * 3 - sizeof(byte));
         stream.Position = 0;
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, true);
         var saved = state.GetType().GetMethod("Read", BindingFlags.Public | BindingFlags.Static)
@@ -622,10 +629,11 @@ public sealed class PlayerBulletRuntimeTests
         var ammo = _shooter.AddComponent<PlayerWeaponAmmo>();
         typeof(PlayerAttack).GetField("_ammo", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_attack, ammo);
         Assert.That(_selection.TrySelectWeapon(WeaponType.CryoBlaster), Is.True);
-        for (int emitted = 0; emitted < 15; emitted++)
+        Assert.That(ammo.CurrentCapacity, Is.EqualTo(30));
+        for (int emitted = 0; emitted < 30; emitted++)
         {
             Assert.That(_attack.TryFire(), Is.True, "Emission " + emitted);
-            Assert.That(ammo.CurrentRounds, Is.EqualTo(14 - emitted));
+            Assert.That(ammo.CurrentRounds, Is.EqualTo(29 - emitted));
             ClearLiveBullets();
             clock.ElapsedSeconds += .11;
         }
@@ -637,6 +645,7 @@ public sealed class PlayerBulletRuntimeTests
         clock.ElapsedSeconds += .03;
         CallPrivate(ammo, "Update");
         Assert.That(ammo.IsReloading, Is.False);
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(30));
         Assert.That(_attack.TryFire(), Is.True);
         ClearLiveBullets();
         yield break;

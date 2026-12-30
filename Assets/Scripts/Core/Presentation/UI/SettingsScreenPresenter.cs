@@ -12,7 +12,7 @@ namespace TeamHJD.Game.Presentation
         private readonly UiDisplaySettings _display;
         private readonly Action _close, _released;
         private readonly float _before;
-        private readonly bool _minimapBefore, _overviewBefore;
+        private readonly bool _minimapBefore, _overviewBefore, _terrainDetailBefore;
         private readonly bool _compactBefore;
         private readonly FieldTurretInfoMode _turretInfoBefore;
         private readonly TerritoryDisplay _territoryBefore;
@@ -20,6 +20,7 @@ namespace TeamHJD.Game.Presentation
         private readonly SkillPickerInput _skillInputBefore;
         private readonly FacilityAlertPlacement _facilityAlertsBefore;
         private readonly bool _reduceMotionBefore;
+        private readonly bool _teammateBearingBefore;
         private readonly int _lowFacilityHealthBefore, _facilityHitHoldBefore;
         private readonly FieldSettingsTabs _fieldTabs;
         private readonly GameAudioSettings _audio;
@@ -33,6 +34,7 @@ namespace TeamHJD.Game.Presentation
             _before = display.HudScale;
             _minimapBefore = display.ShowFieldMinimap;
             _overviewBefore = display.ShowTacticalOverview;
+            _terrainDetailBefore = display.ShowTerrainDetail;
             _compactBefore = display.CompactMinimap;
             _turretInfoBefore = display.TurretInfo;
             _territoryBefore = display.FieldTerritory;
@@ -40,6 +42,7 @@ namespace TeamHJD.Game.Presentation
             _skillInputBefore = display.SkillInput;
             _facilityAlertsBefore = display.FacilityAlerts;
             _reduceMotionBefore = display.ReduceHudMotion;
+            _teammateBearingBefore = display.ShowTeammateBearing;
             _lowFacilityHealthBefore = display.LowFacilityHealthPercent;
             _facilityHitHoldBefore = display.FacilityHitHoldSeconds;
             _audio = audio ?? new GameAudioSettings(); _audioBefore = _audio.Values;
@@ -75,6 +78,7 @@ namespace TeamHJD.Game.Presentation
             _audio.Restore(new AudioVolumeState(1, 1, 1));
             _fieldTabs.RefreshAudio();
             _display.SetMapViews(true, false);
+            _display.ShowTerrainDetail = true;
             _display.CompactMinimap = false;
             _display.TurretInfo = FieldTurretInfoMode.Hover;
             _display.FieldTerritory = TerritoryDisplay.Always;
@@ -82,6 +86,7 @@ namespace TeamHJD.Game.Presentation
             _display.SkillInput = SkillPickerInput.Scroll;
             _display.FacilityAlerts = FacilityAlertPlacement.ScreenEdge;
             _display.ReduceHudMotion = false;
+            _display.ShowTeammateBearing = true;
             _display.LowFacilityHealthPercent = 10;
             _display.FacilityHitHoldSeconds = 0;
             _fieldTabs.RefreshLabels();
@@ -113,6 +118,7 @@ namespace TeamHJD.Game.Presentation
             {
                 _display.SetHudScale(_before); _audio.Restore(_audioBefore);
                 _display.SetMapViews(_minimapBefore, _overviewBefore);
+                _display.ShowTerrainDetail = _terrainDetailBefore;
                 _display.CompactMinimap = _compactBefore;
                 _display.TurretInfo = _turretInfoBefore;
                 _display.FieldTerritory = _territoryBefore;
@@ -120,6 +126,7 @@ namespace TeamHJD.Game.Presentation
                 _display.SkillInput = _skillInputBefore;
                 _display.FacilityAlerts = _facilityAlertsBefore;
                 _display.ReduceHudMotion = _reduceMotionBefore;
+                _display.ShowTeammateBearing = _teammateBearingBefore;
                 _display.LowFacilityHealthPercent = _lowFacilityHealthBefore;
                 _display.FacilityHitHoldSeconds = _facilityHitHoldBefore;
             }

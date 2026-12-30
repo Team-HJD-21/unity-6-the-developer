@@ -73,17 +73,30 @@ public abstract partial class EnemyProjectile : NetworkBehaviour
 
     // 외부 호출과 상태 변경
 
-    /// <summary>생성자의 Match 시계와 종료 수명을 공유한다.</summary>
+    /// <summary>발사 직후 생성자의 매치 시계와 종료 수명을 연결하고 클라이언트에 전달할 생성자 ID를 준비합니다.</summary>
+    /// <param name="owner">투사체를 발사한 개체의 컴포넌트입니다.</param>
+    /// <param name="destroyOnCompletion">매치 종료 시 로컬 투사체를 제거할지 결정합니다.</param>
     public virtual void BindOwner(Component owner, bool destroyOnCompletion = false)
     {
         if (owner == null) return;
         FieldSimulationTime.BindSpawned(gameObject, owner, destroyOnCompletion);
         _simulation = GetComponent<FieldSimulationActor>();
         var source = owner.GetComponentInParent<NetworkObject>();
-        if (source != null && source.IsSpawned) _ownerId.Value = source.NetworkObjectId;
+        if (source != null && source.IsSpawned) SetSimulationOwnerId(source.NetworkObjectId);
     }
 
-    // 파생 클래스 공통 처리
+    // [파생 클래스 공통 처리]
+
+    /// <summary>발사와 체크포인트 복원 시 투사체가 따를 매치 시계의 출처를 지정합니다.</summary>
+    /// <param name="ownerId">발사한 적 또는 복원한 실행기의 NetworkObject ID입니다.</param>
+    protected void SetSimulationOwnerId(ulong ownerId)
+    {
+        // 등록 전에는 변경 알림 없이 초기값을 넣습니다. 복원은 등록 후에도 호출되므로 변경된 값만 서버에서 동기화합니다.
+        if (!IsSpawned)
+            _ownerId.Reset(ownerId);
+        else if (IsServer && _ownerId.Value != ownerId)
+            _ownerId.Value = ownerId;
+    }
 
     /// <summary>
     /// 초기화 완료를 표시하고 생성자에게 연결된 시계를 기준으로 만료 시점을 정한다.

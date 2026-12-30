@@ -25,31 +25,69 @@ async function reviewFiles(github, repo, files, from, head) {
   return data.files.filter(file => paths.has(file.filename));
 }
 
-function addedLine(patch, target) {
+function rightLine(patch, target, includeContext = false) {
   let line = 0;
   for (const row of patch.split('\n')) {
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
     if (hunk) line = Number(hunk[1]);
-    else if (line > 0 && row.startsWith('+')) {
-      if (line === target) return row.slice(1);
+    else if (line > 0 && (row.startsWith('+') || row.startsWith(' '))) {
+      if (line === target && (includeContext || row.startsWith('+'))) return row.slice(1);
       line++;
-    } else if (line > 0 && row.startsWith(' ')) line++;
+    }
   }
 }
 
-// An inline comment needs a new line in both the push and GitHub's cumulative PR diff.
+// An inline comment needs a new line in both the push and the cumulative local diff.
 function findingAnchor(files, scoped) {
   const patches = list => new Map(list.map(file => [file.filename, file.patch ?? '']));
   const full = patches(files);
   const delta = patches(scoped);
   return (path, line) => {
-    const code = addedLine(delta.get(path) ?? '', line);
-    if (code !== undefined && code === addedLine(full.get(path) ?? '', line)) return code;
+    const code = rightLine(delta.get(path) ?? '', line);
+    if (code !== undefined && code === rightLine(full.get(path) ?? '', line)) return code;
   };
 }
 
 
-function gitReviewScope(base, head, from) {
+function githubReviewAnchor(files) {
+  const patches = new Map(files.map(file => [file.filename, file.patch ?? '']));
+  return (path, line) => rightLine(patches.get(path) ?? '', line, true);
+}
+
+async function readPatch(args) {
+  const { spawn } = require('node:child_process');
+  const { once } = require('node:events');
+  const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'inherit'] });
+  const closed = once(child, 'close');
+  let patch = '';
+  let pending = '';
+  let skipping = false;
+  // Unity 폰트 아틀라스처럼 긴 줄은 diff 접두사만 남겨 이후 줄 번호를 유지한다.
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', chunk => {
+    if (patch.length >= 160001) return;
+    const lines = chunk.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (!skipping) {
+        pending += lines[i];
+        if (pending.length > 16384) {
+          pending = pending.slice(0, 1) + '[oversized line omitted]';
+          skipping = true;
+        }
+      }
+      if (i === lines.length - 1) break;
+      patch += pending + '\n';
+      pending = '';
+      skipping = false;
+      if (patch.length >= 160001) break;
+    }
+  });
+  const [status, signal] = await closed;
+  if (status !== 0) throw new Error('git diff failed: ' + (signal || status));
+  return patch + pending;
+}
+
+async function gitReviewScope(base, head, from) {
   const { execFileSync } = require('node:child_process');
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   for (const sha of [base, head, ...(from ? [from] : [])]) {
@@ -64,7 +102,7 @@ function gitReviewScope(base, head, from) {
   if (from && git('merge-base', from, head).trim() !== from) {
     throw new Error('Divergent review comparison. Request a full review with the full-review label.');
   }
-  const list = source => {
+  const list = async source => {
     const paths = git('diff', '--name-status', '-z', '--no-renames', source, head, '--',
       ':(exclude,glob,icase)**/*.unity', ':(exclude)Docs/archive', ':(exclude)Docs/99_archive').split('\0');
     const files = [];
@@ -72,16 +110,16 @@ function gitReviewScope(base, head, from) {
       const [status, filename] = paths.slice(i, i + 2);
       let patch = '';
       if (status !== 'D' && !filename.endsWith('.meta')) {
-        patch = git('--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv', '--no-renames',
-          '--unified=3', source, head, '--', filename);
+        patch = await readPatch(['--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv', '--no-renames',
+          '--unified=3', source, head, '--', filename]);
       }
       files.push({ status, filename, patch });
     }
     return files;
   };
-  const full = list(start);
+  const full = await list(start);
   const paths = new Set(full.map(file => file.filename));
-  return { full, scoped: from ? list(from).filter(file => paths.has(file.filename)) : full };
+  return { full, scoped: from ? (await list(from)).filter(file => paths.has(file.filename)) : full };
 }
 
-module.exports = { reviewFrom, reviewFiles, findingAnchor, gitReviewScope };
+module.exports = { reviewFrom, reviewFiles, findingAnchor, githubReviewAnchor, gitReviewScope };

@@ -2,6 +2,8 @@
 
 우주선은 출격 전 준비, 1인 출격 도중 방문, 결과 뒤 귀환을 연결한다. 1인 방문은 실제 필드 출입구에서 요청한다. 필드와 기존 플레이어를 그대로 둔 채 우주선을 Additive로 열고, 내부에서는 필드 시계만 정지한다. 출구로 나가면 접촉했던 필드 출입구 밖으로 돌아가 같은 매치가 재개된다. 좌우 방 이동은 [우주선 내부 방 이동](spaceship-room-flow.md)을 참고한다.
 
+첫 출격 안내는 HUD와 별도 Canvas에 표시된다. 안내가 나타난 상태에서 필드를 떠나면 `CombatHudIntro`가 배경·입력 잠금과 `FieldEntryAnnouncement`의 문구·스캔을 함께 해제한다. 같은 판에서 다시 문을 나올 때는 첫 안내를 반복하지 않는다. 첫 출격 전의 우주선 대기와 보스전에서 요청하는 `ReplayForBattle`은 따로 유지한다.
+
 ```mermaid
 flowchart TD
   A[Startup / 시작 화면] --> B[GameFlow.EnterSpaceshipAsync]
@@ -29,6 +31,8 @@ flowchart TD
 - 결과 뒤 허브 이동은 문 API가 아니라 `GameFlow.ReturnToSpaceshipAsync`로 Match를 명시 종료한다. 새 Mission/Retry/Resume의 저장 규칙은 [복귀 API](../02_match/match-recovery-api.md)를 참고한다.
 
 방문 중에도 필드가 플레이어의 소유 Scene이며, 기존 `PlayerMatchPresence`와 카메라를 재사용한다. 목적지 좌표와 기존 카메라를 암전 중 동기화한다.
+
+진행 중인 1인 임무에서 내부를 방문하면 Field와 같은 상단바에 낮·밤 남은 시간과 확정 점유율을 표시한다. `CombatHudHeader`가 같은 배경·폰트·배치와 전황 수치를 사용하고, 기존 방문 정책으로 정지된 시간도 그대로 보여준다. 복귀하면 전장 HUD로 돌아간다. 출격 전과 결과 후의 새 허브에서는 현재 임무가 없어 이 줄을 표시하지 않는다. [Field 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-field-mission-status.png) · [우주선 방문 화면](../../97_screenshots/pr-812-pause-and-spaceship/stage1-spaceship-mission-status.png)
 
 ## 우주선 내부 벽 표시
 

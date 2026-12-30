@@ -1,13 +1,9 @@
-// 플랫폼 SDK 타입을 Core에 노출하지 않고 플랫폼 사용자 정보를 표현합니다.
-
-using TeamHJD.Game.Domain;
+// 플랫폼 계정 정보만 전달합니다. 매치 참가자는 Host가 MatchParticipantBinding으로 별도 배정합니다.
 
 namespace TeamHJD.Game.Contracts
 {
     public sealed class PlatformUser
     {
-        // 초기 개발 API의 호환 식별자입니다. 실제 Match 슬롯을 이 값으로 자동 결정하지 않습니다.
-        public PlayerId PlayerId { get; }
         public string Provider { get; }
         public string PlatformId { get; }
         public string DisplayName { get; }
@@ -16,14 +12,8 @@ namespace TeamHJD.Game.Contracts
         {
             if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(platformId))
                 throw new System.ArgumentException("Platform provider and user ID are required.");
-            Provider = provider; PlatformId = platformId; DisplayName = displayName ?? string.Empty;
-            PlayerId = new PlayerId(provider + ":" + platformId);
-        }
-
-        public PlatformUser(PlayerId playerId, string displayName)
-        {
-            Provider = "development"; PlatformId = playerId.Value;
-            PlayerId = playerId;
+            Provider = provider;
+            PlatformId = platformId;
             DisplayName = displayName ?? string.Empty;
         }
     }

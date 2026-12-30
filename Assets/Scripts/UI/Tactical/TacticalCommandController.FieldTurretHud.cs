@@ -340,6 +340,46 @@ public sealed partial class TacticalCommandController
         return true;
     }
 
+    // 보이는 카드의 최종 배치를 Canvas 좌표에서 재사용하고, XP만 가장 가까운 빈 위치로 옮깁니다.
+    internal bool TryPlaceFieldExperience(Rect preferred, Rect viewport, out Vector2 screenCenter)
+    {
+        screenCenter = preferred.center;
+        if (View == null || _fieldCardRects.Count == 0) return true;
+        Vector2 min = CanvasPoint(preferred.min), max = CanvasPoint(preferred.max);
+        Vector2 half = (max - min) * .5f;
+        Vector2 origin = (min + max) * .5f;
+        const float gap = 6;
+        Vector2 paddedHalf = half + Vector2.one * gap;
+        if (IsFieldOverlayFree(new Rect(origin - paddedHalf, paddedHalf * 2))) return true;
+
+        Vector2 lower = CanvasPoint(viewport.min) + paddedHalf;
+        Vector2 upper = CanvasPoint(viewport.max) - paddedHalf;
+        if (lower.x > upper.x || lower.y > upper.y) return false;
+
+        float bestDistance = float.PositiveInfinity;
+        Vector2 best = default;
+        foreach (var card in _fieldCardRects)
+        {
+            Consider(new Vector2(origin.x, card.yMax + paddedHalf.y));
+            Consider(new Vector2(card.xMin - paddedHalf.x, origin.y));
+            Consider(new Vector2(card.xMax + paddedHalf.x, origin.y));
+            Consider(new Vector2(origin.x, card.yMin - paddedHalf.y));
+        }
+        if (float.IsPositiveInfinity(bestDistance)) return false;
+        screenCenter = RectTransformUtility.WorldToScreenPoint(null, View.transform.TransformPoint(best));
+        return true;
+
+        void Consider(Vector2 point)
+        {
+            point.x = Mathf.Clamp(point.x, lower.x, upper.x);
+            point.y = Mathf.Clamp(point.y, lower.y, upper.y);
+            float distance = (point - origin).sqrMagnitude;
+            if (distance >= bestDistance || !IsFieldOverlayFree(new Rect(point - half, half * 2))) return;
+            bestDistance = distance;
+            best = point;
+        }
+    }
+
     private static void SetFieldRect(RectTransform rect, Vector2 position, Vector2 size)
     {
         rect.anchorMin = rect.anchorMax = Vector2.up;

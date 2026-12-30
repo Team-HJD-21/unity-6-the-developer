@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Bootstrap.SceneComposition;
@@ -94,8 +95,52 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(_binding.Source.Snapshot, Is.SameAs(before));
         }
 
+        private sealed class BossFixture : IControlUnitVitals, IMatchClock, IFieldBossSpawnService
+        {
+            public int CurrentHealth => 100;
+            public int MaxHealth => 100;
+            public double ElapsedSeconds => 0;
+            public bool TrySpawnFieldBoss(Guid id, int percent, RegionGridSnapshot grid, out EntityId actor, out string reason)
+            {
+                actor = new EntityId("region-boss-" + percent);
+                reason = null;
+                return true;
+            }
+        }
+
+        private MatchCoordinator StartBattle()
+        {
+            var fixture = new BossFixture();
+            var coordinator = new MatchCoordinator(_session, fixture, () => true, fixture);
+            coordinator.ConfigureStageProgression(Guid.NewGuid(), fixture, fixture);
+            _session.Start();
+            coordinator.Start();
+            coordinator.StageProgression.Pump(_binding.Source.Snapshot);
+            Assert.That(_session.IsExpansionSuspended, Is.True);
+            return coordinator;
+        }
+
         [Test]
-        public void StaticCaptureRetainsBothOutcomesWhenSecuringAndLosingOnTheSameTick()
+        public void DynamicLossAppliesDuringBattleAndUnchangedInputsExpandAgainAfterDeath()
+        {
+            _session.UpdateRegionCapture(_binding.Source.Snapshot, new[] { 0, 2, 3, 4, 5, 6 }, RegionCaptureUpdateMode.Replace);
+            using var coordinator = StartBattle();
+            Assert.That(_binding.TrySetDynamicStartCells(null, true, out _), Is.False);
+            _cu.position = new Vector3(1.5f, .5f, 0);
+            _binding.RefreshDynamicAfterRestore();
+            Assert.That(_binding.Source.Snapshot.CapturedCellCount, Is.Zero, "기존 셀을 잃어도 새 위치는 아직 확보하지 않는다.");
+
+            var stage = coordinator.StageProgression;
+            stage.ObserveEnemyDeath(stage.Snapshot.FirstFieldBoss);
+            // Preview Scene에서는 SendMessage가 비실행 상태의 컴포넌트에도 전달되므로 해당 관측만 실행한다.
+            typeof(RegionSceneBinding).GetMethod("RefreshDynamic", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_binding, new object[] { false });
+            Assert.That(_binding.Source.Snapshot.IsCaptured(1, 0), Is.True);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StaticLossContinuesWhenBattleBlocksSecuringAnotherRegion(bool battle)
         {
             var grid = _binding.Source.Snapshot.Definition.Geometry;
             var regionIds = Enumerable.Range(0, grid.TotalCellCount)
@@ -111,7 +156,9 @@ namespace TeamHJD.Game.Tests.EditMode
             var playerId = new EntityId("capture-player");
             var westernPlayers = new[] { new PlayerSpatialInput(playerId, west) };
             var easternPlayers = new[] { new PlayerSpatialInput(playerId, east) };
-            var westernEnemies = new[] { new EnemySpatialInput(new EntityId("capture-enemy"), west) };
+            // 확보된 서쪽에는 플레이어가 떠나도 1명분의 방어 허용치가 남는다. 2기를 초과해야 상실이 시작된다.
+            var westernEnemies = Enumerable.Range(0, 3)
+                .Select(index => new EnemySpatialInput(new EntityId($"capture-enemy-{index}"), west)).ToArray();
 
             combat.Report(new EnemyDamageObservation(_session.Config.MatchId, west, 20, EnemyDamageContributor.Player));
             _binding.TickStaticCapture(0, westernPlayers, Array.Empty<EnemySpatialInput>());
@@ -121,15 +168,16 @@ namespace TeamHJD.Game.Tests.EditMode
 
             combat.Report(new EnemyDamageObservation(_session.Config.MatchId, east, 20, EnemyDamageContributor.Player));
             _binding.TickStaticCapture(2, easternPlayers, westernEnemies);
+            using var coordinator = battle ? StartBattle() : null;
             _binding.TickStaticCapture(3, easternPlayers, westernEnemies);
 
             var current = _binding.Source.Snapshot;
-            Assert.That(current.CapturedCellCount, Is.EqualTo(5));
+            Assert.That(current.CapturedCellCount, Is.EqualTo(battle ? 1 : 5));
             Assert.That(current.IsCaptured(0, 0), Is.True, "상실 후에도 CU 셀은 유지합니다.");
             Assert.That(current.IsRegionUnlocked(1), Is.True);
-            Assert.That(current.IsRegionUnlocked(3), Is.True);
-            Assert.That(current.Revision, Is.EqualTo(current.Change.Revision + 1));
-            Assert.That(current.Change.SecuredRegionIds, Is.EqualTo(new[] { 2 }));
+            Assert.That(current.IsRegionUnlocked(3), Is.EqualTo(!battle));
+            Assert.That(current.Revision, Is.EqualTo(current.Change.Revision + (battle ? 0 : 1)));
+            Assert.That(current.Change.SecuredRegionIds, Is.EqualTo(battle ? Array.Empty<int>() : new[] { 2 }));
             Assert.That(_binding.GetStaticLostRegions(current), Is.EqualTo(new[] { 1 }));
 
             _binding.RestoreCheckpoint(definition, RegionPolicyMode.Static, new[] { 0 }, new[] { 1 });

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reviewFrom, reviewFiles, findingAnchor } = require('./pr-review-scope.cjs');
+const { reviewFrom, reviewFiles, findingAnchor, githubReviewAnchor } = require('./pr-review-scope.cjs');
 
 const from = 'a'.repeat(40);
 const head = 'b'.repeat(40);
@@ -62,4 +62,21 @@ test('the compare limit signals that a full PR review is needed', async () => {
 test('reads the same review baseline with the KST timestamp', () => {
   const body = guide.body + ' · 기준 시각 2026-12-22 01:23:19 KST';
   assert.equal(reviewFrom('synchronize', [{ ...guide, body }], pull), from);
+});
+
+test('GitHub rename patches only anchor lines present on the right side of the displayed diff', () => {
+  const path = 'WaterSurfaceWaves.shader';
+  const local = [{ filename: path, patch: '@@ -0,0 +190,2 @@\n+unchanged on rename\n+changed' }];
+  const localAnchor = findingAnchor(local, local);
+  const remoteAnchor = githubReviewAnchor([
+    { filename: path, previous_filename: 'Stage1ShoreWaves.shader', status: 'renamed',
+      patch: '@@ -186,2 +191,2 @@\n-old\n+changed\n context' },
+    { filename: 'binary.asset', status: 'modified' },
+  ]);
+  assert.equal(localAnchor(path, 190), 'unchanged on rename');
+  assert.equal(remoteAnchor(path, 190), undefined);
+  assert.equal(remoteAnchor(path, 191), localAnchor(path, 191));
+  assert.equal(remoteAnchor(path, 192), 'context');
+  assert.equal(remoteAnchor('Stage1ShoreWaves.shader', 191), undefined);
+  assert.equal(remoteAnchor('binary.asset', 1), undefined);
 });

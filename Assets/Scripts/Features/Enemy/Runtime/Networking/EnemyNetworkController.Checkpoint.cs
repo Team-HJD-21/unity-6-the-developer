@@ -17,14 +17,17 @@ public partial class EnemyNetworkController
     }
 
     /// <summary>
-    /// 위치·물리·체력·능력·경로 상태를 모아 현재 몬스터의 체크포인트를 만든다.
+    /// 생성기가 파일 또는 복원 전 백업에 사용할 현재 적의 공통 상태를 수집합니다.
     /// </summary>
-    internal State CaptureCheckpoint()
+    /// <param name="includeAttackState">공격과 애니메이션을 함께 복구할지 결정합니다. 전투 상태를 별도로 백업하는 페어에서는 끕니다.</param>
+    /// <returns>체력, 물리, 이동과 선택한 공격 상태가 포함된 복원 자료입니다.</returns>
+    internal State CaptureCheckpoint(bool includeAttackState = true)
     {
         if (!IsSpawned || !IsServer || enemyHealth.CurrentHealth <= 0)
             throw new InvalidOperationException("Capture a living authority enemy.");
-        // 보스 근접 공격의 대기 타깃과 타격 소비 여부는 아직 저장하지 않으므로 종료 후 다시 시도한다.
-        if (GetComponent<BossEnemyController>()?.IsExecutingAbility == true)
+        // 안전장치 복원은 필드가 정지된 상태이므로 슬라임의 공격 종료를 기다릴 수 없습니다.
+        // 롤백 시 미완료 모션은 취소하고, 이미 발사된 탄과 예약된 후속탄만 이어갑니다.
+        if (includeAttackState && GetComponent<BossEnemyController>()?.IsExecutingAbility == true)
             throw new InvalidOperationException("Retry after the boss ability animation finishes.");
         var ability = GetComponent<EnemyAbility>();
         var movement = GetComponent<EnemyMovement>();
@@ -41,7 +44,7 @@ public partial class EnemyNetworkController
             if (!hasCompletion)
                 throw new InvalidOperationException("Retry after the enemy explosion animation starts.");
         }
-        var ranged = GetComponent<EnemyProjectileAbility>()?.CaptureAttackState();
+        var ranged = includeAttackState ? GetComponent<EnemyProjectileAbility>()?.CaptureAttackState() : null;
         if (ranged?.Executing == true && !ranged.FireDeferred && !ranged.FinishDeferred)
         {
             bool hasCompletion = false;
@@ -56,14 +59,16 @@ public partial class EnemyNetworkController
         var simulation = GetComponent<FieldSimulationActor>() ?? throw new InvalidOperationException("Bind enemy simulation before capture.");
         return new State(CheckpointTransformState.Capture(transform), simulation.CaptureBody(body), enemyHealth.MaxHealth, enemyHealth.CurrentHealth,
             enemyHealth.CheckpointDamageActive, ability?.CheckpointCooldown ?? 0, _explosionAbility?.CheckpointExploded ?? false,
-            movement?.CaptureCheckpoint(), CheckpointAnimatorState.Capture(GetComponent<Animator>()),
+            movement?.CaptureCheckpoint(), CheckpointAnimatorState.Capture(includeAttackState ? GetComponent<Animator>() : null),
             ranged, _explosionAbility?.CheckpointRemovalPending ?? false);
     }
 
     /// <summary>
-    /// 저장된 몬스터의 공통 상태를 적용하고 후속 참조 복원에 필요한 상태를 유지한다.
+    /// 저장된 공통 상태를 적용하고 타깃과 이동 참조는 개체 생성이 끝난 뒤 연결합니다.
     /// </summary>
-    internal void RestoreCheckpoint(State state)
+    /// <param name="state">생성기가 검증한 개체의 공통 상태입니다.</param>
+    /// <param name="restoreAttackState">별도 백업에서 후속 공격을 연결할 경우에는 공통 발사 상태를 적용하지 않습니다.</param>
+    internal void RestoreCheckpoint(State state, bool restoreAttackState = true)
     {
         state.Pose.Apply(transform);
         enemyHealth.RestoreCheckpoint(state.MaximumHealth, state.Health, state.DamageActive);
@@ -72,8 +77,7 @@ public partial class EnemyNetworkController
             _explosionAbility.RestoreCheckpointExplosion(state.Exploded, state.RemovalPending);
         else if (state.Exploded)
             throw new InvalidDataException("Saved explosion does not match enemy abilities.");
-        var ranged = GetComponent<EnemyProjectileAbility>();
-        if (ranged != null)
+        if (restoreAttackState && TryGetComponent<EnemyProjectileAbility>(out var ranged))
             ranged.RestoreAttackState(state.Ranged ?? new EnemyProjectileAbility.AttackState(false, false, false, Vector2.zero, false, false));
         var body = GetComponent<Rigidbody2D>();
         var simulation = GetComponent<FieldSimulationActor>();
@@ -143,6 +147,7 @@ public partial class EnemyNetworkController
         public static State Read(BinaryReader r, ICheckpointPayloadCodec codec, int version) => new(CheckpointTransformState.Read(r), CheckpointRigidbody2DState.Read(r),
             r.ReadInt32(), r.ReadInt32(), r.ReadBoolean(), r.ReadDouble(), r.ReadBoolean(), r.ReadBoolean() ? EnemyMovement.State.Read(r, codec, version >= 4) : null,
             CheckpointAnimatorState.Read(r, codec),
-            version >= 2 && r.ReadBoolean() ? EnemyProjectileAbility.AttackState.Read(r) : null, version >= 2 && r.ReadBoolean());
+            version >= 2 && r.ReadBoolean() ? EnemyProjectileAbility.AttackState.Read(r, version) : null,
+            version >= 2 && r.ReadBoolean());
     }
 }

@@ -16,14 +16,14 @@ Unity community 저장소에는 Steamworks.NET 기반 SteamNetworkingSockets tra
 
 | 현재 경계 | 향후 변경 |
 | --- | --- |
-| `AppBootstrap.CreateServices` | Steam 설정에 따라 실제 플랫폼 또는 개발용 플랫폼을 선택한다. Backend 프로필은 실제 조회·저장 흐름을 구현할 때 조립한다. |
+| `AppBootstrap.CreateServices` | Steam을 선택한 경우에만 플랫폼을 주입한다. 로컬 실행에는 플랫폼 계정이 없다. Backend 프로필은 실제 조회·저장 흐름을 구현할 때 조립한다. |
 | `IPlatformService.SignInAsync` | 현재 Steam 사용자의 식별·플랫폼 준비 결과 제공. SDK 타입은 Infrastructure 내부로 제한 |
 | `AppRoot.Update` / App 서비스 pump | App 소유 callback 처리를 게임 정지와 무관하게 계속 수행 |
 | `INetworkSession` / `InitialStageNetworkBinding` | 로비의 선택 결과와 검증된 연결 정보를 받아 명시적인 연결·준비·시작 API 호출 |
 | `NetworkMatchDescriptor.Participants` | 검증된 계정/Steam 사용자와 실제 연결을 대응시킨 뒤 Match-local 참가자를 확정 |
 | `IProfileService` | Backend에서 확정한 계정 진행도. 필드 체크포인트와 로컬 캐시가 권위 프로필을 임의로 대체하지 않음 |
 
-`local-player`, `peer-{connectionId}`, NGO ClientId, Steam ID, Backend 계정 ID를 같은 식별자로 취급하지 않는다. 현재 PlatformUser는 PlayerId를 사용하므로 실제 도입 전에 플랫폼 식별자·계정·Match 참가자 사이의 변환 규약을 명시해야 한다. 로비 데이터나 요청 payload가 주장하는 ID를 인증 결과로 등록하지 않는다.
+`local-player`, `peer-{connectionId}`, NGO ClientId, Steam ID, Backend 계정 ID를 구분한다. `PlatformUser`에서 매치 참가자 ID를 유도하지 않는다. Host는 향후 Steam 전송에서 확인한 상대와 로비 명단을 대조한 뒤 해당 연결에 매치 슬롯을 배정해야 한다. 로비 데이터나 요청 payload가 주장하는 ID를 인증 결과로 등록하지 않는다.
 
 ```mermaid
 flowchart TD
@@ -40,7 +40,7 @@ flowchart TD
     Completion --> Hub
 ```
 
-온라인 싱글의 실제 Backend 준비·실패 정책은 제품 접속 정책과 함께 확정한다. 지금의 Fake 기반 실행을 온라인 인증 완료로 표시하지 않는다.
+온라인 싱글의 실제 Backend 준비·실패 정책은 제품 접속 정책과 함께 확정한다. 로컬 싱글과 UTP 검사 성공을 온라인 인증 완료로 표시하지 않는다.
 
 ## 인증과 SDK 수명
 

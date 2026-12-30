@@ -23,6 +23,8 @@
 
 v6 UI 계층은 Editor에서 제작한다. XP 팝업은 별도 World Space 프리팹 네 인스턴스를 풀링하며 Player HUD 내부 Canvas를 늘리지 않는다. 원본 무기/스킬 이미지와 기존 프리팹 GUID를 보존하고 본문 SDF만 HUD 전용으로 분리했다.
 
+Field에서 XP 팝업은 카메라가 갱신된 뒤 표시 위치를 계산한다. 기본 위치가 현재 보이는 터렛 정보 또는 전력 팝업을 가리면 `TacticalCommandController`가 배치한 화면 영역을 기준으로 가까운 빈 위치에 XP를 표시한다.
+
 우주선 내부에서는 `CombatHudContext`가 `PlayerMatchPresence.Location`을 읽어 전투 HUD를 숨긴다. Field로 돌아오면 같은 owner의 최신 상태를 다시 표시한다. 시작 우주선에서는 `PlayerHubStatusShortcut`이 기존 `PlayerStatusPanel.TryOpen`에 연결된다.
 
 ## 배치와 편집

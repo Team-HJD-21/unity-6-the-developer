@@ -1,6 +1,6 @@
 # Steam SDK 사용과 개발 테스트
 
-Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b811672ed32`를 UPM Git 의존성으로 고정했다. 플랫폼 초기화·사용자 식별·App 콜백/종료와 친구 공개2인 로비 API를 연결했다. 실제 NGO Steam transport·Backend ticket 검증·Steam 배포를 완료한 상태는 아니다.
+Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b811672ed32`를 UPM Git 의존성으로 고정했다. 실제 앱의 사용자와 친구 공개 2인 로비를 SteamNetworkingSockets 기반 NGO 연결에 사용한다. 서로 다른 두 계정의 인터넷 검수, Backend ticket 검증 및 Steam 배포가 남아 있다.
 
 ## 내가 준비할 것
 
@@ -15,21 +15,28 @@ Steamworks.NET **2025.165.0 / SDK1.65**, commit `ea51b029a5dbcb47a99d3c1fac930b8
 1. `Assets/Resources/Core/SteamAppSettings.asset`에서 AppID를 확인하고 **Use Steam**을 켠다. 기본은 기존 개발 실행을 보존하도록 꺼져 있다.
 2. 프로젝트 root의 개발용 `steam_appid.txt`에도 같은 번호를 둔다. 이 로컬 파일은 Git에서 제외한다. 후보 번호를 넣어두었으며 잘못된 번호를480으로 조용히 바꾸지 않는다.
 3. Play를 새로 시작한다. AppRoot가 초기화를 한 번 시도하고 `Game Debugger > Overview > PLATFORM · STEAM`에 READY 또는 실제 실패 이유를 표시한다.
-4. 초기화 실패는 개발용 Fake로 대체하지 않는다. Steam 모드의 미준비 상태에서는 앱의 Scene 출격을 차단한다. 계정/설정 수정 후 진단창의 재시도 버튼을 사용한다.
+4. 로컬 모드는 플랫폼 SDK 없이 시작한다. Steam 모드에서는 초기화와 사용자 확인이 끝나야 연결과 출격을 시작한다.
 5. 로비 만들기 → 다른 계정에서 로비 ID 참가 또는 친구 초대 Overlay →2인 멤버 확인 →나가기 순서로 시험한다. 초대 callback은 참가할 ID를 표시하고 명시 참가 버튼을 사용한다.
+
+### 로그인 실패와 재진입
+
+- `Stage_1` 직접 시작 시 초기화 중에는 연결을 기다린다. 실패하면 `InitialStageNetworkBinding`이 자동 진입을 중단하고 `LastFailure`에 원인을 기록한다. 자동 재시도와 로컬 모드 전환은 하지 않는다.
+- **다시 시도**를 누르면 `AppRoot.RetryPlatformAsync`가 로그인 한 건만 실행한다. Game Debugger도 같은 요청을 공유한다. 실패하면 선택 화면을 유지하고 성공하면 해당 스테이지의 진입을 한 번 재개한다.
+- **메인 화면**은 매치와 연결이 없는 상태에서 로그인 없이 `Startup`으로 돌아간다. 시작 버튼을 다시 눌러도 인증을 거치며, 재시도에 성공하면 우주선으로 이동한다. 닫힌 스테이지의 진입 요청은 이어지지 않는다.
+- `PlatformEntryTests`는 Editor에서 Steam 응답만 제어한다. 실제 계정의 로그인, 게임 이용 권한과 두 PC 사이의 접속 검증은 별도로 진행한다.
 
 같은 설정으로 Standalone에 `-teamhjd-steam`을 주면 공유 에셋의 Use Steam을 바꾸지 않고 실제 SDK 모드를 선택할 수 있다. 개발용 직접 실행에는 EXE 옆/실행 작업 디렉터리의 AppID 파일과 native library가 필요하다. `steam_appid.txt`는 Steam depot에 배포하지 않는다. [Valve SDK 초기화/개발 실행](https://partner.steamgames.com/doc/sdk/api)
 
 ## 호출 예시
 
-앱 화면/접속 흐름은 주입받은 `IPlatformService`를 사용한다. 게임 Feature에서 AppRoot를 전역 검색하는 방식은 쓰지 않는다.
+앱 화면/접속 흐름은 주입받은 `IPlatformService`를 사용한다. 로컬 모드에서는 이 값이 null이다. 게임 Feature가 AppRoot를 전역 검색하지 않는다.
 
 ```csharp
+if (platform is not IPlatformLobbyService lobbies) return;
 PlatformUser user = await platform.SignInAsync(cancellation);
 // user.Provider == "steam", user.PlatformId == 실제 Steam ID 문자열
 // 이 값은 NGO 연결 번호·Match 슬롯이나 Backend 인증 완료가 아닙니다.
 
-IPlatformLobbyService lobbies = (IPlatformLobbyService)platform;
 PlatformLobby lobby = await lobbies.CreateLobbyAsync(cancellation);
 PlatformLobby joined = await lobbies.JoinLobbyAsync(lobbyId, cancellation);
 lobbies.OpenInviteOverlay();
@@ -41,7 +48,8 @@ lobbies.LeaveLobby();
 ## 수명과 실패 처리
 
 - App이 SDK를 한 번 소유하고 매 Update `IPlatformRuntime.Pump()`로 callback을 처리한다. 필드 정지·배속과 무관하게 계속 진행한다. Feature가 SDK를 따로 종료하지 않는다.
-- 초기화는 AppID 일치·Steam 온라인 사용자·앱 이용 권한을 검사한다. 설치/라이선스/로그인 실패를 READY로 표시하지 않는다. PlatformUser의 기존 PlayerId 속성은 호환 정보이며 실제 참가자 배정은 별도로 한다.
+- 초기화는 AppID 일치·Steam 온라인 사용자·앱 이용 권한을 검사한다. 설치/라이선스/로그인 실패를 READY로 표시하지 않는다. `PlatformUser`는 Provider, PlatformId, DisplayName만 제공하며 매치용 PlayerId를 만들지 않는다.
+- 종료 시 AppServices가 메시지 채널과 세션의 Dispose를 먼저 호출한 뒤 플랫폼을 해제한다. 실제 Steam 전송의 종료 완료 시점은 전송 어댑터를 연결한 뒤 따로 검증한다.
 - 로비 생성·참가는 SDK 요청 하나씩 처리한다. Task가 취소되거나 실시간 20초 제한을 넘겨도 SDK 호출은 남아 있으므로, 늦은 callback이 만든/참가한 로비를 정리할 때까지 다음 생성·참가 요청을 거절한다. 같은 로비를 다시 요청해도 동일하다. 이렇게 해야 이전 응답의 `LeaveLobby`가 새 참가를 취소하지 않는다.
 - 취소/시간 초과를 받은 호출부는 `Pump()`를 계속 유지하고 SDK 응답 정리 후 재요청한다. SDK가 끝내 응답하지 않으면 해당 플랫폼 인스턴스에서는 계속 대기 상태이며, App의 플랫폼 종료·재초기화가 필요하다. 정상 성공·실패는 callback과 대기 슬롯을 먼저 정리한 다음 Task에 전달하므로 완료 직후 이어지는 호출은 가능하다.
 - 친구 초대 Overlay의 실제 표시·초대 수락은 Steam을 통한 Standalone 환경에서 인수한다.
@@ -51,10 +59,24 @@ lobbies.LeaveLobby();
 | 제공한 것 | 별도 단계 |
 | --- | --- |
 | 실제 SDK 초기화·Steam 사용자 식별·callback·종료 | Backend의 ticket 검증·계정/재화 권한 |
-|2인 로비 생성/명시 참가/초대 창 API | SteamNetworkingSockets NGO transport·검증 peer→연결 ID 대응 |
+| 2인 로비 생성·초대 수락·두 사람의 출격 확인·SteamLobbyTransport | 두 PC에서 로비 멤버와 실제 연결을 교차 확인하고 역할을 바꿔 반복 |
 | 개발 모드/Steam 모드 선택과 진단 | Steam depot/비공개 branch 업로드·실제2계정 인터넷 인수 |
 
-로비는 아직 UTP의 IP/port를 Steam 접속으로 바꾸지 않는다. 현재 NGO Match 준비/Scene 흐름과 연결할 transport는 다음 실제 접속 단계에서 검증한다. SDK 사용자 조회만으로 운영 온라인 인증이나 보상 검증 완료라고 표시하지 않는다.
+### Windows 2인 출격 확인 순서
+
+앱은 로그인 전 `SteamPlatformService.SignedIn`을 구독한다. 첫 성공 시 `AppRoot.OnSteamSignedIn`에서 구독을 해제한 뒤 실행 인자와 초대를 한 번만 처리한다. 로그인 실패·취소 시에는 초대를 시작하지 않으며 재시도에 성공하면 같은 경로를 사용한다. 초대 처리 실패는 로그인 실패와 구분해 기록한다.
+
+1. 같은 버전의 **Startup으로 시작하는 빌드**를 양쪽에서 쓴다. Stage_1부터 여는 개발용 네트워크 검사 빌드는 UTP 회귀 검사에만 쓴다. 두 계정에 앱 권한이 있는지 확인한다.
+2. 두 PC에서 Steam을 실행한다. Host는 `-teamhjd-steam -teamhjd-invite`, Guest는 `-teamhjd-steam`으로 시작한다. Host가 Overlay에서 초대하고 Guest가 Steam에서 수락한다. AppRoot는 실행 중의 `JoinRequested` 및 시작 시 `+connect_lobby`를 받는다. 실행 인자로 `+connect_lobby`와 0이 아닌 숫자 ID가 들어오면 로컬 기본 설정이어도 Steam 초기화를 요청한다. 초대가 없는 일반 실행은 계속 `-teamhjd-steam` 또는 Steam 설정이 필요하다. 또는 두 PC 모두 `-teamhjd-steam`으로 시작하고 출격 전 우주선의 Esc 메뉴에서 **친구 초대**를 누른다. 혼자 기다릴 때는 **초대 취소**, 두 명이 모이면 **로비 나가기**로 표시한다. 취소를 누르는 사이에 친구가 들어오면 이전 요청을 무시한다. 로그인 전, 필드 임시 방문, 출격 대기 및 이미 연결된 협동 재출격에서는 초대 동작을 제공하지 않는다. 이 메뉴는 `AppRoot.InviteSteamFriendAsync()`를 사용하며 초대만으로 출격하지 않는다.
+3. 두 사람이 각자 우주선에서 출격을 확인한다. 로비장과 상대가 고정되며 실제 출격 확인 대기 한도는 60초다. Guest는 이번 준비 ID를 자기 멤버 데이터에 쓴다. Host가 Stage_1에서 수신을 연 뒤 같은 ID를 응답해야 Guest가 이동한다. 이전 준비 ID는 재사용하지 않는다. [Valve 로비 데이터](https://partner.steamgames.com/doc/api/ISteamMatchmaking)와 [초대 처리](https://partner.steamgames.com/doc/features/multiplayer/matchmaking)를 참고한다.
+4. `InitialStageNetworkBinding.ConnectLobbyAsync`가 로비장만 Host로 연다. `SteamLobbyTransport`는 기존 SDK의 [CreateListenSocketP2P와 ConnectP2P](https://partner.steamgames.com/doc/api/ISteamNetworkingSockets)를 호출한다. 네이티브 연결에서 받은 ID가 고정된 상대와 같아야 수락한다. Steam ID를 NGO 연결 번호로 직접 쓰지 않는다. 로비가 없는 기존 로컬 출격에는 기존 전송을 유지한다.
+5. Host의 로비 인원 2, NGO 씬 동기화 완료 2, 같은 Descriptor에 대한 준비 2를 각각 확인한다. 준비 제한은 GameFlow 기본 30초다. Host의 `TryPrepareMatch`와 `TryStartMatch`가 모두 통과해야 전투를 시작한다. Guest는 권위 Match를 만들지 않는다.
+6. 준비 도중 퇴장·로비장 변경·준비 시간 초과에서 단독 출격이 일어나지 않는지 확인한다. 복귀 후 재출격, 연결 종료, 역할 교대 후 다시 초대를 확인한다. 실패 시 두 빌드의 버전·실패 단계·예외만 공유하고 티켓이나 계정 ID는 남기지 않는다.
+7. 우주선 복귀 뒤 같은 로비와 소켓이 유지되면 Host가 NGO 연결 두 명과 동기화가 끝난 두 명의 ID가 같은지 확인한 뒤 함께 이동한다. Guest의 소켓만 끊어진 경우 기존 세션 종료를 최대 5초 기다린 뒤 양쪽에서 다시 출격을 준비한다. 새 준비 신호가 오기 전에 Host 혼자 장면을 이동하지 않는지 확인한다.
+
+로비 프로토콜은 3이다. 로비 소유자가 `teamhjd.windows-build`에 Unity `Application.buildGUID`를 기록한다. 서로 다른 빌드나 빈 GUID는 출격 전에 거절한다. 두 PC에 동일한 [Windows 후보](demo-candidate.md)를 설치한다. SDK가 보고한 상대와 로비 멤버의 대조는 Backend에서 보상 권한을 판정하는 절차와 별개다. 초대 시점에는 전장 자료를 보내지 않는다.
+
+초대 창 열기에 실패하거나 로비 생성 직후 요청이 취소되면 `PlatformInvitation.OpenAsync`가 이번 요청에서 만든 1인 로비만 떠난다. 기존 로비와 이미 친구가 들어온 로비를 보존한다. 오버레이가 정상적으로 열린 후의 취소나 친구의 거절은 이 처리에 포함되지 않는다. 두 PC 검수 시 오버레이 비활성 상태에서 첫 초대 실패 후 단독 출격이 막히지 않는지도 확인한다.
 
 [도입 구조/후속 단계](steam-integration-design.md) · [제공자 설치](https://steamworks.github.io/installation/) · [고정 릴리스](https://github.com/rlabrecque/Steamworks.NET/releases/tag/2025.165.0)
 

@@ -22,6 +22,8 @@ namespace TeamHJD.Game.Application
         private bool _disposed, _mutating;
         private long _sequence;
         public int Count => _screens.Count;
+        /// <summary>비동기 대기 중 다른 화면을 열었다 닫은 경우에도 이전 입력을 구분할 수 있는 마지막 화면 번호입니다.</summary>
+        public long LastOpenedId => _sequence;
         public ScreenState Top => _screens.Count == 0 ? null : _screens[_screens.Count - 1].State;
         public bool IsMenuOpen => Find(ScreenKind.Menu) != null;
         public MatchId BoundMatchId { get; private set; }
@@ -55,6 +57,18 @@ namespace TeamHJD.Game.Application
             return Find(ScreenKind.Menu) ?? Open(ScreenKind.Menu);
         }
         public ScreenState ShowLoading() { ThrowIfUnavailable(); return Find(ScreenKind.Loading) ?? Open(ScreenKind.Loading); }
+        public void ShowPlatformFailure()
+        {
+            ThrowIfUnavailable();
+            if (BoundMatchId.IsEmpty && Find(ScreenKind.PlatformFailure) == null)
+                Open(ScreenKind.PlatformFailure);
+        }
+
+        public void ClosePlatformFailure()
+        {
+            // 재시도 중에는 로딩 화면이 더 위에 있을 수 있다.
+            if (Find(ScreenKind.PlatformFailure) is ScreenState failure) Close(failure.Id);
+        }
         public ScreenState ShowSettings()
         {
             ThrowIfUnavailable();
@@ -78,6 +92,14 @@ namespace TeamHJD.Game.Application
             return Find(ScreenKind.MissionRecovery) ?? Open(ScreenKind.MissionRecovery);
         }
         public bool Back() { ThrowIfUnavailable(); return Top != null && Top.CanGoBack && Close(Top.Id); }
+
+        /// <summary>메뉴와 정지 lease를 유지한 채 그 위에 메인 화면 이동 확인을 엽니다.</summary>
+        public ScreenState ShowMainMenuConfirmation()
+        {
+            ThrowIfUnavailable();
+            return Top?.Kind == ScreenKind.Menu ? Open(ScreenKind.MainMenuConfirmation) : null;
+        }
+
         /// <summary>허브에서 한 번만 판단을 받습니다. 취소, 상위 화면 교체, 수명 종료는 모두 false입니다.</summary>
         public Task<bool> ConfirmDepartureAsync()
         {

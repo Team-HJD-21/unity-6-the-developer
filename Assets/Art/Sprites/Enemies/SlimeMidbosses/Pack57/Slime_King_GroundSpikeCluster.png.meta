@@ -1,0 +1,326 @@
+fileFormatVersion: 2
+guid: 41c5355d67545184e904d42548b49813
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 637032900875144856
+    second: Slime_King_GroundSpikeCluster_0
+  - first:
+      213: 476508811377942916
+    second: Slime_King_GroundSpikeCluster_1
+  - first:
+      213: 1588185908690931648
+    second: Slime_King_GroundSpikeCluster_2
+  - first:
+      213: 3934190218487795434
+    second: Slime_King_GroundSpikeCluster_3
+  - first:
+      213: -6094357294909340602
+    second: Slime_King_GroundSpikeCluster_4
+  - first:
+      213: 880896288174941462
+    second: Slime_King_GroundSpikeCluster_5
+  - first:
+      213: -6505457374165036430
+    second: Slime_King_GroundSpikeCluster_6
+  - first:
+      213: 445533438236531565
+    second: Slime_King_GroundSpikeCluster_7
+  - first:
+      213: -4019635304150208669
+    second: Slime_King_GroundSpikeCluster_8
+  - first:
+      213: 1524773819330231816
+    second: Slime_King_GroundSpikeCluster_9
+  - first:
+      213: -5230291191090639951
+    second: Slime_King_GroundSpikeCluster_10
+  - first:
+      213: 1271475739853343424
+    second: Slime_King_GroundSpikeCluster_11
+  - first:
+      213: 5250456402477836572
+    second: Slime_King_GroundSpikeCluster_12
+  - first:
+      213: 6072029938793526284
+    second: Slime_King_GroundSpikeCluster_13
+  - first:
+      213: -8648712354764449659
+    second: Slime_King_GroundSpikeCluster_14
+  - first:
+      213: -6518017246339628907
+    second: Slime_King_GroundSpikeCluster_15
+  - first:
+      213: -2247538489753058872
+    second: Slime_King_GroundSpikeCluster_16
+  - first:
+      213: 6109336075382320809
+    second: Slime_King_GroundSpikeCluster_17
+  - first:
+      213: -5943185568000301398
+    second: Slime_King_GroundSpikeCluster_18
+  - first:
+      213: -5310515208785096170
+    second: Slime_King_GroundSpikeCluster_19
+  - first:
+      213: 3595546597186779522
+    second: Slime_King_GroundSpikeCluster_20
+  - first:
+      213: -6529144682617366980
+    second: Slime_King_GroundSpikeCluster_21
+  - first:
+      213: -8959775801102964012
+    second: Slime_King_GroundSpikeCluster_22
+  - first:
+      213: 8912422649035546394
+    second: Slime_King_GroundSpikeCluster_23
+  - first:
+      213: 1599735120204765241
+    second: Slime_King_GroundSpikeCluster_24
+  - first:
+      213: 5963196962550471740
+    second: Slime_King_GroundSpikeCluster_25
+  - first:
+      213: 292256713265532609
+    second: Slime_King_GroundSpikeCluster_26
+  - first:
+      213: 2404487298701919859
+    second: Slime_King_GroundSpikeCluster_27
+  - first:
+      213: -4088848290655393202
+    second: Slime_King_GroundSpikeCluster_28
+  - first:
+      213: -6330643464618462400
+    second: Slime_King_GroundSpikeCluster_29
+  - first:
+      213: -4505378092224830622
+    second: Slime_King_GroundSpikeCluster_30
+  - first:
+      213: -3560238801919744667
+    second: Slime_King_GroundSpikeCluster_31
+  - first:
+      213: 4612976733551726457
+    second: Slime_King_GroundSpikeCluster_32
+  - first:
+      213: 2772803972932343844
+    second: Slime_King_GroundSpikeCluster_33
+  - first:
+      213: 2323245565680690033
+    second: Slime_King_GroundSpikeCluster_34
+  - first:
+      213: 7977550810228806859
+    second: Slime_King_GroundSpikeCluster_35
+  - first:
+      213: 850355147479035052
+    second: Slime_King_GroundSpikeCluster_36
+  - first:
+      213: -1225167764267572273
+    second: Slime_King_GroundSpikeCluster_37
+  - first:
+      213: -2223879931561654277
+    second: Slime_King_GroundSpikeCluster_38
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 24
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Slime_King_GroundSpikeCluster_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 96
+        height: 64
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b1b8b2c45c9049949ad822f22a392a91
+      internalID: 807870109
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_GroundSpikeCluster_01
+      rect:
+        serializedVersion: 2
+        x: 96
+        y: 0
+        width: 96
+        height: 64
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 312bb78def3fe9041bacbc2520483ef6
+      internalID: -1228481034
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_GroundSpikeCluster_02
+      rect:
+        serializedVersion: 2
+        x: 192
+        y: 0
+        width: 96
+        height: 64
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bd8468cd6f2ca9944ae3d26176c61408
+      internalID: 731412570
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Slime_King_GroundSpikeCluster_03
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 0
+        width: 96
+        height: 64
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3cb4706deceac3443bca812ae2441521
+      internalID: 526162496
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: fbf1097719fd8c34a9da68736bc5fdbe
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Slime_King_GroundSpikeCluster_00: 807870109
+      Slime_King_GroundSpikeCluster_01: -1228481034
+      Slime_King_GroundSpikeCluster_02: 731412570
+      Slime_King_GroundSpikeCluster_03: 526162496
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

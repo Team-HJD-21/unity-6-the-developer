@@ -1,10 +1,11 @@
-# 실제 개발 빌드 두 개의 독립 프로세스로 Initial_Stage 네트워크 수명을 검증한다.
+# 같은 개발 빌드의 독립 프로세스 두 개로 Stage_1 네트워크 수명을 검증한다.
 # 이 스크립트가 시작한 PID만 관리하며 기존 Editor/사용자 게임 프로세스를 종료하지 않는다.
 [CmdletBinding()]
 param(
     [string]$Executable = '',
     [ValidateRange(0, 65535)][int]$Port = 0,
-    [ValidateRange(30, 900)][int]$TimeoutSeconds = 450
+    [ValidateRange(30, 900)][int]$TimeoutSeconds = 450,
+    [switch]$GuestLeave
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -29,6 +30,7 @@ function Start-Probe([string]$Role) {
     $arguments = @('-batchmode', '-nographics', '-logFile', ('"' + $logPath + '"'),
         '--core-network-role', $Role, '--core-network-port', $Port,
         '--core-network-run', $runId, '--core-network-result', ('"' + $resultPath + '"'))
+    if ($GuestLeave) { $arguments += '--core-guest-leave' }
     Start-Process -FilePath $Executable -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru
 }
 try {
@@ -77,6 +79,9 @@ try {
         throw "Endpoint verification failed. Host=$($hostResult.Error); Client=$($clientResult.Error)"
     }
     $required = @('Static', 'ClockPaused', 'ClockRate', 'ClockReset', 'Dynamic', 'Release', 'Ended', 'Restart', 'FinalEnded', 'Disconnect', 'Disconnected')
+    if ($GuestLeave -and 'Ally' -notin $hostResult.Observations.Phase) {
+        throw 'Missing Host Ally handoff and autonomous movement.'
+    }
     foreach ($result in @($hostResult, $clientResult)) {
         foreach ($phase in $required) {
             if ($phase -notin $result.Observations.Phase) { throw "Missing phase $phase in $($result.Role)." }
@@ -94,16 +99,26 @@ try {
         Select-String -LiteralPath $_.FullName -Pattern '^.*Exception:|^.*Error:|LogError|LogException|Assertion failed|CORE_NETWORK_PROBE_FAILED'
     })
     if ($runtimeErrors.Count -ne 0) { throw 'Runtime error signatures found, including startup or shutdown; inspect endpoint logs.' }
+    # 비활성 중 조회 없이 즉시 복귀하는 세 경로를 모두 실행했는지도 검사한다.
+    $partnerReentry = @('host local', 'host remote', 'client local')
+    foreach ($probe in $partnerReentry) {
+        $log = Join-Path $runDirectory ($probe.Split(' ')[0] + '.log')
+        if (!(Select-String -LiteralPath $log -SimpleMatch "CORE_NETWORK_PROBE_PARTNER_REENTRY $probe" -Quiet)) {
+            throw "Missing partner reentry check: $probe"
+        }
+    }
     $shutdownWarnings = @(Get-ChildItem -LiteralPath $runDirectory -Filter '*.log' | ForEach-Object {
         Select-String -LiteralPath $_.FullName -SimpleMatch 'GarbageCollector disposing of ComputeBuffer'
     })
     $summary = [ordered]@{
+        guestLeave = [bool]$GuestLeave
         success = $true; run = $runId; port = $Port; executable = $Executable
         hostPid = $hostResult.ProcessId; clientPid = $clientResult.ProcessId
         hostExit = $hostProcess.ExitCode; clientExit = $clientProcess.ExitCode; build = $hostResult.Build
         runtimeErrorSignatures = $runtimeErrors.Count; computeBufferShutdownWarnings = $shutdownWarnings.Count
         requiredPhases = $required; turretChecks = $hostResult.TurretChecks; turretFixtureScope = $hostResult.TurretFixtureScope
-        scope = 'Actual Initial_Stage; loopback; full HUD-frame hashes; active cohort disconnect. No full Player/Turret combat replication or GUI acceptance'
+        partnerReentry = $partnerReentry
+        scope = 'Stage_1 loopback, partner reentry, replicated state and disconnect. Full combat and UI require separate checks.'
     }
     $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDirectory 'verified.json') -Encoding utf8
     $completed = $true

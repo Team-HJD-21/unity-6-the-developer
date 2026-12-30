@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 타깃 방향으로 투사체를 발사하고 애니메이션 이벤트 발사를 지원한다.
 /// </summary>
-public sealed partial class EnemyProjectileAbility : EnemyAbility
+public partial class EnemyProjectileAbility : EnemyAbility
 {
     // Inspector 설정과 제작 참조
 
@@ -28,6 +28,7 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
     private bool _finishEventDeferred;
 
     internal EnemyDamageProjectile CheckpointProjectilePrefab => projectilePrefab;
+    protected EnemyProjectileGenerator ProjectileSpawner => projectileSpawner;
 
     public override bool IsExecuting => _isExecuting;
 
@@ -45,7 +46,7 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
     }
 
     /// <summary>필드가 재개되면 보류한 발사와 공격 종료 이벤트를 순서대로 처리한다.</summary>
-    private void Update()
+    protected virtual void Update()
     {
         if (!CanAdvanceAbility)
             return;
@@ -56,7 +57,7 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
     }
 
     /// <summary>아직 실행하지 않은 발사 요청과 공격 잠금을 해제한다.</summary>
-    private void OnDisable()
+    protected virtual void OnDisable()
     {
         CancelPendingAttack();
     }
@@ -89,7 +90,7 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
         if (!isActiveAndEnabled || !HasAbilityAuthority || !fireOnAnimationEvent || !_isExecuting || !_shotPending)
             return;
 
-        // 정지 전환 프레임에 도착한 이벤트를 버리지 않고 재개 후 한 번만 실행합니다.
+        // 정지 전환 프레임에 도착한 이벤트는 재개 후 한 번만 실행한다.
         if (!CanAdvanceAbility)
         {
             _fireEventDeferred = true;
@@ -98,7 +99,7 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
 
         _fireEventDeferred = false;
         _shotPending = false;
-        FireProjectile(_pendingDirection);
+        ReleaseQueuedShot(_pendingDirection);
     }
 
     /// <summary>공격 모션이 끝나면 이동과 다음 능력 사용을 허용한다.</summary>
@@ -111,7 +112,7 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
             _finishEventDeferred = true;
             return;
         }
-        // 같은 정지 구간에 발사/종료가 모두 도착했다면 발사를 먼저 정리합니다.
+        // 같은 정지 구간에 발사와 종료 이벤트가 모두 도착하면 발사를 먼저 처리한다.
         if (_fireEventDeferred)
             OnProjectileFireAnimationEvent();
         CancelPendingAttack();
@@ -124,26 +125,53 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
     /// </summary>
     protected override bool Activate()
     {
-        if (projectilePrefab == null ||
-            !TryGetTarget(out TargetableComponent target) ||
-            !target.CanBeTargeted)
-        {
+        if (projectilePrefab == null || !TryGetAimPosition(out Vector2 targetPosition))
             return false;
-        }
 
-        Vector2 direction =
-            ((Vector2)target.transform.position - (Vector2)transform.position).normalized;
-
+        Vector2 direction = (targetPosition - (Vector2)transform.position).normalized;
         if (fireOnAnimationEvent)
         {
+            if (direction == Vector2.zero)
+                return false;
             // 공격 방향을 고정하고, 실제 생성은 공격 모션의 발사 프레임에 맡긴다.
-            _pendingDirection = direction;
             _shotPending = true;
             _isExecuting = true;
+            _pendingDirection = PrepareQueuedDirection(direction, targetPosition);
             return true;
         }
 
-        return FireProjectile(direction);
+        return TryFireCenterShot(GetShotOrigin(direction), direction);
+    }
+
+    /// <summary>발사 이벤트까지 유지할 조준 방향을 정한다.</summary>
+    protected virtual Vector2 PrepareQueuedDirection(Vector2 direction, Vector2 targetPosition) => direction;
+
+    /// <summary>발사 이벤트에서 미리 정한 방향으로 투사체를 발사한다.</summary>
+    protected virtual void ReleaseQueuedShot(Vector2 direction) =>
+        TryFireCenterShot(GetShotOrigin(direction), direction);
+
+    /// <summary>발사 방향으로 설정한 거리만큼 떨어진 생성 위치를 구한다.</summary>
+    protected Vector3 GetShotOrigin(Vector2 direction) => transform.position + (Vector3)(direction * fireOffset);
+
+    /// <summary>기본 공격력을 적용한 중앙 투사체를 발사한다.</summary>
+    protected bool TryFireCenterShot(Vector3 origin, Vector2 direction, float speedMultiplier = 1f) =>
+        TryFireProjectile(origin, direction, attackDamage, speedMultiplier: speedMultiplier);
+
+    /// <summary>능력을 진행할 수 있을 때 피해량과 부가 효과 여부, 속도 배율을 생성기에 전달한다.</summary>
+    protected bool TryFireProjectile(Vector3 origin, Vector2 direction, int damage,
+        bool suppressesSecondaryEffects = false, float speedMultiplier = 1f) =>
+        CanAdvanceAbility && projectilePrefab != null && projectileSpawner != null &&
+        projectileSpawner.TrySpawn(projectilePrefab, origin, direction, damage, this, suppressesSecondaryEffects, speedMultiplier);
+
+    /// <summary>현재 공격할 수 있는 대상의 조준 위치를 구한다.</summary>
+    protected bool TryGetAimPosition(out Vector2 position)
+    {
+        position = default;
+        if (!TryGetTarget(out TargetableComponent target) || !target.CanBeTargeted)
+            return false;
+
+        position = target.transform.position;
+        return true;
     }
 
     // 내부 처리
@@ -157,28 +185,14 @@ public sealed partial class EnemyProjectileAbility : EnemyAbility
         _isExecuting = false;
         _fireEventDeferred = false;
         _finishEventDeferred = false;
+        OnQueuedShotFinished();
     }
 
-    /// <summary>
-    /// 발사 방향으로 생성 위치를 보정한 뒤 생성기에 피해량과 생성 주체를 전달한다.
-    /// </summary>
-    private bool FireProjectile(Vector2 direction)
-    {
-        if (!CanAdvanceAbility || projectilePrefab == null || projectileSpawner == null)
-            return false;
-
-        Vector3 spawnPosition =
-            transform.position + (Vector3)(direction * fireOffset);
-
-        return projectileSpawner.TrySpawn(
-            projectilePrefab,
-            spawnPosition,
-            direction,
-            attackDamage, this);
-    }
+    /// <summary>예약한 공격이 끝나면 파생 능력의 발사 상태를 정리한다.</summary>
+    protected virtual void OnQueuedShotFinished() { }
 
     /// <summary>타깃 지정 시 저장한 컴포넌트 참조를 반환한다.</summary>
-    private bool TryGetTarget(out TargetableComponent target)
+    protected bool TryGetTarget(out TargetableComponent target)
     {
         target = enemyTargeting != null
             ? enemyTargeting.TargetComponent

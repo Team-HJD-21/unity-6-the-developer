@@ -21,11 +21,14 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
     private PlayerWeaponSelection _owner;
     private PlayerWeaponAmmo _ammo;
     private PlayerAttack _attack;
+    private CombatHudSymbol _enhancedRounds;
+    private static readonly Color ReadyGold = new Color32(255, 215, 91, 255);
     private PlayerExperience _experience;
     private CombatExperiencePopup[] _popups;
     private int _nextPopup, _lastRounds = -1, _lastCapacity = -1;
     private float _shotAt = float.NegativeInfinity;
     private Camera _camera;
+    private TacticalCommandController _tactical;
 
     private void Awake()
     {
@@ -61,15 +64,43 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
         AmmoGroup.alpha = 1; // The magazine belongs to the selected weapon and stays visible with its panel.
         InfiniteLabel.gameObject.SetActive(infinite);
         RoundCount.gameObject.SetActive(!infinite);
-        RoundCount.rectTransform.anchoredPosition = new Vector2(0, reload ? 18 : 0);
+        var (period, fired) = _attack != null ? _attack.EnhancedCycle : default;
+        bool ready = period > 0 && fired == period - 1;
+        UpdateEnhancedRounds(period, fired);
+        ((RectTransform)ReloadRoot.transform).anchoredPosition = new Vector2(period > 0 ? -65 : 0, -20);
+        RoundCount.rectTransform.anchoredPosition = new Vector2(0, reload ? 18 : period > 0 ? 13 : 0);
         float pulse = ShotPulse;
         RoundCount.rectTransform.localScale = Vector3.one * (1 + .1f * pulse);
-        RoundCount.color = Color.Lerp(Style.Text, new Color(1, .88f, .62f), pulse);
+        RoundCount.color = Color.Lerp(ready ? ReadyGold : Style.Text, new Color(1, .88f, .62f), pulse);
         AmmoContent.anchoredPosition = new Vector2(-2.5f * pulse, 0);
         ReloadRoot.SetActive(reload);
         if (reload) ReloadArrows.localRotation = Quaternion.Euler(0, 0, -720 * _ammo.ReloadProgress);
         else ReloadArrows.localRotation = Quaternion.identity;
     }
+    // 재장전 중에도 탄환은 같은 자리에 두고 회전 화살표만 왼쪽에 표시합니다.
+    private void UpdateEnhancedRounds(int period, int fired)
+    {
+        if (period == 0)
+        {
+            if (_enhancedRounds != null && _enhancedRounds.enabled) _enhancedRounds.enabled = false;
+            return;
+        }
+        if (_enhancedRounds == null)
+        {
+            var strip = new GameObject("Enhanced rounds", typeof(RectTransform), typeof(CombatHudSymbol));
+            strip.layer = AmmoContent.gameObject.layer;
+            strip.transform.SetParent(AmmoContent, false);
+            _enhancedRounds = strip.GetComponent<CombatHudSymbol>();
+            _enhancedRounds.Symbol = CombatHudSymbol.Shape.EnhancedRounds;
+            _enhancedRounds.color = ReadyGold;
+            _enhancedRounds.raycastTarget = false;
+            _enhancedRounds.rectTransform.sizeDelta = new Vector2(96, 24);
+            _enhancedRounds.rectTransform.anchoredPosition = new Vector2(0, -19);
+        }
+        _enhancedRounds.enabled = true;
+        _enhancedRounds.SetEnhancedRounds(period, fired);
+    }
+
     private void Fired(WeaponType weapon)
     {
         if (_ammo == null || _ammo.IsInfinite || !SkillHud.AreCombatControlsVisible || weapon != _owner.CurrentWeapon) return;
@@ -89,6 +120,7 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
         if (_experience != null) _experience.ExperienceGranted -= Gained;
         foreach (var popup in _popups) if (popup != null) popup.gameObject.SetActive(false);
         _owner = owner; _ammo = owner != null ? owner.GetComponent<PlayerWeaponAmmo>() : null;
+        _tactical = null;
         _attack = owner != null ? owner.GetComponent<PlayerAttack>() : null;
         if (_owner != null) _owner.WeaponChanged += ChangedWeapon;
         if (_attack != null) _attack.ShotFired += Fired;
@@ -99,9 +131,22 @@ public sealed class CombatPlayerIndicators : MonoBehaviour
     }
     private void Gained(int amount)
     {
+        if (_owner == null || !SkillHud.AreCombatControlsVisible || amount <= 0) return;
+        if (_tactical == null)
+        {
+            foreach (var tactical in FindObjectsByType<TacticalCommandController>(FindObjectsSortMode.None))
+            {
+                if (tactical.gameObject.scene != _owner.gameObject.scene ||
+                    tactical.Source?.LocalPlayer?.transform != _owner.transform) continue;
+                _tactical = tactical;
+                break;
+            }
+        }
         if (_camera == null) _camera = Camera.main;
-        if (_owner == null || !SkillHud.AreCombatControlsVisible || amount <= 0 || _camera == null) return;
-        _popups[_nextPopup].Show(_owner.transform, _camera, amount, GetComponentInParent<Canvas>().scaleFactor * SkillHud.DisplayScale);
+        var camera = _tactical != null ? _tactical.OutputCamera : _camera;
+        if (camera == null) return;
+        _popups[_nextPopup].Show(_owner.transform, camera, amount,
+            GetComponentInParent<Canvas>().scaleFactor * SkillHud.DisplayScale, _tactical);
         _nextPopup = (_nextPopup + 1) % _popups.Length;
     }
     private void OnDisable() { if (_popups != null) Bind(null); if (AmmoGroup != null) AmmoGroup.alpha = 0; }

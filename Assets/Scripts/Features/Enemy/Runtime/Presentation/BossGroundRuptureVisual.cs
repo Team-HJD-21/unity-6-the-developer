@@ -1,25 +1,34 @@
+using System;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
 /// <summary>예고가 끝난 월드 위치에서 가시 프레임을 재생한다. 피해와 충돌은 처리하지 않는다.</summary>
 public sealed class BossGroundRuptureVisual : MonoBehaviour
 {
+    // Inspector 설정과 제작 참조
     [Header("가시 연출")]
     [SerializeField] private Sprite[] frames;
     [SerializeField] private SpriteRenderer[] renderers;
+    [SerializeField] private SpriteRenderer extraSpikePrefab;
+    [SerializeField] private ParticleSystem impactParticles;
     [SerializeField, Min(1f)] private float framesPerSecond = 24f;
     [Tooltip("스프라이트 원본에서 가장 넓은 가시 영역의 지름이다. 투명 여백은 제외한다.")]
     [SerializeField, Min(.01f)] private float spriteDiameter = 1.73f;
 
+    // 실행 중 참조와 상태
     private double[] _startedAt;
     private Vector3[] _centers;
     private float[] _scales;
     private int _next;
+    private SlimeMidbossVisual _slimeVisual;
 
     public bool IsConfigured => frames != null && frames.Length > 0 && renderers != null && renderers.Length > 0;
 
+    // Unity 생명주기
+    /// <summary>가시 렌더러마다 재생 시각과 위치, 크기를 기록할 공간을 준비한다.</summary>
     private void Awake()
     {
+        TryGetComponent(out _slimeVisual);
         int count = renderers != null ? renderers.Length : 0;
         _startedAt = new double[count];
         _centers = new Vector3[count];
@@ -27,8 +36,9 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
         Clear();
     }
 
+    // 외부 호출과 상태 변경
     /// <summary>연속 원이 겹쳐도 이전 가시를 유지하도록 연결된 렌더러를 순환 사용한다.</summary>
-    public void Play(Vector2 center, float radius)
+    public void Play(Vector2 center, float radius, bool playImpact = true)
     {
         if (!IsConfigured || _startedAt == null) return;
         int slot = _next++ % renderers.Length;
@@ -39,8 +49,37 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
         renderers[slot].sprite = frames[0];
         renderers[slot].enabled = true;
         Place(slot);
+        if (!playImpact || impactParticles == null) return;
+        if (_slimeVisual != null)
+            _slimeVisual.SplashOnRupture(impactParticles, _centers[slot], radius);
+        else
+            impactParticles.Play();
     }
 
+    // 가시 배치와 재생
+    /// <summary>동시에 솟을 가시 수에 맞춰 부족한 렌더러와 재생 공간을 늘린다.</summary>
+    public void EnsureCapacity(int count)
+    {
+        if (!IsConfigured || _startedAt == null || count <= renderers.Length ||
+            renderers[0] == null || extraSpikePrefab == null)
+            return;
+
+        var parent = renderers[0].transform.parent;
+        int previousCount = renderers.Length;
+        Array.Resize(ref renderers, count);
+        Array.Resize(ref _startedAt, count);
+        Array.Resize(ref _centers, count);
+        Array.Resize(ref _scales, count);
+        for (int i = previousCount; i < count; i++)
+        {
+            var spike = Instantiate(extraSpikePrefab, parent, false);
+            spike.name = "Ground Spike";
+            renderers[i] = spike;
+        }
+        _next = 0;
+    }
+
+    /// <summary>각 가시의 경과 시간에 따라 파열 프레임과 위치를 갱신한다.</summary>
     private void LateUpdate()
     {
         if (_startedAt == null || !FieldSimulationTime.CanAdvance(this)) return;
@@ -48,7 +87,8 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
         for (int i = 0; i < renderers.Length; i++)
         {
             var visual = renderers[i];
-            if (visual == null || !visual.enabled) continue;
+            if (visual == null) continue;
+            if (!visual.enabled) continue;
             int frame = Mathf.Max(0, (int)((now - _startedAt[i]) * framesPerSecond));
             if (frame >= frames.Length) { visual.enabled = false; continue; }
             visual.sprite = frames[frame];
@@ -66,13 +106,18 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
             _scales[slot] / Mathf.Max(.0001f, Mathf.Abs(parent.y)), 1f / Mathf.Max(.0001f, Mathf.Abs(parent.z)));
     }
 
+    // 파열 연출 정리
+    /// <summary>진행 중인 가시와 입자를 모두 지운다.</summary>
     public void Clear()
     {
+        if (impactParticles != null)
+            impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         if (renderers == null) return;
         foreach (var visual in renderers)
             if (visual != null) visual.enabled = false;
         _next = 0;
     }
 
+    /// <summary>비활성화할 때 남은 파열 연출을 정리한다.</summary>
     private void OnDisable() => Clear();
 }

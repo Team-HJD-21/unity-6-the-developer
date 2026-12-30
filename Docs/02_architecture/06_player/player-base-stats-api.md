@@ -12,15 +12,15 @@
 | 이동속도 | PlayerMovement의 기존 기본속도 | 기본값의 +2%. 기본 5 → 5.1 |
 | 치명률 | 0% | +1%p, 최대 50% |
 
-치명타 피해는 최종 일반 피해의 1.5배다. 스탯 투자는 합산 배율이고 포인트 회수는 무료이며, 갖고 있는 투자량을 넘어 회수할 수 없다. 최대 체력·스킬·무기 강화 등 다른 스탯은 추가하지 않았다. 수치는 Settings 에셋에서 조절하며 유효하지 않은 설정은 스탯 조작을 허용하지 않는다.
+치명타 피해는 최종 일반 피해의 1.5배다. 공격력·이동속도·치명타 확률은 스킬 트리의 공용 패시브로 강화한다. 위 표의 수치가 패시브 단계마다 기존 투자 효과에 더해진다. 수치는 Settings 에셋에서 조절한다.
 
-1레벨의 가용 포인트는 0개다. 2레벨부터 각 달성 레벨 행의 **보상받기**를 누르면 기본 1포인트를 지급한다. 우주선·필드 상태창의 **모두 받기**는 스크롤 밖의 미수령 보상도 함께 받는다. 2026-11-17부터 해당 레벨의 스킬·무기 토큰도 같은 수령 작업에서 지급한다. 개별 보상 행은 `스탯 +1 · 무기 토큰 +1`처럼 표시한다. 무기는 5·25·45…레벨, 스킬은 15·35·55…레벨이며 10의 배수는 둘 다 1개다. 레벨업만으로는 자동 지급하지 않는다. 미달성·1레벨·이미 수령한 보상은 제외하며 포인트 회수로 수령 기록이나 토큰을 환급하지 않는다. 지급 규칙·중복 방지 기록은 `PlayerLevelTokenRewards`를 사용하며 XP·기존 스탯 저장 형식은 유지한다.
+1레벨의 시작 스킬 토큰은 0개다. 2레벨부터 **보상받기** 또는 **모두 받기**로 달성 레벨마다 스킬 토큰 1개를 받는다. 무기 토큰 지급 레벨에는 추가로 무기 토큰 1개를 받는다. 지급 규칙과 중복 방지 기록은 `PlayerLevelTokenRewards`를 사용한다. 기존 투자 효과와 수령 레벨의 저장 형식은 유지한다. [패시브와 토큰 승계](player-skill-tree-api.md)
 
 ## 실제 전투 연결
 
 - `PlayerMovement.MoveSpeed`는 `BaseMoveSpeed × MovementMultiplier`다. 기존 일반 이동과 대시 시작이 이 값을 사용한다. 감속은 기존 위치에서 한 번만 적용한다.
 - `PlayerAttack.FireProjectile`은 투사체마다 `ResolveWeaponDamage`를 호출한 값을 `PlayerBullet.Initialize`에 전달한다. 이미 발사된 탄환은 발사 때 정해진 피해를 유지하므로 투자/회수로 소급 변경되지 않는다. 기존 탄환 체크포인트도 이 확정 피해를 저장한다.
-- `PlayerSpannerWeapon.ApplyMeleeDamage`는 한 타격의 배율/치명타를 결정하고 범위 내 명중 대상에 사용한다. 타격 수리량은 공격 스탯과 무관하며 무기고의 스패너 강화 배율을 적용한다.
+- `PlayerSpannerWeapon.ApplyMeleeDamage`는 한 타격의 배율·치명타를 결정해 범위 내 명중 대상에 사용한다. 타격 수리에는 무기고의 스패너 강화 배율과 스킬 트리의 스패너 수리 패시브를 곱한다.
 - 스킬·설치 터렛·공용 터렛의 피해량은 이 배율을 적용하지 않는다.
 - 무기 UI의 피해량은 스탯 적용 후, 치명타 전의 값이다. 실제 EnemyHealth에는 기존과 같이 정수 반올림 피해를 전달한다.
 
@@ -30,13 +30,17 @@
 
 - `AvailablePoints`, `Invested(stat)`, `AttackMultiplier`, `MovementMultiplier`, `CriticalChance`, `Changed`로 상태를 조회한다.
 - `CanClaimReward/TryClaimReward(level)`, `CanInvest/TryInvest(stat)`, `CanRefund/TryRefund(stat)`, `TryResetInvestments()`가 모든 UI/디버그 요청의 진입점이다.
-- `ClaimableRewardPoints`는 `CanClaim`을 통과하는 레벨 보상의 총 포인트다. `CanClaimAllRewards`와 `TryClaimAllRewards()`는 개별 수령과 같은 변경 권한을 사용한다. `PlayerBaseStatsState.TryClaimAll`은 각 레벨을 개별 수령과 같은 `TryClaim`으로 처리한다. 한 레벨이라도 수령하면 일괄 처리 후 `LevelRewardsClaimed`, `Changed`, 즉시 성장 저장 알림을 각각 한 번만 발행한다. 재클릭·수령할 보상 없음·입력 차단·권한 없음은 추가 지급이나 저장 알림을 만들지 않는다. 저장 schema 1과 기존 투자량·수령 기록은 유지한다.
+- `ClaimableRewardPoints`는 `CanClaim`을 통과하는 레벨 보상의 총 포인트다. `CanClaimAllRewards`와 `TryClaimAllRewards()`는 개별 수령과 같은 변경 권한을 사용한다. `PlayerBaseStatsState.TryClaimAll`은 각 레벨을 개별 수령과 같은 `TryClaim`으로 처리한다. 한 레벨이라도 수령하면 일괄 처리 후 `LevelRewardsClaimed`, `Changed`, 즉시 성장 저장 알림을 각각 한 번만 발행한다. 재클릭·수령할 보상 없음·입력 차단·권한 없음은 추가 지급이나 저장 알림을 만들지 않는다. 기존 투자량과 수령 기록은 유지한다.
 - 기존 입력 잠금과 생존 상태를 존중하며 현재는 독립 로컬 또는 실행 중 Host Player만 변경할 수 있다. Client는 독립 지급/투자/치명타 추첨을 하지 않는다.
 - 원격 Client 투자·수령 요청과 Host 결과 복제, 늦은 참가/actor 재생성 시 성장 snapshot, 계정/프로필 영속 저장은 **Core와 후속 연결이 필요**하다. 현재 이를 전체 멀티플레이 성장 완료로 취급하지 않는다.
 
 ## 저장
 
-`PlayerBaseStats.Checkpoint.cs`는 actor의 기존 참여자 수집에 들어간다. 섹션 키는 actor prefix + `/base-stats`, schema 1 / **Progression** / RestoreOrder 240이다. 기본 Core 되감기는 XP처럼 Progression을 유지한다. 명시적으로 Progression을 복원할 때 투자량과 수령 레벨 목록을 함께 복원하고, 포인트는 목록×지급량−투자량으로 계산하여 따로 어긋나는 잔액을 저장하지 않는다.
+`PlayerBaseStats.Checkpoint.cs`는 기존 `IGrowthCheckpointParticipant`의 `base-stats` 키를 사용한다. 월드의 섹션 키는 actor prefix + `/base-stats`, 종류는 **Progression**, 복원 순서는 240이다. v2는 v1의 기존 투자량·수령 레벨 목록 뒤에 연구 포함 여부와 [스킬 연구 상태](player-skill-tree-api.md)를 기록한다. v3는 개인 연구가 있을 때 그 뒤에 캠페인별 터렛 연구를 추가한다. v1과 v2도 그대로 읽는다. 일반 월드 되감기는 XP처럼 개인 성장을 유지한다.
+
+패시브에 투자하거나 회수하면 즉시 성장 저장을 요청한다. 기본 스탯 변경은 `PlayerBaseStats.Changed`도 발행한다. 전체 회수는 모든 항목을 처리한 뒤 한 번만 알리고 저장한다. 일반 복원·롤백과 PlayerTest의 무료 연구는 저장 요청을 발생시키지 않는다.
+
+개인 저장에 연구가 없으면 첫 월드 복원 성공 후 해당 연구를 한 번만 개인 저장으로 이전한다. v1을 읽은 뒤 월드 진입 전에 경험치만 저장해도 빈 연구로 이전 기회를 소진하지 않는다. 우주선에서 이미 새 연구를 구매했다면 그 개인 연구를 유지한다.
 
 Player ID·성장 설정·목록 중복·레벨 범위·치명률 상한·초과 투자 등을 준비 단계에서 검증하고 적용/롤백 단계를 분리한다. 새 참여자 섹션이 없는 기존 체크포인트와의 호환은 Core의 필수 섹션 정책을 따른다. 임의로 예전 저장에 포인트를 새로 지급하지 않는다. 파일 IO·저장 순서·프로필 저장은 Player가 소유하지 않는다.
 
@@ -56,7 +60,7 @@ Player ID·성장 설정·목록 중복·레벨 범위·치명률 상한·초과
 2. 목록에 보이지 않는 레벨 보상까지 한 번에 지급되는지, 표시 중인 행이 즉시 `수령 완료`로 바뀌고 버튼이 비활성화되는지 확인한다. 재클릭·창 재개방으로 중복 지급되지 않아야 한다.
 3. 일부 레벨을 먼저 개별 수령한 뒤 모두 받기를 눌러 나머지만 지급되는지 확인한다. 무기/스킬 화면의 토큰 잔액도 함께 확인한다.
 
-옆 디버그 패널의 XP 버튼은 현재 바인딩된 Player의 `PlayerExperience.AddExperience`를 호출한다. `다음 레벨`은 필요한 XP를 더하며 자동 수령하지 않는다. 최대 레벨·정지된 필드·권한 없는 Client는 XP 지급을 거부한다. `투자 전체 회수`는 경험치/수령 기록을 지우지 않는다. 에디터 또는 개발 빌드 전용이며 출시 빌드에서는 숨기고 실행도 거부한다.
+우주선과 필드의 디버그 패널에서 XP 버튼은 현재 바인딩된 Player의 `PlayerExperience.AddExperience`를 호출한다. `다음 레벨`과 `100레벨`은 현재 누적 경험치에서 목표 레벨까지 부족한 XP만 한 번에 더한다. 설정된 최대 레벨이 더 낮으면 그 레벨에서 멈춘다. 레벨 상승은 기존 성장 저장에 반영되며, 보상은 상태창에서 별도로 수령한다. 최대 레벨·정지된 필드·권한 없는 Client는 XP 지급을 거부한다. `투자 전체 회수`는 경험치/수령 기록을 지우지 않는다. 에디터 또는 개발 빌드 전용이며 출시 빌드에서는 숨기고 실행도 거부한다.
 
 Unity에서 I → XP +100 → 2레벨의 보상받기 → 스탯 +/−를 확인한다. 포인트가 1회만 지급되는지, 이동속도·실제 총알/스패너 피해·치명률 상한·무료 회수·스크롤 마지막 행을 확인한다. ESC가 상태창만 닫는지, Player 객체 교체 때 이전 값이 남지 않는지 확인한다. `PlayerBaseStatsTests`와 `PlayerStatusPanelTests`에 계산/중복 방지/복원/입력/디버그/전투 설정 회귀 검사를 추가했으며 실제 Unity 실행 결과는 아직 없다.
 

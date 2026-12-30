@@ -30,16 +30,17 @@ public partial class EnemyDamageProjectile
 
     internal State CaptureCheckpoint()
         => new(CheckpointTransformState.Capture(transform), _simulation.CaptureBody(rigidbody2D), _projectileDamage,
-            _direction, Math.Max(0, _expiresAt - FieldSimulationTime.Seconds(this)));
+            _direction, Math.Max(0, _expiresAt - FieldSimulationTime.Seconds(this)), SuppressesSecondaryEffects);
 
     internal void RestoreCheckpoint(State state, EnemySpawnExecutor executor, string enemyType)
     {
         // 기존 저장에는 발사한 개체 ID가 없어 복원한 탄환은 출처 없이 피해를 줍니다.
         _attacker = null;
         _simulation = executor.BindCheckpointProjectile(gameObject);
-        _ownerId.Value = executor.NetworkObjectId;
+        SetSimulationOwnerId(executor.NetworkObjectId);
         _checkpointExecutorId = executor.NetworkObjectId; _checkpointEnemyType = enemyType;
         _projectileDamage = state.Damage; _direction = state.Direction; _hasHit = false;
+        SuppressesSecondaryEffects = state.SuppressesSecondaryEffects;
         _expiresAt = FieldSimulationTime.Seconds(this) + state.Remaining;
         _isInitialized = true;
         state.Pose.Apply(transform); _simulation.RestoreBody(rigidbody2D, state.Body);
@@ -53,15 +54,22 @@ public partial class EnemyDamageProjectile
         public readonly int Damage;
         public readonly Vector2 Direction;
         public readonly double Remaining;
-        public State(CheckpointTransformState pose, CheckpointRigidbody2DState body, int damage, Vector2 direction, double remaining)
+        public readonly bool SuppressesSecondaryEffects;
+        public State(CheckpointTransformState pose, CheckpointRigidbody2DState body, int damage, Vector2 direction,
+            double remaining, bool suppressesSecondaryEffects)
         {
             if (damage < 0 || !float.IsFinite(direction.x) || !float.IsFinite(direction.y) || !double.IsFinite(remaining) || remaining < 0)
                 throw new InvalidDataException("Invalid enemy projectile state.");
             Pose = pose; Body = body; Damage = damage; Direction = direction; Remaining = remaining;
+            SuppressesSecondaryEffects = suppressesSecondaryEffects;
         }
         public void Write(BinaryWriter w)
-        { Pose.Write(w); Body.Write(w); w.Write(Damage); w.Write(Direction.x); w.Write(Direction.y); w.Write(Remaining); }
-        public static State Read(BinaryReader r) => new(CheckpointTransformState.Read(r), CheckpointRigidbody2DState.Read(r),
-            r.ReadInt32(), new Vector2(r.ReadSingle(), r.ReadSingle()), r.ReadDouble());
+        {
+            Pose.Write(w); Body.Write(w); w.Write(Damage); w.Write(Direction.x); w.Write(Direction.y); w.Write(Remaining);
+            w.Write(SuppressesSecondaryEffects);
+        }
+        public static State Read(BinaryReader r, bool hasSecondaryEffectFlag) => new(CheckpointTransformState.Read(r),
+            CheckpointRigidbody2DState.Read(r), r.ReadInt32(), new Vector2(r.ReadSingle(), r.ReadSingle()),
+            r.ReadDouble(), hasSecondaryEffectFlag && r.ReadBoolean());
     }
 }

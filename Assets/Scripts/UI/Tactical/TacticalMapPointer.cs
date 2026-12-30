@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 
 /// <summary>전술 화면의 UI 입력을 처리합니다. 전체도 드래그는 처음 잡은 위치를 유지합니다.</summary>
 public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IScrollHandler, IPointerEnterHandler, IPointerExitHandler
@@ -44,5 +45,10 @@ public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPo
     {
         if (!_pingClick) View.Owner?.EndPointerDrag(_start, e.position, IsOverview);
     }
-    public void OnScroll(PointerEventData e) => View.Owner?.Zoom(e.scrollDelta.y);
+    public void OnScroll(PointerEventData e)
+    {
+        // UI 모듈이 한 눈금에 적용한 배율을 되돌려 고해상도 휠의 부분 입력도 보존한다.
+        float tick = e.currentInputModule is InputSystemUIInputModule module ? Mathf.Abs(module.scrollDeltaPerTick) : 1f;
+        if (tick > 0) View.Owner?.ZoomAt(e.scrollDelta.y / tick, e.position, IsOverview);
+    }
 }

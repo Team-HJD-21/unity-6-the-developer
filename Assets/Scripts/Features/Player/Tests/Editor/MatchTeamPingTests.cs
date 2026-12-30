@@ -10,11 +10,56 @@ using TeamHJD.Game.Domain;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 public sealed class MatchTeamPingTests
 {
+    [Test]
+    public void MinimapAltDoubleClickFollowsTheCurrentPartyWithoutRebuildingTheHud()
+    {
+        var go = new GameObject("Minimap", typeof(RectTransform), typeof(LocalMinimapGraphic));
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        try
+        {
+            var map = go.GetComponent<LocalMinimapGraphic>();
+            map.rectTransform.sizeDelta = new Vector2(120, 120);
+            bool shared = false;
+            int opened = 0, sent = 0;
+            map.Configure(42, null, () => opened++, _ => sent++, () => shared);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftAlt));
+            InputSystem.Update();
+            Assert.That(GameInput.TeamPingModifierPressed, Is.True);
+            void DoubleClick()
+            {
+                var click = new PointerEventData(null)
+                {
+                    button = PointerEventData.InputButton.Left, clickCount = 2,
+                    position = RectTransformUtility.WorldToScreenPoint(null, map.rectTransform.position)
+                };
+                map.OnPointerDown(click);
+                map.OnPointerClick(click);
+            }
+
+            DoubleClick();
+            Assert.That((opened, sent), Is.EqualTo((1, 0)));
+            shared = true;
+            DoubleClick();
+            Assert.That((opened, sent), Is.EqualTo((1, 1)));
+            shared = false;
+            DoubleClick();
+            Assert.That((opened, sent), Is.EqualTo((2, 1)));
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(keyboard);
+            Object.DestroyImmediate(go);
+        }
+    }
+
     [UnityTearDown]
     public IEnumerator LeavePlayMode()
     {

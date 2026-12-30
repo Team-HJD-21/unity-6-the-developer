@@ -93,6 +93,8 @@ namespace TeamHJD.Game.Presentation
         private const string PreferenceKey = "CBC.UI.HudScale";
         private const string MinimapKey = "CBC.UI.FieldMinimap";
         private const string OverviewKey = "CBC.UI.TacticalOverview";
+        // 전술지도에서 먼저 쓰던 설정을 화면 설정과 공유한다.
+        private const string TerrainDetailKey = "TheDeveloper.Tactical.Scenery.v1";
         private const string CompactMinimapKey = "CBC.UI.CompactMinimap";
         private const string TerritoryKey = "CBC.UI.FieldTerritory";
         private const string FieldTurretInfoKey = "CBC.UI.FieldTurretInfo";
@@ -102,10 +104,12 @@ namespace TeamHJD.Game.Presentation
         private const string ReduceHudMotionKey = "CBC.UI.ReduceHudMotion";
         private const string LowFacilityHealthKey = "CBC.UI.LowFacilityHealthPercent";
         private const string FacilityHitHoldKey = "CBC.UI.FacilityHitHoldSeconds";
+        private const string TeammateBearingKey = "CBC.UI.TeammateBearing";
         private string _fieldDebugMatch;
         public float HudScale { get; private set; }
         public bool ShowFieldMinimap { get; private set; }
         public bool ShowTacticalOverview { get; private set; }
+        public bool ShowTerrainDetail { get; set; }
         public bool CompactMinimap { get; set; }
         public FieldTurretInfoMode TurretInfo { get; set; }
         public TerritoryDisplay FieldTerritory { get; set; }
@@ -115,6 +119,7 @@ namespace TeamHJD.Game.Presentation
         public bool ReduceHudMotion { get; set; }
         public int LowFacilityHealthPercent { get; set; } = 10;
         public int FacilityHitHoldSeconds { get; set; }
+        public bool ShowTeammateBearing { get; set; } = true;
         public bool RevealFieldForDebug { get; private set; }
         public static bool CanShowFieldDebug => UnityEngine.Application.isEditor || Debug.isDebugBuild;
         public event Action<float> Changed;
@@ -123,6 +128,7 @@ namespace TeamHJD.Game.Presentation
             HudScale = Sanitize(loadSaved ? PlayerPrefs.GetFloat(PreferenceKey, DefaultScale) : DefaultScale);
             ShowFieldMinimap = !loadSaved || PlayerPrefs.GetInt(MinimapKey, 1) != 0;
             ShowTacticalOverview = loadSaved && PlayerPrefs.GetInt(OverviewKey, 0) != 0;
+            ShowTerrainDetail = !loadSaved || PlayerPrefs.GetInt(TerrainDetailKey, 1) != 0;
             CompactMinimap = loadSaved && PlayerPrefs.GetInt(CompactMinimapKey, 0) != 0;
             // 기존 저장의 0(숨김)과 1(호버)을 그대로 읽습니다.
             TurretInfo = loadSaved ? (FieldTurretInfoMode)Mathf.Clamp(PlayerPrefs.GetInt(FieldTurretInfoKey, 1), 0, 2) : FieldTurretInfoMode.Hover;
@@ -143,6 +149,7 @@ namespace TeamHJD.Game.Presentation
                 LowFacilityHealthPercent = threshold is 0 or 10 or 25 or 40 ? threshold : 10;
                 int duration = PlayerPrefs.GetInt(FacilityHitHoldKey);
                 FacilityHitHoldSeconds = duration is 2 or 8 ? duration : 0;
+                ShowTeammateBearing = PlayerPrefs.GetInt(TeammateBearingKey, 1) != 0;
             }
         }
         public static float Sanitize(float value) => float.IsFinite(value)
@@ -165,11 +172,13 @@ namespace TeamHJD.Game.Presentation
             RevealFieldForDebug = false;
         }
         public void SetFieldDebugReveal(bool show) => RevealFieldForDebug = show && CanShowFieldDebug && !string.IsNullOrEmpty(_fieldDebugMatch);
+        public void SaveTerrainDetail() => PlayerPrefs.SetInt(TerrainDetailKey, ShowTerrainDetail ? 1 : 0);
         public void Save()
         {
             PlayerPrefs.SetFloat(PreferenceKey, HudScale);
             PlayerPrefs.SetInt(MinimapKey, ShowFieldMinimap ? 1 : 0);
             PlayerPrefs.SetInt(OverviewKey, ShowTacticalOverview ? 1 : 0);
+            SaveTerrainDetail();
             PlayerPrefs.SetInt(CompactMinimapKey, CompactMinimap ? 1 : 0);
             PlayerPrefs.SetInt(TerritoryKey, (int)FieldTerritory);
             PlayerPrefs.SetInt(FieldTurretInfoKey, (int)TurretInfo);
@@ -179,6 +188,7 @@ namespace TeamHJD.Game.Presentation
             PlayerPrefs.SetInt(ReduceHudMotionKey, ReduceHudMotion ? 1 : 0);
             PlayerPrefs.SetInt(LowFacilityHealthKey, LowFacilityHealthPercent);
             PlayerPrefs.SetInt(FacilityHitHoldKey, FacilityHitHoldSeconds);
+            PlayerPrefs.SetInt(TeammateBearingKey, ShowTeammateBearing ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

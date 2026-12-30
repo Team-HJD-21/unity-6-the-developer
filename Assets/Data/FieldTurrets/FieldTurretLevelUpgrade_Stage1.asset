@@ -28,3 +28,27 @@ MonoBehaviour:
   - _source: {fileID: 11400000, guid: 26240dbd46ef4f5d849e1863f1e9eb93, type: 2}
     _sourceLevelPrefab: {fileID: 8592376041198393067, guid: 1be911d6ae2a6c44abe9a2b9305d0466, type: 3}
     _nextLevelPrefab: {fileID: 0}
+  - _source: {fileID: 11400000, guid: ef62303428084f879060d63eaad0ad6d, type: 2}
+    _sourceLevelPrefab: {fileID: 909354653455416701, guid: cef6526c4e514c1429c4d5be59898258, type: 3}
+    _nextLevelPrefab: {fileID: 513411788051588595, guid: b53baa2a228b105419edae6c55a0ce18, type: 3}
+  - _source: {fileID: 11400000, guid: fa2ed579ce29453ab742b554ac3d24a2, type: 2}
+    _sourceLevelPrefab: {fileID: 513411788051588595, guid: b53baa2a228b105419edae6c55a0ce18, type: 3}
+    _nextLevelPrefab: {fileID: 4743552121227763710, guid: f74524fe593382d46a62808199bdb86d, type: 3}
+  - _source: {fileID: 11400000, guid: 4c0423a6792943e2b284e473f9e1b74c, type: 2}
+    _sourceLevelPrefab: {fileID: 7026118052739777979, guid: f2266d03072c30e4d8ccf8a73a3ab404, type: 3}
+    _nextLevelPrefab: {fileID: 3469234538060691382, guid: 17bf3a99358ae994a9e4c88f8358db5e, type: 3}
+  - _source: {fileID: 11400000, guid: 37f65f160f16464d8a786d98b3cb348f, type: 2}
+    _sourceLevelPrefab: {fileID: 3469234538060691382, guid: 17bf3a99358ae994a9e4c88f8358db5e, type: 3}
+    _nextLevelPrefab: {fileID: 8835418960737341895, guid: 83db7046afd05ed499980615e1c60563, type: 3}
+  - _source: {fileID: 11400000, guid: ab927dede89b403995526cc72ef6e18a, type: 2}
+    _sourceLevelPrefab: {fileID: 909354653455416701, guid: f7c26a4e7e956af449540db38441d84d, type: 3}
+    _nextLevelPrefab: {fileID: 513411788051588595, guid: 5eae1852af1091a4c8afa106e1e53a55, type: 3}
+  - _source: {fileID: 11400000, guid: 19fdc000b294474988f69ec532d59624, type: 2}
+    _sourceLevelPrefab: {fileID: 513411788051588595, guid: 5eae1852af1091a4c8afa106e1e53a55, type: 3}
+    _nextLevelPrefab: {fileID: 4743552121227763710, guid: 593795588bdf2c046b4c7e356b0aa817, type: 3}
+  - _source: {fileID: 11400000, guid: df940436636d40a49accf7d2f8b85ac8, type: 2}
+    _sourceLevelPrefab: {fileID: 7026118052739777979, guid: 74bb1da9791b55040bee6cc38bef7e58, type: 3}
+    _nextLevelPrefab: {fileID: 3469234538060691382, guid: 2d81d317f49c05b47a6737125dd82123, type: 3}
+  - _source: {fileID: 11400000, guid: 4a740b0072c242229d3ede6e69b3800f, type: 2}
+    _sourceLevelPrefab: {fileID: 3469234538060691382, guid: 2d81d317f49c05b47a6737125dd82123, type: 3}
+    _nextLevelPrefab: {fileID: 8835418960737341895, guid: a2643e45c98e34141837591ee609f48e, type: 3}

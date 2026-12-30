@@ -3,6 +3,7 @@
 // 이 컴포넌트는 지역 상태를 별도 소유하지 않고 Match 종료 전에 구독과 정책을 해제합니다.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
@@ -30,6 +31,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private Func<bool> _mayWrite;
         private float _nextSample;
         private bool _dirty;
+        private bool _lastExpansionSuspended;
         private int _zoneCount;
         public IRegionGridSource Source => _session == null || !_session.IsDisposed ? _source : null;
         public RegionCaptureEvaluation LastEvaluation { get; private set; }
@@ -111,7 +113,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         public bool ResetPolicy(RegionPolicyMode mode, bool resetConfirmed)
         {
-            if (!resetConfirmed || !HasWriteAuthority) return false;
+            if (!resetConfirmed || !HasWriteAuthority || _session.IsExpansionSuspended) return false;
             RegionGridDefinition definition = CreateDefinition(mode, out int zoneCount);
             RegionCaptureEvaluation evaluation = null;
             IReadOnlyList<int> cells;
@@ -176,7 +178,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_controlUnit == null) throw new InvalidOperationException("Static regions require a CU Transform.");
             FieldTurretUnlockZones zones = _controller.CreateUnlockZoneDefinition(_controlUnit.position);
             zoneCount = zones.ZoneCount;
-            return WithWalkableMask(FieldTurretRegionGridAdapter.CreateDefinition(zones));
+            var definition = FieldTurretRegionGridAdapter.CreateDefinition(zones);
+            if (gameObject.scene.name == "Stage_2")
+            {
+                var parent = definition.Geometry;
+                var finer = new BattlefieldGridConfiguration(parent.Origin, parent.OriginZ,
+                    parent.MapWidth, parent.MapHeight, parent.CellsX * 2, parent.CellsY * 2);
+                var ids = new int[finer.TotalCellCount];
+                for (int y = 0; y < finer.CellsY; y++)
+                for (int x = 0; x < finer.CellsX; x++)
+                    ids[y * finer.CellsX + x] = definition.RegionIds[definition.GetCellIndex(x / 2, y / 2)];
+                definition = new RegionGridDefinition(finer, ids);
+            }
+            return WithWalkableMask(definition);
         }
 
         private void OnTurretChanged(int instanceId) => _dirty = true;
@@ -202,7 +216,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             IReadOnlyList<RegionTurretInput> inputs = FieldTurretRegionGridAdapter.CaptureTurrets(_controller, _entityIds);
             BattlefieldPoint controlUnit = ControlUnitPosition();
             _dirty = false;
-            if (!force && SameInputs(inputs, _lastInputs) && _lastControlUnitPosition == controlUnit)
+            // 전투가 끝나면 터렛 상태가 그대로여도 보류했던 확장을 다시 평가한다.
+            bool suspendExpansion = _session.IsExpansionSuspended;
+            if (!force && suspendExpansion == _lastExpansionSuspended &&
+                SameInputs(inputs, _lastInputs) && _lastControlUnitPosition == controlUnit)
             {
                 LastDynamicError = null;
                 return;
@@ -210,10 +227,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             RegionGridSnapshot basis = _source.Snapshot;
             RegionCaptureEvaluation evaluation = _dynamicPolicy.EvaluateConnected(_definition, inputs,
                 controlUnit, _dynamicInitialCells);
-            RegionUpdateStatus result = _session.UpdateRegionCapture(basis, evaluation.CellIndices, RegionCaptureUpdateMode.Replace,
+            // 동적 재계산에서는 증가와 감소가 동시에 일어날 수 있다. 기존 셀 중 유지되는 것만 남긴다.
+            IEnumerable<int> cells = evaluation.CellIndices;
+            if (suspendExpansion) cells = cells.Where(cell => basis.CapturedCells[cell]);
+            RegionUpdateStatus result = _session.UpdateRegionCapture(basis, cells, RegionCaptureUpdateMode.Replace,
                 RegionChangeKind.DynamicCapture);
             if (result != RegionUpdateStatus.Applied && result != RegionUpdateStatus.Unchanged)
                 throw new InvalidOperationException("Region input no longer belongs to the current grid revision.");
+            _lastExpansionSuspended = suspendExpansion;
             _lastInputs = inputs;
             _lastControlUnitPosition = controlUnit;
             LastEvaluation = evaluation;

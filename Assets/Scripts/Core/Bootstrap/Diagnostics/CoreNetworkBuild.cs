@@ -1,4 +1,4 @@
-// 개발 빌드에서만 Initial_Stage의 명시적 연결 API를 두 실행 파일로 검증합니다.
+// 개발 빌드에서 Stage_1의 명시적 연결 API를 두 프로세스로 검증합니다.
 // 실제 Scene/설정/지역/NetworkObject를 사용하며 게임 규칙이나 권한 구현을 대체하지 않습니다.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
@@ -41,6 +41,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public int ProcessId; public Probe[] Observations; public string[] Errors, TurretChecks; public string TurretFixtureScope;
         }
         private string _role, _run, _path, _step, _firstMatch, _lastMatch, _lastDescriptor;
+        private ulong _leavingConnection;
+        private PlayerId _guestId;
+        private GameObject _guestActor;
+        private Vector2 _guestPosition;
+        private int _guestHealth;
+        private PlayerActorIdentity _ally;
+        private double _handoffTime;
         private ushort _port;
         private InitialStageNetworkBinding _binding;
         private NgoNetworkSession _session;
@@ -56,25 +63,33 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private long _dynamicRevision;
         private ulong _firstAnchor;
         private long _rateEnvironmentRevision;
+        private bool _observedEarlyEnvironment;
         private bool _terminal;
         private string _environmentDescriptor;
         private readonly Dictionary<long, string> _environmentHashes = new Dictionary<long, string>();
+
+        /// <summary>검사 실행과 임시 저장소 선택에서 같은 역할만 인정합니다.</summary>
+        public static string ReadRole(string[] args)
+        {
+            string role = Option(args, "--core-network-role");
+            return role == "host" || role == "client" ? role : null;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void LaunchIfRequested()
         {
             string[] args = Environment.GetCommandLineArgs();
-            string role = Option(args, "--core-network-role");
-            if (string.IsNullOrEmpty(role)) return;
+            string role = ReadRole(args);
+            if (role == null) return;
             var binding = Object.FindAnyObjectByType<InitialStageNetworkBinding>();
-            if (binding == null) throw new InvalidOperationException("The build probe requires the authored Initial_Stage.");
+            if (binding == null) throw new InvalidOperationException("The build probe requires the Stage_1 network binding.");
             binding.ConfigureEntry(InitialStageNetworkEntry.Manual);
             var owner = new GameObject("Core Network Build Validation");
             DontDestroyOnLoad(owner);
             var runner = owner.AddComponent<CoreNetworkBuild>();
             runner._role = role; runner._run = Option(args, "--core-network-run");
             runner._path = Option(args, "--core-network-result");
-            if ((role != "host" && role != "client") || string.IsNullOrEmpty(runner._run) ||
+            if (string.IsNullOrEmpty(runner._run) ||
                 string.IsNullOrEmpty(runner._path) || !ushort.TryParse(Option(args, "--core-network-port"), out runner._port))
             { runner.Fail("Invalid development probe arguments."); return; }
             runner._binding = binding; runner.Move("Connect");
@@ -98,6 +113,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_errors.Count > 0) throw new InvalidOperationException(_errors[0]);
                 if (Time.realtimeSinceStartup > _deadline)
                     throw new TimeoutException($"Step={_step}; connection={_session?.State}; Match={_binding?.Matches?.Phase}; detail={_binding?.LastFailure}");
+                if (_step == "WaitAlly" || _step == "WaitHostResult")
+                {
+                    _probe.Pump();
+                    ObserveGuestLeave();
+                    return;
+                }
                 if (_step == "ClientClosing")
                 {
                     _probe.Pump();
@@ -153,6 +174,27 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     if (!_binding.TryStartMatch()) throw new InvalidOperationException("Host start rejected despite readiness.");
                     Move(disconnect ? "WaitDisconnectAck" : restart ? "WaitRestartAck" : "WaitStaticAck");
                 }
+                else if (_step == "WaitFieldViews")
+                {
+                    var stage = _binding.GetComponent<InitialStageCompositionRoot>();
+                    var match = _binding.Matches.Descriptor.Config.MatchId;
+                    if (stage.GetPlayerViewBounds(default).Count != 0)
+                        throw new InvalidOperationException("A different Match received live camera bounds.");
+                    var views = stage.GetPlayerViewBounds(match);
+                    if (views.Count != 2) return;
+                    foreach (var member in _binding.Matches.Descriptor.Participants)
+                    {
+                        var actor = member.IsHost ? stage.LocalPlayerActors[member.PlayerId] :
+                            _binding.TryGetRemoteAuthorityActor(member.ConnectionId, out var remote) ? remote : null;
+                        // 이 2인 검사는 조회 순서(Host, Guest)대로 각자의 화면을 따로 검사합니다.
+                        int viewIndex = member.IsHost ? 0 : 1;
+                        if (actor == null || !views[viewIndex].Contains(actor.transform.position))
+                            throw new InvalidOperationException("A field camera does not cover its player.");
+                    }
+                    Debug.Log("CORE_NETWORK_PROBE_FIELD_VIEWS count=2");
+                    Time.timeScale = 0;
+                    Move("WaitClockPauseAck");
+                }
                 else if (_step == "WaitTurretCommands" && _turretProbe.Completed)
                 {
                     if (!_binding.GetComponent<RegionSceneBinding>().ResetPolicy(RegionPolicyMode.Dynamic, true))
@@ -164,6 +206,84 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
             }
             catch (Exception error) { Fail(error.ToString()); }
+        }
+
+        private void RequestDisconnect(ulong sender)
+        {
+            var message = new Probe { Run = _run, Phase = "DisconnectNow" };
+            if (!_probe.TrySend(sender, Encoding.UTF8.GetBytes(JsonUtility.ToJson(message))))
+                throw new InvalidOperationException("Disconnect instruction could not be queued.");
+        }
+
+        private void DamageControlUnit()
+        {
+            var target = _binding.GetComponent<RegionSceneBinding>().ControlUnit.GetComponents<MonoBehaviour>()
+                .OfType<IDamageableTarget>().Single(item => item is IControlUnitVitals);
+            if (!target.ApplyDamage(target.CurrentHealth))
+                throw new InvalidOperationException("The authored CU rejected the validation damage.");
+        }
+
+        private void BeginGuestLeave(ulong sender)
+        {
+            _leavingConnection = sender;
+            if (!_binding.Matches.TryResolveParticipant(sender, out _guestId) ||
+                !_binding.TryGetRemoteAuthorityActor(sender, out _guestActor))
+                throw new InvalidOperationException("The Guest never registered on the Host.");
+            var health = _guestActor.GetComponent<IDamageableTarget>();
+            if (!health.ApplyDamage(37)) throw new InvalidOperationException("Guest damage was rejected.");
+            _guestHealth = health.CurrentHealth;
+            // 출격 지점에서 그대로 검사하면 새 캐릭터가 초기 위치에 생성되는 버그를 놓칩니다.
+            _guestPosition = (Vector2)_guestActor.transform.position + Vector2.right * 1.5f;
+            _guestActor.GetComponent<Rigidbody2D>().position = _guestPosition;
+            _guestActor.transform.position = _guestPosition;
+            RequestDisconnect(sender);
+            Move("WaitAlly");
+        }
+
+        private void ObserveGuestLeave()
+        {
+            var match = _binding.Matches;
+            if (match.Descriptor?.Config.MatchId.Value != _lastMatch)
+                throw new InvalidOperationException("Guest exit changed the Host match.");
+            if (_step == "WaitHostResult")
+            {
+                if (match.Completion == null) return;
+                if (match.Completion.Result.Outcome != MatchOutcome.Defeat || match.HasPendingCompletion ||
+                    !_binding.TryEndMatch()) throw new InvalidOperationException("Host result did not settle.");
+                Move("WaitDisconnected");
+                return;
+            }
+            if (!match.IsGameplayRunning) throw new InvalidOperationException("Host stopped on Guest exit.");
+            if (match.TryResolveParticipant(_leavingConnection, out _)) return;
+            if (_binding.TryGetRemoteAuthorityActor(_leavingConnection, out _))
+                throw new InvalidOperationException("The departed connection still has input authority.");
+            var clock = _binding.GetComponent<InitialStageCompositionRoot>().MatchTime;
+            if (_ally == null)
+            {
+                var actors = Object.FindObjectsByType<PlayerActorIdentity>(FindObjectsSortMode.None);
+                var current = actors.Single(actor => actor.PlayerId == _guestId);
+                if (current.gameObject == _guestActor) return;
+                var hp = current.GetComponent<IDamageableTarget>();
+                if (actors.Length != 2 || !current.GetComponent<PlayerMatchPresence>().CanReport ||
+                    hp.CurrentHealth != _guestHealth || Vector2.Distance(current.transform.position, _guestPosition) > .5f)
+                    throw new InvalidOperationException($"Invalid Ally handoff: count={actors.Length}, hp={hp.CurrentHealth}/{_guestHealth}, pos={current.transform.position}/{_guestPosition}.");
+                var app = Object.FindAnyObjectByType<AppRoot>();
+                using (app.TryPauseMatchFromTacticalMap())
+                    if (!app.CanPlanDuringTacticalPause())
+                        throw new InvalidOperationException("The departed Guest still blocks tactical pause.");
+                if (clock.Snapshot.IsPaused)
+                    throw new InvalidOperationException("The tactical clock did not resume.");
+                _ally = current;
+                _handoffTime = clock.ElapsedSeconds;
+                Debug.Log($"CORE_ALLY_HANDOFF player={_guestId.Value} hp={_guestHealth} position={current.transform.position} actors={actors.Length} tacticalPause=passed");
+            }
+            float distance = Vector2.Distance(_ally.transform.position, _guestPosition);
+            if (clock.ElapsedSeconds - _handoffTime < 1 || distance < .75f) return;
+            Debug.Log($"CORE_ALLY_MOVED distance={distance} elapsed={clock.ElapsedSeconds - _handoffTime}");
+            _observations.Add(new Probe { Phase = "Ally", Run = _run, Match = _lastMatch,
+                Player = _guestId.Value, MatchGameSeconds = clock.ElapsedSeconds });
+            DamageControlUnit();
+            Move("WaitHostResult");
         }
 
         private bool IsMatchClean()
@@ -246,6 +366,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 presentation.Controller.RegionGridId != snapshot.GridId || presentation.Controller.RegionRevision != snapshot.Revision ||
                 presentation.Controller.RegionMode != snapshot.Mode) return;
             var actors = Object.FindObjectsByType<PlayerActorIdentity>(FindObjectsSortMode.None);
+            var partner = _binding.FieldPartner;
+            if (!partner.HasValue || partner.Value.MaxHealth <= 0 ||
+                partner.Value.Player != descriptor.Participants.Single(member => member.IsHost).PlayerId) return;
             if (!_binding.Matches.TryResolveParticipant(_session.LocalConnectionId, out PlayerId player) ||
                 actors.Length != 1 || actors[0].PlayerId != player) return;
             var localCamera = CameraManager.Current;
@@ -266,9 +389,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_sent.Contains(_lastMatch + "/ClockRate") && matchTime.Snapshot.Rate == 1 &&
                     environment.Revision > _rateEnvironmentRevision) phaseName = "ClockReset";
             }
-            if (phaseName == "ClockRate") _rateEnvironmentRevision = environment.Revision;
+            // 환경과 게임 시계는 서로 다른 채널로 도착합니다. 먼저 수신한 환경 갱신을 진단 기록에 남깁니다.
+            if (phaseName == "ClockRate" && _sent.Contains(_lastMatch + "/ClockRate") &&
+                environment.Revision > _rateEnvironmentRevision && !_observedEarlyEnvironment)
+            {
+                _observedEarlyEnvironment = true;
+                Debug.Log($"CORE_NETWORK_PROBE_ENV_BEFORE_CLOCK {_rateEnvironmentRevision} -> {environment.Revision}");
+            }
             if ((phaseName == "Dynamic" || phaseName == "Release") && cycle.Phase != DayNightPhase.Night) return;
             if (phaseName == "Dynamic") { _dynamicCount = snapshot.CapturedCellCount; _dynamicRevision = snapshot.Revision; }
+            if (phaseName == "Restart" && !_sent.Contains(_lastMatch + "/Restart"))
+                CheckPartnerVisibility(actors[0].gameObject);
             SendOnce(new Probe
             {
                 Phase = phaseName, Match = snapshot.MatchId.Value, Descriptor = _lastDescriptor,
@@ -285,12 +416,27 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 EnvironmentHash = Hash(EnvironmentReplicationCodec.Encode(new EnvironmentReplicationFrame(descriptor.DescriptorId, environment)))
             });
         }
+        // 각 매치 마지막 프레임에 Host의 원격 캐릭터와 양쪽 로컬 캐릭터를 차례로 검사합니다.
+        private void CheckPartnerVisibility(GameObject actor, bool remote = false)
+        {
+            if (!_binding.FieldPartner.HasValue)
+                throw new InvalidOperationException("Missing field partner before leaving.");
+            // 비활성 중 조회나 Pump 없이 복귀해도 이전 관측이 살아나면 안 됩니다.
+            actor.SetActive(false);
+            actor.SetActive(true);
+            if (_binding.FieldPartner.HasValue)
+                throw new InvalidOperationException("Stale partner reappeared before a new observation.");
+            Debug.Log("CORE_NETWORK_PROBE_PARTNER_REENTRY " + _role + (remote ? " remote" : " local"));
+        }
+
         private void SendOnce(Probe value)
         {
             string key = value.Match + "/" + value.Phase;
             if (_sent.Contains(key)) return;
             value.Run = _run;
             if (!_probe.TrySend(0, Encoding.UTF8.GetBytes(JsonUtility.ToJson(value)))) return;
+            // Host가 받은 2배속 시점과 같은 기준을 보존해야 먼저 온 환경 갱신도 판별할 수 있습니다.
+            if (value.Phase == "ClockRate") _rateEnvironmentRevision = value.EnvironmentRevision;
             _sent.Add(key); _observations.Add(value);
             Debug.Log("CORE_NETWORK_PROBE_CLIENT " + value.Phase + " " + value.Match);
         }
@@ -323,8 +469,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         packet.CompletionHash != Hash(MatchLifecycleCodec.Encode(MatchLifecycleSignalKind.Completed,
                             new MatchLifecycleSignal(completion.Result.MatchId, _binding.Matches.Descriptor.DescriptorId, completion))))
                         throw new InvalidOperationException("The actual CU completion/result screen differed across processes.");
-                    if (!_probe.TrySend(sender, Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Probe { Run = _run, Phase = "DisconnectNow" }))))
-                        throw new InvalidOperationException("Disconnect instruction could not be queued.");
+                    RequestDisconnect(sender);
                     Move("WaitDisconnected"); return;
                 }
                 if (_step == "WaitEndedAck" || _step == "WaitFinalEndedAck")
@@ -348,8 +493,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_step == "WaitStaticAck" && packet.Phase == "Static")
                 {
                     _firstAnchor = packet.Anchor;
-                    Time.timeScale = 0;
-                    Move("WaitClockPauseAck");
+                    Move("WaitFieldViews");
                 }
                 else if (_step == "WaitClockPauseAck" && packet.Phase == "ClockPaused")
                 {
@@ -385,6 +529,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     bool restart = packet.Phase == "Restart";
                     if (restart && packet.Anchor == _firstAnchor) throw new InvalidOperationException("Restart reused the old live anchor.");
+                    if (restart)
+                    {
+                        var host = _binding.Matches.Descriptor.Participants.Single(member => member.IsHost);
+                        CheckPartnerVisibility(_binding.GetComponent<InitialStageCompositionRoot>().LocalPlayerActors[host.PlayerId]);
+                    }
+                    else
+                    {
+                        if (!_binding.TryGetRemoteAuthorityActor(sender, out var remote))
+                            throw new InvalidOperationException("Missing remote actor before field exit.");
+                        CheckPartnerVisibility(remote, remote: true);
+                    }
                     _lastMatch = packet.Match;
                     if (!_binding.TryEndMatch()) throw new InvalidOperationException("Host end rejected.");
                     Move(restart ? "WaitFinalEndedAck" : "WaitEndedAck");
@@ -392,10 +547,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_step == "WaitDisconnectAck" && packet.Phase == "Disconnect")
                 {
                     _lastMatch = packet.Match;
-                    var target = _binding.GetComponent<RegionSceneBinding>().ControlUnit.GetComponents<MonoBehaviour>()
-                        .OfType<IDamageableTarget>().Single(item => item is IControlUnitVitals);
-                    if (!target.ApplyDamage(target.CurrentHealth))
-                        throw new InvalidOperationException("The authored CU rejected the validation damage.");
+                    if (Environment.GetCommandLineArgs().Contains("--core-guest-leave"))
+                    {
+                        BeginGuestLeave(sender);
+                        return;
+                    }
+                    DamageControlUnit();
                     // 기존 CU는 읽기 계약을 제공하고 Scene Update가 완료를 판정합니다.
                     // 여기서 동기 완료를 강제하지 않고 Client 결과 응답에서 Host 결과와 함께 검증합니다.
                     Move("WaitCompletionAck");

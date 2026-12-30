@@ -27,8 +27,8 @@ namespace TeamHJD.Game.Presentation
         private readonly RectTransform _generalContent, _gameplayContent, _audioContent, _debugContent;
         private readonly Button _generalTab, _gameplayTab, _audioTab, _debugTab, _reset, _advance, _auto;
         private readonly (Button button, TMP_Text value) _minimap, _overview, _compact, _territory, _turretInfo, _reveal;
-        private readonly (Button button, TMP_Text value) _facilityAlerts, _reduceMotion;
-        private readonly (Button button, TMP_Text value) _lowFacilityHealth, _facilityHitHold;
+        private readonly (Button button, TMP_Text value) _facilityAlerts, _reduceMotion, _terrainDetail;
+        private readonly (Button button, TMP_Text value) _lowFacilityHealth, _facilityHitHold, _teammateBearing;
         private readonly RectTransform _lowFacilityChoices;
         private readonly Button[] _lowFacilityOptions;
         private static readonly int[] LowHealthOptions = { 0, 10, 25, 40 };
@@ -127,16 +127,26 @@ namespace TeamHJD.Game.Presentation
                 _display.FacilityHitHoldSeconds = _display.FacilityHitHoldSeconds switch { 0 => 8, 8 => 2, _ => 0 };
                 RefreshLabels();
             });
-            _facilityAlerts = MakeOption("Facility alerts", "시설 경보 위치", _generalContent, Left, 511, HudWidth, () =>
+            _terrainDetail = MakeOption("Map terrain detail", "지도 지형", _generalContent, Left, 511, HudWidth, () =>
+            {
+                _display.ShowTerrainDetail = !_display.ShowTerrainDetail;
+                RefreshLabels();
+            });
+            _facilityAlerts = MakeOption("Facility alerts", "시설 경보 위치", _generalContent, Left, 588, HudWidth, () =>
             {
                 _display.FacilityAlerts = _display.FacilityAlerts == FacilityAlertPlacement.ScreenEdge
                     ? FacilityAlertPlacement.AroundPlayer : FacilityAlertPlacement.ScreenEdge;
                 SelectPreview(true);
                 RefreshLabels();
             });
-            _reduceMotion = MakeOption("Reduce HUD motion", "동작 효과", _generalContent, Left, 588, HudWidth, () =>
+            _reduceMotion = MakeOption("Reduce HUD motion", "동작 효과", _generalContent, Left, 665, HudWidth, () =>
             {
                 _display.ReduceHudMotion = !_display.ReduceHudMotion;
+                RefreshLabels();
+            });
+            _teammateBearing = MakeOption("Teammate bearing", "동료 방향", _gameplayContent, GameplayRight, 613, HudWidth, () =>
+            {
+                _display.ShowTeammateBearing = !_display.ShowTeammateBearing;
                 RefreshLabels();
             });
             _lowFacilityChoices = NewRect("Low facility health options", _gameplayContent);
@@ -413,6 +423,7 @@ namespace TeamHJD.Game.Presentation
         public void RefreshLabels()
         {
             _minimap.value.text = _display.ShowFieldMinimap ? "켜짐" : "꺼짐";
+            _terrainDetail.value.text = _display.ShowTerrainDetail ? "상세" : "간소화";
             _overview.value.text = _display.ShowTacticalOverview ? "표시" : "숨김";
             _compact.value.text = !_display.ShowFieldMinimap ? "꺼짐" : _display.CompactMinimap ? "작게" : "기본";
             _compact.button.interactable = _display.ShowFieldMinimap;
@@ -433,6 +444,7 @@ namespace TeamHJD.Game.Presentation
             _reduceMotion.value.text = _display.ReduceHudMotion ? "최소화" : "기본";
             _lowFacilityHealth.value.text = FacilityThreshold(_display.LowFacilityHealthPercent);
             _facilityHitHold.value.text = _display.FacilityHitHoldSeconds > 0 ? $"{_display.FacilityHitHoldSeconds}초" : "기본";
+            _teammateBearing.value.text = _display.ShowTeammateBearing ? "표시" : "숨김";
             _reveal.value.text = _display.RevealFieldForDebug ? "켜짐" : "꺼짐";
             for (int i = 0; i < _dockChoices.Length; i++) SetChoiceState(_dockChoices[i], i == (int)_display.SkillDock);
             for (int i = 0; i < _inputChoices.Length; i++) SetChoiceState(_inputChoices[i], i == (int)_display.SkillInput);
@@ -465,6 +477,7 @@ namespace TeamHJD.Game.Presentation
                 body.Add(_lowFacilityHealth.button);
                 if (_lowFacilityChoices.gameObject.activeSelf) body.AddRange(_lowFacilityOptions);
                 body.Add(_facilityHitHold.button);
+                body.Add(_teammateBearing.button);
             }
             else
             {
@@ -472,6 +485,7 @@ namespace TeamHJD.Game.Presentation
                 body.AddRange(_dockChoices);
                 body.Add(_minimap.button);
                 if (_compact.button.interactable) body.Add(_compact.button);
+                body.Add(_terrainDetail.button);
                 body.Add(_facilityAlerts.button);
                 body.Add(_reduceMotion.button);
                 body.Add(_sizePreview);
