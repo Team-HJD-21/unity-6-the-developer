@@ -4,6 +4,12 @@ Shader "Field/WaterSurfaceWaves"
     {
         [PerRendererData] _MainTex ("Distance", 2D) = "white" {}
         _Speed ("Cells per second", Float) = 1.5
+        _PondFish ("Pond fish shadows", Float) = 0
+        _PondFishSizeRange ("Pond fish size range", Vector) = (.7,1.35,0,0)
+        _PondFishFrequency ("Pond fish frequency", Range(0,1)) = 1
+        _PondFishSpeed ("Pond fish speed", Range(.1,3)) = 1
+        _PondFishShadowStrength ("Pond fish shadow strength", Range(0,.75)) = .38
+        _ShelteredInlet ("Sheltered inlet bounds", Vector) = (0,0,0,0)
         _ProfileEnabled ("Water flow profile enabled", Float) = 0
         _River ("River mode", Float) = 0
         _RiverDirection ("River direction", Vector) = (0,-1,0,0)
@@ -83,7 +89,50 @@ Shader "Field/WaterSurfaceWaves"
                 return frac((h.x + h.y) * h.z);
             }
 
-            half4 lake(float2 p, float d, float edge, float footprint)
+            float4 _ShelteredInlet;
+            float _PondFish;
+            float4 _PondFishSizeRange;
+            float _PondFishFrequency, _PondFishSpeed, _PondFishShadowStrength;
+
+            float pondFishShadow(float2 p, float time)
+            {
+                const float patchSize = 7;
+                float2 patch = floor(p / patchSize);
+                float cycle = time / 9 + hashLake(patch + 101);
+                float age = frac(cycle);
+                float2 passKey = patch + floor(cycle) * float2(13, 37);
+                if (age >= .9 || hashLake(passKey + 79) >= _PondFishFrequency) return 0;
+
+                float travel = age / .9;
+                float side = hashLake(passKey + 11) < .5 ? -1 : 1;
+                float bend = travel * 6.283185 + hashLake(passKey + 43) * 6.283185;
+                float2 center = float2(3.5 + side * (travel - .5) * 4.5,
+                    2.15 + 2.7 * hashLake(passKey + 61) + .48 * sin(bend));
+                float2 facing = normalize(float2(side * 4.5, 3.016 * cos(bend)));
+                float2 delta = p - patch * patchSize - center;
+                float2 bodyPoint = float2(dot(delta, facing), dot(delta, float2(-facing.y, facing.x)));
+                float size = lerp(_PondFishSizeRange.x, _PondFishSizeRange.y, hashLake(passKey + 137));
+                bodyPoint /= size;
+                float2 body = (bodyPoint - float2(.05, 0)) / float2(.57, .23);
+                float bodyMask = 1 - smoothstep(.75, 1.15, dot(body, body));
+
+                float tailDistance = -bodyPoint.x - .30;
+                float tailCenter = sin(time * 9 + hashLake(passKey + 47) * 6.283185) * tailDistance * .52;
+                float tailMask = step(0, tailDistance) * (1 - step(.38, tailDistance))
+                    * (1 - smoothstep(.82, 1.1, abs(bodyPoint.y - tailCenter) / (.045 + .44 * max(0, tailDistance))));
+                float visibility = smoothstep(.06, .23, travel) * (1 - smoothstep(.76, .97, travel));
+                return max(bodyMask, .8 * tailMask) * visibility;
+            }
+
+            float pondFishOpacity(float2 p, float depth, float coverage, float footprint)
+            {
+                if (_PondFish <= .5 || _PondFishFrequency <= 0 || _PondFishShadowStrength <= 0) return 0;
+                float time = floor(_Time.y * _PondFishSpeed * 12) / 12;
+                return _PondFishShadowStrength * pondFishShadow(p, time) * coverage
+                    * smoothstep(.68, 1.6, depth) * (1 - smoothstep(.12, .42, footprint));
+            }
+
+            half4 lake(float2 p, float d, float edge, float footprint, float sheltered)
             {
                 float speedScale = _ProfileEnabled > .5 ? _Speed / 1.5 : 1;
                 float time = floor(_Time.y * speedScale * 12) / 12;
@@ -94,7 +143,7 @@ Shader "Field/WaterSurfaceWaves"
                 local.x += .11 * sin(phase);
                 float2 delta = abs(local);
                 float glint = (1 - step(.07, min(delta.x,delta.y))) * (1 - step(.19,max(delta.x,delta.y)));
-                float flash = (1 - smoothstep(.01,.055,abs(frac(time * .083 + seed) - .5))) * glint;
+                float flash = (1 - smoothstep(.01, lerp(.055,.14,sheltered), abs(frac(time * lerp(.083,.19,sheltered) + seed) - .5))) * glint;
                 float ripple = (1 - step(.07,delta.y)) * (1 - step(.29,delta.x)) * (.5 + .5 * sin(phase));
 
                 float2 zone = floor(p / 8);
@@ -106,9 +155,10 @@ Shader "Field/WaterSurfaceWaves"
                 float ring = (1 - step(.075, abs(radius - .12 - age * .78)))
                            * smoothstep(0,.15,age) * (1 - smoothstep(.45,1,age));
                 float fade = edge * smoothstep(.48,1.25,d) * (1 - smoothstep(.12,.42,footprint));
-                float light = (.105 * ripple + .52 * flash + .24 * ring) * fade;
+                float light = (.105 * ripple + lerp(.52,.95,sheltered) * flash + .24 * ring * (1 - sheltered)) * fade;
+                float shadow = pondFishOpacity(p, d, edge, footprint);
                 return half4(half3(1.1,1,.85) * light * _LakeStrength * _WaveTint.rgb,
-                             saturate(.09 * smoothstep(1,8,d) * edge * _DepthStrength));
+                             saturate(.09 * smoothstep(1,8,d) * edge * _DepthStrength + shadow));
             }
 
             float riverRipples(float2 p, float footprint)
@@ -208,7 +258,7 @@ Shader "Field/WaterSurfaceWaves"
                 float foamBreaks = smoothstep(.16, 1.05, shoreNoise + .22 * sin(_Time.y * 1.15 + cell.y * .67));
                 float bankFoam = foamBand * foamBreaks * coverage * (1 - smoothstep(.15, .58, footprint));
 
-                half3 stillLight = lake(p, bankDistance, edge, footprint).rgb;
+                half3 stillLight = lake(p, bankDistance, edge, footprint, 0).rgb;
                 float fallTime = _Time.y * (_Speed * 3.8);
                 float3 fall = waterfallProfile(cell, fallTime);
                 float plunge = fall.y;
@@ -246,7 +296,7 @@ Shader "Field/WaterSurfaceWaves"
                     float flowWeight = smoothstep(0, 1, riverField.a);
                     float shallow = (1 - smoothstep(.35, 2.6, bankDistance)) * coverage;
                     float depth = smoothstep(2.0, distanceLimit, bankDistance) * coverage;
-                    half3 stillLight = lake(p, bankDistance, coverage, footprint).rgb;
+                    half3 stillLight = lake(p, bankDistance, coverage, footprint, 0).rgb;
                     half3 riverLight = half3(.74,1,1.08) * .18 * riverRipples(p, footprint)
                                        * smoothstep(.55,1.65,bankDistance) * coverage
                                        * _RiverStrength * _WaveTint.rgb;
@@ -259,10 +309,14 @@ Shader "Field/WaterSurfaceWaves"
                                   + half3(.76,.96,1.02) * (.064 * foam * _FoamStrength) * _WaveTint.rgb
                                   + (half3(.055,.10,.091) * shallow + half3(0,.025,.068) * depth)
                                     * _DepthTint.rgb * _DepthStrength;
-                    return half4(color, saturate(.26 * depth * _DepthStrength));
+                    float shadow = pondFishOpacity(p, bankDistance, coverage, footprint) * (1 - flowWeight);
+                    return half4(color, saturate(.26 * depth * _DepthStrength + shadow));
                 }
 
-                if (cellData.a < .75) return lake(p, d, smoothstep(.56, 1.0, field.b), footprint);
+                float2 inletEdge = min(p - _ShelteredInlet.xy, _ShelteredInlet.zw - p);
+                float sheltered = smoothstep(0, 3, min(inletEdge.x, inletEdge.y));
+                if (cellData.a < .75 || sheltered >= 1)
+                    return lake(p, d, smoothstep(.56, 1.0, field.b), footprint, sheltered);
                 // 물가 장식 타일 앞에서 파도가 한 줄로 끊기지 않도록 위치마다 소멸 거리를 달리한다.
                 float breakup = .18 * sin(dot(p, float2(4.1, 2.7))) + .12 * sin(dot(p, float2(-2.5, 5.3)));
                 float shore = smoothstep(1.25, 2.75, d + breakup);
@@ -271,8 +325,11 @@ Shader "Field/WaterSurfaceWaves"
                 float depth = smoothstep(2.0, distanceLimit, d) * edge;
                 half3 highlight = half3(1.1,1,.8) * (shoreWave(p, d, footprint) * strength * _ShoreStrength * _FoamStrength)
                                   * _WaveTint.rgb;
-                return half4(highlight + half3(0,.04,.10) * depth * _DepthTint.rgb * _DepthStrength,
+                half4 coast = half4(highlight + half3(0,.04,.10) * depth * _DepthTint.rgb * _DepthStrength,
                              saturate(.38 * depth * _DepthStrength));
+                if (sheltered > 0)
+                    return lerp(coast, lake(p, d, edge, footprint, 1), sheltered);
+                return coast;
             }
             ENDHLSL
         }

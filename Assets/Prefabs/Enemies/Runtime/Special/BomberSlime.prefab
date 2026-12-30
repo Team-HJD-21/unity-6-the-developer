@@ -159,7 +159,7 @@ PrefabInstance:
     - target: {fileID: 4829987614306498064, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
       propertyPath: enemyAbility
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 4897135241100580137}
     - target: {fileID: 6911654934964883086, guid: 0df03b7363f2f4e45836934de23ca230, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.15

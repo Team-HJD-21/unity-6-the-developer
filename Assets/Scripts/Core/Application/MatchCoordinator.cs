@@ -67,11 +67,13 @@ namespace TeamHJD.Game.Application
         }
 
         /// <summary>Scene이 영속 실행 ID를 읽은 뒤 실제 Field 사건 원본을 연결합니다. 콘텐츠 미연결은 Snapshot에 남깁니다.</summary>
-        public void ConfigureStageProgression(Guid run, IMatchClock fieldClock, IFieldBossSpawnService spawns)
+        public void ConfigureStageProgression(Guid run, IMatchClock fieldClock, IFieldBossSpawnService spawns,
+            IFieldBossGroupStatus groups = null)
         {
             if (_disposed || StageProgression != null) throw new InvalidOperationException("Configure Stage progression once.");
             StageProgression = new StageProgression(MatchId, run, fieldClock,
-                () => IsGameplayRunning && Recovery?.IsRecoveryPending != true, spawns);
+                () => IsGameplayRunning && Recovery?.IsRecoveryPending != true, spawns, groups);
+            _session.StageProgression = StageProgression;
             // 진행/사망 사실만 제공합니다. 최종 승리 정책이 확정되기 전에는 자동으로 Match를 완료하지 않습니다.
         }
 

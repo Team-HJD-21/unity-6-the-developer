@@ -42,7 +42,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 073797afb82c5a1438f328866b10b3f0, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.2D.Runtime::UnityEngine.Rendering.Universal.Light2D
   m_ComponentVersion: 3
   m_LightType: 1
@@ -395,7 +395,7 @@ GameObject:
   - component: {fileID: 9000000000000000220}
   - component: {fileID: 8934477834323520299}
   m_Layer: 13
-  m_Name: Gun1
+  m_Name: GunMK1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -750,7 +750,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f7f32dda51284ec4967d1943303e21e8, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: TeamHJD.Game.FieldTurrets::TeamHJD.Game.FieldTurrets.FieldTurretLedIndicator
   _lockedSprite: {fileID: -289851069, guid: 10689690acd0c3347a06211ea16ae083, type: 3}
   _onSprite: {fileID: 396865005, guid: b6cdafc8f19a3674287deca0023190bb, type: 3}
@@ -944,7 +944,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9809bf1345abc5648af68b3a82653f08, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: NavMeshPlus::NavMeshPlus.Components.NavMeshModifier
   m_OverrideArea: 1
   m_Area: 1

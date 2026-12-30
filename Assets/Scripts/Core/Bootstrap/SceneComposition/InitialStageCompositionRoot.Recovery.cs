@@ -17,6 +17,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private MissionRecoveryLedger _recoveryLedger;
         private IDisposable _recoveryPause;
         private bool _recoveryBusy;
+        private Guid _observedFieldCheckpoint;
         public MatchRecovery Recovery => _coordinator?.Recovery;
         public string RecoveryError { get; private set; }
         public bool IsRecovering => _recoveryBusy;
@@ -45,6 +46,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_recoveryLedger.PendingFailure == Guid.Empty) return;
             Guid failure = _recoveryLedger.PendingFailure;
             Recovery.AdoptPendingRecovery(failure);
+            ResetSafetyExperience(failure);
             Recovery.CompleteRecovery(failure);
             FlushGrowthSaves();
             (_matchHost as AppRoot)?.CompleteMissionRecovery();
@@ -53,10 +55,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var service = Recovery;
             if (service == null) return;
-            var checkpoint = BossStartCheckpoint ?? Checkpoints;
-            var saved = checkpoint?.LastSavedData;
-            if (saved != null && !service.IsRecoveryPending)
-                _recoveryLedger.RecordCheckpoint(checkpoint.LastSavedSlot, saved.CheckpointId);
+            // 이전 필드 저장이 매 프레임 보스전 직전의 새 저장을 덮지 않게 한다.
+            var saved = Checkpoints?.LastSavedData;
+            if (saved != null && saved.CheckpointId != _observedFieldCheckpoint && !service.IsRecoveryPending)
+            {
+                _observedFieldCheckpoint = saved.CheckpointId;
+                _recoveryLedger.RecordCheckpoint(Checkpoints.LastSavedSlot, saved.CheckpointId);
+            }
             service.Pump();
         }
         private void OnRecoveryFailure(Guid failure, bool allowed, string reason)
@@ -90,50 +95,41 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             try
             {
                 FlushGrowthSaves();
-                if (BossStartCheckpoint != null && BossBattlePhase == StageBossBattlePhase.Battle)
-                {
-                    var gameplay = _coordinator.GameplayCancellation;
-                    var data = await app.ReadCheckpointAsync(service.Ledger.LastCheckpoint, gameplay);
-                    gameplay.ThrowIfCancellationRequested();
-                    if (data == null || data.CheckpointId != service.Ledger.LastCheckpointId)
-                        throw new InvalidOperationException("보스전 시작 안전장치가 없거나 교체되었습니다.");
-                    _finalSceneOperation.Scene.GetRootGameObjects()
-                        .SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true))
-                        .OfType<IFinalBattleBossSource>().Single().AbandonAttemptForRecovery();
-                    var restored = BossStartCheckpoint.Restore(data, cancellation: gameplay);
-                    if (restored.Status != CheckpointOperationStatus.Restored)
-                        throw new InvalidOperationException("보스전 복원 실패: " + restored.Reason, restored.Error);
-                    _bossActor = FindPreparedBossActor();
-                    service.CompleteRecovery(failure);
-                    FlushGrowthSaves(); app.CompleteMissionRecovery();
-                    using var introPause = _matchTime.AcquirePause("BossRecoveryIntro");
-                    _recoveryPause.Dispose(); _recoveryPause = null;
-                    await _bossPresentation.ShowBattleIntroAsync(_bossActor, "감염된 트리언트", gameplay);
-                    return;
-                }
-                await LeaveFinalBattleForRecoveryAsync();
-                if (!service.Ledger.LastCheckpoint.IsEmpty)
+                bool fromBoss = BossBattlePhase == StageBossBattlePhase.Battle;
+                var ledger = service.Ledger;
+                bool beforeFinal = BossStartCheckpoint?.LastSavedData?.CheckpointId == ledger.LastCheckpointId &&
+                    BossStartCheckpoint.LastSavedSlot.Equals(ledger.LastCheckpoint);
+                if (fromBoss && (!beforeFinal || StageProgress.FinalBoss != _preparedBossId || StageProgress.FinalBossDefeated))
+                    throw new InvalidOperationException("현재 보스전의 전장 저장과 일치하지 않습니다.");
+                if (!ledger.LastCheckpoint.IsEmpty)
                 {
                     if (app == null) throw new InvalidOperationException("Checkpoint recovery requires its App store owner.");
-                    var checkpoints = Checkpoints;
+                    var checkpoints = beforeFinal ? BossStartCheckpoint : Checkpoints;
                     var gameplay = _coordinator.GameplayCancellation;
-                    var data = await app.ReadCheckpointAsync(service.Ledger.LastCheckpoint, gameplay);
+                    var data = await app.ReadCheckpointAsync(ledger.LastCheckpoint, gameplay);
                     gameplay.ThrowIfCancellationRequested();
-                    if (this == null || !HasCurrentMatch || Checkpoints != checkpoints)
+                    if (this == null || !HasCurrentMatch || (beforeFinal ? BossStartCheckpoint : Checkpoints) != checkpoints)
                         throw new OperationCanceledException("The recovery Scene ended while reading its checkpoint.");
-                    if (data == null || data.CheckpointId != service.Ledger.LastCheckpointId)
+                    if (data == null || data.CheckpointId != ledger.LastCheckpointId)
                         throw new InvalidOperationException("The committed safety checkpoint is missing or was replaced.");
+                    // 저장 ID를 확인한 뒤에만 방을 정리한다. 복원 대상은 입장 전 Field이므로 보스를 재생성하지 않는다.
+                    await LeaveFinalBattleForRecoveryAsync(abandonAttempt: fromBoss);
+                    gameplay.ThrowIfCancellationRequested();
                     var result = checkpoints.Restore(data, cancellation: gameplay);
                     if (result.Status != CheckpointOperationStatus.Restored)
                         throw new InvalidOperationException("Recovery restore failed: " + result.Reason, result.Error);
+                    if (fromBoss) FinishBossReturn();
+                    ResetSafetyExperience(failure);
                     service.CompleteRecovery(failure);
                     FlushGrowthSaves();
                     app?.CompleteMissionRecovery();
                     _recoveryPause.Dispose(); _recoveryPause = null;
+                    if (fromBoss) GameAlerts.Show("보스전에 다시 도전하려면 입구에서 Enter", AlertTone.Info);
                 }
                 else
                 {
                     if (app == null) throw new InvalidOperationException("Scene retry requires its App owner.");
+                    await LeaveFinalBattleForRecoveryAsync();
                     await app.RetryMissionForRecoveryAsync(gameObject.scene.path, run, failure);
                 }
             }

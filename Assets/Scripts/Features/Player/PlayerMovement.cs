@@ -1,7 +1,6 @@
 // Player의 이동/대시 속도를 적용하고 입력·생존·필드 정지 경계를 반영합니다.
 // 허브 이동은 필드 행동과 분리하며 Rigidbody 속도는 이 컴포넌트만 변경합니다.
 using UnityEngine;
-using UnityEngine.Tilemaps;
 using TeamHJD.Game.Presentation.Scene;
 
 /// <summary>일반 이동과 대시의 물리 속도를 한 곳에서 적용하고 조작 차단 시 즉시 정지합니다.</summary>
@@ -22,7 +21,7 @@ public class PlayerMovement : MonoBehaviour
     private PlayerDirectionalColliders _colliders;
     private PlayerPrecisionShotSkill _precision;
     private PlayerSkillController _skills;
-    private Tilemap _fieldGround;
+    private PlayerGroundMovement _fieldGround;
     private int _groundScene = -1;
     private float _nextGroundSearch;
     private bool _hasSafeGroundPosition;
@@ -130,10 +129,10 @@ public class PlayerMovement : MonoBehaviour
         Vector2 velocity = _dash != null && step > 0 && _dash.TryGetVelocity(step, out var dashVelocity)
             ? dashVelocity : inputHandler.MoveInput * MoveSpeed;
         velocity *= _slowEffects.SpeedMultiplier * (Time.fixedDeltaTime > 0 ? step / Time.fixedDeltaTime : 0f);
-        Tilemap ground = FindFieldGround();
+        var ground = FindFieldGround();
         if (ground != null)
         {
-            velocity = PlayerGroundMovement.ConstrainVelocity(ground, GroundBounds, velocity, Time.fixedDeltaTime);
+            velocity = ground.ConstrainVelocity(GroundBounds, velocity, Time.fixedDeltaTime);
         }
         rb.linearVelocity = velocity;
     }
@@ -148,7 +147,7 @@ public class PlayerMovement : MonoBehaviour
     private Bounds GroundBounds => _colliders != null && _colliders.isActiveAndEnabled
         ? _colliders.GroundBounds : new Bounds(transform.position, Vector3.zero);
 
-    private Tilemap FindFieldGround()
+    private PlayerGroundMovement FindFieldGround()
     {
         if (_controls != null && _controls.IsInSpaceship)
         {
@@ -162,9 +161,9 @@ public class PlayerMovement : MonoBehaviour
             _hasSafeGroundPosition = false;
             _nextGroundSearch = 0;
         }
-        if (_fieldGround == null && Time.unscaledTime >= _nextGroundSearch)
+        if ((_fieldGround == null || !_fieldGround.IsAvailable) && Time.unscaledTime >= _nextGroundSearch)
         {
-            _fieldGround = PlayerTurretPlacementRules.FindGround(gameObject.scene);
+            _fieldGround = PlayerGroundMovement.Find(gameObject.scene);
             _hasSafeGroundPosition = false;
             _nextGroundSearch = Time.unscaledTime + .5f;
         }
@@ -174,14 +173,14 @@ public class PlayerMovement : MonoBehaviour
     private void ConstrainPhysicalPosition()
     {
         if (rb == null) return;
-        Tilemap ground = FindFieldGround();
-        if (ground == null || !ground.isActiveAndEnabled)
+        var ground = FindFieldGround();
+        if (ground == null || !ground.IsAvailable)
         {
             _hasSafeGroundPosition = false;
             return;
         }
         Bounds feet = GroundBounds;
-        if (PlayerTurretPlacementRules.IsOnGround(ground, feet))
+        if (ground.Contains(feet))
         {
             // 포털/체크포인트의 유효한 도착점도 그대로 새 기준으로 삼습니다.
             _safeGroundPosition = rb.position;
@@ -192,17 +191,17 @@ public class PlayerMovement : MonoBehaviour
         Vector2 displacement = rb.position - _safeGroundPosition;
         Bounds startFeet = feet;
         startFeet.center -= (Vector3)displacement;
-        if (!PlayerTurretPlacementRules.IsOnGround(ground, startFeet))
+        if (!ground.Contains(startFeet))
         {
             _hasSafeGroundPosition = false;
             return;
         }
-        Vector2 travel = PlayerGroundMovement.ConstrainVelocity(ground, startFeet, displacement, 1f);
+        Vector2 travel = ground.ConstrainVelocity(startFeet, displacement, 1f);
         Vector2 position = _safeGroundPosition + travel;
         feet.center += (Vector3)(position - rb.position);
         rb.position = position;
         transform.position = new Vector3(position.x, position.y, transform.position.z);
-        rb.linearVelocity = PlayerGroundMovement.ConstrainVelocity(ground, feet, rb.linearVelocity, Time.fixedDeltaTime);
+        rb.linearVelocity = ground.ConstrainVelocity(feet, rb.linearVelocity, Time.fixedDeltaTime);
         _safeGroundPosition = position;
     }
 
