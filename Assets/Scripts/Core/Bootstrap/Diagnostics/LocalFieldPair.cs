@@ -87,6 +87,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     $"partner={binding.FieldPartner.Value.Player.Value} build={App.buildGUID}");
                 // 무인 실행만 종료한다. 창을 띄운 경우 매치 수명은 게임에 맡긴다.
                 bool capture = Array.IndexOf(args, "--core-play-capture") >= 0;
+                if (App.isBatchMode && Array.IndexOf(args, "--core-play-rescue") >= 0)
+                {
+                    // 구조 입력 검사는 실제 Player가 있는 개발 빌드 전용 관찰자가 담당한다.
+                    await Task.Delay(60000, deadline.Token);
+                    throw new TimeoutException("Rescue verification did not complete.");
+                }
                 if (App.isBatchMode && Array.IndexOf(args, "--core-play-roundtrip") >= 0)
                 {
                     await LocalFieldRoundTrip.Run(app, host, deadline.Token);

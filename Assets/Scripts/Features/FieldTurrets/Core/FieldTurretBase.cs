@@ -245,6 +245,7 @@ namespace TeamHJD.Game.FieldTurrets
                 return false;
             }
 
+            FieldTurretStageVisuals.Apply(gameObject.scene.name, Kind, _definition.Level, gunRenderer, animator);
             AppliedResearch = (powerSource as FieldTurretController)?.Research;
             bool shouldStartActivated = _runtimeState.IsActivated;
             if (_initializationData != null)
@@ -784,6 +785,7 @@ namespace TeamHJD.Game.FieldTurrets
             // Keep the replacement asleep until its ID and health have been transferred.
             GameObject staging = new GameObject("Field Turret Level Change Staging");
             staging.SetActive(false);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(staging, gameObject.scene);
             GameObject replacementObject = Instantiate(
                 targetLevelPrefab.gameObject, transform.position, transform.rotation, staging.transform);
             FieldTurretBase replacement = replacementObject.GetComponent<FieldTurretBase>();

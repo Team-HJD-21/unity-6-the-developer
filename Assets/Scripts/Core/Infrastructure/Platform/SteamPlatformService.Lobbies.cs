@@ -13,7 +13,8 @@ namespace TeamHJD.Game.Infrastructure
 {
     public sealed partial class SteamPlatformService
     {
-        private const string ProtocolKey = "teamhjd.protocol", Protocol = "2";
+        private const string ProtocolKey = "teamhjd.protocol", Protocol = "3";
+        private const string BuildKey = "teamhjd.windows-build";
         private readonly List<ILobbyCall> _calls = new List<ILobbyCall>();
         public PlatformLobby CurrentLobby { get; private set; }
 
@@ -91,10 +92,14 @@ namespace TeamHJD.Game.Infrastructure
             var lobby = new CSteamID(id);
             try
             {
-                if (created && !SteamMatchmaking.SetLobbyData(lobby, ProtocolKey, Protocol))
+                string build = UnityEngine.Application.buildGUID;
+                if (created && (!SteamMatchmaking.SetLobbyData(lobby, ProtocolKey, Protocol) ||
+                    !SteamMatchmaking.SetLobbyData(lobby, BuildKey, build)))
                     throw new InvalidOperationException("Could not publish the lobby protocol.");
                 if (SteamMatchmaking.GetLobbyData(lobby, ProtocolKey) != Protocol || SteamMatchmaking.GetNumLobbyMembers(lobby) > 2)
                     throw new InvalidOperationException("The lobby version or participant count is incompatible.");
+                if (!SteamAppSettings.SameBuild(build, SteamMatchmaking.GetLobbyData(lobby, BuildKey)))
+                    throw new InvalidOperationException("동일한 Windows 빌드에서 초대를 다시 받아주세요.");
                 CurrentLobby = ReadLobby(lobby);
                 return CurrentLobby;
             }
