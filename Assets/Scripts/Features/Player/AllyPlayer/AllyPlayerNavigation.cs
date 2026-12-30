@@ -89,7 +89,8 @@ internal sealed class AllyPlayerNavigation
         return true;
     }
 
-    internal AllyPlayerActionIntent Tick(Vector2 position, Vector2 feet, Vector2 destination, double now, bool canAct)
+    internal AllyPlayerActionIntent Tick(Vector2 position, Vector2 feet, Vector2 destination, double now, bool canAct,
+        float maxPathLength = float.PositiveInfinity)
     {
         if (!canAct) { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Blocked); }
         if (!AllyPlayerActionIntent.IsFinite(position) || !AllyPlayerActionIntent.IsFinite(feet) ||
@@ -100,12 +101,13 @@ internal sealed class AllyPlayerNavigation
 
         Vector2 offset = feet - position;
         if (_corners == null || now >= _refreshAt || now < _refreshAt - _refreshSeconds ||
-            Vector2.Distance(_destination, destination) > _arrivalDistance)
+            Vector2.Distance(_destination, destination) > _arrivalDistance ||
+            (float.IsFinite(maxPathLength) && Vector2.Distance(position, _corners[^1]) <= _arrivalDistance))
         {
             Cancel();
             _destination = destination;
             _refreshAt = now + _refreshSeconds;
-            if (!TryCalculateRoute(feet, destination + offset, offset, _path, out _corners))
+            if (!TryCalculateRoute(feet, destination + offset, offset, _path, out _corners, maxPathLength))
             { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Failed); }
             _corner = 1;
         }
@@ -152,7 +154,8 @@ internal sealed class AllyPlayerNavigation
         return _isRouteSafe(_routeStep, true);
     }
 
-    private bool TryCalculateRoute(Vector2 feet, Vector2 destination, Vector2 offset, NavMeshPath path, out Vector2[] route)
+    private bool TryCalculateRoute(Vector2 feet, Vector2 destination, Vector2 offset, NavMeshPath path,
+        out Vector2[] route, float maxPathLength = float.PositiveInfinity)
     {
         route = null;
         if (!NavMesh.SamplePosition(feet, out var start, _sampleRadius, NavMesh.AllAreas) ||
@@ -164,9 +167,28 @@ internal sealed class AllyPlayerNavigation
         // 시작점 샘플 위치가 실제 발에서 떨어지면 그 접근 구간도 검증합니다.
         bool prependStart = Vector2.Distance(feet, corners[0]) > .01f;
         int firstCorner = prependStart ? 1 : 0;
-        route = new Vector2[corners.Length + firstCorner];
+        int count = corners.Length;
+        if (float.IsFinite(maxPathLength))
+        {
+            // 직선으로 목적지를 자르면 장애물 안에 놓일 수 있으므로 경로를 따라 이동할 구간만 남깁니다.
+            Vector2 previous = feet;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 next = corners[i];
+                float length = Vector2.Distance(previous, next);
+                if (length >= maxPathLength)
+                {
+                    corners[i] = Vector2.MoveTowards(previous, next, maxPathLength);
+                    count = i + 1;
+                    break;
+                }
+                maxPathLength -= length;
+                previous = next;
+            }
+        }
+        route = new Vector2[count + firstCorner];
         if (prependStart) route[0] = feet - offset;
-        for (int i = 0; i < corners.Length; i++) route[i + firstCorner] = (Vector2)corners[i] - offset;
+        for (int i = 0; i < count; i++) route[i + firstCorner] = (Vector2)corners[i] - offset;
         return _isRouteSafe(route, true);
     }
 

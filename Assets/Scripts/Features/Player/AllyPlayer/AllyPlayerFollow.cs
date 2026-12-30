@@ -6,12 +6,11 @@ using Progress = AllyPlayerActionIntent.Progress;
 internal sealed class AllyPlayerFollow
 {
     private const float StopDistance = 2f;
-    private const float ResumeDistance = 10f;
+    private const float MaxFollowPathLength = 10f;
     private const float HubFollowDistance = 1.5f;
 
     private readonly AllyPlayerNavigation _navigation;
     private Transform _target;
-    private bool _following;
 
     internal AllyPlayerFollow(AllyPlayerNavigation navigation)
     {
@@ -27,17 +26,19 @@ internal sealed class AllyPlayerFollow
         { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Failed); }
         if (_target != human) { Cancel(); _target = human; }
         Vector2 target = human.position;
-        float distance = Vector2.Distance(position, target);
-        if (distance <= StopDistance) _following = false;
-        else if (distance >= ResumeDistance) _following = true;
-        if (!_following) { _navigation.Cancel(); return new(Progress.Running, aimPoint: target); }
+        if (Vector2.Distance(position, target) <= StopDistance)
+        {
+            _navigation.Cancel();
+            return new(Progress.Running, aimPoint: target);
+        }
+
         Vector2 destination = target + (position - target).normalized * StopDistance;
-        var move = _navigation.Tick(position, feet, destination, now, true);
+        var move = _navigation.Tick(position, feet, destination, now, true, MaxFollowPathLength);
         // 추종은 접근점 도착으로 끝나지 않습니다. 사람이 다시 멀어지면 계속 따라갑니다.
         return new(move.Status == Progress.Completed ? Progress.Running : move.Status, move.Move, target);
     }
 
-    internal void Cancel() { _following = false; _target = null; _navigation.Cancel(); }
+    internal void Cancel() { _target = null; _navigation.Cancel(); }
 
     // Hub에는 필드 NavMesh가 없으므로 직선 추종 의도를 계산합니다.
     internal static AllyPlayerActionIntent TickHub(Vector2 position, Transform human, bool canMove)
