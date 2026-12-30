@@ -69,7 +69,7 @@ namespace TeamHJD.Game.Bootstrap
                 return testPlatform;
             }
 #endif
-            bool requested = System.Array.IndexOf(arguments, "-teamhjd-steam") >= 0;
+            bool requested = SteamAppSettings.RequestsSteam(arguments);
             if (!requested && (settings == null || !settings.UseSteam)) return null;
             if (settings == null) throw new System.InvalidOperationException("Configure the Steam AppID first.");
             return new SteamPlatformService(settings.AppId);

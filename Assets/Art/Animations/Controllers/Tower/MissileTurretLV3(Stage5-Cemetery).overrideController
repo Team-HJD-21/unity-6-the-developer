@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MissileTurretLV3(Stage5-Cemetery)
+  m_Controller: {fileID: 9100000, guid: a69dd5145d5e24da6b8610d7f8cc0c99, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 3b9a50d8d7898498eb64091f8f5cd4de, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: a87a6da018854de6a30d8a822224ccfe, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: b7fdc575e688e47ee94913c310139fef, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: a87a6da018854de6a30d8a822224ccfe, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 23b33e79ad6e5734babbb7ec7638f59d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: a87a6da018854de6a30d8a822224ccfe, type: 2}

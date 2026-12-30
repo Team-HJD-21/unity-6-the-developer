@@ -28,7 +28,7 @@ namespace TeamHJD.Game.Application
 
         public RegionUpdateStatus TryApply(RegionGridSnapshot basis, IEnumerable<int> cells,
             RegionCaptureUpdateMode updateMode, RegionChangeKind reason = RegionChangeKind.StateChanged,
-            IEnumerable<int> securedRegionIds = null)
+            IEnumerable<int> securedRegionIds = null, bool suspendExpansion = false)
         {
             ThrowIfDisposed();
             if (_isNotifying) throw new InvalidOperationException("Do not mutate regions inside a change notification.");
@@ -37,6 +37,16 @@ namespace TeamHJD.Game.Application
             if (basis.MatchId != current.MatchId) return RegionUpdateStatus.DifferentMatch;
             if (basis.GridId != current.GridId) return RegionUpdateStatus.DifferentGrid;
             if (basis.Revision != current.Revision) return RegionUpdateStatus.StaleRevision;
+            if (suspendExpansion)
+            {
+                // 셀 수가 줄어도 새 셀이 섞인 교체는 확장이다. 검증한 목록만 한 번에 반영한다.
+                if (reason == RegionChangeKind.StaticSecured) return RegionUpdateStatus.FieldBossActive;
+                var requested = new List<int>(cells);
+                foreach (int cell in requested)
+                    if ((uint)cell >= (uint)current.CapturedCells.Count || !current.CapturedCells[cell])
+                        return RegionUpdateStatus.FieldBossActive;
+                cells = requested;
+            }
             if (!_state.Apply(cells, updateMode, reason, securedRegionIds)) return RegionUpdateStatus.Unchanged;
             Notify();
             return RegionUpdateStatus.Applied;
