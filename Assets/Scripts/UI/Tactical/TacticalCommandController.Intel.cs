@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Presentation;
 using UnityEngine;
 
 public sealed partial class TacticalCommandController
@@ -9,14 +10,16 @@ public sealed partial class TacticalCommandController
     public Renderer[] SceneryRenderers = System.Array.Empty<Renderer>();
     public BattlefieldSpatialSnapshot Battlefield { get; private set; }
     public bool ShowAllRanges { get; private set; } = true;
-    public bool ShowScenery { get; private set; } = true;
+    public bool ShowScenery => MapDisplay.ShowTerrainDetail;
+    private UiDisplaySettings _standaloneDisplay;
+    private UiDisplaySettings MapDisplay => _app != null && _app.DisplaySettings != null
+        ? _app.DisplaySettings : (_standaloneDisplay ??= new UiDisplaySettings());
     public bool ShowEnemyGlyphs => _showGlyphs;
     private RegionSceneBinding _regionBinding;
     private InitialStageCompositionRoot _composition;
     private readonly Dictionary<int, StaticRegionCaptureSnapshot> _captureProgress = new();
     private readonly Dictionary<Renderer, bool> _hiddenScenery = new();
     private const string RangesKey = "TheDeveloper.Tactical.AllRanges.v1";
-    private const string SceneryKey = "TheDeveloper.Tactical.Scenery.v1";
 
     public TacticalPresentationRules.TurretState StateOf(TeamHJD.Game.Contracts.TurretPresentationSnapshot row)
         => TacticalPresentationRules.State(row, AvailablePower, Pending(row));
@@ -54,7 +57,6 @@ public sealed partial class TacticalCommandController
     private void InitializeMapSettings()
     {
         ShowAllRanges = PlayerPrefs.GetInt(RangesKey,0) != 0;
-        ShowScenery = PlayerPrefs.GetInt(SceneryKey,1) != 0;
         View.MapSettings.onClick.AddListener(() => {
             View.SettingsDrawer.gameObject.SetActive(!View.SettingsDrawer.gameObject.activeSelf);
             RefreshMapSettings();
@@ -67,8 +69,14 @@ public sealed partial class TacticalCommandController
     }
     public void SetMapVisibility(bool allRanges, bool scenery, bool save = true)
     {
-        ShowAllRanges=allRanges; ShowScenery=scenery;
-        if(save) { PlayerPrefs.SetInt(RangesKey,allRanges?1:0); PlayerPrefs.SetInt(SceneryKey,scenery?1:0); PlayerPrefs.Save(); }
+        ShowAllRanges = allRanges;
+        MapDisplay.ShowTerrainDetail = scenery;
+        if (save)
+        {
+            PlayerPrefs.SetInt(RangesKey, allRanges ? 1 : 0);
+            MapDisplay.SaveTerrainDetail();
+            PlayerPrefs.Save();
+        }
         ApplySceneryVisibility(); RefreshMapSettings();
         UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
     }
@@ -76,8 +84,9 @@ public sealed partial class TacticalCommandController
     {
         View.RangeLabel.text = ShowAllRanges ? "사거리   전체" : "사거리   선택만";
         View.RangeState.Set(ShowAllRanges?TacticalSymbolGraphic.Symbol.RangeAll:TacticalSymbolGraphic.Symbol.RangeSelected,ShowAllRanges?Style.Common.Accent:Style.Common.Text);
-        string scenery = UsesSharedFieldSight ? "지형 상세" : "지형지물";
-        View.SceneryLabel.text = scenery + (ShowScenery ? "   표시" : "   숨김");
+        View.SceneryLabel.text = UsesSharedFieldSight
+            ? (ShowScenery ? "지형   상세" : "지형   간소화")
+            : (ShowScenery ? "지형지물   표시" : "지형지물   숨김");
         View.SceneryState.Set(ShowScenery?TacticalSymbolGraphic.Symbol.TerrainVisible:TacticalSymbolGraphic.Symbol.TerrainHidden,ShowScenery?Style.Common.Accent:Style.Common.Text);
         View.RangeLabel.color=ShowAllRanges?Style.Common.Accent:Style.Common.Text;
         View.SceneryLabel.color=ShowScenery?Style.Common.Accent:Style.Common.Text;

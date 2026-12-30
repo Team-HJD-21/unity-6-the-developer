@@ -12,7 +12,7 @@ namespace TeamHJD.Game.Presentation
         private readonly UiDisplaySettings _display;
         private readonly Action _close, _released;
         private readonly float _before;
-        private readonly bool _minimapBefore, _overviewBefore;
+        private readonly bool _minimapBefore, _overviewBefore, _terrainDetailBefore;
         private readonly bool _compactBefore;
         private readonly FieldTurretInfoMode _turretInfoBefore;
         private readonly TerritoryDisplay _territoryBefore;
@@ -34,6 +34,7 @@ namespace TeamHJD.Game.Presentation
             _before = display.HudScale;
             _minimapBefore = display.ShowFieldMinimap;
             _overviewBefore = display.ShowTacticalOverview;
+            _terrainDetailBefore = display.ShowTerrainDetail;
             _compactBefore = display.CompactMinimap;
             _turretInfoBefore = display.TurretInfo;
             _territoryBefore = display.FieldTerritory;
@@ -77,6 +78,7 @@ namespace TeamHJD.Game.Presentation
             _audio.Restore(new AudioVolumeState(1, 1, 1));
             _fieldTabs.RefreshAudio();
             _display.SetMapViews(true, false);
+            _display.ShowTerrainDetail = true;
             _display.CompactMinimap = false;
             _display.TurretInfo = FieldTurretInfoMode.Hover;
             _display.FieldTerritory = TerritoryDisplay.Always;
@@ -116,6 +118,7 @@ namespace TeamHJD.Game.Presentation
             {
                 _display.SetHudScale(_before); _audio.Restore(_audioBefore);
                 _display.SetMapViews(_minimapBefore, _overviewBefore);
+                _display.ShowTerrainDetail = _terrainDetailBefore;
                 _display.CompactMinimap = _compactBefore;
                 _display.TurretInfo = _turretInfoBefore;
                 _display.FieldTerritory = _territoryBefore;

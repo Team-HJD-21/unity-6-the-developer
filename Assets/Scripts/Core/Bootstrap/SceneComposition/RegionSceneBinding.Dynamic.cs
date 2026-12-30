@@ -27,6 +27,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public bool TrySetDynamicStartCells(IReadOnlyList<int> cells, bool resetConfirmed, out string error)
         {
             error = null;
+            if (HasWriteAuthority && _session.IsExpansionSuspended)
+            {
+                error = "중간보스 전투 중에는 시작 셀을 변경할 수 없습니다.";
+                return false;
+            }
             if (!resetConfirmed || !HasWriteAuthority || _source.Snapshot.Mode != RegionPolicyMode.Dynamic)
             {
                 error = "현재 Host의 Dynamic Match에서 Reset을 확인한 뒤 적용하세요.";
