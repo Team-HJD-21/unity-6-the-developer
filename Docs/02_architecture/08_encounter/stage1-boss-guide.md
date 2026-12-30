@@ -43,7 +43,7 @@
 
 ### 스테이지별 중간보스 분대 설정
 
-Stage1의 33% 슬롯에는 `MidbossSlimePair`(킹 1마리, 퀸 1마리), 66% 슬롯에는 `MidbossGoblinMage`(고블린 메이지 1마리)를 지정했다. 두 분대 모두 일반 자동 편성에서 제외한다. 비어 있는 단계에서는 다른 분대를 대신 생성하지 않는다. 실제 점유율 도달 시 Core가 분대를 요청하는 부분은 [후속 연동 범위](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)다.
+Stage1의 33% 슬롯에는 `MidbossSlimePair`(킹 1마리, 퀸 1마리), 66% 슬롯에는 `MidbossGoblinMage`(고블린 메이지 1마리)를 지정했다. 두 분대 모두 일반 자동 편성에서 제외한다. 비어 있는 단계에서는 다른 분대를 대신 생성하지 않는다. Core가 등장 전 체크포인트 저장을 마치면 [이벤트 스폰 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)로 해당 분대를 요청한다.
 
 1. `Assets/Resources/Spawning/StageSettings`에서 해당 씬과 같은 이름의 에셋을 연다. 새 스테이지는 `Create → The Developer → Enemy → Stage Encounter Settings`로 만든다. 예를 들어 `Stage_1.unity`는 `Stage_1.asset`을 사용한다.
 2. `Field Boss Squad 33` 또는 `Field Boss Squad 66`에 `EnemySquadPresetCatalog`에 등록된 분대 에셋을 지정한다. 중간보스 전용 분대는 `Exclude From Production`을 켠다. 일반 스폰 지점을 사용하므로 전용 진입점 배치나 씬 저장은 필요 없다.

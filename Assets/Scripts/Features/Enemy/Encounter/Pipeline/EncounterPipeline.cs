@@ -1,6 +1,7 @@
 // 정규 Wave는 전장 상황을 가공한 뒤 이벤트를 먼저 계획하고 일반 편성을 처리한 다음 이벤트를 제출합니다.
 // 독립 Tick은 검사 시각이 된 정책에 필요한 자료만 수집합니다. 스폰 계획이 없으면 여기서 끝납니다.
-// 두 경로 모두 이벤트마다 ForEvent 요청을 보냅니다. Host 검증을 통과한 요청은 고정 편성으로 이 Pipeline에 다시 들어옵니다.
+// Wave와 Tick은 상황 이벤트로, Core가 승인한 중간보스는 스테이지 진행 이벤트로 ForEvent 요청을 보냅니다.
+// Host 검증을 통과한 요청은 고정 편성으로 이 Pipeline에 다시 들어옵니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -172,11 +173,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         {
             if (!_canSubmitEvent()) return;
             EncounterRequestResult Submit(EncounterSpawnOrigin origin)
-            {
-                var request = EncounterRequest.ForEvent(new MatchRequestContext(_matchId, Guid.NewGuid(), _issuer),
-                    plan.PresetId, plan.SetCount, origin, cause);
-                return _eventRequests.Submit(request, _issuer);
-            }
+                => SubmitEventRequest(plan, origin, cause, EncounterRequestSource.SituationEvent);
 
             var response = Submit(plan.Origin);
             try
@@ -196,6 +193,20 @@ namespace TeamHJD.Game.Enemies.Encounter
                 // 대체 위치 탐색이나 재요청 생성에 실패해도 첫 응답은 정책에 전달합니다.
                 plan.OnExecuted?.Invoke(response);
             }
+        }
+
+        /// <summary>상황 이벤트와 스테이지 진행 이벤트를 동일한 Host 권한 및 중복 검사 경로로 제출합니다.</summary>
+        /// <param name="plan">이벤트에서 확정한 분대와 세트 수입니다.</param>
+        /// <param name="origin">이번 시도에 사용할 지정 위치 또는 자동 선정 방식입니다.</param>
+        /// <param name="cause">재시도해도 유지하는 사건 ID입니다. 요청 ID는 매 시도마다 새로 발급합니다.</param>
+        /// <param name="source">실행 시 상황 이벤트와 스테이지 진행 이벤트를 구분하는 출처입니다.</param>
+        /// <returns>공통 요청 서비스에서 확정한 생성 상태와 수량입니다.</returns>
+        private EncounterRequestResult SubmitEventRequest(EncounterEventSpawnPlan plan, EncounterSpawnOrigin origin,
+            Guid cause, EncounterRequestSource source)
+        {
+            var request = EncounterRequest.ForEvent(new MatchRequestContext(_matchId, Guid.NewGuid(), _issuer),
+                plan.PresetId, plan.SetCount, origin, cause, source);
+            return _eventRequests.Submit(request, _issuer);
         }
 
         // 외부 호출과 상태 변경

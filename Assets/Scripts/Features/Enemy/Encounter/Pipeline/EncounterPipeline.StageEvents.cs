@@ -1,7 +1,7 @@
 // Core가 점유율 사건을 결정하면 사용할 분대 설정과 매치별 실행 결과를 관리합니다.
 // 1. 씬에서 지정한 프리셋이 실제 카탈로그와 일치하는지 확인합니다.
 // 2. 승인된 스테이지 요청은 기존 이벤트 경로에서 일반 지점 하나에 분대 전원을 생성합니다.
-// 3. 요청 ID가 달라져도 같은 사건이면 최초 성공 결과를 반환합니다. 생존 및 처치 판정은 하지 않습니다.
+// 3. 같은 사건은 최초 성공 결과를 재사용하고, Core가 전달한 사망으로 마지막 구성원의 처치 여부를 판정합니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -22,6 +22,9 @@ namespace TeamHJD.Game.Enemies.Encounter
         public string FailureReason { get; }
         public bool Succeeded => ActorIds.Count > 0;
 
+        // 최초 생성 목록은 재응답에 필요하므로 사망이 확인되지 않은 ID만 별도로 관리합니다.
+        private readonly HashSet<EntityId> _remainingMembers;
+
         internal FieldBossSpawnResult(Guid eventId, string presetId, string failureReason)
         {
             EventId = eventId;
@@ -39,7 +42,14 @@ namespace TeamHJD.Game.Enemies.Encounter
             var ids = new EntityId[actuals.Count];
             for (int i = 0; i < ids.Length; i++) ids[i] = new EntityId(actuals[i].EntityId);
             ActorIds = Array.AsReadOnly(ids);
+            _remainingMembers = new HashSet<EntityId>(ids);
         }
+
+        /// <summary>해당 사건 소속의 사망만 한 번 반영합니다. 단순 비활성화와 네트워크 해제는 처치로 계산하지 않습니다.</summary>
+        /// <param name="actor">Core가 전달한 실제 사망 개체 ID입니다.</param>
+        /// <returns>이번 사망으로 생존 목록이 처음 비었을 때만 true입니다.</returns>
+        internal bool RecordDeath(EntityId actor)
+            => Succeeded && _remainingMembers.Remove(actor) && _remainingMembers.Count == 0;
     }
 
     public sealed partial class EncounterPipeline
@@ -85,6 +95,49 @@ namespace TeamHJD.Game.Enemies.Encounter
             return plan != null;
         }
 
+        /// <summary>호스트가 승인한 점유율 단계의 분대를 요청하고 전원 생성이 확정되면 최초 대표 ID를 Core에 전달합니다.</summary>
+        /// <param name="eventId">Core에서 재시도할 때도 유지하는 사건 ID입니다.</param>
+        /// <param name="thresholdPercent">스테이지 설정에서 분대를 조회할 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+        /// <param name="actor">최초 생성 순서의 첫 번째 ID입니다. 이미 사망한 경우에도 대표 ID는 유지됩니다.</param>
+        /// <param name="reason">분대 설정 오류나 생성 결과를 확인할 수 없는 이유입니다.</param>
+        /// <returns>공통 서비스 응답과 실제 생성 기록이 같은 분대의 전원 생성을 확인하면 true입니다.</returns>
+        internal bool TrySubmitFieldBoss(Guid eventId, int thresholdPercent, out EntityId actor, out string reason)
+        {
+            actor = default;
+            if (!TryGetFieldBossPlan(thresholdPercent, out var plan, out reason)) return false;
+
+            var response = SubmitEventRequest(plan, plan.Origin, eventId, EncounterRequestSource.StageProgression);
+            if (response.Status != EncounterRequestStatus.Spawned)
+            {
+                reason = string.IsNullOrEmpty(response.Reason) ? response.Status.ToString() : response.Reason;
+                return false;
+            }
+
+            // 공통 응답에는 수량만 있습니다. 같은 사건의 실제 생성 기록이 없으면 대표 ID를 추정하지 않습니다.
+            if (!TryGetFieldBossResult(eventId, out var result) || result.PresetId != plan.PresetId.Value ||
+                !result.Succeeded || result.ActorIds.Count != response.SpawnedCount || result.ActorIds[0].IsEmpty)
+            {
+                reason = "FieldBossSpawnUnconfirmed/" + thresholdPercent;
+                return false;
+            }
+            actor = result.ActorIds[0];
+            return true;
+        }
+
+        /// <summary>현재 시도에서 전원 생성이 확정된 사건의 최초 결과를 조회합니다.</summary>
+        /// <param name="eventId">Core가 발급한 사건 ID입니다.</param>
+        /// <param name="result">처치 후에도 유지되는 최초 생성 결과입니다. 기록이 없으면 null입니다.</param>
+        /// <returns>복원 또는 매치 종료로 초기화되지 않은 성공 기록이 있으면 true입니다.</returns>
+        internal bool TryGetFieldBossResult(Guid eventId, out FieldBossSpawnResult result)
+            => _fieldBossResults.TryGetValue(eventId, out result);
+
+        /// <summary>Core가 사망을 알린 사건에서만 구성원을 제거하고 다른 사건이나 중복 사망은 무시합니다.</summary>
+        /// <param name="eventId">현재 전투 중인 사건 ID입니다.</param>
+        /// <param name="actor">실제 사망한 개체 ID입니다.</param>
+        /// <returns>이 사망이 해당 사건의 마지막 처치일 때만 true입니다.</returns>
+        internal bool RecordFieldBossDeath(Guid eventId, EntityId actor)
+            => TryGetFieldBossResult(eventId, out var result) && result.RecordDeath(actor);
+
         /// <summary>
         /// SpawnEventPreset이 스테이지의 승인된 요청을 전달합니다. 실패한 위치는 실행기가 순서대로 재시도합니다.
         /// 생성이 확정된 사건은 이후 일부 개체가 사라져도 다시 생성하지 않습니다.
@@ -110,7 +163,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
 
             // 하나의 사건에 다른 분대를 끼워 넣을 수 없습니다. 재응답은 생성 이력과 수량에 다시 더하지 않습니다.
-            if (_fieldBossResults.TryGetValue(eventId, out spawnResult))
+            if (TryGetFieldBossResult(eventId, out spawnResult))
             {
                 if (spawnResult.PresetId != preset)
                 {
