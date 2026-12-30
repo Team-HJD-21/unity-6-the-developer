@@ -16,7 +16,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
     internal sealed class NetworkBossParty : IDisposable
     {
         private enum Step : byte { Enter, Return, Arrived, Failed }
-        private const int PacketSize = 5;
+        // 이동 요청 순번과 직전 씬의 마지막 상태 순번은 각각 다른 채널에서 증가한다.
+        private const int PacketSize = 1 + sizeof(uint) + sizeof(uint);
         private readonly NetworkManager _manager;
         private readonly NetworkMatchCoordinator _matches;
         private readonly NetworkMatchDescriptor _descriptor;
@@ -26,17 +27,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly HashSet<ulong> _waiting = new();
         private FinalBattleActorSnapshot _replica;
         private uint _sequence;
-        private readonly Action<Scene> _setCombatScene;
+        private uint _lastPreviousState;
+        private readonly Func<uint> _pauseStateTransfer;
+        private readonly Action<Scene, uint> _setCombatScene;
         private bool _failed, _disposed;
 
         internal NetworkBossParty(NetworkManager manager, NetworkMatchCoordinator matches,
-            InitialStageCompositionRoot stage, FinalBattleSceneDriver driver, Action<Scene> setCombatScene)
+            InitialStageCompositionRoot stage, FinalBattleSceneDriver driver,
+            Func<uint> pauseStateTransfer, Action<Scene, uint> setCombatScene)
         {
             _manager = manager;
             _matches = matches;
             _descriptor = matches.Descriptor;
             _stage = stage;
             _driver = driver;
+            _pauseStateTransfer = pauseStateTransfer;
             _setCombatScene = setCombatScene;
             _channel = new NgoMessageChannel(manager, "teamhjd.boss-party." + _descriptor.DescriptorId.ToString("N"), PacketSize);
             _channel.MessageReceived += Receive;
@@ -57,6 +62,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _waiting.Clear();
             _failed = false;
             _sequence++;
+            // 특히 복귀 때는 Client 응답을 기다리는 동안 Host 개체가 아직 보스방에 있다.
+            _lastPreviousState = _pauseStateTransfer();
             foreach (var peer in _descriptor.Participants)
             {
                 // 이미 대체된 슬롯의 실제 개체는 Host가 배치하며 연결이 없는 슬롯의 응답은 기다리지 않습니다.
@@ -81,7 +88,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var scene = step == Step.Enter ? SceneManager.GetSceneByPath(_driver.ScenePath) : _stage.gameObject.scene;
             if (!scene.isLoaded) throw new InvalidOperationException("참가자가 이동한 전장이 로드되어 있지 않습니다.");
-            _setCombatScene(scene);
+            _setCombatScene(scene, _lastPreviousState);
         }
 
         // 슬롯·좌표·플레이어 ID는 수신하지 않습니다. 채널은 출격마다, 순번은 이동 시도마다 구분합니다.
@@ -90,6 +97,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var payload = new byte[PacketSize];
             payload[0] = (byte)step;
             BitConverter.TryWriteBytes(payload.AsSpan(1), _sequence);
+            BitConverter.TryWriteBytes(payload.AsSpan(1 + sizeof(uint)), _lastPreviousState);
             if (!_channel.TrySend(target, payload)) throw new InvalidOperationException("보스방 이동 메시지 전송 실패");
         }
 
@@ -109,6 +117,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 (step != Step.Enter && step != Step.Return)) return;
 
             _sequence = sequence;
+            _lastPreviousState = BitConverter.ToUInt32(payload, 1 + sizeof(uint));
             try
             {
                 if (step == Step.Return) Restore();
