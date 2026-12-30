@@ -105,7 +105,8 @@ namespace TeamHJD.Game.Bootstrap
                         throw new OperationCanceledException("A newer Mission entry superseded this recovery.");
                     if (data == null || data.CheckpointId != _recoveryCheckpointId)
                         throw new InvalidOperationException("The committed safety checkpoint is missing or was replaced.");
-                    arrival = new CheckpointArrival(data, scene, CheckpointRestorePolicy.Default, lifetime.Token);
+                    // 씬을 다시 열어도 진행 중인 안전장치 복귀이므로 일반 이어하기의 날씨를 적용하지 않습니다.
+                    arrival = new CheckpointArrival(data, scene, CheckpointRestorePolicy.SafetyRecovery, lifetime.Token);
                     _checkpointArrival = arrival;
                 }
                 if (GameFlow != null) await GameFlow.RetryMissionAsync(scene, lifetime.Token);

@@ -31,7 +31,7 @@ sequenceDiagram
 
 ## 등록과 해제
 
-`InitialStageCompositionRoot.BindCheckpoints`가 현재 Scene의 실제 writer, 공용 Random/공간 writer, 현재 Encounter consumer가 제공하는 명시 Executor writer를 조립한다. 같은 Scene의 이전 Debug 생성기를 writer로 선택하지 않는다. 필수 section이 빠지면 저장/복원을 거부한다.
+`InitialStageCompositionRoot.BindCheckpoints`가 현재 Scene의 실제 writer, 공용 Random/공간 writer, 현재 Encounter consumer가 제공하는 명시 Executor writer를 조립한다. 같은 Scene의 이전 Debug 생성기를 writer로 선택하지 않는다. 저장할 때는 필수 목록 전체를 검사한다. 복원할 때는 해당 요청의 정책으로 제외한 항목을 빼고 검사한다.
 
 보스 시작 안전장치는 `InitialStageCompositionRoot.SaveBossStartAsync`에서 별도 저장 범위로 조립한다. 보스 Scene의 Enemy, Match 난수, 참가자별 `actor`·`weapon`·`loadout`·`movement-effects`를 필수로 요구한다. 참가자 키 생성은 필드에서도 같은 코드를 사용한다. 필드 및 보스 복원은 현재 성장을 먼저 저장한 뒤 월드 상태 적용을 시작한다.
 
@@ -59,7 +59,9 @@ var resumed = await app.ResumeCheckpointAsync(slot,
 
 `CheckpointRestorePolicy.Default`의 기본 모드는 일반 이어하기(`Resume`)다. `CheckpointRestorePolicy.SafetyRecovery`는 안전장치 복귀용이다. `ShouldRestore(kind)`는 데이터 분류만 판단한다. 개별 항목은 `ShouldRestore(kind, key)`로 확인하면 안전장치 복귀에서만 `world/weather`를 제외한다. 낮밤(`world/time-of-day`)과 필드 시간(`world/field-time`)은 두 모드 모두 복원 대상이다.
 
-현재는 정책의 판별 기능까지 제공한다. `CheckpointService`는 아직 분류만 확인하므로 실제 복원 경로와 저장 시 필수 항목 검사는 기존과 같다.
+`AppRoot.ResumeCheckpointAsync`는 일반 이어하기만 받는다. 안전장치 사용 시에는 `InitialStageCompositionRoot.RetryRecoveryAsync`가 현재 씬에서, `AppRoot.RetryMissionForRecoveryAsync`가 씬 재진입 시에 `SafetyRecovery` 정책을 전달한다. 같은 순번의 복원 요청이 서로 다른 목적을 지정하면 `CheckpointTrigger`는 이전 결과를 재사용하지 않고 `RequestConflict`를 반환한다.
+
+`CheckpointService`는 슬롯 읽기 전부터 복원 완료까지 같은 정책을 사용한다. 안전장치 복귀에서는 날씨 담당자가 없거나 저장 자료에 날씨가 없어도 진행하며, 둘 다 있어도 날씨의 복원 준비와 적용을 건너뛴다. 날씨를 새로 추첨하지 않는다. 나머지 필수 항목의 누락은 계속 거부한다. 등록 목록과 저장 자료 자체는 바꾸지 않으므로 이후의 일반 이어하기에는 저장 당시의 날씨가 필요하다.
 
 ## 경제 정책과 실제 actor
 

@@ -115,7 +115,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     // 저장 ID를 확인한 뒤에만 방을 정리한다. 복원 대상은 입장 전 Field이므로 보스를 재생성하지 않는다.
                     await LeaveFinalBattleForRecoveryAsync(abandonAttempt: fromBoss);
                     gameplay.ThrowIfCancellationRequested();
-                    var result = checkpoints.Restore(data, cancellation: gameplay);
+                    // 필드와 최종보스가 서로 다른 저장을 읽어도 사망 후 복귀에는 같은 안전장치 정책을 적용합니다.
+                    var result = checkpoints.Restore(data, CheckpointRestorePolicy.SafetyRecovery, gameplay);
                     if (result.Status != CheckpointOperationStatus.Restored)
                         throw new InvalidOperationException("Recovery restore failed: " + result.Reason, result.Error);
                     if (fromBoss) FinishBossReturn();

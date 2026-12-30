@@ -20,11 +20,20 @@ namespace TeamHJD.Game.Bootstrap
             get; private set;
         }
 
-        /// <summary>시작/허브 UI가 슬롯과 제작 Mission 경로를 명시합니다. writer 누락이나 복원 실패는 입장 성공으로 보고하지 않습니다.</summary>
+        /// <summary>시작 화면이나 허브에서 일반 이어하기를 요청하면 저장된 날씨를 포함해 새 매치를 구성합니다.</summary>
+        /// <param name="slot">불러올 체크포인트의 저장 슬롯입니다.</param>
+        /// <param name="missionScene">저장된 스테이지를 실행할 씬 경로입니다.</param>
+        /// <param name="policy">일반 이어하기의 재화 처리 방식을 지정합니다. 생략하면 현재 재화를 유지합니다.</param>
+        /// <param name="cancellation">저장 파일 읽기와 씬 진입을 취소할 때 사용합니다.</param>
+        /// <returns>새 매치에 저장 데이터를 적용한 결과입니다. 필수 항목이 누락되면 복원에 실패합니다.</returns>
+        /// <exception cref="ArgumentException">안전장치 정책을 전달하거나 불러올 수 없는 씬을 지정하면 발생합니다.</exception>
         public async Task<CheckpointOperationResult> ResumeCheckpointAsync(CheckpointSlot slot, string missionScene,
             CheckpointRestorePolicy policy = null, CancellationToken cancellation = default)
         {
             ThrowIfUnavailable();
+            policy ??= CheckpointRestorePolicy.Default;
+            if (policy.Mode != CheckpointRestoreMode.Resume)
+                throw new ArgumentException("Mission resume requires the Resume restore mode.", nameof(policy));
             if (GameFlow == null)
                 throw new InvalidOperationException("Configure the App game flow before resuming a Mission.");
             if (IsResumingCheckpoint || GameFlow.IsTransitioning)
@@ -47,7 +56,7 @@ namespace TeamHJD.Game.Bootstrap
                     return LastCheckpointResume = new CheckpointOperationResult(operation, CheckpointOperationStatus.NotFound, "SlotNotFound", true);
                 if (data.ParticipantCount != 1 || data.Mode != MatchMode.Story)
                     throw new NotSupportedException("Cooperative resume requires the agreed participant/rejoin contract.");
-                arrival = new CheckpointArrival(data, missionScene, policy ?? CheckpointRestorePolicy.Default, cancellation);
+                arrival = new CheckpointArrival(data, missionScene, policy, cancellation);
                 _checkpointArrival = arrival;
                 await GameFlow.ResumeMissionAsync(missionScene, cancellation);
                 return LastCheckpointResume = arrival.Result ?? throw new InvalidOperationException("The Mission did not consume its checkpoint arrival.");
@@ -102,6 +111,7 @@ namespace TeamHJD.Game.Bootstrap
                 return;
             if (scene.gameObject.scene.path != arrival.Scene || arrival.Result != null || scene.Checkpoints == null)
                 throw new InvalidOperationException("The current Mission cannot accept this checkpoint arrival.");
+            // 일반 이어하기와 안전장치 재진입이 이 지점을 공유하므로 씬 전환 전에 선택한 정책을 그대로 전달합니다.
             arrival.Result = scene.Checkpoints.Restore(arrival.Data, arrival.Policy, arrival.Cancellation);
             if (arrival.Result.Status != CheckpointOperationStatus.Restored)
                 throw new InvalidOperationException("Checkpoint arrival failed: " + arrival.Result.Reason, arrival.Result.Error);

@@ -1,4 +1,5 @@
 // 명시적 캡처·저장·로드·복원을 현재 권위 Match에서 조율합니다.
+// 저장은 등록된 전체 항목을 캡처하고, 복원은 호출자가 지정한 정책으로 필수 항목 검사부터 적용까지 같은 범위를 사용합니다.
 // Feature 원본·저장 시점·Scene 전환 규칙은 소유하지 않고 등록 port와 실행 수명을 사용합니다.
 using System;
 using System.Collections.Generic;
@@ -108,9 +109,11 @@ namespace TeamHJD.Game.Application
             {
                 if (slot.IsEmpty) return Result(id, CheckpointOperationStatus.Rejected, "InvalidSlot");
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _lifetime.Token, _runtime.Lifetime);
-                RequireReady(capture: false); var data = await _store.LoadAsync(slot, linked.Token);
+                policy ??= CheckpointRestorePolicy.Default;
+                RequireReady(capture: false, policy);
+                var data = await _store.LoadAsync(slot, linked.Token);
                 RequireThread(); linked.Token.ThrowIfCancellationRequested();
-                return data == null ? Result(id, CheckpointOperationStatus.NotFound, "SlotNotFound") : RestoreCore(id, data, policy ?? CheckpointRestorePolicy.Default, linked.Token);
+                return data == null ? Result(id, CheckpointOperationStatus.NotFound, "SlotNotFound") : RestoreCore(id, data, policy, linked.Token);
             }
             catch (Exception error) { return Failure(id, error); }
             finally { Volatile.Write(ref _busy, 0); }
@@ -134,16 +137,17 @@ namespace TeamHJD.Game.Application
             CheckpointCaptureContext before = null; CheckpointOperationResult result;
             try
             {
-                cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false); ValidateTarget(data);
+                cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false, policy); ValidateTarget(data);
                 pause = _runtime.AcquirePause("CheckpointRestore"); _mutating = true; before = CaptureContext();
                 var context = new CheckpointRestoreContext(before, data, policy);
                 var sections = data.Sections.ToDictionary(section => section.Key, StringComparer.Ordinal);
+                // 저장 파일과 현재 등록 목록 양쪽에 같은 기준을 적용해야 제외된 항목이 어느 한쪽에만 있어도 복귀할 수 있습니다.
                 foreach (var section in data.Sections)
-                    if (policy.ShouldRestore(section.Kind) && (!_participants.TryGetValue(section.Key, out var owner) || owner.Kind != section.Kind))
+                    if (policy.ShouldRestore(section.Kind, section.Key) && (!_participants.TryGetValue(section.Key, out var owner) || owner.Kind != section.Kind))
                         throw new InvalidDataException("No matching writer for saved Feature: " + section.Key);
                 foreach (var binding in Ordered())
                 {
-                    if (!policy.ShouldRestore(binding.Kind)) continue;
+                    if (!policy.ShouldRestore(binding.Kind, binding.Key)) continue;
                     cancellation.ThrowIfCancellationRequested(); binding.RequireMetadata();
                     if (!sections.TryGetValue(binding.Key, out var section) || section.Kind != binding.Kind)
                         throw new InvalidDataException("Required saved Feature is missing: " + binding.Key);
@@ -151,22 +155,22 @@ namespace TeamHJD.Game.Application
                         throw new InvalidOperationException("Feature returned no prepared restore step: " + binding.Key));
                 }
                 if (steps.Count == 0) throw new InvalidDataException("No restorable world state was supplied.");
-                cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false);
+                cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false, policy);
                 started = true; _runtime.BeginRestore(data.GameSeconds);
                 // Field 시각은 냉각/수명/예약을 복원하는 모든 Feature보다 먼저 적용합니다.
                 foreach (var step in steps.OfType<ICheckpointClockRestoreStep>()) step.Apply();
                 foreach (var step in steps)
                 {
                     if (step is ICheckpointClockRestoreStep) continue;
-                    cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false); step.Apply();
+                    cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false, policy); step.Apply();
                 }
                 // 단순 적용 순서만으로는 뒤에 재생성될 다른 Feature의 과거 instance를 참조할 수 있습니다.
                 foreach (var step in steps)
                 {
-                    cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false);
+                    cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false, policy);
                     if (step is ICheckpointReferenceRestoreStep references) references.ResolveReferences();
                 }
-                cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false);
+                cancellation.ThrowIfCancellationRequested(); RequireReady(capture: false, policy);
                 _runtime.FinishRestore(); result = Result(id, CheckpointOperationStatus.Restored, "Restored", data);
             }
             catch (Exception error)
@@ -222,15 +226,21 @@ namespace TeamHJD.Game.Application
         }
         private CheckpointCaptureContext CaptureContext() => new CheckpointCaptureContext(_runtime.Config, _runtime.Time.ElapsedSeconds, _runtime.Time.Snapshot.Epoch);
         private Binding[] Ordered() => _participants.Values.OrderBy(binding => binding.Order).ThenBy(binding => binding.Key, StringComparer.Ordinal).ToArray();
-        private void RequireReady(bool capture)
+        private void RequireReady(bool capture, CheckpointRestorePolicy policy = null)
         {
             RequireThread();
             if (_disposed || !_runtime.IsCurrent || !_runtime.IsAuthority || _runtime.Lifetime.IsCancellationRequested ||
                 !(capture ? _runtime.CanCapture : _runtime.CanRestore)) throw new RequestRejectedException("CurrentAuthorityScopeUnavailable");
-            if (_requiredKeys.Any(key => !_participants.ContainsKey(key)))
-                throw new RequestRejectedException("RequiredFeatureWritersUnavailable");
-            if (!_participants.Values.Any(binding => binding.Kind == CheckpointSectionKind.World))
-                throw new RequestRejectedException("ActualWorldWritersUnavailable");
+            // 저장 시에는 필수 목록을 그대로 검사합니다. 복원 중에도 다른 요청에 쓰이는 등록 목록 자체는 바꾸지 않습니다.
+            foreach (string key in _requiredKeys)
+                if (!_participants.ContainsKey(key) && (capture || policy?.IsSectionExcluded(key) != true))
+                    throw new RequestRejectedException("RequiredFeatureWritersUnavailable");
+
+            // 제외된 항목만 남은 경우 전장 상태 없이 시간이나 재화만 되돌리는 일을 방지합니다.
+            foreach (var binding in _participants.Values)
+                if (binding.Kind == CheckpointSectionKind.World && (capture || policy?.IsSectionExcluded(binding.Key) != true))
+                    return;
+            throw new RequestRejectedException("ActualWorldWritersUnavailable");
         }
         private bool TryBegin(Guid id, out CheckpointOperationResult rejected)
         {

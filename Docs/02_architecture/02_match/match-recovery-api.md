@@ -31,6 +31,8 @@ Editor에서는 현재 Play 안에서만 성장·안전장치 파일을 유지�
 
 `InitialStageCompositionRoot.RetryRecoveryAsync`는 같은 Scene의 실제 복원을 수행한다. UI/외부 호출자는 Scene의 생존 여부를 나누지 말고 `AppRoot.CanRetryMissionRecovery`를 확인한 뒤 `RetryPendingMissionRecoveryAsync`를 사용한다. App이 현재 Scene 복원 또는 닫힌 Scene의 재입장을 선택한다. `LastMissionRecoveryError` 원문은 진단용이다. Game Debugger의 Checkpoint/App Game Flow도 이 API를 호출한다. 기술 재시도는 안전장치를 또 차감하지 않는다.
 
+두 경로 모두 체크포인트가 있으면 [안전장치 복원 정책](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)을 적용한다. 저장된 날씨만 건너뛰며 낮밤과 필드 시각은 복원한다. 일반 이어하기의 날씨 검사와 체크포인트 저장 조건은 유지한다.
+
 비환급 기록은 기존 성장 파일의 source 집합을 변경하지 않는 별도 Host/campaign/Stage recovery 슬롯이다. 구조 대기는1초 병합하고 실패·복귀·정상 종료는 Flush한다. 새 Mission만 실행 ID와 예산을 초기화한다. Campaign 월드 section v2는 실행 ID도 검증한다. 옛 v1은 명시 migration 없이 이어갈 수 없으며 자동 삭제하지 않는다.
 
 ## 검증 범위

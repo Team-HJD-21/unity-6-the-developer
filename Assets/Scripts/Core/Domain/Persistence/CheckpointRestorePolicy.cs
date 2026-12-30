@@ -51,6 +51,18 @@ namespace TeamHJD.Game.Domain
                    (kind == CheckpointSectionKind.Currency && Currency == CurrencyRestorePolicy.RestoreCheckpoint);
         }
 
+        /// <summary>필수 항목의 담당자가 없어 분류를 알 수 없을 때도 키만으로 복원 제외 여부를 확인합니다.</summary>
+        /// <param name="key">필수 항목 목록 또는 등록된 담당자가 제공한 키입니다.</param>
+        /// <returns>안전장치 복귀에서 날씨 항목의 등록과 적용을 생략할 때만 참입니다.</returns>
+        /// <exception cref="ArgumentException">항목을 식별할 키가 없으면 발생합니다.</exception>
+        public bool IsSectionExcluded(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                throw new ArgumentException("A checkpoint section key is required.", nameof(key));
+
+            return Mode == CheckpointRestoreMode.SafetyRecovery && key == WeatherSectionKey;
+        }
+
         /// <summary>복원할 항목을 검증하고 적용하기 전에 분류와 키로 이번 요청의 대상을 판별합니다.</summary>
         /// <param name="kind">저장 항목 또는 복원 담당자가 선언한 데이터 분류입니다.</param>
         /// <param name="key">같은 분류 안에서 날씨와 낮밤 등 개별 항목을 구분하는 키입니다.</param>
@@ -59,11 +71,8 @@ namespace TeamHJD.Game.Domain
         /// <exception cref="ArgumentOutOfRangeException">정의되지 않은 분류를 전달하면 발생합니다.</exception>
         public bool ShouldRestore(CheckpointSectionKind kind, string key)
         {
-            if (string.IsNullOrWhiteSpace(key))
-                throw new ArgumentException("A checkpoint section key is required.", nameof(key));
-
-            return ShouldRestore(kind) &&
-                   !(Mode == CheckpointRestoreMode.SafetyRecovery && key == WeatherSectionKey);
+            bool excluded = IsSectionExcluded(key);
+            return ShouldRestore(kind) && !excluded;
         }
     }
 }
