@@ -12916,6 +12916,7 @@ GameObject:
   - component: {fileID: 141550353}
   - component: {fileID: 141550356}
   - component: {fileID: 141550357}
+  - component: {fileID: 141550358}
   m_Layer: 6
   m_Name: Field_Map_Base
   m_TagString: Untagged
@@ -12923,6 +12924,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &141550358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 141550348}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8341c51b64c7455d81944b410c9368f7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::WalkableGround
 --- !u!4 &141550349
 Transform:
   m_ObjectHideFlags: 0
@@ -1749792,6 +1749805,7 @@ GameObject:
   - component: {fileID: 1856289481}
   - component: {fileID: 1856289480}
   - component: {fileID: 1856289482}
+  - component: {fileID: 1856289483}
   m_Layer: 0
   m_Name: Bridge_Deck
   m_TagString: Untagged
@@ -1749799,6 +1749813,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1856289483
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1856289478}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8341c51b64c7455d81944b410c9368f7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::WalkableGround
 --- !u!4 &1856289479
 Transform:
   m_ObjectHideFlags: 0
