@@ -423,7 +423,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _scene.GetComponent<TurretMatchBinding>(), _scene.RegionBinding.ControlUnit,
                     _scene.LocalPlayerActors, _turretInteractionDistance);
                 if (descriptor.Participants.Count > 1)
+                {
                     _fieldPlayers = new NetworkFieldPlayerScope(_manager, _scene, this);
+                    if (_scene.TryGetComponent<FinalBattleSceneDriver>(out var driver))
+                        BossParty = new NetworkBossParty(_manager, _matches, _scene, driver,
+                            () => _fieldPlayers?.PauseCombatSceneTransfer() ?? 0,
+                            (destination, lastState) => _fieldPlayers?.SetCombatScene(destination, lastState));
+                }
                 if (_session.IsServer)
                 {
                     _regions.BindHostSource(_scene.RegionBinding.Source);
@@ -435,10 +441,6 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _timeReplication = new MatchTimeSceneReplication(_manager, descriptor, _scene, _anchor);
                 if (descriptor.Participants.Count > 1)
                     TeamPings = new MatchTeamPings(_manager, descriptor);
-                if (descriptor.Participants.Count > 1 && _scene.TryGetComponent<FinalBattleSceneDriver>(out var driver))
-                    BossParty = new NetworkBossParty(_manager, _matches, _scene, driver,
-                        () => _fieldPlayers?.PauseCombatSceneTransfer() ?? 0,
-                        (destination, lastState) => _fieldPlayers?.SetCombatScene(destination, lastState));
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }
