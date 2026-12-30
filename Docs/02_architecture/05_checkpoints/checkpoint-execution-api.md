@@ -61,7 +61,9 @@ var resumed = await app.ResumeCheckpointAsync(slot,
 
 `AppRoot.ResumeCheckpointAsync`는 일반 이어하기만 받는다. 안전장치 사용 시에는 `InitialStageCompositionRoot.RetryRecoveryAsync`가 현재 씬에서, `AppRoot.RetryMissionForRecoveryAsync`가 씬 재진입 시에 `SafetyRecovery` 정책을 전달한다. 같은 순번의 복원 요청이 서로 다른 목적을 지정하면 `CheckpointTrigger`는 이전 결과를 재사용하지 않고 `RequestConflict`를 반환한다.
 
-`CheckpointService`는 슬롯 읽기 전부터 복원 완료까지 같은 정책을 사용한다. 안전장치 복귀에서는 날씨 담당자가 없거나 저장 자료에 날씨가 없어도 진행하며, 둘 다 있어도 날씨의 복원 준비와 적용을 건너뛴다. 날씨를 새로 추첨하지 않는다. 나머지 필수 항목의 누락은 계속 거부한다. 등록 목록과 저장 자료 자체는 바꾸지 않으므로 이후의 일반 이어하기에는 저장 당시의 날씨가 필요하다.
+`CheckpointService`는 슬롯 읽기 전부터 복원 완료까지 같은 정책을 사용한다. 안전장치 복귀에서는 날씨 담당자가 없거나 저장 자료에 날씨가 없어도 진행하며 저장된 날씨를 읽거나 새로 추첨하지 않는다. [공용 난수](../01_core/core-random-api.md#저장복원-연결) 중 `weather`만 현재 상태를 유지한다. 나머지 필수 항목의 누락은 계속 거부한다. 등록 목록과 저장 자료 자체는 바꾸지 않으므로 이후의 일반 이어하기에는 저장 당시의 날씨가 필요하다.
+
+공용 시각을 복원하면 모든 예약이 취소된다. 복원 대상에서 제외된 전장 항목이 `ICheckpointTimerPreserver`를 구현하면 시계를 되돌리기 전에 현재 타이머의 남은 시간을 읽는다. 서비스는 복원과 롤백 모두 해당 시계가 확정된 뒤 그 시간만큼 다시 예약한다. 낮밤 신호로 날씨가 바뀌는 Stage_1은 독립 타이머가 없어 이 단계를 생략한다.
 
 ## 경제 정책과 실제 actor
 
@@ -83,6 +85,6 @@ Stage_1은 `WeatherManager.Checkpoint.cs`에서 `world/weather` v1을 등록한�
 
 실제 슬롯에 저장하고 우주선으로 귀환한 뒤 `AppRoot.ResumeCheckpointAsync`로 읽어 새 Scene/새 Match에 복원했다. 적의 논리 ID·Player HP·감속·필드 시각과 출입 위치를 확인했다. 새 ID에 저장된 stage/seed/content를 적용하며 과거 SDK ID를 재사용하지 않는다. writer 거절·읽기 전 취소·Scene 입장 도중 취소에서 새 Match/적 정리와 명시 귀환도 확인했다. 이 검사에서는 날씨 검증 대역을 사용했다.
 
-`Stage1WeatherCheckpointTests`는 실제 Stage_1의 `WeatherManager`를 사용한다. 같은 슬롯으로 안전장치 복귀 시 현재 날씨와 예고가 유지되는지, 우주선에서 일반 이어하기로 새 매치에 입장하면 저장한 날씨와 예고가 복원되고 다음 추첨 결과까지 일치하는지 확인한다.
+`Stage1WeatherCheckpointTests`는 Stage_1에서 플레이어 사망 후 `UseSafetyAsync()`를 호출한다. 안전장치 1회 차감, 날씨·예고·난수 유지, 다음 낮밤 전환에서 예고 1회 소비를 확인한다. 이어서 우주선에서 같은 슬롯으로 일반 이어하기를 실행한다. 새 매치의 날씨와 예고를 확인하고, 첫 추첨 직전과 직후의 `weather` 난수 상태가 원래 매치의 같은 시점과 일치하는지 직접 비교한다.
 
 Player `movement-effects` section은 각 효과의 배율과 남은 게임 초를 가진다. Enemy writer v2는 원거리 발사 전후·완료 대기와 정지 중 보류 이벤트를 가진다. 이를 생략한 구형 개발 슬롯은 현재 필수 writer/버전에 맞지 않으면 거절한다. 테스트 중인 슬롯은 현재 버전으로 새로 저장한다.
