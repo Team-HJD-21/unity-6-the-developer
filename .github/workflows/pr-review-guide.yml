@@ -108,7 +108,7 @@ jobs:
               `Available patch excerpts (some files or lines may be omitted):\n${patches.join('')}`,
             ].join('\n\n');
             fs.writeFileSync(`${process.env.RUNNER_TEMP}/pr-review-guide-input.md`, input, { mode: 0o600 });
-            core.setOutput('base_sha', current.base.sha);
+            core.setOutput('base_sha', retry ? context.sha : current.base.sha);
 
       - name: Place review input in the workspace
         if: steps.prepare.outputs.base_sha != ''
@@ -162,16 +162,22 @@ jobs:
             const comments = await github.paginate(github.rest.issues.listComments, { ...params, per_page: 100 });
             const existing = comments.find(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker));
             const { data: current } = await github.rest.pulls.get({ ...context.repo, pull_number: eventPr.number });
-            if (current.state !== 'open' || current.draft || current.head.sha !== eventPr.head.sha || current.head.repo?.id !== context.payload.repository.id) return;
-
-            if (current.base.sha !== process.env.REVIEW_BASE_SHA) return;
             const retry = context.payload.action === 'labeled' && context.payload.label?.name === 'retry-review';
-            const checkRetryBase = async () => {
-              if (!retry) return;
-              const { data: branch } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
-              if (current.base.ref !== 'main' || branch.commit.sha !== context.sha) throw new Error('Retry base changed');
-            };
-            await checkRetryBase();
+            const base = process.env.REVIEW_BASE_SHA;
+            // 재시도 중 PR API의 기준 SHA만 늦게 갱신될 수 있어 실제 main을 확인한다.
+            const matchesReview = pr => pr.state === 'open' && !pr.draft &&
+              pr.head.sha === eventPr.head.sha && pr.head.repo?.id === context.payload.repository.id &&
+              pr.base.ref === 'main' && (retry ? context.sha === base : pr.base.sha === base);
+            if (!matchesReview(current)) return;
+            async function canPublish() {
+              const { data: latest } = await github.rest.pulls.get({ ...context.repo, pull_number: eventPr.number });
+              if (!matchesReview(latest)) return false;
+              if (retry) {
+                const { data: branch } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
+                if (branch.commit.sha !== base) throw new Error('main changed during review retry');
+              }
+              return true;
+            }
             const from = process.env.REVIEW_FROM;
             const sha = current.head.sha;
             const { data: headCommit } = await github.rest.git.getCommit({ ...context.repo, commit_sha: sha });
@@ -179,14 +185,14 @@ jobs:
               timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium'
             }).format(new Date(headCommit.committer.date));
             const commitUrl = `${current.html_url}/commits/${sha}`;
-            const noFindings = result.findings.length === 0 && current.base.sha === process.env.REVIEW_BASE_SHA;
+            const noFindings = result.findings.length === 0;
             const reviewResult = noFindings ? '\n\n**리뷰 결과** 검토 범위에서 지적할 결함을 발견하지 못했습니다.' : '';
             const body = `${marker}\n## PR 리뷰 가이드\n\n**PR 요약**\n\n${summary}\n\n검토 범위 · ${from ? from.slice(0, 7) + " 이후 변경" : "PR 전체"}\n\n기준 커밋 [\`${sha.slice(0, 7)}\`](${commitUrl}) · 기준 시각 ${committedAt} KST${reviewResult}\n\n${guide}`;
             async function publishFindings() {
               const pull = { ...context.repo, pull_number: eventPr.number };
               const prior = await github.paginate(github.rest.pulls.listReviewComments, { ...pull, per_page: 100 });
               const { data: latest } = await github.rest.pulls.get(pull);
-              if (latest.state !== 'open' || latest.draft || latest.head.sha !== sha || latest.base.sha !== current.base.sha || latest.head.repo?.id !== context.payload.repository.id) return;
+              if (!matchesReview(latest)) return;
 
               const crypto = require('node:crypto');
               const digest = (...parts) => crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex');
@@ -201,7 +207,7 @@ jobs:
               }
 
               const { gitReviewScope, findingAnchor, githubReviewAnchor } = require('./.github/scripts/pr-review-scope.cjs');
-              const { full, scoped } = await gitReviewScope(retry ? context.sha : current.base.sha, sha, from);
+              const { full, scoped } = await gitReviewScope(base, sha, from);
               const anchorAt = findingAnchor(full, scoped);
               const files = await github.paginate(github.rest.pulls.listFiles, { ...pull, per_page: 100 });
               const githubAnchorAt = githubReviewAnchor(files);
@@ -239,6 +245,7 @@ jobs:
                 }),
               ].join('\n\n');
               const review = { ...pull, commit_id: sha, event: 'COMMENT' };
+              if (!await canPublish()) return;
               try {
                 await github.rest.pulls.createReview({
                   ...review,
@@ -248,13 +255,12 @@ jobs:
               } catch (error) {
                 if (!commentsToPost.length || error.status !== 422 || !error.message.includes('Line could not be resolved')) throw error;
                 core.warning('GitHub rejected inline review anchors. Publishing the findings in the review body.');
+                if (!await canPublish()) return;
                 await github.rest.pulls.createReview({ ...review, body: reviewBody([...findingsForBody, ...commentsToPost], false) });
               }
             }
             if (result.findings.length) await publishFindings();
-            await checkRetryBase();
-            const { data: confirmed } = await github.rest.pulls.get({ ...context.repo, pull_number: eventPr.number });
-            if (confirmed.state !== 'open' || confirmed.draft || confirmed.head.sha !== sha || confirmed.base.sha !== current.base.sha) return;
+            if (!await canPublish()) return;
             if (existing) {
               await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
             } else {
