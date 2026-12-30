@@ -334,7 +334,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         {
             if (_pingWheel == null) _pingWheel = TacticalPingWheel.Create(View, Style);
             _pingWheel.Show(_pingScreen, GameInput.PointerPosition, hudScale,
-                ReduceMapMotion ? 1 : Mathf.Clamp01((elapsed - PingHoldSeconds) / .09f));
+                elapsed - PingHoldSeconds, ReduceMapMotion);
             kind = _pingWheel.Selected;
         }
         if (GameInput.PrimaryPointerIsPressed) return;

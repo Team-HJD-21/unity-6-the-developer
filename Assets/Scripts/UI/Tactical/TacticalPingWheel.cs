@@ -8,8 +8,11 @@ using UnityEngine.UI;
 public sealed class TacticalPingWheel : MaskableGraphic
 {
     private static readonly Vector2 Attack = new(0, 64);
-    private static readonly Vector2 Defend = new(-56, -32);
-    private static readonly Vector2 Retreat = new(56, -32);
+    private static readonly Vector2 Defend = new(-64, 0);
+    private static readonly Vector2 OnMyWay = new(64, 0);
+    private static readonly Vector2 Retreat = new(0, -64);
+    private const float LabelY = -116;
+    private int _flagFrame;
     private TextMeshProUGUI _caption;
     private float _appear;
     internal TeamPingKind Selected { get; private set; }
@@ -23,12 +26,13 @@ public sealed class TacticalPingWheel : MaskableGraphic
         wheel.raycastTarget = false;
         var layer = root.GetComponent<Canvas>();
         layer.overrideSorting = true;
-        layer.sortingOrder = 35;
+        // CombatCursor(32760)가 선택된 작은 도안을 가리지 않게 합니다.
+        layer.sortingOrder = 32761;
 
         var label = new GameObject("Selected intent", typeof(RectTransform), typeof(TextMeshProUGUI))
             .GetComponent<TextMeshProUGUI>();
         label.rectTransform.SetParent(wheel.rectTransform, false);
-        label.rectTransform.anchoredPosition = new Vector2(0, -76);
+        label.rectTransform.anchoredPosition = new Vector2(0, LabelY);
         label.rectTransform.sizeDelta = new Vector2(82, 29);
         label.raycastTarget = false;
         label.font = style.Common.LabelFont;
@@ -44,13 +48,12 @@ public sealed class TacticalPingWheel : MaskableGraphic
     {
         if (fromPress.sqrMagnitude < 10 * 10 || fromWheel.sqrMagnitude < 26 * 26)
             return TeamPingKind.Location;
-        float left = Vector2.Dot(fromWheel, Defend);
-        float right = Vector2.Dot(fromWheel, Retreat);
-        if (Vector2.Dot(fromWheel, Attack) >= Mathf.Max(left, right)) return TeamPingKind.Attack;
-        return left > right ? TeamPingKind.Defend : TeamPingKind.Retreat;
+        if (Mathf.Abs(fromWheel.x) > Mathf.Abs(fromWheel.y))
+            return fromWheel.x < 0 ? TeamPingKind.Defend : TeamPingKind.OnMyWay;
+        return fromWheel.y > 0 ? TeamPingKind.Attack : TeamPingKind.Retreat;
     }
 
-    internal void Show(Vector2 press, Vector2 pointer, float scale, float progress)
+    internal void Show(Vector2 press, Vector2 pointer, float scale, float age, bool reduceMotion)
     {
         var parent = (RectTransform)rectTransform.parent;
         RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, press, null, out var start);
@@ -58,7 +61,7 @@ public sealed class TacticalPingWheel : MaskableGraphic
         Rect bounds = parent.rect;
         float margin = 100 * scale;
         Vector2 center = new(Mathf.Clamp(start.x, bounds.xMin + margin, bounds.xMax - margin),
-            Mathf.Clamp(start.y, bounds.yMin + margin, bounds.yMax - margin));
+            Mathf.Clamp(start.y, bounds.yMin + (20 - LabelY) * scale, bounds.yMax - margin));
         rectTransform.localPosition = center;
         rectTransform.localScale = Vector3.one * scale;
         Selected = Pick((point - start) / scale, (point - center) / scale);
@@ -67,8 +70,11 @@ public sealed class TacticalPingWheel : MaskableGraphic
             TeamPingKind.Attack => "공격",
             TeamPingKind.Defend => "방어",
             TeamPingKind.Retreat => "후퇴",
+            TeamPingKind.OnMyWay => "가는 중",
             _ => "위치"
         };
+        _flagFrame = TacticalPingArt.FlagFrame(Selected, age, reduceMotion);
+        float progress = reduceMotion ? 1 : Mathf.Clamp01(age / .09f);
         _appear = 1 - (1 - progress) * (1 - progress);
         gameObject.SetActive(true);
         SetVerticesDirty();
@@ -83,18 +89,19 @@ public sealed class TacticalPingWheel : MaskableGraphic
         DrawPad(Attack, TeamPingKind.Attack);
         DrawPad(Defend, TeamPingKind.Defend);
         DrawPad(Retreat, TeamPingKind.Retreat);
-        Plate(new Vector2(0, -76), 31, 14, shadow);
+        DrawPad(OnMyWay, TeamPingKind.OnMyWay);
+        Plate(new Vector2(0, LabelY), 40, 14, shadow);
 
         void DrawPad(Vector2 offset, TeamPingKind kind)
         {
             bool focus = Selected == kind;
-            Vector2 center = offset * Mathf.Lerp(.8f, 1, _appear);
+            Vector2 center = offset * Mathf.Lerp(.92f, 1, _appear);
             float r = focus ? 29 : 25;
             Plate(center + Vector2.down * 2, r + 2, r + 2, shadow);
             Plate(center, r, r, focus ? gold : new Color32(81, 104, 107, 255));
             Plate(center, r - (focus ? 2.5f : 1), r - (focus ? 2.5f : 1),
                 focus ? new Color32(54, 79, 82, 255) : new Color32(30, 46, 51, 255));
-            TacticalPingArt.Draw(mesh, kind, center, focus ? 38 : 32, 1);
+            TacticalPingArt.Draw(mesh, kind, center, focus ? 38 : 32, 1, _flagFrame);
         }
 
         void Plate(Vector2 pos, float width, float height, Color color)

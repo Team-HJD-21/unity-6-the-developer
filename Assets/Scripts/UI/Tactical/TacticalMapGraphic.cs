@@ -1,3 +1,4 @@
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation;
@@ -92,7 +93,8 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             float opacity = Mathf.Clamp01(remaining);
             color.a = opacity * (1 - ripple * .85f);
             Circle(point, Mathf.Lerp(17, 32, ripple) * scale, 1.6f * scale, color, 32);
-            TacticalPingArt.Draw(mesh, kind, point, 27 * scale, opacity);
+            int frame = TacticalPingArt.FlagFrame(kind, MatchTeamPings.VisibleSeconds - remaining, owner.ReduceMapMotion);
+            TacticalPingArt.Draw(mesh, kind, point, 27 * scale, opacity, frame);
         }
     }
 

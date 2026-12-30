@@ -36,11 +36,16 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
     public Symbol Shape;
     public TeamPingKind PingKind { get; private set; }
 
-    public void SetPing(TeamPingKind kind, float opacity)
+    private int _flagFrame;
+
+    public void SetPing(TeamPingKind kind, float remaining, bool reduceMotion)
     {
+        float opacity = Mathf.Clamp01(remaining);
+        int frame = TacticalPingArt.FlagFrame(kind, MatchTeamPings.VisibleSeconds - remaining, reduceMotion);
         var tone = TacticalPingArt.Tone(kind);
         tone.a = opacity;
-        if (Shape == Symbol.TeamPing && PingKind == kind && color == tone) return;
+        if (Shape == Symbol.TeamPing && PingKind == kind && color == tone && _flagFrame == frame) return;
+        _flagFrame = frame;
         PingKind = kind;
         Set(Symbol.TeamPing, tone);
     }
@@ -80,7 +85,7 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
                 break;
             case Symbol.Capturing: Circle(8,25,325);Line(0,-3,0,3,2);break;
             case Symbol.TeamPing:
-                TacticalPingArt.Draw(vh, PingKind, r.center, Mathf.Min(r.width, r.height), color.a);
+                TacticalPingArt.Draw(vh, PingKind, r.center, Mathf.Min(r.width, r.height), color.a, _flagFrame);
                 break;
             case Symbol.Previous:
                 Line(7,6,-6,6);Line(-6,6,-6,-6);Line(-6,-6,7,-6);Line(-6,6,-1,11);Line(-6,6,-11,1);break;

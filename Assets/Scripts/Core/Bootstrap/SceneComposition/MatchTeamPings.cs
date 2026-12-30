@@ -8,7 +8,7 @@ using UnityEngine;
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
     /// <summary>플레이어가 표시할 의도입니다. 값은 네트워크 메시지에 그대로 기록됩니다.</summary>
-    public enum TeamPingKind : byte { Location = 0, Attack = 1, Defend = 2, Retreat = 3 }
+    public enum TeamPingKind : byte { Location = 0, Attack = 1, Defend = 2, Retreat = 3, OnMyWay = 4 }
 
     /// <summary>현재 매치의 위치 표식을 관리합니다. 동료가 접속해 있으면 Host가 좌표를 확인한 뒤 공유합니다.</summary>
     public sealed class MatchTeamPings : IDisposable
@@ -126,7 +126,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         private static bool IsValid(TeamPingKind kind) => kind is TeamPingKind.Location or TeamPingKind.Attack
-            or TeamPingKind.Defend or TeamPingKind.Retreat;
+            or TeamPingKind.Defend or TeamPingKind.Retreat or TeamPingKind.OnMyWay;
 
         private bool Confirm(int slot, Vector2 position, TeamPingKind kind, double now)
         {

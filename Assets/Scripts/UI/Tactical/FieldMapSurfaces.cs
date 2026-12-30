@@ -211,7 +211,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             Mathf.Clamp(point.y, safe.yMin, safe.yMax));
         _fieldTeamPing.rectTransform.anchoredPosition = visiblePoint;
         _fieldTeamPing.rectTransform.localScale = Vector3.one * (hudScale * PingPulse(owner, remaining));
-        _fieldTeamPing.SetPing(kind, Mathf.Clamp01(remaining));
+        _fieldTeamPing.SetPing(kind, remaining, owner.ReduceMapMotion);
         _fieldPingBearing.enabled = visiblePoint != point;
         if (_fieldPingBearing.enabled)
         {
@@ -309,7 +309,7 @@ internal sealed class FieldMapSurfaces : IDisposable
             var position = (ping - player) * (size * .5f / radius);
             _teamPingMarker.rectTransform.anchoredPosition = Vector2.ClampMagnitude(position, size * .5f - 14);
             _teamPingMarker.rectTransform.localScale = Vector3.one * PingPulse(owner, remaining);
-            _teamPingMarker.SetPing(kind, Mathf.Clamp01(remaining));
+            _teamPingMarker.SetPing(kind, remaining, owner.ReduceMapMotion);
         }
 
         void PutMarker(Vector2 at, Sprite sprite, Color tint, float markerSize)

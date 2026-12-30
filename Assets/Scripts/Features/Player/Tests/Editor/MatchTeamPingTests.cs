@@ -88,7 +88,10 @@ public sealed class MatchTeamPingTests
     [TestCase(0, 0, TeamPingKind.Location)]
     [TestCase(0, 60, TeamPingKind.Attack)]
     [TestCase(-56, -32, TeamPingKind.Defend)]
-    [TestCase(56, -32, TeamPingKind.Retreat)]
+    [TestCase(56, -32, TeamPingKind.OnMyWay)]
+    [TestCase(0, -64, TeamPingKind.Retreat)]
+    [TestCase(32, -56, TeamPingKind.Retreat)]
+    [TestCase(64, 0, TeamPingKind.OnMyWay)]
     [TestCase(8, 20, TeamPingKind.Location)]
     public void WheelMapsDirectionsAndKeepsSmallMovementsNeutral(int x, int y, TeamPingKind expected)
     {
@@ -97,6 +100,20 @@ public sealed class MatchTeamPingTests
         Assert.That(pick.Invoke(null, new object[] { delta, delta }), Is.EqualTo(expected));
         // 가장자리에서 휠만 안쪽으로 이동해도 가만히 누른 입력은 위치 표식입니다.
         Assert.That(pick.Invoke(null, new object[] { Vector2.zero, delta }), Is.EqualTo(TeamPingKind.Location));
+    }
+
+    [Test]
+    public void OnlyRetreatFlagMovesBrieflyAndRespectsReducedMotion()
+    {
+        var art = typeof(TacticalPingWheel).Assembly.GetType("TacticalPingArt");
+        var frame = art.GetMethod("FlagFrame", BindingFlags.Static | BindingFlags.NonPublic);
+        int Frame(TeamPingKind kind, float age, bool reduced = false) =>
+            (int)frame.Invoke(null, new object[] { kind, age, reduced });
+
+        Assert.That(Frame(TeamPingKind.Retreat, .26f), Is.GreaterThan(0));
+        Assert.That(Frame(TeamPingKind.Retreat, .26f, true), Is.Zero);
+        Assert.That(Frame(TeamPingKind.Retreat, 1), Is.Zero);
+        Assert.That(Frame(TeamPingKind.OnMyWay, .26f), Is.Zero);
     }
 
     [UnityTearDown]
@@ -141,7 +158,7 @@ public sealed class MatchTeamPingTests
                 (float)((grid.Geometry.MinimumY + grid.Geometry.MaximumY) * .5));
             var hostTarget = center + Vector2.down;
             Assert.That(clientPings.TrySend(new Vector2(float.NaN, 0)), Is.False);
-            Assert.That(clientPings.TrySend(center, TeamPingKind.Defend), Is.True);
+            Assert.That(clientPings.TrySend(center, TeamPingKind.OnMyWay), Is.True);
             Assert.That(clientPings.TrySend(hostTarget), Is.False);
             float deadline = Time.realtimeSinceStartup + 5;
             while (!hostPings.TryLatest(true, out _, out _) && Time.realtimeSinceStartup < deadline)
@@ -150,7 +167,7 @@ public sealed class MatchTeamPingTests
                 yield return null;
             }
             Assert.That(hostPings.TryLatest(true, out var fromClient, out _, out var fromClientKind), Is.True);
-            Assert.That(fromClientKind, Is.EqualTo(TeamPingKind.Defend));
+            Assert.That(fromClientKind, Is.EqualTo(TeamPingKind.OnMyWay));
             Assert.That(fromClient, Is.EqualTo(center));
             Assert.That(hostPings.TrySend(hostTarget, TeamPingKind.Attack), Is.True);
             deadline = Time.realtimeSinceStartup + 5;
