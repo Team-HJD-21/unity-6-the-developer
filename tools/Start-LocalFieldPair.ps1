@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Executable,
+    [switch]$CheckGuestShot,
     [switch]$Build,
     [string]$UnityEditor,
     [switch]$Verify,
@@ -10,11 +11,22 @@ param(
     [switch]$RoundTrip,
     [switch]$Together,
     [switch]$TraceCombat,
+    [switch]$CheckRescue,
     [ValidateRange(0, 65535)][int]$Port = 0
 )
 $ErrorActionPreference = 'Stop'
+if ($CheckRescue) {
+    if ($RoundTrip -or $CheckMovement -or $Capture) { throw 'Run the rescue check separately.' }
+    $Verify = $true
+    $Together = $true
+}
 if ($RoundTrip -and ($CheckMovement -or $Capture)) { throw 'Run round trip and field captures separately.' }
 if ($RoundTrip) { $Verify = $true }
+if ($CheckGuestShot) {
+    if ($CheckMovement -or $RoundTrip -or $PSBoundParameters['CheckRescue']) { throw 'Check a single Guest shot separately.' }
+    $Capture = $true
+    $TraceCombat = $true
+}
 if ($CheckMovement) { $Capture = $true }
 if ($Capture) { $Verify = $true }
 $root = Split-Path -Parent $PSScriptRoot
@@ -55,9 +67,11 @@ function Start-FieldPlayer([string]$Role, [int]$Left) {
     if ($Together) { $options += '--core-play-together' }
     if ($TraceCombat) { $options += '--core-combat-trace' }
     if ($Verify) {
+        if ($CheckRescue) { $options += '--core-play-rescue' }
         if ($CheckMovement) { $options += '--core-play-movement' }
         if ($RoundTrip) { $options += '--core-play-roundtrip' }
         if ($Capture) {
+            if ($CheckGuestShot) { $options += '--core-guest-shot' }
             $options += @('-batchmode', '--core-play-capture', '-force-d3d11', '-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-mute-audio')
         } else { $options += @('-batchmode', '-nographics') }
         return Start-Process -FilePath $exe -ArgumentList $options -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -PassThru
@@ -100,6 +114,15 @@ try {
     if ($a.Groups[1].Value -ne $b.Groups[1].Value -or $a.Groups[2].Value -eq $b.Groups[2].Value -or
         $a.Groups[3].Value -ne $b.Groups[3].Value) { throw "Match, participants or build mismatch. See $run" }
     if ($Verify) {
+        if ($CheckRescue) {
+            $observed = $null
+            foreach ($role in 'host','client') {
+                $proof = Wait-FieldSignal $players[$role] $role 'CORE_PAIR_RESCUED host=([1-9]\d*) guest=([1-9]\d*)'
+                if ($observed -and $observed -cne $proof.Value) { throw "Inconsistent rescue HP. See $run" }
+                $observed = $proof.Value
+                Write-Output "$role $($proof.Value)"
+            }
+        }
         if ($RoundTrip) {
             $relaunch = (Wait-FieldSignal $players.host 'host' 'CORE_PAIR_RELAUNCH (\S+)').Groups[1].Value
             if ($relaunch -eq $a.Groups[1].Value) { throw "Relaunch reused the first match. See $run" }
@@ -147,6 +170,9 @@ try {
                 if ([Math]::Abs($x - $y) -gt 0.1) { throw "Guest position mismatch. See $run" }
             }
             Write-Output $hostMove.Value
+        }
+        if ($CheckGuestShot) {
+            & (Join-Path $PSScriptRoot 'Test-FieldCombatTrace.ps1') -Run $run -ExpectSingleShot
         }
     }
     Write-Output "READY match=$($a.Groups[1].Value) host=$($players.host.Id) client=$($players.client.Id)"

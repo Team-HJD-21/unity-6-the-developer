@@ -67,14 +67,14 @@ lobbies.LeaveLobby();
 앱은 로그인 전 `SteamPlatformService.SignedIn`을 구독한다. 첫 성공 시 `AppRoot.OnSteamSignedIn`에서 구독을 해제한 뒤 실행 인자와 초대를 한 번만 처리한다. 로그인 실패·취소 시에는 초대를 시작하지 않으며 재시도에 성공하면 같은 경로를 사용한다. 초대 처리 실패는 로그인 실패와 구분해 기록한다.
 
 1. 같은 버전의 **Startup으로 시작하는 빌드**를 양쪽에서 쓴다. Stage_1부터 여는 개발용 네트워크 검사 빌드는 UTP 회귀 검사에만 쓴다. 두 계정에 앱 권한이 있는지 확인한다.
-2. 두 PC에서 Steam을 실행한다. Host는 `-teamhjd-steam -teamhjd-invite`, Guest는 `-teamhjd-steam`으로 시작한다. Host가 Overlay에서 초대하고 Guest가 Steam에서 수락한다. AppRoot는 실행 중의 `JoinRequested` 및 시작 시 `+connect_lobby`를 받는다. 미실행 상태에서 초대받는 빌드도 Steam 모드를 활성화해야 한다. 또는 두 PC 모두 `-teamhjd-steam`으로 시작하고 출격 전 우주선의 Esc 메뉴에서 **친구 초대**를 누른다. 혼자 기다릴 때는 **초대 취소**, 두 명이 모이면 **로비 나가기**로 표시한다. 취소를 누르는 사이에 친구가 들어오면 이전 요청을 무시한다. 로그인 전, 필드 임시 방문, 출격 대기 및 이미 연결된 협동 재출격에서는 초대 동작을 제공하지 않는다. 이 메뉴는 `AppRoot.InviteSteamFriendAsync()`를 사용하며 초대만으로 출격하지 않는다.
+2. 두 PC에서 Steam을 실행한다. Host는 `-teamhjd-steam -teamhjd-invite`, Guest는 `-teamhjd-steam`으로 시작한다. Host가 Overlay에서 초대하고 Guest가 Steam에서 수락한다. AppRoot는 실행 중의 `JoinRequested` 및 시작 시 `+connect_lobby`를 받는다. 실행 인자로 `+connect_lobby`와 0이 아닌 숫자 ID가 들어오면 로컬 기본 설정이어도 Steam 초기화를 요청한다. 초대가 없는 일반 실행은 계속 `-teamhjd-steam` 또는 Steam 설정이 필요하다. 또는 두 PC 모두 `-teamhjd-steam`으로 시작하고 출격 전 우주선의 Esc 메뉴에서 **친구 초대**를 누른다. 혼자 기다릴 때는 **초대 취소**, 두 명이 모이면 **로비 나가기**로 표시한다. 취소를 누르는 사이에 친구가 들어오면 이전 요청을 무시한다. 로그인 전, 필드 임시 방문, 출격 대기 및 이미 연결된 협동 재출격에서는 초대 동작을 제공하지 않는다. 이 메뉴는 `AppRoot.InviteSteamFriendAsync()`를 사용하며 초대만으로 출격하지 않는다.
 3. 두 사람이 각자 우주선에서 출격을 확인한다. 로비장과 상대가 고정되며 실제 출격 확인 대기 한도는 60초다. Guest는 이번 준비 ID를 자기 멤버 데이터에 쓴다. Host가 Stage_1에서 수신을 연 뒤 같은 ID를 응답해야 Guest가 이동한다. 이전 준비 ID는 재사용하지 않는다. [Valve 로비 데이터](https://partner.steamgames.com/doc/api/ISteamMatchmaking)와 [초대 처리](https://partner.steamgames.com/doc/features/multiplayer/matchmaking)를 참고한다.
 4. `InitialStageNetworkBinding.ConnectLobbyAsync`가 로비장만 Host로 연다. `SteamLobbyTransport`는 기존 SDK의 [CreateListenSocketP2P와 ConnectP2P](https://partner.steamgames.com/doc/api/ISteamNetworkingSockets)를 호출한다. 네이티브 연결에서 받은 ID가 고정된 상대와 같아야 수락한다. Steam ID를 NGO 연결 번호로 직접 쓰지 않는다. 로비가 없는 기존 로컬 출격에는 기존 전송을 유지한다.
 5. Host의 로비 인원 2, NGO 씬 동기화 완료 2, 같은 Descriptor에 대한 준비 2를 각각 확인한다. 준비 제한은 GameFlow 기본 30초다. Host의 `TryPrepareMatch`와 `TryStartMatch`가 모두 통과해야 전투를 시작한다. Guest는 권위 Match를 만들지 않는다.
 6. 준비 도중 퇴장·로비장 변경·준비 시간 초과에서 단독 출격이 일어나지 않는지 확인한다. 복귀 후 재출격, 연결 종료, 역할 교대 후 다시 초대를 확인한다. 실패 시 두 빌드의 버전·실패 단계·예외만 공유하고 티켓이나 계정 ID는 남기지 않는다.
 7. 우주선 복귀 뒤 같은 로비와 소켓이 유지되면 Host가 NGO 연결 두 명과 동기화가 끝난 두 명의 ID가 같은지 확인한 뒤 함께 이동한다. Guest의 소켓만 끊어진 경우 기존 세션 종료를 최대 5초 기다린 뒤 양쪽에서 다시 출격을 준비한다. 새 준비 신호가 오기 전에 Host 혼자 장면을 이동하지 않는지 확인한다.
 
-로비 프로토콜은 2다. SDK가 보고한 상대와 로비 멤버의 대조는 Backend에서 보상 권한을 판정하는 절차와 별개다. 초대 시점에는 전장 자료를 보내지 않는다.
+로비 프로토콜은 3이다. 로비 소유자가 `teamhjd.windows-build`에 Unity `Application.buildGUID`를 기록한다. 서로 다른 빌드나 빈 GUID는 출격 전에 거절한다. 두 PC에 동일한 [Windows 후보](demo-candidate.md)를 설치한다. SDK가 보고한 상대와 로비 멤버의 대조는 Backend에서 보상 권한을 판정하는 절차와 별개다. 초대 시점에는 전장 자료를 보내지 않는다.
 
 초대 창 열기에 실패하거나 로비 생성 직후 요청이 취소되면 `PlatformInvitation.OpenAsync`가 이번 요청에서 만든 1인 로비만 떠난다. 기존 로비와 이미 친구가 들어온 로비를 보존한다. 오버레이가 정상적으로 열린 후의 취소나 친구의 거절은 이 처리에 포함되지 않는다. 두 PC 검수 시 오버레이 비활성 상태에서 첫 초대 실패 후 단독 출격이 막히지 않는지도 확인한다.
 

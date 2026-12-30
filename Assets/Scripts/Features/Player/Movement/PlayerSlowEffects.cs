@@ -10,7 +10,7 @@ using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
 [DisallowMultipleComponent]
-public sealed partial class PlayerSlowEffects : MonoBehaviour, ISlowEffectReceiver, IMovementEffectReceiver
+public sealed partial class PlayerSlowEffects : MonoBehaviour, IMovementEffectReceiver
 {
     internal const int MaximumEffects = 4096;
     private readonly List<SlowEffect> _effects = new();

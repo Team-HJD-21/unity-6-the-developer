@@ -33,11 +33,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private uint _receivedState;
         private uint _actionSequence;
         private IFieldCombatBinding _localCombat;
+        private readonly MatchRecovery _recovery;
+        private readonly GuestRescueInput _guestRescue;
         private IDamageableTarget _hostHealth;
         private readonly MatchParticipantBinding _host;
         private double _lastStateAt;
         private FieldPartnerState? _partner;
         private FieldActorPose _partnerPose;
+        private ushort _rescueTenths;
+        public double? SharedRescueSeconds => !IsCurrent || !HasLocalFieldActor ? null :
+            _recovery?.Ledger.RescueSeconds ?? (_receivedState > 0 && Time.unscaledTimeAsDouble - _lastStateAt < 1
+                ? _rescueTenths / 10d : (double?)null);
         public FieldPartnerState? Partner => IsCurrent && HasLocalFieldActor &&
             Time.unscaledTimeAsDouble - _lastStateAt < 1 ? _partner : null;
         private bool _disposed;
@@ -88,6 +94,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 if (manager.IsServer)
                 {
+                    _recovery = scene.Recovery;
                     _localActor = scene.LocalPlayerActors[_host.PlayerId];
                     _hostHealth = _localActor.GetComponent<IDamageableTarget>();
                     _localCombat = _localActor.GetComponent<IFieldCombatBinding>();
@@ -129,6 +136,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _localReplica = actor.GetComponent<IFieldPlayerNetworkBinding>() ??
                         throw new InvalidOperationException("The field Player prefab must accept Host position and health.");
                     _localReplica.BindLocalReplica();
+                    _guestRescue = new GuestRescueInput(player, _host.PlayerId, actor);
                     _localCombat = actor.GetComponent<IFieldCombatBinding>();
                     TraceCombat(_localCombat == null ? "guest-missing" : "guest-bound", player);
                     if (_localCombat != null) _localCombat.Requested += RequestAction;
@@ -174,7 +182,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
         }
 
-        private void ReceiveInput(ulong connection, uint sequence, Vector2 direction, uint dashSequence)
+        private void ReceiveInput(ulong connection, uint sequence, Vector2 direction, uint dashSequence, bool rescueHeld)
         {
             if (!IsCurrent || !_remotePlayers.TryGetValue(connection, out var player) ||
                 player.Actor == null || player.Actor.scene != _fieldScene || sequence <= player.InputSequence) return;
@@ -182,7 +190,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             bool dashPressed = dashSequence > player.DashSequence;
             if (dashPressed) player.DashSequence = dashSequence;
             // 이탈 직전 입력이 늦게 도착할 수 있습니다. 순번만 소비해 복귀 후 대시가 재생되지 않게 합니다.
-            if (!CanAcceptInput(player)) return;
+            bool accepts = CanAcceptInput(player);
+            // 송신자에 귀속된 개체로만 요청한다. 해제는 이동 불가·사망 중에도 즉시 전달한다.
+            _recovery?.SetRescueHeld(player.Id, _host.PlayerId, rescueHeld && accepts && HasLocalFieldActor);
+            if (!accepts) return;
             player.LastInputAt = Time.unscaledTimeAsDouble;
             player.IsReceivingInput = true;
             player.Input.ApplyRemoteMovement(direction, dashPressed);
@@ -198,6 +209,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _partner = null;
             _partnerPose = default;
             if (_localReplica != null) _localCombat?.ShowPartner(null, default);
+            _guestRescue?.Receive(0);
+            if (_recovery != null)
+                foreach (var remote in _remotePlayers.Values)
+                    _recovery.SetRescueHeld(remote.Id, default, false);
         }
 
         private void ReceiveAim(ulong sender, Vector2 aim)
@@ -279,7 +294,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         private void ReceiveState(uint sequence, Vector2 position, int health, int maximumHealth,
-            float speedMultiplier, bool rooted, FieldPartnerState? partner)
+            float speedMultiplier, bool rooted, FieldPartnerState? partner, byte rescue, ushort rescueTenths)
         {
             if (!IsCurrent || sequence <= _receivedState) return;
             _receivedState = sequence;
@@ -288,6 +303,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _partner = null;
                 return;
             }
+            _rescueTenths = rescueTenths;
+            _guestRescue.Receive(partner.HasValue && health > 0 ? rescue : (byte)0);
             _partner = partner;
             _lastStateAt = Time.unscaledTimeAsDouble;
             _localReplica.ApplyAuthorityState(position, health, maximumHealth, speedMultiplier, rooted);
@@ -306,8 +323,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             bool running = IsCurrent;
             bool localInField = running && HasLocalFieldActor;
-            if (!localInField && _partner.HasValue) ClearPartner();
-            if (_localReplica != null) _localCombat?.ShowPartner(Partner, _partnerPose);
+            if (!localInField) ClearPartner();
+            else if (_localReplica != null) _localCombat?.ShowPartner(Partner, _partnerPose);
             if (!running)
             {
                 foreach (var remote in _remotePlayers.Values) StopMoving(remote);
@@ -324,7 +341,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (dashPressed) _localDashSequence++;
                 if (send)
                 {
-                    _transport.SendInput(++_sequence, movement, _localDashSequence);
+                    _transport.SendInput(++_sequence, movement, _localDashSequence, _guestRescue.Held);
                     if (_localCombat != null)
                     {
                         var aim = _localCombat.CapturePose();
@@ -357,7 +374,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _transport.SendState(peer.Key, ++_sequence, player.Actor.transform.position,
                         player.Health.CurrentHealth, player.Health.MaxHealth,
                         player.Input.FieldSpeedMultiplier, player.Input.IsFieldMovementRooted,
-                        localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null);
+                        localInField ? Observe(_host.PlayerId, _localActor, _hostHealth) : null,
+                        localInField ? GuestRescueInput.Encode(_recovery, player.Id, _host.PlayerId) : (byte)0,
+                        (ushort)Math.Ceiling((_recovery?.Ledger.RescueSeconds ?? 0) * 10));
                     if (player.Combat != null && _localCombat != null)
                         _transport.SendCombatStatus(peer.Key, _sequence, player.Combat.CaptureCombatStatus(),
                             localInField ? _localCombat.CapturePose() : new FieldActorPose(0, -1, 2, 1, false));
@@ -436,6 +455,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else _localCombat.Requested -= RequestAction;
                 if (_localActor != null) _localCombat.UnbindFieldCombat();
             }
+            _guestRescue?.Dispose();
             _transport.Dispose();
             try
             {

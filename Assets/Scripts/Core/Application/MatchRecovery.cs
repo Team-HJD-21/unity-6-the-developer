@@ -58,6 +58,9 @@ namespace TeamHJD.Game.Application
         {
             _actors.Remove(player);
             _holds.Remove(player);
+            // 같은 ID의 대체 개체가 이전 대상에게 쌓인 구조 시간을 이어받지 않게 한다.
+            foreach (var pair in _holds.ToArray())
+                if (pair.Value.Target == player) _holds.Remove(pair.Key);
         }
 
         public bool TryFindTarget(PlayerId rescuer, out PlayerId target)
@@ -82,7 +85,8 @@ namespace TeamHJD.Game.Application
             if (!held) { _holds.Remove(rescuer); return true; }
             if (!IsReady || !Eligible(rescuer, target)) { _holds.Remove(rescuer); return false; }
             double now = _clock.ElapsedSeconds;
-            if (!_holds.TryGetValue(rescuer, out var hold) || hold.Target != target)
+            if (!_holds.TryGetValue(rescuer, out var hold) || hold.Target != target ||
+                now < hold.LastInput || now - hold.LastInput > _inputExpirySeconds)
                 _holds[rescuer] = hold = new Hold(target, now);
             hold.LastInput = now;
             return true;

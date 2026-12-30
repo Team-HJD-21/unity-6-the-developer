@@ -31,6 +31,9 @@ namespace TeamHJD.Game.Domain
         private readonly List<AdjacentCellCaptureProgress> _progress = new();
         private double? _lastTime;
 
+        /// <summary>다음 표본에서 확보 시간만 건너뜁니다. 적의 연속 침입 시간은 끊지 않습니다.</summary>
+        public void PauseExpansion() => Array.Clear(_previousCandidate, 0, _previousCandidate.Length);
+
         public IReadOnlyList<AdjacentCellCaptureProgress> Progress => _progress;
 
         public AdjacentCellCapture(RegionGridDefinition definition, int seed)
@@ -51,7 +54,8 @@ namespace TeamHJD.Game.Domain
 
         /// <summary>현재 확정 셀과 살아 있는 적 표본으로 이번 Tick의 확정 셀·해금 범위를 계산합니다.</summary>
         public bool Tick(double gameSeconds, RegionGridSnapshot snapshot, IReadOnlyList<EnemySpatialInput> enemies,
-            double holdSeconds, double lossSeconds, List<int> captured, out int unlockThrough, out int[] securedRegions)
+            double holdSeconds, double lossSeconds, List<int> captured, out int unlockThrough, out int[] securedRegions,
+            bool suspendExpansion = false)
         {
             if (snapshot == null || !ReferenceEquals(snapshot.Definition, _definition))
                 throw new ArgumentException("Capture requires the active Grid definition.", nameof(snapshot));
@@ -119,14 +123,14 @@ namespace TeamHJD.Game.Domain
                 {
                     // 새 셀은 다음 표본부터 시간을 누적합니다. 끊긴 전선의 기존 진행은 연결 복구 때 이어집니다.
                     unlockThrough = Math.Max(unlockThrough, _definition.RegionIds[cell]);
-                    if (_previousCandidate[cell])
+                    if (!suspendExpansion && _previousCandidate[cell])
                     {
                         if (!occupied && !previouslyOccupied) _held[cell] += elapsed;
                         else if (occupied && previouslyOccupied)
                             _held[cell] += Math.Clamp(EnemyContestSeconds - priorEnemyTime, 0, elapsed);
                     }
 
-                    if (_held[cell] >= holdSeconds)
+                    if (!suspendExpansion && _held[cell] >= holdSeconds)
                     {
                         captured.Add(cell);
                         changed = true;
@@ -136,8 +140,10 @@ namespace TeamHJD.Game.Domain
                     else
                         _progress.Add(new AdjacentCellCaptureProgress(cell, _held[cell], _enemyTime[cell] >= EnemyContestSeconds));
                 }
-                _previousCandidate[cell] = candidate;
+                // 마지막 사망 직후의 첫 표본에 전투 시간을 소급해서 더하지 않는다.
+                _previousCandidate[cell] = candidate && !suspendExpansion;
             }
+            if (suspendExpansion) unlockThrough = 0;
             securedRegions = changed ? FindNewlySecuredRegions(snapshot, captured) : Array.Empty<int>();
             return changed;
         }

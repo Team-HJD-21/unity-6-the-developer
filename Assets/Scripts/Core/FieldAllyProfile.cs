@@ -10,6 +10,7 @@ public sealed class FieldAllyProfile : ScriptableObject, IFieldAllyProfile
     [SerializeField] private AllyPlayerBrain _prefab;
 
     public GameObject Prefab => _prefab.gameObject;
+    public bool Supports(GameObject actor) => actor != null && actor.TryGetComponent<AllyPlayerBrain>(out _);
 
     public void Bind(GameObject actor, InitialStageCompositionRoot stage, Transform guard)
     {
