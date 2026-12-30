@@ -58,7 +58,7 @@ Wave·Tick 이벤트 요청은 공통 요청 서비스에서 Host 권한과 현�
    - 공간이 부족하면 다음 후보로 넘어간다. 생성 중 지점이 점령되면 해당 시도의 개체를 공개 전에 회수하고 다음 후보를 시도한다. 매치 취소나 생성 오류가 발생하면 순회를 중단한다.
 4. 성공 시 `FieldBossSpawnResult`에 실제 지점과 모든 개체 ID를 보관한다. 같은 매치에서 같은 사건 ID와 분대로 다시 요청하면 처치 여부와 관계없이 최초 결과를 돌려준다. 다른 분대로 같은 사건 ID를 사용하면 `FieldBossEventConflict`로 거절한다. 실패한 사건은 다시 시도할 수 있다. 성공 이력은 체크포인트에 쓰지 않으며 복원 적용 시 초기화하고 롤백 시 되돌린다.
 
-**Core 연동은 후속 작업이다.** 현재 `IFieldBossSpawnService.TrySpawnFieldBoss`는 단일 개체 ID를 반환하고 `EncounterRequest.ForEvent`는 명시 위치의 `SituationEvent`만 받는다. 점유율 도달부터 분대 생성과 전원 처치까지 연결하려면 Core와 자동 위치 요청 및 복수 ID 전달 계약을 연동해야 한다.
+**점유율 도달부터 전원 처치까지의 연결은 후속 작업이다.** `EncounterRequest.ForEvent`는 `StageProgression` 출처와 `EncounterSpawnOrigin.Automatic`을 함께 받는다. 다음 단계에서 Enemy는 `IFieldBossSpawnService.TrySpawnFieldBoss`를 이 분대 생성 경로에 연결하고 대표 개체 ID를 반환한다. Core가 마지막 구성원의 사망을 확인할 수 있도록 Enemy는 `IFieldBossGroupStatus.IsLastMemberDeath`도 구현해야 한다.
 
 ### 이벤트 상태와 체크포인트
 

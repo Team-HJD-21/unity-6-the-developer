@@ -26,15 +26,27 @@ namespace TeamHJD.Game.Contracts
             EncounterSpawnOrigin origin = null, Guid causeEventId = default)
             => new EncounterRequest(context, new DefinitionId(string.Empty), maximumEnemyCount, source, origin, causeEventId, true);
 
-        /// <summary>Host 이벤트가 정한 편성과 세트 수를 지정 위치에 즉시 생성하는 요청입니다.</summary>
+        /// <summary>Host가 이벤트 발생 시 확정한 분대를 지정 위치 또는 자동 선정할 일반 스폰 지점에 즉시 요청합니다.</summary>
+        /// <param name="context">권한과 중복을 검사할 매치, 요청 및 발행자 정보입니다.</param>
+        /// <param name="presetId">위치 선정 방식과 관계없이 사용할 분대 프리셋 ID입니다.</param>
+        /// <param name="setCount">해당 분대를 생성할 세트 수입니다.</param>
+        /// <param name="origin">즉시 생성할 위치입니다. Automatic이면 Encounter가 일반 스폰 지점을 선택합니다.</param>
+        /// <param name="causeEventId">생성 요청의 원인이 된 이벤트 ID입니다.</param>
+        /// <param name="source">기본값은 상황 이벤트이며, 스테이지 진행에 따른 요청은 StageProgression을 지정합니다.</param>
+        /// <returns>자동 편성을 사용하지 않고 지정한 분대와 세트 수를 유지하는 요청입니다.</returns>
+        /// <exception cref="ArgumentNullException">요청 문맥이 없을 때 발생합니다.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">세트 수가 양수가 아니거나 출처가 이벤트에 해당하지 않을 때 발생합니다.</exception>
+        /// <exception cref="ArgumentException">프리셋이나 이벤트 ID가 유효하지 않거나 즉시 생성할 위치 정보가 없을 때 발생합니다.</exception>
         public static EncounterRequest ForEvent(MatchRequestContext context, DefinitionId presetId, int setCount,
-            EncounterSpawnOrigin origin, Guid causeEventId)
+            EncounterSpawnOrigin origin, Guid causeEventId, EncounterRequestSource source = EncounterRequestSource.SituationEvent)
         {
             if (setCount <= 0) throw new ArgumentOutOfRangeException(nameof(setCount));
-            if (origin == null || origin.Kind == SpawnOriginKind.Automatic || origin.Delivery != SpawnDeliveryMode.Immediate)
-                throw new ArgumentException("An explicit immediate spawn origin is required.", nameof(origin));
+            if (source != EncounterRequestSource.SituationEvent && source != EncounterRequestSource.StageProgression)
+                throw new ArgumentOutOfRangeException(nameof(source));
+            if (origin == null || origin.Delivery != SpawnDeliveryMode.Immediate)
+                throw new ArgumentException("An immediate spawn origin is required.", nameof(origin));
             if (causeEventId == Guid.Empty) throw new ArgumentException("A cause event ID is required.", nameof(causeEventId));
-            return new EncounterRequest(context, presetId, 0, EncounterRequestSource.SituationEvent, origin, causeEventId, false, setCount);
+            return new EncounterRequest(context, presetId, 0, source, origin, causeEventId, false, setCount);
         }
 
         private EncounterRequest(MatchRequestContext context, DefinitionId presetId, int maximumEnemyCount, EncounterRequestSource source,

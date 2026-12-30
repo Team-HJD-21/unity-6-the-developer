@@ -355,7 +355,7 @@ public sealed class EncounterEventSpawnTests
     }
 
     /// <summary>대체 위치 처리 중 오류가 나면 첫 응답을 한 번 전달하고 같은 Tick의 다음 이벤트를 제출해야 합니다.</summary>
-    /// <param name="lookupThrows">참이면 탐색 중 예외를 던지고, 거짓이면 자동 위치를 반환해 재요청 생성 단계에서 실패시킵니다.</param>
+    /// <param name="lookupThrows">참이면 탐색 중 예외를 던지고, 거짓이면 즉시 생성만 가능한 이벤트에 지연 생성을 지정해 재요청 생성을 실패시킵니다.</param>
     /// <param name="expectedError">Pipeline이 기록해야 하는 예외의 형식 이름입니다.</param>
     [TestCase(true, nameof(InvalidOperationException))]
     [TestCase(false, nameof(ArgumentException))]
@@ -375,7 +375,7 @@ public sealed class EncounterEventSpawnTests
                 Trigger = EncounterEventTrigger.Tick, IntervalSeconds = 1, Preset = "first",
                 FindAlternative = () => lookupThrows
                     ? throw new InvalidOperationException("Alternative lookup failed")
-                    : EncounterSpawnOrigin.Automatic,
+                    : EncounterSpawnOrigin.AtWorld(new SpawnArea(new BattlefieldPoint(0, 0), 1, 1), SpawnDeliveryMode.AirDrop),
                 OnExecuted = results.Add
             });
             pipeline.Events.Register(new Policy { Trigger = EncounterEventTrigger.Tick, IntervalSeconds = 1, Preset = "next" });

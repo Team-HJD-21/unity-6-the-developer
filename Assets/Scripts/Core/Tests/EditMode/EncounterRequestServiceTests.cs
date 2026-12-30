@@ -1,4 +1,4 @@
-// 정식 Encounter 요청의 최신 Snapshot·권한·중복 및 부분 실행 실패를 검증합니다.
+// 정식 Encounter 요청의 이벤트 편성·위치 지정, 최신 Snapshot·권한·중복 및 부분 실행 실패를 검증합니다.
 using System;
 using NUnit.Framework;
 using TeamHJD.Game.Application;
@@ -30,6 +30,64 @@ namespace TeamHJD.Game.Tests.EditMode
         }
         private static BattlefieldSpatialRuntime Spatial() => new BattlefieldSpatialRuntime(Match, BattlefieldSpatialInput.Empty,
             BattlefieldDynamicSpatialInput.Empty, BattlefieldGridConfiguration.Default);
+
+        /// <summary>위치를 자동 선정해도 지정한 분대와 세트 수를 유지하고 같은 요청 ID로 출처만 바꾸면 재실행을 거부합니다.</summary>
+        [Test]
+        public void EventWithAutomaticOrigin_PreservesPresetAndRejectsSourceConflict()
+        {
+            using var spatial = Spatial();
+            var executor = new Executor();
+            using var service = new EncounterRequestService(Match, () => spatial.Snapshot, () => true, p => p == Host, executor);
+            var context = new MatchRequestContext(Match, Guid.NewGuid(), Host);
+            var preset = new DefinitionId("EventSquad");
+            var eventId = Guid.NewGuid();
+            var request = EncounterRequest.ForEvent(context, preset, 2, EncounterSpawnOrigin.Automatic, eventId,
+                EncounterRequestSource.StageProgression);
+
+            Assert.That(request.Source, Is.EqualTo(EncounterRequestSource.StageProgression));
+            Assert.That(request.Origin.Kind, Is.EqualTo(SpawnOriginKind.Automatic));
+            Assert.That(request.UsesAutomaticComposition, Is.False);
+            Assert.That(request.PresetId, Is.EqualTo(preset));
+            Assert.That(request.EventPresetSetCount, Is.EqualTo(2));
+            Assert.That(request.CauseEventId, Is.EqualTo(eventId));
+            Assert.That(service.Submit(request, Host).HasSpawned, Is.True);
+            Assert.That(service.Submit(request, Host).IsReplay, Is.True);
+
+            var otherSource = EncounterRequest.ForEvent(context, preset, 2, EncounterSpawnOrigin.Automatic, eventId);
+            Assert.That(service.Submit(otherSource, Host).Status, Is.EqualTo(EncounterRequestStatus.RequestConflict));
+            Assert.That(executor.Calls, Is.EqualTo(1));
+        }
+
+        /// <summary>기존 야간 기습처럼 출처를 생략하면 상황 이벤트로 분류하고 지정 위치를 보존합니다.</summary>
+        [Test]
+        public void EventWithExplicitOrigin_DefaultsToSituationEvent()
+        {
+            var context = new MatchRequestContext(Match, Guid.NewGuid(), Host);
+            var origin = EncounterSpawnOrigin.AtPoint(new DefinitionId("AmbushPoint"));
+            var request = EncounterRequest.ForEvent(context, new DefinitionId("AssassinSquad"), 1, origin, Guid.NewGuid());
+
+            Assert.That(request.Source, Is.EqualTo(EncounterRequestSource.SituationEvent));
+            Assert.That(request.Origin, Is.SameAs(origin));
+        }
+
+        /// <summary>일반 생산을 이벤트로 제출하거나 위치 누락과 지연 생성을 자동 위치로 대체할 수 없어야 합니다.</summary>
+        [Test]
+        public void EventRequest_RejectsInvalidSourceOriginCountAndCause()
+        {
+            var context = new MatchRequestContext(Match, Guid.NewGuid(), Host);
+            var preset = new DefinitionId("EventSquad");
+            var eventId = Guid.NewGuid();
+            var automatic = EncounterSpawnOrigin.Automatic;
+            var delayed = EncounterSpawnOrigin.AtWorld(new SpawnArea(new BattlefieldPoint(0, 0), 1, 1), SpawnDeliveryMode.AirDrop);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => EncounterRequest.ForEvent(context, preset, 1, automatic,
+                eventId, EncounterRequestSource.MatchProduction));
+            Assert.Throws<ArgumentException>(() => EncounterRequest.ForEvent(context, preset, 1, null, eventId));
+            Assert.Throws<ArgumentException>(() => EncounterRequest.ForEvent(context, preset, 1, delayed, eventId));
+            Assert.Throws<ArgumentOutOfRangeException>(() => EncounterRequest.ForEvent(context, preset, 0, automatic, eventId));
+            Assert.Throws<ArgumentException>(() => EncounterRequest.ForEvent(context, preset, 1, automatic, Guid.Empty));
+        }
+
         [Test]
         public void AutomaticComposition_UsesTheSameAuthorityAndReplayLedger()
         {
