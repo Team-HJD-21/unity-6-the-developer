@@ -18,7 +18,7 @@ internal sealed class AllyPlayerMoveToTarget
             decision.Action == AllyPlayerDecision.State.Restore || decision.Action == AllyPlayerDecision.State.UseEquippedSkill;
         if (!supported || !decision.NeedsApproach || !decision.ApproachPosition.HasValue ||
             decision.Target == null || !decision.Target.gameObject.activeInHierarchy ||
-            !AllyPlayerActionIntent.IsFinite(decision.Target.position))
+            !AllyPlayerMath.IsFinite(decision.Target.position))
         { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Failed); }
         var move = _navigation.Tick(position, feet, decision.ApproachPosition.Value, now, true);
         return new(move.Status, move.Move, decision.Target.position);

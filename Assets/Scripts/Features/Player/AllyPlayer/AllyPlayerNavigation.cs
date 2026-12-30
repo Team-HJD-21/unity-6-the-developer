@@ -93,8 +93,8 @@ internal sealed class AllyPlayerNavigation
         float maxPathLength = float.PositiveInfinity)
     {
         if (!canAct) { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Blocked); }
-        if (!AllyPlayerActionIntent.IsFinite(position) || !AllyPlayerActionIntent.IsFinite(feet) ||
-            !AllyPlayerActionIntent.IsFinite(destination) || !double.IsFinite(now))
+        if (!AllyPlayerMath.IsFinite(position) || !AllyPlayerMath.IsFinite(feet) ||
+            !AllyPlayerMath.IsFinite(destination) || !double.IsFinite(now))
         { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Failed); }
         if (Vector2.Distance(position, destination) <= _arrivalDistance)
         { Cancel(); return new(Progress.Completed, aimPoint: destination); }

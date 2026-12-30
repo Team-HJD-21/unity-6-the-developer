@@ -22,7 +22,7 @@ internal sealed class AllyPlayerFollow
     {
         Transform human = decision.Target;
         if (decision.NeedsApproach || decision.Action != AllyPlayerDecision.State.Follow || human == null || !human.gameObject.activeInHierarchy ||
-            !AllyPlayerActionIntent.IsFinite(position) || !AllyPlayerActionIntent.IsFinite(human.position))
+            !AllyPlayerMath.IsFinite(position) || !AllyPlayerMath.IsFinite(human.position))
         { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Failed); }
         if (_target != human) { Cancel(); _target = human; }
         Vector2 target = human.position;

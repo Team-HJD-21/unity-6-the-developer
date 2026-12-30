@@ -166,7 +166,7 @@ public sealed class AllyPlayerDecision
             return new Result(availability, null, null, 0f, false);
         if (candidates == null) throw new ArgumentNullException(nameof(candidates));
         RequireRatio(observation.HealthRatio, nameof(observation.HealthRatio));
-        if (!IsFinite(observation.Position.x) || !IsFinite(observation.Position.y))
+        if (!AllyPlayerMath.IsFinite(observation.Position))
             throw new ArgumentException("판단 위치는 유한한 XY 좌표여야 합니다.", nameof(observation));
 
         bool atRisk = observation.RecentlyDamaged || observation.HealthRatio <= _dangerHealthRatio;
@@ -229,8 +229,7 @@ public sealed class AllyPlayerDecision
     private bool CanConsider(in Candidate candidate, in Observation observation)
     {
         if (!candidate.IsValid || candidate.Target == null || !candidate.Target.gameObject.activeInHierarchy) return false;
-        Vector2 position = candidate.Target.position;
-        if (!IsFinite(position.x) || !IsFinite(position.y)) return false;
+        if (!AllyPlayerMath.IsFinite(candidate.Target.position)) return false;
         switch (candidate.Action)
         {
             case State.Combat:

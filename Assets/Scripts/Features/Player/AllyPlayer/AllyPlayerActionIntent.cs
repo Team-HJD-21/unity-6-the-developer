@@ -27,5 +27,4 @@ internal readonly struct AllyPlayerActionIntent
     }
 
     internal static AllyPlayerActionIntent Stop(Progress status) => new(status);
-    internal static bool IsFinite(Vector2 point) => float.IsFinite(point.x) && float.IsFinite(point.y);
 }
