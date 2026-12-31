@@ -40,15 +40,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var destination = SceneManager.GetSceneByPath(scenePath);
             if (!destination.IsValid() || !destination.isLoaded || destination == stage.gameObject.scene)
                 throw new InvalidOperationException("실제로 로드된 별도 Boss Scene이 필요합니다.");
-            var layouts = destination.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<FinalBattleSceneLayout>(true)).ToArray();
-            if (layouts.Length != 1 || !layouts[0].isActiveAndEnabled)
-                throw new InvalidOperationException("Boss Scene에는 활성 FinalBattleSceneLayout 하나가 필요합니다.");
-            var layout = layouts[0];
-            var actors = stage.AuthorityActors.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToArray();
-            if (actors.Length == 0 || layout.playerStarts == null || layout.playerStarts.Length < actors.Length ||
-                actors.Any(p => p.Value == null) || layout.playerStarts.Take(actors.Length).Any(p =>
-                    p == null || !p.gameObject.activeInHierarchy || p.gameObject.scene != destination))
-                throw new InvalidOperationException("모든 실제 참가자의 동일 Scene 도착점을 지정해야 합니다.");
+            var actors = stage.FinalBattleParty.ToArray();
+            var layout = RequireLayout(destination, actors.Length);
             if (layout.bossSource == null || !layout.bossSource.isActiveAndEnabled ||
                 layout.bossSource.gameObject.scene != destination || !(layout.bossSource is IFinalBattleBossSource source))
                 throw new InvalidOperationException("같은 Boss Scene의 실제 IFinalBattleBossSource가 필요합니다.");
@@ -66,14 +59,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             try
             {
                 for (int index = 0; index < actors.Length; index++)
-                {
-                    var actor = actors[index].Value;
-                    actor.transform.SetParent(null, true);
-                    SceneManager.MoveGameObjectToScene(actor, destination);
-                    actor.transform.SetPositionAndRotation(layout.playerStarts[index].position, layout.playerStarts[index].rotation);
-                    if (actor.TryGetComponent<Rigidbody2D>(out var body))
-                    { body.position = actor.transform.position; body.linearVelocity = Vector2.zero; body.angularVelocity = 0; }
-                }
+                    MoveToStart(actors[index].Value, layout.playerStarts[index]);
                 Physics2D.SyncTransforms();
                 SuspendFieldPresentation(stage.gameObject.scene, destination);
                 var identity = source.PrepareFinalBoss(stage.MatchTime, stage.MatchCoordinator.GameplayCancellation);
@@ -101,6 +87,65 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 return new FinalBattleSceneReady(stage.MatchTime.Snapshot.MatchId, identity, actors.Select(p => p.Key));
             }
             catch { StopMatch(); throw; }
+        }
+
+        private static FinalBattleSceneLayout RequireLayout(Scene destination, int count)
+        {
+            if (!destination.IsValid() || !destination.isLoaded || count < 1)
+                throw new InvalidOperationException("로드된 보스방과 출격 참가자가 필요합니다.");
+            var layouts = destination.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<FinalBattleSceneLayout>(true)).ToArray();
+            if (layouts.Length != 1 || !layouts[0].isActiveAndEnabled)
+                throw new InvalidOperationException("Boss Scene에는 활성 FinalBattleSceneLayout 하나가 필요합니다.");
+            var layout = layouts[0];
+            if (layout.playerStarts == null || layout.playerStarts.Length < count ||
+                layout.playerStarts.Take(count).Any(p => p == null || !p.gameObject.activeInHierarchy ||
+                    p.gameObject.scene != destination) ||
+                layout.playerStarts.Take(count).Select(p => (Vector2)p.position).Distinct().Count() != count)
+                throw new InvalidOperationException("각 참가자는 서로 다른 유효한 보스방 도착점이 필요합니다.");
+            return layout;
+        }
+
+        private static void MoveToStart(GameObject actor, Transform start)
+        {
+            actor.transform.SetParent(null, true);
+            SceneManager.MoveGameObjectToScene(actor, start.gameObject.scene);
+            actor.transform.SetPositionAndRotation(start.position, start.rotation);
+            if (actor.TryGetComponent<Rigidbody2D>(out var body))
+            {
+                body.position = start.position;
+                body.rotation = start.eulerAngles.z;
+                body.linearVelocity = Vector2.zero;
+                body.angularVelocity = 0;
+            }
+        }
+
+        // Client의 로컬 개체는 Host의 권위 개체와 별개입니다. 보스 생성과 전투 판정은 Host만 수행합니다.
+        internal FinalBattleActorSnapshot EnterReplica(GameObject actor, int slot, int count)
+        {
+            var destination = SceneManager.GetSceneByPath(scenePath);
+            var layout = RequireLayout(destination, count);
+            if (_prepared || actor == null || !actor.activeInHierarchy || actor.scene != gameObject.scene ||
+                destination == gameObject.scene || slot < 0 || slot >= count)
+                throw new InvalidOperationException("현재 Field에 있는 로컬 참가자와 출격 슬롯이 필요합니다.");
+            var snapshot = new FinalBattleActorSnapshot(actor);
+            _prepared = true;
+            try
+            {
+                MoveToStart(actor, layout.playerStarts[slot]);
+                Physics2D.SyncTransforms();
+                SuspendFieldPresentation(gameObject.scene, destination);
+                SnapLocalCamera();
+                return snapshot;
+            }
+            catch { RestoreReplica(snapshot); throw; }
+        }
+
+        internal void RestoreReplica(FinalBattleActorSnapshot snapshot)
+        {
+            StopMatch();
+            snapshot.Restore();
+            Physics2D.SyncTransforms();
+            SnapLocalCamera();
         }
 
         /// <summary>Core가 참가자를 Field로 원복하기 전에 소유한 Enemy/연출만 정리합니다.</summary>

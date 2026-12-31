@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.Domain;
 using TeamHJD.Game.FieldTurrets;
 using UnityEngine;
 namespace TeamHJD.Game.Bootstrap.SceneComposition
@@ -64,10 +65,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (!controller.HasWriteAuthority) return;
             var owner = actor.GetComponents<MonoBehaviour>().OfType<IFieldTurretCampaignResearchOwner>().SingleOrDefault();
             if (owner == null) return;
+            var session = _matchSession;
             string campaign = app.CampaignSlot.Value;
-            bool HasAuthority() => controller != null && controller.HasWriteAuthority && app.CampaignSlot.Value == campaign;
-            var research = new FieldTurretResearchSession(owner.ReadCampaignResearch(campaign), HasAuthority, () => false,
-                candidate => HasAuthority() && owner.TryCommitCampaignResearch(campaign, candidate, personal.Flush),
+
+            // 승리 통지 전부터 터렛 조작은 금지된다. 출격 때 연결한 Host의 해당 캠페인만 결과를 저장한다.
+            bool CanWriteResearch()
+            {
+                if (!HasCurrentMatch || _matchSession != session || session.IsDisposed ||
+                    app.CampaignSlot.Value != campaign) return false;
+                return session.Completion == null
+                    ? controller != null && controller.HasWriteAuthority
+                    : session.Completion.Result.Outcome == MatchOutcome.Victory;
+            }
+
+            var research = new FieldTurretResearchSession(owner.ReadCampaignResearch(campaign), CanWriteResearch, () => false,
+                candidate => CanWriteResearch() && owner.TryCommitCampaignResearch(campaign, candidate, personal.Flush),
                 () => owner.ResearchTokens);
             var unit = _regionBinding.ControlUnit.GetComponents<MonoBehaviour>().OfType<IFieldTurretResearchControlUnit>().SingleOrDefault();
             if (!research.TryApplyToField(controller, unit))
