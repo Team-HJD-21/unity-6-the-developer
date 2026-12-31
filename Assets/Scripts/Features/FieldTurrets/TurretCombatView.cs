@@ -28,6 +28,40 @@ namespace TeamHJD.Game.FieldTurrets
             public Color32 BeamTint;
         }
 
+        sealed class ShotHistory
+        {
+            const float Retention = 5f;
+            readonly Dictionary<int, int> lastTicks = new();
+            readonly Queue<(int id, int tick, float until)> pending = new();
+
+            public void Remember(int id, int tick, float now)
+            {
+                if (lastTicks.TryGetValue(id, out int last) && last >= tick) return;
+                lastTicks[id] = tick;
+                pending.Enqueue((id, tick, now + Retention));
+            }
+
+            public bool Blocks(int id, int tick) => lastTicks.TryGetValue(id, out int last) && tick <= last;
+
+            public void Prune(float now)
+            {
+                while (pending.Count > 0 && pending.Peek().until <= now)
+                {
+                    var entry = pending.Dequeue();
+                    if (lastTicks.TryGetValue(entry.id, out int last) && last == entry.tick)
+                        lastTicks.Remove(entry.id); // 만료 뒤 명중한 경우 더 최근의 종료 기록은 유지한다.
+                }
+            }
+
+            public void Clear()
+            {
+                lastTicks.Clear();
+                pending.Clear();
+            }
+        }
+
+        readonly ShotHistory history = new();
+
         sealed class Ghost
         {
             public SpriteRenderer Image;
@@ -141,10 +175,12 @@ namespace TeamHJD.Game.FieldTurrets
             float now = Time.unscaledTime;
             if (!net.IsServer)
             {
+                history.Prune(now);
                 foreach (var pair in ghosts)
                     if (pair.Value.Expiry <= now) expired.Add(pair.Key);
                 foreach (int id in expired)
                 {
+                    history.Remember(id, ghosts[id].Tick, now); // 표시만 만료된 경우 더 최신 위치는 허용한다.
                     Destroy(ghosts[id].Image.gameObject);
                     ghosts.Remove(id);
                 }
@@ -210,17 +246,24 @@ namespace TeamHJD.Game.FieldTurrets
             if (sender != NetworkManager.ServerClientId || manager.IsServer ||
                 reader.Length - reader.Position != FastBufferWriter.GetWriteSize<Pose>()) return;
             reader.ReadValueSafe(out Pose p);
-            if (p.Match != match || !towers.TryGetValue(p.Tower, out var t) || !t || t.HasStateAuthority) return;
+            if (p.Match != match) return;
+            if (p.Shot < 0)
+            {
+                history.Remember(-p.Shot, int.MaxValue, Time.unscaledTime); // 첫 위치보다 명중이 먼저 도착할 수 있다.
+                if (ghosts.TryGetValue(-p.Shot, out var hit))
+                {
+                    ghosts.Remove(-p.Shot);
+                    hit.Image.gameObject.SetActive(false);
+                    Destroy(hit.Image.gameObject);
+                }
+                if (p.Impact == 0) return;
+            }
+            if (!towers.TryGetValue(p.Tower, out var t) || !t || t.HasStateAuthority) return;
             var frame = binding.TurretPresentation?.Snapshot;
             if (frame == null || frame.DescriptorId != match || !frame.TryGet(ids[p.Tower], out var row)) return;
             if (p.Shot < 0)
             {
-                if (p.Impact != 0) DrawImpact(t, p.Position);
-                if (ghosts.TryGetValue(-p.Shot, out var hit))
-                {
-                    hit.Tick = int.MaxValue; // 늦게 도착한 위치 패킷이 소멸한 탄환을 되살리지 않게 한다.
-                    hit.Image.gameObject.SetActive(false);
-                }
+                DrawImpact(t, p.Position);
                 return;
             }
             if (p.Shot != 0)
@@ -261,6 +304,7 @@ namespace TeamHJD.Game.FieldTurrets
 
         void DrawShot(FieldTurretBase tower, Pose p)
         {
+            if (history.Blocks(p.Shot, p.Tick)) return;
             if (!ghosts.TryGetValue(p.Shot, out var shot))
             {
                 var prefab = tower.PresentationProjectile;
@@ -291,6 +335,7 @@ namespace TeamHJD.Game.FieldTurrets
             foreach (var t in towers.Values) if (t) t.ClearRemoteVisual();
             foreach (var shot in ghosts.Values) if (shot.Image) Destroy(shot.Image.gameObject);
             ghosts.Clear();
+            history.Clear();
             ticks.Clear();
             flights.Clear();
         }
