@@ -6,26 +6,12 @@ public sealed partial class PlayerSkillController
 {
     private bool IsReplica => _control != null && _control.IsCombatReplica;
 
-    // 슬롯별 사용 가능 여부만 보냅니다. 실제 체력·재건 시간과 최종 설치 판정은 호스트 인벤토리가 관리합니다.
-    internal byte UnavailableTurrets
-    {
-        get
-        {
-            if (_turret == null || !Loadout.Contains(PlayerSkillId.PlayerTurret)) return 0;
-            byte unavailable = 0;
-            for (int i = 0; i < Mathf.Min(_turret.MaxTurretCount, 8); i++)
-                if (_turret.GetSlot(i).Status != PlayerTurretInventory.SlotStatus.Available)
-                    unavailable |= (byte)(1 << i);
-            return unavailable;
-        }
-    }
-
     internal bool IsCryoCharging => IsReplica ? _control.CombatStatus.Pose == FieldSkillPose.CryoCharge :
         _cryoBurst != null && _cryoBurst.IsCharging;
     internal bool IsBarragePosing => IsReplica ? _control.CombatStatus.Pose == FieldSkillPose.Barrage :
         _barrage != null && _barrage.IsPosing;
 
-    private FieldSkillStatus? ReplicaSkill(PlayerSkillId id)
+    internal FieldSkillStatus? ReplicaSkill(PlayerSkillId id)
     {
         if (!IsReplica || !_control.HasCombatStatus || id == PlayerSkillId.None) return null;
         var status = _control.CombatStatus;

@@ -6,6 +6,8 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.Tilemaps;
 
@@ -32,6 +34,144 @@ public sealed class PlayerFieldCombatTests
             Assert.That((changes, saves, grants, levels), Is.EqualTo((1, 1, 0, 0)));
         }
         finally { Object.DestroyImmediate(actor); }
+    }
+
+    [UnityTest]
+    public IEnumerator GuestCanReuseChargedBarrierAndOpenTurretPanelWhileDeploymentIsBlocked()
+    {
+        yield return new EnterPlayMode();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var replica = Object.Instantiate(prefab, new Vector3(22010, 22000), Quaternion.identity);
+        var controls = replica.GetComponent<PlayerControlState>();
+        IFieldCombatBinding combat = controls;
+        var skills = replica.GetComponent<PlayerSkillController>();
+        var research = replica.GetComponent<PlayerSkillResearch>();
+        var barrier = replica.GetComponent<PlayerBarrierSkill>();
+        var turret = replica.GetComponent<PlayerTurretSkill>();
+        try
+        {
+            PlayerSkillResearchTestHub.GrantTokens(research, 2);
+            Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
+            Assert.That(research.TryUnlock(PlayerSkillId.EnergyBarrier), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.EnergyBarrier), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 2, PlayerSkillId.PlayerTurret), Is.True);
+            controls.BindLocalReplica();
+            yield return null;
+
+            combat.ApplyCombatStatus(Status(barrierCount: 2, turretCount: 2, turretCooldown: 2f));
+            Assert.That(skills.RemainingCooldown(PlayerSkillId.EnergyBarrier), Is.EqualTo(12f));
+            Assert.That(skills.TryUseSlot(0), Is.True);
+            Assert.That(barrier.IsPlacing, Is.True);
+            barrier.CancelPlacement();
+
+            Assert.That(skills.TryUseSlot(1), Is.True);
+            Assert.That(turret.IsSelecting, Is.True);
+            Assert.That(turret.CanSelectSlot(1), Is.False, "설치 대기 중에는 남은 포탑이 있어도 선택할 수 없습니다.");
+
+            combat.ApplyCombatStatus(Status(barrierCount: 0, turretCount: 2, turretCooldown: 0f));
+            Assert.That(turret.CanSelectSlot(0), Is.False, "호스트가 사용 불가로 표시한 슬롯을 막습니다.");
+            Assert.That(turret.CanSelectSlot(1), Is.True);
+            turret.CancelPlacement();
+            Assert.That(skills.TryUseSlot(0), Is.False, "남은 방벽이 없으면 미리보기를 시작할 수 없습니다.");
+
+            combat.ApplyCombatStatus(Status(barrierCount: 0, turretCount: 0, turretCooldown: 10f));
+            Assert.That(skills.TryUseSlot(1), Is.True, "설치할 포탑이 없어도 상태창을 열 수 있습니다.");
+            Assert.That(turret.IsSelecting, Is.True);
+            for (int i = 0; i < turret.MaxTurretCount; i++)
+                Assert.That(turret.CanSelectSlot(i), Is.False);
+        }
+        finally { Object.Destroy(replica); }
+        yield return new ExitPlayMode();
+
+        static FieldCombatStatus Status(int barrierCount, int turretCount, float turretCooldown)
+        {
+            var rebuilding = new FieldTurretSlot(FieldTurretPhase.Rebuilding, remaining: 10);
+            var other = turretCount > 0 ? new FieldTurretSlot(FieldTurretPhase.Available, 100, 100) : rebuilding;
+            return new FieldCombatStatus(2, 15, 15, -1,
+                new FieldSkillStatus((byte)PlayerSkillId.EnergyBarrier, barrierCount, 12f, 18f, barrierCount > 0),
+                new FieldSkillStatus((byte)PlayerSkillId.PlayerTurret, turretCount, turretCooldown, 30f, true),
+                0, 0, turrets: new FieldTurretSlots(rebuilding, other, other));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator GuestReleasingSkillAfterEquipEndsHostCryoChargeBeforeStatusArrives()
+    {
+        yield return new EnterPlayMode();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var hostActor = Object.Instantiate(prefab, new Vector3(22000, 22000), Quaternion.identity);
+        var replica = Object.Instantiate(prefab, new Vector3(22010, 22000), Quaternion.identity);
+        var hostControls = hostActor.GetComponent<PlayerControlState>();
+        var guestControls = replica.GetComponent<PlayerControlState>();
+        IFieldCombatBinding host = hostControls;
+        IFieldCombatBinding guest = guestControls;
+        var hostSkills = hostActor.GetComponent<PlayerSkillController>();
+        var guestSkills = replica.GetComponent<PlayerSkillController>();
+        var sent = new List<FieldCombatKind>();
+        var previousSettings = InputSystem.settings;
+        var settings = Object.Instantiate(previousSettings);
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+        Keyboard keyboard = null;
+        try
+        {
+            InputSystem.settings = settings;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            keyboard.MakeCurrent();
+            PrepareLoadout(hostActor, hostSkills);
+            PrepareLoadout(replica, guestSkills);
+            hostControls.BindRemoteAuthority();
+            guestControls.BindLocalReplica();
+            guest.Requested += action => { sent.Add(action.Kind); host.QueueRemoteRequest(action); };
+            guest.ApplyCombatStatus(host.CaptureCombatStatus());
+
+            Assert.That(guestSkills.IsSkillReady(PlayerSkillId.DualWield), Is.True);
+            Assert.That(guestSkills.TryEquip(0, PlayerSkillId.CryoBurst), Is.True);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+            InputSystem.Update();
+            Assert.That(GameInput.IsPressed(GameKey.Q), Is.True);
+            Assert.That(guestSkills.TryUseSlot(0), Is.True);
+            InputSystem.Update();
+            for (int i = 0; i < 6 && host.CaptureCombatStatus().Pose != FieldSkillPose.CryoCharge; i++)
+                yield return null;
+            Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ }));
+            Assert.That(hostSkills.Loadout.Q, Is.EqualTo(PlayerSkillId.CryoBurst));
+            Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.CryoCharge));
+            Assert.That(guestSkills.Loadout.Q, Is.EqualTo(PlayerSkillId.DualWield));
+
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            InputSystem.Update();
+            Assert.That(GameInput.IsPressed(GameKey.Q), Is.False);
+            for (int i = 0; i < 6; i++) yield return null;
+            Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ, FieldCombatKind.ReleaseQ }));
+            Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.Normal));
+            Assert.That(hostSkills.RemainingCooldown(PlayerSkillId.CryoBurst), Is.Positive);
+        }
+        finally
+        {
+            if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+            InputSystem.settings = previousSettings;
+            Object.Destroy(settings);
+            host.UnbindFieldCombat();
+            guest.UnbindFieldCombat();
+            Object.Destroy(hostActor);
+            Object.Destroy(replica);
+        }
+        yield return new ExitPlayMode();
+
+        static void PrepareLoadout(GameObject actor, PlayerSkillController skills)
+        {
+            var research = actor.GetComponent<PlayerSkillResearch>();
+            PlayerSkillResearchTestHub.GrantTokens(research, 6);
+            Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+            Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.CryoTrait), Is.True);
+            Assert.That(research.TryUnlock(PlayerSkillId.CryoBurst), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.DualWield), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 2, PlayerSkillId.CryoBurst), Is.True);
+            Assert.That(skills.TryEquip(0, PlayerSkillId.DualWield), Is.True);
+            Assert.That(actor.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun), Is.True);
+        }
     }
 
     [UnityTest]

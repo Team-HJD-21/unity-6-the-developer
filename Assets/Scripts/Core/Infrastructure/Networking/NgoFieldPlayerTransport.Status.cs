@@ -9,11 +9,13 @@ namespace TeamHJD.Game.Infrastructure
     /// <summary>조준과 전투 표시를 최신 값으로 덮어씁니다. 행동 확정은 기존 신뢰 채널에서만 처리합니다.</summary>
     public sealed partial class NgoFieldPlayerTransport
     {
-        private const string StatusChannel = "teamhjd.match.field-combat-status.v2";
+        private const string StatusChannel = "teamhjd.match.field-combat-status.v4";
         private const int AimBytes = 28;
-        private const int SkillBytes = sizeof(byte) + sizeof(int) + 2 * sizeof(float);
+        private const int SkillBytes = 2 * sizeof(byte) + sizeof(int) + 2 * sizeof(float);
         private const int PortalBytes = sizeof(byte) + 4 * sizeof(float);
-        private const int StatusBytes = AimBytes + 6 * sizeof(byte) + 3 * sizeof(int) + 2 * sizeof(float) + 2 * SkillBytes + PortalBytes;
+        private const int TurretSlotBytes = sizeof(byte) + 6 * sizeof(float);
+        private const int StatusBytes = AimBytes + 5 * sizeof(byte) + 3 * sizeof(int) + 2 * sizeof(float)
+            + 2 * SkillBytes + PortalBytes + FieldTurretSlots.Count * TurretSlotBytes;
         private uint _lastCombatStatus;
         public event Action<ulong, Vector2> AimReceived;
         public event Action<FieldCombatStatus, FieldActorPose> CombatStatusReceived;
@@ -42,7 +44,7 @@ namespace TeamHJD.Game.Infrastructure
             writer.WriteValueSafe(status.PrecisionRounds);
             writer.WriteValueSafe(status.RecoveryCount);
             writer.WriteValueSafe((byte)status.Pose);
-            writer.WriteValueSafe(status.UnavailableTurrets);
+            for (int i = 0; i < FieldTurretSlots.Count; i++) WriteTurretSlot(writer, status.Turrets[i]);
             writer.WriteValueSafe(status.Portals.OccupiedSlots);
             writer.WriteValueSafe(status.Portals.AX);
             writer.WriteValueSafe(status.Portals.AY);
@@ -53,21 +55,47 @@ namespace TeamHJD.Game.Infrastructure
             _messages.SendNamedMessage(StatusChannel, connection, writer, NetworkDelivery.UnreliableSequenced);
         }
 
+        private static void WriteTurretSlot(FastBufferWriter writer, FieldTurretSlot slot)
+        {
+            writer.WriteValueSafe((byte)slot.Phase);
+            writer.WriteValueSafe(slot.Health);
+            writer.WriteValueSafe(slot.MaxHealth);
+            writer.WriteValueSafe(slot.Remaining);
+            writer.WriteValueSafe(slot.X);
+            writer.WriteValueSafe(slot.Y);
+            writer.WriteValueSafe(slot.Heading);
+        }
+
+        private static FieldTurretSlot ReadTurretSlot(FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out byte phase);
+            reader.ReadValueSafe(out float health);
+            reader.ReadValueSafe(out float maxHealth);
+            reader.ReadValueSafe(out float remaining);
+            reader.ReadValueSafe(out float x);
+            reader.ReadValueSafe(out float y);
+            reader.ReadValueSafe(out float heading);
+            return new FieldTurretSlot((FieldTurretPhase)phase, health, maxHealth, remaining, x, y, heading);
+        }
+
         private static void WriteSkill(FastBufferWriter writer, FieldSkillStatus skill)
         {
             writer.WriteValueSafe(skill.Id);
             writer.WriteValueSafe(skill.Count);
             writer.WriteValueSafe(skill.Cooldown);
             writer.WriteValueSafe(skill.Duration);
+            writer.WriteValueSafe(skill.IsReady ? (byte)1 : (byte)0);
         }
 
-        private static FieldSkillStatus ReadSkill(FastBufferReader reader)
+        private static bool TryReadSkill(FastBufferReader reader, out FieldSkillStatus skill)
         {
             reader.ReadValueSafe(out byte id);
             reader.ReadValueSafe(out int count);
             reader.ReadValueSafe(out float remaining);
             reader.ReadValueSafe(out float duration);
-            return new FieldSkillStatus(id, count, remaining, duration);
+            reader.ReadValueSafe(out byte ready);
+            skill = new FieldSkillStatus(id, count, remaining, duration, ready == 1);
+            return ready <= 1;
         }
 
         private void OnCombatStatus(ulong sender, FastBufferReader reader)
@@ -95,15 +123,16 @@ namespace TeamHJD.Game.Infrastructure
             reader.ReadValueSafe(out byte precision);
             reader.ReadValueSafe(out uint recovery);
             reader.ReadValueSafe(out byte stance);
-            reader.ReadValueSafe(out byte unavailable);
+            var turrets = new FieldTurretSlots(ReadTurretSlot(reader), ReadTurretSlot(reader), ReadTurretSlot(reader));
             reader.ReadValueSafe(out byte occupiedSlots);
             reader.ReadValueSafe(out float ax);
             reader.ReadValueSafe(out float ay);
             reader.ReadValueSafe(out float bx);
             reader.ReadValueSafe(out float by);
+            if (!TryReadSkill(reader, out var q) || !TryReadSkill(reader, out var e)) return;
             var pose = new FieldActorPose(aim.x, aim.y, displayed, speed, rooted == 1);
-            var status = new FieldCombatStatus(weapon, rounds, capacity, reload, ReadSkill(reader), ReadSkill(reader),
-                precision, recovery, (FieldSkillPose)stance, unavailable, new FieldPortalState(occupiedSlots, ax, ay, bx, by));
+            var status = new FieldCombatStatus(weapon, rounds, capacity, reload, q, e,
+                precision, recovery, (FieldSkillPose)stance, turrets, new FieldPortalState(occupiedSlots, ax, ay, bx, by));
             if (rooted > 1 || !pose.IsValid || !status.IsValid) return;
             _lastCombatStatus = sequence;
             CombatStatusReceived?.Invoke(status, pose);

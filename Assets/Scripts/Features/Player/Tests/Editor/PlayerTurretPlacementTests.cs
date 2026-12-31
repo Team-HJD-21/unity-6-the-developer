@@ -119,7 +119,7 @@ public sealed class PlayerTurretPlacementTests
 
     [TestCase("Bullet")]
     [TestCase("EnemyProjectile")]
-    [TestCase("PlayerHitBox")]
+    [TestCase("PlayerHurtbox")]
     public void ProjectileAndHitBoxLayersDoNotBlockPlacement(string layer)
     {
         GameObject bullet = CreateObject("Nonblocking projectile");

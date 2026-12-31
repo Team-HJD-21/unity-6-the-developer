@@ -15,6 +15,7 @@ public sealed partial class PlayerTurretProjectile : MonoBehaviour
     private Rigidbody2D _body;
     private float _damage, _remaining;
     private bool _initialized, _hit;
+    private Vector2? _replicaTarget;
     private readonly List<RaycastHit2D> _castResults = new List<RaycastHit2D>();
 
     private void Awake() => EnsureBody();
@@ -40,11 +41,28 @@ public sealed partial class PlayerTurretProjectile : MonoBehaviour
         return true;
     }
 
+    // 표시용 탄환은 물리 시뮬레이션과 피격 검사를 건너뛰고 발사 당시의 조준점까지만 이동합니다.
+    internal void InitializeReplica(Vector2 target)
+    {
+        _body.simulated = false;
+        _replicaTarget = target;
+        _remaining = _lifetime;
+        Vector2 direction = target - (Vector2)transform.position;
+        transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+    }
+
     private void Update()
     {
         if (!FieldSimulationTime.CanAdvance(this)) return;
-        if (!_initialized) return;
-        _remaining -= FieldSimulationTime.DeltaTime(this);
+        if (!_initialized && !_replicaTarget.HasValue) return;
+        float elapsed = FieldSimulationTime.DeltaTime(this);
+        if (_replicaTarget is Vector2 target)
+        {
+            var point = new Vector3(target.x, target.y, transform.position.z);
+            transform.position = Vector3.MoveTowards(transform.position, point, _speed * elapsed);
+            if (transform.position == point) { Retire(); return; }
+        }
+        _remaining -= elapsed;
         if (_remaining <= 0) Retire();
     }
 

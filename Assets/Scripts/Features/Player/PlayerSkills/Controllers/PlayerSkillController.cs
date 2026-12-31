@@ -204,8 +204,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
     public bool IsConfiguredSkill(PlayerSkillId id) => FindSkill(id) is PlayerSkillBase skill && skill.HasPrefab;
     public bool IsAvailable(PlayerSkillId id) => IsConfiguredSkill(id) && (Research == null || Research.IsUnlocked(id));
     public int SkillCount(PlayerSkillId id) => ReplicaSkill(id)?.Count ?? FindSkill(id)?.AvailableCount ?? 0;
-    public bool IsSkillReady(PlayerSkillId id) => ReplicaSkill(id) is { } status
-        ? status.Count > 0 && status.Cooldown <= 0 : FindSkill(id)?.IsReady ?? false;
+    public bool IsSkillReady(PlayerSkillId id) => ReplicaSkill(id)?.IsReady ?? FindSkill(id)?.IsReady ?? false;
     public string BarrierPlacementHint => _barrier != null ? _barrier.PlacementHint : "";
     public string PlacementHint => IsPlacingTurret ? _turret.PlacementHint : ActivePlacement?.PlacementHint ?? "";
     public PlayerTurretPlacementResult TurretPlacementFeedback =>

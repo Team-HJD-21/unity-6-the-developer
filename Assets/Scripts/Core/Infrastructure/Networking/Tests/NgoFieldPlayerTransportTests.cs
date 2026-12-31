@@ -43,6 +43,19 @@ namespace TeamHJD.Game.Infrastructure.Tests
         }
 
         [Test]
+        public void TurretStatusAndShotsRequireAnExistingSlotAndValidState()
+        {
+            Assert.That(new FieldCombatAction(FieldCombatKind.DeployTurretQ, 0, 0, 2).IsRequest, Is.True);
+            Assert.That(new FieldCombatAction(FieldCombatKind.DeployTurretE, 0, 0, 3).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.TurretFire, 0, 0, 0).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.TurretFire, 0, 0, 3).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Available, 101, 100).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Deployed, 0, 100).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Deployed, 50, 100, heading: float.NaN).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Rebuilding, remaining: -1).IsValid, Is.False);
+        }
+
+        [Test]
         public void PortalStateRequiresFiniteCoordinatesAndTwoKnownSlots()
         {
             Assert.That(new FieldPortalState(4, 0, 0, 0, 0).IsValid, Is.False);
@@ -109,6 +122,11 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(_authority.SendConfirmation(guest, guest, 3, bomb), Is.True);
             yield return WaitFor(() => cast.Kind == FieldCombatKind.SkillE);
             Assert.That(cast, Is.EqualTo(bomb));
+            var turretFire = new FieldCombatAction(FieldCombatKind.TurretFire, -4, 8, 2);
+            Assert.That(_replica.SendRequest(8, turretFire), Is.False);
+            Assert.That(_authority.SendConfirmation(guest, guest, 4, turretFire), Is.True);
+            yield return WaitFor(() => cast.Kind == FieldCombatKind.TurretFire);
+            Assert.That(cast, Is.EqualTo(turretFire));
 
             var rescueInput = new List<bool>();
             _authority.InputReceived += (sender, seq, move, dash, held) =>
@@ -155,8 +173,13 @@ namespace TeamHJD.Game.Infrastructure.Tests
             FieldCombatStatus confirmed = default;
             FieldActorPose pose = default;
             _replica.CombatStatusReceived += (state, peer) => { confirmed = state; pose = peer; };
-            var status = new FieldCombatStatus(2, 14, 15, .5f, new FieldSkillStatus(1, 2, 1f, 3f), default,
-                0, 1, FieldSkillPose.CryoCharge, 5, new FieldPortalState(3, -4, 3, 7, -8));
+            var turrets = new FieldTurretSlots(
+                new FieldTurretSlot(FieldTurretPhase.Deployed, 60, 115, x: -10, y: 4, heading: 270),
+                new FieldTurretSlot(FieldTurretPhase.Available, 85, 100),
+                new FieldTurretSlot(FieldTurretPhase.Rebuilding, remaining: 17.5f));
+            var status = new FieldCombatStatus(2, 14, 15, .5f, new FieldSkillStatus(1, 2, 1f, 3f, isReady: true),
+                new FieldSkillStatus(2, 1, 0f, 3f, isReady: false),
+                0, 1, FieldSkillPose.CryoCharge, turrets, new FieldPortalState(3, -4, 3, 7, -8));
             var partnerPose = new FieldActorPose(-1, 0, 3, .85f, true);
             _authority.SendCombatStatus(guest, 2, status, partnerPose);
             yield return WaitFor(() => confirmed.Weapon == 2);

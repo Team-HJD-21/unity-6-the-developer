@@ -9,6 +9,7 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation.Scene;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -131,6 +132,182 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(panel.Select(2), Is.True);
         Assert.That(_skill.TryConfirmPlacement(Origin + Vector3.right * 4), Is.True);
         Assert.That(Find(2).Health.Health, Is.EqualTo(50).Within(.001f));
+    }
+
+    private GameObject CreateTurretOwner(Vector3 position)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var player = Object.Instantiate(prefab, position, Quaternion.identity);
+        SceneManager.MoveGameObjectToScene(player, _scene);
+        var controller = player.GetComponent<PlayerSkillController>();
+        var research = controller.Research;
+        PlayerSkillResearchTestHub.GrantTokens(research, 1);
+        Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
+        Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.PlayerTurret), Is.True);
+        Assert.That(controller.TryEquip(0, PlayerSkillId.PlayerTurret), Is.True);
+        return player;
+    }
+
+    [UnityTest]
+    public IEnumerator GuestSeesOwnTurretAndRecoversItWithTheHealthConfirmedByHost()
+    {
+        var remote = CreateTurretOwner(Origin);
+        var remoteSkill = remote.GetComponent<PlayerTurretSkill>();
+        var hostControls = remote.GetComponent<PlayerControlState>();
+        var guestControls = _player.GetComponent<PlayerControlState>();
+        IFieldCombatBinding host = hostControls;
+        IFieldCombatBinding guest = guestControls;
+        // 같은 장면에서 호스트 캐릭터와 게스트 표시가 서로 밀리지 않게 합니다.
+        foreach (var body in _player.GetComponentsInChildren<Collider2D>()) body.enabled = false;
+        hostControls.BindRemoteAuthority();
+        guestControls.BindLocalReplica();
+        guest.Requested += host.QueueRemoteRequest;
+        var camera = Create("Guest recovery camera").AddComponent<Camera>();
+        camera.orthographic = true;
+        camera.transform.position = Origin + Vector3.back * 10;
+        var prompt = _hud.GetComponentInChildren<PlayerTurretRecoveryPromptView>(true);
+        typeof(PlayerTurretRecoveryPromptView).GetField("_worldCamera", Private).SetValue(prompt, camera);
+
+        void Sync()
+        {
+            guest.ApplyCombatStatus(host.CaptureCombatStatus());
+            Physics2D.SyncTransforms();
+            prompt.Refresh();
+        }
+
+        void RequestDeployment()
+        {
+            Assert.That(_controller.TryUseSlot(0), Is.True);
+            Assert.That(_skill.TrySelectSlot(1), Is.True);
+            Assert.That(_skill.TryConfirmPlacement(Origin + Vector3.right * 4), Is.True);
+        }
+
+        Sync();
+        RequestDeployment();
+        Assert.That(_skill.RecoverableTurret, Is.Null);
+        yield return null;
+        Sync();
+        var original = remoteSkill.RecoverableTurret;
+        var view = _skill.RecoverableTurret;
+        Assert.That(original, Is.Not.Null);
+        Assert.That(view, Is.Not.Null.And.Not.SameAs(original));
+        Assert.That(view.SlotIndex, Is.EqualTo(1));
+        Assert.That(view.transform.position, Is.EqualTo(original.transform.position));
+        Assert.That(prompt.gameObject.activeSelf, Is.True);
+        Assert.That(view.GetComponent<TargetableComponent>().CanBeTargeted, Is.False);
+        Assert.That(view.Health.ApplyDamage(20), Is.False);
+        Assert.That(view.TryRecover(_skill), Is.False);
+        original.Health.TakeDamage(40);
+        Sync();
+        Assert.That(_skill.RecoverableTurret, Is.SameAs(view));
+        Assert.That(view.Health.CurrentHealth, Is.EqualTo(60));
+        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(.6f).Within(.001f));
+        Assert.That(_skill.CurrentTurretCount, Is.EqualTo(2));
+
+        // 호스트도 같은 슬롯 번호로 반대쪽에 설치합니다. 게스트가 양쪽 터렛의 회수 범위 안에 있습니다.
+        var local = CreateTurretOwner(Origin + Vector3.left * 8);
+        var localSkill = local.GetComponent<PlayerTurretSkill>();
+        Assert.That(local.GetComponent<PlayerSkillController>().TryUseSlot(0), Is.True);
+        Assert.That(localSkill.TrySelectSlot(1), Is.True);
+        Assert.That(localSkill.TryConfirmPlacement(Origin + Vector3.left * 4), Is.True);
+        Physics2D.SyncTransforms();
+        var localTurret = localSkill.RecoverableTurret;
+        Assert.That(localTurret, Is.Not.Null);
+        Assert.That(localTurret.TryRecover(remoteSkill), Is.False);
+        Assert.That(original.TryRecover(localSkill), Is.False);
+        Assert.That(_controller.TryUnequip(0), Is.True);
+        yield return null;
+        Sync();
+        Assert.That(_controller.Loadout.Q, Is.EqualTo(PlayerSkillId.None));
+        Assert.That(prompt.gameObject.activeSelf, Is.True);
+        Assert.That(_controller.TryRecoverNearest(), Is.True);
+        Assert.That(view.gameObject.activeSelf, Is.True, "회수 확정 전에는 표시를 유지합니다.");
+        yield return null;
+        Sync();
+        Assert.That(prompt.gameObject.activeSelf, Is.False);
+        Assert.That(_skill.RecoverableTurret, Is.Null);
+        Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Available));
+        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(.6f).Within(.001f));
+        Assert.That(localSkill.RecoverableTurret, Is.SameAs(localTurret));
+        Assert.That(localSkill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Deployed));
+
+        Assert.That(_controller.TryEquip(0, PlayerSkillId.PlayerTurret), Is.True);
+        yield return null;
+        remoteSkill.Tick(remoteSkill.SkillCooldown);
+        Sync();
+        RequestDeployment();
+        yield return null;
+        Sync();
+        Assert.That(_skill.RecoverableTurret.Health.CurrentHealth, Is.EqualTo(60));
+        Assert.That(local.GetComponent<PlayerSkillController>().TryRecoverNearest(), Is.True);
+        Assert.That(remoteSkill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Deployed));
+        remoteSkill.RecoverableTurret.Health.TakeDamage(100);
+        Sync();
+        Assert.That(_skill.RecoverableTurret, Is.Null);
+        Assert.That(prompt.gameObject.activeSelf, Is.False);
+        Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Rebuilding));
+        Assert.That(_skill.RepairRemaining, Is.EqualTo(remoteSkill.RepairRemaining).And.Positive);
+        _skill.Tick(60);
+        Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Rebuilding));
+        remoteSkill.Tick(60);
+        Sync();
+        Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Available));
+        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(1f));
+        guest.UnbindFieldCombat();
+        host.UnbindFieldCombat();
+    }
+
+    [UnityTest]
+    public IEnumerator OnlyTheOwnersConfirmedTurretShotIsShownAndItCannotDealDamageTwice()
+    {
+        var original = Deploy(0, Vector2.right);
+        var hostControl = _player.GetComponent<PlayerControlState>();
+        hostControl.BindRemoteAuthority();
+        IFieldCombatBinding host = hostControl;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var copy = Object.Instantiate(prefab, Origin + Vector3.down * 10, Quaternion.identity);
+        SceneManager.MoveGameObjectToScene(copy, _scene);
+        var owner = new PlayerId("guest");
+        (copy.GetComponent<PlayerActorIdentity>() ?? copy.AddComponent<PlayerActorIdentity>()).Bind(owner);
+        var guestControl = copy.GetComponent<PlayerControlState>();
+        guestControl.BindLocalReplica();
+        IFieldCombatBinding guest = guestControl;
+        guest.ApplyCombatStatus(host.CaptureCombatStatus());
+        var view = Object.FindObjectsByType<PlayerTurret>(FindObjectsSortMode.None)
+            .Single(t => t.gameObject.scene == _scene && t != original);
+        Assert.That(copy.GetComponent<PlayerTurretSkill>().RecoverableTurret, Is.Null, "멀리서는 회수할 수 없습니다.");
+        Assert.That(view.TryRecover(_skill), Is.False);
+
+        var enemy = Enemy(Origin + Vector3.right * 13 + Vector3.up * 4);
+        Physics2D.SyncTransforms();
+        FieldCombatAction fired = default;
+        host.Performed += action => fired = action;
+        typeof(PlayerTurret).GetField("targetEnemy", Private).SetValue(original, enemy.hitbox.transform);
+        Call(original, "AimAtTarget");
+        Call(original, "Shoot");
+        Assert.That(fired.Kind, Is.EqualTo(FieldCombatKind.TurretFire));
+        var confirmed = host.CaptureCombatStatus();
+        guest.ApplyCombatStatus(confirmed);
+        var head = (Transform)new SerializedObject(view).FindProperty("turretHead").objectReferenceValue;
+        Assert.That(head.eulerAngles.z, Is.EqualTo(confirmed.Turrets[0].Heading).Within(.01f));
+
+        PlayerTurretProjectile[] Bullets() => Object.FindObjectsByType<PlayerTurretProjectile>(FindObjectsSortMode.None)
+            .Where(b => b.gameObject.scene == _scene).ToArray();
+        guest.PresentConfirmed(new PlayerId("host"), fired);
+        Assert.That(Bullets(), Has.Length.EqualTo(1));
+        guest.PresentConfirmed(owner, fired);
+        var bullets = Bullets();
+        Assert.That(bullets, Has.Length.EqualTo(2));
+        var visual = bullets.Single(b => !b.GetComponent<Rigidbody2D>().simulated);
+        Call(visual, "ProcessHit", enemy.hitbox);
+        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(20));
+        Call(bullets.Single(b => b != visual), "ProcessHit", enemy.hitbox);
+        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(14));
+        guest.UnbindFieldCombat();
+        Assert.That(view.gameObject.activeSelf, Is.False);
+        Assert.That(original.Health.IsAlive, Is.True);
+        host.UnbindFieldCombat();
+        yield break;
     }
 
     [UnityTest]
