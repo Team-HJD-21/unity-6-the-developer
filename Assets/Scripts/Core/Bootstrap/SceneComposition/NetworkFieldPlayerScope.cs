@@ -206,10 +206,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 previous.SetActive(false);
                 return handoff;
             }
-            catch
+            catch (Exception failure)
             {
-                handoff.Dispose();
-                guest.Registration = binding.RegisterAuthorityPlayerActor(_descriptor.Config.MatchId, playerId, previous);
+                // 새 Ally 정리 중 오류가 나더라도 기존 Guest의 권위 등록을 복구합니다.
+                var errors = new List<Exception> { failure };
+                try { handoff.Dispose(); }
+                catch (Exception cleanup) { errors.Add(cleanup); }
+                try { guest.Registration = binding.RegisterAuthorityPlayerActor(_descriptor.Config.MatchId, playerId, previous); }
+                catch (Exception rollback) { errors.Add(rollback); }
+                if (errors.Count > 1) throw new AggregateException("Guest handoff rollback failed.", errors);
                 throw;
             }
         }
