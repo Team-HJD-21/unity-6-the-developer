@@ -10,7 +10,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
     internal sealed class FinalBattleActorSnapshot
     {
-        private readonly GameObject _actor;
+        public GameObject Actor { get; private set; }
         private readonly Transform _parent;
         private readonly Scene _scene;
         private readonly CheckpointTransformState _pose;
@@ -18,25 +18,35 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private readonly float _angularVelocity;
         public FinalBattleActorSnapshot(GameObject actor)
         {
-            _actor = actor != null ? actor : throw new ArgumentNullException(nameof(actor));
+            Actor = actor != null ? actor : throw new ArgumentNullException(nameof(actor));
             _parent = actor.transform.parent; _scene = actor.scene; _pose = CheckpointTransformState.Capture(actor.transform);
             if (actor.TryGetComponent<Rigidbody2D>(out var body))
             { _velocity = body.linearVelocity; _angularVelocity = body.angularVelocity; }
         }
-        public void Restore()
+        // 전투 중 교대는 현재 전투 위치만 넘깁니다. 이 객체가 기억하는 전장 복귀 위치는 그대로 둡니다.
+        public void HandOffTo(GameObject replacement)
         {
-            if (_actor == null) return; // 사망/Match 종료로 제거된 이전 객체를 다시 만들지 않습니다.
+            if (replacement == null) throw new ArgumentNullException(nameof(replacement));
+            new FinalBattleActorSnapshot(Actor).RestoreTo(replacement);
+            Actor = replacement;
+        }
+
+        public void Restore() => RestoreTo(Actor);
+
+        private void RestoreTo(GameObject actor)
+        {
+            if (actor == null) return; // 사망/Match 종료로 제거된 이전 객체를 다시 만들지 않습니다.
             if (!_scene.IsValid() || !_scene.isLoaded) throw new InvalidOperationException("참가자가 돌아갈 원래 Scene이 없습니다.");
-            _actor.transform.SetParent(null, true);
-            if (_actor.scene != _scene) SceneManager.MoveGameObjectToScene(_actor, _scene);
-            if (_parent != null && _parent.gameObject.scene == _scene) _actor.transform.SetParent(_parent, true);
-            _pose.Apply(_actor.transform);
-            if (_actor.TryGetComponent<Rigidbody2D>(out var body))
+            actor.transform.SetParent(null, true);
+            if (actor.scene != _scene) SceneManager.MoveGameObjectToScene(actor, _scene);
+            if (_parent != null && _parent.gameObject.scene == _scene) actor.transform.SetParent(_parent, true);
+            _pose.Apply(actor.transform);
+            if (actor.TryGetComponent<Rigidbody2D>(out var body))
             {
                 body.position = _pose.Position; body.rotation = _pose.Rotation.eulerAngles.z;
                 body.linearVelocity = _velocity; body.angularVelocity = _angularVelocity;
             }
         }
-        public bool IsInScene(Scene scene) => _actor != null && _actor.scene == scene;
+        public bool IsInScene(Scene scene) => Actor != null && Actor.scene == scene;
     }
 }

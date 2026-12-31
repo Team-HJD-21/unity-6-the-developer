@@ -117,13 +117,13 @@ HUD의 ON/OFF·CU 자동 활성화·승급/강등·강화/강등은 `ITurretComm
 | `world/player/{slot}/weapon` | 무기/재사용 대기·렌치 진행·소유 탄환 |
 | `world/player/{slot}/movement-effects` | 각 감속 배율·남은 게임 초. 일반 이동/Dash의 최종 배율, 독립 만료 |
 | `world/player/{slot}/loadout` | 스킬·충전/재사용·배치 중 의도·실제 소유 장치/Player 터렛 |
-| `world/weather` | **미등록. 김진태가 실제 날씨·예고 큐·다음 전환 writer 제공** |
+| `world/weather` | `WeatherManager.Checkpoint.cs`가 현재 날씨·예고 순서·예고를 만든 시간대를 저장한다. 독립 타이머를 쓰는 경우에만 다음 전환까지의 시간도 저장한다. |
 
 전체 Feature actor를 먼저 적용한 뒤 논리 ID로 표적·미사일 claim을 연결한다. 승급 전에 발사된 탄환도 발사 당시 정의와 같은 터렛 ID로 추적한다. 교체되어 비활성화된 이전 개체는 참조 검색에서 제외한다. 과거 `NetworkObjectId`, Unity InstanceId, Coroutine/delegate는 저장하지 않는다.
 
 전투 중 Animator transition, 폭발 피해 직후 아직 발동 클립에 진입하지 않은 프레임은 일관된 캡처가 아니므로 요청을 거부한다. 잠시 뒤 명시 재요청할 수 있다. 표현용 일회성 SFX/파티클과 Debugger 관측 기록은 게임 상태 복원으로 재생하지 않는다. 중복 방지 장부/진단 sequence는 같은 실행에서 뒤로 돌리지 않는다.
 
-현재 `Initial_Stage`의 전체 저장은 Weather writer 누락 때문에 차단된다. 이 상태를 없애려고 가짜 운영 writer를 넣지 않았다. 재화·경험치의 기본 보존 정책은 실행 API에 있지만 아직 제품 경제 원본/Backend 연결은 없다.
+날씨가 있는 필드에서는 `WeatherManager`가 체크포인트에 자동 등록된다. 일반 이어하기와 안전장치 복귀의 차이는 [복원 목적과 항목 선택](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)을 따른다. 재화·경험치의 기본 보존 정책은 실행 API에 있지만 아직 제품 경제 원본/Backend 연결은 없다.
 
 ### 호출 예
 

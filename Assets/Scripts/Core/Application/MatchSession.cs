@@ -50,6 +50,17 @@ namespace TeamHJD.Game.Application
             return new RandomCheckpointParticipant(Config.MatchId, _random ??
                 throw new InvalidOperationException("Initialize the authority random service first."));
         }
+
+        /// <summary>씬 조립부가 안전장치 복귀를 시작할 때 현재 매치의 날씨와 다음 추첨에 필요한 난수만 연결합니다.</summary>
+        /// <param name="weather">날씨 담당자가 같은 프레임에 캡처한 예고와 타이머를 포함한 자료입니다.</param>
+        /// <returns>새 씬에서 같은 복귀를 재시도할 때 앱이 전달할 임시 자료입니다.</returns>
+        public RecoveryWeatherSnapshot CaptureRecoveryWeather(CheckpointSection weather)
+        {
+            ThrowIfDisposed();
+            if (_random == null) throw new InvalidOperationException("Initialize the authority random service first.");
+            return new RecoveryWeatherSnapshot(weather, _random.Capture());
+        }
+
         public IEncounterSpawnSourceRegistry InitializeSpawnSources(Func<bool> mayWrite, System.Threading.CancellationToken gameplay)
         {
             ThrowIfDisposed();

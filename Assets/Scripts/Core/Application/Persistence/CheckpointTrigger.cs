@@ -63,8 +63,10 @@ namespace TeamHJD.Game.Application
             }
             finally { Interlocked.Decrement(ref _pending); }
         }
+        // 같은 순번이라도 복원 목적이 바뀌면 적용할 항목이 달라지므로 이전 요청의 결과를 재사용하지 않습니다.
         private static bool Same(CheckpointRequest a, CheckpointRequest b) => a.RequestId == b.RequestId && a.MatchId == b.MatchId &&
-            a.Epoch == b.Epoch && a.Kind == b.Kind && a.Slot.Equals(b.Slot) && a.Policy.Currency == b.Policy.Currency;
+            a.Epoch == b.Epoch && a.Kind == b.Kind && a.Slot.Equals(b.Slot) && a.Policy.Currency == b.Policy.Currency &&
+            (a.Kind != CheckpointRequestKind.Restore || a.Policy.Mode == b.Policy.Mode);
         private void Reject(CheckpointRequest request, string reason, bool current = true)
             => Emit(request, new CheckpointOperationResult(Guid.NewGuid(), CheckpointOperationStatus.Rejected, reason, current));
         private void Emit(CheckpointRequest request, CheckpointOperationResult result)

@@ -23,35 +23,46 @@ internal sealed class AllyPlayerShotPlanner
     internal bool CanFireDefaultGun() =>
         _weapons.CurrentWeapon == WeaponType.DefaultGun &&
         _attack.TryGetPrimaryShot(out var muzzle, out var direction) &&
-        IsShotClear(muzzle.position, direction);
+        IsShotClear(WeaponType.DefaultGun, muzzle.position, direction);
 
     // 이동 후보에서는 현재 총구 자세에 의존하지 않고 그 지점에서 표적까지 검사합니다.
-    internal bool HasClearShotPath(Vector2 origin, Vector2 target)
+    internal bool HasClearShotPath(Vector2 origin, Vector2 target) =>
+        HasClearShotPath(WeaponType.DefaultGun, origin, target);
+
+    internal bool HasClearShotPath(WeaponType weapon, Vector2 origin, Vector2 target)
     {
         Vector2 offset = target - origin;
-        if (!PlayerAimUtility.IsValidDirection(offset) || !TryCacheFlightFilter()) return false;
+        if (!PlayerAimUtility.IsValidDirection(offset) || !TryCacheFlightFilter(weapon)) return false;
         float distance = offset.magnitude;
         return IsFlightClear(origin, offset / distance, distance);
     }
 
     internal bool AllowsPrimaryShot(WeaponType weapon, Vector2 muzzle, Vector2 direction) =>
-        weapon != WeaponType.DefaultGun || IsShotClear(muzzle, direction);
+        !PlayerArmoryState.IsGun(weapon) || IsShotClear(weapon, muzzle, direction);
 
-    private bool IsShotClear(Vector2 muzzle, Vector2 direction)
+    internal bool CanAimFromMuzzle(WeaponType weapon, Vector2 target)
     {
-        if (!_input.HasAimTarget || !TryCacheFlightFilter()) return false;
-        float shotDistance = Vector2.Dot(_input.MouseWorldPosition - muzzle, direction);
-        if (shotDistance <= .001f) return false;
+        if (_weapons.CurrentWeapon != weapon || !_attack.TryGetPrimaryShot(out var muzzle, out _) ||
+            !TryCacheFlightFilter(weapon) || IsMuzzleBlocked(muzzle.position)) return false;
+        return HasClearShotPath(weapon, muzzle.position, target);
+    }
 
-        if (PlayerBulletFlightFilter.RaycastToMuzzle(_input.transform, muzzle, _flightFilter, _hits) > 0 &&
-            HasWorldObstacle()) return false;
+    private bool IsShotClear(WeaponType weapon, Vector2 muzzle, Vector2 direction)
+    {
+        if (!_input.HasAimTarget || !TryCacheFlightFilter(weapon)) return false;
+        float shotDistance = Vector2.Dot(_input.MouseWorldPosition - muzzle, direction);
+        if (shotDistance <= .001f || IsMuzzleBlocked(muzzle)) return false;
 
         return IsFlightClear(muzzle, direction, shotDistance);
     }
 
-    private bool TryCacheFlightFilter()
+    private bool IsMuzzleBlocked(Vector2 muzzle) =>
+        PlayerBulletFlightFilter.RaycastToMuzzle(_input.transform, muzzle, _flightFilter, _hits) > 0 &&
+        HasWorldObstacle();
+
+    private bool TryCacheFlightFilter(WeaponType weapon)
     {
-        GameObject prefab = _weapons.ResolveBulletPrefab(WeaponType.DefaultGun);
+        GameObject prefab = _weapons.ResolveBulletPrefab(weapon);
         if (prefab == null) return false;
         if (prefab == _bulletPrefab) return true;
         if (!prefab.TryGetComponent(out PlayerBullet _) || !prefab.TryGetComponent(out Rigidbody2D body)) return false;

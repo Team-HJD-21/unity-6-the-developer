@@ -6,6 +6,7 @@ using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.FieldTurrets;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -27,6 +28,9 @@ namespace TeamHJD.Game.Tests.EditMode
             yield return new EnterPlayMode();
             yield return Until(() => Object.FindAnyObjectByType<AppRoot>()?.GameFlow?.Phase == GameFlowPhase.MainMenu, "startup");
             var app = Object.FindAnyObjectByType<AppRoot>();
+            var originalCampaign = app.CampaignSlot;
+            var campaign = new CheckpointSlot("boss-retry-" + System.Guid.NewGuid().ToString("N"));
+            app.SelectCampaign(campaign);
             var hub = app.GameFlow.EnterSpaceshipAsync();
             yield return Until(() => hub.IsCompleted, "hub");
             hub.GetAwaiter().GetResult();
@@ -35,6 +39,9 @@ namespace TeamHJD.Game.Tests.EditMode
             start.GetAwaiter().GetResult();
             var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
             var player = stage.LocalPlayerActors.Values.Single();
+            var research = player.GetComponent<IFieldTurretCampaignResearchOwner>();
+            int originalStage = research.ReadCampaignResearch(originalCampaign.Value).unlockedStage;
+            Assert.That(research.ReadCampaignResearch(campaign.Value).unlockedStage, Is.EqualTo(1));
             var grid = stage.RegionBinding.Source.Snapshot;
             var def = grid.Definition;
             var cells = Enumerable.Range(0, def.CapturableCells.Count).Where(i => def.CapturableCells[i]).ToArray();
@@ -93,9 +100,18 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(stage.BossStartCheckpoint.LastSavedData.CheckpointId, Is.EqualTo(stage.Recovery.Ledger.LastCheckpointId));
             var second = Boss(stage);
             Assert.That(second != null, Is.True);
+            Assert.That(research.ReadCampaignResearch(campaign.Value).unlockedStage, Is.EqualTo(1),
+                "전멸이나 재도전만으로 연구 단계가 올라가면 안 됩니다.");
             second.SendMessage("TakeDamage", 100000);
             yield return Until(() => app.GameFlow.Phase == GameFlowPhase.Spaceship, "victory");
             Assert.That(app.CurrentMatchId.IsEmpty, Is.True);
+
+            // 전장 객체의 메모리만 바뀐 경우도 잡도록 우주선에서 새로 불러온 개인 성장으로 확인합니다.
+            var returned = Object.FindAnyObjectByType<SpaceshipHubCompositionRoot>().Player;
+            Assert.That(returned, Is.Not.SameAs(player));
+            var saved = returned.GetComponent<IFieldTurretCampaignResearchOwner>();
+            Assert.That(saved.ReadCampaignResearch(campaign.Value).unlockedStage, Is.EqualTo(2));
+            Assert.That(saved.ReadCampaignResearch(originalCampaign.Value).unlockedStage, Is.EqualTo(originalStage));
         }
 
         private static IEnumerator WipeAndRecover(InitialStageCompositionRoot stage, GameObject player,

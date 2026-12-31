@@ -28,6 +28,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private bool _handoffAttempted;
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
+        internal NetworkBossParty BossParty { get; private set; }
         public MatchTeamPings TeamPings { get; private set; }
         /// <summary>같은 전장에 있는 동료의 최근 위치와 체력입니다. 미수신·이탈·종료 시 null입니다.</summary>
         public FieldPartnerState? FieldPartner => _fieldPlayers?.Partner;
@@ -42,7 +43,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_turretCommands == null || _turretCommands.MatchId != matchId)
                 throw new InvalidOperationException("Register the actor against the current Match command scope.");
             var config = _matches?.Descriptor?.Config;
-            if (actor == null || actor.scene != gameObject.scene || config == null || config.MatchId != matchId)
+            if (actor == null || config == null || config.MatchId != matchId ||
+                (actor.scene != gameObject.scene && !_scene.IsCurrentBossActor(playerId, actor)))
                 throw new InvalidOperationException("Register the actual actor in its prepared Match.");
             int slot = -1;
             for (int index = 0; index < config.Players.Count; index++)
@@ -421,7 +423,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _scene.GetComponent<TurretMatchBinding>(), _scene.RegionBinding.ControlUnit,
                     _scene.LocalPlayerActors, _turretInteractionDistance);
                 if (descriptor.Participants.Count > 1)
+                {
                     _fieldPlayers = new NetworkFieldPlayerScope(_manager, _scene, this);
+                    if (_scene.TryGetComponent<FinalBattleSceneDriver>(out var driver))
+                        BossParty = new NetworkBossParty(_manager, _matches, _scene, driver,
+                            () => _fieldPlayers?.PauseCombatSceneTransfer() ?? 0,
+                            (destination, lastState) => _fieldPlayers?.SetCombatScene(destination, lastState));
+                }
                 if (_session.IsServer)
                 {
                     _regions.BindHostSource(_scene.RegionBinding.Source);
@@ -474,12 +482,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var time = _timeReplication;
             var pings = TeamPings;
+            var party = BossParty;
+            BossParty = null;
             _timeReplication = null;
             TeamPings = null;
             try
             {
-                try { pings?.Dispose(); }
-                finally { time?.Dispose(); }
+                try { party?.Dispose(); }
+                finally
+                {
+                    try { pings?.Dispose(); }
+                    finally { time?.Dispose(); }
+                }
             }
             finally
             {
@@ -569,7 +583,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
 
             // 최대 2인 출격에서 Host만 남았습니다. NGO의 연결 종료 콜백 밖에서 한 번만 교체합니다.
-            if (_handoffAttempted) return;
+            if (_handoffAttempted || _scene.DeferGuestHandoff) return;
             _handoffAttempted = true;
             try { _ally = _fieldPlayers.HandOffGuest(_scene, this); }
             catch (Exception error)
@@ -591,6 +605,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 PumpFieldPlayers();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
+                BossParty?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
             if (!_entryPending || _disposed || _app == null || !_app.IsInitialized) return;

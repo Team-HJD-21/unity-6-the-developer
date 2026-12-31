@@ -54,6 +54,62 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(runtime.CanRestore, Is.True);
         }
 
+        [Test]
+        public void BossRosterTracksRegisteredReplacementWithoutMovingTheDepartedGuest()
+        {
+            var host = new PlayerId("z-host");
+            var guest = new PlayerId("a-guest");
+            var config = new MatchConfig(new MatchId("match"), MatchMode.Cooperative, new StageId("stage-1"),
+                new DefinitionId("normal"), "v1", 1,
+                new[] { new PlayerLoadoutSnapshot(host, null), new PlayerLoadoutSnapshot(guest, null) });
+            using var session = new MatchSessionFactory().Create(config,
+                new MatchState(config.MatchId, MatchPhase.Preparing), new StoryModeRules());
+            session.Start();
+            using var time = new MatchTimeService(session, new Timestamp(), () => true);
+            var cu = new GameObject("CU");
+            var local = new GameObject("Host");
+            var remote = new GameObject("Guest");
+            var ally = new GameObject("Replacement");
+            try
+            {
+                var type = typeof(InitialStageCompositionRoot).Assembly.GetType(
+                    "TeamHJD.Game.Bootstrap.SceneComposition.MatchFieldSceneScope", true);
+                using var scope = (IDisposable)Activator.CreateInstance(type, new object[]
+                {
+                    config, time, System.Threading.CancellationToken.None, (Func<bool>)(() => true),
+                    Array.Empty<IFieldSimulationConsumer>(), cu, new Dictionary<PlayerId, GameObject> { [host] = local }
+                });
+                IDisposable Register(GameObject actor) =>
+                    (IDisposable)type.GetMethod("RegisterActor").Invoke(scope, new object[] { guest, actor });
+                IReadOnlyDictionary<PlayerId, GameObject> Capture() =>
+                    (IReadOnlyDictionary<PlayerId, GameObject>)type.GetMethod("CaptureActors").Invoke(scope, null);
+
+                bool Arrived(IReadOnlyDictionary<PlayerId, GameObject> party, Scene scene) =>
+                    (bool)type.GetMethod("MatchesArrival").Invoke(scope, new object[] { party, scene });
+
+                var first = Register(remote);
+                var before = Capture();
+                Assert.That(before[guest], Is.SameAs(remote));
+                Assert.That(Arrived(before, local.scene), Is.True);
+                Assert.That(Arrived(before, default), Is.False);
+                first.Dispose();
+                Assert.That(Arrived(before, local.scene), Is.False);
+                Assert.That(Capture().ContainsKey(guest), Is.False);
+                using var replacement = Register(ally);
+                var after = Capture();
+                Assert.That(Arrived(before, local.scene), Is.False, "도입 중 교체된 개체로 이전 도착을 확정할 수 없습니다.");
+                Assert.That(Arrived(after, local.scene), Is.True, "전환 전에 교체된 개체는 새 명단으로 검증합니다.");
+                Assert.That(after.Count, Is.EqualTo(2));
+                Assert.That(after[host], Is.SameAs(local));
+                Assert.That(after[guest], Is.SameAs(ally));
+                Assert.That(before[guest], Is.SameAs(remote));
+            }
+            finally
+            {
+                foreach (var actor in new[] { cu, local, remote, ally }) UnityEngine.Object.DestroyImmediate(actor);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ActorRollbackRestoresOriginalSceneParentAndPoseWithoutReloadingTheUserScene()
         {
@@ -87,6 +143,45 @@ namespace TeamHJD.Game.Tests.EditMode
                 if (parent != null) UnityEngine.Object.Destroy(parent);
             }
             yield return SceneManager.UnloadSceneAsync(target);
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator BossHandoffKeepsCombatPoseAndReturnsOnlyTheAllyToTheField()
+        {
+            yield return new EnterPlayMode();
+            var field = SceneManager.GetActiveScene();
+            var room = SceneManager.CreateScene("Owned handoff room " + Guid.NewGuid());
+            var guest = new GameObject("Guest");
+            var ally = new GameObject("Ally");
+            var parent = new GameObject("Field actor parent");
+            try
+            {
+                guest.transform.SetParent(parent.transform, false);
+                guest.transform.position = new Vector3(3, 4, 0);
+                var type = typeof(InitialStageCompositionRoot).Assembly.GetType(
+                    "TeamHJD.Game.Bootstrap.SceneComposition.FinalBattleActorSnapshot", true);
+                var slot = Activator.CreateInstance(type, new object[] { guest });
+                guest.transform.SetParent(null);
+                SceneManager.MoveGameObjectToScene(guest, room);
+                guest.transform.position = new Vector3(60, 70, 0);
+
+                type.GetMethod("HandOffTo").Invoke(slot, new object[] { ally });
+                Assert.That(ally.scene, Is.EqualTo(room));
+                Assert.That(ally.transform.position, Is.EqualTo(guest.transform.position));
+                type.GetMethod("Restore").Invoke(slot, null);
+                Assert.That(guest.scene, Is.EqualTo(room));
+                Assert.That(ally.scene, Is.EqualTo(field));
+                Assert.That(ally.transform.parent, Is.SameAs(parent.transform));
+                Assert.That(ally.transform.position, Is.EqualTo(new Vector3(3, 4, 0)));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(guest);
+                UnityEngine.Object.Destroy(ally);
+                UnityEngine.Object.Destroy(parent);
+            }
+            yield return SceneManager.UnloadSceneAsync(room);
             yield return new ExitPlayMode();
         }
 
