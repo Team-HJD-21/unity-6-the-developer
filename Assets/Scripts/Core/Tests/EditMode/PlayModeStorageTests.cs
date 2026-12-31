@@ -253,13 +253,17 @@ namespace TeamHJD.Game.Tests.EditMode
 
         private static IEnumerator WaitForCoveredTravel(AppRoot app, Task travel)
         {
-            var fade = app.GetComponentInChildren<AppScreenCanvasView>().TravelFade;
+            var canvas = app.GetComponentInChildren<AppScreenCanvasView>();
+            var fade = canvas.TravelFade;
             bool fullyCovered = false;
             float previous = 0;
             yield return WaitForTravel(travel, () =>
             {
                 if (!fade.gameObject.activeInHierarchy) return;
-                Assert.That(fade.GetComponentsInChildren<AppLoadingView>().Length, Is.EqualTo(1), "이동 암전의 로딩 화면은 한 장이어야 합니다.");
+                // 일반 화면 트리의 Screen:Loading과 TravelFade가 동시에 뜨는 경우까지 검사합니다.
+                var active = canvas.GetComponentsInChildren<AppLoadingView>();
+                Assert.That(active.Length, Is.EqualTo(1), "전체 화면에서 활성 로딩 화면은 한 장이어야 합니다.");
+                Assert.That(active[0].transform.IsChildOf(fade.transform), Is.True, "이동 중 로딩은 TravelFade가 소유합니다.");
                 if (fullyCovered) Assert.That(fade.alpha, Is.LessThanOrEqualTo(previous + .001f), "화면을 연 뒤 다시 어두워졌습니다.");
                 fullyCovered |= fade.alpha >= .999f;
                 previous = fade.alpha;
