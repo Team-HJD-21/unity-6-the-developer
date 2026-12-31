@@ -48,10 +48,11 @@ namespace TeamHJD.Game.FieldTurrets
             // 최신 강화/용량은 유지하고 과거 위치·전투 상태만 복원합니다.
             target = MergeGrowth(target, CaptureGrowth(), MaximumPower, out var warnings);
             ValidateWorld(target, codec);
+            bool safety = context.Policy.Mode == CheckpointRestoreMode.SafetyRecovery;
             var previousWarnings = _growthRestoreWarnings;
-            return new CheckpointRestoreStep(() => { ApplyWorld(target, codec); _growthRestoreWarnings = warnings; },
+            return new CheckpointRestoreStep(() => { ApplyWorld(target, codec, safety); _growthRestoreWarnings = warnings; },
                 () => { ApplyWorld(backup, codec); _growthRestoreWarnings = previousWarnings; },
-                resolveReferences: ResolveWorldReferences, resolveRollbackReferences: ResolveWorldReferences);
+                resolveReferences: safety ? PublishCheckpointState : ResolveWorldReferences, resolveRollbackReferences: ResolveWorldReferences);
         }
 
         private void RequireCheckpointMatch(CheckpointCaptureContext context)
@@ -97,7 +98,7 @@ namespace TeamHJD.Game.FieldTurrets
             => _checkpointCatalog.TryGetPrefab(definition, out var prefab) ? prefab : throw new InvalidDataException("Turret prefab not found: " + definition);
 
 
-        private void ApplyWorld(SavedWorld state, ICheckpointPayloadCodec codec)
+        private void ApplyWorld(SavedWorld state, ICheckpointPayloadCodec codec, bool safety = false)
         {
             foreach (var old in ReadCheckpointActors().Values)
             {
@@ -107,9 +108,11 @@ namespace TeamHJD.Game.FieldTurrets
             }
             foreach (var saved in state.Actors)
             {
-                var actor = FieldTurretFactory.CreateForCheckpoint(ResolvePrefab(saved.Common.Runtime.DefinitionId), saved.Common,
+                var common = safety ? saved.Common.ForSafetyRecovery() : saved.Common;
+                var actor = FieldTurretFactory.CreateForCheckpoint(ResolvePrefab(common.Runtime.DefinitionId), common,
                     this);
-                ((IFieldTurretCombatCheckpoint)actor).RestoreCombat(saved.Combat, codec);
+                if (!safety) // 안전장치 복귀에서는 새 터렛의 기본 전투 상태를 유지하고 표적과 투사체를 재생성하지 않는다.
+                    ((IFieldTurretCombatCheckpoint)actor).RestoreCombat(saved.Combat, codec);
             }
             RestoreControllerState(state.Controller);
         }
