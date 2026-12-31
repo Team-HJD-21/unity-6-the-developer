@@ -204,9 +204,23 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         passive is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.CryoTrait or PlayerPassiveSkill.SniperTrait;
 
     // 총기 특성은 한 노드의 5개 누적 랭크입니다. 다음 랭크를 구매할 때만 플레이어 레벨을 검사합니다.
-    internal static int WeaponRankRequiredLevel(int rank) => rank switch
+    internal static int WeaponRankRequiredLevel(PlayerPassiveSkill weapon, int rank) => (weapon, rank) switch
     {
-        1 => 3, 2 => 7, 3 => 12, 4 => 18, 5 => 25,
+        (PlayerPassiveSkill.DefaultGunTrait, 1) => 3,
+        (PlayerPassiveSkill.DefaultGunTrait, 2) => 7,
+        (PlayerPassiveSkill.DefaultGunTrait, 3) => 15,
+        (PlayerPassiveSkill.DefaultGunTrait, 4) => 27,
+        (PlayerPassiveSkill.DefaultGunTrait, 5) => 40,
+        (PlayerPassiveSkill.CryoTrait, 1) => 5,
+        (PlayerPassiveSkill.CryoTrait, 2) => 10,
+        (PlayerPassiveSkill.CryoTrait, 3) => 18,
+        (PlayerPassiveSkill.CryoTrait, 4) => 30,
+        (PlayerPassiveSkill.CryoTrait, 5) => 45,
+        (PlayerPassiveSkill.SniperTrait, 1) => 9,
+        (PlayerPassiveSkill.SniperTrait, 2) => 12,
+        (PlayerPassiveSkill.SniperTrait, 3) => 25,
+        (PlayerPassiveSkill.SniperTrait, 4) => 35,
+        (PlayerPassiveSkill.SniperTrait, 5) => 50,
         _ => throw new ArgumentOutOfRangeException(nameof(rank))
     };
 
@@ -217,7 +231,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         if (IsWeaponTrait(passive))
         {
             int next = PassiveRank(passive) + 1;
-            return next <= MaximumPassiveNodeLevel && PlayerLevel >= WeaponRankRequiredLevel(next);
+            return next <= MaximumPassiveNodeLevel && PlayerLevel >= WeaponRankRequiredLevel(passive, next);
         }
         return MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier);
     }

@@ -58,13 +58,15 @@ public sealed partial class PlayerSkillTreePanel
 
     private void OnDestroy()
     {
-        if (_menuFont != null) Destroy(_menuFont);
-        if (_extraHangul != null)
+        if (_menuFont != null)
         {
-            foreach (var atlas in _extraHangul.atlasTextures) if (atlas != null) Destroy(atlas);
-            Destroy(_extraHangul.material);
-            Destroy(_extraHangul);
+            // 폰트 복제본이 빌려 쓰는 원본 아틀라스와 머티리얼은 TMP가 정리하기 전에 분리합니다.
+            _menuFont.atlasTextures = System.Array.Empty<Texture2D>();
+            _menuFont.material = null;
+            Destroy(_menuFont);
         }
+        // 런타임에 생성한 보조 폰트의 아틀라스와 머티리얼은 TMP가 함께 정리합니다.
+        if (_extraHangul != null) Destroy(_extraHangul);
         if (_phosphor == null) return;
         Destroy(_phosphor.texture);
         Destroy(_phosphor);

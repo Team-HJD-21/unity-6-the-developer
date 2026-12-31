@@ -341,9 +341,9 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
                 {
                     int next = research.PassiveRank(root) + 1; // 루트에는 다음 투자 단계의 레벨 조건만 표시
                     gated = !research.PracticeEnabled && next <= card.Bars.Length &&
-                        research.PlayerLevel < PlayerSkillResearch.WeaponRankRequiredLevel(next);
+                        research.PlayerLevel < PlayerSkillResearch.WeaponRankRequiredLevel(root, next);
                     card.Gate.gameObject.SetActive(gated);
-                    if (gated) card.GateText.text = $"PLAYER\nLV.{PlayerSkillResearch.WeaponRankRequiredLevel(next)}";
+                    if (gated) card.GateText.text = $"PLAYER\nLV.{PlayerSkillResearch.WeaponRankRequiredLevel(root, next)}";
                 }
                 else if (card.Gate != null)
                 {
@@ -355,7 +355,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
                 bool locked = gated || missing != null;
                 if (card.RankGates != null && card.Passive is PlayerPassiveSkill weapon)
                     for (int i = 0; i < card.RankGates.Length; i++)
-                        card.RankGates[i].gameObject.SetActive(!research.PracticeEnabled && research.PassiveRank(weapon) < i + 1 && research.PlayerLevel < PlayerSkillResearch.WeaponRankRequiredLevel(i + 1));
+                        card.RankGates[i].gameObject.SetActive(!research.PracticeEnabled && research.PassiveRank(weapon) < i + 1 &&
+                            research.PlayerLevel < PlayerSkillResearch.WeaponRankRequiredLevel(weapon, i + 1));
                 if (card.Bars is { Length: > 0 })
                 {
                     for (int i = 0; i < card.Bars.Length; i++)
@@ -453,7 +454,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
     private void ShowWeaponRank(PlayerPassiveSkill weapon, int level, int limit, bool available)
     {
         int rank = _selectedWeaponRank > 0 ? _selectedWeaponRank : Mathf.Min(level + 1, limit);
-        int required = PlayerSkillResearch.WeaponRankRequiredLevel(rank);
+        int required = PlayerSkillResearch.WeaponRankRequiredLevel(weapon, rank);
         bool learned = rank <= level;
         bool next = rank == level + 1;
         bool canBuy = next && available;
@@ -522,7 +523,7 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
             if (research.PassiveNodeLevel(passive, tier) >= PlayerSkillResearch.MaximumPassiveNodeLevel) continue;
             if (research.HasPassivePrerequisite(passive, tier)) return null;
             if (PlayerSkillResearch.IsWeaponTrait(passive))
-                return $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(research.PassiveRank(passive) + 1)}";
+                return $"Lv.{PlayerSkillResearch.WeaponRankRequiredLevel(passive, research.PassiveRank(passive) + 1)}";
             return PlayerSkillResearch.PassivePrerequisite(passive) is PlayerPassiveSkill previous
                 ? $"{PassiveName(previous)} 1레벨" : PlayerSkillDescriptions.Name(PlayerSkillResearch.ActivePrerequisite(passive, tier));
         }
@@ -555,8 +556,8 @@ public sealed partial class PlayerSkillTreePanel : MonoBehaviour
 
     private static string DefaultGunEffect(int rank) => rank switch
     {
-        1 => $"재장전할 때 탄창 용량 +{PlayerSkillResearch.ExtendedMagazineRounds}발",
-        2 => $"{PlayerSkillResearch.EnhancedShotPeriod}회마다 모든 탄환 피해 {PlayerSkillResearch.EnhancedShotDamage * 100:0}%",
+        1 => $"탄창 용량 +{PlayerSkillResearch.ExtendedMagazineRounds}발",
+        2 => $"{PlayerSkillResearch.EnhancedShotPeriod}회 격발 시마다 모든 탄환 피해 {PlayerSkillResearch.EnhancedShotDamage * 100:0}%",
         3 => $"연속 발사 시 공격 속도 최대 +{PlayerSkillResearch.MaxFireRateStacks * PlayerSkillResearch.FireRatePerStack * 100:0}%",
         4 => $"반경 {PlayerSkillResearch.SplashRadius:0.#} 내 주변 적에게 강화탄 피해의 {PlayerSkillResearch.SplashDamageRatio * 100:0}%",
         5 => $"강화탄 발사 주기 {PlayerSkillResearch.EnhancedShotPeriod}회 → {PlayerSkillResearch.OverclockShotPeriod}회",

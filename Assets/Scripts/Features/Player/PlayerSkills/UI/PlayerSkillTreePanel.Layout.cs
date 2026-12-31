@@ -323,7 +323,7 @@ public sealed partial class PlayerSkillTreePanel
             NodeName(step.transform, WeaponLabel(id, rank));
             step.raycastTarget = true;
             card.RankGates[i] = SurfaceAt(step.transform, "Progress Lock", 2, 28, 172, 144, new Color(0, 0, 0, .65f));
-            var levelLabel = Caption(card.RankGates[i].transform, "Rank", $"PLAYER\nLV.{PlayerSkillResearch.WeaponRankRequiredLevel(rank)}",
+            var levelLabel = Caption(card.RankGates[i].transform, "Rank", $"PLAYER\nLV.{PlayerSkillResearch.WeaponRankRequiredLevel(id, rank)}",
                 0, 26, 172, 72, 19, Paper, TextAlignmentOptions.Center);
             levelLabel.lineSpacing = 35;
             levelLabel.raycastTarget = false;

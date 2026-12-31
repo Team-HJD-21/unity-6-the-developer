@@ -23,7 +23,6 @@ public sealed class SkillMenuArt : ScriptableObject
         nameof(PlayerSkillId.OrbitalStrike) => PlayerSupportArt.Icon(PlayerSkillId.OrbitalStrike),
         nameof(PlayerSkillId.FocusedBarrage) => PlayerFocusedBarrageSkill.Icon,
         nameof(PlayerSkillId.CryoBurst) => groundIce,
-        nameof(PlayerSkillId.PrecisionShot) => sniper,
         _ => Resources.Load<Sprite>("ResearchGlyphs/" + id)
     };
 }

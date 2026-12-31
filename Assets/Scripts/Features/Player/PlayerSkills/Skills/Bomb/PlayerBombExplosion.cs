@@ -11,7 +11,7 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     [FormerlySerializedAs("bomb")]
     [SerializeField] private GameObject _bombVisual;
     [FormerlySerializedAs("bombDamage")]
-    [SerializeField, Min(0f)] private float _damage = 250f;
+    [SerializeField, Min(0f)] private float _damage = 50f;
     [FormerlySerializedAs("explosionRange")]
     [SerializeField, Min(.01f)] private float _radius = 7.6f;
     [SerializeField, Min(0f)] private float _fuseSeconds = 2.1f;
@@ -31,7 +31,10 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     private PlayerTimeBombVisual _presentation;
     private PlayerSkillResearch _research;
     internal event Action<PlayerBombExplosion, EnemyHealth> EnemyDefeated;
-    public float Damage => _damage * (_research?.Multiplier(PlayerSkillId.Bomb) ?? 1f);
+    public float Damage => DamageAtLevel(_research?.Level(PlayerSkillId.Bomb) ?? 1);
+
+    // 시한폭탄은 스킬 레벨마다 기본 폭발 피해를 한 번씩 적용합니다.
+    internal float DamageAtLevel(int level) => _damage * Mathf.Clamp(level, 1, PlayerSkillResearch.MaximumLevel);
 
     public void BindOwner(Transform owner) { _depth?.Bind(owner); _research = owner != null ? owner.GetComponent<PlayerSkillResearch>() : null; }
 

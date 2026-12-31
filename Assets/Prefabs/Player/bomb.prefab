@@ -228,7 +228,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerBombExplosion
   _bombVisual: {fileID: 6757870014131357828}
-  _damage: 250
+  _damage: 50
   _radius: 7.6
   _fuseSeconds: 2.1
   _effectSeconds: 0.8

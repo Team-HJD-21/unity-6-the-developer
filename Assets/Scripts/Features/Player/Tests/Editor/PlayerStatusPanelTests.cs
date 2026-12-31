@@ -649,20 +649,37 @@ public sealed class PlayerStatusPanelTests
         yield return null;
         var map = Tree<ScrollRect>("_scroll").content;
         var upgrade = Tree<Button>("_upgrade");
-        int[] levels = { 3, 7, 12, 18, 25 };
+        int[] Levels(PlayerPassiveSkill id) => id switch
+        {
+            PlayerPassiveSkill.DefaultGunTrait => new[] { 3, 7, 15, 27, 40 },
+            PlayerPassiveSkill.CryoTrait => new[] { 5, 10, 18, 30, 45 },
+            PlayerPassiveSkill.SniperTrait => new[] { 9, 12, 25, 35, 50 },
+            _ => throw new System.ArgumentOutOfRangeException(nameof(id))
+        };
+        string[] DetailNames(PlayerPassiveSkill id) => id switch
+        {
+            PlayerPassiveSkill.DefaultGunTrait => new[] { "확장 탄창", "강화 탄환", "가속 사격", "폭발 탄두", "오버클럭" },
+            PlayerPassiveSkill.CryoTrait => new[] { "사거리 증가", "확장 노즐", "감속 지대", "동상", "빙하기" },
+            PlayerPassiveSkill.SniperTrait => new[] { "장거리 저격", "연속 사격", "집중 사격", "퀵 스코프", "약점 간파" },
+            _ => throw new System.ArgumentOutOfRangeException(nameof(id))
+        };
         void SelectRank(PlayerPassiveSkill id, int rank)
         {
             var step = map.Find($"{id} Node/Rank {rank}");
+            Assert.That(step, Is.Not.Null, $"{id} {rank}단계 카드가 필요합니다.");
+            var title = step.Find("Name")?.GetComponent<TMP_Text>();
+            Assert.That(title, Is.Not.Null);
+            Assert.That(title.text, Is.Not.Empty);
             var button = step.GetComponent<Button>();
             Assert.That(button.IsInteractable() && step.GetComponent<Image>().raycastTarget, Is.True);
             button.onClick.Invoke();
-            Assert.That(Tree<TMP_Text>("_selectionText").text, Is.EqualTo(step.Find("Title").GetComponent<TMP_Text>().text));
-            Assert.That(Tree<TMP_Text>("_detailLevel").text, Does.Contain($"필요 Lv.{levels[rank - 1]}"));
+            Assert.That(Tree<TMP_Text>("_selectionText").text, Is.EqualTo(DetailNames(id)[rank - 1]));
+            Assert.That(Tree<TMP_Text>("_detailLevel").text, Does.Contain($"필요 Lv.{Levels(id)[rank - 1]}"));
             Assert.That(Tree<TMP_Text>("_upgradeStats").text, Is.Not.Empty);
         }
         foreach (var id in new[] { PlayerPassiveSkill.DefaultGunTrait, PlayerPassiveSkill.CryoTrait, PlayerPassiveSkill.SniperTrait })
         {
-            for (int rank = 1; rank <= levels.Length; rank++)
+            for (int rank = 1; rank <= Levels(id).Length; rank++)
             {
                 SelectRank(id, rank);
                 Assert.That(upgrade.interactable, Is.False);
@@ -673,6 +690,7 @@ public sealed class PlayerStatusPanelTests
         Assert.That(research.Tokens, Is.EqualTo(1));
 
         const PlayerPassiveSkill gun = PlayerPassiveSkill.DefaultGunTrait;
+        int[] levels = Levels(gun);
         for (int rank = 1; rank <= levels.Length; rank++)
         {
             int required = levels[rank - 1];

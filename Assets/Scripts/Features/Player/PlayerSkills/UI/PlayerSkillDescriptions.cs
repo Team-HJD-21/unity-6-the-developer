@@ -90,9 +90,11 @@ public static class PlayerSkillDescriptions
         if (level == 0) return "해금 후 강화할 수 있습니다.";
         bool maximum = level >= PlayerSkillResearch.MaximumLevel;
         float ratio = maximum ? 1 : PlayerSkillResearch.MultiplierAtLevel(level + 1) / research.Multiplier(skill);
-        string Row(string label, float value, string suffix = "") => maximum
+        string Row(string label, float value, string suffix = "", float? next = null) => maximum
             ? $"{label}<pos=38%>{value:0.#}{suffix}"
-            : $"{label}<pos=38%>{value:0.#}{suffix}<pos=64%>→<pos=74%><color=#6FE8B5>{value * ratio:0.#}{suffix}</color>";
+            : $"{label}<pos=38%>{value:0.#}{suffix}<pos=64%>→<pos=74%><color=#6FE8B5>{next ?? value * ratio:0.#}{suffix}</color>";
+        if (owner.FindSkill(skill) is PlayerBomb bomb)
+            return Row(owner.UpgradeStatName(skill), bomb.EffectDamage, next: bomb.EffectDamageAtLevel(level + 1));
         string text = Row(owner.UpgradeStatName(skill), owner.UpgradeStatValue(skill),
             skill is PlayerSkillId.DualWield or PlayerSkillId.PrecisionShot or PlayerSkillId.Hologram ? "%" : "");
         float health = owner.UpgradeHealthValue(skill), duration = owner.UpgradeDurationValue(skill);

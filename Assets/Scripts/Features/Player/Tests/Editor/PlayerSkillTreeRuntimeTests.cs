@@ -1043,6 +1043,7 @@ public sealed class PlayerSkillTreeRuntimeTests
     [UnityTest]
     public IEnumerator SniperWeakPointChangesPerChargeAndOnlyConfirmsActualDamage()
     {
+        PlayerSkillResearchTestHub.Reach(_research, 8, 50);
         Reward();
         Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         Reward();
@@ -1152,6 +1153,7 @@ public sealed class PlayerSkillTreeRuntimeTests
     [UnityTest]
     public IEnumerator SniperCountsDualAndPiercingHitsOnceAndResetsOnlyAfterBothMiss()
     {
+        PlayerSkillResearchTestHub.Reach(_research, 8, 50);
         ActivateDual(WeaponType.Sniper);
         Reward();
         for (int i = 0; i < 5; i++)
@@ -1212,6 +1214,7 @@ public sealed class PlayerSkillTreeRuntimeTests
     [UnityTest]
     public IEnumerator CryoIceAgeTriggersOnTheLastShotButNotManualReload()
     {
+        PlayerSkillResearchTestHub.Reach(_research, 8, 45);
         Reward();
         Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         Reward();
@@ -1462,6 +1465,7 @@ public sealed class PlayerSkillTreeRuntimeTests
     [UnityTest]
     public IEnumerator EveryPassiveNodeCanReachFiveButCannotConsumeATokenForLevelSix()
     {
+        PlayerSkillResearchTestHub.Reach(_research, 8, 50);
         var passives = ((PlayerPassiveSkill[])Enum.GetValues(typeof(PlayerPassiveSkill)))
             .Where(id => id <= PlayerPassiveSkill.CryoTrait).ToArray();
         PlayerSkillResearchTestHub.GrantCombatTokens(_research, passives.Length * 5 + 2);
@@ -2119,9 +2123,12 @@ public sealed class PlayerSkillTreeRuntimeTests
         {
             restore.Invoke(_research,new[]{baseline});
             float before=_controller.UpgradeStatValue(id), hp=_controller.UpgradeHealthValue(id), duration=_controller.UpgradeDurationValue(id);int tokens=_research.Tokens;
-            Assert.That(_research.TryUpgrade(id),Is.True);Assert.That(_research.TryUpgrade(id),Is.True);
+            if (id == PlayerSkillId.Bomb) Assert.That(before, Is.EqualTo(50f));
+            Assert.That(_research.TryUpgrade(id),Is.True);
+            if (id == PlayerSkillId.Bomb) Assert.That(_controller.UpgradeStatValue(id), Is.EqualTo(100f));
+            Assert.That(_research.TryUpgrade(id),Is.True);
             Assert.That(_research.Tokens,Is.EqualTo(tokens-2));Assert.That(_research.Level(id),Is.EqualTo(3));
-            Assert.That(_controller.UpgradeStatValue(id),Is.EqualTo(before*1.3f).Within(.001f));
+            Assert.That(_controller.UpgradeStatValue(id),Is.EqualTo(id == PlayerSkillId.Bomb ? 150f : before * 1.3f).Within(.001f));
             Assert.That(_controller.UpgradeHealthValue(id),Is.EqualTo(hp*1.3f).Within(.001f));
             Assert.That(_controller.UpgradeDurationValue(id),Is.EqualTo(duration*1.3f).Within(.001f));
             Assert.That(_research.TryUpgrade(id),Is.False);
