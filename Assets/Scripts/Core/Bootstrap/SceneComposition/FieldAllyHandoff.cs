@@ -5,6 +5,7 @@ using TeamHJD.Game.Domain;
 using TeamHJD.Game.Infrastructure;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
@@ -49,7 +50,6 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             try
             {
                 (_companion, _restoreLiveState) = profile.Prepare(source, _actors.Actors.Values.Single());
-                scene.BindStageCompanion(_companion);
             }
             catch
             {
@@ -60,7 +60,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         public void Dispose()
         {
-            try { _companion.UnbindStage(); }
+            try { if (_companion.IsStageBound) _companion.UnbindStage(); }
             finally
             {
                 try { _registration?.Dispose(); }
@@ -69,11 +69,21 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         // 신규 actor에만 적용하므로 실패하면 해당 인스턴스를 폐기하고 기존 actor의 등록을 되돌립니다.
-        public GameObject Register(InitialStageNetworkBinding binding, PlayerId playerId)
+        public GameObject Register(InitialStageNetworkBinding binding, PlayerId playerId,
+            InitialStageCompositionRoot scene, GameObject previous)
         {
             var state = _transfer.Target;
             var target = _actors.Actors[playerId];
             _registration = binding.RegisterAuthorityPlayerActor(state.SourceMatchId, playerId, target);
+            // 등록은 Stage에서, 동행자 연결은 Host와 같은 씬에서 한다. 복원 성공 전까지 기존 보스 슬롯을 유지한다.
+            if (previous.scene != target.scene)
+            {
+                if (!scene.IsCurrentBossActor(playerId, previous))
+                    throw new InvalidOperationException("Only the current boss participant can transfer between scenes.");
+                target.transform.SetParent(null, true);
+                SceneManager.MoveGameObjectToScene(target, previous.scene);
+            }
+            scene.BindStageCompanion(_companion);
             var writers = target.GetComponentsInChildren<MonoBehaviour>(true).OfType<ICheckpointParticipant>()
                 .ToDictionary(writer => writer.Key);
             foreach (var section in state.Sections.OrderBy(item => writers[item.Key].RestoreOrder))

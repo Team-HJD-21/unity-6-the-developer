@@ -54,7 +54,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         internal void HandOffBossSlot(PlayerId player, GameObject previous, GameObject ally)
         {
             if (previous.scene == gameObject.scene && _finalSceneOperation == null) return;
-            if (!IsCurrentBossActor(player, previous) || ally == null || ally.scene != gameObject.scene)
+            if (!IsCurrentBossActor(player, previous) || ally == null || ally.scene != previous.scene)
                 throw new InvalidOperationException("현재 보스방의 참가자만 같은 슬롯의 Ally로 교체할 수 있습니다.");
             _finalSceneOperation.Actors[player].HandOffTo(ally);
         }
