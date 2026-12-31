@@ -19,6 +19,12 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     private IReadOnlyList<RegionBoundarySegment> _boundary = Array.Empty<RegionBoundarySegment>();
     private IReadOnlyList<RegionBoundarySegment> _availableBoundary = Array.Empty<RegionBoundarySegment>();
     private IReadOnlyList<RegionBoundarySegment> _lockedBoundary = Array.Empty<RegionBoundarySegment>();
+    private TacticalFrontlineGeometry _frontline;
+    private int _frontlineControlCell = -1;
+    private readonly HashSet<int> _threatenedOwnedCells = new();
+    private readonly HashSet<(int InsideCell, int OutsideCell)> _pressureEntryEdges = new();
+    private readonly HashSet<int> _cellsWithEntryArrows = new();
+    private readonly List<Vector2> _lossWarningPositions = new();
     private void LateUpdate()
     {
         if (!Overview && !Field && Owner != null) Owner.RenderVisuals();
@@ -41,26 +47,63 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             return;
         }
         var regions = owner.DisplayedRegions;
+        var liveRegions = owner.Regions;
+        bool showsLiveGrid = regions != null && liveRegions != null && regions.GridId == liveRegions.GridId &&
+            regions.MatchId == liveRegions.MatchId;
+        _threatenedOwnedCells.Clear();
+        _pressureEntryEdges.Clear();
+        if (showsLiveGrid)
+        {
+            foreach (var marker in owner.CaptureLossMarkers)
+                if (marker.CellIndex < regions.CapturedCells.Count && regions.CapturedCells[marker.CellIndex] &&
+                    owner.CanPresentFieldPoint(marker.Position))
+                    _threatenedOwnedCells.Add(marker.CellIndex);
+            foreach (var entry in owner.CapturePressureEntries)
+                if (_threatenedOwnedCells.Contains(entry.ThreatenedCell) &&
+                    owner.CanPresentFieldPoint(TacticalCommandController.CaptureCellCenter(regions.Definition.Geometry, entry.InsideCell)))
+                    _pressureEntryEdges.Add((entry.InsideCell, entry.OutsideCell));
+        }
+        float frontlineBlend = 0;
 
         if (regions != null)
         {
-            if (_boundarySnapshot == null || _boundarySnapshot.MatchId != regions.MatchId ||
+            bool boundaryChanged = _boundarySnapshot == null || _boundarySnapshot.MatchId != regions.MatchId ||
                 _boundarySnapshot.GridId != regions.GridId || _boundarySnapshot.Revision != regions.Revision ||
-                !ReferenceEquals(_boundarySnapshot.Definition, regions.Definition))
+                !ReferenceEquals(_boundarySnapshot.Definition, regions.Definition);
+            if (boundaryChanged)
             {
                 _boundary = RegionBoundaryGeometry.Build(regions);
                 (_availableBoundary, _lockedBoundary) = RegionBoundaryGeometry.BuildAccessBoundaries(regions);
                 _boundarySnapshot = regions;
             }
 
-            int groundStart = DrawTerritoryEdges();
+            int controlCell = -1;
+            if (owner.UsesConnectedCellCapture && owner.TryControlPosition(out Vector2 cu))
+                regions.Definition.TryGetCellIndex(new BattlefieldPoint(cu.x, cu.y), out controlCell);
+            if (boundaryChanged || _frontlineControlCell != controlCell)
+            {
+                _frontlineControlCell = controlCell;
+                _frontline = controlCell >= 0 ? TacticalFrontlineGeometry.Build(regions, controlCell, _boundary) : null;
+            }
+            if (_frontline != null && _frontline.Strokes.Count > 0)
+            {
+                // 세 셀 높이까지는 실제 변을 표시하고, 다섯 셀 높이부터는 곡선을 온전히 사용합니다.
+                float visibleRows = owner.CurrentCameraRect.height / (float)regions.Definition.Geometry.CellHeight;
+                frontlineBlend = Overview ? 1 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3, 5, visibleRows));
+            }
+
+            int groundStart = DrawTerritoryEdges(frontlineBlend);
             int groundEnd = mesh.currentVertCount;
             DrawTerritoryLoss(regions);
             MapTerritoryVertices(mesh, owner.TerritorySurface, groundStart, groundEnd);
         }
 
         if (!Overview) DrawRanges();
-        if (regions?.GridId == owner.Regions?.GridId) DrawCaptureProgress();
+        if (showsLiveGrid)
+        {
+            DrawCaptureProgress();
+            DrawCaptureLossWarnings(regions.Definition.Geometry, frontlineBlend);
+        }
         DrawEnemies();
         DrawTurrets();
 
@@ -169,7 +212,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         }
     }
 
-    private int DrawTerritoryEdges()
+    private int DrawTerritoryEdges(float frontlineBlend)
     {
         var capture = new Color(.32f, .94f, .69f, .98f);
         var available = new Color(.35f, .78f, 1f, .95f);
@@ -209,7 +252,20 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         int groundStart = _mesh.currentVertCount;
         DrawAccess(_availableBoundary, available);
         DrawAccess(_lockedBoundary, locked);
-        foreach (var edge in _boundary) Draw(edge, capture, true, false);
+        // 해안과 고립된 점유지의 원래 경계는 유지합니다. 전선과 화살표는 같은 곡선 위에 놓습니다.
+        for (int i = 0; i < _boundary.Count; i++)
+            if (_frontline == null || _frontline.NeighborCells[i] < 0)
+                Draw(_boundary[i], capture, true, false);
+        if (_frontline != null)
+        {
+            foreach (var stroke in _frontline.Strokes)
+            {
+                var tint = _pressureEntryEdges.Contains((stroke.OwnedCell, stroke.NeighborCell))
+                    ? Owner.Style.Enemy : capture;
+                Draw(new RegionBoundarySegment(stroke.StartAt(frontlineBlend), stroke.EndAt(frontlineBlend)),
+                    tint, true, false);
+            }
+        }
         return groundStart;
 
         void DrawAccess(IReadOnlyList<RegionBoundarySegment> edges, Color tint)
@@ -392,6 +448,86 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         var tone=fraction<.3f?Owner.Style.Enemy:fraction<.6f?Owner.Style.Common.Power:Owner.Style.Active;
         Quad(p-half,p+new Vector2(-half.x+width*Mathf.Clamp01(fraction),half.y),tone);
         for(int n=1;n<4;n++){float x=p.x-half.x+width*n/4;Line(new Vector2(x,p.y-half.y),new Vector2(x,p.y+half.y),PixelScale,new Color(.025f,.04f,.035f,.75f));}
+    }
+    private void DrawCaptureLossWarnings(BattlefieldGridConfiguration grid, float frontlineBlend)
+    {
+        if (_threatenedOwnedCells.Count == 0) return;
+        var tone = Owner.Style.Enemy;
+        float scale = Overview ? .62f : PixelScale;
+        bool broadView = Overview || frontlineBlend > .65f;
+        float spacing = 32 * scale;
+        const double pulseSeconds = 1.2;
+        float phase = (float)(Time.unscaledTimeAsDouble % pulseSeconds / pulseSeconds);
+        bool reduceMotion = Owner.ReduceHudMotion;
+        _cellsWithEntryArrows.Clear();
+        DrawInwardPressureArrows(grid, frontlineBlend, scale, phase, reduceMotion, tone);
+        _lossWarningPositions.Clear();
+        foreach (var marker in Owner.CaptureLossMarkers)
+        {
+            if (!_threatenedOwnedCells.Contains(marker.CellIndex)) continue;
+            if (broadView && _cellsWithEntryArrows.Contains(marker.CellIndex)) continue;
+            Vector2 center = Project(marker.Position);
+            float radius = (Overview ? 12 : 23) * scale;
+            if (!IntersectsView(center, center, radius + 3 * scale)) continue;
+            bool nearWarning = false;
+            if (broadView)
+                foreach (Vector2 drawn in _lossWarningPositions)
+                    if ((drawn - center).sqrMagnitude < spacing * spacing) { nearWarning = true; break; }
+            if (nearWarning) continue;
+
+            // 남은 상실 시간은 Host 판정에서 읽습니다. 지도 자체에서는 시간을 진행시키지 않습니다.
+            Circle(center, radius, 4 * scale, MarkerShadow, 28);
+            Arc(center, radius, 2.2f * scale, tone, 90, 90 - 360 * marker.Remaining, 28);
+            _lossWarningPositions.Add(center);
+        }
+    }
+
+    private void DrawInwardPressureArrows(BattlefieldGridConfiguration grid, float frontlineBlend, float scale,
+        float phase, bool reduceMotion, Color tone)
+    {
+        if (_frontline == null || _pressureEntryEdges.Count == 0) return;
+        Span<TacticalFrontlineGeometry.PressureArrow> arrows = stackalloc TacticalFrontlineGeometry.PressureArrow[3];
+        Span<(Vector2 Start, Vector2 End)> outline = stackalloc (Vector2, Vector2)[TacticalFrontlineGeometry.MaximumStrokesPerEdge];
+        for (int edgeIndex = 0; edgeIndex < _frontline.OwnedCells.Length; edgeIndex++)
+        {
+            int cell = _frontline.OwnedCells[edgeIndex];
+            int neighbor = _frontline.NeighborCells[edgeIndex];
+            if (!_pressureEntryEdges.Contains((cell, neighbor))) continue;
+            var edge = _boundary[edgeIndex];
+            Vector2 center = Project(TacticalCommandController.CaptureCellCenter(grid, cell));
+            int segments = 0;
+            foreach (var stroke in _frontline.Strokes)
+            {
+                if (stroke.OwnedCell != cell || stroke.NeighborCell != neighbor) continue;
+                outline[segments++] = (Project(stroke.StartAt(frontlineBlend)), Project(stroke.EndAt(frontlineBlend)));
+            }
+            int count = TacticalFrontlineGeometry.PlacePressureArrows(Project(edge.Start), Project(edge.End),
+                center, rectTransform.rect, scale, phase, reduceMotion, outline[..segments], arrows);
+            if (count == 0) continue;
+            for (int i = 0; i < count; i++)
+            {
+                var arrow = arrows[i];
+                Vector2 headBase = (arrow.Left + arrow.Right) * .5f;
+                Vector2 tipOutline = (arrow.Tip - headBase).normalized * (.95f * scale);
+                Vector2 wingOutline = (arrow.Left - headBase).normalized * (.75f * scale);
+                Line(arrow.Tail, headBase, 3.4f * scale, MarkerShadow);
+                Triangle(arrow.Tip + tipOutline, arrow.Left + wingOutline - tipOutline * .45f,
+                    arrow.Right - wingOutline - tipOutline * .45f, MarkerShadow);
+                Line(arrow.Tail, headBase, 1.7f * scale, tone);
+                Triangle(arrow.Tip, arrow.Left, arrow.Right, tone);
+            }
+            _cellsWithEntryArrows.Add(cell);
+        }
+    }
+
+    private void Triangle(Vector2 a, Vector2 b, Vector2 c, Color color)
+    {
+        if (_mesh.currentVertCount > 59990) return;
+        int first = _mesh.currentVertCount;
+        _mesh.AddVert(a, color, Vector2.zero);
+        _mesh.AddVert(b, color, Vector2.zero);
+        _mesh.AddVert(c, color, Vector2.zero);
+        _mesh.AddTriangle(first, first + 1, first + 2);
     }
     private void DrawCaptureProgress()
     {
