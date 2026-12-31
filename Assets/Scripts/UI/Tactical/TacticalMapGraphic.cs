@@ -22,7 +22,8 @@ public sealed class TacticalMapGraphic : MaskableGraphic
     private TacticalFrontlineGeometry _frontline;
     private int _frontlineControlCell = -1;
     private readonly HashSet<int> _threatenedOwnedCells = new();
-    private readonly HashSet<(int InsideCell, int OutsideCell)> _pressureEntryEdges = new();
+    // 값은 이 변의 화살표가 진입 셀 자체의 상실 경보까지 대신하는지 나타냅니다.
+    private readonly Dictionary<(int InsideCell, int OutsideCell), bool> _pressureEntryEdges = new();
     private readonly HashSet<int> _cellsWithEntryArrows = new();
     private readonly List<Vector2> _lossWarningPositions = new();
     private void LateUpdate()
@@ -61,7 +62,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             foreach (var entry in owner.CapturePressureEntries)
                 if (_threatenedOwnedCells.Contains(entry.ThreatenedCell) &&
                     owner.CanPresentFieldPoint(TacticalCommandController.CaptureCellCenter(regions.Definition.Geometry, entry.InsideCell)))
-                    _pressureEntryEdges.Add((entry.InsideCell, entry.OutsideCell));
+                    RecordPressureEdge(_pressureEntryEdges, entry);
         }
         float frontlineBlend = 0;
 
@@ -260,7 +261,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         {
             foreach (var stroke in _frontline.Strokes)
             {
-                var tint = _pressureEntryEdges.Contains((stroke.OwnedCell, stroke.NeighborCell))
+                var tint = _pressureEntryEdges.ContainsKey((stroke.OwnedCell, stroke.NeighborCell))
                     ? Owner.Style.Enemy : capture;
                 Draw(new RegionBoundarySegment(stroke.StartAt(frontlineBlend), stroke.EndAt(frontlineBlend)),
                     tint, true, false);
@@ -449,6 +450,15 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         Quad(p-half,p+new Vector2(-half.x+width*Mathf.Clamp01(fraction),half.y),tone);
         for(int n=1;n<4;n++){float x=p.x-half.x+width*n/4;Line(new Vector2(x,p.y-half.y),new Vector2(x,p.y+half.y),PixelScale,new Color(.025f,.04f,.035f,.75f));}
     }
+    internal static void RecordPressureEdge(Dictionary<(int InsideCell, int OutsideCell), bool> edges,
+        (int ThreatenedCell, int OutsideCell, int InsideCell) entry)
+    {
+        // A를 거쳐 B로 간 적의 진입 변은 표시하되 A에서 따로 진행 중인 상실 경보는 남깁니다.
+        var edge = (entry.InsideCell, entry.OutsideCell);
+        if (entry.ThreatenedCell == entry.InsideCell) edges[edge] = true;
+        else edges.TryAdd(edge, false);
+    }
+
     private void DrawCaptureLossWarnings(BattlefieldGridConfiguration grid, float frontlineBlend)
     {
         if (_threatenedOwnedCells.Count == 0) return;
@@ -492,7 +502,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
         {
             int cell = _frontline.OwnedCells[edgeIndex];
             int neighbor = _frontline.NeighborCells[edgeIndex];
-            if (!_pressureEntryEdges.Contains((cell, neighbor))) continue;
+            if (!_pressureEntryEdges.TryGetValue((cell, neighbor), out bool warnsAboutThisCell)) continue;
             var edge = _boundary[edgeIndex];
             Vector2 center = Project(TacticalCommandController.CaptureCellCenter(grid, cell));
             int segments = 0;
@@ -516,7 +526,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
                 Line(arrow.Tail, headBase, 1.7f * scale, tone);
                 Triangle(arrow.Tip, arrow.Left, arrow.Right, tone);
             }
-            _cellsWithEntryArrows.Add(cell);
+            if (warnsAboutThisCell) _cellsWithEntryArrows.Add(cell);
         }
     }
 

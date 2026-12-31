@@ -132,14 +132,12 @@ public sealed partial class TacticalCommandController
         public readonly Vector2 Position;
         public readonly float Progress;
         public readonly bool Holding;
-        public readonly int CellIndex;
 
-        public CaptureMarker(Vector2 position, float progress, bool holding, int cellIndex = -1)
+        public CaptureMarker(Vector2 position, float progress, bool holding)
         {
             Position = position;
             Progress = progress;
             Holding = holding;
-            CellIndex = cellIndex;
         }
     }
 
@@ -177,7 +175,7 @@ public sealed partial class TacticalCommandController
             foreach (var cell in _regionBinding.CellCaptureProgress)
                 CaptureMarkers.Add(new CaptureMarker(CaptureCellCenter(g, cell.Cell),
                     Mathf.Clamp01((float)(cell.HoldSeconds / settings.HoldSeconds)),
-                    !cell.IsContested, cell.Cell));
+                    !cell.IsContested));
 
             // 잠깐 지나가는 적을 강조하지 않습니다. 짧은 디버그 시간에도 경고가 먼저 보이게 합니다.
             double warningDelay = System.Math.Min(AdjacentCellCapture.EnemyContestSeconds, settings.LossSeconds * .2);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TeamHJD.Game.Domain;
@@ -6,6 +7,19 @@ using UnityEngine;
 
 public sealed class TacticalFrontlineTests
 {
+    [Test]
+    public void CrossingAnEntryCellDoesNotHideItsIndependentLossWarning()
+    {
+        var edges = new Dictionary<(int InsideCell, int OutsideCell), bool>();
+        TacticalMapGraphic.RecordPressureEdge(edges, (ThreatenedCell: 7, OutsideCell: 5, InsideCell: 6));
+        Assert.That(edges[(6, 5)], Is.False, "7번 셀로 들어간 적의 화살표는 6번 셀의 경보를 대체하지 않습니다.");
+        TacticalMapGraphic.RecordPressureEdge(edges, (6, 5, 6));
+        TacticalMapGraphic.RecordPressureEdge(edges, (7, 5, 6));
+        TacticalMapGraphic.RecordPressureEdge(edges, (7, 1, 6));
+        Assert.That(edges[(6, 5)], Is.True, "같은 변에 직접 위협이 있으면 수집 순서와 무관하게 유지합니다.");
+        Assert.That(edges[(6, 1)], Is.False, "다른 변의 간접 경보는 직접 경보가 아닙니다.");
+    }
+
     [TestCase(0f)]
     [TestCase(.5f)]
     [TestCase(1f)]
