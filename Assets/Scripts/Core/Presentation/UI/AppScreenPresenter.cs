@@ -48,6 +48,8 @@ namespace TeamHJD.Game.Presentation
         private bool _disposed, _actionPending;
         private string _actionFailure;
 
+        public bool IsSceneCoverVisible => !_disposed && (_sceneFade.IsVisible || _loadingId != 0);
+
         public AppScreenPresenter(Transform parent, ScreenManager screens, SceneFlowController scenes,
             Func<Task> restartMission, Func<Task> returnToHub, Func<Task> returnToMainMenu, Func<string> travelRestriction,
             Func<bool> isGameFlowTransitioning = null,
@@ -83,32 +85,30 @@ namespace TeamHJD.Game.Presentation
             _canvas = UnityEngine.Object.Instantiate(_style.CanvasPrefab, parent, false);
             _canvas.name = "App Screens";
             _screens.SetPresenterFactory(Create);
-            _sceneFade = new SceneFadePresenter(_canvas.TravelFade);
+            _sceneFade = new SceneFadePresenter(_canvas.TravelFade, _style.LoadingPrefab, ReadSceneProgress);
             _alerts = alerts ?? new AlertService();
             _ownsAlerts = alerts == null;
             _alertBinding = GameAlerts.Bind(_alerts);
         }
 
-        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation)
+        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, bool showLoading = false) =>
+            FadeSceneAsync(move, cancellation, SceneFadePresenter.PhaseSeconds, showLoading);
+
+        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, double phaseSeconds, bool showLoading = false)
         {
             _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, suppressed: true);
             _canvas.Alerts.Hide();
-            return _sceneFade.RunAsync(move, cancellation);
+            return _sceneFade.RunAsync(move, cancellation, phaseSeconds, showLoading);
         }
 
-        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, double phaseSeconds)
-        {
-            _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, suppressed: true);
-            _canvas.Alerts.Hide();
-            return _sceneFade.RunAsync(move, cancellation, phaseSeconds);
-        }
+        private float ReadSceneProgress() => _scenes.IsTransitioning ? _scenes.Progress : float.NaN;
+
         private IScreenPresenter Create(ScreenState state)
         {
             EnsureEventSystem();
             IScreenPresenter view;
             if (state.Kind == ScreenKind.Loading)
-                view = new LoadingScreenPresenter(_canvas.Screens,
-                    () => _scenes.IsTransitioning ? _scenes.Progress : float.NaN,
+                view = new LoadingScreenPresenter(_canvas.Screens, ReadSceneProgress,
                     () => _views.Remove(state.Id), authored: _style.LoadingPrefab);
             else if (state.Kind == ScreenKind.Settings)
                 view = new SettingsScreenPresenter(_canvas.Screens, _style.SettingsPrefab, _display,
@@ -153,7 +153,7 @@ namespace TeamHJD.Game.Presentation
                 _screens.Top?.Kind is ScreenKind.Loading or ScreenKind.MatchResult or ScreenKind.PlatformFailure || HasRecoveryFailure;
             _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, covered);
             _canvas.Alerts.Render(_alerts);
-            _sceneFade.KeepOnTop();
+            _sceneFade.Render();
         }
         internal static void EnsureEventSystem()
         {

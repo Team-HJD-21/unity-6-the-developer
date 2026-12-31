@@ -189,7 +189,7 @@ namespace TeamHJD.Game.Tests.EditMode
             var confirmation = UnityEngine.Object.FindObjectsByType<TeamHJD.Game.Presentation.AppPanelView>(FindObjectsSortMode.None)
                 .Single(view => view.name == "Screen:DepartureConfirmation" && view.Group.interactable);
             confirmation.Primary.onClick.Invoke();
-            yield return WaitForTravel(exitTravel);
+            yield return WaitForCoveredTravel(app, exitTravel);
             Assert.That(app.GameFlow.CurrentSceneKey, Is.EqualTo(AppRoot.DefaultStage1Scene));
             Assert.That(UnityEngine.SceneManagement.SceneManager.GetSceneByPath("Assets/Scenes/Gameplay/Initial_Stage.unity").isLoaded, Is.False);
             var stage = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(AppRoot.DefaultStage1Scene);
@@ -197,16 +197,89 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(controller.MaximumPower, Is.EqualTo(500));
             Assert.That(app.CurrentMatchId.IsEmpty, Is.False);
             var regions = stage.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<RegionSceneBinding>()).Single();
-            Assert.That(regions.Source.Snapshot.CapturedCellCount, Is.EqualTo(1));
+            AssertInitialControlUnitCells(regions);
             Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Mission));
-            Debug.Log("PLAYMODE_STORAGE_ROUTE Stage_1 / maximumPower=500 / Match ready");
+
+            var stageObjects = stage.GetRootGameObjects();
+            var stageBehaviours = stageObjects.SelectMany(o => o.GetComponentsInChildren<MonoBehaviour>(true)).Where(o => o != null).ToArray();
+            var backdrops = stageBehaviours.Where(o => o.GetType().Name == "FieldEntryAnnouncement")
+                .Select(o => (Behaviour)o.GetType().GetField("Backdrop").GetValue(o)).Where(b => b != null).ToArray();
+            Assert.That(backdrops, Is.Not.Empty, "검사 대상인 필드 진입 배경을 찾지 못했습니다.");
+            until = EditorApplication.timeSinceStartup + .65;
+            do
+            {
+                Assert.That(backdrops.Any(b => b.enabled), Is.False, "공용 로딩이 사라진 뒤 필드 진입이 다시 암전되었습니다.");
+                yield return null;
+            } while (EditorApplication.timeSinceStartup < until);
+
+            var presence = stageBehaviours.OfType<PlayerMatchPresence>().Single(o => o.CanReport && o.Location == MatchPlayerLocation.Field);
+            var body = presence.GetComponentsInChildren<Collider2D>().First(o => o.enabled && !o.isTrigger);
+            var match = presence.MatchId;
+            var entrance = stageBehaviours.First(o => o.GetType().Name == "SpaceshipEnter");
+            var visit = (Task)entrance.GetType().GetMethod("EnterAsync").Invoke(entrance, new object[] { body });
+            yield return WaitForCoveredTravel(app, visit);
+            Assert.That(presence.Location, Is.EqualTo(MatchPlayerLocation.Spaceship));
+
+            var visitedHub = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(AppRoot.DefaultHubScene);
+            var returnExit = visitedHub.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<MonoBehaviour>())
+                .First(o => o != null && o.GetType().Name == "SpaceshipExit");
+            var returnTravel = (Task)returnExit.GetType().GetMethod("ExitAsync").Invoke(returnExit, new object[] { body });
+            yield return WaitForCoveredTravel(app, returnTravel);
+            Assert.That(presence.Location, Is.EqualTo(MatchPlayerLocation.Field));
+            Assert.That(presence.MatchId, Is.EqualTo(match));
+            Debug.Log("PLAYMODE_STORAGE_ROUTE Stage_1 / maximumPower=500 / Match ready / covered spaceship round trip");
             yield return new ExitPlayMode();
         }
 
-        private static IEnumerator WaitForTravel(Task travel)
+        private static void AssertInitialControlUnitCells(RegionSceneBinding regions)
+        {
+            // Stage_1의 시작 영역은 CU 중심과 실제 밑면에 걸친 셀입니다. 가장자리만 닿는 셀은 제외합니다.
+            var snapshot = regions.Source.Snapshot;
+            var grid = snapshot.Definition.Geometry;
+            var center = regions.ControlUnit.position;
+            Assert.That(snapshot.Definition.TryGetCellIndex(new BattlefieldPoint(center.x, center.y), out int seed), Is.True);
+            var bases = regions.ControlUnit.GetComponentsInChildren<CompositeCollider2D>()
+                .Where(c => c.enabled && !c.isTrigger).Select(c => c.bounds).ToArray();
+            Assert.That(bases, Is.Not.Empty);
+            for (int i = 0; i < snapshot.CapturedCells.Count; i++)
+            {
+                double left = grid.MinimumX + i % grid.CellsX * grid.CellWidth;
+                double bottom = grid.MinimumY + i / grid.CellsX * grid.CellHeight;
+                bool overlaps = bases.Any(b => b.max.x > left && b.min.x < left + grid.CellWidth &&
+                    b.max.y > bottom && b.min.y < bottom + grid.CellHeight);
+                Assert.That(snapshot.CapturedCells[i], Is.EqualTo(i == seed || overlaps), $"초기 점유 셀 {i}");
+            }
+        }
+
+        private static IEnumerator WaitForCoveredTravel(AppRoot app, Task travel)
+        {
+            var canvas = app.GetComponentInChildren<AppScreenCanvasView>();
+            var fade = canvas.TravelFade;
+            bool fullyCovered = false;
+            float previous = 0;
+            yield return WaitForTravel(travel, () =>
+            {
+                if (!fade.gameObject.activeInHierarchy) return;
+                // 일반 화면 트리의 Screen:Loading과 TravelFade가 동시에 뜨는 경우까지 검사합니다.
+                var active = canvas.GetComponentsInChildren<AppLoadingView>();
+                Assert.That(active.Length, Is.EqualTo(1), "전체 화면에서 활성 로딩 화면은 한 장이어야 합니다.");
+                Assert.That(active[0].transform.IsChildOf(fade.transform), Is.True, "이동 중 로딩은 TravelFade가 소유합니다.");
+                if (fullyCovered) Assert.That(fade.alpha, Is.LessThanOrEqualTo(previous + .001f), "화면을 연 뒤 다시 어두워졌습니다.");
+                fullyCovered |= fade.alpha >= .999f;
+                previous = fade.alpha;
+            });
+            Assert.That(fullyCovered, Is.True, "씬을 완전히 가린 상태가 한 프레임 이상 유지되어야 합니다.");
+            Assert.That(app.IsSceneCoverVisible, Is.False);
+        }
+
+        private static IEnumerator WaitForTravel(Task travel, Action sampleFrame = null)
         {
             double until = EditorApplication.timeSinceStartup + 40;
-            while (!travel.IsCompleted && EditorApplication.timeSinceStartup < until) yield return null;
+            while (!travel.IsCompleted && EditorApplication.timeSinceStartup < until)
+            {
+                sampleFrame?.Invoke();
+                yield return null;
+            }
             Assert.That(travel.IsCompleted, Is.True, "실제 Scene 이동이 제한 시간을 넘었습니다.");
             Assert.That(travel.IsFaulted || travel.IsCanceled, Is.False, travel.Exception?.ToString());
         }
