@@ -67,10 +67,11 @@ Unity Test Runner의 EditMode에서 아래 테스트를 선택한다. 호스트 
 | `Stage1WaveEventIntegrationTests.Stage1_SpawnsSlimePairAt33AndGoblinMageAt66` | 명시적으로 선택해 실행한다. 같은 Stage1 호스트에서 33% 분대의 킹과 퀸을 처치한 뒤 66% 분대를 요청한다. 고블린 메이지 중간보스 한 마리의 실제 ID를 확인하고, 두 사건을 다시 요청해도 개체 수가 늘지 않는지 검사한다. |
 | `Stage1MidbossProgressionTests.CaptureMilestones_SaveBeforeSpawningAndAfterLastDeath` | 33%와 66%의 한 셀 전부터 각 단계의 저장·생성·실제 처치와 확장 재개를 검사한다. 점유율 하락 후 재도달한 사건은 반복되지 않아야 한다. |
 | `Stage1MidbossProgressionTests.CaptureJumpTo66_ResolvesSlimesBeforeMage` | 한 번에 66%를 넘겨도 슬라임 전원 처치 후에만 메이지가 등장하는지 검사한다. |
+| `Stage1MidbossProgressionTests.CaptureMilestones_DeathRestartsEachMidbossFromPreFightCheckpoint` | 33%에서 킹 처치 후 퀸에, 66%에서 메이지에 피해를 준 뒤 각각 플레이어를 사망시킨다. 안전장치 복귀 후 해당 분대만 새 ID와 최대 체력으로 다시 등장하고, 퀸의 광폭화는 해제되며 66%에서는 33% 처치 기록이 유지되어야 한다. |
 
-`Stage1WaveEventIntegrationTests`는 Core가 승인한 시점부터 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. `Stage1MidbossProgressionTests`는 EditMode에서 명시적으로 선택해 실행하며, 재생 모드로 진입한 뒤 호스트의 `MatchSession.UpdateRegionCapture`로 연결된 점유 셀을 갱신한다. 점유 판정 이후의 진행은 씬의 Update에 맡긴다. 적 생성 순간에 마지막 저장 슬롯을 기록하고 처치 후 저장 완료까지 기다린다. 저장한 월드의 복원은 검사하지 않는다.
+`Stage1WaveEventIntegrationTests`는 Core가 승인한 시점부터 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. `Stage1MidbossProgressionTests`는 EditMode에서 명시적으로 선택해 실행한다. 재생 모드에서 시작 화면과 우주선을 거쳐 Stage1에 출격한 뒤 호스트의 `MatchSession.UpdateRegionCapture`로 연결된 점유 셀을 갱신한다. 점유 판정 이후의 진행은 씬의 Update에 맡긴다. 적 생성 순간에 마지막 저장 슬롯을 기록하고 처치 후 저장 완료까지 기다린다. 사망 복귀 테스트는 플레이어가 치명타를 입고 안전장치 선택을 기다릴 때 `UseSafetyAsync`를 호출한다. 복귀 후 점유 셀을 다시 입력하거나 중간보스 생성을 직접 요청하지 않는다.
 
-두 진행 테스트에는 Stage1의 [전체 체크포인트 저장 참여자](../05_checkpoints/checkpoint-execution-api.md)가 필요하다. `before-33`에서 `RequiredFeatureWritersUnavailable`이 발생하면 테스트가 표시한 미등록 항목을 먼저 확인한다. 날씨가 연결된 필드에서 `world/weather`가 빠지면 첫 분대 생성 전에 저장이 거부된다.
+세 진행 테스트에는 Stage1의 [전체 체크포인트 저장 참여자](../05_checkpoints/checkpoint-execution-api.md)가 필요하다. `before-33`에서 `RequiredFeatureWritersUnavailable`이 발생하면 테스트가 표시한 미등록 항목을 먼저 확인한다. 날씨가 연결된 필드에서 `world/weather`가 빠지면 첫 분대 생성 전에 저장이 거부된다.
 
 ## 저장 호환
 
