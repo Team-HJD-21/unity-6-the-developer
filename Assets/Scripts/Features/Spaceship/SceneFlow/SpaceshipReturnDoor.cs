@@ -17,6 +17,7 @@ public class SpaceshipReturnDoor : MonoBehaviour
 
     private async void OnTriggerEnter2D(Collider2D other)
     {
+        if (other.GetComponentInParent<AllyPlayerBrain>() != null) return;
         // 이동 중 중복 요청과 Player가 아닌 Collider의 접촉을 무시합니다.
         if (isReturning || SpaceshipRoomDoor.IsTransitioning || !IsPlayerBody(other)) return;
         Rigidbody2D playerBody = other.attachedRigidbody;
@@ -48,6 +49,17 @@ public class SpaceshipReturnDoor : MonoBehaviour
                 // 문의 우주선 안쪽으로 0.3 이동시키고 문 높이에 맞춥니다.
                 float arrivalX = destinationDoor.position.x + (roomOnRight ? -0.3f : 0.3f);
                 playerBody.position = new Vector2(arrivalX, destinationDoor.position.y);
+                var ally = AllyPlayerActor.FindHubFollower(room, playerBody.transform);
+                if (ally != null)
+                {
+                    ally.MoveHubFollower(spaceship, playerBody.position + Vector2.right * (roomOnRight ? -1f : 1f));
+                    // Core는 우주선에 도착한 루트만 받으며, 같은 개체의 재등록은 허용합니다.
+                    if (!app.TryRegisterHubAlly(ally.gameObject))
+                    {
+                        Debug.LogWarning("동행 Ally를 우주선에 등록할 수 없어 소환을 해제합니다.", ally);
+                        Destroy(ally.gameObject);
+                    }
+                }
                 Physics2D.SyncTransforms();
                 await SpaceshipRoomDoor.UnLoadRoomAsync(room.name);
             }, blackoutSeconds);
