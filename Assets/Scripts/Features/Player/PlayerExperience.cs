@@ -107,6 +107,8 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
     public void BindMatch(MatchSession session)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        // 호스트가 같은 캐릭터를 새 매치에 재사용하면 이전 판의 복귀 횟수를 전송하지 않습니다.
+        if (_matchId != session.Config.MatchId) RecoveryCount = 0;
         _networkMatch = null; _matchId = session.Config.MatchId; _matchBound = _authority = true;
     }
     public void BindNetworkMatch(NetworkMatchCoordinator match, PlayerId localPlayerId)

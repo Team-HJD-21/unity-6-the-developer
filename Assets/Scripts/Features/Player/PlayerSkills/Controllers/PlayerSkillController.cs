@@ -253,8 +253,20 @@ public sealed partial class PlayerSkillController : MonoBehaviour
 
     public bool TryRecoverNearest()
     {
+        // 게스트는 설치물이나 좌표를 지정하지 않습니다. 실제 회수 대상은 호스트가 다시 고릅니다.
+        if (IsReplica) return CanRecover && _control.RequestDeviceRecovery();
         FindRecoveryTarget(out var turret, out var portal);
         return portal != null ? _portal.TryRecoverNearest() : turret != null && turret.TryRecover(_turret);
+    }
+
+    private bool TryConsumePortalTravel()
+    {
+        if (!CanRecover || _portal == null || _portal.NearestInteractable == null) return false;
+        // 도착지가 막혔거나 반대편이 없어도 이 R 입력이 재장전으로 이어지지 않게 합니다.
+        PortalConsumesR = true;
+        if (IsReplica) _control.RequestPortalTravel();
+        else if (!_portal.TryTravel()) NotifyPlacementRejected(_portal.InteractionFailure);
+        return true;
     }
     public float RemainingCooldown(PlayerSkillId id) => ReplicaSkill(id)?.Cooldown ?? FindSkill(id)?.RemainingCooldown ?? 0;
     public float CooldownProgress(PlayerSkillId id)
@@ -316,13 +328,8 @@ public sealed partial class PlayerSkillController : MonoBehaviour
             _cryoBurst.TickCharge();
             return;
         }
-        if (_input.WasReloadPressed && CanRecover && _portal != null && _portal.NearestInteractable != null)
-        {
-            PortalConsumesR = true;
-            bool accepted = _portal.TryTravel();
-            if (!accepted) NotifyPlacementRejected(_portal.InteractionFailure);
-        }
-        else if (_input.WasRecoverPressed && CanRecover) TryRecoverNearest();
+        bool portalInput = _input.WasReloadPressed && TryConsumePortalTravel();
+        if (!portalInput && _input.WasRecoverPressed && CanRecover) TryRecoverNearest();
         if (!CanUse || GameInput.SkillSlotPressesWereConsumed) return;
         if (_input.WasSkillQPressed) TryUseSlot(0);
         if (_input.WasBombPressed) TryUseSlot(1);

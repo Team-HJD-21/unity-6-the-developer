@@ -17,7 +17,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
     internal sealed class NetworkFieldPlayerScope : IDisposable
     {
         private const double SendInterval = 1d / 30;
-        private const double MovementTimeout = .3;
+        private const double InputTimeout = .3;
         private readonly NetworkMatchCoordinator _matches;
         private readonly NetworkMatchDescriptor _descriptor;
         private readonly Scene _fieldScene;
@@ -78,8 +78,40 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public Vector2 CameraOffset;
             public float Aspect;
             public uint DashSequence;
-            public double LastInputAt;
-            public bool IsReceivingInput;
+            private double? _movementExpiresAt;
+            private double? _combatExpiresAt;
+            public bool HasInput => _movementExpiresAt.HasValue || _combatExpiresAt.HasValue;
+
+            public void ReceiveMovement(double now, Vector2 direction, bool dashPressed)
+            {
+                _movementExpiresAt = now + InputTimeout;
+                // 정지 중에도 이동 패킷은 주기적으로 도착합니다. 버튼을 계속 누른 연사·차징도 유지합니다.
+                if (_combatExpiresAt.HasValue) _combatExpiresAt = _movementExpiresAt;
+                Input.ApplyRemoteMovement(direction, dashPressed);
+            }
+
+            public void ReceiveAction(double now, FieldCombatAction action)
+            {
+                // 전투 요청에는 이동 방향이 없으므로 마지막 방향의 유효 시간은 연장하지 않습니다.
+                _combatExpiresAt = now + InputTimeout;
+                Combat.QueueRemoteRequest(action);
+            }
+
+            public void ExpireInput(double now, bool canAccept)
+            {
+                if (_movementExpiresAt.HasValue && (!canAccept || now >= _movementExpiresAt.Value))
+                {
+                    _movementExpiresAt = null;
+                    if (Actor != null) Input.ApplyRemoteMovement(Vector2.zero, false);
+                }
+                if (_combatExpiresAt.HasValue && (!canAccept || now >= _combatExpiresAt.Value))
+                {
+                    _combatExpiresAt = null;
+                    if (Actor != null) Combat.CancelRemoteActions();
+                }
+            }
+
+            public void StopInput() => ExpireInput(0, canAccept: false);
         }
 
         public NetworkFieldPlayerScope(NetworkManager manager, InitialStageCompositionRoot scene, InitialStageNetworkBinding binding)
@@ -163,7 +195,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var guest = _remotePlayers.Values.Single();
             var previous = guest.Actor;
-            StopMoving(guest);
+            guest.StopInput();
             var playerId = previous.GetComponent<PlayerActorIdentity>().PlayerId;
             var handoff = new FieldAllyHandoff(previous, _descriptor, scene, _matches.AuthorityConnectionId);
             try
@@ -194,9 +226,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             // 송신자에 귀속된 개체로만 요청한다. 해제는 이동 불가·사망 중에도 즉시 전달한다.
             _recovery?.SetRescueHeld(player.Id, _host.PlayerId, rescueHeld && accepts && HasLocalFieldActor);
             if (!accepts) return;
-            player.LastInputAt = Time.unscaledTimeAsDouble;
-            player.IsReceivingInput = true;
-            player.Input.ApplyRemoteMovement(direction, dashPressed);
+            player.ReceiveMovement(Time.unscaledTimeAsDouble, direction, dashPressed);
         }
 
         // 우주선 임시 방문은 Scene 소속을 그대로 두고 위치만 변경할 수 있습니다.
@@ -231,20 +261,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private bool CanAcceptInput(RemotePlayer player) =>
             InField(player.Presence) && player.Presence.CanSimulateField && player.Health.CurrentHealth > 0;
 
-        private static void StopMoving(RemotePlayer player)
-        {
-            if (!player.IsReceivingInput) return;
-            player.IsReceivingInput = false;
-            if (player.Actor == null) return;
-            player.Input.ApplyRemoteMovement(Vector2.zero, false);
-            player.Combat?.CancelRemoteActions();
-        }
-
         private void OnGuestLeftField()
         {
             ClearPartner();
             foreach (var player in _remotePlayers.Values)
-                if (!InField(player.Presence)) StopMoving(player);
+                if (!InField(player.Presence)) player.StopInput();
         }
 
         private void RequestAction(FieldCombatAction action)
@@ -260,17 +281,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private void ReceiveAction(ulong sender, FieldCombatAction action)
         {
             if (!IsCurrent || !_remotePlayers.TryGetValue(sender, out var player)) return;
+            // 같은 키로 구조와 장치 조작이 겹치면 호스트가 확인한 구조 대상을 우선합니다.
+            bool usesInteractionKey = action.Kind is FieldCombatKind.RecoverDevice or FieldCombatKind.TravelPortal;
             if (player.Combat == null || player.Actor == null || !player.Actor.activeInHierarchy ||
-                player.Actor.scene != _fieldScene || !CanAcceptInput(player))
+                player.Actor.scene != _fieldScene || !CanAcceptInput(player) ||
+                (usesInteractionKey && _recovery?.TryFindTarget(player.Id, out _) == true))
             {
                 TraceCombat("input-blocked", player.Id, action);
                 return;
             }
             TraceCombat("queue", player.Id, action);
-            player.LastInputAt = Time.unscaledTimeAsDouble;
-            player.IsReceivingInput = true;
             // 발사 가능 여부와 탄약·쿨다운 검사는 해당 캐릭터가 담당합니다. 수신만으로 성공을 전파하지 않습니다.
-            player.Combat.QueueRemoteRequest(action);
+            player.ReceiveAction(Time.unscaledTimeAsDouble, action);
         }
 
         private void ConfirmHostAction(FieldCombatAction action) => ConfirmAction(true, action);
@@ -327,7 +349,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             else if (_localReplica != null) _localCombat?.ShowPartner(Partner, _partnerPose);
             if (!running)
             {
-                foreach (var remote in _remotePlayers.Values) StopMoving(remote);
+                foreach (var remote in _remotePlayers.Values) remote.StopInput();
                 return;
             }
             double now = Time.unscaledTimeAsDouble;
@@ -366,8 +388,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     ReleaseRemote(player);
                     continue;
                 }
-                if (player.IsReceivingInput && (!CanAcceptInput(player) || now - player.LastInputAt >= MovementTimeout))
-                    StopMoving(player);
+                if (player.HasInput) player.ExpireInput(now, CanAcceptInput(player));
                 if (!InField(player.Presence)) continue;
                 if (send)
                 {

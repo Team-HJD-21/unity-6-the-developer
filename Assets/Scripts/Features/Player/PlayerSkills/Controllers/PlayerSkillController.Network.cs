@@ -44,6 +44,7 @@ public sealed partial class PlayerSkillController
 
     private void UpdateRemoteCombat(FieldCombatAction command)
     {
+        PortalConsumesR = false;
         if (!CanUse) { CancelRemoteCast(); return; }
         if (IsCryoCharging)
         {
@@ -53,6 +54,12 @@ public sealed partial class PlayerSkillController
 
         switch (command.Kind)
         {
+            case FieldCombatKind.TravelPortal:
+                TryConsumePortalTravel();
+                return;
+            case FieldCombatKind.RecoverDevice:
+                TryRecoverNearest();
+                return;
             case FieldCombatKind.EquipQ:
             case FieldCombatKind.EquipE:
                 if (IsPrecisionAiming || IsExclusiveSkillActive || !_control.CanPrepareRemoteCombat) return;

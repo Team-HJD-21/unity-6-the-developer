@@ -33,6 +33,23 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3, 1).IsValid, Is.True);
         }
 
+        [TestCase(FieldCombatKind.PrecisionFire)]
+        [TestCase(FieldCombatKind.TravelPortal)]
+        [TestCase(FieldCombatKind.RecoverDevice)]
+        public void ContextActionsDoNotAcceptAnExplicitSlot(FieldCombatKind kind)
+        {
+            Assert.That(new FieldCombatAction(kind, 1, 2).IsRequest, Is.True);
+            Assert.That(new FieldCombatAction(kind, 1, 2, 1).IsRequest, Is.False);
+        }
+
+        [Test]
+        public void PortalStateRequiresFiniteCoordinatesAndTwoKnownSlots()
+        {
+            Assert.That(new FieldPortalState(4, 0, 0, 0, 0).IsValid, Is.False);
+            Assert.That(new FieldPortalState(2, 0, 0, 1, float.NaN).IsValid, Is.False);
+            Assert.That(new FieldPortalState(1, 0, 0, 0, 0).IsValid, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator TwoPeersExchangeActionsOnceAndClearAbsentPartner()
         {
@@ -71,8 +88,12 @@ namespace TeamHJD.Game.Infrastructure.Tests
             _replica.SendRequest(1, fire);
             _replica.SendRequest(3, new FieldCombatAction(FieldCombatKind.SkillQ, -2, 3));
             _replica.SendRequest(4, new FieldCombatAction(FieldCombatKind.SkillE, 12, -3));
-            yield return WaitFor(() => requests.Count >= 4);
-            Assert.That(requests, Is.EqualTo(new[] { FieldCombatKind.Equip, FieldCombatKind.Fire, FieldCombatKind.SkillQ, FieldCombatKind.SkillE }));
+            _replica.SendRequest(5, new FieldCombatAction(FieldCombatKind.TravelPortal, 0, 0));
+            _replica.SendRequest(6, new FieldCombatAction(FieldCombatKind.RecoverDevice, 0, 0));
+            _replica.SendRequest(7, new FieldCombatAction(FieldCombatKind.PrecisionFire, 3, 4));
+            yield return WaitFor(() => requests.Count >= 7);
+            Assert.That(requests, Is.EqualTo(new[] { FieldCombatKind.Equip, FieldCombatKind.Fire, FieldCombatKind.SkillQ,
+                FieldCombatKind.SkillE, FieldCombatKind.TravelPortal, FieldCombatKind.RecoverDevice, FieldCombatKind.PrecisionFire }));
             ulong guest = _guest.LocalClientId;
             Assert.That(senders, Is.All.EqualTo(guest));
             Assert.That(results, Is.Empty, "요청 수신만으로 수행을 확정하면 안 됩니다.");
@@ -135,7 +156,7 @@ namespace TeamHJD.Game.Infrastructure.Tests
             FieldActorPose pose = default;
             _replica.CombatStatusReceived += (state, peer) => { confirmed = state; pose = peer; };
             var status = new FieldCombatStatus(2, 14, 15, .5f, new FieldSkillStatus(1, 2, 1f, 3f), default,
-                0, 1, FieldSkillPose.CryoCharge, 5);
+                0, 1, FieldSkillPose.CryoCharge, 5, new FieldPortalState(3, -4, 3, 7, -8));
             var partnerPose = new FieldActorPose(-1, 0, 3, .85f, true);
             _authority.SendCombatStatus(guest, 2, status, partnerPose);
             yield return WaitFor(() => confirmed.Weapon == 2);

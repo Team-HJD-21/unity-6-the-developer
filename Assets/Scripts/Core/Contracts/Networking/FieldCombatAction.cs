@@ -3,7 +3,8 @@ namespace TeamHJD.Game.Contracts
     public enum FieldCombatKind : byte
     {
         Equip = 1, Fire, SkillQ, SkillE, Reload, ReleaseFire, CancelFire,
-        EquipQ, EquipE, ReleaseQ, ReleaseE, DeployTurretQ, DeployTurretE, AnchorQ, AnchorE
+        EquipQ, EquipE, ReleaseQ, ReleaseE, DeployTurretQ, DeployTurretE, AnchorQ, AnchorE,
+        PrecisionFire, RecoverDevice, TravelPortal
     }
 
     /// <summary>입력 또는 Host가 실제로 수행한 행동입니다. 정확한 장비와 피해 판정은 Host의 Player가 결정합니다.</summary>
@@ -23,7 +24,8 @@ namespace TeamHJD.Game.Contracts
             FieldCombatKind.Equip => Slot >= 1 && Slot <= 4,
             FieldCombatKind.EquipQ or FieldCombatKind.EquipE or FieldCombatKind.SkillQ or FieldCombatKind.SkillE => Slot <= 12,
             FieldCombatKind.DeployTurretQ or FieldCombatKind.DeployTurretE => Slot < 8,
-            FieldCombatKind.Fire or FieldCombatKind.Reload
+            FieldCombatKind.Fire or FieldCombatKind.Reload or FieldCombatKind.PrecisionFire
+                or FieldCombatKind.RecoverDevice or FieldCombatKind.TravelPortal
                 or FieldCombatKind.ReleaseFire or FieldCombatKind.CancelFire or FieldCombatKind.ReleaseQ
                 or FieldCombatKind.ReleaseE or FieldCombatKind.AnchorQ or FieldCombatKind.AnchorE => Slot == 0,
             _ => false

@@ -9,10 +9,11 @@ namespace TeamHJD.Game.Infrastructure
     /// <summary>조준과 전투 표시를 최신 값으로 덮어씁니다. 행동 확정은 기존 신뢰 채널에서만 처리합니다.</summary>
     public sealed partial class NgoFieldPlayerTransport
     {
-        private const string StatusChannel = "teamhjd.match.field-combat-status.v1";
+        private const string StatusChannel = "teamhjd.match.field-combat-status.v2";
         private const int AimBytes = 28;
         private const int SkillBytes = sizeof(byte) + sizeof(int) + 2 * sizeof(float);
-        private const int StatusBytes = AimBytes + 6 * sizeof(byte) + 3 * sizeof(int) + 2 * sizeof(float) + 2 * SkillBytes;
+        private const int PortalBytes = sizeof(byte) + 4 * sizeof(float);
+        private const int StatusBytes = AimBytes + 6 * sizeof(byte) + 3 * sizeof(int) + 2 * sizeof(float) + 2 * SkillBytes + PortalBytes;
         private uint _lastCombatStatus;
         public event Action<ulong, Vector2> AimReceived;
         public event Action<FieldCombatStatus, FieldActorPose> CombatStatusReceived;
@@ -42,6 +43,11 @@ namespace TeamHJD.Game.Infrastructure
             writer.WriteValueSafe(status.RecoveryCount);
             writer.WriteValueSafe((byte)status.Pose);
             writer.WriteValueSafe(status.UnavailableTurrets);
+            writer.WriteValueSafe(status.Portals.OccupiedSlots);
+            writer.WriteValueSafe(status.Portals.AX);
+            writer.WriteValueSafe(status.Portals.AY);
+            writer.WriteValueSafe(status.Portals.BX);
+            writer.WriteValueSafe(status.Portals.BY);
             WriteSkill(writer, status.Q);
             WriteSkill(writer, status.E);
             _messages.SendNamedMessage(StatusChannel, connection, writer, NetworkDelivery.UnreliableSequenced);
@@ -90,9 +96,14 @@ namespace TeamHJD.Game.Infrastructure
             reader.ReadValueSafe(out uint recovery);
             reader.ReadValueSafe(out byte stance);
             reader.ReadValueSafe(out byte unavailable);
+            reader.ReadValueSafe(out byte occupiedSlots);
+            reader.ReadValueSafe(out float ax);
+            reader.ReadValueSafe(out float ay);
+            reader.ReadValueSafe(out float bx);
+            reader.ReadValueSafe(out float by);
             var pose = new FieldActorPose(aim.x, aim.y, displayed, speed, rooted == 1);
             var status = new FieldCombatStatus(weapon, rounds, capacity, reload, ReadSkill(reader), ReadSkill(reader),
-                precision, recovery, (FieldSkillPose)stance, unavailable);
+                precision, recovery, (FieldSkillPose)stance, unavailable, new FieldPortalState(occupiedSlots, ax, ay, bx, by));
             if (rooted > 1 || !pose.IsValid || !status.IsValid) return;
             _lastCombatStatus = sequence;
             CombatStatusReceived?.Invoke(status, pose);

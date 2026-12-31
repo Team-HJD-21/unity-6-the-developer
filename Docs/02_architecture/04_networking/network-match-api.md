@@ -69,15 +69,19 @@ NGO 프로토콜 2부터 Host와 Guest는 같은 빌드를 사용한다. NGO가 
 | 경로 | 자료와 확인할 동작 |
 |---|---|
 | `InitialStageNetworkBinding.FieldPartner` | Host는 원격 캐릭터를 직접 읽고, Guest는 위치·체력 메시지에 함께 온 Host 상태를 읽는다. 양쪽 중 한 명이 필드를 떠나면 각 클라이언트가 이탈을 확인한 시점에 관측값을 지운다. 매치 종료 또는 1초간 미수신 시에도 null이다. 복귀 후 새 관측 전까지 이전 값을 표시하지 않는다. 이 값으로 충돌체나 두 번째 로컬 Player를 생성하지 않는다. |
-| `NetworkFieldPlayerScope.ReceiveInput` | Host는 사망·필드 이탈·시뮬레이션 정지 중 이동을 중단한다. 이때 도착한 이동과 대시 순번은 소비하고 적용하지 않는다. 유효한 입력이 0.3초 동안 끊겨도 이동을 중단한다. |
-| `IFieldCombatBinding.Requested` | Guest가 1~4 무기 슬롯, 사격 시작·해제·취소, 재장전, Q/E 장착·시전·해제와 목표 좌표를 전달한다. 입력에 행위자나 피해량을 싣지 않는다. |
+| `NetworkFieldPlayerScope.ReceiveInput` | Host는 사망·필드 이탈·시뮬레이션 정지 중 이동을 중단한다. 이때 도착한 이동과 대시 순번은 소비하고 적용하지 않는다. 마지막 이동 패킷에서 0.3초가 지나면 전투 요청이 계속 도착해도 이전 이동 방향을 지운다. |
+| `IFieldCombatBinding.Requested` | Guest가 1~4 무기 슬롯, 사격 시작·해제·취소, 정밀 사격, 재장전, 포털 이동, 설치물 회수, Q/E 장착·시전·해제와 목표 좌표를 전달한다. 입력에 행위자나 피해량을 싣지 않는다. |
 | `NgoFieldPlayerTransport.OnCombat` | 고정 2인 연결의 발신자, 세대, 순번, 자료 크기와 값 범위를 확인한다. 중복·과거 요청은 폐기한다. |
 | `NetworkFieldPlayerScope.ReceiveAction` | 해당 연결의 살아 있는 Field 캐릭터가 필드 시계에 따라 행동할 수 있을 때만 `QueueRemoteRequest`로 넘긴다. 실제 수행한 Player가 `Performed`를 발행해야만 Host가 수행자와 결과를 전송한다. |
 | `PresentConfirmed` | Guest에서 해당 캐릭터의 결과를 표현한다. 장비 소모·피해·보상을 다시 계산하지 않는다. |
 
-`PlayerControlState.Combat.cs`가 Player 루트에서 계약을 구현한다. Host의 `RemotePlayerInputController`는 신뢰 채널로 수신한 요청을 프레임마다 하나씩 순서대로 꺼낸다. 원격 캐릭터는 Host의 키보드·마우스를 읽지 않는다. `PlayerWeaponSelection`, `PlayerAttack`, `PlayerWeaponAmmo`와 `PlayerSkillController`가 해당 캐릭터의 장비·연구·설치 범위·쿨다운을 검사한다. Guest의 설치 미리보기와 실제 Host 설치를 분리한다. 유효한 입력이 0.3초 끊기거나 필드를 떠나면 대기 입력과 누르고 있던 조작을 해제한다.
+`PlayerControlState.Combat.cs`가 Player 루트에서 계약을 구현한다. Host의 `RemotePlayerInputController`는 신뢰 채널로 수신한 요청을 프레임마다 하나씩 순서대로 꺼낸다. 원격 캐릭터는 Host의 키보드·마우스를 읽지 않는다. `PlayerWeaponSelection`, `PlayerAttack`, `PlayerWeaponAmmo`와 `PlayerSkillController`가 해당 캐릭터의 장비·연구·설치 범위·쿨다운을 검사한다. 정지 방향을 포함한 주기적 이동 패킷은 연사와 충전을 유지한다. 이동과 전투 입력이 모두 0.3초간 끊기거나 필드를 떠나면 대기 입력과 누르고 있던 조작을 해제한다.
 
-`teamhjd.match.field-combat-status.v1`은 이동 전송 주기에 맞춰 조준 방향과 표시 상태를 교환한다. Guest는 조준 방향을 보내며 Host는 Guest의 현재 무기·잔탄·재장전, Q/E 종류·수량·대기 시간, 정밀 사격 잔탄, 냉기 충전·연사 자세, 사용 불가 터렛 슬롯, 안전장치 복귀 횟수와 동료의 무기·조준·이동 효과를 보낸다. 이 채널은 최신 상태만 적용하고 단발 연출은 기존 신뢰 채널의 행동 확정으로만 실행한다. 시전 확정에는 실행 당시의 스킬 번호가 들어간다.
+- `PrecisionFire`는 Host가 해당 요청을 처리하는 순간 정밀 조준 중일 때만 한 발을 시도한다. 마지막 탄을 썼거나 시간이 만료되면 요청을 버리고 일반탄을 소모하지 않는다.
+- Guest는 자기 포털 근처에서 R을 누르면 `TravelPortal`을 보내고 재장전 요청을 생략한다. Host는 자기 포털의 거리·차폐와 연결 상태, 대기 시간, 도착 공간을 확인한다. 거절된 이동은 재장전으로 전환하지 않는다.
+- F는 `RecoverDevice`를 보낸다. Host가 해당 플레이어의 포털과 터렛 중 회수 가능한 가장 가까운 장치 하나를 고른다. 구조 가능한 동료가 있으면 구조가 우선한다.
+
+`teamhjd.match.field-combat-status.v2`는 이동 전송 주기에 맞춰 조준 방향과 표시 상태를 교환한다. Guest는 조준 방향을 보내며 Host는 Guest의 현재 무기·잔탄·재장전, Q/E 종류·수량·대기 시간, 정밀 사격 잔탄, 냉기 충전·연사 자세, 사용 불가 터렛 슬롯, 소유 포털 A·B의 존재 여부와 좌표, 안전장치 복귀 횟수와 동료의 무기·조준·이동 효과를 보낸다. Guest는 포털의 충돌체를 끄고 해당 위치에서 상호작용 안내를 표시한다. 이 채널은 최신 상태만 적용하고 단발 연출은 기존 신뢰 채널의 행동 확정으로만 실행한다. 시전 확정에는 실행 당시의 스킬 번호가 들어간다.
 
 Guest에서 `PlayerPartnerView`는 `FieldPartner`가 유효할 때만 동료의 캐릭터·무기·동작과 감속·속박을 표시한다. 동료나 시한폭탄 표시에는 물리·피해 판정을 추가하지 않는다. 스킬 슬롯 상태와 시전 확정은 설치물의 수명·피격 전부를 실시간 복제하거나 상대의 개인 성장 저장을 전송하는 기능까지 포함하지 않는다.
 
@@ -97,7 +101,7 @@ Stage_1 조립이 끝나면 `InitialStageNetworkBinding.OnStarted`가 `NetworkFi
 
 Client의 로컬 Player는 이동 방향과 대시 입력 순번을 보냅니다. Host는 NGO 연결 ID를 현재 Descriptor의 참가자와 대조하고, 같은 준비 세대의 최신 입력을 해당 actor에만 적용합니다. 일정 시간 새 입력이 없으면 움직임을 정지합니다. 육지 제한·충돌·대시·체력은 Host의 기존 Player 컴포넌트가 처리합니다. Client 카메라와 HUD는 기존 로컬 Player에 연결되며, 그 Player가 Host의 확정 위치와 체력을 받아 표시합니다.
 
-`IPlayerInteractionActor`가 읽는 위치·생존과 `PlayerMatchPresence`의 현장 여부는 야간 기습, 터렛 검증, Battlefield·정적 점유가 공유합니다. Enemy는 기존 미점유 셀 판정과 예약 취소 규칙을 사용합니다. 새로 출격하면 새 Descriptor와 Player actor가 등록됩니다. 발사·스킬·장비·원격 포털과 개인 성장의 동기화는 Player/UI의 별도 연결 범위입니다.
+`IPlayerInteractionActor`가 읽는 위치·생존과 `PlayerMatchPresence`의 현장 여부는 야간 기습, 터렛 검증, Battlefield·정적 점유가 공유합니다. Enemy는 기존 미점유 셀 판정과 예약 취소 규칙을 사용합니다. 새로 출격하면 새 Descriptor와 Player actor가 등록됩니다. 무기·사격·스킬과 플레이어가 설치한 포털은 위의 전투 계약을 사용합니다. 개인 성장 저장은 해당 계약으로 전송하지 않습니다.
 
 ## 2인 전장에서 Guest가 나갈 때
 
@@ -127,7 +131,7 @@ AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업�
 
 - Stage_1의 Host 원격 Player 이동과 체력은 공용 연결을 사용한다. 발사·스킬의 복제와 각 Feature의 상태 복제는 Player/UI·FieldTurret·Enemy/Encounter의 연결 범위다.
 - Steam 인증·초대·매칭, SOS·중도 참가·Host Migration·제품 전체 협동 플레이는 이번 기반 범위 밖이다.
-- 권위 Initial_Stage는 NGO ServerTime 기반 공용 시계를 쓰고 Weather는 공용 예약을 사용한다. Client 시각 anchor 복제·참가자 위치에 따른 필드 정지도 연결했으며 실제 두 프로세스의 세대 교체를 확인했다. 실제 원격 Player의 포털/출입 요청은 담당 연결이 필요하다. [시간 API](../02_match/match-time-api.md)의 계약을 따른다.
+- 권위 Initial_Stage는 NGO ServerTime 기반 공용 시계를 쓰고 Weather는 공용 예약을 사용한다. Client 시각 anchor 복제·참가자 위치에 따른 필드 정지도 연결했으며 실제 두 프로세스의 세대 교체를 확인했다. 우주선 출입 요청은 플레이어가 설치한 포털 간 이동과 별도로 다룬다. [시간 API](../02_match/match-time-api.md)의 계약을 따른다.
 - SDK 두 인스턴스·개발 actor·이전 Windows fixture 성공과 최신 두 실행 파일의 실제 Player 게임 인수를 구분한다.
 
 공유 시 Player/UI의 서버 actor 등록 시점과 FieldTurret·Enemy/Encounter의 원본 writer/표시 복제 경계를 확인한다. 공동 Scene 이동은 Core가 구현했으며 실제 두 실행 파일의 세 Match·귀환 검사와 Player 전투 복제 인수를 구분한다. 현재 Runtime을 재설계한다고 발표하기 전에 실제 API와 후속 제안을 분리해 설명한다.

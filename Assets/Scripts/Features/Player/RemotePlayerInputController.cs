@@ -10,7 +10,7 @@ internal sealed class RemotePlayerInputController : PlayerInputController
     private readonly Queue<FieldCombatAction> _commands = new();
     private readonly PlayerControlState _controls;
     private Vector2 _aim;
-    private bool _fire, _pressed, _holdQ, _holdE;
+    private bool _fire, _precisionPressed, _holdQ, _holdE;
     internal FieldCombatAction Command { get; private set; }
     internal bool ReleasedPrimary => Command.Kind == FieldCombatKind.ReleaseFire;
 
@@ -33,7 +33,7 @@ internal sealed class RemotePlayerInputController : PlayerInputController
     internal void CancelActions()
     {
         _commands.Clear();
-        _fire = _pressed = _holdQ = _holdE = false;
+        _fire = _precisionPressed = _holdQ = _holdE = false;
         Command = default;
     }
 
@@ -51,11 +51,16 @@ internal sealed class RemotePlayerInputController : PlayerInputController
         if (_controls != null && !_controls.CanOperateCombat) CancelActions();
         // 교체와 발사가 같은 네트워크 틱에 도착해도 각 프레임의 선택·스킬·사격 순서를 지킵니다.
         Command = _commands.Count > 0 ? _commands.Dequeue() : default;
-        _pressed = Command.Kind == FieldCombatKind.Fire;
+        _precisionPressed = false;
         bool aimed = false;
         switch (Command.Kind)
         {
             case FieldCombatKind.Fire: _fire = true; aimed = true; break;
+            case FieldCombatKind.PrecisionFire:
+                // 정밀 저격은 한 프레임만 소비합니다. 조준이 끝난 뒤 도착한 클릭은 일반 사격으로 넘기지 않습니다.
+                _precisionPressed = Target.TryGetComponent(out PlayerPrecisionShotSkill precision) && precision.IsAiming;
+                aimed = _precisionPressed;
+                break;
             case FieldCombatKind.ReleaseFire: _fire = false; aimed = true; break;
             case FieldCombatKind.CancelFire: _fire = false; break;
             case FieldCombatKind.SkillQ: _holdQ = true; aimed = true; break;
@@ -93,9 +98,9 @@ internal sealed class RemotePlayerInputController : PlayerInputController
     public override bool TryConsumePrimaryAttackPress(out Vector2 target)
     {
         target = Target.MouseWorldPosition;
-        if (!_pressed) return false;
-        _pressed = false;
+        if (!_precisionPressed) return false;
+        _precisionPressed = false;
         return true;
     }
-    public override void CancelAttackGesture() => _fire = _pressed = false;
+    public override void CancelAttackGesture() => _fire = _precisionPressed = false;
 }

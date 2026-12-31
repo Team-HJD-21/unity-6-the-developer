@@ -141,6 +141,13 @@ public sealed class PlayerFieldCombatTests
             xp.AddExperience(10);
             display.ApplyCombatStatus(recovery);
             Assert.That(xp.ExperienceInLevel, Is.EqualTo(10), "같은 복귀 횟수가 반복 수신돼도 새 경험치는 보존해야 합니다.");
+            display.UnbindFieldCombat();
+            replica.BindLocalReplica();
+            display.ApplyCombatStatus(recovery);
+            Assert.That(xp.ExperienceInLevel, Is.EqualTo(10), "전장을 재연결해도 이미 반영한 복귀는 건너뜁니다.");
+            guest.GetComponent<ISafetyRecoveryParticipant>().OnSafetyRecoveryCompleted();
+            display.ApplyCombatStatus(hostCombat.CaptureCombatStatus());
+            Assert.That(xp.ExperienceInLevel, Is.Zero, "재연결 후 발생한 다음 복귀는 정상 적용합니다.");
 
             var peer = new PlayerId("host");
             display.ShowPartner(new FieldPartnerState(peer, new BattlefieldPoint(22020, 22000), 99, 100),

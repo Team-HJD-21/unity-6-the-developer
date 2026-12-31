@@ -1,3 +1,4 @@
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -10,32 +11,76 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     [SerializeField, Min(.1f)] private float _minimumSeparation = 3f;
     [SerializeField, Min(.1f)] private float _travelCooldown = .75f;
     private readonly PlayerPortalEndpoint[] _endpoints = new PlayerPortalEndpoint[2];
+    // 게스트 표시용 포털은 체크포인트와 실제 설치물 목록에 섞이지 않도록 분리합니다.
+    private readonly PlayerPortalEndpoint[] _replicaEndpoints = new PlayerPortalEndpoint[2];
+    private bool IsReplica => ControlState != null && ControlState.IsCombatReplica;
+    private PlayerPortalEndpoint[] VisibleEndpoints => IsReplica ? _replicaEndpoints : _endpoints;
     private double _travelReadyAt;
 
     public override PlayerSkillId Id => PlayerSkillId.Portal;
     public override bool HasPrefab => _prefab != null && _prefab.IsConfigured && HasPlacementPreview;
-    public override int AvailableCount => (_endpoints[0] == null ? 1 : 0) + (_endpoints[1] == null ? 1 : 0);
+    public override int AvailableCount => (GetEndpoint(0) == null ? 1 : 0) + (GetEndpoint(1) == null ? 1 : 0);
     public override float CooldownDuration => 0;
     internal float TravelCooldown => Mathf.Max(.1f, _travelCooldown);
     public override float RemainingCooldown => 0;
     internal override void ResetPracticeCooldown() { _travelReadyAt = 0; _shieldReadyAt = 0; }
-    private bool CanPreview => ControlState != null && ControlState.IsCombatReplica && ControlState.CanAct;
+    private bool CanPreview => IsReplica && ControlState.CanAct;
     public override bool IsReady => base.IsReady && (CanPreview || CanMutate);
     public bool IsLinked => IsEndpointActive(0) && IsEndpointActive(1);
     public float TravelRemaining => (float)System.Math.Max(0, _travelReadyAt - FieldSimulationTime.Seconds(this));
     public string InteractionFailure { get; private set; } = "";
     public override string PlacementHint => IsPlacing
         ? $"포털 {(NextSlot == 0 ? "A" : "B")} · 왼쪽 클릭 설치 · 우클릭 / Esc 취소" : "";
-    public PlayerPortalEndpoint GetEndpoint(int slot) => slot >= 0 && slot < 2 ? _endpoints[slot] : null;
-    private int NextSlot => _endpoints[0] == null ? 0 : _endpoints[1] == null ? 1 : -1;
-    private bool IsEndpointActive(int slot) => _endpoints[slot] != null && _endpoints[slot].isActiveAndEnabled
-        && _endpoints[slot].gameObject.scene == gameObject.scene;
+    public PlayerPortalEndpoint GetEndpoint(int slot) => slot >= 0 && slot < 2 ? VisibleEndpoints[slot] : null;
+    private int NextSlot => GetEndpoint(0) == null ? 0 : GetEndpoint(1) == null ? 1 : -1;
+    private bool IsEndpointActive(int slot)
+    {
+        var endpoint = GetEndpoint(slot);
+        return endpoint != null && endpoint.isActiveAndEnabled && endpoint.gameObject.scene == gameObject.scene;
+    }
+
+    internal FieldPortalState CapturePortalState()
+    {
+        if (IsReplica) return default;
+        bool a = IsEndpointActive(0), b = IsEndpointActive(1);
+        Vector3 first = a ? _endpoints[0].transform.position : default;
+        Vector3 second = b ? _endpoints[1].transform.position : default;
+        return new FieldPortalState((byte)((a ? 1 : 0) | (b ? 2 : 0)), first.x, first.y, second.x, second.y);
+    }
+
+    internal void ApplyReplicaPortals(FieldPortalState state)
+    {
+        if (!IsReplica) return;
+        for (int slot = 0; slot < 2; slot++)
+        {
+            var view = _replicaEndpoints[slot];
+            if ((state.OccupiedSlots & (1 << slot)) == 0)
+            {
+                if (view == null) continue;
+                view.gameObject.SetActive(false);
+                PlayerFieldDevice.Dispose(view.gameObject);
+                _replicaEndpoints[slot] = null;
+                continue;
+            }
+
+            var point = slot == 0 ? new Vector3(state.AX, state.AY, transform.position.z)
+                : new Vector3(state.BX, state.BY, transform.position.z);
+            if (view != null)
+            {
+                if (view.transform.position != point) view.transform.position = point;
+                continue;
+            }
+            if (_prefab == null) continue;
+            view = _replicaEndpoints[slot] = SpawnEndpoint(slot, point);
+            foreach (var hit in view.GetComponentsInChildren<Collider2D>(true)) hit.enabled = false;
+        }
+    }
 
     private bool CanMutate
     {
         get
         {
-            if (!isActiveAndEnabled || Time.timeScale <= 0 || !FieldSimulationTime.CanAdvance(this)
+            if (IsReplica || !isActiveAndEnabled || Time.timeScale <= 0 || !FieldSimulationTime.CanAdvance(this)
                 || ControlState != null && !ControlState.CanOperateCombat) return false;
             if (!float.IsFinite(_interactionRange) || _interactionRange <= 0
                 || !float.IsFinite(_minimumSeparation) || _minimumSeparation <= 0
@@ -48,14 +93,14 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
             return network == null || !network.IsListening || network.IsServer;
         }
     }
-    private bool CanInteract => CanMutate && !IsPlacing && (Controller == null || Controller.CanRecover);
+    private bool CanInteract => (CanPreview || CanMutate) && !IsPlacing && (Controller == null || Controller.CanRecover);
 
     protected override string GetPlacementFailure(Vector3 position)
     {
         if (!CanPreview && !CanMutate) return "지금은 포털을 설치할 수 없습니다.";
         if (NextSlot < 0) return "포털은 한 쌍만 유지할 수 있습니다. 먼저 회수해 주세요.";
         if (_prefab == null || !_prefab.IsConfigured) return "포털 본체 설정을 확인해 주세요.";
-        foreach (var endpoint in _endpoints)
+        foreach (var endpoint in VisibleEndpoints)
             if (endpoint != null && ((Vector2)(endpoint.transform.position - position)).sqrMagnitude < _minimumSeparation * _minimumSeparation)
                 return "다른 포털과 너무 가깝습니다.";
         string failure = PlayerSkillDescriptions.TurretPlacementFailure(EvaluateFootprint(_prefab.FootprintAt(position)));
@@ -93,7 +138,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
             for (int slot = 0; slot < 2; slot++)
             {
                 if (!IsEndpointActive(slot)) continue;
-                var endpoint = _endpoints[slot];
+                var endpoint = GetEndpoint(slot);
                 float distance = ((Vector2)endpoint.FootprintAt(endpoint.transform.position).ClosestPoint(feet) - feet).sqrMagnitude;
                 if (distance > nearestDistance || HasInteractionObstacle(feet, endpoint)) continue;
                 nearest = endpoint; nearestDistance = distance;
@@ -105,6 +150,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     /// <summary>명시적으로 누른 이동 요청만 실행합니다. 도착 후 Trigger에 의해 자동 왕복하지 않습니다.</summary>
     public bool TryTravel()
     {
+        if (IsReplica) return false;
         InteractionFailure = "";
         var source = NearestInteractable;
         if (source == null) return Reject("가까운 포털이 없거나 지금은 사용할 수 없습니다.");
@@ -132,6 +178,7 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     /// <summary>가까운 자기 포털 하나만 회수합니다. 나머지는 유지되며 빈 A/B 슬롯에 재설치합니다.</summary>
     public bool TryRecoverNearest()
     {
+        if (IsReplica) return false;
         var endpoint = NearestInteractable;
         if (endpoint == null) return false;
         _endpoints[endpoint.SlotIndex] = null;
@@ -194,6 +241,9 @@ public sealed partial class PlayerPortalSkill : PlayerPlacementSkillBase
     {
         base.OnDestroy();
         for (int slot = 0; slot < 2; slot++)
+        {
             if (_endpoints[slot] != null) PlayerFieldDevice.Dispose(_endpoints[slot].gameObject);
+            if (_replicaEndpoints[slot] != null) PlayerFieldDevice.Dispose(_replicaEndpoints[slot].gameObject);
+        }
     }
 }

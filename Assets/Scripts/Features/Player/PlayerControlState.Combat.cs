@@ -24,7 +24,11 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
     private PlayerAttack _combatAttack;
     private PlayerWeaponAmmo _combatAmmo;
     private PlayerSkillController _combatSkills;
+    private PlayerPortalSkill _combatPortal;
     private PlayerExperience _combatExperience;
+    // 전장 표시를 다시 연결해도 같은 매치에서 이미 처리한 복귀는 다시 적용하지 않습니다.
+    private (Guid Descriptor, PlayerId Player) _recoveryOwner;
+    private uint _lastAppliedRecoveryCount;
     private PlayerActorIdentity _combatIdentity;
     private PlayerPartnerView _partnerView;
     private bool _fireSent;
@@ -39,6 +43,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         _combatAttack = GetComponent<PlayerAttack>();
         _combatAmmo = GetComponent<PlayerWeaponAmmo>();
         _combatSkills = GetComponent<PlayerSkillController>();
+        _combatPortal = GetComponent<PlayerPortalSkill>();
         _combatIdentity = GetComponent<PlayerActorIdentity>();
         _combatExperience = GetComponent<PlayerExperience>();
     }
@@ -72,6 +77,8 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
     internal bool RequestEquip(WeaponType weapon) =>
         Request(FieldCombatKind.Equip, (byte)PlayerWeaponSlotMapping.GetSlot(weapon));
     internal void RequestReload() => Request(FieldCombatKind.Reload);
+    internal bool RequestPortalTravel() => Request(FieldCombatKind.TravelPortal);
+    internal bool RequestDeviceRecovery() => Request(FieldCombatKind.RecoverDevice);
     internal bool RequestLoadout(int slot, PlayerSkillId id) =>
         Request(slot == 0 ? FieldCombatKind.EquipQ : FieldCombatKind.EquipE, (byte)id);
 
@@ -107,10 +114,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
             if (_fireSent) Request(FieldCombatKind.CancelFire);
             _fireSent = false;
             if (CanAct && _fieldInput.TryConsumePrimaryAttackPress(out var point))
-            {
-                Request(FieldCombatKind.Fire, point: point);
-                Request(FieldCombatKind.ReleaseFire, point: point);
-            }
+                Request(FieldCombatKind.PrecisionFire, point: point);
             return;
         }
         if (!held && !_fireSent && canAttack && local?.TappedPrimary == true && _fieldInput.HasAimTarget)
@@ -160,7 +164,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
             (byte)_combatSkills.PrecisionRounds, _combatExperience?.RecoveryCount ?? 0,
             _combatSkills.IsCryoCharging ? FieldSkillPose.CryoCharge :
             _combatSkills.IsBarragePosing ? FieldSkillPose.Barrage : FieldSkillPose.Normal,
-            _combatSkills.UnavailableTurrets);
+            _combatSkills.UnavailableTurrets, _combatPortal != null ? _combatPortal.CapturePortalState() : default);
     }
 
     private FieldSkillStatus ReadSkill(PlayerSkillId id)
@@ -173,8 +177,13 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
     void IFieldCombatBinding.ApplyCombatStatus(FieldCombatStatus status)
     {
         if (!IsCombatReplica || !status.IsValid || !PlayerWeaponSlotMapping.TryGetWeapon(status.Weapon, out var weapon)) return;
-        if (status.RecoveryCount > CombatStatus.RecoveryCount) _combatExperience?.ResetLevelProgress();
+        if (_combatExperience != null && status.RecoveryCount > _lastAppliedRecoveryCount)
+        {
+            _lastAppliedRecoveryCount = status.RecoveryCount;
+            _combatExperience.ResetLevelProgress();
+        }
         CombatStatus = status;
+        if (_combatPortal != null) _combatPortal.ApplyReplicaPortals(status.Portals);
         _combatWeapon?.DisplayConfirmedWeapon(weapon);
         if (_combatSkills != null)
         {
@@ -221,6 +230,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         Remote?.CancelActions();
         _partnerView?.Dispose();
         _partnerView = null;
+        if (IsCombatReplica && _combatPortal != null) _combatPortal.ApplyReplicaPortals(default);
         if (IsCombatReplica && _combatWeapon != null)
         {
             _combatWeapon.SetPrecisionStance(false);

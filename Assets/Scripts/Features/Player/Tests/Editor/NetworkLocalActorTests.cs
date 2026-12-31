@@ -1,5 +1,5 @@
 // Client의 공유 Match 바인딩이 권한 세션 없이 로컬 슬롯 하나만 생성하는지 검사합니다.
-// 실제 패킷/이동 복제 대신 Scene actor 소유권과 종료 후 입력 잠금만 검증합니다.
+// 실제 패킷 전송 없이 소유권과 종료 후 입력 잠금, 재연결 시 복귀 처리를 검증합니다.
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -58,13 +58,13 @@ public sealed class NetworkLocalActorTests
         serialized.FindProperty("slotIndex").intValue = slot; serialized.ApplyModifiedPropertiesWithoutUndo();
         return item.GetComponent<PlayerStart>();
     }
-    private static NetworkMatchDescriptor Descriptor()
+    private static NetworkMatchDescriptor Descriptor(long sequence = 1)
     {
         var host = new PlayerId("host"); var client = new PlayerId("client");
         var config = new MatchConfig(new MatchId("client-actor-test"), MatchMode.Cooperative,
             new StageId("initial-stage"), new DefinitionId("difficulty"), "poc", 1,
             new[] { new PlayerLoadoutSnapshot(host, null), new PlayerLoadoutSnapshot(client, null) });
-        return new NetworkMatchDescriptor(Guid.NewGuid(), 1, config, RegionPolicyMode.Dynamic,
+        return new NetworkMatchDescriptor(Guid.NewGuid(), sequence, config, RegionPolicyMode.Dynamic,
             new RegionGridDefinition(BattlefieldGridConfiguration.Default), new[]
             { new MatchParticipantBinding(0, host, true), new MatchParticipantBinding(42, client, false) });
     }
@@ -85,6 +85,50 @@ public sealed class NetworkLocalActorTests
         wire.Signal(MatchLifecycleSignalKind.Ended, descriptor);
         Assert.That(control.CanAct, Is.False); Assert.That(control.CanPrepare, Is.False);
         scope.Dispose(); Assert.That(spawner.Disposed, Is.True);
+    }
+    [Test]
+    public void RecoveryIsAppliedOncePerMatchEvenWhenTheSameGuestActorIsRebound()
+    {
+        var wire = new Wire();
+        using var match = new NetworkMatchCoordinator(new ClientSession(), wire);
+        var actor = new GameObject("Guest", typeof(PlayerControlState), typeof(PlayerExperience), typeof(PlayerMovement));
+        _starts.Add(actor);
+        var movement = new SerializedObject(actor.GetComponent<PlayerMovement>());
+        movement.FindProperty("rb").objectReferenceValue = actor.GetComponent<Rigidbody2D>();
+        movement.ApplyModifiedPropertiesWithoutUndo();
+        var control = actor.GetComponent<PlayerControlState>();
+        var xp = actor.GetComponent<PlayerExperience>();
+        IFieldCombatBinding display = control;
+        var player = new PlayerId("client");
+        var recovery = new FieldCombatStatus(2, 15, 15, -1, default, default, 0, 1);
+
+        var first = Descriptor();
+        wire.Prepare(first);
+        match.MarkLocalReady();
+        wire.Signal(MatchLifecycleSignalKind.Started, first);
+        Assert.That(xp.AddExperience(17), Is.True);
+        ApplyAfterBind();
+        Assert.That(xp.ExperienceInLevel, Is.Zero);
+        Assert.That(xp.AddExperience(11), Is.True);
+        ApplyAfterBind();
+        Assert.That(xp.ExperienceInLevel, Is.EqualTo(11), "같은 매치에 다시 연결해도 이전 복귀를 반복하지 않습니다.");
+
+        wire.Signal(MatchLifecycleSignalKind.Ended, first);
+        var second = Descriptor(2);
+        wire.Prepare(second);
+        match.MarkLocalReady();
+        wire.Signal(MatchLifecycleSignalKind.Started, second);
+        ApplyAfterBind();
+        Assert.That(xp.ExperienceInLevel, Is.Zero, "새 매치의 첫 복귀는 이전 매치와 횟수가 같아도 적용합니다.");
+
+        void ApplyAfterBind()
+        {
+            control.BindNetworkMatch(match, player);
+            control.BindLocalReplica();
+            display.ApplyCombatStatus(recovery);
+            display.UnbindFieldCombat();
+            control.UnbindNetworkMatch();
+        }
     }
     [Test]
     public void MissingOrDuplicateLocalStartIsRejectedBeforeActorCreation()
