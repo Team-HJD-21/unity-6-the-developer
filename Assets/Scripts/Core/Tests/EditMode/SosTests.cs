@@ -125,6 +125,61 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(session.CanDepart || session.Ready, Is.False);
         }
 
+        private sealed class TestScreen : IScreenPresenter
+        {
+            public void SetFocused(bool focused) { }
+            public void Dispose() { }
+        }
+
+        [TestCase(ScreenKind.Menu)]
+        [TestCase(ScreenKind.Settings)]
+        [TestCase(ScreenKind.MainMenuConfirmation)]
+        [TestCase(ScreenKind.Sos)]
+        public void JointDepartureReleasesMenuInputOnlyAfterBothPlayersAgree(ScreenKind kind)
+        {
+            var platform = new Platform();
+            using var session = new SosSession(platform);
+            using var input = new InputLockService();
+            using var screens = new ScreenManager(input);
+            screens.SetPresenterFactory(_ => new TestScreen());
+            platform.Accept();
+            session.Tick(1);
+            Assert.That(session.TryReadyFromDoor(platform.CurrentLobby), Is.True);
+            if (kind == ScreenKind.Sos) screens.ShowSos();
+            else screens.ShowMenu();
+            if (kind == ScreenKind.Settings) screens.ShowSettings();
+            if (kind == ScreenKind.MainMenuConfirmation) screens.ShowMainMenuConfirmation();
+            Assert.That(AppRoot.TryPrepareSosDeparture(session, screens), Is.False);
+            Assert.That(screens.Top.Kind, Is.EqualTo(kind));
+            Assert.That(input.IsBlocked, Is.True);
+            platform.PartnerReady = true;
+            session.Tick(2);
+            Assert.That(AppRoot.TryPrepareSosDeparture(session, screens), Is.True);
+            Assert.That(screens.Count, Is.Zero);
+            Assert.That(input.IsBlocked, Is.False);
+            screens.ShowLoading();
+            Assert.That(AppRoot.TryPrepareSosDeparture(session, screens), Is.False);
+            Assert.That(screens.Top.Kind, Is.EqualTo(ScreenKind.Loading));
+        }
+
+        [Test]
+        public void DoorConfirmationCannotSwitchBetweenSoloAndCoop()
+        {
+            var platform = new Platform();
+            using var session = new SosSession(platform);
+            int warnings = 0;
+            session.Notice += (_, message, _) => { if (message.Contains("파티가 변경")) warnings++; };
+            Assert.That(session.TryReadyFromDoor(null), Is.False);
+            platform.Accept();
+            Assert.That(session.TryReadyFromDoor(null), Is.True);
+            Assert.That(platform.Ready, Is.False);
+            var displayed = platform.CurrentLobby;
+            platform.LeaveLobby();
+            Assert.That(session.TryReadyFromDoor(displayed), Is.True, "동료가 떠난 확인으로 혼자 출격하지 않습니다.");
+            Assert.That(platform.Ready, Is.False);
+            Assert.That(warnings, Is.EqualTo(2));
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void Inject()
         {

@@ -94,13 +94,16 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("이미 출격한 Match에서 우주선 임시 방문 복귀를 실행할 수 없습니다.");
             if (_app.GameFlow == null) throw new InvalidOperationException("Startup에서 구성한 게임 진입 경로가 필요합니다.");
             string key = ResolveScene(fieldScene);
+            // 준비 완료 후 확인창을 다시 열면 상대가 준비해도 전환 대기가 끝나지 않습니다.
+            if (_app.IsSosReady) return;
+            var displayedParty = _app.SosDoorParty;
             var lifetime = _app.destroyCancellationToken;
             IsTransitioning = true;
             try
             {
                 if (!await _app.Screens.ConfirmDepartureAsync() || lifetime.IsCancellationRequested || player == null ||
                     _app.GameFlow.Phase != GameFlowPhase.Spaceship) return;
-                if (_app.TryReadyFromDoor()) return;
+                if (_app.TryReadyFromDoor(displayedParty)) return;
                 using var input = _app.LocalInput.Acquire("SpaceshipTravel");
                 // 상대방의 확인을 기다리는 동안에는 우주선 화면을 유지합니다.
                 IsLaunchingMission = true;

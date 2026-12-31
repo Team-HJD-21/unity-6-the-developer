@@ -49,20 +49,29 @@ namespace TeamHJD.Game.Bootstrap
                     _queuedInvite = null;
                     AcceptSteamInvite(invitation);
                 }
-                if (hub && visible && _sos.CanDepart) DepartTogether();
+                if (hub && TryPrepareSosDeparture(_sos, Screens)) DepartTogether();
             }
             var title = !hub && StartupMenu != null ? StartupMenu.Controls : null;
             _screenPresenter.RenderSos(visible && !_sosLaunching, hub, title);
         }
 
-        // 출격 버튼과 우주선 출구 모두 같은 준비 상태로 합류합니다.
-        internal bool TryReadyFromDoor()
+        // 양쪽이 이미 동의한 뒤에는 메뉴가 SOS 버튼을 가려도 상대의 연결 대기를 시작해야 합니다.
+        internal static bool TryPrepareSosDeparture(SosSession session, ScreenManager screens)
         {
-            if (_sos == null || _sos.Directory.CurrentLobby == null || HasConnection ||
+            if (!session.CanDepart) return false;
+            while (screens.Top?.Kind is ScreenKind.Menu or ScreenKind.Settings or ScreenKind.MainMenuConfirmation or ScreenKind.Sos)
+                if (!screens.Back()) return false;
+            return screens.Top == null;
+        }
+
+        internal PlatformLobby SosDoorParty => _sos?.Directory.CurrentLobby;
+        internal bool IsSosReady => _sos?.Ready == true;
+
+        internal bool TryReadyFromDoor(PlatformLobby displayed)
+        {
+            if (_sos == null || HasConnection ||
                 !CurrentMatchId.IsEmpty || Platform is SteamPlatformService { Departure: not null }) return false;
-            if (_sos.Directory.Partner == null) _sos.Report("친구 참가를 기다리고 있습니다.");
-            else _sos.SetReady(_sos.Directory.CurrentLobby, true);
-            return true;
+            return _sos.TryReadyFromDoor(displayed);
         }
 
         private async void DepartTogether()

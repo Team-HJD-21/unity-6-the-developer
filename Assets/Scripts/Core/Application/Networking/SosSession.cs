@@ -84,6 +84,17 @@ namespace TeamHJD.Game.Application
 
         public void Cancel() => _operation?.Cancel();
 
+        /// <summary>확인 전후 모두 파티가 없을 때만 false를 반환해 단독 출격을 허용합니다.</summary>
+        public bool TryReadyFromDoor(PlatformLobby displayed)
+        {
+            if (!PlatformInvitation.SameParty(displayed, _platform.CurrentLobby))
+                Report("파티가 변경되었습니다. 출격을 다시 확인하세요.");
+            else if (displayed == null) return false;
+            else if (_platform.Partner == null) Report("친구 참가를 기다리고 있습니다.");
+            else SetReady(displayed, true);
+            return true;
+        }
+
         public void SetReady(PlatformLobby displayed, bool ready)
         {
             if (Busy || _disposed || _platform.Partner == null || !PlatformInvitation.SameParty(displayed, _platform.CurrentLobby)) return;
