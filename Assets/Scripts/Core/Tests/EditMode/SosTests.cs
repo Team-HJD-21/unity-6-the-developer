@@ -319,9 +319,11 @@ namespace TeamHJD.Game.Tests.EditMode
             yield return Click("EnterHub");
             yield return WaitFor(() => app.GameFlow.Phase == GameFlowPhase.Spaceship && Find("SosReady") != null, "우주선 SOS");
             yield return Capture("hub");
+            var depart = Find("SosReady");
             yield return Click("SosReady");
             Assert.That(platform.Ready, Is.True);
-            yield return null;
+            // 출격과 취소는 같은 이름을 사용합니다. 캡처를 생략한 실행에서도 이전 출격 버튼을 두 번 누르지 않습니다.
+            yield return WaitFor(() => Find("SosReady") is Button cancel && cancel != depart, "준비 취소 버튼으로 교체");
             yield return Capture("ready");
             yield return Click("SosReady");
             Assert.That(platform.Ready, Is.False);
