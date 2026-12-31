@@ -14,6 +14,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         GameObject Prefab { get; }
         bool Supports(GameObject actor);
         void Bind(GameObject actor, InitialStageCompositionRoot stage, Transform guard);
+        (IMissionCompanion Companion, Action RestoreLiveState) Prepare(GameObject guest, GameObject actor);
     }
 
     /// <summary>Host가 보유한 한 슬롯의 상태만 인계합니다. 프로필이나 전장 저장 파일에는 접근하지 않습니다.</summary>
@@ -23,6 +24,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private CheckpointRestoreContext _transfer;
 
         private readonly MatchPlayerActorScope _actors;
+        private readonly IMissionCompanion _companion;
+        private Action _restoreLiveState;
         private IDisposable _registration;
 
         public FieldAllyHandoff(GameObject source, NetworkMatchDescriptor descriptor,
@@ -42,13 +45,27 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _transfer = new CheckpointRestoreContext(context, state, CheckpointRestorePolicy.Default);
             var profile = Resources.Load<ScriptableObject>("Core/FieldAlly") as IFieldAllyProfile ??
                 throw new InvalidOperationException("Missing Core/FieldAlly profile.");
-            _actors = scene.SpawnRemoteAuthorityPlayers(descriptor, hostConnection, profile);
+            _actors = scene.SpawnRemoteAuthorityPlayers(descriptor, hostConnection, profile.Prefab);
+            try
+            {
+                (_companion, _restoreLiveState) = profile.Prepare(source, _actors.Actors.Values.Single());
+                scene.BindStageCompanion(_companion);
+            }
+            catch
+            {
+                _actors.Dispose();
+                throw;
+            }
         }
 
         public void Dispose()
         {
-            try { _registration?.Dispose(); }
-            finally { _actors.Dispose(); }
+            try { _companion.UnbindStage(); }
+            finally
+            {
+                try { _registration?.Dispose(); }
+                finally { _actors.Dispose(); }
+            }
         }
 
         // 신규 actor에만 적용하므로 실패하면 해당 인스턴스를 폐기하고 기존 actor의 등록을 되돌립니다.
@@ -64,6 +81,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 using var step = writers[section.Key].PrepareRestore(_transfer, section, _codec);
                 step.Apply();
             }
+            // 월드 복원과 같은 매치 안에서의 인계가 다르게 처리하는 상태를 마지막에 적용합니다.
+            _restoreLiveState();
+            _restoreLiveState = null;
+            _companion.StartStageGraph();
             _transfer = null; // 인계용 사본을 매치가 끝날 때까지 보관하지 않습니다.
             return target;
         }
