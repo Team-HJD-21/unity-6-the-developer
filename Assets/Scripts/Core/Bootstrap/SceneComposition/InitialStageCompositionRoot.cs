@@ -299,6 +299,37 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         public RegionSceneBinding RegionBinding => GetComponent<RegionSceneBinding>();
         public IReadOnlyDictionary<PlayerId, GameObject> LocalPlayerActors => _playerActors?.Actors;
 
+        /// <summary>준비된 Stage의 매치와 로컬 Player를 동행 개체에 연결합니다.</summary>
+        public void BindLocalCompanion(IMissionCompanion companion)
+        {
+            if (companion is not Component actor || actor.gameObject.scene != gameObject.scene)
+                throw new ArgumentException("The companion must be in this Stage.", nameof(companion));
+            if (_matchSession?.IsGameplayRunning != true)
+                throw new InvalidOperationException("An active local Match is required to bind a companion.");
+            var actors = _playerActors;
+            var instance = actor.gameObject;
+            actors.BindCompanion(instance, _matchSession);
+            try { BindStageCompanion(companion); }
+            catch (Exception failure)
+            {
+                try { actors.UnbindCompanion(instance); }
+                catch (Exception cleanup)
+                {
+                    throw new AggregateException("Companion stage binding and rollback failed.", failure, cleanup);
+                }
+                throw;
+            }
+        }
+
+        // Guest 슬롯은 SpawnRemotePlayers에서, 테스트·우주선 동행자는 BindLocalCompanion에서 이미 연결됐습니다.
+        internal void BindStageCompanion(IMissionCompanion companion)
+        {
+            if (_matchSession?.IsGameplayRunning != true || _matchHost is not AppRoot app)
+                throw new InvalidOperationException("An active Host Match is required to bind a companion.");
+            companion.BindStage(_matchSession, FieldTime, _coordinator.GameplayCancellation,
+                _playerActors.Actors.Values.Single(), app.Services.InputLocks);
+        }
+
         private RegionSceneBinding ValidateRegionAuthoring()
         {
             RegionSceneBinding[] bindings = FindObjectsByType<RegionSceneBinding>(FindObjectsSortMode.None)

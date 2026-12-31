@@ -10,6 +10,11 @@ using UnityEngine.Tilemaps;
 
 public sealed class PlayerGroundRuntimeTests
 {
+    private const System.Reflection.BindingFlags PrivateInstance =
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+    private static readonly System.Reflection.MethodInfo FixedStep = typeof(PlayerMovement).GetMethod("FixedUpdate", PrivateInstance);
+    private static readonly System.Reflection.MethodInfo CorrectPosition = typeof(PlayerMovement).GetMethod("LateUpdate", PrivateInstance);
+
     private Scene _scene;
     private Keyboard _keyboard;
     private Tile _tile;
@@ -126,6 +131,46 @@ public sealed class PlayerGroundRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator BridgeAcceptsDashAndCorrectsSidewaysPushOnTheDeck()
+    {
+        yield return new EnterPlayMode();
+        _keyboard = InputSystem.AddDevice<Keyboard>();
+        var player = CreateIsolatedShorePlayer(out var land);
+        land.gameObject.AddComponent<WalkableGround>();
+        var deck = new GameObject("Deck", typeof(Tilemap), typeof(WalkableGround)).GetComponent<Tilemap>();
+        deck.transform.SetParent(land.transform.parent, false);
+        deck.transform.localPosition = new Vector3(-.07f, .16f);
+        for (int y = -2; y < 2; y++)
+        for (int x = 1; x <= 8; x++) deck.SetTile(new Vector3Int(x, y), _tile);
+
+        var body = player.GetComponent<Rigidbody2D>();
+        var movement = player.GetComponent<PlayerMovement>();
+        var feet = player.GetComponent<PlayerDirectionalColliders>();
+        var input = player.GetComponent<PlayerInputHandler>();
+        HoldRight(input);
+        Assert.That(player.GetComponent<PlayerDash>().TryDash(), Is.True);
+        for (int step = 0; step < Mathf.RoundToInt(.08f / Time.fixedDeltaTime); step++)
+        {
+            HoldRight(input);
+            FixedStep.Invoke(movement, null);
+            Assert.That(_scene.GetPhysicsScene2D().Simulate(Time.fixedDeltaTime), Is.True);
+            CorrectPosition.Invoke(movement, null);
+        }
+        Assert.That(PlayerTurretPlacementRules.IsOnGround(land, feet.GroundBounds), Is.False);
+        Assert.That(PlayerTurretPlacementRules.IsOnGround(deck, feet.GroundBounds), Is.True);
+        float deckX = body.position.x;
+        Assert.That(deckX, Is.InRange(17003f, 17007f));
+        movement.CanMove = false;
+        body.position += Vector2.up * 4;
+        Physics2D.SyncTransforms();
+        Assert.That(PlayerTurretPlacementRules.IsOnGround(deck, feet.GroundBounds), Is.False);
+        CorrectPosition.Invoke(movement, null);
+        Physics2D.SyncTransforms();
+        Assert.That(body.position.x, Is.EqualTo(deckX).Within(.01f));
+        Assert.That(PlayerTurretPlacementRules.IsOnGround(deck, feet.GroundBounds), Is.True);
+    }
+
+    [UnityTest]
     public IEnumerator ActualPlayerWalkingAndDashStayOnLandAndHubMovementIsUnaffected()
     {
         yield return new EnterPlayMode();
@@ -137,8 +182,6 @@ public sealed class PlayerGroundRuntimeTests
         var feet = player.GetComponent<PlayerDirectionalColliders>();
         var input = player.GetComponent<PlayerInputHandler>();
         var movement = player.GetComponent<PlayerMovement>();
-        var fixedUpdate = typeof(PlayerMovement).GetMethod("FixedUpdate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        var lateUpdate = typeof(PlayerMovement).GetMethod("LateUpdate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         // 고립 물리 Scene에서 실제 입력 수집→이동 갱신→물리→위치 보정을 순서대로 진행합니다.
         // 에디터 테스트 루프와 게임 입력 루프의 스케줄 차이를 이동 실패로 오인하지 않습니다.
         Move(80);
@@ -162,9 +205,9 @@ public sealed class PlayerGroundRuntimeTests
             for (int i = 0; i < steps; i++)
             {
                 HoldRight(input);
-                fixedUpdate.Invoke(movement, null);
+                FixedStep.Invoke(movement, null);
                 Assert.That(_scene.GetPhysicsScene2D().Simulate(Time.fixedDeltaTime), Is.True);
-                lateUpdate.Invoke(movement, null);
+                CorrectPosition.Invoke(movement, null);
             }
         }
     }
