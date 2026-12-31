@@ -1,10 +1,13 @@
 # 같은 개발 빌드의 독립 프로세스 두 개로 Stage_1 네트워크 수명을 검증한다.
 # 이 스크립트가 시작한 PID만 관리하며 기존 Editor/사용자 게임 프로세스를 종료하지 않는다.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Standard')]
 param(
+    [Parameter(ParameterSetName = 'BossRoom')]
+    [switch]$BossRoom,
     [string]$Executable = '',
     [ValidateRange(0, 65535)][int]$Port = 0,
     [ValidateRange(30, 900)][int]$TimeoutSeconds = 450,
+    [Parameter(ParameterSetName = 'GuestLeave')]
     [switch]$GuestLeave
 )
 $ErrorActionPreference = 'Stop'
@@ -27,7 +30,9 @@ $completed = $false
 function Start-Probe([string]$Role) {
     $resultPath = Join-Path $runDirectory ($Role + '.json')
     $logPath = Join-Path $runDirectory ($Role + '.log')
-    $arguments = @('-batchmode', '-nographics', '-logFile', ('"' + $logPath + '"'),
+    # 보스 컷씬의 RenderTexture에는 실제 그래픽 장치가 필요합니다.
+    $mode = if ($BossRoom) { @('-force-d3d11', '--core-boss-room') } else { '-nographics' }
+    $arguments = @('-batchmode') + $mode + @('-logFile', ('"' + $logPath + '"'),
         '--core-network-role', $Role, '--core-network-port', $Port,
         '--core-network-run', $runId, '--core-network-result', ('"' + $resultPath + '"'))
     if ($GuestLeave) { $arguments += '--core-guest-leave' }
@@ -78,7 +83,14 @@ try {
     if ($hostProcess.ExitCode -ne 0 -or $clientProcess.ExitCode -ne 0 -or !$hostResult.Success -or !$clientResult.Success) {
         throw "Endpoint verification failed. Host=$($hostResult.Error); Client=$($clientResult.Error)"
     }
-    $required = @('Static', 'ClockPaused', 'ClockRate', 'ClockReset', 'Dynamic', 'Release', 'Ended', 'Restart', 'FinalEnded', 'Disconnect', 'Disconnected')
+    # 보스방 검사는 첫 Static 응답에서 곧바로 보스방으로 간다. 필드 이탈·복귀는 Release와 Restart에서만 발생한다.
+    if ($BossRoom) {
+        $required = @('Static', 'BossRoom')
+        $partnerReentry = @()
+    } else {
+        $required = @('Static', 'ClockPaused', 'ClockRate', 'ClockReset', 'Dynamic', 'Release', 'Ended', 'Restart', 'FinalEnded', 'Disconnect', 'Disconnected')
+        $partnerReentry = @('host local', 'host remote', 'client local')
+    }
     if ($GuestLeave -and 'Ally' -notin $hostResult.Observations.Phase) {
         throw 'Missing Host Ally handoff and autonomous movement.'
     }
@@ -87,6 +99,7 @@ try {
             if ($phase -notin $result.Observations.Phase) { throw "Missing phase $phase in $($result.Role)." }
         }
         if ($result.Run -ne $runId -or $result.Errors.Count -ne 0) { throw 'Wrong run or runtime errors in endpoint evidence.' }
+        if ($BossRoom) { continue }
         foreach ($check in @('On:Applied:', 'Replay:Applied:', 'Off:Applied:', 'Far:Unauthorized:OutOfInteractionRange',
             'NoActor:Unauthorized:AuthorityActorUnavailable', 'ForeignMatch:DifferentMatch:', 'ForgedIssuer:Unauthorized:')) {
             if (!@($result.TurretChecks | Where-Object { $_.StartsWith($check) }).Count) { throw "Missing real command check $check in $($result.Role)." }
@@ -99,8 +112,6 @@ try {
         Select-String -LiteralPath $_.FullName -Pattern '^.*Exception:|^.*Error:|LogError|LogException|Assertion failed|CORE_NETWORK_PROBE_FAILED'
     })
     if ($runtimeErrors.Count -ne 0) { throw 'Runtime error signatures found, including startup or shutdown; inspect endpoint logs.' }
-    # 비활성 중 조회 없이 즉시 복귀하는 세 경로를 모두 실행했는지도 검사한다.
-    $partnerReentry = @('host local', 'host remote', 'client local')
     foreach ($probe in $partnerReentry) {
         $log = Join-Path $runDirectory ($probe.Split(' ')[0] + '.log')
         if (!(Select-String -LiteralPath $log -SimpleMatch "CORE_NETWORK_PROBE_PARTNER_REENTRY $probe" -Quiet)) {
@@ -120,6 +131,7 @@ try {
         partnerReentry = $partnerReentry
         scope = 'Stage_1 loopback, partner reentry, replicated state and disconnect. Full combat and UI require separate checks.'
     }
+    if ($BossRoom) { $summary.scope = 'Stage_1 100% -> Stage_1_BossRoom, two Host actors, local Client slot and Host boss-start checkpoint.' }
     $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDirectory 'verified.json') -Encoding utf8
     $completed = $true
     Write-Output "VERIFIED $runDirectory"
