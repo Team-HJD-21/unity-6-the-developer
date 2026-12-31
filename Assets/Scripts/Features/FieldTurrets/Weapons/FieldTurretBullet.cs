@@ -13,6 +13,7 @@ public partial class FieldTurretBullet : MonoBehaviour
     [Header("Attributes")]
     [SerializeField] private float bulletSpeed; // 일정한 속도
     [SerializeField] private PlayerSpriteEffect _impactPrefab;
+    internal PlayerSpriteEffect ImpactEffect => _impactPrefab;
     private float _bulletDamage; // 총알 피해량
     private Transform _target;
 
@@ -117,6 +118,7 @@ public partial class FieldTurretBullet : MonoBehaviour
         if (_impactPrefab != null)
         {
             var position = new Vector3(impactPoint.x, impactPoint.y, transform.position.z);
+            TurretCombatView.NotifyImpact(gameObject, position);
             var effect = Instantiate(_impactPrefab, position, Quaternion.identity);
             SceneManager.MoveGameObjectToScene(effect.gameObject, gameObject.scene);
             effect.SetTint(new Color(1f, .5f, .1f), GetComponent<SpriteRenderer>());
