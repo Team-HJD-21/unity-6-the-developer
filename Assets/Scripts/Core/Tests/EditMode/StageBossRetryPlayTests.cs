@@ -69,7 +69,10 @@ namespace TeamHJD.Game.Tests.EditMode
                 Assert.That(stage.TryRequestBossRetry(), Is.False);
             var input = (IStageBossRetryInput)typeof(InitialStageCompositionRoot)
                 .GetField("_bossPresentation", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stage);
-            yield return Until(() => input.CanRetry && !app.LocalInput.IsBlocked, "retry input");
+            // 안전장치 복귀 직후 늦은 필드 저장이 끝날 때까지 런타임은 재입력을 차단한다.
+            yield return Until(() => input.CanRetry && !app.LocalInput.IsBlocked && !stage.Checkpoints.IsBusy, "retry input");
+            Assert.That(stage.Recovery.Ledger.LastCheckpointId, Is.EqualTo(beforeFinal.CheckpointId),
+                "중간보스 저장이 늦게 끝나도 최종전 복귀 지점이 유지돼야 합니다.");
             // 같은 프레임에 HUD 연결만 끊었다 복구한다. 일시정지·입력 잠금에 의한 거절과 구분한다.
             var hud = input.GetType().GetField("StageHud");
             var original = hud.GetValue(input);
