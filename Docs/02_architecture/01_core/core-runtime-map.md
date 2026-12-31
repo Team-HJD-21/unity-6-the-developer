@@ -64,7 +64,7 @@ flowchart TD
 
 ## 아직 실제 연결을 완료하지 못한 부분
 
-- 실제 `world/weather` writer가 없어 전체 월드 저장/복원은 실행을 거부한다. 일부 writer만 성공한 것을 전체 성공으로 바꾸지 않는다.
+- `WeatherManager`가 `world/weather`를 제공한다. 전체 저장과 일반 이어하기는 날씨가 있는 필드에서 이 항목을 요구하고, 안전장치 복귀는 날씨 적용을 건너뛴다.
 - Field 실제 생성 서비스는 기존 Encounter 연결부/Executor에 구현했다.33/66% 확정 EnemyDefinition·점유 밖 보장 진입 위치 지정은 콘텐츠 후속이다. 최종 BossRoom·실제 Stage1Boss·컷씬은11/15 연결했다. 공통 생성기의 실제 HP 사망은 Stage로 전달한다. 임시 Slime 제작값으로 검수한 생성·복원 메커니즘을 실제 보스전 완성으로 세지 않는다.
 - 최종 Scene은11/15에 Stage1 자동 진행과 연결했다. Host에서 실제 도착·보스 생성·보스 시작 안전장치·사망 복원·승리 귀환을 확인했다. [정확한 인수 범위](../../03_team/00_reviews/boss-battle-flow-20261115.md)를 따른다. 원격 Player별 연출·전체 월드 새 실행 복원은 별도다. 다른 Scene으로 이동한 Player는 옛 Field 밀도에 넣지 않는다.
 - 실제 원격 Player NetworkBehaviour/생명·구조 입력, 원격 추가 출현 예고는 아직 전체 인수되지 않았다. localhost SDK2개 전송 검수와 실제 두 게임 실행은 다르다.

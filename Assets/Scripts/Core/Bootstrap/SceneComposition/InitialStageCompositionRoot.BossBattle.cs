@@ -74,6 +74,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }, cancellation);
                 await intro;
                 cancellation.ThrowIfCancellationRequested();
+                // 도입 연출 중 같은 슬롯의 실제 참가자가 교체되면 전투를 확정하지 않는다.
+                var operation = _finalSceneOperation;
+                if (operation == null || _fieldScope?.MatchesArrival(operation.Party, operation.Scene) != true)
+                    throw new InvalidOperationException("보스방 도착 이후 참가자 등록이 바뀌었습니다.");
                 ConfirmFinalBossReady(match, _preparedBossId);
                 _waitingForBossRetry = false;
                 BossBattlePhase = StageBossBattlePhase.Battle;
@@ -95,6 +99,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             if (_matchHost is not AppRoot app || Checkpoints == null || Checkpoints.IsBusy)
                 throw new InvalidOperationException("전장 저장이 준비되지 않았습니다.");
+            // 안전장치는 보스방 로드 전의 전장에 속한다. 저장 중 참가자가 바뀌면 복귀 지점을 교체하지 않는다.
+            var party = AuthorityActors;
             var scope = CreateFieldCheckpointScope(app, forBossRetry: true);
             try
             {
@@ -103,6 +109,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 var result = await scope.Service.SaveAsync(slot, cancellation);
                 if (result.Status != CheckpointOperationStatus.Saved || !result.IsCurrentScope)
                     return result;
+
+                if (_fieldScope?.MatchesArrival(party, gameObject.scene) != true)
+                    throw new InvalidOperationException("전장 저장 중 참가자 등록이 바뀌었습니다.");
 
                 // 성공한 저장만 교체한다. 복귀 후 다음 전장 사망에도 같은 체크포인트가 필요하다.
                 _bossCheckpointScope?.Dispose();
