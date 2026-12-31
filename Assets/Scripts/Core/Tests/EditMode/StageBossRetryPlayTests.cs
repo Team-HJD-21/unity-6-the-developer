@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -59,6 +60,7 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(first == null, Is.True);
             double returnedAt = stage.FieldTime.ElapsedSeconds;
             yield return Until(() => stage.FieldTime.ElapsedSeconds > returnedAt, "field clock resumed");
+            yield return CompleteLateFieldBossSave(stage, beforeFinal.CheckpointId);
 
             // 100% 복귀 후 Field에서 다시 쓰러져도 이전 중간보스나 새 임무로 되감지 않는다.
             stage.RegionBinding.RestoreCheckpoint(def, grid.Mode, cells.Take(cells.Length - 1).ToArray(),
@@ -112,6 +114,44 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(stage.BossBattlePhase, Is.EqualTo(StageBossBattlePhase.Field));
             Assert.That(stage.StageProgress.FinalBoss.IsEmpty, Is.True);
             Assert.That(stage.RegionBinding.Source.Snapshot.CaptureRatio, Is.EqualTo(1));
+        }
+
+        // 중간보스 콘텐츠 유무나 자연 발생하는 저장 순서에 의존하지 않고 완료 시점을 고정합니다.
+        private static IEnumerator CompleteLateFieldBossSave(InitialStageCompositionRoot stage, System.Guid finalId)
+        {
+            var service = stage.Checkpoints;
+            yield return Until(() => !service.IsBusy && stage.Recovery.CanCaptureWorld, "field ready to save");
+            using var weather = service.MissingParticipantKeys.Contains("world/weather")
+                ? service.Register(new CaptureOnlyWeather()) : null;
+            var slot = new CheckpointSlot($"stage-{stage.Recovery.Ledger.RunId:N}-defeat-66");
+            var previous = service.LastSavedData?.CheckpointId;
+            var save = service.SaveAsync(slot);
+            yield return Until(() => save.IsCompleted, "late field boss save");
+            var result = save.GetAwaiter().GetResult();
+            Assert.That(result.Status, Is.EqualTo(CheckpointOperationStatus.Saved), result.Reason);
+            Assert.That(result.IsCurrentScope, Is.True);
+            Assert.That(service.LastSavedSlot, Is.EqualTo(slot));
+            var lateId = service.LastSavedData.CheckpointId;
+            Assert.That(lateId, Is.EqualTo(result.Data.CheckpointId));
+            Assert.That(lateId, Is.Not.EqualTo(previous));
+            Assert.That(lateId, Is.Not.EqualTo(finalId));
+            var observed = typeof(InitialStageCompositionRoot).GetField("_observedFieldCheckpoint",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            yield return Until(() => (System.Guid)observed.GetValue(stage) == lateId, "PumpRecovery observed late save");
+            Assert.That(stage.Recovery.Ledger.LastCheckpointId, Is.EqualTo(finalId));
+        }
+
+        // 날씨 저장기가 아직 없는 구성에서만 이 테스트의 필드 캡처에 참여합니다. 복원 대상이 되어서는 안 됩니다.
+        private sealed class CaptureOnlyWeather : ICheckpointParticipant
+        {
+            public string Key => "world/weather";
+            public int Version => 1;
+            public CheckpointSectionKind Kind => CheckpointSectionKind.World;
+            public int RestoreOrder => 0;
+            public CheckpointSection Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec) =>
+                new(Key, Version, Kind, new byte[] { 1 });
+            public ICheckpointRestoreStep PrepareRestore(CheckpointRestoreContext context, CheckpointSection section,
+                ICheckpointPayloadCodec codec) => throw new System.InvalidOperationException("Unexpected field restore.");
         }
 
         private static GameObject Boss(InitialStageCompositionRoot stage) =>
