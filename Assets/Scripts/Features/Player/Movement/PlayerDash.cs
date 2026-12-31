@@ -68,6 +68,16 @@ public sealed partial class PlayerDash : MonoBehaviour
         return true;
     }
 
+    /// <summary>현재 이동 속도와 대시 설정에서 장애물 검사에 쓸 최대 이동 거리를 계산합니다.</summary>
+    internal bool TryGetTravelDistance(out float distance)
+    {
+        distance = 0f;
+        if (!IsReady || _movement.MoveSpeed <= 0 || !float.IsFinite(_speedMultiplier) ||
+            _speedMultiplier < 1 || !float.IsFinite(_duration) || _duration <= 0) return false;
+        distance = _movement.MoveSpeed * _speedMultiplier * _duration;
+        return float.IsFinite(distance) && distance > 0;
+    }
+
     /// <summary>마지막 스텝은 남은 시간만 이동해 고정 물리 주기에 따른 거리 초과를 막습니다.</summary>
     public bool TryGetVelocity(float fixedStep, out Vector2 velocity)
     {
