@@ -105,8 +105,8 @@ Client의 로컬 Player는 이동 방향과 대시 입력 순번을 보냅니다
 | Host 종료 | 매치를 정리한다. 다른 PC로 권한을 넘기지 않는다. |
 
 1. [NetworkMatchCoordinator](../../../Assets/Scripts/Core/Application/Networking/NetworkMatchCoordinator.cs)의 출격 명단은 고정한다. 현재 명령 권한은 `TryResolveParticipant`로, 사람 수는 `ConnectedParticipantCount`로 판단한다. 이탈한 연결은 입력·터렛 명령, 점유·환경·터렛 표시 전송과 결과 전달 대상에서 빠진다. Host만 남으면 일시정지·전술지도·상태창의 1인 정지 규칙을 적용한다.
-2. [InitialStageNetworkBinding](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/InitialStageNetworkBinding.cs)은 연결 종료 콜백이 끝난 뒤 한 번만 인계한다. 기존 캐릭터의 원격 전용 입력 잠금을 우회하지 않는다. [FieldAllyProfile](../../../Assets/Scripts/Core/FieldAllyProfile.cs)이 [Core 리소스](../../../Assets/Resources/Core/FieldAlly.asset)에 연결된 Ally 프리팹과 기존 행동 그래프에 지역·CU·경계 위치·난수를 전달한다. 별도의 테스트 생성기는 사용하지 않는다.
-3. [FieldAllyHandoff](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/FieldAllyHandoff.cs)는 Host가 보유한 해당 슬롯의 체크포인트 섹션만 메모리에서 옮긴다. 캐릭터 인스턴스가 바뀌어도 PlayerId와 슬롯은 유지한다. 위치·체력·무기 등은 각 작성기가 지원하는 범위에서 이어받는다. 이 과정에서 전장 저장을 불러오거나 Guest의 개인 저장을 쓰지 않는다. 복원에 실패하면 새 개체를 정리하고 기존 등록을 돌려놓는다. 오류를 기록하고 Host 전장은 유지한다.
+2. [InitialStageNetworkBinding](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/InitialStageNetworkBinding.cs)은 연결 종료 콜백이 끝난 뒤 한 번만 인계한다. 기존 캐릭터의 원격 전용 입력 잠금을 우회하지 않는다. [FieldAllyProfile](../../../Assets/Scripts/Core/FieldAllyProfile.cs)이 [Core 리소스](../../../Assets/Resources/Core/FieldAlly.asset)의 프리팹을 제공한다. `MatchPlayerActorScope.SpawnRemotePlayers`가 Guest의 PlayerId와 슬롯으로 개체를 생성하고 `PlayerSceneAdapter.Bind`를 한 번 호출한다. 프로필이 준비한 `AllyPlayerActor`는 Stage에서 Host Player와 필드 시계, 입력 잠금, 종료 신호를 받아 AI 실행부를 초기화한다.
+3. [FieldAllyHandoff](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/FieldAllyHandoff.cs)는 Host가 보유한 해당 슬롯의 체크포인트 섹션만 메모리에서 옮긴다. 캐릭터 인스턴스가 바뀌어도 PlayerId와 슬롯은 유지한다. 위치·체력·무기 등은 각 작성기가 지원하는 범위에서 이어받는다. 이 과정에서 전장 저장을 불러오거나 Guest의 개인 저장을 쓰지 않는다. 일반 월드 복원은 탄창을 채우므로, 같은 매치 내 인계에서는 Host가 캡처한 이탈 직전의 잔탄과 재장전 시간을 섹션 복원 직후 다시 적용한다. 새 권위 등록과 복원이 모두 성공하면 `StartStageGraph()`를 호출한다. 복원이나 Graph 시작에 실패하면 새 개체를 정리하고 기존 등록을 돌려놓는다. 오류를 기록하고 Host 전장은 유지한다.
 4. 지금은 같은 판의 재접속, 추가 모집, 이탈자 보상 확정이 범위 밖이다. Steam 로그인 상태만 일시적으로 끊긴 동안 NGO 연결이 살아 있으면 인계하지 않는다.
 
 Windows 검증 빌드에서 [2인 실행 도구](../../../tools/Test-CoreNetworkPair.ps1)를 기본 옵션으로 실행하면 CU 파괴·결과 수신 후 이탈을 검사한다. `-GuestLeave`로 실행하면 진행 중 Guest에게 피해를 준 뒤 실제 연결을 닫는다. Host에서 동일 매치·두 캐릭터·인계 위치와 체력·자율 이동·CU 파괴 후 결과와 정리를 확인한다. 두 실행 모두 같은 PC의 UTP 검증이다.
@@ -118,6 +118,27 @@ Windows 검증 빌드에서 [2인 실행 도구](../../../tools/Test-CoreNetwork
 `HasPendingCompletion` 동안 결과 송신을 처리한다. 이 값은 모든 Client의 제품 수준 UI 인수 ACK를 보장하지 않는다. Client 단독 Scene 결정은 거부한다. Host의 1~2인 공동 재시작/이동은 NGO 전체 로드 완료→전원 Feature 준비→명시 시작 경로로 연결했다. 관련 규칙은 [Scene API](../03_scene-flow/scene-flow-api.md), [화면 API](../03_scene-flow/screen-management-api.md)에 있다.
 
 AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업을 진행한다. NGO의 NetworkTickSystem은 SDK가 관리한다. 공통 pump, 게임 시간, 물리 FixedUpdate, 날씨 갱신 주기를 하나의 Tick으로 취급하지 않는다.
+
+## Stage_1 보스방 동반 입장
+
+기존 출격에 등록된 참가자만 같은 Match에서 이동한다. 점유율 100% 이후 보스전 진입 조건과 생존 확인은 기존 Host 규칙을 따른다. 보스방에서 신규 SOS 참가, 재접속 또는 추가 인원 슬롯을 허용하는 기능은 포함하지 않는다.
+
+1. Host의 `InitialStageCompositionRoot`는 로컬 생성 목록 대신 `MatchFieldSceneScope`의 현재 등록을 읽는다. 보스방 진입 전에 Guest가 교체되었다면 같은 PlayerId로 등록된 새 개체가 그 슬롯을 사용한다. 등록 누락·중복 및 전환 도중의 개체 교체는 완료로 처리하지 않는다.
+2. NGO가 `Stage_1_BossRoom`을 추가로 로드한다. `FinalBattleSceneDriver`가 `MatchConfig.Players` 순서에 맞춰 서로 다른 `FinalBattleSceneLayout.playerStarts`에 권위 개체를 배치하고 Host만 보스를 생성한다.
+3. `NetworkBossParty`는 출격별 채널과 요청 순번으로 이동을 구분한다. Client는 자신의 연결로 결정된 슬롯에만 로컬 개체를 옮기고 응답한다. 응답에 플레이어 ID나 좌표를 받지 않는다. Host는 대기 중인 연결의 같은 순번 응답만 처리한다. 접속자가 없는 대체 슬롯은 Host가 직접 옮긴다.
+   - 이동을 요청하기 전에 Host의 `NetworkFieldPlayerScope`가 위치 전송을 멈춘다. 도착 응답을 기다리는 동안 보스방의 마지막 위치가 복귀한 Client에게 전송되는 것을 막는다.
+   - 이동 메시지는 종류 1바이트, 이동 요청 순번 4바이트, 직전 씬에서 마지막으로 발송한 상태 순번 4바이트다. 위치 상태는 별도 채널로 오므로 Client는 이전 씬의 마지막 순번 이하인 상태를 버린다. 양쪽 모두 같은 버전으로 검사한다.
+4. Host는 보스방 로드 전에 전장을 저장한다. 저장 중 참가자가 교체되면 복귀 지점을 교체하지 않는다. 도착 시점과 도입 연출 직후에도 출격 명단의 실제 개체와 씬을 확인한다. 실패하면 Client와 Host가 원래 위치를 복구하고 반환을 확인한 뒤 방을 해제한다. Client의 보스 연출과 전투 표현은 별도 검수 대상이다.
+5. 보스 전투 중 Guest 연결이 종료되면 Host의 기존 매치를 유지한다. `NetworkFieldPlayerScope.HandOffGuest`가 원격 입력을 닫고 같은 PlayerId의 전투 상태를 Ally에게 넘긴다. `FinalBattleActorSnapshot.HandOffTo`는 보스방의 현재 위치·속도를 이어받게 하고 전장 복귀 지점은 유지한다. 이동·복구 중에는 명단을 교체하지 않는다.
+6. 전멸 후 안전장치를 사용하면 교체된 Ally도 Field로 돌아온다. 보스 진입 전 저장한 플레이어 정보는 `BossPlayerWriter`가 같은 슬롯의 현재 등록 객체에 복원한다. 이후 재입장에도 이 Ally가 참여한다. 비용·횟수 정책이나 재접속을 추가하지 않는다.
+
+검증 절차는 Stage_1 두 명 출격 → 점유율 100% → 양쪽 보스방 도착 → 전투 시작 후 Guest 종료 → Host에서 같은 매치와 슬롯·위치·HP 확인 → 전멸 → 안전장치 → Field 복귀 → 재입장 순서다. `-GuestLeave`는 Field 이탈 검사이므로 보스방 이탈은 별도로 재현한다.
+
+### 재현
+
+Windows 개발 빌드를 `CoreNetworkBuildPipeline.BuildWindowsDevelopment`로 생성한 뒤 `./tools/Test-CoreNetworkPair.ps1 -BossRoom`을 실행한다. 일반 2인 검증과 달리 컷씬 렌더링을 위해 Direct3D 11을 사용한다. 두 프로세스가 Stage_1에서 같은 정적 매치를 확인하면 검사기가 점유 셀만 100%로 설정한다. 이후 실제 보스전 진입 경로에서 Host 개체 둘과 Client 로컬 개체의 씬·슬롯별 좌표, Host 전투 단계와 시작 저장을 확인한다. 자연 플레이로 100%를 달성하는 과정과 전투 완료 검사는 포함하지 않는다.
+
+보스방 검사는 `Static → BossRoom`으로 바로 진행하므로 결과의 `partnerReentry`는 빈 목록이다. 일반 실행과 `-GuestLeave` 실행은 `Release`와 `Restart`를 거치며 Host 로컬·원격과 Client 로컬의 필드 복귀 기록 세 건을 모두 검사한다. `-BossRoom`과 `-GuestLeave`는 별도로 실행한다.
 
 ## 현재 구현의 경계
 

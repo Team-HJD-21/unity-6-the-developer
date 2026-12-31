@@ -27,12 +27,37 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public AppRoot App;
             public IFinalBattleSceneDriver Driver;
             public IFinalBattleBossSource Attempt;
+            public NetworkBossParty NetworkParty;
+            public readonly Dictionary<PlayerId, FinalBattleActorSnapshot> Actors = new();
+            public IReadOnlyDictionary<PlayerId, GameObject> Party => Actors.ToDictionary(p => p.Key, p => p.Value.Actor);
             public bool TransactionStarted, OwnsScene;
             public Scene Scene;
-            public readonly List<FinalBattleActorSnapshot> Actors = new();
             public readonly List<IEnemyCombatSource> CombatSources = new();
         }
-        public IReadOnlyDictionary<PlayerId, GameObject> AuthorityActors => _playerActors?.Actors;
+        public IReadOnlyDictionary<PlayerId, GameObject> AuthorityActors => _fieldScope?.CaptureActors();
+
+        // 인원 순서는 이름 정렬과 무관합니다. Host와 각 Client가 같은 출격 슬롯을 씁니다.
+        internal IEnumerable<KeyValuePair<PlayerId, GameObject>> FinalBattleParty =>
+            _matchSession.Config.Players.Select(p => new KeyValuePair<PlayerId, GameObject>(
+                p.PlayerId, _finalSceneOperation.Actors[p.PlayerId].Actor));
+
+        // 이동 중에는 기존 도착 검증과 복귀를 먼저 끝낸 뒤 인계합니다.
+        internal bool DeferGuestHandoff => IsRecovering || FinalBattleFlowBusy ||
+            BossBattlePhase is StageBossBattlePhase.Preparing or StageBossBattlePhase.Intro or
+                StageBossBattlePhase.Victory or StageBossBattlePhase.Returning;
+
+        internal bool IsCurrentBossActor(PlayerId player, GameObject actor) =>
+            BossBattlePhase == StageBossBattlePhase.Battle && _finalSceneOperation != null &&
+            _finalSceneOperation.Scene.isLoaded && actor != null && actor.scene == _finalSceneOperation.Scene &&
+            _finalSceneOperation.Actors.TryGetValue(player, out var snapshot) && snapshot.Actor == actor;
+
+        internal void HandOffBossSlot(PlayerId player, GameObject previous, GameObject ally)
+        {
+            if (previous.scene == gameObject.scene && _finalSceneOperation == null) return;
+            if (!IsCurrentBossActor(player, previous) || ally == null || ally.scene != gameObject.scene)
+                throw new InvalidOperationException("현재 보스방의 참가자만 같은 슬롯의 Ally로 교체할 수 있습니다.");
+            _finalSceneOperation.Actors[player].HandOffTo(ally);
+        }
         public bool FinalBattleFlowBusy => _finalBattleFlow != null && !_finalBattleFlow.IsCompleted;
         private bool AllowsFieldCheckpointWorld => _finalSceneOperation?.TransactionStarted != true && _finalBossTransition?.IsPrepared != true;
 
@@ -65,9 +90,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 if (_finalSceneOperation != null) await ReleaseFinalBattleSceneAsync(_finalSceneOperation);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 deadline.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _finalBattlePreparationTimeout)));
+                var party = AuthorityActors;
+                if (party == null || party.Count != _matchSession.Config.Players.Count ||
+                    !_matchSession.Config.Players.All(p => party.TryGetValue(p.PlayerId, out var actor) &&
+                        actor != null && actor.activeInHierarchy && actor.scene == gameObject.scene) ||
+                    party.Values.Distinct().Count() != party.Count)
+                    throw new InvalidOperationException("현재 출격 명단의 실제 참가자 등록을 확인해야 합니다.");
                 var transition = await PrepareFinalBossTransitionAsync(match, deadline.Token);
-                var operation = new FinalSceneOperation { App = app, Driver = driver, OwnsScene = !app.Services.SceneFlow.IsLoaded(path), TransactionStarted = true };
-                foreach (var actor in AuthorityActors.Values) operation.Actors.Add(new FinalBattleActorSnapshot(actor));
+                var operation = new FinalSceneOperation
+                {
+                    App = app, Driver = driver, OwnsScene = !app.Services.SceneFlow.IsLoaded(path), TransactionStarted = true,
+                    NetworkParty = _networkBinding != null ? _networkBinding.BossParty : null
+                };
+                foreach (var pair in party) operation.Actors.Add(pair.Key, new FinalBattleActorSnapshot(pair.Value));
                 _finalSceneOperation = operation;
                 try
                 {
@@ -76,10 +111,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     if (!transition.IsCurrent || !HasCurrentMatch || _ownedMatchId != match)
                         throw new OperationCanceledException("이전 Match의 Scene 준비는 새 Match를 조작할 수 없습니다.", transition.Cancellation);
                     var ready = await AwaitFinalPreparation(driver.PrepareAsync(this, transition.Cancellation), transition.Cancellation);
+                    if (operation.NetworkParty != null)
+                        await operation.NetworkParty.EnterAsync(transition.Cancellation);
                     transition.Cancellation.ThrowIfCancellationRequested();
                     if (!HasCurrentMatch || _ownedMatchId != match || !operation.Scene.isLoaded || ready == null || ready.MatchId != match ||
                         !new HashSet<PlayerId>(_matchSession.Config.Players.Select(p => p.PlayerId)).SetEquals(ready.ArrivedPlayers) ||
-                        AuthorityActors.Count != ready.ArrivedPlayers.Count || AuthorityActors.Values.Any(a => a == null || a.scene != operation.Scene))
+                        _fieldScope?.MatchesArrival(party, operation.Scene) != true)
                         throw new InvalidOperationException("현재 Match의 모든 실제 참가자가 Boss Scene에 도착해야 합니다.");
                     var components = operation.Scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true)).ToArray();
                     if (!components.OfType<IEntityIdentity>().Any(a => a.EntityId == ready.Boss))
@@ -128,11 +165,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 await operation.Driver.RollbackAsync(cleanup.Token);
                 return true;
             }
-            foreach (var actor in operation.Actors) RunCleanup(actor.Restore, errors);
+            bool clientsReturned = true;
+            if (operation.NetworkParty != null)
+                try { await operation.NetworkParty.ReturnAsync(cleanup.Token); }
+                catch (Exception error) { clientsReturned = false; errors.Add(error); }
+            foreach (var actor in operation.Actors.Values) RunCleanup(actor.Restore, errors);
             foreach (var source in operation.CombatSources) RunCleanup(() => source.DeathObserved -= ReportStageEnemyDeath, errors);
             operation.CombatSources.Clear();
-            bool actorsReturned = operation.Actors.All(a => !a.IsInScene(operation.Scene));
-            if (actorsReturned && operation.OwnsScene && operation.Scene.IsValid() && operation.Scene.isLoaded && operation.App != null)
+            bool actorsReturned = operation.Actors.Values.All(a => !a.IsInScene(operation.Scene));
+            if (clientsReturned && actorsReturned && operation.OwnsScene && operation.Scene.IsValid() && operation.Scene.isLoaded && operation.App != null)
                 try { await operation.App.SceneTransitions.UnloadAsync(operation.Scene.path, CancellationToken.None); }
                 catch (Exception error) { errors.Add(error); }
             if (!actorsReturned) errors.Add(new InvalidOperationException("참가자 원위치 복구 전에는 Boss Scene을 해제하지 않습니다."));
