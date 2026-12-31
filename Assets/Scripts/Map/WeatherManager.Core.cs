@@ -1,5 +1,5 @@
 // 실제 날씨 원본을 Core의 환경 snapshot과 Host/Client 수명에 연결합니다.
-// 날씨 선택 규칙·Random 교체·Weather 저장 writer는 담당자의 구현에 남깁니다.
+// 날씨 선택은 WeatherManager가, 저장과 복원은 WeatherManager.Checkpoint가 담당합니다.
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -52,7 +52,12 @@ namespace Map
                     dayNight.PhaseAdvanced += ChangeWeather;
                     scope.Timer = new DayNightSubscription(dayNight, ChangeWeather);
                 }
-                else scope.Timer = GetComponent<CountTick>()?.BindScheduler(clock, scheduler, ChangeWeather, gameplay);
+                else
+                {
+                    // 낮밤과 CountTick이 같은 객체에 있어도 실제로 예약을 맡은 타이머만 저장합니다.
+                    scope.IntervalTimer = GetComponent<CountTick>();
+                    scope.Timer = scope.IntervalTimer?.BindScheduler(clock, scheduler, ChangeWeather, gameplay);
+                }
                 return scope;
             }
             catch { scope.Dispose(); throw; }
@@ -122,6 +127,8 @@ namespace Map
             public readonly bool Authority;
             public readonly Func<bool> MayWrite;
             public readonly CancellationToken Gameplay;
+            // 이 매치에서 낮밤 신호 대신 일정 간격으로 날씨를 전환할 때만 연결됩니다.
+            public CountTick IntervalTimer;
             public IDisposable Timer;
             public CoreScope(WeatherManager owner, MatchId match, bool authority, Func<bool> mayWrite, CancellationToken gameplay)
             { _owner = owner; Match = match; Authority = authority; MayWrite = mayWrite; Gameplay = gameplay; }
