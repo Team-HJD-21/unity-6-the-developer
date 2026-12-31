@@ -188,7 +188,12 @@ weatherEffects.SetEffectsEnabled(true);  // 현재 보관 중인 날씨 효과 �
 
 `ApplyWeather`는 카메라 표현만 바꾼다. WeatherManager의 상태·큐·알림을 갱신하지 않으므로 실제 날씨 변경 용도로 사용하지 않는다. 다음 Manager 갱신 시 화면은 Manager의 날씨로 다시 적용된다.
 
-첫 적용은 즉시 반영하고 이후 서로 다른 날씨 사이를 보간한다. 효과를 다시 켜면 맑음 화면에서 현재 날씨로 전환한다. 해당 날씨 Material이 없으면 원본 화면을 그대로 출력한다. URP 2D의 [StageCameraEffectsFeature](../../../Assets/Scripts/Map/StageCameraEffectsFeature.cs)가 카메라에 연결된 날씨 효과를 Render Graph 패스로 그린다. 같은 카메라에 DayNightShaderApply가 연결되어 있으면 날씨 합성 후 낮밤 효과를 적용한다.
+첫 적용은 즉시 반영하고 게임 진행 중에는 서로 다른 날씨 사이를 보간한다. [체크포인트 복원](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)에서 화면 전환은 날씨를 다시 적용하는지에 따라 달라진다.
+
+- 일반 이어하기는 저장된 날씨를, 안전장치로 씬에 재진입할 때는 앱이 보관한 이전 전장의 날씨를 적용한다. 두 경우 모두 `ApplyWeatherImmediately`로 보간을 끝낸다. 적용 실패 후 원래 날씨로 되돌릴 때도 즉시 표시한다.
+- 같은 씬에서 안전장치로 복귀하면 날씨를 다시 적용하지 않으므로 진행 중인 화면 전환도 유지된다.
+
+효과를 다시 켜면 맑음 화면에서 현재 날씨로 전환한다. 해당 날씨 Material이 없으면 원본 화면을 그대로 출력한다. URP 2D의 [StageCameraEffectsFeature](../../../Assets/Scripts/Map/StageCameraEffectsFeature.cs)가 카메라에 연결된 날씨 효과를 Render Graph 패스로 그린다. 같은 카메라에 DayNightShaderApply가 연결되어 있으면 날씨 합성 후 낮밤 효과를 적용한다.
 
 **낮밤 타이머와 화면 효과는 별도 연결이다.** Core는 WeatherManager 옆에 `MatchDayNightCycle`을 확보하지만 카메라 효과를 자동 추가하지 않는다. Stage_1의 Main Camera에는 `DayNightShaderApply`를 붙이고 `_weatherManager`에 같은 Scene의 WeatherManager, `_dayNightMaterial`에 `Assets/Shader/DayNight/DayNight.mat`을 지정한다. 이 연결이 없으면 타이머와 환경 snapshot은 갱신되어도 밤의 색조·비네트가 화면에 나오지 않는다. `DayNightShaderApply`는 공용 주기를 읽어 `_EffectBlend`만 계산하며 별도 시간을 누적하지 않는다.
 
@@ -229,9 +234,9 @@ Play 중 오프셋을 바꾸면 다음 그림자 갱신에서 메시 전체에 �
 
 ## 5. 현재 구현과 Core API의 관계
 
-현재 `WeatherManager`는 `IRandomConsumer`, `IMatchWeatherSource`, `IMatchScheduledEnvironmentFeature`를 구현한다. Host는 Match 난수와 낮밤 전환 신호로 날씨를 확정하고 `Changed`로 환경 snapshot을 갱신한다. Client는 `ApplyReplica()`에서 Host가 확정한 현재 날씨와 예고를 표현에 적용하며 새 난수를 소비하지 않는다. 날씨·Queue 저장을 위한 `ICheckpointParticipant` 구현은 아직 없다.
+현재 `WeatherManager`는 `IRandomConsumer`, `IMatchWeatherSource`, `IMatchScheduledEnvironmentFeature`를 구현한다. Host는 Match 난수와 낮밤 전환 신호로 날씨를 확정하고 `Changed`로 환경 snapshot을 갱신한다. Client는 `ApplyReplica()`에서 Host가 확정한 현재 날씨와 예고를 표현에 적용하며 새 난수를 소비하지 않는다.
 
-Core 환경·시간·난수 문서에는 별도 통합 단계의 설명이 포함돼 있다. 해당 계약이 존재하는 것과 현재 Map 구현에 연결된 것은 구분해야 한다.
+[WeatherManager.Checkpoint.cs](../../../Assets/Scripts/Map/WeatherManager.Checkpoint.cs)의 `ICheckpointParticipant`는 현재 날씨, 예고 큐와 생성 시간대, 독립 타이머의 남은 시간을 `world/weather`에 저장한다. 다음 추첨에 쓰는 `weather` 난수 상태는 Core가 관리한다. 안전장치 복귀에서는 두 항목 모두 복귀 직전의 진행 상태를 유지한다.
 
 | 항목 | 이 문서 기준 구현 | Core 연동 시 확인할 경계 |
 | --- | --- | --- |
@@ -239,7 +244,7 @@ Core 환경·시간·난수 문서에는 별도 통합 단계의 설명이 포�
 | 변경 시점 | `PhaseAdvanced`, 독립 Scene에서는 `CountTick` | Match clock/scheduler |
 | 날씨 읽기 | `CurrentWeather`, `Changed`, `IMatchWeatherSource` | 불변 환경 snapshot |
 | 권한/복제 | Host만 추첨, Client는 `ApplyReplica()` | 확정 snapshot 적용 |
-| 저장/복원 | 현재 Map 클래스에 구현 없음 | 현재 날씨·큐·타이머와 Core 난수 상태 각각 저장 |
+| 저장/복원 | `ICheckpointParticipant`로 날씨·예고를 저장하고 `ICheckpointTimerPreserver`로 독립 타이머를 유지 | 일반 이어하기와 안전장치 복귀에서 날씨와 난수에 같은 기준 시점 적용 |
 
 외부 기능이 Core에서 확정된 현재 날씨만 필요하면 `IMatchEnvironmentSource.TryGetCurrentWeather(matchId, out weatherId)`를 사용한다. source·snapshot·날씨가 없거나 다른 Match의 snapshot이면 `false`와 빈 ID를 반환한다. 이 API는 `WeatherManager`나 셰이더를 직접 조회하지 않고, Host의 `WeatherManager.Changed`를 통해 갱신된 환경 snapshot을 읽는다.
 

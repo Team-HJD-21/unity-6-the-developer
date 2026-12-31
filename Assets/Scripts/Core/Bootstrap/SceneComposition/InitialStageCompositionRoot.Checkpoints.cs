@@ -1,6 +1,6 @@
 // 현재 Host Match에 실제 writer·필수 목록·명시 저장 요청을 조립합니다.
 // 범용 API는 저장 시점을 선택하지 않습니다. Stage 진행의 전용 관찰자는 명시 저장을 요청합니다.
-// 누락 writer가 있으면 전체 저장/복원을 거부합니다.
+// 전체 저장과 일반 이어하기는 필수 항목을 모두 요구하며, 안전장치 복귀는 날씨 항목을 제외합니다.
 // API/진단은 이 파일, Feature 원본 캡처와 적용은 각 Feature의 .Checkpoint에 있습니다.
 using System;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 "core/random", "world/spatial", "world/region-start", "world/control-unit", "world/field-turrets", "world/enemies", "world/encounter"
             };
             if (!forBossRetry && _weatherSource != null)
-                required.Add("world/weather");
+                required.Add(WeatherStateKeys.CheckpointSection);
             if (_timeOfDaySource != null)
                 required.Add("world/time-of-day");
             AddRequiredPlayerWorldWriters(required);
