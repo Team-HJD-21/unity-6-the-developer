@@ -80,6 +80,20 @@ namespace TeamHJD.Game.Tests.EditMode
             catch (Exception error) { return error; }
         }
 
+        /// <summary>일반 이어하기 요청에 안전장치 정책을 전달하면 파일을 읽거나 씬을 교체하기 전에 거부해야 합니다.</summary>
+        [Test]
+        public async Task ResumeCheckpoint_RejectsSafetyPolicyBeforeSceneTravel()
+        {
+            var request = _app.ResumeCheckpointAsync(
+                new CheckpointSlot("manual"), "stage", CheckpointRestorePolicy.SafetyRecovery);
+            Assert.That(request.IsCompleted, Is.True, "안전장치 요청은 일반 저장 파일 읽기 전에 거부해야 합니다.");
+            var error = await Rejection(request);
+
+            Assert.That(error, Is.TypeOf<ArgumentException>());
+            Assert.That(((ArgumentException)error).ParamName, Is.EqualTo("policy"));
+            Assert.That(_scenes.LoadedScenes, Is.Empty);
+        }
+
         [Test]
         public async Task SupersededReadCannotStartSceneTravelOrPublishAnOldError()
         {

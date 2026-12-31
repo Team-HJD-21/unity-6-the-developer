@@ -20,7 +20,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private const double InputTimeout = .3;
         private readonly NetworkMatchCoordinator _matches;
         private readonly NetworkMatchDescriptor _descriptor;
-        private readonly Scene _fieldScene;
+        private Scene _fieldScene;
         private readonly NgoFieldPlayerTransport _transport;
         private readonly Dictionary<ulong, RemotePlayer> _remotePlayers = new();
         private MatchPlayerActorScope _authorityActors;
@@ -114,6 +114,22 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             public void StopInput() => ExpireInput(0, canAccept: false);
         }
 
+        // Host가 이동을 요청한 뒤 양쪽 배치가 끝날 때까지는 어느 씬의 위치도 보내지 않는다.
+        internal uint PauseCombatSceneTransfer()
+        {
+            _fieldScene = default;
+            return _sequence;
+        }
+
+        internal void SetCombatScene(Scene scene, uint lastPreviousState)
+        {
+            // 위치 패킷은 이동 요청과 다른 채널을 쓴다. 늦게 도착한 이전 씬 좌표로 복귀 위치를 덮지 않는다.
+            if (_localReplica != null)
+                _receivedState = Math.Max(_receivedState, lastPreviousState);
+            _fieldScene = scene;
+            ClearPartner();
+        }
+
         public NetworkFieldPlayerScope(NetworkManager manager, InitialStageCompositionRoot scene, InitialStageNetworkBinding binding)
         {
             _matches = binding.Matches;
@@ -202,7 +218,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             {
                 // 위치·구조·명령·저장에는 같은 PlayerId를 두 번 등록할 수 없습니다.
                 guest.Registration.Dispose();
-                handoff.Register(binding, playerId);
+                var ally = handoff.Register(binding, playerId);
+                scene.HandOffBossSlot(playerId, previous, ally);
                 previous.SetActive(false);
                 return handoff;
             }
