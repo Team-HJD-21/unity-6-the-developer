@@ -10,7 +10,7 @@
 
 같은 프로세스의 단독 출격에서만 허브 루트를 비활성화하고 Single 전환 동안 임시 보존한다. Stage_1의 조립이 끝나면 해당 Scene으로 옮겨 두 번째 PlayerStart 또는 현지 시작점에서 기존 FieldAllyProfile로 참조를 다시 연결한다. 사람의 프로필이나 체크포인트, 보상 슬롯을 추가하지 않는다. 매치 종료와 함께 제거한다. 전환 실패로 허브가 남으면 원래 부모와 활성 상태를 복구하고, 허브가 사라진 실패에는 보존한 개체를 정리한다.
 
-Guest 이탈 후 별도 동료를 생성하는 FieldAllyHandoff와 구분한다. 현재 팀원 작업은 우주선에서 실제 호출·해제에 이 API를 연결하는 것이다.
+우주선 오른쪽 방에서 [SummonAlly](../../../Assets/Scripts/Features/Player/AllyPlayer/SummonAlly.cs)가 E 입력을 받고 2.5유닛 안에 있는 플레이어에게 동료를 연결한다. 동료가 이미 있으면 중복 생성을 막는다. [SpaceshipReturnDoor](../../../Assets/Scripts/Features/Spaceship/SceneFlow/SpaceshipReturnDoor.cs)가 본실에 도착한 동료를 등록하고, 등록이 거절되면 생성한 개체를 정리한다.
 
 ## 전장 동행자 연결 API
 
@@ -18,7 +18,7 @@ Guest 이탈 후 별도 동료를 생성하는 FieldAllyHandoff와 구분한다.
 
 `BindLocalCompanion`에서 어댑터 연결 후 전장 연결이 실패하면 `UnbindCompanion`이 해당 동료의 등록을 비우고 어댑터를 해제한다. 같은 매치에서 같은 동료로 재시도하거나 다른 동료를 연결할 수 있다. 해제 중에도 오류가 발생하면 최초 연결 오류와 함께 전달한다.
 
-Guest 슬롯처럼 어댑터가 이미 연결된 개체는 `BindStageCompanion`부터 사용할 수 있다. [IMissionCompanion](../../../Assets/Scripts/Core/Presentation/Scene/IMissionCompanion.cs)의 `BindStage`가 로컬 플레이어와 필드 시계, 입력 잠금, 종료 신호를 받는다. 호출 측은 필요한 상태 복원을 마친 후 `StartStageGraph`로 행동을 시작한다. 실제 Ally의 이 API 사용은 후속 작업이다.
+Guest 슬롯처럼 어댑터가 이미 연결된 개체는 `BindStageCompanion`부터 사용할 수 있다. [IMissionCompanion](../../../Assets/Scripts/Core/Presentation/Scene/IMissionCompanion.cs)의 `BindStage`가 로컬 플레이어와 필드 시계, 입력 잠금, 종료 신호를 받는다. 호출 측은 필요한 상태 복원을 마친 후 `StartStageGraph`로 행동을 시작한다. 우주선에서 온 동료는 `FieldAllyProfile.Bind`에서 바로 행동을 시작한다. 협동 중 이탈한 Guest를 대체하는 동료는 `FieldAllyHandoff.Register`에서 권위 등록과 체크포인트 복원, 잔탄·재장전 상태 적용을 마친 뒤 행동을 시작한다. [전장 인계 절차](network-match-api.md)
 
 Guest 인계에 실패하면 [NetworkFieldPlayerScope](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/NetworkFieldPlayerScope.cs)가 새 동료 정리와 기존 Guest의 권위 등록 복구를 각각 시도한다. 정리나 복구 중 추가 오류가 발생하면 최초 인계 오류와 함께 전달한다.
 

@@ -31,6 +31,49 @@ namespace TeamHJD.Game.FieldTurrets.Tests
             ResetRegistry();
         }
 
+        [Test]
+        public void TwoIndependentActivationRequestsChargeAndReleaseOnlyOnce()
+        {
+            var turret = CreateTurret(20, false);
+            AssertBudget(100, 0, 0);
+            Assert.That(turret.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Activated));
+            AssertBudget(80, 0, 20);
+            Assert.That(turret.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Unchanged)); // 두 요청 모두 ON을 지정하므로 두 번째 요청이 토글되면 안 된다.
+            Assert.That(turret.IsActivated, Is.True);
+            Assert.That(turret.ReservedPower, Is.EqualTo(20));
+            AssertBudget(80, 0, 20);
+
+            Assert.That(turret.RequestActivation(false), Is.EqualTo(FieldTurretActivationResult.Deactivated));
+            Assert.That(turret.RequestActivation(false), Is.EqualTo(FieldTurretActivationResult.Unchanged));
+            Assert.That(turret.IsActivated, Is.False);
+            Assert.That(turret.ReservedPower, Is.Zero);
+            _controller.Budget.Tick(0f);
+            AssertBudget(80, 20, 0);
+            _controller.Budget.Tick(.1f);
+            AssertBudget(81, 19, 0);
+            _controller.Budget.Tick(2f);
+            AssertBudget(100, 0, 0);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OnlyFirstTurretCanReserveLastAvailablePower(bool reverse)
+        {
+            var existing = CreateTurret(80);
+            var a = CreateTurret(20, false);
+            var b = CreateTurret(20, false);
+            var first = reverse ? b : a; // 생성 순서가 아닌 요청 도착 순서로 남은 전력을 배정한다.
+            var second = reverse ? a : b;
+            AssertBudget(20, 0, 80);
+            Assert.That(first.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.Activated));
+            Assert.That(second.RequestActivation(true), Is.EqualTo(FieldTurretActivationResult.InsufficientPower));
+            Assert.That(existing.IsActivated && first.IsActivated, Is.True);
+            Assert.That(second.IsActivated, Is.False);
+            Assert.That(second.ReservedPower, Is.Zero);
+            Assert.That(existing.ReservedPower + first.ReservedPower, Is.EqualTo(100));
+            AssertBudget(0, 0, 100);
+        }
+
         [TestCase(0f, 0, 40)]
         [TestCase(25f, 10, 30)]
         [TestCase(50f, 20, 20)]
