@@ -100,6 +100,7 @@ namespace TeamHJD.Game.Bootstrap
             {
                 if (!await _app.Screens.ConfirmDepartureAsync() || lifetime.IsCancellationRequested || player == null ||
                     _app.GameFlow.Phase != GameFlowPhase.Spaceship) return;
+                if (_app.TryReadyFromDoor()) return;
                 using var input = _app.LocalInput.Acquire("SpaceshipTravel");
                 // 상대방의 확인을 기다리는 동안에는 우주선 화면을 유지합니다.
                 IsLaunchingMission = true;

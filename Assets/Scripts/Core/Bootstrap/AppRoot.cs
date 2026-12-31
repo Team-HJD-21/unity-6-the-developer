@@ -172,6 +172,7 @@ namespace TeamHJD.Game.Bootstrap
                 Services.PumpNetwork();
                 RenderGameplaySoundtrack();
                 Audio?.SetPauseMusicMix(Services.Screens.IsMenuOpen);
+                TickSos();
                 _screenPresenter?.Render();
             }
         }
@@ -207,6 +208,7 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("AppRoot has already been initialized.");
 
             Services = services ?? throw new ArgumentNullException(nameof(services));
+            if (Services.Platform is ISosLobbyService sos) _sos = new SosSession(sos);
             if (Services.Platform is SteamPlatformService steam) steam.SignedIn += OnSteamSignedIn;
             DisplaySettings = new UiDisplaySettings();
             AudioSettings = new GameAudioSettings();
@@ -232,6 +234,7 @@ namespace TeamHJD.Game.Bootstrap
                     () => _activeMission?.Recovery, UseMissionSafetyAsync,
                     TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync,
                     ReadHubParty, ChangeHubPartyAsync);
+            if (_sos != null) _screenPresenter?.BindSos(_sos, StartFromMainMenuAsync);
         }
 
         // Scene 조립부의 권위 시계를 현재 Match와 함께 보관합니다. 저장·복귀가 없어도 사용합니다.
@@ -515,6 +518,7 @@ namespace TeamHJD.Game.Bootstrap
             if (_isDisposed)
                 return;
             _isDisposed = true;
+            _sos?.Dispose();
             FinishAllyTravel();
             ForgetAlly();
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -664,6 +668,8 @@ namespace TeamHJD.Game.Bootstrap
                 Screens.ClosePlatformFailure();
                 return;
             }
+            // 메인에서 대기 중인 대원을 출격 준비가 끝난 것으로 알리지 않습니다.
+            if (_sos?.Ready == true) _sos.SetReady(_sos.Directory.CurrentLobby, false);
             if (GameFlow != null) await GameFlow.OpenMainMenuAsync();
             else await ReplaceGameplaySceneAsync(DefaultMainMenuScene);
             CompleteMissionRecovery();
@@ -722,6 +728,7 @@ namespace TeamHJD.Game.Bootstrap
         {
             if (_isDisposed || Services == null)
                 return "App is stopping.";
+            if (_sos?.Busy == true || _openingLobby) return "SOS 연결 중입니다.";
             if (_spaceshipTravel?.IsTransitioning == true && !_spaceshipTravel.IsLaunchingMission)
                 return "우주선 출입 중입니다. 이동이 끝난 뒤 요청하세요.";
             // 직접 실행한 Stage에서 연결을 시작하기 전에는 로그인 없이도 시작 화면으로 나갈 수 있다.

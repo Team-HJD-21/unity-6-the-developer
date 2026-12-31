@@ -62,12 +62,27 @@ lobbies.LeaveLobby();
 | 2인 로비 생성·초대 수락·두 사람의 출격 확인·SteamLobbyTransport | 두 PC에서 로비 멤버와 실제 연결을 교차 확인하고 역할을 바꿔 반복 |
 | 개발 모드/Steam 모드 선택과 진단 | Steam depot/비공개 branch 업로드·실제2계정 인터넷 인수 |
 
+### 게임 안에서 SOS 사용하기
+
+SOS가 유일한 출격 전 파티다. 같은 Windows 빌드에서 Steam으로 로그인한 뒤 메인 화면이나 첫 출격 전 우주선 왼쪽 아래에서 연다. 우주선에서는 Esc 메뉴의 SOS로도 연다. 임무 중 우주선에 잠시 들어간 경우, 이미 연결된 재출격, 일반 로컬 모드에서는 새 파티를 만들지 않는다.
+
+| 동작 | 상대에게 보이는 내용 | 종료 방법 |
+|---|---|---|
+| SOS 요청 → 친구 초대 → 접속 중인 친구 선택 | 지정된 친구에게 Steam 초대를 보낸다. 게임 안에서는 받은 초대를 목록 위에 놓고 알림을 띄운다. | 요청 중 → 초대 취소 |
+| SOS 요청 → 친구에게 공개 | Steam 친구가 SOS 참가 목록에서 찾는다. 개인 알림은 보내지 않는다. | 요청 중 → 공개 중지 |
+| SOS 참가 → 친구 선택 → 참가 | 한 명이 합류하면 모집을 닫고 두 화면에 동료와 2/2를 표시한다. | 동료 이름 → 나가기 → 종료 |
+| 우주선 → 출격 또는 출입구에서 확인 | 상대에게 준비 완료를 알린다. 양쪽 모두 동의한 뒤 연결을 시작한다. | 상대 준비 전에는 준비 취소 가능 |
+
+목록은 대기 중 5초 간격으로 갱신한다. 공개 목록은 Steam이 제공하는 친구의 게임·로비 정보에 의존한다. 친구의 플레이 정보가 보이지 않으면 직접 초대로도 확인한다. 화면을 닫거나 수신 알림에서 나중에를 선택해도 실제 로비와 초대는 유지된다. 마감된 초대는 목록에서 빠지며, 응답 전에 참가자가 바뀌면 화면에 남은 이전 요청으로 로비를 닫지 않는다.
+
+`SteamPlatformService.Sos`가 친구와 로비 데이터를 읽고 `SosSession`이 중복 요청 및 취소를 처리한다. `SosPresenter`와 `SosPanel`은 화면과 입력만 담당한다. `AppRoot.TickSos`가 두 사람의 준비를 확인하면 기존 `LaunchFromHubAsync`로 연결한다. Steam에서 직접 수락한 경우에도 같은 참가 경로를 거치며, 게임 안에서 수신 알림을 누른 것만으로는 참가하지 않는다.
+
 ### Windows 2인 출격 확인 순서
 
 앱은 로그인 전 `SteamPlatformService.SignedIn`을 구독한다. 첫 성공 시 `AppRoot.OnSteamSignedIn`에서 구독을 해제한 뒤 실행 인자와 초대를 한 번만 처리한다. 로그인 실패·취소 시에는 초대를 시작하지 않으며 재시도에 성공하면 같은 경로를 사용한다. 초대 처리 실패는 로그인 실패와 구분해 기록한다.
 
 1. 같은 버전의 **Startup으로 시작하는 빌드**를 양쪽에서 쓴다. Stage_1부터 여는 개발용 네트워크 검사 빌드는 UTP 회귀 검사에만 쓴다. 두 계정에 앱 권한이 있는지 확인한다.
-2. 두 PC에서 Steam을 실행한다. Host는 `-teamhjd-steam -teamhjd-invite`, Guest는 `-teamhjd-steam`으로 시작한다. Host가 Overlay에서 초대하고 Guest가 Steam에서 수락한다. AppRoot는 실행 중의 `JoinRequested` 및 시작 시 `+connect_lobby`를 받는다. 실행 인자로 `+connect_lobby`와 0이 아닌 숫자 ID가 들어오면 로컬 기본 설정이어도 Steam 초기화를 요청한다. 초대가 없는 일반 실행은 계속 `-teamhjd-steam` 또는 Steam 설정이 필요하다. 또는 두 PC 모두 `-teamhjd-steam`으로 시작하고 출격 전 우주선의 Esc 메뉴에서 **친구 초대**를 누른다. 혼자 기다릴 때는 **초대 취소**, 두 명이 모이면 **로비 나가기**로 표시한다. 취소를 누르는 사이에 친구가 들어오면 이전 요청을 무시한다. 로그인 전, 필드 임시 방문, 출격 대기 및 이미 연결된 협동 재출격에서는 초대 동작을 제공하지 않는다. 이 메뉴는 `AppRoot.InviteSteamFriendAsync()`를 사용하며 초대만으로 출격하지 않는다.
+2. 두 PC에서 Steam을 실행하고 각각 `-teamhjd-steam`으로 시작한다. 직접 초대와 친구 공개를 따로 시험한다. 개인 초대의 알림 닫기·재열기, 요청 취소, 다른 친구가 먼저 참가한 경우, 준비 취소도 확인한다. 별도로 Host의 `-teamhjd-invite` 개발 옵션은 기존 Steam 오버레이를 연다. Guest가 Steam에서 수락하면 실행 중에는 `JoinRequested`, 게임을 끈 상태에서는 `+connect_lobby`를 사용한다. 유효한 실행 인자가 있으면 기본 설정이 로컬이어도 Steam 초기화를 요청한다.
 3. 두 사람이 각자 우주선에서 출격을 확인한다. 로비장과 상대가 고정되며 실제 출격 확인 대기 한도는 60초다. Guest는 이번 준비 ID를 자기 멤버 데이터에 쓴다. Host가 Stage_1에서 수신을 연 뒤 같은 ID를 응답해야 Guest가 이동한다. 이전 준비 ID는 재사용하지 않는다. [Valve 로비 데이터](https://partner.steamgames.com/doc/api/ISteamMatchmaking)와 [초대 처리](https://partner.steamgames.com/doc/features/multiplayer/matchmaking)를 참고한다.
 4. `InitialStageNetworkBinding.ConnectLobbyAsync`가 로비장만 Host로 연다. `SteamLobbyTransport`는 기존 SDK의 [CreateListenSocketP2P와 ConnectP2P](https://partner.steamgames.com/doc/api/ISteamNetworkingSockets)를 호출한다. 네이티브 연결에서 받은 ID가 고정된 상대와 같아야 수락한다. Steam ID를 NGO 연결 번호로 직접 쓰지 않는다. 로비가 없는 기존 로컬 출격에는 기존 전송을 유지한다.
 5. Host의 로비 인원 2, NGO 씬 동기화 완료 2, 같은 Descriptor에 대한 준비 2를 각각 확인한다. 준비 제한은 GameFlow 기본 30초다. Host의 `TryPrepareMatch`와 `TryStartMatch`가 모두 통과해야 전투를 시작한다. Guest는 권위 Match를 만들지 않는다.

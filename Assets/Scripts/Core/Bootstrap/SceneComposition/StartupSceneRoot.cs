@@ -26,6 +26,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var flow = app.ConfigureGameFlow(new GameFlowRoutes(gameObject.scene.path, _spaceshipScene));
             if (flow.Phase == GameFlowPhase.Startup) flow.AdoptMainMenu();
             _view.Bind(flow, app.Screens, app.StartFromMainMenuAsync);
+            app.StartupMenu = _atmosphere;
             if (_music != null) _music.Bind(flow);
             if (_atmosphere != null) _atmosphere.Bind(app.Screens);
             if (_credits != null) _credits.Bind(flow, app.SceneTransitions, app.LocalInput, app.Screens);

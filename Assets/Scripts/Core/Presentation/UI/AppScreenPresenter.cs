@@ -39,6 +39,7 @@ namespace TeamHJD.Game.Presentation
         private readonly SceneFadePresenter _sceneFade;
         private readonly UiDisplaySettings _display;
         private readonly GameAudioSettings _audio;
+        private SosPresenter _sos;
         private readonly AlertService _alerts;
         private readonly IDisposable _alertBinding;
         private readonly bool _ownsAlerts;
@@ -47,6 +48,8 @@ namespace TeamHJD.Game.Presentation
         private TeamHJD.Game.Domain.MatchId _recoveryMatch;
         private bool _disposed, _actionPending;
         private string _actionFailure;
+
+        public bool IsSceneCoverVisible => !_disposed && (_sceneFade.IsVisible || _loadingId != 0);
 
         public AppScreenPresenter(Transform parent, ScreenManager screens, SceneFlowController scenes,
             Func<Task> restartMission, Func<Task> returnToHub, Func<Task> returnToMainMenu, Func<string> travelRestriction,
@@ -113,9 +116,18 @@ namespace TeamHJD.Game.Presentation
             else if (state.Kind == ScreenKind.Settings)
                 view = new SettingsScreenPresenter(_canvas.Screens, _style.SettingsPrefab, _display,
                     () => _screens.Close(state.Id), () => _views.Remove(state.Id), _audio);
+            else if (state.Kind == ScreenKind.Sos)
+                view = _sos.CreatePanel(() => _views.Remove(state.Id));
             else view = new View(this, state);
             _views.Add(state.Id, view); return view;
         }
+
+        public void BindSos(SosSession session, Func<Task> enterHub) =>
+            _sos = new SosPresenter(_canvas.Screens, _style, _display, _screens, session, enterHub);
+        public void OpenSos() => _sos?.Open();
+        public void ClearSos() => _sos?.Clear();
+        public void RenderSos(bool visible, bool hub, StartupControlsView title = null) => _sos?.Render(visible, hub, title);
+
         public void Render()
         {
             if (_disposed) return;
@@ -140,7 +152,8 @@ namespace TeamHJD.Game.Presentation
             }
             if (!_sceneFade.IsVisible && UIEscapeInput.WasPressedThisFrame)
             {
-                if (_screens.Top == null) _screens.ShowMenu();
+                if (_screens.Top?.Kind == ScreenKind.Sos) _sos.Back();
+                else if (_screens.Top == null) _screens.ShowMenu();
                 else if (_screens.Top.Kind != ScreenKind.Menu || !HasRecoveryFailure) _screens.Back();
             }
             foreach (var view in _views.Values)
@@ -207,6 +220,7 @@ namespace TeamHJD.Game.Presentation
             _alertBinding.Dispose();
             _alerts.Clear();
             if (_ownsAlerts) _alerts.Dispose();
+            _sos?.Dispose();
             _sceneFade.Dispose(); UnityEngine.Object.Destroy(_canvas.gameObject);
         }
 
@@ -440,7 +454,7 @@ namespace TeamHJD.Game.Presentation
                     _partyVisible = !recovering && _owner._changeParty != null && (party.Available || _partyBusy);
                     if (!_partyBusy) _displayedParty = party.Lobby;
                     bool joined = _displayedParty?.MemberIds.Count == 2;
-                    _secondaryLabel.text = !_partyVisible ? _menuSecondary : _partyBusy ? "연결 중" :
+                    _secondaryLabel.text = !_partyVisible ? _menuSecondary : _owner._sos != null ? "SOS" : _partyBusy ? "연결 중" :
                         _displayedParty == null ? "친구 초대" : joined ? "로비 나가기" : "초대 취소";
                     _view.SetSecondaryVisible(showHubReturn || _partyVisible);
                     _view.Secondary.interactable = (showHubReturn || _partyVisible) && !_partyBusy &&
