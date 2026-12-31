@@ -40,6 +40,7 @@ namespace TeamHJD.Game.FieldTurrets
                     ? TeamHJD.Game.Presentation.GameSound.MissileLaunch : TeamHJD.Game.Presentation.GameSound.TurretShot, this);
             if (_turretController?.FieldTimeSource != null)
                 FieldSimulationTime.BindSpawned(projectile, this);
+            if (projectile != null && HasStateAuthority) ProjectileSpawned?.Invoke(this, projectile);
         }
     }
 }
