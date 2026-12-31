@@ -310,12 +310,14 @@ namespace TeamHJD.Game.FieldTurrets
                 innerTransform.localRotation = rangeTransform.localRotation;
                 innerTransform.localScale = new Vector3(
                     MinimumRange * 2f / width, MinimumRange * 2f / height, localScale.z);
+                _minimumRangeRenderer.enabled = ShowRange && MinimumRange > 0f;
                 _minimumRangeRenderer.sprite = rangeRenderer.sprite;
                 _minimumRangeRenderer.sharedMaterial = rangeRenderer.sharedMaterial;
                 _minimumRangeRenderer.sortingLayerID = rangeRenderer.sortingLayerID;
                 _minimumRangeRenderer.sortingOrder = rangeRenderer.sortingOrder + 1;
                 _minimumRangeRenderer.color = new Color(1f, 0.35f, 0.25f, rangeRenderer.color.a);
             }
+            rangeRenderer.enabled = ShowRange; // Guest도 생성 직후 사거리 원이 노출되지 않도록 한다.
             _lastVisualRange = Range;
             _lastVisualMinimumRange = MinimumRange;
         }
@@ -520,10 +522,11 @@ namespace TeamHJD.Game.FieldTurrets
 
             double now = FieldSeconds;
             int maxHealth = MaxHealth;
-            int smokeCount = maxHealth > 0 ? Mathf.Clamp((int)(4L * (maxHealth - CurrentHealth) / maxHealth), 0, 3) : 0;
-            if (_statusFx == null && (IsDestroyed || smokeCount > 0 || _gunHeatStrength > 0f))
+            int visualHealth = Remote ? _remoteHealth : CurrentHealth;
+            int smokeCount = maxHealth > 0 ? Mathf.Clamp((int)(4L * (maxHealth - visualHealth) / maxHealth), 0, 3) : 0;
+            if (_statusFx == null && (VisualDestroyed || smokeCount > 0 || _gunHeatStrength > 0f))
                 _statusFx = FieldTurretStatusFx.Create(GunRenderer);
-            _statusFx?.Update(now, IsDestroyed, smokeCount, IsLocked ? 0f : _gunHeatStrength);
+            _statusFx?.Update(now, VisualDestroyed, smokeCount, VisualLocked ? 0f : _gunHeatStrength);
             UpdateHeatWave();
 
             if (_treeMask != null)
@@ -544,8 +547,8 @@ namespace TeamHJD.Game.FieldTurrets
             SpriteRenderer source = GunRenderer;
             SpriteRenderer hotParts = _statusFx?.HeatGlowRenderer;
             bool localized = hotParts != null;
-            bool showHeat = IsCoolingDown || (localized && IsActivated);
-            if (!showHeat || _gunHeatStrength <= 0f || IsLocked || IsDestroyed || heatWaveMaterial == null || source == null ||
+            bool showHeat = VisualCooling || (localized && VisualActive);
+            if (!showHeat || _gunHeatStrength <= 0f || VisualLocked || VisualDestroyed || heatWaveMaterial == null || source == null ||
                 !source.enabled || !source.gameObject.activeInHierarchy || source.forceRenderingOff || source.sprite == null)
             {
                 if (_gunHeatWave != null) _gunHeatWave.enabled = false;

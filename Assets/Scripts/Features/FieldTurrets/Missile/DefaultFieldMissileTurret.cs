@@ -10,6 +10,7 @@ public abstract partial class DefaultFieldMissileTurret : FieldTurretBase
 {   
     public override FieldTurretKind Kind => FieldTurretKind.Missile;
     [SerializeField] protected GameObject missilePrefab;
+    public override GameObject PresentationProjectile => missilePrefab;
     
     
     protected Transform[] Targets;
@@ -51,6 +52,35 @@ public abstract partial class DefaultFieldMissileTurret : FieldTurretBase
 
         ShowRange = false;
     }
+    private static readonly int[][] FrameOffsets =
+    {
+        new[] { 0, 3, 8, 3, 2 },
+        new[] { 0, 2, 2, 2, 3 },
+        new[] { 0, 1, 1, 1, 1 }
+    };
+    private Sprite _lastLauncherFrame;
+    private float _launcherOffset;
+
+    protected override void LateUpdate()
+    {
+        if (GunRenderer != null && Definition != null && _lastLauncherFrame != GunRenderer.sprite)
+        {
+            var sprite = GunRenderer.sprite;
+            var launcher = GunRenderer.transform;
+            float offset = 0;
+            if (sprite != null && sprite.texture.width == 640 && sprite.rect.size == new Vector2(128, 128)
+                && Level >= 1 && Level <= 3 && sprite.pivot.x == 64f)
+            {
+                int frame = Mathf.RoundToInt(sprite.rect.x / 128f);
+                if ((uint)frame < 5) offset = FrameOffsets[Level - 1][frame] / sprite.pixelsPerUnit;
+            }
+            launcher.localPosition += Vector3.right * ((_launcherOffset - offset) * launcher.localScale.x); // 발사구와 회전축은 고정하고 그림의 좌우 편차만 제거한다.
+            _lastLauncherFrame = sprite;
+            _launcherOffset = offset;
+        }
+        base.LateUpdate();
+    }
+
     protected override void Update()
     {
         base.Update();
