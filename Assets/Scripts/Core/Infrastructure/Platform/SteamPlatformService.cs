@@ -10,7 +10,7 @@ using Steamworks;
 
 namespace TeamHJD.Game.Infrastructure
 {
-    public sealed partial class SteamPlatformService : IPlatformRuntime, IPlatformLobbyService, IPlatformAccountSuspension
+    public sealed partial class SteamPlatformService : IPlatformRuntime, ISosLobbyService, IPlatformAccountSuspension
     {
         private static SteamPlatformService _active;
         private readonly int _thread = System.Environment.CurrentManagedThreadId;
@@ -84,6 +84,7 @@ namespace TeamHJD.Game.Infrastructure
                 {
                     if (CurrentUser != null) JoinRequested?.Invoke(value.m_steamIDLobby.ToString());
                 });
+                _invite = Callback<LobbyInvite_t>.Create(OnInvite);
                 _membersChanged = Callback<LobbyChatUpdate_t>.Create(value =>
                 {
                     if (CurrentLobby?.LobbyId == value.m_ulSteamIDLobby.ToString())
@@ -93,6 +94,8 @@ namespace TeamHJD.Game.Infrastructure
                 {
                     if (CurrentLobby?.LobbyId == value.m_ulSteamIDLobby.ToString())
                         RefreshLobby();
+                    else if (CurrentUser != null && CurrentLobby == null)
+                        ReadOffer(value);
                 });
                 LastError = null;
             }
@@ -144,6 +147,7 @@ namespace TeamHJD.Game.Infrastructure
             if (id == 0 && _suspendedUser != null) return;
             _suspendedUser = id == 0 ? user : null;
             CurrentUser = null;
+            ClearSos();
             CurrentLobby = null;
             ClearDeparture();
             foreach (var call in _calls.ToArray()) call.Abandon();
@@ -180,6 +184,9 @@ namespace TeamHJD.Game.Infrastructure
             ClearDeparture();
             _joinRequested?.Dispose();
             _joinRequested = null;
+            _invite?.Dispose();
+            _invite = null;
+            ClearSos();
             _membersChanged?.Dispose();
             _membersChanged = null;
             _lobbyChanged?.Dispose();
@@ -218,6 +225,7 @@ namespace TeamHJD.Game.Infrastructure
                 CurrentLobby = null;
                 SignedIn = null;
                 JoinRequested = null;
+                Invited = null;
             }
             finally
             {

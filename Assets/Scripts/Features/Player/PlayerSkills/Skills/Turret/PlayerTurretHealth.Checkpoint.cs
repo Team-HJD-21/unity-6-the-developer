@@ -3,9 +3,12 @@ using System;
 using System.IO;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
+using Mathf = UnityEngine.Mathf;
 
 public sealed partial class PlayerTurretHealth
 {
+    private const float LegacyBaseHealth = 100f;
+    private const float IncreasedBaseHealth = 300f;
     public EntityId EntityId => GetComponent<SceneEntityIdentity>()?.EntityId ?? default;
     internal (float maximum, float health, float hit, float scan) CaptureCheckpoint()
     {
@@ -14,8 +17,27 @@ public sealed partial class PlayerTurretHealth
     }
     internal void RestoreCheckpoint(float maximum, float health, float hit, float scan)
     {
-        if (!IsValidMaximumHealth(maximum) || !PlayerSkillCheckpointIO.Finite(health) || health <= 0 || health > maximum ||
+        if (!TryResolveCheckpointMaximum(maximum, out float resolvedMaximum) ||
+            !PlayerSkillCheckpointIO.Finite(health) || health <= 0 || health > maximum ||
             !PlayerSkillCheckpointIO.Finite(hit) || hit < 0) throw new InvalidDataException("The saved temporary turret health is invalid.");
-        _deploymentMaximum = maximum; _health = health; _hitRemaining = hit;
+        _deploymentMaximum = resolvedMaximum;
+        _health = maximum == resolvedMaximum ? health : health / maximum * resolvedMaximum;
+        _hitRemaining = hit;
+    }
+
+    // 기존 HP 100 기반 저장도 강화 단계와 남은 체력 비율을 유지합니다.
+    internal bool TryResolveCheckpointMaximum(float savedMaximum, out float maximum)
+    {
+        maximum = savedMaximum;
+        if (IsValidMaximumHealth(savedMaximum)) return true;
+        if (!Mathf.Approximately(BaseMaxHealth, IncreasedBaseHealth)) return false;
+        for (int level = 1; level <= PlayerSkillResearch.MaximumLevel; level++)
+        {
+            float multiplier = PlayerSkillResearch.MultiplierAtLevel(level);
+            if (!Mathf.Approximately(savedMaximum, LegacyBaseHealth * multiplier)) continue;
+            maximum = BaseMaxHealth * multiplier;
+            return true;
+        }
+        return false;
     }
 }

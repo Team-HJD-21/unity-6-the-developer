@@ -119,7 +119,7 @@ public sealed class PlayerTurretPlacementTests
 
     [TestCase("Bullet")]
     [TestCase("EnemyProjectile")]
-    [TestCase("PlayerHitBox")]
+    [TestCase("PlayerHurtbox")]
     public void ProjectileAndHitBoxLayersDoNotBlockPlacement(string layer)
     {
         GameObject bullet = CreateObject("Nonblocking projectile");
@@ -307,7 +307,8 @@ public sealed class PlayerTurretPlacementTests
             Assert.That(bodies[0].position.x, Is.LessThan(_origin.x - 2f));
             Assert.That(bodies[1].position.x, Is.GreaterThan(_origin.x + 2f));
             var collider = turret.GetComponent<BoxCollider2D>();
-            turret.GetComponent<PlayerTurretHealth>().TakeDamage(100f);
+            var health = turret.GetComponent<PlayerTurretHealth>();
+            health.TakeDamage(health.MaxHealth);
             Assert.That(collider.enabled, Is.False, "Destroyed turrets must immediately release the occupied space.");
         }
         finally

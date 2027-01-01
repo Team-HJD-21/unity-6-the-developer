@@ -10,11 +10,11 @@ flowchart TD
   B --> C[허브 Player와 Camera 각 1개]
   C --> D[SpaceshipExit.ExitAsync / 실제 문]
   D --> E[SpaceshipTravelService.ExitAsync]
-  E --> F[0.3초 암전 / 최소0.3초 이동 / 0.3초 복귀]
+  E --> F[로딩 0.3초 진입 / 최소 0.3초 이동 / 0.3초 복귀]
   F --> G[GameFlow.LaunchMissionAsync]
   G --> H[Stage_1 / PlayerStart에서 새 Match actor]
   H --> I[SpaceshipEnter 접촉]
-  I --> J[1인 출격: 암전 / 내부 방문 / 필드 정지]
+  I --> J[1인 출격: 로딩 / 내부 방문 / 필드 정지]
   J --> N[우주선 출구 / 같은 플레이어와 매치로 복귀]
   N --> H
   H --> K[실제 승패 / 결과 인수]
@@ -46,6 +46,6 @@ flowchart TD
 
 ## 시작 우주선에서 출격 확인
 
-`Startup.unity`의 허브는 `Assets/Scenes/Spaceship/Spaceship.unity`다. 허브 출구의 `SpaceshipExit.ExitAsync`가 Core `SpaceshipTravelService.ExitAsync`를 호출하면 `ScreenManager.ConfirmDepartureAsync`가 출격 화면을 먼저 연다. 기본 포커스는 취소다. 취소나 Esc, 화면 컨텍스트 교체는 요청을 닫는다. 출격을 누르면 화면 입력 잠금을 해제한 뒤 기존 암전 안에서 `Stage_1`을 연다. 출격 대기 중 같은 출구에서 들어온 중복 호출은 무시한다.
+`Startup.unity`의 허브는 `Assets/Scenes/Spaceship/Spaceship.unity`다. 허브 출구의 `SpaceshipExit.ExitAsync`가 Core `SpaceshipTravelService.ExitAsync`를 호출하면 `ScreenManager.ConfirmDepartureAsync`가 출격 화면을 먼저 연다. 기본 포커스는 취소다. 취소나 Esc, 화면 컨텍스트 교체는 요청을 닫는다. 출격을 누르면 화면 입력 잠금을 해제한 뒤 `SceneFadePresenter`의 로딩 화면 안에서 `Stage_1`을 연다. `CombatHudIntro`는 공용 화면이 전환을 덮고 있으면 자체 암전을 겹쳐 재생하지 않는다. 보스 연출의 별도 전환은 유지한다. 출격 대기 중 같은 출구에서 들어온 중복 호출은 무시한다.
 
 솔로 필드에서 Pause 화면을 띄우면 Match 시계를 정지하고 설정 화면을 여는 동안에도 유지한다. 화면을 닫으면 해당 Pause lease를 해제한다. 공용 필드 시계에 연결한 CU와 터렛, 전투 타이머가 함께 멈춘다. 협동 메뉴에서는 공용 플레이가 계속된다는 상태를 표시한다.

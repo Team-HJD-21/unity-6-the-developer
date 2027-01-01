@@ -31,7 +31,7 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     public event Action<WeaponType> WeaponChanged;
     public bool CanSelectWeapon => !_precisionStance && !_cryoStance && CanOperateWeapon;
     internal bool CanOperateWeapon => isActiveAndEnabled && Time.timeScale > 0 &&
-        (_control == null || _control.CanAct) && (_skills == null || _skills.CanUse);
+        (_control == null || _control.CanOperateCombat) && (_skills == null || _skills.CanUse);
     public GameObject CurrentBulletPrefab => _currentWeapon == WeaponType.Sniper ? _sniperBulletPrefab : _bulletPrefab;
     public PlayerSpannerWeapon Spanner => _spanner;
 
@@ -75,14 +75,25 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     public bool TrySelectWeapon(WeaponType weapon)
     {
         if (!CanSelectWeapon || !IsWeaponAvailable(weapon)) return false;
+        if (_control != null && _control.IsCombatReplica)
+            return _control.RequestEquip(weapon);
         if (_currentWeapon == weapon) return true;
         _currentWeapon = weapon;
         RefreshEquippedObjects();
         WeaponChanged?.Invoke(weapon);
+        _control?.ConfirmEquip(weapon);
         return true;
     }
 
     public void SelectNextWeapon() => SelectAdjacentWeapon(1);
+
+    internal void DisplayConfirmedWeapon(WeaponType weapon)
+    {
+        if (_control == null || !_control.IsCombatReplica || !IsWeaponAuthored(weapon) || _currentWeapon == weapon) return;
+        _currentWeapon = weapon;
+        RefreshEquippedObjects();
+        WeaponChanged?.Invoke(weapon);
+    }
 
     internal void RefreshLoadout()
     {
@@ -95,6 +106,7 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     public bool SelectAdjacentWeapon(int direction)
     {
         if (!CanSelectWeapon || direction == 0) return false;
+        if (_control != null && _control.IsCombatReplica) return _control.RequestAdjacentWeapon(direction);
         int slot = PlayerWeaponSlotMapping.GetSlot(_currentWeapon);
         int step = direction > 0 ? 1 : -1;
         if (slot == 0) slot = step > 0 ? 0 : 1;

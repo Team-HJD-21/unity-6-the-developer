@@ -1,3 +1,5 @@
+using System.Collections;
+using TeamHJD.Game.Presentation.Scene;
 using TMPro;
 using UnityEngine;
 
@@ -24,6 +26,46 @@ public sealed class PlayerTimeBombVisual : MonoBehaviour
     private static readonly int EffectState = Animator.StringToHash("Base Layer.effect");
 
     private void OnDestroy() => Destroy(_shockwaveMaterial);
+
+    // 게스트에는 표시만 복사합니다. 폭발 판정, 물리 충돌, 체크포인트 등록은 호스트에서만 실행합니다.
+    internal void CreateReplica(PlayerBomb owner, Vector3 point, float fuse, float radius, float duration)
+    {
+        if (_body == null || _explosionAnimator == null || _explosionAnimator.transform.parent != transform) return;
+        var root = new GameObject("Confirmed bomb");
+        FieldSimulationTime.BindSpawned(root, owner);
+        root.transform.position = point;
+        root.transform.localScale = transform.localScale;
+        var art = root.AddComponent<PlayerTimeBombVisual>();
+        art._body = root.AddComponent<SpriteRenderer>();
+        art._body.sprite = _body.sprite;
+        art._body.sharedMaterial = _body.sharedMaterial;
+        art._body.sortingLayerID = _body.sortingLayerID;
+        art._body.sortingOrder = _body.sortingOrder;
+        art._explosionAnimator = Instantiate(_explosionAnimator, root.transform, false);
+        art._explosionDiameterAtScaleOne = _explosionDiameterAtScaleOne;
+        art._explosionSpriteScale = _explosionSpriteScale;
+        art._displayFont = _displayFont;
+        art._displayOffset = _displayOffset;
+        art.StartCoroutine(art.PlayReplica(fuse, radius, duration));
+    }
+
+    private IEnumerator PlayReplica(float fuse, float radius, float duration)
+    {
+        double start = FieldSimulationTime.Seconds(this);
+        BeginFuse(fuse, radius);
+        while (FieldSimulationTime.Seconds(this) - start < fuse)
+        {
+            UpdateFuse((float)(FieldSimulationTime.Seconds(this) - start), fuse, radius);
+            yield return null;
+        }
+        PlayExplosion(radius, duration);
+        while (FieldSimulationTime.Seconds(this) - start < fuse + duration)
+        {
+            UpdateShockwave((float)(FieldSimulationTime.Seconds(this) - start) - fuse);
+            yield return null;
+        }
+        Destroy(gameObject);
+    }
 
     private void EnsureVisuals()
     {

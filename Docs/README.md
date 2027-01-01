@@ -2,9 +2,9 @@
 
 **11/15 Stage1 보스전·BGM:** [진행·제작·안전장치·실제 검수](03_team/00_reviews/boss-battle-flow-20261115.md). 현재 점유100%에서 기존 컷씬 → 실제 BossRoom → 사망 재도전 → 승리5초 → 우주선 귀환을 연결했다. [Stage 진행 API](02_architecture/02_match/stage-progression-api.md)와 [오디오 API](02_architecture/01_core/game-audio-api.md)를 함께 확인한다. 과거11/14의 자동 연결 제외 기록은 당시 범위다.
 
-**11/15 Encounter 책임 분리:** [정식 연결·명시 시험 도구 사용법](02_architecture/08_encounter/encounter-runtime-and-testing.md)과 [코드 검토·실제 검증](03_team/00_reviews/encounter-runtime-separation-20261115.md). Stage_1 제작 변경은 [#727](https://github.com/Team-HJD-21/unity-6-the-developer/pull/727)에서 원복했으며 이 분리에는 Scene 변경이 없다.
+**11/15 Encounter 책임 분리:** [정식 연결·명시 시험 도구 사용법](02_architecture/08_encounter/encounter-runtime-and-testing.md)과 [코드 검토·실제 검증](03_team/00_reviews/encounter-runtime-separation-20261115.md). Stage_1 제작 변경은 [#727](https://github.com/Team-HJD/unity-6-the-developer/pull/727)에서 원복했으며 이 분리에는 Scene 변경이 없다.
 
-**11/14–15 Core·UI 통합:** [#726](https://github.com/Team-HJD-21/unity-6-the-developer/pull/726)에 Core·전술 HUD·공용 UI·오디오 변경을 반영했고 [#730](https://github.com/Team-HJD-21/unity-6-the-developer/pull/730)에서 전술 진입·종료와 HUD 정렬을 보완했다. [Player UI API](02_architecture/06_player/player-ui-api.md)와 [Core·UI 검토 기록](03_team/00_reviews/core-ui-integration-20261114.md)을 함께 확인한다.
+**11/14–15 Core·UI 통합:** [#726](https://github.com/Team-HJD/unity-6-the-developer/pull/726)에 Core·전술 HUD·공용 UI·오디오 변경을 반영했고 [#730](https://github.com/Team-HJD/unity-6-the-developer/pull/730)에서 전술 진입·종료와 HUD 정렬을 보완했다. [Player UI API](02_architecture/06_player/player-ui-api.md)와 [Core·UI 검토 기록](03_team/00_reviews/core-ui-integration-20261114.md)을 함께 확인한다.
 
 **Stage1 제작과 연동:** [Stage1 씬 제작 가이드](02_architecture/09_world/stage1-scene-authoring.md)에서 씬 경로·타일 경계·NavMesh·그림자·터렛 가림을 확인한다. [Core 실행 지도](02_architecture/01_core/core-runtime-map.md)와 [11/14 범위 정정](01_planning/02_implementation-records/2026/11/2026-11-14-explicit-stage-transition-scope.md)은 명시적 전환 API와 실제 게임 승패 연결의 범위를 설명한다.
 
@@ -134,9 +134,9 @@ Space 대시, 미리 배치한 잔상과 하단 쿨타임 표시는 [Player Dash
 
 Player 클래스 이름과 책임 구분은 [Player 클래스 이름과 역할](02_architecture/06_player/player-class-responsibilities.md)을 참고한다.
 
-대각선 대기 호흡과 방향별 독립 스프라이트, 전체 그림 검토는 [Player 스프라이트 후속 검토](https://github.com/Team-HJD-21/unity-6-the-developer/blob/6ed4f15650965830dda1139b0a1b4b3baa0e1f78/Docs/art/player-idle-breathing-and-sprite-review.md)를 참고한다.
+대각선 대기 호흡과 방향별 독립 스프라이트, 전체 그림 검토는 [Player 스프라이트 후속 검토](https://github.com/Team-HJD/unity-6-the-developer/blob/6ed4f15650965830dda1139b0a1b4b3baa0e1f78/Docs/art/player-idle-breathing-and-sprite-review.md)를 참고한다.
 
-2026-10-30 독립 좌우 연결과 가방 하단 불꽃 보완은 [독립 좌우 자세와 제트팩 분사구](https://github.com/Team-HJD-21/unity-6-the-developer/blob/6ed4f15650965830dda1139b0a1b4b3baa0e1f78/Docs/art/player-independent-facing-review.md)를 참고한다.
+2026-10-30 독립 좌우 연결과 가방 하단 불꽃 보완은 [독립 좌우 자세와 제트팩 분사구](https://github.com/Team-HJD/unity-6-the-developer/blob/6ed4f15650965830dda1139b0a1b4b3baa0e1f78/Docs/art/player-independent-facing-review.md)를 참고한다.
 
 플레이어 8방향 대기·이동·공격·수리 프레임은 [Player Motion API](02_architecture/06_player/player-motion-api.md)를 참고한다.
 

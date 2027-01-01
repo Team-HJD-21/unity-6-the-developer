@@ -158,7 +158,7 @@ namespace TeamHJD.Game.Tests.EditMode
         public void SimultaneousCompletionsIgnoreSeedRegionAndNonCapturableCells()
         {
             var grid = MakeGrid(new[] { 2, 2, 1, 3, 3 }, new[] { 2 },
-                new[] { false, true, true, true, false });
+                capturable: new[] { false, true, true, true, false });
             var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 2);
             var result = new List<int>();
 
@@ -170,10 +170,95 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(grid.Snapshot.CaptureRatio, Is.EqualTo(1));
         }
 
-        private static RegionGridState MakeGrid(int[] ids, int[] owned, bool[] capturable = null)
+        [Test]
+        public void LossProgressReadsTheOwnedCellTimerAndClearsOnReliefOrLoss()
         {
-            var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(ids.Length * .5, .5),
-                0, ids.Length, 1, ids.Length, 1);
+            var grid = MakeGrid(new[] { 1, 1, 2 }, new[] { 0, 1 });
+            var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 0);
+            var result = new List<int>();
+            var pressure = new[] { At(0, "cu-1"), At(0, "cu-2"), At(1, "owned-1"), At(1, "owned-2"), At(2, "outside") };
+
+            rule.Tick(0, grid.Snapshot, pressure, 30, 30, result, out _, out _);
+            rule.Tick(10, grid.Snapshot, pressure, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().Cell, Is.EqualTo(1));
+            Assert.That(rule.LossProgress.Single().ElapsedSeconds, Is.EqualTo(10));
+            rule.Tick(10, grid.Snapshot, pressure, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().ElapsedSeconds, Is.EqualTo(10));
+
+            rule.Tick(11, grid.Snapshot, new[] { At(1, "owned-1") }, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress, Is.Empty);
+            rule.Tick(12, grid.Snapshot, pressure, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().ElapsedSeconds, Is.Zero);
+            Assert.That(rule.Tick(42, grid.Snapshot, pressure, 30, 30, result, out _, out _), Is.True);
+            Assert.That(rule.LossProgress, Is.Empty);
+            Assert.That(result, Is.EqualTo(new[] { 0 }));
+        }
+
+        [Test]
+        public void PressureExposesEachObservedEntryAndKeepsItOnlyWhileEnemiesRemain()
+        {
+            var grid = MakeGrid(Enumerable.Repeat(1, 9).ToArray(), new[] { 3, 4 }, 3);
+            var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 3);
+            var result = new List<int>();
+            rule.Tick(0, grid.Snapshot, new[] { At("north-1", 1.5, 2.5), At("north-2", 1.6, 2.6), At("east", 2.5, 1.5) },
+                30, 30, result, out _, out _);
+            var inside = new[] { At("north-1", 1.5, 1.5), At("north-2", 1.6, 1.6), At("east", 1.8, 1.5) };
+            rule.Tick(1, grid.Snapshot, inside, 30, 30, result, out _, out _);
+            rule.Tick(3, grid.Snapshot, inside, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().ElapsedSeconds, Is.EqualTo(2));
+            Assert.That(rule.PressureEntries, Is.EquivalentTo(new[] { (4, 7, 4), (4, 5, 4) }));
+
+            var eastAndSpawnedInside = new[] { inside[2], At("spawned-inside", 1.4, 1.7) };
+            rule.Tick(4, grid.Snapshot, eastAndSpawnedInside, 30, 30, result, out _, out _);
+            Assert.That(rule.PressureEntries.Single(), Is.EqualTo((4, 5, 4)));
+            grid.Apply(new[] { 3, 4, 5 }, RegionCaptureUpdateMode.Replace);
+            rule.Tick(5, grid.Snapshot, eastAndSpawnedInside, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().Cell, Is.EqualTo(4));
+            Assert.That(rule.PressureEntries, Is.Empty);
+        }
+
+        [Test]
+        public void EnemiesMovingDeeperKeepTheirDifferentFrontlineEntrances()
+        {
+            var grid = MakeGrid(Enumerable.Repeat(1, 9).ToArray(), new[] { 3, 4, 5 }, 3);
+            var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 3);
+            var result = new List<int>();
+            rule.Tick(0, grid.Snapshot, new[] { At("north", 1.5, 2.5), At("south", 2.5, .5) }, 30, 30, result, out _, out _);
+            rule.Tick(1, grid.Snapshot, new[] { At("north", 1.5, 1.5), At("south", 2.5, 1.5) }, 30, 30, result, out _, out _);
+            rule.Tick(2, grid.Snapshot, new[] { At("north", 2.2, 1.5), At("south", 2.5, 1.5) }, 30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().Cell, Is.EqualTo(5));
+            Assert.That(rule.PressureEntries, Is.EquivalentTo(new[] { (5, 7, 4), (5, 2, 5) }));
+        }
+
+        [Test]
+        public void DiagonalSamplesUseTheSideCrossedLastToEnterTheThreatenedCell()
+        {
+            var grid = MakeGrid(Enumerable.Repeat(1, 9).ToArray(), new[] { 3, 4 }, 3);
+            var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 3);
+            var result = new List<int>();
+            rule.Tick(0, grid.Snapshot, new[] { At("north", 2.01, 2.6), At("east", 2.5, 2.05) }, 30, 30, result, out _, out _);
+            rule.Tick(1, grid.Snapshot, new[] { At("north", 1.8, 1.9), At("east", 1.95, 1.8) }, 30, 30, result, out _, out _);
+            Assert.That(rule.PressureEntries, Is.EquivalentTo(new[] { (4, 7, 4), (4, 5, 4) }));
+        }
+
+        [Test]
+        public void SpawningInsideAndUnobservedCrossingsStillReportLossWithoutAnEntrySide()
+        {
+            var grid = MakeGrid(Enumerable.Repeat(1, 12).ToArray(), new[] { 5, 6 }, 3);
+            var rule = new AdjacentCellCapture(grid.Snapshot.Definition, 5);
+            var result = new List<int>();
+            rule.Tick(0, grid.Snapshot, new[] { At("jump", .5, .5), At("corner", 3.5, 2.5) }, 30, 30, result, out _, out _);
+            rule.Tick(1, grid.Snapshot, new[] { At("jump", 2.5, 1.5), At("corner", 2.5, 1.5), At("spawn", 2.3, 1.4) },
+                30, 30, result, out _, out _);
+            Assert.That(rule.LossProgress.Single().Cell, Is.EqualTo(6));
+            Assert.That(rule.PressureEntries, Is.Empty);
+        }
+
+        private static RegionGridState MakeGrid(int[] ids, int[] owned, int rows = 1, bool[] capturable = null)
+        {
+            int columns = ids.Length / rows;
+            var geometry = new BattlefieldGridConfiguration(new BattlefieldPoint(columns * .5, rows * .5),
+                0, columns, rows, columns, rows);
             var state = new RegionGridState(new MatchId("connected-capture"), Guid.NewGuid(),
                 new RegionGridDefinition(geometry, ids, capturable));
             state.Apply(owned, RegionCaptureUpdateMode.Replace);
@@ -182,5 +267,8 @@ namespace TeamHJD.Game.Tests.EditMode
 
         private static EnemySpatialInput At(int cell, string id) =>
             new(new EntityId(id), new BattlefieldPoint(cell + .5, .5));
+
+        private static EnemySpatialInput At(string id, double x, double y) =>
+            new(new EntityId(id), new BattlefieldPoint(x, y));
     }
 }

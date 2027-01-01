@@ -7,6 +7,7 @@ public sealed class PlayerFieldSkillTests
 {
     private GameObject _instance;
     private PlayerFieldDevice _device;
+    private SpriteRenderer _first, _second;
     private readonly Vector3 _start = new Vector3(5000, 5000, 0);
     private Vector3 End => _start + new Vector3(3, 2, 0);
     [SetUp]
@@ -14,6 +15,10 @@ public sealed class PlayerFieldSkillTests
     {
         _instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/EnergyBarrier.prefab"));
         _device = _instance.GetComponent<PlayerFieldDevice>();
+        // 각 방출기 아래에는 설치 연출용 스프라이트도 있으므로 장치에 연결된 두 본체만 검사합니다.
+        var data = new SerializedObject(_device);
+        _first = (SpriteRenderer)data.FindProperty("_firstEmitter").objectReferenceValue;
+        _second = (SpriteRenderer)data.FindProperty("_secondEmitter").objectReferenceValue;
         _device.Initialize(PlayerFieldDeviceKind.Barrier, _start, End, .3f, 300, 8);
         Physics2D.SyncTransforms();
     }
@@ -22,22 +27,22 @@ public sealed class PlayerFieldSkillTests
     [Test]
     public void Emitters_ArePlacedAtEndpoints()
     {
-        var bodies = _instance.GetComponentsInChildren<SpriteRenderer>();
-        Assert.That(bodies.Length, Is.EqualTo(2));
-        Assert.That(Vector3.Distance(bodies[0].transform.position, _start), Is.LessThan(.001f));
-        Assert.That(Vector3.Distance(bodies[1].transform.position, End), Is.LessThan(.001f));
+        Assert.That(_first, Is.Not.Null);
+        Assert.That(_second, Is.Not.Null.And.Not.SameAs(_first));
+        Assert.That(Vector3.Distance(_first.transform.position, _start), Is.LessThan(.001f));
+        Assert.That(Vector3.Distance(_second.transform.position, End), Is.LessThan(.001f));
     }
     [Test]
     public void Emitters_KeepUprightRotation()
     {
-        foreach (var body in _instance.GetComponentsInChildren<SpriteRenderer>())
+        foreach (var body in new[] { _first, _second })
             Assert.That(Quaternion.Angle(body.transform.rotation, Quaternion.identity), Is.LessThan(.001f));
     }
     [Test]
     public void VisualEnlargement_DoesNotScaleCollisionRoot()
     {
         Assert.That(Vector3.Distance(_instance.transform.localScale, Vector3.one), Is.LessThan(.001f));
-        foreach (var body in _instance.GetComponentsInChildren<SpriteRenderer>())
+        foreach (var body in new[] { _first, _second })
             Assert.That(body.transform.localScale.x, Is.EqualTo(2.5f).Within(.001f));
     }
     [Test]
@@ -59,7 +64,7 @@ public sealed class PlayerFieldSkillTests
     }
     [TestCase("PlayerFeetBox", true)]
     [TestCase("Bullet", true)]
-    [TestCase("PlayerHitBox", true)]
+    [TestCase("PlayerHurtbox", true)]
     [TestCase("EnemyHurtbox", true)]
     [TestCase("EnemyFeetBox", false)]
     public void Collision_OnlyBlocksEnemies(string layerName, bool passes)

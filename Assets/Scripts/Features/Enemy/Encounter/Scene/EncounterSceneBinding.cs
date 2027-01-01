@@ -407,12 +407,13 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         }
         string result;
         EncounterExecutionSummary summary;
+        FieldBossSpawnResult fieldBossResult = null;
         bool prepared = _pendingSpawns.TryGetValue(request.Context.RequestId, out var pending) && pending.Prepared != null;
         bool succeeded = prepared
             ? _pipeline.ExecutePrepared(snapshot, region, pending.Prepared, context, out result, out summary)
             : request.EventPresetSetCount > 0
             ? _pipeline.SpawnEventPreset(snapshot, region, request.PresetId.Value, request.EventPresetSetCount,
-                context, out result, out summary)
+                context, out result, out summary, out fieldBossResult)
             : request.UsesAutomaticComposition
             ? _pipeline.SpawnRequest(snapshot, region, request.MaximumEnemyCount, selectionSettings,
                 _squadRandom, context, out result, out summary, environmentProfile)
@@ -421,7 +422,12 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         Emit(succeeded ? GameDiagnosticKind.RequestCompleted : GameDiagnosticKind.RequestFailed, context,
             planned: summary.PlannedCount, actual: summary.SpawnedCount, message: summary.ResultCode + ": " + result,
             spawnDecision: summary.SpawnDecision);
-            EncounterRequestStatus status = summary.PlannedCount > 0 && summary.SpawnedCount == summary.PlannedCount
+        // 재응답에는 최초 생성 수를 돌려주되, 위 진단에는 이번 요청으로 새로 생성한 수만 기록합니다.
+        if (fieldBossResult?.Succeeded == true && summary.SpawnedCount == 0)
+            return new EncounterRequestResult(request.Context.RequestId, executionSequence, snapshot.Revision,
+                EncounterRequestStatus.Spawned, fieldBossResult.ActorIds.Count, fieldBossResult.ActorIds.Count,
+                result, isReplay: true, environmentRevision: environment?.Revision ?? 0);
+        EncounterRequestStatus status = summary.PlannedCount > 0 && summary.SpawnedCount == summary.PlannedCount
             ? EncounterRequestStatus.Spawned : summary.SpawnedCount > 0 ? EncounterRequestStatus.PartialSpawn :
             summary.ResultCode == "UnsupportedDelivery" ? EncounterRequestStatus.UnsupportedDelivery :
             summary.ResultCode == "UnsupportedOrigin" ? EncounterRequestStatus.UnsupportedOrigin :
@@ -454,6 +460,7 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
             snapshot: _snapshotProvider, getPlayerViewBounds: _getPlayerViewBounds);
         // 이벤트도 일반 요청과 같은 Host 권한과 요청 장부를 사용하도록 현재 매치의 연결을 전달합니다.
         _pipeline.BindEvents(this, _authorityIssuer, CanSubmitEvent, EventSettings);
+        _pipeline.BindFieldBossSquads(_fieldBossSquad33, _fieldBossSquad66);
         _pipeline.Executor?.SpawnPointList.ResetRegionGroups();
         TryReadRegion(out _, out _);
         if (_pipeline.Executor != null)

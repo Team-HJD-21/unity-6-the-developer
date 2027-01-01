@@ -19,7 +19,7 @@ namespace TeamHJD.Game.FieldTurrets
             useTriggers = false
         };
         private static readonly List<RaycastHit2D> SightHits = new();
-        private static readonly List<(Collider2D Collider, float Distance)> TargetDistances = new();
+        private static readonly List<(Collider2D Collider, float DistanceSquared)> TargetDistances = new();
 
         internal static bool HasClearLineOfSight(Vector2 origin, Vector2 target, Transform observer)
         {
@@ -77,10 +77,11 @@ namespace TeamHJD.Game.FieldTurrets
                 Vector2 offset = (Vector2)candidate.transform.position - origin;
                 float distanceSquared = offset.sqrMagnitude;
                 if (distanceSquared >= minSquared && distanceSquared <= maxSquared)
-                    TargetDistances.Add((candidate, Mathf.Sqrt(distanceSquared)));
+                    TargetDistances.Add((candidate, distanceSquared));
             }
 
-            TargetDistances.Sort(static (left, right) => left.Distance.CompareTo(right.Distance));
+            if (TargetDistances.Count > 1) // 거리 순서만 필요하므로 제곱값으로 비교한다.
+                TargetDistances.Sort(static (left, right) => left.DistanceSquared.CompareTo(right.DistanceSquared));
             results.Clear();
             foreach (var target in TargetDistances)
                 results.Add(target.Collider);

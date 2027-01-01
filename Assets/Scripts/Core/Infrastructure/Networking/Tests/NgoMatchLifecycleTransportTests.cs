@@ -62,6 +62,23 @@ namespace TeamHJD.Game.Infrastructure.Tests
             bytes = MatchLifecycleCodec.Encode(Descriptor()); Array.Resize(ref bytes, bytes.Length + 1);
             Assert.Throws<FormatException>(() => MatchLifecycleCodec.Decode(bytes, out _, out _, out _));
         }
+
+        [Test]
+        public void ReadyCarriesOnlyBoundedSkillLevelsCandidatesAndEquippedSlots()
+        {
+            var descriptor = Descriptor();
+            var skills = new MatchSkillLoadout(new byte[] { 0, 1, 2 }, new byte[] { 1, 2, 0, 0 }, 1, 2);
+            var signal = new MatchLifecycleSignal(descriptor.Config.MatchId, descriptor.DescriptorId, skills: skills);
+            var payload = MatchLifecycleCodec.Encode(MatchLifecycleSignalKind.Ready, signal);
+            MatchLifecycleCodec.Decode(payload, out _, out var kind, out var decoded);
+            Assert.That(kind, Is.EqualTo(MatchLifecycleSignalKind.Ready));
+            Assert.That(decoded.Skills.Level(2), Is.EqualTo(2));
+            Assert.That(decoded.Skills.Candidates, Is.EqualTo(new byte[] { 1, 2, 0, 0 }));
+            Assert.That((decoded.Skills.Q, decoded.Skills.E), Is.EqualTo(((byte)1, (byte)2)));
+            Assert.Throws<ArgumentException>(() => MatchLifecycleCodec.Encode(MatchLifecycleSignalKind.Started, signal));
+            payload[payload.Length - 1] = 20;
+            Assert.Throws<FormatException>(() => MatchLifecycleCodec.Decode(payload, out _, out _, out _));
+        }
         [Test]
         public void CompletionReasonRoundTripsAndOldPayloadHasUnspecifiedReason()
         {
@@ -151,8 +168,10 @@ namespace TeamHJD.Game.Infrastructure.Tests
                     bindings = new[] { original.Participants[0],
                         new MatchParticipantBinding(clientManager.LocalClientId, original.Participants[1].PlayerId, false) };
                 }
+                var submitted = new MatchSkillLoadout(new byte[] { 0, 1, (byte)(cycle + 1) }, new byte[] { 1, 2, 0, 0 }, 1, 2);
                 Assert.That(_host.TryPrepare(original.Config, original.RegionGrid,
-                    cycle == 0 ? RegionPolicyMode.Dynamic : RegionPolicyMode.Static, bindings), Is.True);
+                    cycle == 0 ? RegionPolicyMode.Dynamic : RegionPolicyMode.Static, bindings,
+                    skills => skills?.E == 2), Is.True);
                 _host.MarkLocalReady(); Assert.That(_host.TryStart(), Is.False);
                 deadline = Time.realtimeSinceStartup + 20;
                 while (_client.Descriptor == null && Time.realtimeSinceStartup < deadline) { Pump(); yield return null; }
@@ -161,9 +180,12 @@ namespace TeamHJD.Game.Infrastructure.Tests
                 Assert.That(_client.Descriptor.Config.MatchId, Is.EqualTo(_host.Descriptor.Config.MatchId));
                 Assert.That(_client.Descriptor.Config.RandomSeed, Is.EqualTo(41));
                 Assert.That(_client.Descriptor.RegionGrid.RegionIds, Is.EqualTo(original.RegionGrid.RegionIds));
-                Assert.That(_client.MarkLocalReady(), Is.True);
+                Assert.That(_host.GetGuestSkills(clientManager.LocalClientId), Is.Null);
+                Assert.That(_client.MarkLocalReady(submitted), Is.True);
                 deadline = Time.realtimeSinceStartup + 20;
                 while (!_host.CanStart && Time.realtimeSinceStartup < deadline) { Pump(); yield return null; }
+                Assert.That(_host.GetGuestSkills(clientManager.LocalClientId)?.Level(2), Is.EqualTo(cycle + 1));
+                Assert.That(_host.GetGuestSkills(hostManager.LocalClientId), Is.Null);
                 Assert.That(_host.TryStart(), Is.True);
                 deadline = Time.realtimeSinceStartup + 20;
                 while (_client.Phase != NetworkMatchPhase.Running && Time.realtimeSinceStartup < deadline) { Pump(); yield return null; }

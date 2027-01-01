@@ -91,6 +91,65 @@ public sealed class PlayerGroundMovementTests
     }
 
     [Test]
+    public void AdjacentMapsSupportBothFeetAcrossTheSeamButNotARealGap()
+    {
+        _grid.transform.position = new Vector3(1000, 1000);
+        _ground.gameObject.AddComponent<WalkableGround>();
+        var deck = new GameObject("Deck", typeof(Tilemap), typeof(WalkableGround)).GetComponent<Tilemap>();
+        deck.transform.SetParent(_grid.transform, false);
+        deck.SetTile(Vector3Int.zero, _tile);
+        deck.transform.localPosition = new Vector3(4, .16f, 3);
+        var ground = PlayerGroundMovement.Find(_grid.scene);
+        var feet = new Bounds(new Vector3(1004, 1000.5f, -15), new Vector3(.8f, .4f));
+        Assert.That(ground.Contains(feet), Is.True);
+        Assert.That(PlayerTurretPlacementRules.IsOnGround(_ground, feet), Is.False);
+        Assert.That(PlayerTurretPlacementRules.IsOnGround(deck, feet), Is.False);
+        deck.transform.localPosition += Vector3.right * .05f;
+        Assert.That(ground.Contains(feet), Is.False, "양 끝이 지면 위여도 가운데 물이 있으면 막습니다.");
+        deck.transform.localPosition -= Vector3.right * .12f;
+        Assert.That(ground.Contains(feet), Is.True);
+        deck.SetTile(Vector3Int.zero, null);
+        Assert.That(ground.Contains(feet), Is.False);
+    }
+
+    [Test]
+    public void StageTwoMarkedGroundAllowsBothDirectionsOnAllThreeBridges()
+    {
+        var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Gameplay/Stage_2.unity");
+        try
+        {
+            var grid = scene.GetRootGameObjects().Single(root => root.name == "Core").transform.Find("Grid");
+            var land = grid.Find("Field_Map_Base").GetComponent<Tilemap>();
+            var deck = grid.Find("Field_Map_Bridge/Bridge_Deck").GetComponent<Tilemap>();
+            Assert.That(land.TryGetComponent<WalkableGround>(out _), Is.True);
+            Assert.That(deck.TryGetComponent<WalkableGround>(out _), Is.True);
+            var ground = PlayerGroundMovement.Find(scene);
+            var passages = land.transform.Find("Bridge_Passage_Colliders").GetComponentsInChildren<BoxCollider2D>();
+            Assert.That(passages.Length, Is.EqualTo(3));
+            foreach (var passage in passages)
+            {
+                var middle = passage.transform.TransformPoint(passage.offset);
+                var feet = new Bounds(middle, new Vector3(.8f, .4f));
+                Assert.That(PlayerTurretPlacementRules.IsOnGround(land, feet), Is.False, passage.name);
+                Assert.That(ground.Contains(feet), Is.True, passage.name);
+                var across = Vector3.right * passage.size.x;
+                feet.center = middle - across * .5f;
+                Assert.That(PlayerTurretPlacementRules.IsOnGround(land, feet), Is.True, passage.name);
+                Assert.That(ground.ConstrainVelocity(feet, across, 1f), Is.EqualTo((Vector2)across), passage.name);
+                feet.center = middle + across * .5f;
+                Assert.That(PlayerTurretPlacementRules.IsOnGround(land, feet), Is.True, passage.name);
+                Assert.That(ground.ConstrainVelocity(feet, -across, 1f), Is.EqualTo((Vector2)(-across)), passage.name);
+                feet.center = middle + Vector3.up * 6;
+                Assert.That(ground.Contains(feet), Is.False, passage.name);
+            }
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
     public void BossRoomUsesTheFloorAndAllowsMovementFromBothArrivalPoints()
     {
         const string path = "Assets/Scenes/Gameplay/BossRoom/Stage_1_BossRoom.unity";

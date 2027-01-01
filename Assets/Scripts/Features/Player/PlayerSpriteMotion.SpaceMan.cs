@@ -15,6 +15,12 @@ public sealed partial class PlayerSpriteMotion
     private bool _spaceManFacingRight;
 
     public bool UsesSpaceManBody => _useSpaceManBody && HasFrames(_spaceManSide);
+    internal Sprite PartnerFrame(ref float phase, bool moving)
+    {
+        if (!UsesSpaceManBody) return null;
+        phase = Mathf.Repeat(phase + Time.deltaTime * (moving ? _spaceManMoveFps : _spaceManIdleFps), _spaceManSide.Length);
+        return _spaceManSide[(int)phase];
+    }
     public PlayerAimFacing SpaceManFacing => _spaceManFacingRight ? PlayerAimFacing.Right : PlayerAimFacing.Left;
     public float ToolActionProgress => IsPlayingToolAction
         ? Mathf.Clamp01(_elapsed / Mathf.Max(.01f, CurrentClip.length)) : 0f;

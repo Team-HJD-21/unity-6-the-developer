@@ -19,7 +19,11 @@ public abstract class PlayerSkillBase : MonoBehaviour
     protected virtual void Awake() { _controller = GetComponent<PlayerSkillController>(); _control = GetComponent<PlayerControlState>(); }
     public bool TryUseSkill()
     {
-        if (!FieldSimulationTime.CanAdvance(this) || !isActiveAndEnabled || !IsReady) return false;
+        if (ControlState != null && ControlState.IsCombatReplica && this is not (PlayerPlacementSkillBase or PlayerTurretSkill))
+            return false;
+        // 게스트의 설치 UI도 호스트가 계산한 스킬별 준비 조건을 따릅니다.
+        if (!FieldSimulationTime.CanAdvance(this) || !isActiveAndEnabled ||
+            !(Controller?.ReplicaSkill(Id)?.IsReady ?? IsReady)) return false;
         if (Controller != null)
         {
             if (!Controller.CanUse || Controller.IsExclusiveSkillActive || !Controller.Loadout.Contains(Id)) return false;

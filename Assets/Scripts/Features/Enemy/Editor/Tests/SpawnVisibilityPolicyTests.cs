@@ -213,12 +213,38 @@ public sealed class SpawnVisibilityPolicyTests
         Assert.That(reason, Does.Contain("PlayerView"));
     }
 
+    /// <summary>같은 분대가 확보한 자리는 건너뛰고, 빈 자리가 없을 때도 한 마리당 16회 안에 탐색을 끝냅니다.</summary>
+    [TestCase(true, 2)]
+    [TestCase(false, 16)]
+    public void TryResolvePoint_RespectsReservedPositionsWithinSampleLimit(bool leftIsFree, int expectedSamples)
+    {
+        var point = CreatePointOnNavMesh();
+        var random = new AlternatingOffsetRandom();
+        bool resolved = EnemySpawnPlacementPolicy.TryResolvePoint(point, random, null, out var position, out var reason,
+            isPositionAvailable: candidate => leftIsFree && candidate.x < point.Position.x);
+        Assert.That(resolved, Is.EqualTo(leftIsFree));
+        Assert.That(random.SampleCount, Is.EqualTo(expectedSamples));
+        if (resolved) Assert.That(position.x, Is.LessThan(point.Position.x));
+        else Assert.That(reason, Does.Contain("squad position"));
+    }
+
     /// <summary>현재 씬의 이동면과 겹치지 않는 위치에 테스트용 XY 이동면을 등록하고 종료 시 해제합니다.</summary>
     /// <returns>임시 이동면 가운데에 배치한 반경 1의 활성 스폰 지점입니다.</returns>
     private SpawnPoint CreatePointOnNavMesh()
     {
-        // 원점에서 이동면을 만든 뒤 등록할 때만 멀리 옮겨 기존 씬과 좌표 정밀도의 영향을 줄입니다.
         var origin = new Vector3(10000f, 10000f, 0f);
+        _navigationInstance = AddTestNavMesh(origin, out _navigationData);
+        _spawnPointObject = new GameObject("Spawn visibility test");
+        _spawnPointObject.transform.position = origin;
+        return _spawnPointObject.AddComponent<SpawnPoint>();
+    }
+
+    /// <summary>배치와 네트워크 생성 테스트에서 같은 조건으로 사용할 임시 XY 이동면을 원점에서 구워 지정 위치에 등록합니다.</summary>
+    /// <param name="origin">테스트 스폰 지점을 둘 이동면 중심의 월드 좌표입니다.</param>
+    /// <param name="data">등록 해제 후 호출자가 제거할 임시 데이터입니다.</param>
+    /// <returns>테스트 종료 시 호출자가 해제할 이동면입니다.</returns>
+    internal static NavMeshDataInstance AddTestNavMesh(Vector3 origin, out NavMeshData data)
+    {
         var rotation = Quaternion.Euler(-90f, 0f, 0f);
         var surface = new NavMeshBuildSource
         {
@@ -226,15 +252,13 @@ public sealed class SpawnVisibilityPolicyTests
             transform = Matrix4x4.TRS(Vector3.forward * .5f, rotation, Vector3.one),
             size = new Vector3(30f, 1f, 30f)
         };
-        _navigationData = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0),
+        data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0),
             new List<NavMeshBuildSource> { surface }, new Bounds(Vector3.zero, new Vector3(32f, 4f, 32f)),
             Vector3.zero, rotation);
-        Assert.That(_navigationData, Is.Not.Null);
-        _navigationInstance = NavMesh.AddNavMeshData(_navigationData, origin, rotation);
-        Assert.That(_navigationInstance.valid, Is.True);
-        _spawnPointObject = new GameObject("Spawn visibility test");
-        _spawnPointObject.transform.position = origin;
-        return _spawnPointObject.AddComponent<SpawnPoint>();
+        Assert.That(data, Is.Not.Null);
+        var instance = NavMesh.AddNavMeshData(data, origin, rotation);
+        Assert.That(instance.valid, Is.True);
+        return instance;
     }
 
     /// <summary>InsideUnitCircle이 반경의 절반 거리에서 오른쪽과 왼쪽을 번갈아 추첨하도록 난수를 공급합니다.</summary>

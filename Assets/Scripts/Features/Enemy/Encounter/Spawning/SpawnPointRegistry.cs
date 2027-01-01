@@ -1,12 +1,12 @@
-// Scene에서 발견한 생성 지점을 고유 ID로 등록하고 조회합니다.
-// 비활성/점령 상태도 보관하되 Planner에는 현재 생성 가능한 지점만 제공합니다.
+// Executor가 씬의 스폰 지점을 갱신할 때 등록 순서와 고유 ID별 조회 정보를 함께 관리합니다.
+// Planner는 목록에서 후보를 추리고 Executor는 후보 ID로 지점을 찾아 실행 직전의 생성 가능 여부를 확인합니다.
 using System;
 using System.Collections.Generic;
 
 namespace TeamHJD.Game.Domain
 {
     /// <summary>
-    /// 씬에 배치된 스폰 지점 목록을 보관하고 고유 식별 값으로 조회할 수 있게 제공한다.
+    /// 비활성 또는 점령된 지점도 등록 상태로 유지하고, 지역별 생성 제한을 각 지점에 적용합니다.
     /// </summary>
     public class SpawnPointRegistry
     {
@@ -23,6 +23,8 @@ namespace TeamHJD.Game.Domain
         }
 
         private readonly List<SpawnPoint> spawnPoints = new();
+        // 대체 지점을 시도할 때마다 목록을 순회하지 않도록 등록이 끝난 ID를 대소문자까지 구분해 보관합니다.
+        private readonly Dictionary<string, SpawnPoint> spawnPointsById = new(StringComparer.Ordinal);
         private IReadOnlyList<RegionGroup> regionGroups = Array.Empty<RegionGroup>();
         private readonly Dictionary<int, bool> regionSpawnStates = new();
         private RegionGridDefinition regionDefinition;
@@ -125,11 +127,10 @@ namespace TeamHJD.Game.Domain
         }
 
         /// <summary>
-        /// Executor가 같은 Scene에서 찾은 스폰 지점으로 등록 목록을 교체한다.
-        /// 점령 상태에 관계없이 모두 보관하며, 사용 가능 여부는 조회 시 확인한다.
-        /// 지점 목록이 바뀌면 기존 Region 정의로 그룹과 허용 상태를 다시 적용한다.
+        /// Executor가 씬을 다시 탐색하면 중복되거나 비어 있는 ID를 보정한 뒤 조회 정보를 갱신합니다.
+        /// 지점의 구성이나 순서가 바뀐 경우에만 지역 그룹과 생성 제한을 다시 적용합니다.
         /// </summary>
-        /// <param name="points">등록할 스폰 지점 목록.</param>
+        /// <param name="points">비활성 지점을 포함한 현재 씬의 지점입니다. null이면 모든 등록을 해제합니다.</param>
         public void Initialize(IEnumerable<SpawnPoint> points)
         {
             var nextSpawnPoints = new List<SpawnPoint>();
@@ -144,6 +145,11 @@ namespace TeamHJD.Game.Domain
                     nextSpawnPoints.Add(point);
                 }
             }
+
+            // 같은 객체도 편집기에서 ID만 바뀔 수 있습니다. 목록이 같아도 이전 키와 제거된 지점은 남기지 않습니다.
+            spawnPointsById.Clear();
+            foreach (SpawnPoint point in nextSpawnPoints)
+                spawnPointsById.Add(point.SpawnPointId, point);
 
             if (HasSameSpawnPoints(nextSpawnPoints))
                 return;
@@ -221,21 +227,16 @@ namespace TeamHJD.Game.Domain
         }
 
         /// <summary>
-        /// 고유 식별 값과 일치하는 스폰 지점을 조회한다.
+        /// 등록된 고유 ID로 지점을 찾습니다. 등록 이후 파괴되었거나 ID가 변경된 지점은 이전 ID로 반환하지 않습니다.
         /// </summary>
-        /// <param name="spawnPointId">조회할 스폰 지점의 고유 식별 값.</param>
-        /// <param name="spawnPoint">조회에 성공한 스폰 지점.</param>
-        /// <returns>일치하는 스폰 지점이 있으면 <see langword="true"/>, 없으면 <see langword="false"/>.</returns>
+        /// <param name="spawnPointId">대소문자를 구분하는 등록 ID입니다.</param>
+        /// <param name="spawnPoint">등록된 지점입니다. 조회에 실패하면 null입니다.</param>
+        /// <returns>현재 ID가 일치하는 지점이 있으면 true입니다. 생성 가능 여부는 호출자가 별도로 확인합니다.</returns>
         public bool TryGetSpawnPoint(string spawnPointId, out SpawnPoint spawnPoint)
         {
-            foreach (SpawnPoint sp in spawnPoints)
-            {
-                if (sp != null && sp.SpawnPointId == spawnPointId)
-                {
-                    spawnPoint = sp;
-                    return true;
-                }
-            }
+            if (spawnPointId != null && spawnPointsById.TryGetValue(spawnPointId, out spawnPoint) &&
+                spawnPoint != null && spawnPoint.SpawnPointId == spawnPointId)
+                return true;
 
             spawnPoint = null;
             return false;

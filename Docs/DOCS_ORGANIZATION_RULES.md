@@ -17,7 +17,7 @@
 | `03_team/` | 담당 영역, 협업 절차, Issue 분류·Review 규칙 | [Team Workflow](03_team/TEAM_WORKFLOW.md) |
 | `04_development/` | 개발·런타임 검증 지침 | [Unity 런타임 테스트](04_development/unity-runtime-test-guidelines.md) |
 | `05_tooling/` | 팀 공통 Unity·CLI 설치, 패키지 복원과 환경 오류 해결 절차 | [Unity Tooling Setup](05_tooling/UNITY_TOOLING_SETUP.md) |
-| `94_art/` | 아트 검토 문서와 미리보기 | [플레이어 스프라이트 검토](https://github.com/Team-HJD-21/unity-6-the-developer/blob/6ed4f15650965830dda1139b0a1b4b3baa0e1f78/Docs/art/player-idle-breathing-and-sprite-review.md) |
+| `94_art/` | 아트 검토 문서와 미리보기 | [플레이어 스프라이트 검토](https://github.com/Team-HJD/unity-6-the-developer/blob/6ed4f15650965830dda1139b0a1b4b3baa0e1f78/Docs/art/player-idle-breathing-and-sprite-review.md) |
 | `95_licenses/`, `96_images/`, `97_screenshots/`, `98_videos/` | 라이선스, 문서 이미지, 스크린샷, 영상 | [PCG 라이선스](95_licenses/pcg32-LICENSE.txt) |
 | `99_archive/` | 현행 기준에 반영을 마친 회의 요약, 종료된 Sprint, 모집 자료와 레거시 분석 | [9월 26일 회의 요약](99_archive/2026-09-26-stage1-planning.md) |
 | `99_archive/planning-links/` | 보관된 비회의 계획·구현 기록의 안내 | [Stage 1 PoC 통합 준비표 안내](99_archive/planning-links/2026-10-07-stage1-poc-integration-prep.md) |

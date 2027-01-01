@@ -137,7 +137,7 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     public bool TryPlayDashAnimation()
     {
         if (!_ownsDisplay || !isActiveAndEnabled || !_motions.HasDashAnimations ||
-            Time.timeScale <= 0f || (_controls != null && !_controls.CanAct) ||
+            Time.timeScale <= 0f || (_controls != null && !_controls.CanOperateCombat) ||
             (_skills != null && !_skills.CanUse) || IsAction || IsPlayingDashAnimation)
             return false;
 
@@ -190,7 +190,7 @@ public sealed partial class PlayerSpriteMotion : MonoBehaviour
     private void Update()
     {
         if (!_ownsDisplay) return;
-        bool canAct = _controls == null || _controls.CanAct;
+        bool canAct = _controls == null || _controls.CanOperateCombat;
         if (!canAct) CancelToolAction();
         if (!canAct && IsPlayingDashAnimation) StartMotion(PlayerMotion.Idle);
         if (_impactPauseRemaining > 0f)

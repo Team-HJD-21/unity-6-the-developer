@@ -4,7 +4,9 @@ using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Bootstrap;
 using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.FieldTurrets;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -26,6 +28,9 @@ namespace TeamHJD.Game.Tests.EditMode
             yield return new EnterPlayMode();
             yield return Until(() => Object.FindAnyObjectByType<AppRoot>()?.GameFlow?.Phase == GameFlowPhase.MainMenu, "startup");
             var app = Object.FindAnyObjectByType<AppRoot>();
+            var originalCampaign = app.CampaignSlot;
+            var campaign = new CheckpointSlot("boss-retry-" + System.Guid.NewGuid().ToString("N"));
+            app.SelectCampaign(campaign);
             var hub = app.GameFlow.EnterSpaceshipAsync();
             yield return Until(() => hub.IsCompleted, "hub");
             hub.GetAwaiter().GetResult();
@@ -34,6 +39,9 @@ namespace TeamHJD.Game.Tests.EditMode
             start.GetAwaiter().GetResult();
             var stage = Object.FindAnyObjectByType<InitialStageCompositionRoot>();
             var player = stage.LocalPlayerActors.Values.Single();
+            var research = player.GetComponent<IFieldTurretCampaignResearchOwner>();
+            int originalStage = research.ReadCampaignResearch(originalCampaign.Value).unlockedStage;
+            Assert.That(research.ReadCampaignResearch(campaign.Value).unlockedStage, Is.EqualTo(1));
             var grid = stage.RegionBinding.Source.Snapshot;
             var def = grid.Definition;
             var cells = Enumerable.Range(0, def.CapturableCells.Count).Where(i => def.CapturableCells[i]).ToArray();
@@ -59,6 +67,7 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(first == null, Is.True);
             double returnedAt = stage.FieldTime.ElapsedSeconds;
             yield return Until(() => stage.FieldTime.ElapsedSeconds > returnedAt, "field clock resumed");
+            yield return CompleteLateFieldBossSave(stage, beforeFinal.CheckpointId);
 
             // 100% 복귀 후 Field에서 다시 쓰러져도 이전 중간보스나 새 임무로 되감지 않는다.
             stage.RegionBinding.RestoreCheckpoint(def, grid.Mode, cells.Take(cells.Length - 1).ToArray(),
@@ -69,7 +78,10 @@ namespace TeamHJD.Game.Tests.EditMode
                 Assert.That(stage.TryRequestBossRetry(), Is.False);
             var input = (IStageBossRetryInput)typeof(InitialStageCompositionRoot)
                 .GetField("_bossPresentation", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stage);
-            yield return Until(() => input.CanRetry && !app.LocalInput.IsBlocked, "retry input");
+            // 안전장치 복귀 직후 늦은 필드 저장이 끝날 때까지 런타임은 재입력을 차단한다.
+            yield return Until(() => input.CanRetry && !app.LocalInput.IsBlocked && !stage.Checkpoints.IsBusy, "retry input");
+            Assert.That(stage.Recovery.Ledger.LastCheckpointId, Is.EqualTo(beforeFinal.CheckpointId),
+                "중간보스 저장이 늦게 끝나도 최종전 복귀 지점이 유지돼야 합니다.");
             // 같은 프레임에 HUD 연결만 끊었다 복구한다. 일시정지·입력 잠금에 의한 거절과 구분한다.
             var hud = input.GetType().GetField("StageHud");
             var original = hud.GetValue(input);
@@ -88,9 +100,18 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(stage.BossStartCheckpoint.LastSavedData.CheckpointId, Is.EqualTo(stage.Recovery.Ledger.LastCheckpointId));
             var second = Boss(stage);
             Assert.That(second != null, Is.True);
+            Assert.That(research.ReadCampaignResearch(campaign.Value).unlockedStage, Is.EqualTo(1),
+                "전멸이나 재도전만으로 연구 단계가 올라가면 안 됩니다.");
             second.SendMessage("TakeDamage", 100000);
             yield return Until(() => app.GameFlow.Phase == GameFlowPhase.Spaceship, "victory");
             Assert.That(app.CurrentMatchId.IsEmpty, Is.True);
+
+            // 전장 객체의 메모리만 바뀐 경우도 잡도록 우주선에서 새로 불러온 개인 성장으로 확인합니다.
+            var returned = Object.FindAnyObjectByType<SpaceshipHubCompositionRoot>().Player;
+            Assert.That(returned, Is.Not.SameAs(player));
+            var saved = returned.GetComponent<IFieldTurretCampaignResearchOwner>();
+            Assert.That(saved.ReadCampaignResearch(campaign.Value).unlockedStage, Is.EqualTo(2));
+            Assert.That(saved.ReadCampaignResearch(originalCampaign.Value).unlockedStage, Is.EqualTo(originalStage));
         }
 
         private static IEnumerator WipeAndRecover(InitialStageCompositionRoot stage, GameObject player,
@@ -109,6 +130,44 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(stage.BossBattlePhase, Is.EqualTo(StageBossBattlePhase.Field));
             Assert.That(stage.StageProgress.FinalBoss.IsEmpty, Is.True);
             Assert.That(stage.RegionBinding.Source.Snapshot.CaptureRatio, Is.EqualTo(1));
+        }
+
+        // 중간보스 콘텐츠 유무나 자연 발생하는 저장 순서에 의존하지 않고 완료 시점을 고정합니다.
+        private static IEnumerator CompleteLateFieldBossSave(InitialStageCompositionRoot stage, System.Guid finalId)
+        {
+            var service = stage.Checkpoints;
+            yield return Until(() => !service.IsBusy && stage.Recovery.CanCaptureWorld, "field ready to save");
+            using var weather = service.MissingParticipantKeys.Contains("world/weather")
+                ? service.Register(new CaptureOnlyWeather()) : null;
+            var slot = new CheckpointSlot($"stage-{stage.Recovery.Ledger.RunId:N}-defeat-66");
+            var previous = service.LastSavedData?.CheckpointId;
+            var save = service.SaveAsync(slot);
+            yield return Until(() => save.IsCompleted, "late field boss save");
+            var result = save.GetAwaiter().GetResult();
+            Assert.That(result.Status, Is.EqualTo(CheckpointOperationStatus.Saved), result.Reason);
+            Assert.That(result.IsCurrentScope, Is.True);
+            Assert.That(service.LastSavedSlot, Is.EqualTo(slot));
+            var lateId = service.LastSavedData.CheckpointId;
+            Assert.That(lateId, Is.EqualTo(result.Data.CheckpointId));
+            Assert.That(lateId, Is.Not.EqualTo(previous));
+            Assert.That(lateId, Is.Not.EqualTo(finalId));
+            var observed = typeof(InitialStageCompositionRoot).GetField("_observedFieldCheckpoint",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            yield return Until(() => (System.Guid)observed.GetValue(stage) == lateId, "PumpRecovery observed late save");
+            Assert.That(stage.Recovery.Ledger.LastCheckpointId, Is.EqualTo(finalId));
+        }
+
+        // 날씨 저장기가 아직 없는 구성에서만 이 테스트의 필드 캡처에 참여합니다. 복원 대상이 되어서는 안 됩니다.
+        private sealed class CaptureOnlyWeather : ICheckpointParticipant
+        {
+            public string Key => "world/weather";
+            public int Version => 1;
+            public CheckpointSectionKind Kind => CheckpointSectionKind.World;
+            public int RestoreOrder => 0;
+            public CheckpointSection Capture(CheckpointCaptureContext context, ICheckpointPayloadCodec codec) =>
+                new(Key, Version, Kind, new byte[] { 1 });
+            public ICheckpointRestoreStep PrepareRestore(CheckpointRestoreContext context, CheckpointSection section,
+                ICheckpointPayloadCodec codec) => throw new System.InvalidOperationException("Unexpected field restore.");
         }
 
         private static GameObject Boss(InitialStageCompositionRoot stage) =>

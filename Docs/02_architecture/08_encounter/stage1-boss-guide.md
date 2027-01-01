@@ -39,9 +39,15 @@
 - 이동 중에는 그림자가 가장 넓어질 때 주기당 한 번, 일반 상태에서는 65% 확률로, 광폭화 중에는 매번 발밑에서 진행 반대 방향으로 점액 1~3개를 튀긴다. 이 확률과 파편의 크기·속도는 클라이언트별 연출용 난수로 정한다.
 - 일반 피격 시 몸통이 눌렸다가 한 번 늘어나며 복원된다. 킹은 0.13초, 퀸은 0.15초 동안 셰이더로 변형한다. 공격 자세가 우선하며 루트 위치, 콜라이더, 공격 애니메이션 이벤트는 유지한다.
 - 일반 피격 시 각 프리팹에 붙인 젤 파편을 방출하고 몸통 스프라이트를 짧게 눌렀다가 되돌린다. 몸통을 누르는 시간은 킹 0.13초, 퀸 0.15초다. 눌림은 렌더러 좌표의 셰이더 효과라 루트 위치, 콜라이더, 공격 애니메이션 이벤트를 건드리지 않는다.
-- 두 Definition은 개별 분대로 카탈로그에 등록돼 있다. Enemy Test의 개별 몬스터 목록에서 `SlimeKing`, `SlimeQueen`을 선택하면 Pack 57 외형을 사용하는 프리팹이 생성된다. 기존 소환 ID와 네트워크 프리팹 등록을 그대로 사용한다. 33% 자동 스폰은 별도 연동에서 배정한다.
+- 두 Definition은 개별 분대로 카탈로그에 등록돼 있다. Enemy Test의 개별 몬스터 목록에서 `SlimeKing`, `SlimeQueen`을 선택하면 Pack 57 외형을 사용하는 프리팹이 생성된다. 기존 소환 ID와 네트워크 프리팹 등록을 그대로 사용한다.
 
-중간보스 전용 분대 `MidbossSlimePair`는 킹 1마리와 퀸 1마리로 구성된다. 일반 자동 편성에서는 제외되며 고정 편성으로 요청한다. 진행률 33% 이벤트 연결은 별도 스폰 작업에서 담당한다.
+### 스테이지별 중간보스 분대 설정
+
+Stage1의 33% 슬롯에는 `MidbossSlimePair`(킹 1마리, 퀸 1마리), 66% 슬롯에는 `MidbossGoblinMage`(고블린 메이지 1마리)를 지정했다. 두 분대 모두 일반 자동 편성에서 제외한다. 비어 있는 단계에서는 다른 분대를 대신 생성하지 않는다. Core가 등장 전 체크포인트 저장을 마치면 [이벤트 스폰 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)로 해당 분대를 요청한다.
+
+1. `Assets/Resources/Spawning/StageSettings`에서 해당 씬과 같은 이름의 에셋을 연다. 새 스테이지는 `Create → The Developer → Enemy → Stage Encounter Settings`로 만든다. 예를 들어 `Stage_1.unity`는 `Stage_1.asset`을 사용한다.
+2. `Field Boss Squad 33` 또는 `Field Boss Squad 66`에 `EnemySquadPresetCatalog`에 등록된 분대 에셋을 지정한다. 중간보스 전용 분대는 `Exclude From Production`을 켠다. 일반 스폰 지점을 사용하므로 전용 진입점 배치나 씬 저장은 필요 없다.
+3. 매치를 다시 시작해 변경한 설정을 적용한다. `EncounterSceneConfiguration.StageSettingsKey`는 해당 컴포넌트가 속한 씬 이름을 사용한다. 고유한 `StageId`가 제공되면 이 키와 에셋 이름을 함께 맞춘다.
 
 ### 슬라임 짝과 광폭화
 
@@ -67,7 +73,7 @@ Enemy Test에서는 지정 편성을 `MidbossSlimePair`로 설정하고 요청�
 
 ## 고블린 메이지 중간보스
 
-`Assets/Prefabs/Enemies/Runtime/Boss/GoblinMageMidboss.prefab`과 전용 Definition을 제작했다. `PlayerOrTurret` 규칙을 사용하는 독립 분대로, 기본 목표는 터렛이며 유효한 플레이어를 감지하면 전환한다. Enemy Test의 개별 몬스터 목록에서 `GoblinMageMidboss`를 선택해 생성한다. 전용 편성 `MidbossGoblinMage`는 한 마리만 생성하고 일반 자동 편성에서는 제외한다. 진행률 66%에서 이 편성을 요청하는 작업은 별도다.
+`Assets/Prefabs/Enemies/Runtime/Boss/GoblinMageMidboss.prefab`과 전용 Definition을 제작했다. `PlayerOrTurret` 규칙을 사용하는 독립 분대로, 기본 목표는 터렛이며 유효한 플레이어를 감지하면 전환한다. Enemy Test의 개별 몬스터 목록에서 `GoblinMageMidboss`를 선택해 생성한다. Stage1의 [66% 분대 설정](#스테이지별-중간보스-분대-설정)은 전용 편성 `MidbossGoblinMage`를 사용한다.
 
 ### 기본 공격
 

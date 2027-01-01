@@ -1,9 +1,11 @@
+// 적이 발사한 투사체의 속도와 방향을 설정하고, 유효한 대상과 처음 충돌하면 피해를 전달하고 투사체를 제거합니다.
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using TeamHJD.Game.FieldTurrets.Contracts;
 using Unity.Netcode;
+using UnityEngine.Serialization;
 
-/// <summary>직선 이동과 충돌 피해를 처리하는 공격 투사체다.</summary>
+/// <summary>직선 이동과 충돌 피해를 처리하고 네트워크에 발사 방향을 동기화합니다.</summary>
 public partial class EnemyDamageProjectile : EnemyProjectile
 {
     // 상수와 공통 식별자
@@ -13,8 +15,10 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     // Inspector 설정과 제작 참조
     [SerializeField] private float projectileSpeed = 1f;
     internal float BaseProjectileSpeed => projectileSpeed;
-    [SerializeField] private Rigidbody2D rigidbody2D;
-    [SerializeField] private Collider2D collider2D;
+    [FormerlySerializedAs("rigidbody2D")]
+    [SerializeField] private Rigidbody2D projectileBody;
+    [FormerlySerializedAs("collider2D")]
+    [SerializeField] private Collider2D projectileCollider;
     [SerializeField] private Animator animator;
 
     // 실행 중 참조와 상태
@@ -28,27 +32,27 @@ public partial class EnemyDamageProjectile : EnemyProjectile
 
     // Unity 생명주기
 
-    /// <summary>이동·충돌·모션 참조를 연결하고 발사 초기화 전 물리 실행을 막는다.</summary>
+    /// <summary>프리팹에서 지정하지 않은 본체와 충돌체, 애니메이터를 연결하고 발사 전 물리 실행을 막습니다.</summary>
     protected override void Awake()
     {
         base.Awake();
-        if (rigidbody2D == null)
-            rigidbody2D = GetComponent<Rigidbody2D>();
-        if (collider2D == null)
-            collider2D = GetComponent<Collider2D>();
+        if (projectileBody == null)
+            projectileBody = GetComponent<Rigidbody2D>();
+        if (projectileCollider == null)
+            projectileCollider = GetComponent<Collider2D>();
         if (animator == null)
             animator = GetComponent<Animator>();
 
-        rigidbody2D.simulated = false;
+        projectileBody.simulated = false;
     }
 
     /// <summary>
-    /// 서버에서 물리를 실행하고 동기화된 발사 방향을 애니메이션에 적용한다.
+    /// 네트워크 생성 시 서버에서만 물리를 실행하고 동기화된 발사 방향을 애니메이션에 적용합니다.
     /// </summary>
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
-        rigidbody2D.simulated = IsServer;
+        projectileBody.simulated = IsServer;
 
         if (IsServer)
             _directionState.Value = _direction;
@@ -60,8 +64,12 @@ public partial class EnemyDamageProjectile : EnemyProjectile
     // 외부 호출과 상태 변경
 
     /// <summary>
-    /// 피해량과 발사 방향을 설정하고 직선 이동 및 수명 계산을 시작한다.
+    /// 발사 시 피해량과 방향을 설정하고 직선 이동 및 수명 계산을 시작합니다.
     /// </summary>
+    /// <param name="projectileDamage">명중 시 대상에게 전달할 피해량입니다.</param>
+    /// <param name="direction">속도 계산 전에 정규화할 발사 방향입니다.</param>
+    /// <param name="suppressesSecondaryEffects">명중 시 부가 효과를 생략할지 지정합니다.</param>
+    /// <param name="speedMultiplier">기본 이동 속도에 적용할 배율입니다.</param>
     public void Initialize(
         int projectileDamage,
         Vector2 direction,
@@ -73,8 +81,8 @@ public partial class EnemyDamageProjectile : EnemyProjectile
         _direction = direction.normalized;
         _hasHit = false;
 
-        rigidbody2D.simulated = true;
-        rigidbody2D.linearVelocity = _direction * (projectileSpeed * speedMultiplier);
+        projectileBody.simulated = true;
+        projectileBody.linearVelocity = _direction * (projectileSpeed * speedMultiplier);
 
         ApplyAnimationDirection(_direction);
         BeginLifetime();

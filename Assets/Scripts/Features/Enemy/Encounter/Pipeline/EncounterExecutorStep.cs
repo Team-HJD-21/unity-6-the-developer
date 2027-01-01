@@ -1,5 +1,5 @@
 // Planner가 만든 명령을 실제 생성기에 전달하고 계획/실제 결과를 구분합니다.
-// 명령마다 최신 점유를 재검사하며, 일부 생성 뒤의 실패를 전체 재실행하지 않습니다.
+// 명령마다 최신 점유를 재검사합니다. 대체 지점에서 성공하면 해당 지점에 계획 수량을 한 번만 집계합니다.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -21,7 +21,16 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         // 외부 호출과 상태 변경
 
-        /// <summary>생성 직전 점유 상태를 다시 확인하고 명령별 계획과 실제 생성 결과를 모은다.</summary>
+        /// <summary>생성 직전 점유 상태를 다시 확인하고 명령별 계획과 실제 생성 결과를 모아 Pipeline에 전달합니다.</summary>
+        /// <param name="collection">이번 요청에서 수집한 지점, 타깃과 시야 제한입니다.</param>
+        /// <param name="plan">Planner가 확정한 분대 구성, 지점 우선순위와 지점별 타깃입니다.</param>
+        /// <param name="context">실행할 매치의 요청과 취소 상태입니다.</param>
+        /// <param name="margin">점유 경계에서 추가로 확보할 월드 거리입니다.</param>
+        /// <param name="result">실행 지점과 계획 및 생성 수량을 표시할 문구입니다.</param>
+        /// <param name="summary">요청 전체의 계획 수량, 실제 생성 수량과 진단 자료입니다.</param>
+        /// <param name="executed">공간 배분 이력에 반영할 실제 생성 지점과 개체 목록입니다.</param>
+        /// <returns>한 마리 이상 생성을 확정하면 true입니다.</returns>
+        /// <exception cref="InvalidOperationException">현재 매치의 점유 상태를 읽을 수 없으면 발생합니다.</exception>
         public bool Execute(EncounterCollection collection, EncounterPlan plan, EncounterExecutionContext context,
             double margin, out string result, out EncounterExecutionSummary summary,
             out IReadOnlyList<SpawnDecisionSnapshot.Actual> executed)
@@ -47,17 +56,20 @@ namespace TeamHJD.Game.Enemies.Encounter
                     throw new InvalidOperationException("The active region belongs to another Match.");
                 collection.Points.ApplyRegionSnapshot(latestRegion, margin);
                 string failure = "";
-                ITargetable preferredTarget = null;
-                if (plan.Targets != null && !string.IsNullOrEmpty(instruction.SpawnPointId))
-                    plan.Targets.TryGetValue(instruction.SpawnPointId, out preferredTarget);
-                // 후보를 거른 시점의 화면 경계를 전달해 같은 요청 안에서 시야를 다시 조회하지 않습니다.
+                int firstActual = actuals.Count;
+                // 지점마다 다른 첫 공격 대상을 사용할 수 있도록 후보를 거른 시점의 타깃과 화면 경계를 함께 전달합니다.
                 int instructionSpawned = _spawnExecutor.Execute(instruction, context, actuals.Add,
-                    reason => failure = reason, snapshot, _region, margin, preferredTarget, collection.Targets, collection.Visibility);
+                    reason => failure = reason, snapshot, _region, margin, targetCandidates: collection.Targets,
+                    visibility: collection.Visibility, targetsByPoint: plan.Targets);
+
+                // 디버거는 지점과 적 종류로 계획과 결과를 비교합니다. 성공한 지점을 한 번만 기록하고,
+                // 전부 실패하면 최초 계획 지점과 최종 실패 사유를 남깁니다. 원래 순위는 후보 진단에 유지됩니다.
+                string pointId = actuals.Count > firstActual ? actuals[firstActual].PointId : instruction.SpawnPointId;
                 foreach (EnemySpawnEntry entry in instruction.Enemies)
-                    plans.Add(new SpawnDecisionSnapshot.Plan(instruction.SpawnPointId, entry.EnemyId, entry.Count, failure));
+                    plans.Add(new SpawnDecisionSnapshot.Plan(pointId, entry.EnemyId, entry.Count, failure));
                 spawnedCount += instructionSpawned;
                 if (executionSummary.Length > 0) executionSummary.Append(" | ");
-                executionSummary.Append(instruction.SquadOrder).Append(" @ ").Append(instruction.SpawnPointId).Append(": ");
+                executionSummary.Append(instruction.SquadOrder).Append(" @ ").Append(pointId).Append(": ");
                 for (int index = 0; index < instruction.Enemies.Count; index++)
                 {
                     if (index > 0) executionSummary.Append(", ");

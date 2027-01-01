@@ -14,5 +14,12 @@ namespace TeamHJD.Game.Presentation.Scene
         void QueueRemoteRequest(FieldCombatAction action);
         /// <summary>Guest에서 Host의 수행 결과를 표시합니다. 피해나 소모를 다시 적용하지 않습니다.</summary>
         void PresentConfirmed(PlayerId actor, FieldCombatAction action);
+        void ApplyRemoteAim(float x, float y);
+        void CancelRemoteActions();
+        FieldCombatStatus CaptureCombatStatus();
+        FieldActorPose CapturePose();
+        void ApplyCombatStatus(FieldCombatStatus status);
+        void ShowPartner(FieldPartnerState? partner, FieldActorPose pose);
+        void UnbindFieldCombat();
     }
 }

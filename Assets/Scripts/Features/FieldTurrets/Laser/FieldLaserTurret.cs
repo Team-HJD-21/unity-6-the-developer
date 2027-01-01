@@ -12,6 +12,7 @@ public partial class FieldLaserTurret : DefaultFieldLaserTurret
 
     [Header("Laser Settings")]
     [SerializeField] private SpriteRenderer beamRenderer;
+    public override SpriteRenderer PresentationBeam => beamRenderer;
     [SerializeField] private Transform beamMuzzle;
     [SerializeField, Min(0.01f)] private float beamWidth = 0.8f;
     [SerializeField, Min(0.01f)] private float beamDuration = 3f;

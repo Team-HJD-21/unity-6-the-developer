@@ -246,6 +246,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
         Tilemap.tilemapPositionsChanged += OnTilesChanged;
         WaterFlowProfile.Changed += OnProfileChanged;
 #if UNITY_EDITOR
+        UnityEditor.EditorApplication.update -= UpdateEditPreview;
         UnityEditor.EditorApplication.update += UpdateEditPreview;
 #endif
         QueueRebuild();
@@ -279,6 +280,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
 #if UNITY_EDITOR
     private void UpdateEditPreview()
     {
+        if (!this || !isActiveAndEnabled) return; // 구독 해제 전 수집된 콜백이 씬 종료 후 실행될 수 있다.
         if (Application.IsPlaying(gameObject) || (!rebuildPending && Volatile.Read(ref profileChangePending) == 0)) return;
         Update();
         UnityEditor.SceneView.RepaintAll();

@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
+using TeamHJD.Game.Enemy.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor;
 using UnityEngine;
@@ -119,7 +120,9 @@ public sealed class PlayerMovementEffectsTests
         var view = _player.GetComponent<PlayerMovementEffectsView>();
         Invoke(view, "Start");
 
-        _effects.SetAreaSlow(10, .85f);
+        var receiver = _player.GetComponentInChildren<Collider2D>(true).GetComponentInParent<IMovementEffectReceiver>();
+        Assert.That(receiver, Is.SameAs(_effects));
+        receiver.SetAreaSlow(10, .85f);
         Invoke(view, "LateUpdate");
         var ring = _player.transform.Find("Player Slow Ring");
         Assert.That(ring, Is.Not.Null);

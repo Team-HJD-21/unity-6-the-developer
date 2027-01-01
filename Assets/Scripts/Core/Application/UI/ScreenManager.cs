@@ -69,6 +69,12 @@ namespace TeamHJD.Game.Application
             // 재시도 중에는 로딩 화면이 더 위에 있을 수 있다.
             if (Find(ScreenKind.PlatformFailure) is ScreenState failure) Close(failure.Id);
         }
+        public ScreenState ShowSos()
+        {
+            ThrowIfUnavailable();
+            return Top == null && BoundMatchId.IsEmpty ? Open(ScreenKind.Sos) : null;
+        }
+
         public ScreenState ShowSettings()
         {
             ThrowIfUnavailable();

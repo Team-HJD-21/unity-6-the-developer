@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using TeamHJD.Game.Contracts;
 using UnityEngine;
 
 public enum PlayerPassiveSkill
@@ -24,6 +25,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     private readonly PlayerSkillId[] _candidates = { PlayerSkillId.Bomb, PlayerSkillId.None, PlayerSkillId.None, PlayerSkillId.None };
     private const int SkillCount = (int)PlayerSkillId.OrbitalStrike + 1;
     private readonly int[] _upgrades = new int[SkillCount];
+    private MatchSkillLoadout _departureSkills;
+    internal MatchSkillLoadout DepartureSkills => _departureSkills;
     private const int OriginalPassiveCount = (int)PlayerPassiveSkill.SpannerRepair + 1;
     private const int BasicStatCount = (int)PlayerPassiveSkill.CriticalChance + 1;
     private const int StoredRepeatedCount = (int)PlayerPassiveSkill.EmergencyRepair + 1;
@@ -40,7 +43,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     public const int MaximumLevel = 3;
     internal float SpannerRepairBonusAtRank(int rank) => Mathf.Max(0, _spannerRepairPerRank) * rank;
     public static float MultiplierAtLevel(int level) => 1f + .15f * Mathf.Clamp(level - 1, 0, MaximumLevel - 1);
-    public int Level(PlayerSkillId id) => IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0;
+    public int Level(PlayerSkillId id) => _departureSkills?.Level((int)id) ?? (IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0);
     public float Multiplier(PlayerSkillId id) => MultiplierAtLevel(Level(id));
     public bool CanUpgrade(PlayerSkillId id) => CanModify && IsUnlocked(id) && Level(id) < MaximumLevel &&
         (PracticeEnabled || Tokens > 0) && _controller.IsConfiguredSkill(id);
@@ -161,9 +164,61 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         ResetCombatPassives();
         Changed?.Invoke();
     }
-    public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
-    public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
-    public bool Contains(PlayerSkillId id) => id != PlayerSkillId.None && Array.IndexOf(_candidates, id) >= 0;
+    public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < _candidates.Length
+        ? (_departureSkills != null ? (PlayerSkillId)_departureSkills.Candidates[slot] : _candidates[slot])
+        : PlayerSkillId.None;
+    public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (_departureSkills != null
+        ? _departureSkills.Level((int)id) > 0 : PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
+    public bool Contains(PlayerSkillId id)
+    {
+        if (!IsKnown(id)) return false;
+        for (int slot = 0; slot < _candidates.Length; slot++)
+            if (Candidate(slot) == id) return true;
+        return false;
+    }
+
+    internal static MatchSkillLoadout BuildDepartureLoadout(Snapshot saved, PlayerSkillId q, PlayerSkillId e)
+    {
+        var levels = new byte[SkillCount];
+        var candidates = new byte[MatchSkillLoadout.CandidateCount];
+        if (saved == null)
+        {
+            levels[(int)PlayerSkillId.Bomb] = 1;
+            candidates[0] = (byte)PlayerSkillId.Bomb;
+        }
+        else
+        {
+            for (int i = 1; i < SkillCount; i++)
+                if ((saved.Unlocked & (1 << i)) != 0) levels[i] = (byte)(1 + saved.Upgrades[i]);
+            for (int slot = 0; slot < candidates.Length; slot++) candidates[slot] = (byte)saved.Candidates[slot];
+        }
+        return new MatchSkillLoadout(levels, candidates,
+            Array.IndexOf(candidates, (byte)q) >= 0 ? (byte)q : (byte)0,
+            Array.IndexOf(candidates, (byte)e) >= 0 ? (byte)e : (byte)0);
+    }
+
+    internal static bool IsValidDeparture(MatchSkillLoadout skills)
+    {
+        if (skills == null || skills.Levels.Count != SkillCount || skills.Level((int)PlayerSkillId.Bomb) == 0) return false;
+        int unlocked = 0;
+        for (int i = 1; i < SkillCount; i++)
+        {
+            int level = skills.Level(i);
+            if (level > MaximumLevel) return false;
+            if (level == 0) continue;
+            unlocked |= 1 << i;
+            if (i != (int)PlayerSkillId.Bomb && skills.Level((int)Prerequisite((PlayerSkillId)i)) == 0) return false;
+        }
+        return skills.Level((int)PlayerSkillId.OrbitalStrike) == 0 || HasWeaponUltimate(unlocked);
+    }
+
+    // 출격 정보는 이번 매치의 조회에만 사용하며 개인 성장이나 토큰 원본에 쓰지 않습니다.
+    internal void ApplyDepartureLoadout(MatchSkillLoadout skills)
+    {
+        _departureSkills = skills;
+        _controller?.OnCandidatesChanged();
+        Changed?.Invoke();
+    }
     public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.OrbitalStrike;
     public static PlayerSkillId Prerequisite(PlayerSkillId id) => id switch
     {
@@ -189,7 +244,6 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         (PlayerPassiveSkill.LaserAmplifier, _) => PlayerSkillId.AttackDrone,
         (PlayerPassiveSkill.BlastRadius, _) => PlayerSkillId.OrbitalStrike,
         (PlayerPassiveSkill.Attack, > 1) => PlayerSkillId.DualWield,
-        (PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.SniperTrait or PlayerPassiveSkill.CryoTrait, _) => PlayerSkillId.DualWield,
         _ => PlayerSkillId.Bomb
     };
 
@@ -201,12 +255,46 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             _ => null
         };
 
-    internal bool HasPassivePrerequisite(PlayerPassiveSkill passive, int tier) =>
-        (tier == 1 || PassiveNodeLevel(passive, tier - 1) > 0) &&
-        (PracticeEnabled || MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier));
+    internal static bool IsWeaponTrait(PlayerPassiveSkill passive) =>
+        passive is PlayerPassiveSkill.DefaultGunTrait or PlayerPassiveSkill.CryoTrait or PlayerPassiveSkill.SniperTrait;
+
+    // 총기 특성은 한 노드의 5개 누적 랭크입니다. 다음 랭크를 구매할 때만 플레이어 레벨을 검사합니다.
+    internal static int WeaponRankRequiredLevel(PlayerPassiveSkill weapon, int rank) => (weapon, rank) switch
+    {
+        (PlayerPassiveSkill.DefaultGunTrait, 1) => 3,
+        (PlayerPassiveSkill.DefaultGunTrait, 2) => 7,
+        (PlayerPassiveSkill.DefaultGunTrait, 3) => 15,
+        (PlayerPassiveSkill.DefaultGunTrait, 4) => 27,
+        (PlayerPassiveSkill.DefaultGunTrait, 5) => 40,
+        (PlayerPassiveSkill.CryoTrait, 1) => 5,
+        (PlayerPassiveSkill.CryoTrait, 2) => 10,
+        (PlayerPassiveSkill.CryoTrait, 3) => 18,
+        (PlayerPassiveSkill.CryoTrait, 4) => 30,
+        (PlayerPassiveSkill.CryoTrait, 5) => 45,
+        (PlayerPassiveSkill.SniperTrait, 1) => 9,
+        (PlayerPassiveSkill.SniperTrait, 2) => 12,
+        (PlayerPassiveSkill.SniperTrait, 3) => 25,
+        (PlayerPassiveSkill.SniperTrait, 4) => 35,
+        (PlayerPassiveSkill.SniperTrait, 5) => 50,
+        _ => throw new ArgumentOutOfRangeException(nameof(rank))
+    };
+
+    internal bool HasPassivePrerequisite(PlayerPassiveSkill passive, int tier)
+    {
+        if (tier > 1 && PassiveNodeLevel(passive, tier - 1) == 0) return false;
+        if (PracticeEnabled) return true;
+        if (IsWeaponTrait(passive))
+        {
+            int next = PassiveRank(passive) + 1;
+            return next <= MaximumPassiveNodeLevel && PlayerLevel >= WeaponRankRequiredLevel(passive, next);
+        }
+        return MeetsPassivePrerequisite(passive, _unlocked, _passiveLevels, tier);
+    }
 
     private static bool MeetsPassivePrerequisite(PlayerPassiveSkill passive, int unlocked, int[] levels, int tier)
     {
+        // 저장 복원 중에는 경험치 적용 순서와 무관하게 이미 구매한 총기 특성을 유지합니다.
+        if (IsWeaponTrait(passive)) return true;
         // 예전 저장에서 냉기 폭발을 해금한 플레이어는 이미 가진 파쇄 랭크를 이어갑니다.
         if (passive == PlayerPassiveSkill.CryoShatter && (unlocked & (1 << (int)PlayerSkillId.CryoBurst)) != 0) return true;
         return PassivePrerequisite(passive) is PlayerPassiveSkill required
@@ -214,7 +302,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             : (unlocked & (1 << (int)ActivePrerequisite(passive, tier))) != 0;
     }
 
-    public bool CanModify => isActiveAndEnabled && Time.timeScale > 0 && _controller != null &&
+    public bool CanModify => _departureSkills == null && isActiveAndEnabled && Time.timeScale > 0 && _controller != null &&
         (_controls == null || !_controls.IsBlocked) &&
         (_controls == null || _controls.CanPrepare || _controls.IsInSpaceship) &&
         GetComponent<PlayerInfo>() is PlayerInfo health && !health.IsDestroyed && health.curHp > 0 &&
@@ -235,8 +323,6 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     }
     private void OnDisable()
     {
-        if (_campaignPanel != null) _campaignPanel.Close();
-        ReleaseCampaignInput();
         ResetCombatPassives();
         if (_experience == null) return;
         _experience.LevelChanged -= OnLevelChanged; _experience.Changed -= QueueLevelRewards;
@@ -270,7 +356,35 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         (id != PlayerSkillId.OrbitalStrike || HasWeaponUltimate(_unlocked)) &&
         (WeaponTraitPrerequisite(id) is not PlayerPassiveSkill trait || PassiveRank(trait) > 0);
 
+    // 이미 해금한 스킬은 유지하고, 신규 해금에만 도달 스테이지와 플레이어 레벨을 함께 적용합니다.
+    public static (int Stage, int Level) UnlockRequirement(PlayerSkillId id) => id switch
+    {
+        PlayerSkillId.Bomb => (1, 1),
+        PlayerSkillId.PlayerTurret => (1, 4),
+        PlayerSkillId.DualWield => (2, 12),
+        PlayerSkillId.EnergyBarrier => (2, 14),
+        PlayerSkillId.LureBeacon => (3, 16),
+        PlayerSkillId.AttackDrone => (3, 18),
+        PlayerSkillId.Portal => (4, 21),
+        PlayerSkillId.Hologram => (5, 25),
+        PlayerSkillId.FocusedBarrage or PlayerSkillId.CryoBurst or PlayerSkillId.PrecisionShot => (6, 30),
+        PlayerSkillId.OrbitalStrike => (8, 40),
+        _ => throw new ArgumentOutOfRangeException(nameof(id))
+    };
+
+    internal int PlayerLevel => _experience.Level;
+    internal int HighestStage => _experience.HighestStage;
+
+    public bool MeetsUnlockProgress(PlayerSkillId id)
+    {
+        if (!IsKnown(id)) return false;
+        if (IsUnlocked(id)) return true;
+        var required = UnlockRequirement(id);
+        return HighestStage >= required.Stage && PlayerLevel >= required.Level;
+    }
+
     public bool CanUnlock(PlayerSkillId id) => CanModify && IsKnown(id) && !IsUnlocked(id) && Tokens > 0 &&
+        MeetsUnlockProgress(id) &&
         HasSkillPrerequisites(id) && _controller.IsConfiguredSkill(id);
     public bool TryUnlock(PlayerSkillId id)
     {

@@ -58,6 +58,8 @@ flowchart LR
 
 호스트의 개인 성장 파일에서 `base-stats` v3는 플레이어 연구와 캠페인별 터렛 연구를 함께 저장한다. 캠페인 레코드에는 최고 해금 Stage, 노드 ID와 구매 단계, 실제로 지불한 스킬 토큰 합계가 들어간다. 잔액은 플레이어 스킬 토큰에서 캠페인별 결제 합계를 빼서 복원한다. 동일 호스트의 캠페인은 잔액을 공유하고 해금과 구매 내역은 각각 관리한다. v1은 기존 기본 스탯을 복원하고 v2는 플레이어 연구까지 읽으며 캠페인 목록은 비워 둔다.
 
+스테이지 첫 승리를 확정하면 [OnMatchCompleted](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/InitialStageCompositionRoot.cs)에서 [RecordTurretResearchStageClear](../../../Assets/Scripts/Core/Bootstrap/SceneComposition/InitialStageCompositionRoot.Growth.cs)를 호출한다. 이때 전투 중 터렛 조작 권한은 이미 종료됐다. 출격 때 연결한 Host의 매치와 캠페인이 여전히 일치하고 해당 매치의 승리가 확정됐을 때만 다음 연구 단계(최대 8)를 개인 성장에 저장한다. 전멸·안전장치 복귀·재도전만으로는 해금되지 않는다. 별도 토큰 지급과 Guest·대체 Ally 명의의 저장은 없다.
+
 성장 로드는 현재 전투 상태를 보존해 실제 터렛을 재구성한다. 같은 논리 ID의 제작 프리팹이 같은 종류와 공용 Status를 쓰는 다른 스테이지 색상으로 교체되면, 현재 제작 프리팹의 승급 경로로 저장된 레벨을 복원한다. 현재 경로에 저장 레벨이 없거나 다른 종류로 변경된 경우에는 이관을 요구한다. Cannon/Missile의 포신은 일반 실행과 같은 과열 표현과 프리팹별 비활성 색을 사용한다. Stage1 Canon·Missile LV1은 식은 포신을 기본 색으로 복원하고 LED에 해금과 전원 상태를 표시한다. 상태를 소비하는 호출부는 IsLocked와 IsActivated를 읽는다. [Stage1 LV1 전원 LED](../07_turrets/turret-system-guide.md#stage1-lv1-전원-led)
 
 공용 파일 귀속은 `field/<Host PlayerId>/<CampaignSlot>/<StageId>`다. `AppRoot.CampaignSlot`의 기본은 `campaign-1`이고 시작/허브 흐름이 Mission 입장 전 `SelectCampaign(new CheckpointSlot("campaign-2"))`로 다른 캠페인을 고를 수 있다. 활성 Match 중 변경은 거절하며 기존 파일을 삭제하지 않는다. 개인 성장 파일의 귀속은 호스트 계정이며, 터렛 연구 내역은 파일 안에서 캠페인 키로 조회한다.

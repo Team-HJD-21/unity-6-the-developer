@@ -134,14 +134,9 @@ public sealed partial class TacticalCommandController
         bool quiet = Time.unscaledTime - _lastShot >= Style.ShotQuietSeconds && !GameInput.PrimaryPointerIsPressed;
         var detail = quiet && Time.unscaledTime - _hoverSince >= Style.HoverDelay ? target : null;
         if (quiet && mode == FieldTurretInfoMode.OnScreen) detail ??= nearby;
-        float? restoration = null;
-        bool repairing = false;
-        if (_fieldRepairHud != null && _fieldRepairHud.TryGetFieldRepair(out var repair, out restoration) &&
-            _localIds.TryGetValue(repair, out var repairId) && _byId.TryGetValue(repairId, out var repairRow))
-        {
-            repairing = true;
-            detail = repairRow;
-        }
+        bool repairing = TryGetFieldRepairCard(_fieldRepairHud, out var repairRow, out var restoration) ||
+            (mode != FieldTurretInfoMode.Hidden && TryGetAllyRestorationCard(camera, out repairRow, out restoration));
+        if (repairing) detail = repairRow;
         _fieldCardRects.Clear();
         FieldDetailTurret = default;
         bool showCorners = false;
@@ -164,6 +159,40 @@ public sealed partial class TacticalCommandController
         else View.Tooltip.gameObject.SetActive(false);
         _fieldSelection.gameObject.SetActive(showCorners);
         RenderCompactTurretCards(camera, mode == FieldTurretInfoMode.OnScreen && quiet, detail?.EntityId ?? default);
+    }
+
+    private bool TryGetFieldRepairCard(PlayerInstallationHealthHud hud, out TurretPresentationSnapshot row, out float? restoration)
+    {
+        row = null;
+        restoration = null;
+        if (hud == null || !hud.TryGetFieldRepair(out var turret, out var progress) ||
+            !_localIds.TryGetValue(turret, out var id) || !_byId.TryGetValue(id, out row)) return false;
+
+        restoration = progress;
+        return true;
+    }
+
+    private bool TryGetAllyRestorationCard(Camera camera, out TurretPresentationSnapshot row, out float? restoration)
+    {
+        var companions = AllyPlayerActor.StageCompanions;
+        for (int i = 0; i < companions.Count; i++)
+        {
+            var ally = companions[i];
+            if (!ally.isActiveAndEnabled || ally.StagePlayer != _player.gameObject ||
+                !TryGetFieldRepairCard(ally.InstallationHealthHud, out var candidate, out var progress) ||
+                !progress.HasValue || !CanPresentFieldPoint(Point(candidate))) continue;
+
+            var screen = camera.WorldToScreenPoint(Point(candidate));
+            if (screen.z < 0 || !camera.pixelRect.Contains(screen)) continue;
+
+            row = candidate;
+            restoration = progress;
+            return true;
+        }
+
+        row = null;
+        restoration = null;
+        return false;
     }
 
     private TurretPresentationSnapshot FindFieldActivationTarget(TurretPresentationSnapshot hovered)

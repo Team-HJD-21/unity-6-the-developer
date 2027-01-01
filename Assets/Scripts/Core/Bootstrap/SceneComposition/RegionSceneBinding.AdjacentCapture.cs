@@ -14,6 +14,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _source?.Snapshot.Mode == RegionPolicyMode.Static;
         public IReadOnlyList<AdjacentCellCaptureProgress> CellCaptureProgress =>
             _cellCapture?.Progress ?? Array.Empty<AdjacentCellCaptureProgress>();
+        public IReadOnlyList<AdjacentCellLossProgress> CellLossProgress =>
+            _cellCapture?.LossProgress ?? Array.Empty<AdjacentCellLossProgress>();
+        public IReadOnlyCollection<(int ThreatenedCell, int OutsideCell, int InsideCell)> CellPressureEntries =>
+            _cellCapture?.PressureEntries ?? Array.Empty<(int, int, int)>();
 
         private void TickConnectedCells(double gameSeconds, IReadOnlyList<EnemySpatialInput> livingEnemies)
         {

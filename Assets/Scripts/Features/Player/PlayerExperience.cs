@@ -10,8 +10,9 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBinding, IPlayerNetworkMatchBinding
 {
-    [SerializeField, Min(1)] private int _firstLevelExperience = 100;
-    [SerializeField, Min(0)] private int _experienceIncreasePerLevel;
+    // 버전 1 저장의 레벨과 레벨 내 진행률을 읽기 위한 이전 설정입니다.
+    [SerializeField, HideInInspector] private int _firstLevelExperience = 100;
+    [SerializeField, HideInInspector] private int _experienceIncreasePerLevel;
     [SerializeField, Range(2, 1000)] private int _maximumLevel = 100;
     private PlayerExperienceState _state;
     private bool _matchBound, _authority;
@@ -21,8 +22,9 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
     private PlayerMatchPresence _presence;
     private static readonly HashSet<PlayerExperience> ActivePlayers = new();
     private PlayerMatchPresence Presence => _presence != null ? _presence : (_presence = GetComponent<PlayerMatchPresence>());
-    private PlayerExperienceState State => _state ??= new PlayerExperienceState(
-        Mathf.Max(1, _firstLevelExperience), Mathf.Max(0, _experienceIncreasePerLevel), Mathf.Clamp(_maximumLevel, 2, 1000));
+    private PlayerExperienceState State => _state ??= PlayerExperienceState.Campaign(Mathf.Clamp(_maximumLevel, 2, 1000));
+    private int _observedScene = -1;
+    public int HighestStage { get; private set; } = 1;
 
     public event Action Changed;
     /// <summary>원본에 실제 획득량이 적용된 뒤 통지합니다. 저장 복원/단순 Refresh는 획득 팝업을 만들지 않습니다.</summary>
@@ -45,13 +47,46 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ClearRegistry() => ActivePlayers.Clear();
     private void Awake() { _ = State; }
-    private void OnEnable() => ActivePlayers.Add(this);
+    private void OnEnable() { _observedScene = -1; ActivePlayers.Add(this); }
     private void OnDisable() => ActivePlayers.Remove(this);
+
+    // 우주선에서도 도달한 스테이지를 유지합니다. 연습장·튜토리얼·참조 씬은 진도로 세지 않습니다.
+    private void LateUpdate()
+    {
+        var scene = gameObject.scene;
+        if (_observedScene == scene.handle || !scene.isLoaded) return;
+        _observedScene = scene.handle;
+        RecordStageEntry(scene.path);
+    }
+
+    internal void RecordStageEntry(string path)
+    {
+        for (int stage = HighestStage + 1; stage <= 8; stage++)
+        {
+            if (path != $"Assets/Scenes/Gameplay/Stage_{stage}.unity") continue;
+            HighestStage = stage;
+            Changed?.Invoke();
+            GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate);
+            return;
+        }
+    }
 
     public bool AddExperience(int amount)
     {
         if (!CanGrantExperience) return false;
         return ApplyExperience(amount);
+    }
+
+    internal uint RecoveryCount { get; private set; }
+
+    /// <summary>안전장치 복귀 시 달성한 레벨과 수령한 보상은 유지하고 진행 중인 경험치만 비웁니다.</summary>
+    internal void ResetLevelProgress()
+    {
+        RecoveryCount++;
+        if (ExperienceInLevel == 0) return;
+        State.RestoreTotalExperience(State.TotalRequiredForLevel(Level));
+        Changed?.Invoke();
+        GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate);
     }
 
     private bool HasCurrentMatch => !_matchBound || (_authority
@@ -95,6 +130,8 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
     public void BindMatch(MatchSession session)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        // 호스트가 같은 캐릭터를 새 매치에 재사용하면 이전 판의 복귀 횟수를 전송하지 않습니다.
+        if (_matchId != session.Config.MatchId) RecoveryCount = 0;
         _networkMatch = null; _matchId = session.Config.MatchId; _matchBound = _authority = true;
     }
     public void BindNetworkMatch(NetworkMatchCoordinator match, PlayerId localPlayerId)

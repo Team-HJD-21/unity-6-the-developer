@@ -39,6 +39,7 @@ namespace TeamHJD.Game.Presentation
         private readonly SceneFadePresenter _sceneFade;
         private readonly UiDisplaySettings _display;
         private readonly GameAudioSettings _audio;
+        private SosPresenter _sos;
         private readonly AlertService _alerts;
         private readonly IDisposable _alertBinding;
         private readonly bool _ownsAlerts;
@@ -47,6 +48,8 @@ namespace TeamHJD.Game.Presentation
         private TeamHJD.Game.Domain.MatchId _recoveryMatch;
         private bool _disposed, _actionPending;
         private string _actionFailure;
+
+        public bool IsSceneCoverVisible => !_disposed && (_sceneFade.IsVisible || _loadingId != 0);
 
         public AppScreenPresenter(Transform parent, ScreenManager screens, SceneFlowController scenes,
             Func<Task> restartMission, Func<Task> returnToHub, Func<Task> returnToMainMenu, Func<string> travelRestriction,
@@ -83,39 +86,46 @@ namespace TeamHJD.Game.Presentation
             _canvas = UnityEngine.Object.Instantiate(_style.CanvasPrefab, parent, false);
             _canvas.name = "App Screens";
             _screens.SetPresenterFactory(Create);
-            _sceneFade = new SceneFadePresenter(_canvas.TravelFade);
+            _sceneFade = new SceneFadePresenter(_canvas.TravelFade, _style.LoadingPrefab, ReadSceneProgress);
             _alerts = alerts ?? new AlertService();
             _ownsAlerts = alerts == null;
             _alertBinding = GameAlerts.Bind(_alerts);
         }
 
-        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation)
+        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, bool showLoading = false) =>
+            FadeSceneAsync(move, cancellation, SceneFadePresenter.PhaseSeconds, showLoading);
+
+        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, double phaseSeconds, bool showLoading = false)
         {
             _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, suppressed: true);
             _canvas.Alerts.Hide();
-            return _sceneFade.RunAsync(move, cancellation);
+            return _sceneFade.RunAsync(move, cancellation, phaseSeconds, showLoading);
         }
 
-        public Task FadeSceneAsync(Func<Task> move, CancellationToken cancellation, double phaseSeconds)
-        {
-            _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, suppressed: true);
-            _canvas.Alerts.Hide();
-            return _sceneFade.RunAsync(move, cancellation, phaseSeconds);
-        }
+        private float ReadSceneProgress() => _scenes.IsTransitioning ? _scenes.Progress : float.NaN;
+
         private IScreenPresenter Create(ScreenState state)
         {
             EnsureEventSystem();
             IScreenPresenter view;
             if (state.Kind == ScreenKind.Loading)
-                view = new LoadingScreenPresenter(_canvas.Screens,
-                    () => _scenes.IsTransitioning ? _scenes.Progress : float.NaN,
+                view = new LoadingScreenPresenter(_canvas.Screens, ReadSceneProgress,
                     () => _views.Remove(state.Id), authored: _style.LoadingPrefab);
             else if (state.Kind == ScreenKind.Settings)
                 view = new SettingsScreenPresenter(_canvas.Screens, _style.SettingsPrefab, _display,
                     () => _screens.Close(state.Id), () => _views.Remove(state.Id), _audio);
+            else if (state.Kind == ScreenKind.Sos)
+                view = _sos.CreatePanel(() => _views.Remove(state.Id));
             else view = new View(this, state);
             _views.Add(state.Id, view); return view;
         }
+
+        public void BindSos(SosSession session, Func<Task> enterHub) =>
+            _sos = new SosPresenter(_canvas.Screens, _style, _display, _screens, session, enterHub);
+        public void OpenSos() => _sos?.Open();
+        public void ClearSos() => _sos?.Clear();
+        public void RenderSos(bool visible, bool hub, StartupControlsView title = null) => _sos?.Render(visible, hub, title);
+
         public void Render()
         {
             if (_disposed) return;
@@ -140,7 +150,8 @@ namespace TeamHJD.Game.Presentation
             }
             if (!_sceneFade.IsVisible && UIEscapeInput.WasPressedThisFrame)
             {
-                if (_screens.Top == null) _screens.ShowMenu();
+                if (_screens.Top?.Kind == ScreenKind.Sos) _sos.Back();
+                else if (_screens.Top == null) _screens.ShowMenu();
                 else if (_screens.Top.Kind != ScreenKind.Menu || !HasRecoveryFailure) _screens.Back();
             }
             foreach (var view in _views.Values)
@@ -153,7 +164,7 @@ namespace TeamHJD.Game.Presentation
                 _screens.Top?.Kind is ScreenKind.Loading or ScreenKind.MatchResult or ScreenKind.PlatformFailure || HasRecoveryFailure;
             _alerts.Tick(Time.unscaledTimeAsDouble, _canvas.Alerts.DisplaySeconds, covered);
             _canvas.Alerts.Render(_alerts);
-            _sceneFade.KeepOnTop();
+            _sceneFade.Render();
         }
         internal static void EnsureEventSystem()
         {
@@ -207,6 +218,7 @@ namespace TeamHJD.Game.Presentation
             _alertBinding.Dispose();
             _alerts.Clear();
             if (_ownsAlerts) _alerts.Dispose();
+            _sos?.Dispose();
             _sceneFade.Dispose(); UnityEngine.Object.Destroy(_canvas.gameObject);
         }
 
@@ -440,7 +452,7 @@ namespace TeamHJD.Game.Presentation
                     _partyVisible = !recovering && _owner._changeParty != null && (party.Available || _partyBusy);
                     if (!_partyBusy) _displayedParty = party.Lobby;
                     bool joined = _displayedParty?.MemberIds.Count == 2;
-                    _secondaryLabel.text = !_partyVisible ? _menuSecondary : _partyBusy ? "연결 중" :
+                    _secondaryLabel.text = !_partyVisible ? _menuSecondary : _owner._sos != null ? "SOS" : _partyBusy ? "연결 중" :
                         _displayedParty == null ? "친구 초대" : joined ? "로비 나가기" : "초대 취소";
                     _view.SetSecondaryVisible(showHubReturn || _partyVisible);
                     _view.Secondary.interactable = (showHubReturn || _partyVisible) && !_partyBusy &&

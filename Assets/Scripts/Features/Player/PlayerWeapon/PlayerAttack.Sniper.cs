@@ -12,21 +12,23 @@ public partial class PlayerAttack
     private int _shotSequence, _lastMiss;
     private SniperVolley _volley;
     private PlayerSniperWeakPoints _focus;
-    private LocalPlayerInputController _chargeInput;
+    private PlayerInputController _chargeInput;
     private double _chargeStart;
     private float _chargeDuration;
 
     private bool HandleSniperInput(bool held, bool aiming)
     {
         if (_selection == null || _selection.CurrentWeapon != WeaponType.Sniper || SniperRank < 2 ||
-            _input == null || _input.ActiveController is not LocalPlayerInputController local)
+            _input == null || _input.ActiveController is not (LocalPlayerInputController or RemotePlayerInputController))
         {
             CancelSniperCharge();
             _focus?.Hide();
             return false;
         }
-        _focus ??= new PlayerSniperWeakPoints(transform, _visual);
-        _focus.SetVisible(!aiming && CanAttack && !TeamHJD.Game.Presentation.HudPresentationVisibility.IsSuppressed);
+        var owner = _input.ActiveController;
+        var local = owner as LocalPlayerInputController;
+        if (local != null) _focus ??= new PlayerSniperWeakPoints(transform, _visual);
+        _focus?.SetVisible(local != null && !aiming && CanAttack && !TeamHJD.Game.Presentation.HudPresentationVisibility.IsSuppressed);
         if (SniperRank < 3)
         {
             CancelSniperCharge();
@@ -34,27 +36,28 @@ public partial class PlayerAttack
         }
         if (aiming || !CanAttack || !FieldSimulationTime.CanAdvance(this) ||
             (_ammo != null && !_ammo.CanFire(WeaponType.Sniper)) || GameSeconds < _nextShotTime ||
-            (_chargeInput != null && _chargeInput != local))
+            (_chargeInput != null && _chargeInput != owner))
         {
             CancelSniperCharge();
             return true;
         }
         if (held && _chargeInput == null)
         {
-            _chargeInput = local;
+            _chargeInput = owner;
             _chargeStart = GameSeconds;
             _chargeDuration = PlayerSkillResearch.SniperChargeSeconds * (SniperRank >= 4 ? 1f - .1f * _sniperHits.Count : 1f);
-            _focus.BeginCharge();
+            _focus?.BeginCharge();
         }
         if (_chargeInput == null)
         {
             // 한 프레임 안에 눌렀다 놓으면 충전 상태를 거치지 않고 일반 위력으로 한 번 발사합니다.
-            if (local.TappedPrimary) FireWeapon(0f);
+            if (local?.TappedPrimary == true) FireWeapon(0f);
             return true;
         }
         float charge = Mathf.Clamp01((float)(GameSeconds - _chargeStart) / _chargeDuration);
         if (held)
         {
+            if (local == null) return true;
             if (SniperRank >= 5 && GameSeconds >= _chargeStart + WeakPointDelaySeconds &&
                 TryGetPrimaryShot(out var muzzle, out var direction))
                 _focus.Show(charge, true, muzzle.position, direction);
@@ -63,7 +66,8 @@ public partial class PlayerAttack
         }
         else
         {
-            if (local.ReleasedPrimary) FireWeapon(charge);
+            if (local?.ReleasedPrimary == true || owner is RemotePlayerInputController { ReleasedPrimary: true })
+                FireWeapon(charge);
             CancelSniperCharge();
         }
         return true;
@@ -73,12 +77,12 @@ public partial class PlayerAttack
     {
         if (_chargeInput == null) return;
         _chargeInput = null;
-        _focus.EndCharge();
+        _focus?.EndCharge();
     }
 
     private void OnApplicationFocus(bool focused)
     {
-        if (focused) return;
+        if (focused || _combatControls != null && _combatControls.IsRemoteCombat) return;
         CancelSniperCharge();
         _input?.CancelAttackGesture();
     }

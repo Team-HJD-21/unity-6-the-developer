@@ -19,7 +19,7 @@ namespace TeamHJD.Game.Infrastructure
         public bool SendRequest(uint sequence, FieldCombatAction action)
         {
             if (_disposed || _manager.IsServer || !_manager.IsConnectedClient || _manager.ShutdownInProgress ||
-                sequence == 0 || !action.IsValid) return false;
+                sequence == 0 || !action.IsRequest) return false;
             using var writer = new FastBufferWriter(RequestBytes, Allocator.Temp);
             WriteAction(writer, sequence, action);
             _messages.SendNamedMessage(CombatChannel, NetworkManager.ServerClientId, writer, NetworkDelivery.ReliableSequenced);
@@ -54,7 +54,7 @@ namespace TeamHJD.Game.Infrastructure
             reader.ReadValueSafe(out byte kind);
             reader.ReadValueSafe(out byte slot);
             var action = new FieldCombatAction((FieldCombatKind)kind, point.x, point.y, slot);
-            if (!action.IsValid) return;
+            if (request ? !action.IsRequest : !action.IsValid) return;
 
             // 고정된 2인 매치의 단일 상대만 허용합니다. 재출격 시 새 transport가 세대와 순번을 새로 받습니다.
             if (request)

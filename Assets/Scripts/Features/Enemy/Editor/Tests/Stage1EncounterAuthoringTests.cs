@@ -1,5 +1,5 @@
-// 실제 Stage_1의 네트워크·스폰·날씨·전술 지도 제작 참조를 검사합니다.
-// 씬을 저장하지 않는 Preview Scene을 사용하며 지형이나 프리팹을 변경하지 않습니다.
+// Unity EditMode 테스트에서 Stage_1 프리뷰를 한 번 열어 네트워크·스폰·날씨·전술 지도 참조를 검사합니다.
+// 배치 실행에서는 이전 씬의 조명을 먼저 제거하고, 검사가 끝나면 프리뷰를 저장하지 않고 닫습니다.
 using System.Linq;
 using Map;
 using NUnit.Framework;
@@ -10,22 +10,34 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/// <summary>Stage_1에 저장된 컴포넌트와 각 시스템이 사용하는 씬 참조가 일치하는지 검사합니다.</summary>
 public sealed class Stage1EncounterAuthoringTests
 {
     private Scene _scene;
     private MonoBehaviour[] _components;
 
+    /// <summary>첫 검사 전에 프리뷰를 열고 비활성 오브젝트를 포함한 검사 대상 컴포넌트를 수집합니다.</summary>
     [OneTimeSetUp]
     public void OpenScene()
     {
+        // 이전 검사가 열어 둔 씬과 프리뷰의 전역 조명이 중복 등록되지 않도록 배치 실행에서만 빈 씬으로 교체합니다.
+        // 일반 에디터에서는 저장하지 않은 작업을 보존하기 위해 사용자가 열어 둔 씬을 닫지 않습니다.
+        if (Application.isBatchMode)
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
         _scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Gameplay/Stage_1.unity");
         _components = _scene.GetRootGameObjects()
             .SelectMany(root => root.GetComponentsInChildren<MonoBehaviour>(true))
             .Where(component => component != null).ToArray();
     }
 
+    /// <summary>준비 도중 오류가 발생해도 이 테스트에서 연 프리뷰가 남아 있을 때만 닫습니다.</summary>
     [OneTimeTearDown]
-    public void CloseScene() => EditorSceneManager.ClosePreviewScene(_scene);
+    public void CloseScene()
+    {
+        if (_scene.IsValid() && _scene.isLoaded)
+            EditorSceneManager.ClosePreviewScene(_scene);
+    }
 
     [Test]
     public void Runtime_HasOneExplicitExecutorAndSeparateNetworkOwner()

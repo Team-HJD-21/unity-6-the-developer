@@ -44,29 +44,9 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
         CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         RequireCheckpointPlayer(context.Current);
-        if (section.Version < 1 || section.Version > StatsVersion)
-            throw new InvalidDataException("지원하지 않는 개인 스탯 저장 버전입니다.");
-        PlayerSkillResearch.PersonalResearchState research = null;
-        var target = codec.Read(section, section.Version, reader =>
-        {
-            if (codec.ReadText(reader) != CheckpointIdentity.PlayerId.Value || reader.ReadInt32() != _experience.MaximumLevel ||
-                reader.ReadSingle() != _settings.AttackPerPoint || reader.ReadSingle() != _settings.MovementPerPoint ||
-                reader.ReadSingle() != _settings.CriticalChancePerPoint || reader.ReadSingle() != _settings.CriticalChanceCap ||
-                reader.ReadSingle() != _settings.CriticalDamageMultiplier || reader.ReadInt32() != _settings.PointsPerLevelReward)
-                throw new InvalidDataException("Saved Player base stats configuration does not match.");
-            int attack = reader.ReadInt32(), movement = reader.ReadInt32(), critical = reader.ReadInt32();
-            var levels = new int[codec.ReadCount(reader, _experience.MaximumLevel - 1)];
-            for (int i = 0; i < levels.Length; i++) levels[i] = reader.ReadInt32();
-            var saved = new PlayerBaseStatsState.Snapshot(attack, movement, critical, levels);
-            var validator = new PlayerBaseStatsState(_experience.MaximumLevel, _settings.CriticalPointLimit, _settings.PointsPerLevelReward);
-            validator.Restore(saved); // 원본 변경 전에 중복 수령·초과 투자·잘못된 레벨을 거부합니다.
-            if (section.Version >= 2 && reader.ReadBoolean())
-            {
-                if (_research == null) throw new InvalidDataException("연구 상태를 적용할 컴포넌트가 없습니다.");
-                research = PlayerSkillResearch.PersonalResearchState.Read(reader, codec, hasCampaigns: section.Version >= 3);
-            }
-            return saved;
-        });
+        var (target, research) = ReadSavedStats(section, codec, CheckpointIdentity.PlayerId);
+        if (research != null && _research == null)
+            throw new InvalidDataException("연구 상태를 적용할 컴포넌트가 없습니다.");
         var backup = State.Capture();
         bool wasAwaitingWorldResearch = _awaitingWorldResearch;
         var previousResearch = research != null ? _research.BackUpPersonalResearch() : null;
@@ -86,6 +66,34 @@ public sealed partial class PlayerBaseStats : IGrowthCheckpointParticipant
                 // 복원한 후보에서 제외돼 해제됐던 Q/E까지 원상 복구합니다.
                 loadout?.Restore(previousQ, previousE);
             });
+    }
+
+    internal PlayerSkillResearch.Snapshot ReadDepartureResearch(CheckpointSection section, ICheckpointPayloadCodec codec, PlayerId player) =>
+        ReadSavedStats(section, codec, player).Research?.Player;
+
+    private (PlayerBaseStatsState.Snapshot Stats, PlayerSkillResearch.PersonalResearchState Research)
+        ReadSavedStats(CheckpointSection section, ICheckpointPayloadCodec codec, PlayerId player)
+    {
+        if (section.Version < 1 || section.Version > StatsVersion)
+            throw new InvalidDataException("지원하지 않는 개인 스탯 저장 버전입니다.");
+        int maxLevel = GetComponent<PlayerExperience>().MaximumLevel;
+        return codec.Read(section, section.Version, reader =>
+        {
+            if (codec.ReadText(reader) != player.Value || reader.ReadInt32() != maxLevel ||
+                reader.ReadSingle() != _settings.AttackPerPoint || reader.ReadSingle() != _settings.MovementPerPoint ||
+                reader.ReadSingle() != _settings.CriticalChancePerPoint || reader.ReadSingle() != _settings.CriticalChanceCap ||
+                reader.ReadSingle() != _settings.CriticalDamageMultiplier || reader.ReadInt32() != _settings.PointsPerLevelReward)
+                throw new InvalidDataException("Saved Player base stats configuration does not match.");
+            int attack = reader.ReadInt32(), movement = reader.ReadInt32(), critical = reader.ReadInt32();
+            var levels = new int[codec.ReadCount(reader, maxLevel - 1)];
+            for (int i = 0; i < levels.Length; i++) levels[i] = reader.ReadInt32();
+            var saved = new PlayerBaseStatsState.Snapshot(attack, movement, critical, levels);
+            var validator = new PlayerBaseStatsState(maxLevel, _settings.CriticalPointLimit, _settings.PointsPerLevelReward);
+            validator.Restore(saved); // 원본 변경 전에 중복 수령·초과 투자·잘못된 레벨을 거부합니다.
+            var research = section.Version >= 2 && reader.ReadBoolean()
+                ? PlayerSkillResearch.PersonalResearchState.Read(reader, codec, hasCampaigns: section.Version >= 3) : null;
+            return (saved, research);
+        });
     }
 
     private void RestoreStats(PlayerBaseStatsState.Snapshot saved, PlayerSkillResearch.PersonalResearchState research)
