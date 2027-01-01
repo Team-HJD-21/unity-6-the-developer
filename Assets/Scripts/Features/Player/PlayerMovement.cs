@@ -9,7 +9,7 @@ public class PlayerMovement : MonoBehaviour
 {
     [Header("Movement Settings")]
     [Tooltip("캐릭터 이동 속도")]
-    [SerializeField, Min(0)] private float moveSpeed = 5f;
+    [SerializeField, Min(0)] private float moveSpeed = 12f;
 
     [Header("References")]
     [SerializeField] private Rigidbody2D rb;

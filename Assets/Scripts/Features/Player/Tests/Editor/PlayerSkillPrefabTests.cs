@@ -89,13 +89,14 @@ public sealed class PlayerSkillPrefabTests
     }
 
     [Test]
-    public void PlayerTurret_DamageIsHalfOfLevelOneCannon()
+    public void PlayerTurret_UsesSupportGunDamageRangeAndFireInterval()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab");
-        var definition = AssetDatabase.LoadAssetAtPath<TeamHJD.Game.Content.FieldTurretDefinition>(
-            "Assets/Data/FieldTurrets/CanonDefinition/Canon_Stage1_LV1.asset");
-        Assert.That(new SerializedObject(prefab.GetComponent<PlayerTurret>()).FindProperty("damagePerShot").floatValue,
-            Is.EqualTo(definition.Damage * .5f).Within(.001f));
+        var turret = prefab.GetComponent<PlayerTurret>();
+        var data = new SerializedObject(turret);
+        Assert.That(turret.ShotDamage, Is.EqualTo(9f));
+        Assert.That(data.FindProperty("attackRange").floatValue, Is.EqualTo(25f));
+        Assert.That(data.FindProperty("fireRate").floatValue, Is.EqualTo(.25f));
     }
     [Test]
     public void PlayerTurret_HasSerializedHealth()

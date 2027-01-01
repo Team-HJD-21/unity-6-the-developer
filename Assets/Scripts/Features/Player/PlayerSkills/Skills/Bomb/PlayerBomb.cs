@@ -29,7 +29,9 @@ public sealed partial class PlayerBomb : PlayerPlacementSkillBase
     public int CurrentBombCount => AvailableCount;
     public int MaxBombCount => Mathf.Max(1, maxBombCount);
     internal float RechargeSeconds => Charges.CaptureState().RechargeSeconds;
-    public float EffectDamage => bombPrefab != null && bombPrefab.GetComponent<PlayerBombExplosion>() is PlayerBombExplosion explosion ? explosion.Damage * UpgradeMultiplier : 0;
+    public float EffectDamage => EffectDamageAtLevel(Controller?.Research?.Level(Id) ?? 1);
+    internal float EffectDamageAtLevel(int level) =>
+        bombPrefab != null && bombPrefab.TryGetComponent(out PlayerBombExplosion explosion) ? explosion.DamageAtLevel(level) : 0;
     public override float RemainingCooldown => _remainingCooldown;
     public override float CooldownDuration => Mathf.Max(.1f, bombCooldown);
     public PlayerBombPlacementResult PlacementFeedback => IsPlacing || Time.unscaledTime < _feedbackUntil

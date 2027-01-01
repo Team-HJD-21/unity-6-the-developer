@@ -25,7 +25,7 @@ public sealed class PlayerArmoryRuntimeTests
         var experience = _player.GetComponent<PlayerExperience>();
         var stats = _player.GetComponent<PlayerBaseStats>();
         var research = _player.GetComponent<PlayerSkillResearch>();
-        Assert.That(experience.AddExperience(1900), Is.True);
+        Assert.That(experience.AddExperience((int)experience.RemainingToLevel(20)), Is.True);
         Assert.That(_armory.State.Tokens, Is.Zero); Assert.That(research.Tokens, Is.Zero);
         Assert.That(stats.TryClaimReward(20), Is.True);
         Assert.That(_armory.State.Tokens, Is.EqualTo(1)); Assert.That(research.Tokens, Is.EqualTo(1));
@@ -319,7 +319,7 @@ public sealed class PlayerArmoryRuntimeTests
     {
         var xp=_player.GetComponent<PlayerExperience>();var stats=_player.GetComponent<PlayerBaseStats>();
         while(_armory.State.Tokens<count && xp.Level<xp.MaximumLevel)
-        {Assert.That(xp.AddExperience(100),Is.True);stats.TryClaimAllRewards();}
+        {Assert.That(xp.AddExperience((int)xp.RemainingToNextLevel),Is.True);stats.TryClaimAllRewards();}
         Assert.That(_armory.State.Tokens,Is.EqualTo(count));
     }
     private void AssertDisplayedTokens(int tokens)
@@ -343,7 +343,8 @@ public sealed class PlayerArmoryRuntimeTests
         {
             growth.Load();
             var research = _player.GetComponent<PlayerSkillResearch>();
-            PlayerSkillResearchTestHub.GrantTokens(research, 5);
+            PlayerSkillResearchTestHub.GrantTokens(research, 11);
+            PlayerSkillResearchTestHub.Reach(research, 2, 12);
             Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
             Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
             Assert.That(research.TrySetCandidate(1, PlayerSkillId.DualWield), Is.True);
@@ -356,7 +357,7 @@ public sealed class PlayerArmoryRuntimeTests
         RestoreHubGrowth(hub, store, codec, id);
         yield return null;
         var restored = hub.GetComponent<PlayerSkillResearch>();
-        Assert.That(restored.Tokens, Is.EqualTo(2));
+        Assert.That(restored.Tokens, Is.EqualTo(8));
         Assert.That(restored.PassiveRank(PlayerPassiveSkill.DefaultGunTrait), Is.EqualTo(1));
         Assert.That(restored.Candidate(1), Is.EqualTo(PlayerSkillId.DualWield));
         Assert.That(hub.GetComponent<PlayerBaseStats>().Invested(PlayerBaseStat.Attack), Is.EqualTo(1));
@@ -377,7 +378,7 @@ public sealed class PlayerArmoryRuntimeTests
         var store=new HubGrowthStore();var slot=GrowthSaveService.SlotForOwner("player/"+id.Value);
         using(var saved=new GrowthSaveService(store,codec,slot,()=>context,_player.GetComponentsInChildren<MonoBehaviour>(true).OfType<IGrowthCheckpointParticipant>()))
         {
-            saved.Load();Assert.That(_player.GetComponent<PlayerExperience>().AddExperience((level-1)*100),Is.True);
+            saved.Load();Assert.That(_player.GetComponent<PlayerExperience>().AddExperience((int)PlayerExperienceState.Campaign().TotalRequiredForLevel(level)),Is.True);
             Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimReward(2),Is.True);
             var stats = _player.GetComponent<PlayerBaseStats>();
             var legacyState = (PlayerBaseStatsState)typeof(PlayerBaseStats)
@@ -401,7 +402,7 @@ public sealed class PlayerArmoryRuntimeTests
         Assert.That(returned.GetComponent<PlayerExperience>().Level,Is.EqualTo(level));
         Assert.That(_station.TryOpen(returned),Is.True);AssertDisplayedTokens(budget-2);Assert.That(returned.Level(WeaponType.DefaultGun),Is.EqualTo(3));_station.Close();
         var field=SpawnReplacement(false,freshInput);returned.gameObject.SetActive(false);
-        Assert.That(field.GetComponent<PlayerExperience>().AddExperience((level-1)*100),Is.True);
+        Assert.That(field.GetComponent<PlayerExperience>().AddExperience((int)PlayerExperienceState.Campaign().TotalRequiredForLevel(level)),Is.True);
         Assert.That(field.State.Tokens,Is.EqualTo(budget-2),"Restoring the same achieved level cannot refund upgrades or pay it again.");
     }
     private void RestoreHubGrowth(PlayerArmory owner,ICheckpointStore store,ICheckpointPayloadCodec codec,PlayerId id)
@@ -427,7 +428,7 @@ public sealed class PlayerArmoryRuntimeTests
         Assert.That(_armory.TryEquip(0,WeaponType.Sniper),Is.True);_station.Close();
         var field=SpawnReplacement(false,_locks);
         Assert.That(field.State.Tokens,Is.EqualTo(3));Assert.That(field.Level(WeaponType.DefaultGun),Is.EqualTo(2));Assert.That(field.State.First,Is.EqualTo(WeaponType.Sniper));
-        Assert.That(field.GetComponent<PlayerExperience>().AddExperience(2900),Is.True);Assert.That(field.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
+        Assert.That(field.GetComponent<PlayerExperience>().AddExperience((int)PlayerExperienceState.Campaign().TotalRequiredForLevel(30)),Is.True);Assert.That(field.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         Assert.That(field.State.Tokens,Is.EqualTo(4));
         field.BindInputBlocker(_locks);Assert.That(field.State.Tokens,Is.EqualTo(4));
         // The old scene may unload after its replacement has already earned rewards.

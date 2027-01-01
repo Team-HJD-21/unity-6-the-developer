@@ -7,10 +7,20 @@ using UnityEngine;
 [RequireComponent(typeof(EnemyHealth))]
 public sealed class PlayerEnemyExperienceReward : NetworkBehaviour
 {
-    [Tooltip("임시 고정 처치 보상. 몬스터별 보상 연결 전까지 이 값을 공통 사용합니다.")]
+    [Tooltip("생성기 ID가 없는 적의 처치 보상입니다. 0이면 모든 경험치 지급을 끕니다.")]
     [SerializeField, Min(0)] private int _experienceReward = 10;
     private EnemyHealth _health;
     private bool _rewarded;
+
+    // 생성기에서 확정한 적 ID로 서버가 한 번만 계산합니다. 이름이 바뀌는 복제 오브젝트도 같은 보상을 받습니다.
+    internal static int RewardFor(string enemyId, int fallback) => enemyId switch
+    {
+        null or "" => fallback,
+        "Stage1Boss" => 1000,
+        "BattleTroll" or "GreenGolem" or "SpawnerMushroom" or "SlimeKing" or "SlimeQueen" or "GoblinMageMidboss" => 300,
+        "BlackWolf" or "CannonSlime" or "GoblinMage" or "PartyMushroom" or "Treant" or "Troll" => 15,
+        _ => 10
+    };
 
     private void OnEnable()
     {
@@ -26,11 +36,11 @@ public sealed class PlayerEnemyExperienceReward : NetworkBehaviour
     {
         if (health != _health || _rewarded || health.CurrentHealth > 0 || _experienceReward <= 0 ||
             !FieldSimulationTime.CanAdvance(this)) return;
+        int reward = RewardFor(GetComponent<EnemyNetworkController>()?.CheckpointEnemyType, _experienceReward);
         if (NetworkManager != null && NetworkManager.IsListening)
         {
             if (!IsSpawned || !IsServer) return;
             _rewarded = true;
-            int reward = _experienceReward;
             string matchId = ResolveMatchId();
             ShareRewardRpc(reward, matchId);
             // Dedicated Server의 권위 Player 원본도 갱신합니다. Host는 RPC에서 중복 수신하지 않습니다.
@@ -39,7 +49,7 @@ public sealed class PlayerEnemyExperienceReward : NetworkBehaviour
         else
         {
             _rewarded = true;
-            PlayerExperience.ShareEnemyExperience(gameObject, _experienceReward, ResolveMatchId(), false);
+            PlayerExperience.ShareEnemyExperience(gameObject, reward, ResolveMatchId(), false);
         }
     }
 
