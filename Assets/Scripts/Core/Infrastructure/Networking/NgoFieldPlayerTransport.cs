@@ -42,6 +42,7 @@ namespace TeamHJD.Game.Infrastructure
             _messages.RegisterNamedMessageHandler(ViewChannel, OnView);
             _messages.RegisterNamedMessageHandler(Channel, OnMessage);
             _messages.RegisterNamedMessageHandler(CombatChannel, OnCombat);
+            _messages.RegisterNamedMessageHandler(StatusChannel, OnCombatStatus);
         }
 
         public void SendInput(uint sequence, Vector2 direction, uint dashSequence, bool rescueHeld = false)
@@ -163,8 +164,11 @@ namespace TeamHJD.Game.Infrastructure
             ViewReceived = null;
             _messages.UnregisterNamedMessageHandler(Channel);
             _messages.UnregisterNamedMessageHandler(CombatChannel);
+            _messages.UnregisterNamedMessageHandler(StatusChannel);
             RequestReceived = null;
             ConfirmationReceived = null;
+            AimReceived = null;
+            CombatStatusReceived = null;
             InputReceived = null;
             StateReceived = null;
         }

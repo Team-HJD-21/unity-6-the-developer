@@ -13,18 +13,16 @@ public sealed partial class PlayerControlState
 
     public void BindRemoteAuthority()
     {
-        _fieldInput = GetComponent<PlayerInputHandler>();
-        _fieldEffects = GetComponent<PlayerSlowEffects>();
+        BindCombatParts();
         _remoteFieldAuthority = true;
         _fieldInput.UseRemoteMovement();
     }
 
     public void BindLocalReplica()
     {
-        _fieldInput = GetComponent<PlayerInputHandler>();
+        IsCombatReplica = true;
+        BindCombatParts();
         _fieldMovement = GetComponent<PlayerMovement>();
-        _fieldHealth = GetComponent<PlayerInfo>();
-        _fieldEffects = GetComponent<PlayerSlowEffects>();
         _fieldEffects?.BindReplica();
         _fieldMovement.FollowAuthorityPosition();
     }

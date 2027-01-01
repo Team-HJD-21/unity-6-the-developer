@@ -260,10 +260,17 @@ public sealed partial class TacticalCommandController
         bool showPartner = TryGetTeammate(out var partner, out float health);
         Vector3 projected = showPartner ? camera.WorldToViewportPoint(partner) : default;
         bool inView = projected.z > 0 && InCameraViewport(projected);
-        // 양쪽 모두 동료 외형이 표시되므로 몸체 중심은 비워 둔다.
         Vector2 markerPoint = WarningCanvasPoint(projected);
         float markerInset = 17f * scale;
-        if (inView)
+        if (inView && _control != null && _control.PartnerBodyBounds is Bounds body)
+        {
+            // 게스트는 보간 중인 동료 외형의 위쪽에 표시하고 공간이 부족하면 발밑으로 내립니다.
+            Vector2 top = WarningCanvasPoint(camera.WorldToViewportPoint(body.center + Vector3.up * body.extents.y));
+            Vector2 bottom = WarningCanvasPoint(camera.WorldToViewportPoint(body.center - Vector3.up * body.extents.y));
+            markerPoint = top.y + 2 * markerInset <= safeArea.yMax
+                ? top + Vector2.up * markerInset : bottom - Vector2.up * markerInset;
+        }
+        else if (inView)
         {
             // 기준 외형 높이와 여백을 월드 단위로 잡아 카메라 확대 배율을 따릅니다.
             float clearance = 2.2f * canvas.height * viewport.height / (2f * camera.orthographicSize);

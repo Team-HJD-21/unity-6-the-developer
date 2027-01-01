@@ -36,14 +36,17 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
 
     private void RefreshMagazineCapacity() => State.SetDefaultGunCapacity(DefaultGunCapacity(MagazineTraitRank));
     public bool IsInfinite => _selection != null && _selection.CurrentWeapon == WeaponType.Spanner;
-    public bool IsReloading => State.IsReloading;
-    public float ReloadProgress => State.ReloadProgress;
+    private bool HasReplica => _controls != null && _controls.HasCombatStatus;
+    public bool IsReloading => HasReplica ? _controls.CombatStatus.Reload >= 0 : State.IsReloading;
+    public float ReloadProgress => HasReplica ? Mathf.Max(0, _controls.CombatStatus.Reload) : State.ReloadProgress;
     public int CurrentRounds => _selection != null ? GetRounds(_selection.CurrentWeapon) : 0;
     public int CurrentCapacity => _selection != null ? GetCapacity(_selection.CurrentWeapon) : 0;
     public bool UsesPercentage => _selection != null && _selection.CurrentWeapon == WeaponType.CryoBlaster;
     public int CurrentPercentage => CurrentCapacity > 0 ? Mathf.CeilToInt(100f * CurrentRounds / CurrentCapacity) : 0;
-    public int GetRounds(WeaponType weapon) => State.GetRounds(weapon);
-    public int GetCapacity(WeaponType weapon) => State.GetCapacity(weapon);
+    public int GetRounds(WeaponType weapon) => HasReplica && weapon == _selection.CurrentWeapon
+        ? _controls.CombatStatus.Rounds : State.GetRounds(weapon);
+    public int GetCapacity(WeaponType weapon) => HasReplica && weapon == _selection.CurrentWeapon
+        ? _controls.CombatStatus.Capacity : State.GetCapacity(weapon);
     public float GetReloadDuration(WeaponType weapon) => weapon switch
     {
         WeaponType.Spanner => 0,
@@ -98,6 +101,11 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
 
     private void Update()
     {
+        if (_controls != null && _controls.IsCombatReplica)
+        {
+            if (_input.WasReloadPressed && !IsInterrupted && _selection.CanOperateWeapon) _controls.RequestReload();
+            return;
+        }
         if (IsInterrupted) { State.CancelReload(); return; }
         // 필드 정지는 진행 중인 재장전을 취소하지 않고 남은 시간을 보존합니다.
         if (_controls != null && _controls.IsFieldPaused) return;
@@ -109,10 +117,12 @@ public sealed class PlayerWeaponAmmo : MonoBehaviour
 
     public bool TryReload()
     {
+        if (_controls != null && _controls.IsCombatReplica) return false;
         if (!CanOperate) return false;
         float duration = GetReloadDuration(_selection.CurrentWeapon);
         if (!State.TryStartReload(_selection.CurrentWeapon, duration)) return false;
         _lastReloadTime = GameSeconds;
+        _controls?.ConfirmReload();
         return true;
     }
 

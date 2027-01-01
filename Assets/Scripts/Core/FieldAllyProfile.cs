@@ -1,5 +1,6 @@
 using System;
 using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -15,6 +16,8 @@ public sealed class FieldAllyProfile : ScriptableObject, IFieldAllyProfile
         throw new InvalidOperationException("Assign the Ally Player prefab to Core/FieldAlly.");
 
     public bool Supports(GameObject actor) => actor != null && actor.TryGetComponent<AllyPlayerBrain>(out _);
+
+    public bool TransfersDirectly(ICheckpointParticipant writer) => writer is PlayerBarrierSkill or PlayerBeaconSkill;
 
     // 우주선 동행자는 Stage 조립이 끝난 뒤 현재 위치에서 AI를 시작합니다.
     public void Bind(GameObject actor, InitialStageCompositionRoot stage, Transform guard)
@@ -34,8 +37,19 @@ public sealed class FieldAllyProfile : ScriptableObject, IFieldAllyProfile
             !actor.TryGetComponent<PlayerWeaponAmmo>(out var target))
             throw new InvalidOperationException("Both field players need magazines for the handoff.");
 
-        // 일반 월드 복원은 탄창을 채웁니다. 인계 시에는 이탈 직전의 잔탄과 재장전 시간을 이어받습니다.
+        if (!guest.TryGetComponent<PlayerBarrierSkill>(out var barriers) ||
+            !actor.TryGetComponent<PlayerBarrierSkill>(out var nextBarriers) ||
+            !guest.TryGetComponent<PlayerBeaconSkill>(out var beacon) ||
+            !actor.TryGetComponent<PlayerBeaconSkill>(out var nextBeacon))
+            throw new InvalidOperationException("동료에게 인계할 방벽과 비콘 스킬이 필요합니다.");
+
+        // 이탈 직전의 잔탄과 재장전 시간을 유지하고, 설치물은 같은 씬의 원본을 인계합니다.
         var magazines = source.CaptureCheckpoint();
-        return (companion, () => target.RestoreCheckpoint(magazines));
+        return (companion, () =>
+        {
+            target.RestoreCheckpoint(magazines);
+            nextBarriers.TakeOverFrom(barriers);
+            nextBeacon.TakeOverFrom(beacon);
+        });
     }
 }

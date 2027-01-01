@@ -80,7 +80,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_finalBossTransition == null) throw new InvalidOperationException("PrepareFinalBossTransitionAsync의 저장 완료 범위가 필요합니다.");
             _finalBossTransition.ConfirmReady(actor);
             _finalBossTransition = null;
+            // 로드나 도착 확인이 실패하면 기존 필드 터렛을 그대로 유지합니다.
+            RecallPlayerTurrets();
         }
+
+        private void RecallPlayerTurrets()
+        {
+            foreach (var player in AuthorityActors.Values)
+                player.GetComponent<IPlayerTurretRecall>()?.RecallForSceneTravel();
+        }
+
         /// <summary>Enemy 권위 HP 원본에서 확인한 실제 죽음만 전달합니다. UI 요청·Despawn을 사망 사실로 제출하지 않습니다.</summary>
         public void ReportStageEnemyDeath(MatchId match, EntityId actor)
         {

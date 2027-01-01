@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using TeamHJD.Game.Application;
 using TeamHJD.Game.Bootstrap.SceneComposition;
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
@@ -65,6 +66,7 @@ namespace TeamHJD.Game.Bootstrap
                             .Single(marker => settings != null && marker.name == settings.spawnMarker);
                         MoveActor(player, arrival.position);
                         presence.Report(MatchPlayerLocation.Spaceship);
+                        player.GetComponent<IPlayerTurretRecall>()?.RecallForSceneTravel();
                         _returnPosition = returnPosition;
                         _visitor = player;
                         _loadedVisitScene = ownsScene ? hub : null;

@@ -41,6 +41,14 @@ public sealed partial class PlayerBarrierSkill : PlayerPlacementSkillBase
     public float EffectDuration => Mathf.Max(20f, _duration) * UpgradeMultiplier;
     public override float PlacementRadius => _hasFirst ? ConnectionRange : base.PlacementRadius;
     protected override Vector3? PlacementAnchor => _hasFirst ? _first : null;
+    internal bool HasRemoteAnchor => _hasFirst;
+    protected override bool SetPreviewAnchor(Vector3 position)
+    {
+        if (_hasFirst) return false;
+        _first = position;
+        _hasFirst = true;
+        return true;
+    }
     public override string PlacementHint => !IsPlacing ? "" : _hasFirst
         ? "두 번째 본체를 왼쪽 클릭으로 설치 · 오른쪽 클릭 / Esc / 같은 스킬 키로 취소"
         : "첫 번째 본체를 왼쪽 클릭으로 설치 · 오른쪽 클릭 / Esc / 같은 스킬 키로 취소";
@@ -74,12 +82,7 @@ public sealed partial class PlayerBarrierSkill : PlayerPlacementSkillBase
     protected override bool TryPlace(Vector3 position, out bool complete)
     {
         complete = false;
-        if (!_hasFirst)
-        {
-            _first = position;
-            _hasFirst = true;
-            return true;
-        }
+        if (SetPreviewAnchor(position)) return true;
         // 실패한 두 번째 지점은 첫 위치와 미리보기를 유지합니다. 완성에만 수량을 소모합니다.
         if (!_charges.TryConsume()) return false;
         var barrier = Instantiate(_prefab, (_first + position) * .5f, Quaternion.identity);
@@ -113,6 +116,11 @@ public sealed partial class PlayerBarrierSkill : PlayerPlacementSkillBase
         return true;
     }
     protected override void OnPlacementCancelled() { _hasFirst = false; _first = default; }
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        ClearReplicaBarriers();
+    }
     protected override void OnDestroy()
     {
         base.OnDestroy();

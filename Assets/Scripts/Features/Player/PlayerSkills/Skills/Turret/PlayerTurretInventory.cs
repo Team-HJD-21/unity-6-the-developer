@@ -35,6 +35,7 @@ public sealed class PlayerTurretInventory
         for (int i = 0; i < _slots.Length; i++) _slots[i] = new Slot(SlotStatus.Available, 1);
     }
     public Slot GetSlot(int index) => _slots[index];
+    internal void SetReplicaSlot(int index, Slot slot) => _slots[index] = slot;
     public bool TryDeploy(int index)
     {
         if (index < 0 || index >= Capacity || _slots[index].Status != SlotStatus.Available) return false;

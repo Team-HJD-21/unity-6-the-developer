@@ -36,6 +36,12 @@ public sealed partial class PlayerBombExplosion : MonoBehaviour
     // 시한폭탄은 스킬 레벨마다 기본 폭발 피해를 한 번씩 적용합니다.
     internal float DamageAtLevel(int level) => _damage * Mathf.Clamp(level, 1, PlayerSkillResearch.MaximumLevel);
 
+    internal void PresentReplica(PlayerBomb owner, Vector3 point)
+    {
+        if (TryGetComponent(out PlayerTimeBombVisual art))
+            art.CreateReplica(owner, point, _fuseSeconds, _radius, _effectSeconds);
+    }
+
     public void BindOwner(Transform owner) { _depth?.Bind(owner); _research = owner != null ? owner.GetComponent<PlayerSkillResearch>() : null; }
 
     private void Awake()

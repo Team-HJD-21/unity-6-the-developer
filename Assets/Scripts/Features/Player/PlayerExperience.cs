@@ -77,6 +77,18 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
         return ApplyExperience(amount);
     }
 
+    internal uint RecoveryCount { get; private set; }
+
+    /// <summary>안전장치 복귀 시 달성한 레벨과 수령한 보상은 유지하고 진행 중인 경험치만 비웁니다.</summary>
+    internal void ResetLevelProgress()
+    {
+        RecoveryCount++;
+        if (ExperienceInLevel == 0) return;
+        State.RestoreTotalExperience(State.TotalRequiredForLevel(Level));
+        Changed?.Invoke();
+        GrowthChanged?.Invoke(GrowthSaveUrgency.Immediate);
+    }
+
     private bool HasCurrentMatch => !_matchBound || (_authority
         ? _session != null && _session.IsGameplayRunning
         : _networkMatch != null && _networkMatch.IsGameplayRunning);
@@ -118,6 +130,8 @@ public sealed partial class PlayerExperience : MonoBehaviour, IPlayerMatchBindin
     public void BindMatch(MatchSession session)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        // 호스트가 같은 캐릭터를 새 매치에 재사용하면 이전 판의 복귀 횟수를 전송하지 않습니다.
+        if (_matchId != session.Config.MatchId) RecoveryCount = 0;
         _networkMatch = null; _matchId = session.Config.MatchId; _matchBound = _authority = true;
     }
     public void BindNetworkMatch(NetworkMatchCoordinator match, PlayerId localPlayerId)

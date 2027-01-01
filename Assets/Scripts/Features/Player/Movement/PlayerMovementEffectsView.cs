@@ -16,6 +16,14 @@ public sealed class PlayerMovementEffectsView : MonoBehaviour
     private LineRenderer _leftBracket, _rightBracket;
     private float _rootElapsed;
 
+    internal void DisplayPartner(PlayerMovementEffectsView source, bool slowed, bool rooted)
+    {
+        if (source == null || source._slowRingPrefab == null) return;
+        _slowRingPrefab = source._slowRingPrefab;
+        UpdateSlowRing(slowed, transform.position);
+        UpdateRootBrackets(rooted, transform.position);
+    }
+
     private void Start()
     {
         _effects = GetComponent<PlayerSlowEffects>();

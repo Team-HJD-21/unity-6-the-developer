@@ -21,6 +21,12 @@ public sealed partial class PlayerBomb : PlayerPlacementSkillBase
     private PlayerBombPlacementResult _placementFeedback;
     private float _feedbackUntil;
     internal event Action<PlayerBombExplosion> Placed;
+
+    internal void PresentReplica(Vector3 position)
+    {
+        if (bombPrefab != null && bombPrefab.TryGetComponent(out PlayerBombExplosion bomb))
+            bomb.PresentReplica(this, position);
+    }
     public override PlayerSkillId Id => PlayerSkillId.Bomb;
     public override bool HasPrefab => bombPrefab != null && HasPlacementPreview;
     public override int AvailableCount => Charges.Current;

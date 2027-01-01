@@ -9,7 +9,8 @@ public sealed partial class PlayerSkillController : ILocalInputConsumer, IHubPla
     // 설치물·남은 수명·쿨타임은 기존 Match/체크포인트 소유를 유지합니다.
     private static readonly Dictionary<IInputBlocker, SessionState> SessionStates = new();
     private IInputBlocker _sessionInput;
-    private bool IsRemoteSessionClient => Unity.Netcode.NetworkManager.Singleton != null &&
+    private bool _hubSession;
+    private bool IsRemoteSessionClient => !_hubSession && Unity.Netcode.NetworkManager.Singleton != null &&
         Unity.Netcode.NetworkManager.Singleton.IsListening && !Unity.Netcode.NetworkManager.Singleton.IsServer;
 
     private sealed class SessionState
@@ -46,8 +47,12 @@ public sealed partial class PlayerSkillController : ILocalInputConsumer, IHubPla
         SaveSession();
     }
 
-    public void BindHub(IInputBlocker input) => BindInputBlocker(input);
-    public void UnbindHub() { SaveSession(); _sessionInput = null; }
+    public void BindHub(IInputBlocker input)
+    {
+        _hubSession = true;
+        BindInputBlocker(input);
+    }
+    public void UnbindHub() { SaveSession(); _sessionInput = null; _hubSession = false; }
 
     private void SaveSession()
     {
