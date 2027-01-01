@@ -1,4 +1,5 @@
 // Unity EditMode에서 봄버 프리팹의 추적 대상과 주변 대상을 배치하고 발동 여부, 피해량, 제거 시점을 검사합니다.
+// 시험용 대상은 타깃 선택을 차단하거나 치명 피해를 받아 타깃이 될 수 없게 된 순간에만 구독자에게 알립니다.
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -30,6 +31,37 @@ public sealed class EnemyExplosionAbilityTests
         _objects.Clear();
         if (Application.isPlaying)
             yield return new ExitPlayMode();
+    }
+
+    /// <summary>타깃 선택을 차단할 때 한 번만 알리고, 다시 선택을 허용한 뒤에는 치명 피해로도 한 번만 알리는지 검사합니다.</summary>
+    [Test]
+    public void TargetProbe_NotifiesOncePerLossOfTargetability()
+    {
+        var target = CreateTarget("Turret", Origin);
+        int losses = 0;
+        target.TargetabilityLost += lost =>
+        {
+            Assert.That(lost, Is.SameAs(target));
+            Assert.That(lost.CanBeTargeted, Is.False);
+            losses++;
+        };
+
+        target.Available = false;
+        target.Available = false;
+        Assert.That(losses, Is.EqualTo(1));
+
+        target.Available = true;
+        target.ApplyDamage(target.MaxHealth - 1);
+        Assert.That(target.CanBeTargeted, Is.True);
+        Assert.That(losses, Is.EqualTo(1));
+
+        target.ApplyDamage(1);
+        Assert.That(losses, Is.EqualTo(2));
+        target.ApplyDamage(1);
+        target.Available = false;
+        target.Available = true;
+        Assert.That(target.CanBeTargeted, Is.False);
+        Assert.That(losses, Is.EqualTo(2));
     }
 
     [Test]
@@ -391,12 +423,25 @@ public sealed class EnemyExplosionAbilityTests
     }
 }
 
-/// <summary>폭발 피해 테스트에서 타깃 정보와 배정 인원 계약을 제공하는 시험용 대상이다.</summary>
+/// <summary>폭발 피해 검사에서 타깃 선택 가능 여부와 체력을 관리하고 타깃 상실을 구독자에게 알립니다.</summary>
 public sealed class EnemyExplosionTargetProbe : MonoBehaviour, ITargetable, IDamageableTarget
 {
     public event System.Action<ITargetable> TargetabilityLost;
 
-    public bool Available = true;
+    private bool _available = true;
+
+    /// <summary>테스트에서 체력과 별개로 타깃 선택을 허용할지 지정합니다.</summary>
+    public bool Available
+    {
+        get => _available;
+        set
+        {
+            bool wasTargetable = CanBeTargeted;
+            _available = value;
+            NotifyIfTargetabilityLost(wasTargetable);
+        }
+    }
+
     public Transform TargetTransform => transform;
     public TargetType TargetType { get; set; } = global::TargetType.Turret;
     public int MaxAttackers => 10;
@@ -430,9 +475,22 @@ public sealed class EnemyExplosionTargetProbe : MonoBehaviour, ITargetable, IDam
         AssignedAttackerCount = Mathf.Max(0, AssignedAttackerCount - count);
     }
 
+    /// <summary>피해를 반영한 뒤 타깃이 될 수 없게 되면 구독자에게 알립니다.</summary>
+    /// <param name="damage">현재 체력에서 차감할 피해량입니다.</param>
+    /// <returns>시험용 대상에 피해를 반영하면 참을 반환합니다.</returns>
     public bool ApplyDamage(int damage)
     {
+        bool wasTargetable = CanBeTargeted;
         CurrentHealth -= damage;
+        NotifyIfTargetabilityLost(wasTargetable);
         return true;
+    }
+
+    /// <summary>이미 선택할 수 없는 대상에 추가로 상태 변화가 생겨도 같은 상실을 중복 통지하지 않습니다.</summary>
+    /// <param name="wasTargetable">선택 허용 여부나 체력이 변경되기 직전에 타깃으로 선택할 수 있었는지 나타냅니다.</param>
+    private void NotifyIfTargetabilityLost(bool wasTargetable)
+    {
+        if (wasTargetable && !CanBeTargeted)
+            TargetabilityLost?.Invoke(this);
     }
 }
