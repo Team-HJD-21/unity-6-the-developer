@@ -464,7 +464,8 @@ internal sealed class FieldMapSurfaces : IDisposable
             _material.SetTexture("_TerrainTex", live ? terrain.Overview : fallback ? style.OverviewTerrain : Texture2D.blackTexture);
             _material.SetTexture("_GroundTex", live ? terrain.Ground : fallback ? style.OverviewTerrain : Texture2D.blackTexture);
             _material.SetVector("_TerrainBounds", Vector(live ? terrain.Bounds : fallback ? style.TerrainBounds : sight.Bounds));
-            bool detail = closeView && live && terrain.DetailWeight > 0 && terrain.Detail != null;
+            // 상세 설정을 끈 프레임에는 이전 확대 창의 캐시가 남아 있어도 바닥만 그린다.
+            bool detail = terrainDetail && closeView && live && terrain.DetailWeight > 0 && terrain.Detail != null;
             _material.SetTexture("_DetailTex", detail ? terrain.Detail : Texture2D.blackTexture);
             _material.SetVector("_DetailBounds", Vector(detail ? terrain.DetailBounds : sight.Bounds));
             _material.SetFloat("_DetailWeight", detail ? terrain.DetailWeight : 0);

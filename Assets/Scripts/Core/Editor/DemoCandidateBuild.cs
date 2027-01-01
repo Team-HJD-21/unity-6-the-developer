@@ -22,7 +22,8 @@ namespace TeamHJD.Game.Editor
             "Assets/Scenes/Gameplay/BossRoom/Stage_1_BossRoom.unity"
         };
 
-        public static void BuildWindows()
+        /// <summary>출시 빌드와 에디터 검사가 동일한 씬 목록과 순서를 검증한다.</summary>
+        public static string[] GetDemoScenes()
         {
             string[] enabled = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (enabled.FirstOrDefault() != Required[0])
@@ -31,12 +32,18 @@ namespace TeamHJD.Game.Editor
                 if (!File.Exists(path) || enabled.Count(item => item == path) != 1)
                     throw new BuildFailedException("Missing or duplicate demo scene " + path);
 
+            return enabled.Where(Required.Contains).ToArray();
+        }
+
+        public static void BuildWindows()
+        {
+            string[] scenes = GetDemoScenes();
             string folder = "Builds/Demo-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
             if (Directory.Exists(folder)) throw new BuildFailedException("Demo output exists.");
             Directory.CreateDirectory(folder);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = enabled.Where(s => Required.Contains(s)).ToArray(),
+                scenes = scenes,
                 locationPathName = folder + "/TheDeveloper.exe",
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
@@ -47,7 +54,7 @@ namespace TeamHJD.Game.Editor
             // 검수 메타데이터는 depot 바깥에 둔다. 개발용 AppID 파일도 결과물에 작성하지 않는다.
             string evidence = folder + ".txt";
             File.WriteAllLines(evidence, new[] { report.summary.guid.ToString(), UnityEngine.Application.unityVersion }
-                .Concat(enabled.Where(s => Required.Contains(s))));
+                .Concat(scenes));
             Debug.Log($"DEMO_CANDIDATE folder={folder} guid={report.summary.guid} bytes={report.summary.totalSize}");
         }
     }

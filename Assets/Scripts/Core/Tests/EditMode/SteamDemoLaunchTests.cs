@@ -6,6 +6,23 @@ namespace TeamHJD.Game.Tests.EditMode
     public sealed class SteamDemoLaunchTests
     {
         [Test]
+        public void DemoUsesOnlyTheSevenReleaseScenesStartingWithStartup()
+        {
+            var scenes = TeamHJD.Game.Editor.DemoCandidateBuild.GetDemoScenes();
+            Assert.That(scenes[0], Is.EqualTo("Assets/Scenes/Bootstrap/Startup.unity"));
+            Assert.That(scenes, Is.EquivalentTo(new[]
+            {
+                "Assets/Scenes/Bootstrap/Startup.unity",
+                "Assets/Scenes/Gameplay/Stage_1.unity",
+                "Assets/Scenes/Gameplay/BossRoom/Stage_1_BossRoom.unity",
+                "Assets/Scenes/Spaceship/Spaceship.unity",
+                "Assets/Scenes/Spaceship/LeftRoom.unity",
+                "Assets/Scenes/Spaceship/RightRoom.unity",
+                "Assets/Scenes/Presentation/Credits.unity"
+            }));
+        }
+
+        [Test]
         public void OnlyExplicitSteamOrColdLobbyInviteRequiresTheSdk()
         {
             Assert.That(SteamAppSettings.RequestsSteam(new[] { "game", "-teamhjd-steam" }), Is.True);

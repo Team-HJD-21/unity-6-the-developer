@@ -156,6 +156,15 @@ public sealed class StageTerrainCaptureTests
             Assert.That(settings.ShowTerrainDetail, Is.False);
             Assert.That(mapLayer.GetFloat("_TerrainDetail"), Is.Zero);
             Assert.That(mapLayer.GetFloat("_DetailWeight"), Is.Zero);
+            Assert.That(mapLayer.GetTexture("_DetailTex"), Is.SameAs(Texture2D.blackTexture));
+            foreach (int direction in new[] { -1, 1 })
+            {
+                map.Zoom(direction);
+                yield return new WaitForSecondsRealtime(map.Style.CameraZoomSeconds + .1f);
+                Assert.That(mapLayer.GetFloat("_TerrainDetail"), Is.Zero);
+                Assert.That(mapLayer.GetFloat("_DetailWeight"), Is.Zero);
+                Assert.That(mapLayer.GetTexture("_DetailTex"), Is.SameAs(Texture2D.blackTexture));
+            }
             map.SetMapVisibility(map.ShowAllRanges, true, save: false);
             yield return Until(() => mapLayer.GetFloat("_DetailWeight") > .99f);
             for (int i = 0; i < 24; i++) map.Zoom(-1);
