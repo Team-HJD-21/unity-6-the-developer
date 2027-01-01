@@ -14,8 +14,7 @@ public sealed partial class PlayerSkillController : IMatchSkillLoadout
         var saved = section != null
             ? GetComponent<PlayerBaseStats>().ReadDepartureResearch(section, codec, localPlayer)
             : null;
-        // 해금·강화는 출격 계정에서만 가져오고, 세션은 현재 후보와 대조할 Q/E만 제공합니다.
-        return PlayerSkillResearch.BuildDepartureLoadout(saved,
+        return PlayerSkillResearch.BuildDepartureLoadout(saved ?? session?.Research,
             session?.Q ?? PlayerSkillId.None, session?.E ?? PlayerSkillId.None);
     }
 

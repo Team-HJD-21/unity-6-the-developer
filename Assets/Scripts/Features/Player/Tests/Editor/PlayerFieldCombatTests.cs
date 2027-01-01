@@ -22,8 +22,7 @@ public sealed class PlayerFieldCombatTests
         try
         {
             var xp = actor.GetComponent<PlayerExperience>();
-            long levelThree = xp.RemainingToLevel(3);
-            Assert.That(xp.AddExperience((int)levelThree + 37), Is.True);
+            Assert.That(xp.AddExperience(237), Is.True);
             int grants = 0, levels = 0, changes = 0, saves = 0;
             xp.Changed += () => changes++;
             xp.ExperienceGranted += _ => grants++;
@@ -32,22 +31,10 @@ public sealed class PlayerFieldCombatTests
             var receiver = actor.GetComponent<ISafetyRecoveryParticipant>();
             receiver.OnSafetyRecoveryCompleted();
             receiver.OnSafetyRecoveryCompleted();
-            Assert.That((xp.Level, xp.ExperienceInLevel, xp.TotalExperience), Is.EqualTo((3, 0L, levelThree)));
+            Assert.That((xp.Level, xp.ExperienceInLevel, xp.TotalExperience), Is.EqualTo((3, 0L, 200L)));
             Assert.That((changes, saves, grants, levels), Is.EqualTo((1, 1, 0, 0)));
         }
         finally { Object.DestroyImmediate(actor); }
-    }
-
-    // 전투 동기화는 허브의 연구 진도와 독립적으로 실제 출격 계약을 통해 준비합니다.
-    // Q만 장착하고 두 번째 후보는 입력 또는 호스트 상태 수신 시 장착합니다.
-    private static void ApplyDepartureSkills(IMatchSkillLoadout actor, PlayerSkillId q, PlayerSkillId other)
-    {
-        var levels = new byte[(int)PlayerSkillId.OrbitalStrike + 1];
-        levels[(int)PlayerSkillId.Bomb] = levels[(int)q] = levels[(int)other] = 1;
-        var candidates = new byte[] { (byte)PlayerSkillId.Bomb, (byte)q, (byte)other, 0 };
-        var loadout = new MatchSkillLoadout(levels, candidates, (byte)q, 0);
-        Assert.That(actor.IsValidForDeparture(loadout), Is.True);
-        actor.ApplyForMatch(loadout);
     }
 
     [UnityTest]
@@ -59,11 +46,16 @@ public sealed class PlayerFieldCombatTests
         var controls = replica.GetComponent<PlayerControlState>();
         IFieldCombatBinding combat = controls;
         var skills = replica.GetComponent<PlayerSkillController>();
+        var research = replica.GetComponent<PlayerSkillResearch>();
         var barrier = replica.GetComponent<PlayerBarrierSkill>();
         var turret = replica.GetComponent<PlayerTurretSkill>();
         try
         {
-            ApplyDepartureSkills(skills, PlayerSkillId.EnergyBarrier, PlayerSkillId.PlayerTurret);
+            PlayerSkillResearchTestHub.GrantTokens(research, 2);
+            Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
+            Assert.That(research.TryUnlock(PlayerSkillId.EnergyBarrier), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.EnergyBarrier), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 2, PlayerSkillId.PlayerTurret), Is.True);
             controls.BindLocalReplica();
             yield return null;
 
@@ -214,7 +206,14 @@ public sealed class PlayerFieldCombatTests
 
         static void PrepareLoadout(GameObject actor, PlayerSkillController skills)
         {
-            ApplyDepartureSkills(skills, PlayerSkillId.DualWield, PlayerSkillId.CryoBurst);
+            var research = actor.GetComponent<PlayerSkillResearch>();
+            PlayerSkillResearchTestHub.GrantTokens(research, 6);
+            Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
+            Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.CryoTrait), Is.True);
+            Assert.That(research.TryUnlock(PlayerSkillId.CryoBurst), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.DualWield), Is.True);
+            Assert.That(PlayerSkillResearchTestHub.Assign(research, 2, PlayerSkillId.CryoBurst), Is.True);
+            Assert.That(skills.TryEquip(0, PlayerSkillId.DualWield), Is.True);
             Assert.That(actor.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.DefaultGun), Is.True);
         }
     }
@@ -330,7 +329,7 @@ public sealed class PlayerFieldCombatTests
             Assert.That(shots, Is.EqualTo(2), "입력이 끊긴 뒤에는 연사가 멈춰야 합니다.");
 
             var xp = copy.GetComponent<PlayerExperience>();
-            Assert.That(xp.AddExperience((int)xp.RemainingToLevel(2) + 37), Is.True);
+            Assert.That(xp.AddExperience(137), Is.True);
             guest.GetComponent<ISafetyRecoveryParticipant>().OnSafetyRecoveryCompleted();
             var recovery = hostCombat.CaptureCombatStatus();
             display.ApplyCombatStatus(recovery);
