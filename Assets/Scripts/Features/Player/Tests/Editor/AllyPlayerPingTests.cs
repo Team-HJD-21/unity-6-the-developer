@@ -45,6 +45,8 @@ public sealed class AllyPlayerPingTests
         Assert.That(result.IsPointMove, Is.True);
         Assert.That(result.IsAttackPing, Is.EqualTo(kind == AllyPingKind.Attack));
         Assert.That(result.Target, Is.EqualTo(kind == AllyPingKind.Attack ? _enemy.transform : null));
+        Assert.That(result.Action, Is.EqualTo(kind == AllyPingKind.Attack ? Decision.State.Combat : (Decision.State?)null),
+            "공격 핑 이동 중 사격할 대상이 있으면 조준 표시도 같은 전투 상태를 읽어야 합니다.");
         Assert.That(result.ApproachPosition, Is.EqualTo(point));
         Assert.That(result.PingRevision, Is.EqualTo(1));
 
@@ -79,6 +81,7 @@ public sealed class AllyPlayerPingTests
             far.SetActive(false);
             var result = _decision.Evaluate(observation, candidates);
             Assert.That(result.Target, Is.Null);
+            Assert.That(result.Action, Is.Null);
             Assert.That(result.IsPointMove && result.IsAttackPing, Is.True);
             Assert.That(result.ApproachPosition, Is.EqualTo(new Vector2(-10, 0)));
             Assert.That(result.PingRevision, Is.EqualTo(12));

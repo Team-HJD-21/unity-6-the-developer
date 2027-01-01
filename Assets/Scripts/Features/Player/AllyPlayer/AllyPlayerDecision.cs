@@ -121,8 +121,8 @@ public sealed class AllyPlayerDecision
         internal readonly bool IsAtRisk;
         internal readonly ulong PingRevision;
         internal readonly bool IsAttackPing;
-        // 좌표 이동 중 Target은 사격에만 쓰며 도착 후의 행동은 다시 판단합니다.
-        internal bool IsPointMove => PingRevision != 0 && NeedsApproach && !Action.HasValue;
+        // 이동 목적지는 핑 좌표로 유지합니다. 이동 중에도 조준 중인 적과 전투 상태는 표시할 수 있습니다.
+        internal bool IsPointMove => PingRevision != 0 && NeedsApproach;
 
         /// <summary>선택한 행동과 목표, 접근 여부 및 위치, 점수와 위험 여부를 저장합니다.</summary>
         internal Result(Availability availability, State? action, Transform target, float score, bool isAtRisk,
@@ -182,6 +182,7 @@ public sealed class AllyPlayerDecision
             throw new ArgumentException("판단 위치는 유한한 XY 좌표여야 합니다.", nameof(observation));
 
         bool atRisk = observation.RecentlyDamaged || observation.HealthRatio <= _dangerHealthRatio;
+        bool nearbyResponse = atRisk && HasNearbyResponse(observation, candidates);
         if (observation.HasAttackPing)
         {
             var point = new Vector2((float)observation.Ping.Position.X, (float)observation.Ping.Position.Y);
@@ -189,7 +190,6 @@ public sealed class AllyPlayerDecision
                 return EvaluateAttackPing(observation, candidates, point, atRisk);
         }
 
-        bool nearbyResponse = atRisk && HasNearbyResponse(observation, candidates);
         if (!nearbyResponse && observation.Ping.Revision != 0)
         {
             var ping = observation.Ping;
@@ -277,7 +277,7 @@ public sealed class AllyPlayerDecision
         // 근접 생존 대응 중에는 핑을 종료하지 않고 제자리에서 공격합니다. 회피 대시는 사용하지 않습니다.
         if (atRisk && target != null && nearest <= _nearbyEnemyDistance * _nearbyEnemyDistance)
             return new Result(Availability.Normal, State.Combat, target, 0f, true, isAttackPing: true);
-        return new Result(Availability.Normal, null, target, 0f, atRisk, true, point,
+        return new Result(Availability.Normal, target != null ? State.Combat : null, target, 0f, atRisk, true, point,
             observation.Ping.Revision, isAttackPing: true);
     }
 

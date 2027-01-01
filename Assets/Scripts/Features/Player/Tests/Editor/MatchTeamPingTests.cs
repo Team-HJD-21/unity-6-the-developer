@@ -18,8 +18,9 @@ using Object = UnityEngine.Object;
 
 public sealed class MatchTeamPingTests
 {
-    [Test]
-    public void MinimapAltClickFollowsPingAvailabilityWithoutRebuildingTheHud()
+    [TestCase(PointerEventData.InputButton.Right)]
+    [TestCase(PointerEventData.InputButton.Middle)]
+    public void MinimapAltClickFollowsPingAvailabilityWithoutRebuildingTheHud(PointerEventData.InputButton other)
     {
         var go = new GameObject("Minimap", typeof(RectTransform), typeof(LocalMinimapGraphic));
         var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -41,6 +42,7 @@ public sealed class MatchTeamPingTests
                     position = RectTransformUtility.WorldToScreenPoint(null, map.rectTransform.position)
                 };
                 map.OnPointerDown(click);
+                map.OnPointerDown(new PointerEventData(null) { button = other });
                 map.OnPointerClick(click);
             }
 

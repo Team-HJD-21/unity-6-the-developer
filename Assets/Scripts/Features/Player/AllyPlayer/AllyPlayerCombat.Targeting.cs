@@ -39,9 +39,7 @@ internal sealed partial class AllyPlayerCombat
         for (int i = 0; i < CombatWeapons.Length; i++)
         {
             var weapon = CombatWeapons[i];
-            PlayerWeaponStats stats = default;
-            bool available = IsDebugWeaponAllowed(weapon) && _selection.IsWeaponAvailable(weapon) &&
-                _attack.TryGetWeaponStats(weapon, 0, out stats) && stats.Range > .1f;
+            bool available = TryGetCombatStats(weapon, out var stats);
 
             // 실제 무기 사거리의 끝에 걸쳐 서지 않도록 총구·이동 여유를 둡니다.
             float range = available ? Mathf.Min(GetWeaponDistance(weapon), Mathf.Max(.1f, stats.Range - .35f)) : 0f;

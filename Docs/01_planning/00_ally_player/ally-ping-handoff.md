@@ -1,4 +1,6 @@
-# 김진태님께 · Ally가 팀 핑을 참고해 목표를 고르는 방법
+# 초기 인계 제안 · Ally가 팀 핑을 참고해 목표를 고르는 방법
+
+> 아래 내용은 연동 전 제안이다. 현재 #795에서는 공격·방어 지점까지 직접 이동하고 후퇴 시 플레이어에게 합류한다. 구현을 검토할 때는 [팀 핑과 자율 행동](../../02_architecture/06_player/ally-player.md#팀-핑과-자율-행동)을 기준으로 삼는다.
 
 **Core 전달 구현 · Ally 판단 검토 요청**　양현석이 [핑 5종 #795](https://github.com/Team-HJD-21/unity-6-the-developer/pull/795)에서 동료가 핑을 읽는 경로를 구현했습니다. 진태님은 [Ally 통합 #861](https://github.com/Team-HJD-21/unity-6-the-developer/pull/861)의 후보 평가에 반영하는 구성을 제안합니다. #861의 머지 조건으로 추가할 필요는 없습니다.
 

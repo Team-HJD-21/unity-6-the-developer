@@ -54,9 +54,10 @@ public sealed class LocalMinimapGraphic : RawImage, IPointerEnterHandler, IPoint
 
     public void OnPointerDown(PointerEventData data)
     {
+        if (data.button != PointerEventData.InputButton.Left) return;
         // 매치가 끝나 표식을 놓을 수 없으면 일반 클릭 동작을 유지한다.
         _pingClick = false;
-        if (data.button != PointerEventData.InputButton.Left || !GameInput.TeamPingModifierPressed ||
+        if (!GameInput.TeamPingModifierPressed ||
             _sharePoint == null || _canPlacePoint?.Invoke() != true ||
             !TryGetNormalizedOffset(data.position, data.pressEventCamera, out var offset)) return;
         // 손을 뗄 때 커서가 원을 벗어나도 처음 누른 지점으로 보냅니다.

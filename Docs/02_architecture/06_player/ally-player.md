@@ -37,7 +37,7 @@ Ally가 파괴 터렛을 실제로 타격하면 `TacticalCommandController`가 A
 Ally는 Stage가 `BindStage`와 최초 `StartStageGraph` 사이에 `IAllyPingConsumer.BindAllyPings`로 넘긴 소스를 사용한다. 소스가 없으면 기존 자율 판단을 수행한다. 실제 소스 생성과 주입은 [핑 5종 #795](https://github.com/Team-HJD/unity-6-the-developer/pull/795)에 의존한다. [핑 계약](../../../Assets/Scripts/Core/Contracts/Players/IAllyPingSource.cs)
 
 - 공격·방어 모두 핑 좌표를 `ApproachPosition`으로 삼아 Graph의 기존 `MoveToTarget` 분기로 이동한다. NavMesh가 보정한 끝점에 도착하면 그 위치에서 다음 행동과 목표를 다시 평가한다.
-- 공격 핑에서는 이동 중 현재 위치에서 공격할 수 있는 가장 가까운 적을 `Target`으로 삼는다. `TickMovingAttack()`은 무기 전환·조준·공격을 담당한다. 스패너는 바로 닿을 때만 사용하고, 표적 교체·사망·사선 차단·재장전 중에도 경로와 정체 판정을 유지한다. 적을 따라가거나 Orbit·Seek·대시를 사용하지 않는다.
+- 공격 핑에서는 `ObserveMovingTargets()`가 현재 사격 가능한 가장 가까운 적을 고른다. 표적이 있으면 `Action = Combat`과 `Target`을 조준 표시에 전달하고 `AllyPlayerCombat.Tick()`에서 무기 전환·조준·공격을 처리한다. 표적이 사라지면 두 값을 비운다. 이동 여부는 `IsPointMove`로 구분하므로 표적 교체·사망·사선 차단·재장전 중에도 핑 경로와 정체 판정을 유지한다. 스패너는 바로 닿을 때만 사용하고, 적을 따라가거나 Orbit·Seek·대시를 사용하지 않는다.
 - 공격 핑 중 최근 2초 이내에 피격되었거나 체력이 30% 이하이고 6유닛 안에 공격 가능한 적이 있으면 잠시 멈춰 대응한다. 근접 대응이 끝나면 같은 핑의 이동을 재개한다.
 - 후퇴는 `Follow`로 현재 플레이어에게 합류한다. 기존 추종 거리와 도착 허용 범위에 들어오면 후퇴 요청을 끝내고 다음 판단부터 자율 행동을 재개한다.
 - 최초 Graph 시작 시점까지의 요청은 건너뛴다. Core에서 유효한 최신 요청을 한 번 수락하면 전장 시간 5초가 지나도 이동을 계속한다. 새 요청은 이전 요청을 교체하고, 근접 위협에 즉시 대응해야 할 때는 생존을 우선한다. 전장 일시 정지 중에는 이동을 보류한다.

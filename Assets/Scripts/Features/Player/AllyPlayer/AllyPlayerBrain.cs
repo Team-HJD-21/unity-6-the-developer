@@ -84,10 +84,12 @@ public sealed class AllyPlayerBrain : MonoBehaviour
             StopStageAction();
             return false;
         }
-        // 같은 공격 핑의 사격 대상만 바뀔 때는 경로와 정체 판정을 유지합니다.
-        bool targetChanged = StageAction.Target != decision.Target && !(decision.IsAttackPing && decision.IsPointMove);
-        if (targetChanged || StageAction.Action != decision.Action || StageAction.NeedsApproach != decision.NeedsApproach ||
-            StageAction.PingRevision != decision.PingRevision || StageAction.IsAttackPing != decision.IsAttackPing)
+        // 이동 사격 중 표적 획득·상실로 Combat 표시가 바뀌어도 같은 핑의 경로와 정체 판정은 유지합니다.
+        bool continuingMove = StageAction.IsPointMove && decision.IsPointMove &&
+            StageAction.PingRevision == decision.PingRevision;
+        if (!continuingMove && (StageAction.Target != decision.Target || StageAction.Action != decision.Action ||
+            StageAction.NeedsApproach != decision.NeedsApproach || StageAction.PingRevision != decision.PingRevision ||
+            StageAction.IsAttackPing != decision.IsAttackPing))
             StopStageAction();
         StageAction = decision;
         return true;
@@ -97,12 +99,9 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     internal void StopStageAction()
     {
         _movement?.Release();
-        if (StageAction.NeedsApproach)
-        {
-            _moveToTarget?.Cancel();
-            if (StageAction.IsAttackPing) _combat?.Cancel();
-        }
-        else if (StageAction.Action == AllyPlayerDecision.State.Combat) _combat?.Cancel();
+        if (StageAction.NeedsApproach) _moveToTarget?.Cancel();
+        if (StageAction.IsAttackPing || (!StageAction.NeedsApproach && StageAction.Action == AllyPlayerDecision.State.Combat))
+            _combat?.Cancel();
         else if (StageAction.Action == AllyPlayerDecision.State.Follow) _follow?.Cancel();
         if (IsTurretService(StageAction.Action)) _turretService?.InvalidateCandidates();
         _lastPingMotionAt = double.NegativeInfinity;
@@ -165,14 +164,13 @@ public sealed class AllyPlayerBrain : MonoBehaviour
             // 경로와 종료 여부는 이동이 소유합니다. 사격할 수 없는 프레임에도 이동을 계속합니다.
             if (StageAction.IsAttackPing && intent.Status == AllyPlayerActionIntent.Progress.Running)
             {
-                var attack = _combat.TickMovingAttack(StageAction.Target, position, now);
+                var attack = _combat.Tick(StageAction, position, feet, now);
                 intent = new AllyPlayerActionIntent(intent.Status, aimPoint: attack.HasAimTarget ? attack.AimPoint : null,
                     weapon: attack.Weapon, attack: attack.Attack, reload: attack.Reload);
             }
             else
                 intent = new AllyPlayerActionIntent(intent.Status, aimPoint: intent.HasAimTarget ? intent.AimPoint : null);
         }
-        else if (StageAction.IsAttackPing) intent = _combat.TickMovingAttack(StageAction.Target, position, now);
         else if (StageAction.Action == AllyPlayerDecision.State.Combat) intent = _combat.Tick(StageAction, position, feet, now);
         else if (IsTurretService(StageAction.Action)) intent = _turretService.Tick(StageAction);
         else intent = _follow.Tick(StageAction, position, feet, now);

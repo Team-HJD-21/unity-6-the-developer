@@ -7,25 +7,25 @@ public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPo
 {
     public bool IsOverview;
     public TacticalHudView View;
-    private bool _dragged, _pingClick;
-    private Vector2 _start;
+    // 포인터 위치와 드래그는 UI 모듈이 버튼별로 저장합니다. 핑은 왼쪽 버튼만 소유합니다.
+    private bool _leftPing;
+    private bool IsPing(PointerEventData e) => _leftPing && e.button == PointerEventData.InputButton.Left;
+    private void OnDisable() => _leftPing = false;
     public void OnPointerEnter(PointerEventData e) { if(!IsOverview)View.Owner?.SetMapPointerInside(true); }
     public void OnPointerExit(PointerEventData e) { if(!IsOverview)View.Owner?.SetMapPointerInside(false); }
     public void OnPointerDown(PointerEventData e)
     {
-        _start = e.position;
-        _dragged = false;
-        bool primary = e.button == PointerEventData.InputButton.Left;
-        _pingClick = primary && GameInput.TeamPingModifierPressed && View.Owner?.TeamPings?.CanPlace == true;
-        if (primary) GameInput.TryConsumePrimaryPointerPress();
-        if (_pingClick) View.Owner.BeginMapPing(e.position, IsOverview);
+        if (e.button != PointerEventData.InputButton.Left) return;
+        _leftPing = GameInput.TeamPingModifierPressed && View.Owner?.TeamPings?.CanPlace == true;
+        GameInput.TryConsumePrimaryPointerPress();
+        if (_leftPing) View.Owner.BeginMapPing(e.position, IsOverview);
     }
     public void OnPointerClick(PointerEventData e)
     {
-        if (_dragged || View.Owner == null) return;
-        if (e.button == PointerEventData.InputButton.Middle) return;
-        if (e.button == PointerEventData.InputButton.Left && _pingClick)
+        if (e.dragging || e.button == PointerEventData.InputButton.Middle || View.Owner == null) return;
+        if (IsPing(e))
         {
+            _leftPing = false;
             e.clickCount = 0;
             e.Use();
             return;
@@ -34,17 +34,20 @@ public sealed class TacticalMapPointer : MonoBehaviour, IPointerDownHandler, IPo
     }
     public void OnBeginDrag(PointerEventData e)
     {
-        _dragged = true;
-        if (!_pingClick) View.Owner?.BeginPointerDrag(_start, IsOverview);
+        e.eligibleForClick = false;
+        if (!IsPing(e)) View.Owner?.BeginPointerDrag(e.pressPosition, IsOverview);
     }
     public void OnDrag(PointerEventData e)
     {
-        if (!_pingClick)
-            View.Owner?.PointerDrag(_start, e.position, e.delta, IsOverview, e.button == PointerEventData.InputButton.Left);
+        if (!IsPing(e))
+            View.Owner?.PointerDrag(e.pressPosition, e.position, e.delta, IsOverview, e.button == PointerEventData.InputButton.Left);
     }
     public void OnEndDrag(PointerEventData e)
     {
-        if (!_pingClick) View.Owner?.EndPointerDrag(_start, e.position, IsOverview);
+        // 오른쪽·가운데 버튼의 이동을 끝낼 때 왼쪽 선택 영역을 확정하지 않습니다.
+        if (e.button != PointerEventData.InputButton.Left) return;
+        if (!_leftPing) View.Owner?.EndPointerDrag(e.pressPosition, e.position, IsOverview);
+        _leftPing = false;
     }
     public void OnScroll(PointerEventData e)
     {

@@ -73,9 +73,24 @@ internal sealed partial class AllyPlayerCombat
     /// <summary>현재 목표와 무기 상태를 읽어 교전 의도를 계산합니다.</summary>
     internal AllyPlayerActionIntent Tick(in AllyPlayerDecision.Result decision, Vector2 position, Vector2 feet, double now)
     {
-        if (!IsTargetValid(decision.Target) || _shots == null || _selection == null || _attack == null)
+        bool validTarget = IsTargetValid(decision.Target);
+        if (decision.IsAttackPing && !validTarget)
+        {
+            // 사격 대상이 사라져도 이동 경로는 Brain이 유지합니다.
+            if (!ReferenceEquals(_target, null))
+            {
+                _target = null;
+                ResetWeapon();
+                _lastCryoShotAt = double.NegativeInfinity;
+            }
+            if (decision.Target == null && _emptyGunInRange is WeaponType emptyGun && _selection != null &&
+                _selection.CurrentWeapon != emptyGun && _ammo != null && !_ammo.IsReloading)
+                return new(Progress.Running, weapon: emptyGun);
+            return AllyPlayerActionIntent.Stop(Progress.Blocked);
+        }
+        if (!validTarget || _shots == null || _selection == null || _attack == null)
             return AllyPlayerActionIntent.Stop(Progress.Failed);
-        if (decision.NeedsApproach || decision.Action != AllyPlayerDecision.State.Combat ||
+        if ((decision.NeedsApproach && !decision.IsAttackPing) || decision.Action != AllyPlayerDecision.State.Combat ||
             !decision.Target.gameObject.activeInHierarchy ||
             !AllyPlayerMath.IsFinite(position) || !AllyPlayerMath.IsFinite(decision.Target.position) ||
             !double.IsFinite(now))
@@ -87,7 +102,12 @@ internal sealed partial class AllyPlayerCombat
 
         Vector2 target = decision.Target.position;
         ObserveWeapons(position, decision.Target, true);
-        SetTarget(decision.Target);
+        if (_target != decision.Target)
+        {
+            ResetWeapon();
+            _lastCryoShotAt = double.NegativeInfinity;
+            _target = decision.Target;
+        }
 
         // 대시 중에는 조준을 유지하고 새 공격이나 이동 입력을 보내지 않습니다.
         if (_dash != null && _dash.IsDashing)
@@ -97,6 +117,8 @@ internal sealed partial class AllyPlayerCombat
             return new(Progress.Running, aimPoint: target);
         }
         float distance = Vector2.Distance(position, target);
+        // 공격 핑에서는 이동 경로를 벗어나는 회피·추격 없이 사격 입력만 전달합니다.
+        if (decision.IsAttackPing) return TickAttack(position, feet, target, distance, now, movingAttack: true);
         if (decision.IsAtRisk && distance <= AvoidDistance && now >= _nextDashAt &&
             TryGetDashDestination(position, feet, target, out var dashDestination) &&
             AllyPlayerMath.IsFinite(dashDestination) &&
@@ -109,33 +131,6 @@ internal sealed partial class AllyPlayerCombat
         }
 
         return TickAttack(position, feet, target, distance, now, movingAttack: false);
-    }
-
-    private void SetTarget(Transform target)
-    {
-        if (ReferenceEquals(_target, target)) return;
-        ResetWeapon();
-        _lastCryoShotAt = double.NegativeInfinity;
-        _target = target;
-    }
-
-    /// <summary>공격 핑의 이동과 근접 대응에 사용할 조준·무기 전환·공격 입력만 요청합니다.</summary>
-    internal AllyPlayerActionIntent TickMovingAttack(Transform enemy, Vector2 position, double now)
-    {
-        if (_shots == null || _selection == null || _attack == null || !IsTargetValid(enemy) ||
-            !AllyPlayerMath.IsFinite(enemy.position))
-        {
-            SetTarget(null);
-            if (enemy == null && _emptyGunInRange is WeaponType emptyGun && _selection != null &&
-                _selection.CurrentWeapon != emptyGun && _ammo != null && !_ammo.IsReloading)
-                return new(Progress.Running, weapon: emptyGun);
-            return AllyPlayerActionIntent.Stop(Progress.Blocked);
-        }
-
-        SetTarget(enemy);
-        Vector2 target = enemy.position;
-        ObserveWeapons(position, enemy, true);
-        return TickAttack(position, default, target, Vector2.Distance(position, target), now, movingAttack: true);
     }
 
     private AllyPlayerActionIntent TickAttack(Vector2 position, Vector2 feet, Vector2 target, float distance,
@@ -232,6 +227,7 @@ internal sealed partial class AllyPlayerCombat
     /// <summary>교전을 중단하고 다음 판단에서 적 후보를 다시 수집하도록 합니다.</summary>
     internal void Cancel()
     {
+        ClearMovingTargets();
         if (_dash != null && _dash.IsDashing) _movement?.StopImmediately();
         _target = null;
         _lastCryoShotAt = double.NegativeInfinity;

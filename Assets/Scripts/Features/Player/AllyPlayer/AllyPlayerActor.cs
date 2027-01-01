@@ -95,10 +95,10 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion, IAllyPin
     internal IReadOnlyList<AllyPlayerDecision.Candidate> ObserveActionCandidates(in AllyPlayerDecision.Observation observation)
     {
         double now = _fieldBinding.Seconds;
-        var combat = _brain.Combat.ObserveCandidates(now, attackPing: observation.HasAttackPing);
-        if (observation.HasAttackPing) return combat;
+        // 목적지는 핑으로 정해졌습니다. 이동 중 사격에는 수리·복구나 적 추격 경로가 필요 없습니다.
+        if (observation.HasAttackPing) return _brain.Combat.ObserveMovingTargets(now);
         _actionCandidates.Clear();
-        _actionCandidates.AddRange(combat);
+        _actionCandidates.AddRange(_brain.Combat.ObserveCandidates(now));
         _brain.TurretService.ObserveCandidates(_actionCandidates, _brain.StageAction, now);
         return _actionCandidates;
     }

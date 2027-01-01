@@ -78,6 +78,14 @@ internal sealed partial class AllyPlayerCombat
         _ => throw new ArgumentOutOfRangeException(nameof(weapon))
     };
 
+    /// <summary>일반 교전과 핑 이동 사격에 같은 무기 사용 조건을 적용합니다.</summary>
+    private bool TryGetCombatStats(WeaponType weapon, out PlayerWeaponStats stats)
+    {
+        stats = default;
+        return IsDebugWeaponAllowed(weapon) && _selection.IsWeaponAvailable(weapon) &&
+            _attack.TryGetWeaponStats(weapon, 0, out stats) && stats.Range > .1f;
+    }
+
     /// <summary>교전 가능한 무기 중 유지 조건을 만족한 무기와 현재 거리의 우선 무기를 먼저 평가합니다.</summary>
     private bool TryChooseWeapon(IReadOnlyList<WeaponObservation> weapons, float distance, double now,
         out WeaponObservation weapon, bool movingAttack)
