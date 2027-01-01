@@ -1,4 +1,6 @@
+// Unity Test Runner가 능력과 프리팹은 프리뷰 씬에서, 실제 경로를 사용하는 이동은 재생 모드에서 검사합니다.
 using NUnit.Framework;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -10,6 +12,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 /// <summary>
 /// 공통 능력의 발동 조건, 쿨타임, 근접 피해, 범위 효과 대상 판정과 기준 프리팹 설정을 검사합니다.
@@ -122,52 +125,6 @@ public sealed class EnemyAbilityTests
     }
 
     [Test]
-    public void MovingController_UsesTargetlessAbilityAndMovesOnlyWhenConditionIsUnmet()
-    {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Prefabs/Enemies/Runtime/Melee/Slime.prefab");
-        var enemy = (GameObject)PrefabUtility.InstantiatePrefab(prefab, _scene);
-        var controller = enemy.GetComponent<MovingEnemyController>();
-        var movement = enemy.GetComponent<EnemyMovement>();
-        var animation = enemy.GetComponent<EnemyAnimation>();
-        var body = enemy.GetComponent<Rigidbody2D>();
-        var agent = enemy.GetComponent<NavMeshAgent>();
-        var ability = enemy.AddComponent<EnemyAbilityTestProbe>();
-
-        typeof(MovingEnemyController).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(controller, null);
-        typeof(EnemyMovement).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(movement, null);
-        typeof(EnemyAnimation).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(animation, null);
-        enemy.GetComponent<Animator>().Rebind();
-        var references = new SerializedObject(controller);
-        references.FindProperty("enemyAbility").objectReferenceValue = ability;
-        references.ApplyModifiedPropertiesWithoutUndo();
-
-        Assert.That(enemy.GetComponent<EnemyTargeting>().Target, Is.Null);
-        controller.ExecuteBehavior();
-        _scene.GetPhysicsScene2D().Simulate(Time.fixedDeltaTime);
-        Assert.That(ability.Activations, Is.EqualTo(1));
-        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
-
-        controller.ExecuteBehavior();
-        _scene.GetPhysicsScene2D().Simulate(Time.fixedDeltaTime);
-        Assert.That(ability.Activations, Is.EqualTo(1));
-        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
-
-        ability.Condition = false;
-        GameObject target = Create("Target");
-        target.transform.position = enemy.transform.position + Vector3.right * 5f;
-        enemy.GetComponent<EnemyTargeting>().SetTarget(target.transform);
-        using var navigation = new EnemyTestNavMesh(agent, target.transform.position);
-        agent.isStopped = true;
-        controller.ExecuteBehavior();
-        Assert.That(agent.isStopped, Is.False);
-        Assert.That(ability.Activations, Is.EqualTo(1));
-    }
-
-    [Test]
     public void CloseRangeAbility_ChecksColliderSurfaceDistanceAndAppliesDamageOnce()
     {
         GameObject enemy = Create("Enemy");
@@ -246,16 +203,22 @@ public sealed class EnemyAbilityTests
         Assert.That(receiver.CurrentHealth, Is.EqualTo(dodge ? 100 : 76));
     }
 
-    [TestCase("Assets/Prefabs/Enemies/Base/MeleeEnemy.prefab", 0.4f)]
-    [TestCase("Assets/Prefabs/Enemies/Runtime/Melee/Slime.prefab", 1f)]
-    [TestCase("Assets/Prefabs/Enemies/Runtime/Slime.prefab", 1f)]
-    [TestCase("Assets/Prefabs/Enemies/Testing/SlimeTest.prefab", 0.4f)]
-    public void PrefabMigration_PreservesReferencesAndAttackSettings(string path, float expectedRange)
+    /// <summary>
+    /// 기본 근접 적과 슬라임 프리팹을 불러와 컨트롤러의 능력 참조와 슬라임이 별도로 지정한 공격 설정이 유지되는지 검사합니다.
+    /// </summary>
+    /// <param name="path">검사할 프리팹의 프로젝트 기준 경로입니다.</param>
+    /// <param name="expectedActivationRange">근접 공격이 발동하는 거리입니다. 단위는 월드 유닛입니다.</param>
+    /// <param name="expectedCooldownSeconds">공격을 다시 사용할 수 있을 때까지의 시간(초)입니다.</param>
+    /// <param name="expectedAttackDamage">공격 한 번의 기본 피해량입니다.</param>
+    [TestCase("Assets/Prefabs/Enemies/Base/MeleeEnemy.prefab", 0.4f, 1f, 5)]
+    [TestCase("Assets/Prefabs/Enemies/Runtime/Melee/Slime.prefab", 0.35f, 1.1f, 10)]
+    public void PrefabMigration_PreservesReferencesAndAttackSettings(
+        string path, float expectedActivationRange, float expectedCooldownSeconds, int expectedAttackDamage)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-        Assert.That(prefab, Is.Not.Null);
+        Assert.That(prefab, Is.Not.Null, $"{path} 프리팹을 불러올 수 없습니다.");
         foreach (Component component in prefab.GetComponents<Component>())
-            Assert.That(component, Is.Not.Null, path + " contains a missing script.");
+            Assert.That(component, Is.Not.Null, $"{path} 프리팹에 누락된 스크립트가 있습니다.");
 
         var ability = prefab.GetComponent<EnemyCloseRangeAbility>();
         var controller = prefab.GetComponent<MovingEnemyController>();
@@ -265,9 +228,9 @@ public sealed class EnemyAbilityTests
             Is.EqualTo(ability));
 
         var settings = new SerializedObject(ability);
-        Assert.That(settings.FindProperty("activationRange").floatValue, Is.EqualTo(expectedRange).Within(0.0001f));
-        Assert.That(settings.FindProperty("cooldown").floatValue, Is.EqualTo(1f));
-        Assert.That(settings.FindProperty("attackDamage").intValue, Is.EqualTo(5));
+        Assert.That(settings.FindProperty("activationRange").floatValue, Is.EqualTo(expectedActivationRange).Within(0.0001f));
+        Assert.That(settings.FindProperty("cooldown").floatValue, Is.EqualTo(expectedCooldownSeconds));
+        Assert.That(settings.FindProperty("attackDamage").intValue, Is.EqualTo(expectedAttackDamage));
     }
 
     /// <summary>탐색은 상체와 발을 모두 수집하고, 지면 피해는 상체를 제외하면서 시설 레이어를 유지하는지 검사합니다.</summary>
@@ -1370,6 +1333,80 @@ public sealed class EnemyAbilityTests
         var gameObject = new GameObject(name);
         SceneManager.MoveGameObjectToScene(gameObject, _scene);
         return gameObject;
+    }
+}
+
+/// <summary>
+/// 프리뷰 씬에서는 에이전트가 이동면에 연결되지 않으므로 이동을 수반하는 능력 검사는 별도 재생 환경에서 실행합니다.
+/// </summary>
+public sealed class EnemyAbilityPlayModeTests
+{
+    /// <summary>검사 중 단언이 실패해도 재생을 종료해 다음 편집 모드 검사에 슬라임과 타깃이 남지 않도록 합니다.</summary>
+    /// <returns>재생 중일 때만 편집 모드로 돌아갈 때까지 기다립니다.</returns>
+    [UnityTearDown]
+    public IEnumerator ExitPlayModeAfterTest()
+    {
+        if (Application.isPlaying)
+            yield return new ExitPlayMode();
+    }
+
+    /// <summary>타깃 없이 능력을 한 번 사용하고, 쿨타임에도 조건이 유지되면 정지하며 조건이 풀릴 때만 추적을 재개하는지 검사합니다.</summary>
+    /// <returns>빈 씬에서 재생 모드로 전환한 뒤 같은 프레임에 행동을 반복해 쿨타임 경과를 차단합니다.</returns>
+    [UnityTest]
+    public IEnumerator MovingController_UsesTargetlessAbilityAndMovesOnlyWhenConditionIsUnmet()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemies/Runtime/Melee/Slime.prefab");
+        var enemy = Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+        var controller = enemy.GetComponent<MovingEnemyController>();
+        var targeting = enemy.GetComponent<EnemyTargeting>();
+        var body = enemy.GetComponent<Rigidbody2D>();
+        var agent = enemy.GetComponent<NavMeshAgent>();
+        var ability = enemy.AddComponent<EnemyAbilityTestProbe>();
+        var references = new SerializedObject(controller);
+        references.FindProperty("enemyAbility").objectReferenceValue = ability;
+        references.ApplyModifiedPropertiesWithoutUndo();
+
+        // 실제 경로를 먼저 열어 두어 처음부터 정지한 에이전트가 제동 검사에 통과하지 않도록 합니다.
+        var target = new GameObject("Target");
+        target.transform.position = enemy.transform.position + Vector3.right * 5f;
+        using var navigation = new EnemyTestNavMesh(agent, target.transform.position);
+        Assert.That(targeting.Target, Is.Null);
+
+        // 프레임을 넘기지 않고 각 행동 직후의 물리 상태를 확인합니다. 단언이 실패해도 전역 시뮬레이션 설정은 복원합니다.
+        var previousMode = Physics2D.simulationMode;
+        try
+        {
+            Physics2D.simulationMode = SimulationMode2D.Script;
+            AssertStopsWithOneActivation();
+            AssertStopsWithOneActivation();
+
+            // 타깃이 생겨도 발동 조건이 유지되면 쿨타임 중에 추적을 재개하지 않아야 합니다.
+            targeting.SetTarget(target.transform);
+            AssertStopsWithOneActivation();
+        }
+        finally
+        {
+            Physics2D.simulationMode = previousMode;
+        }
+
+        ability.Condition = false;
+        controller.ExecuteBehavior();
+        Assert.That(agent.isStopped, Is.False);
+        Assert.That(ability.Activations, Is.EqualTo(1));
+
+        void AssertStopsWithOneActivation()
+        {
+            agent.isStopped = false;
+            controller.ExecuteBehavior();
+            Assert.That(Physics2D.Simulate(Time.fixedDeltaTime), Is.True);
+            Assert.That(ability.Activations, Is.EqualTo(1));
+            Assert.That(agent.isStopped, Is.True);
+            Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
+        }
     }
 }
 

@@ -1,6 +1,8 @@
+// 이동 중인 소환형 적이 사거리 안에 들어오면 변태를 시작하고, 애니메이션이 끝나면 물리 본체를 고정해 소환을 실행합니다.
 using UnityEngine;
+using UnityEngine.Serialization;
 
-/// <summary>소환형의 이동과 변태를 제어하고, 변태 후 소환 능력을 실행한다.</summary>
+/// <summary>소환형 적의 추적과 변태를 제어하고 변태 후 소환 능력을 실행합니다.</summary>
 [RequireComponent(typeof(EnemySummonAbility))]
 public sealed class EnemySummonController : MovingEnemyController
 {
@@ -11,8 +13,9 @@ public sealed class EnemySummonController : MovingEnemyController
         Transformed
     }
 
-    // Inspector 설정과 제작 참조
-    [SerializeField] private Rigidbody2D rigidbody2D;
+    // 기존 소환형 프리팹이 변태 완료 시 고정할 본체 참조를 유지합니다.
+    [FormerlySerializedAs("rigidbody2D")]
+    [SerializeField] private Rigidbody2D enemyBody;
 
     // 실행 중 참조와 상태
     private SummonState _state = SummonState.Mobile;
@@ -22,13 +25,13 @@ public sealed class EnemySummonController : MovingEnemyController
 
     // Unity 생명주기
 
-    /// <summary>공통 이동 초기화 후 변태 시 고정할 물리 본체를 연결한다.</summary>
+    /// <summary>공통 이동 초기화 후 프리팹에 본체가 지정되지 않았으면 같은 오브젝트에서 찾습니다.</summary>
     protected override void Awake()
     {
         base.Awake();
 
-        if (rigidbody2D == null)
-            rigidbody2D = GetComponent<Rigidbody2D>();
+        if (enemyBody == null)
+            enemyBody = GetComponent<Rigidbody2D>();
     }
 
     // 외부 호출과 상태 변경
@@ -74,14 +77,14 @@ public sealed class EnemySummonController : MovingEnemyController
         }
     }
 
-    /// <summary>변태가 끝나면 위치를 고정하고 소환 상태로 전환한다.</summary>
+    /// <summary>변태 중에만 애니메이션 완료 통지를 받아 이동 속도를 지우고 위치를 고정한 뒤 소환 상태로 전환합니다.</summary>
     public void OnTransformationAnimationFinished()
     {
         if (_deathHandled || _state != SummonState.Transforming)
             return;
 
-        rigidbody2D.linearVelocity = Vector2.zero;
-        rigidbody2D.constraints |= RigidbodyConstraints2D.FreezePosition;
+        enemyBody.linearVelocity = Vector2.zero;
+        enemyBody.constraints |= RigidbodyConstraints2D.FreezePosition;
         _state = SummonState.Transformed;
     }
 
