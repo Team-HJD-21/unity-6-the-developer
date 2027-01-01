@@ -79,7 +79,8 @@ internal sealed partial class AllyPlayerCombat
     };
 
     /// <summary>교전 가능한 무기 중 유지 조건을 만족한 무기와 현재 거리의 우선 무기를 먼저 평가합니다.</summary>
-    private bool TryChooseWeapon(IReadOnlyList<WeaponObservation> weapons, float distance, double now, out WeaponObservation weapon)
+    private bool TryChooseWeapon(IReadOnlyList<WeaponObservation> weapons, float distance, double now,
+        out WeaponObservation weapon, bool movingAttack)
     {
         WeaponType desired = distance <= NearDistance ? _nearWeapon
             : distance <= MiddleDistance ? _middleWeapon : _farWeapon;
@@ -94,6 +95,7 @@ internal sealed partial class AllyPlayerCombat
         {
             var candidate = weapons[i];
             if (!candidate.Available || !candidate.CanEngage || !IsDebugWeaponAllowed(candidate.Weapon)) continue;
+            if (movingAttack && !candidate.CanFire) continue;
             int priority = candidate.Weapon switch
             {
                 var type when keepCurrent && type == _chosenWeapon => 0,

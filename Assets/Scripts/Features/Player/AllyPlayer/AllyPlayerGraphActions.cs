@@ -74,7 +74,9 @@ public partial class DecideAllyAction : BehaviorAction
         if (_actor == null) _actor = GameObject.GetComponent<AllyPlayerActor>();
         if (_actor != null && _actor.Decision != null && _actor.TryObserveAction(out var observation))
         {
-            _actor.GraphDecision = _actor.Decision.Evaluate(observation, _actor.ObserveActionCandidates());
+            _actor.GraphDecision = _actor.Decision.Evaluate(observation, _actor.ObserveActionCandidates(observation));
+            // 좌표만 있는 이동은 Action Switch를 거치지 않고 접근 분기로 전달합니다.
+            if (_actor.GraphDecision.IsPointMove) return Status.Success;
             if (_actor.GraphDecision.Action.HasValue &&
                 GameObject.GetComponent<BehaviorGraphAgent>().BlackboardReference.SetVariableValue("Action", _actor.GraphDecision.Action.Value))
                 return Status.Success;
@@ -159,7 +161,7 @@ public partial class CheckAllyApproachAction : BehaviorAction
     {
         var actor = GameObject.GetComponent<AllyPlayerActor>();
         return actor != null && actor.GraphAvailability == AllyPlayerDecision.Availability.Normal &&
-            actor.GraphDecision.Action.HasValue && actor.GraphDecision.NeedsApproach ? Status.Success : Status.Failure;
+            actor.GraphDecision.NeedsApproach ? Status.Success : Status.Failure;
     }
 }
 

@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 /// <summary>같은 Ally 인스턴스의 우주선 추종과 Stage 매치 연결을 관리합니다.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(AllyPlayerBrain), typeof(PlayerSceneAdapter), typeof(PlayerControlState))]
-public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
+public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion, IAllyPingConsumer
 {
     private static readonly List<AllyPlayerActor> BoundStageCompanions = new();
     private PlayerControlState _hubLeader;
@@ -30,6 +30,12 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
     private PlayerControlState _stagePlayerControls;
     private PlayerInfo _stagePlayerHealth;
     private double _lastDamageAt = double.NegativeInfinity;
+    private IAllyPingSource _pingSource;
+    private PlayerMatchPresence _pingSender;
+    private AllyPingHint _activePing;
+    private ulong _lastPingRevision;
+    private Guid _pingEpoch;
+    private double _lastPingTime;
 
     public Transform HubLeader => _hubLeader != null ? _hubLeader.transform : null;
     public bool IsStageBound => _session != null;
@@ -69,10 +75,12 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
         if (GraphAvailability != AllyPlayerDecision.Availability.Normal ||
             !TryObserveAvailability(out var life, out bool canAct)) return false;
 
+        Transform human = FollowTarget;
+        double now = _fieldBinding.Seconds;
+        var ping = canAct && life == AllyPlayerDecision.LifeState.Alive ? ObservePing(human, now) : default;
         observation = new AllyPlayerDecision.Observation(life, canAct, transform.position,
             Mathf.Clamp01((float)_health.CurrentHealth / Mathf.Max(1, _health.MaxHealth)),
-            _fieldBinding.Seconds - _lastDamageAt <= 2d, FollowTarget,
-            _brain.StageAction.Action, _brain.StageAction.Target);
+            now - _lastDamageAt <= 2d, human, _brain.StageAction.Action, _brain.StageAction.Target, ping);
         return true;
     }
 
@@ -84,11 +92,13 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
     }
 
     /// <summary>전투와 터렛 수리·복구 후보를 같은 판단 목록으로 수집합니다.</summary>
-    internal IReadOnlyList<AllyPlayerDecision.Candidate> ObserveActionCandidates()
+    internal IReadOnlyList<AllyPlayerDecision.Candidate> ObserveActionCandidates(in AllyPlayerDecision.Observation observation)
     {
         double now = _fieldBinding.Seconds;
+        var combat = _brain.Combat.ObserveCandidates(now, attackPing: observation.HasAttackPing);
+        if (observation.HasAttackPing) return combat;
         _actionCandidates.Clear();
-        _actionCandidates.AddRange(_brain.Combat.ObserveCandidates(now));
+        _actionCandidates.AddRange(combat);
         _brain.TurretService.ObserveCandidates(_actionCandidates, _brain.StageAction, now);
         return _actionCandidates;
     }
@@ -104,6 +114,9 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
         if (!IsStageBound || _fieldBinding == null || _health == null || _controls == null) return false;
 
         life = _health.IsDestroyed ? AllyPlayerDecision.LifeState.Dead : AllyPlayerDecision.LifeState.Alive;
+        if (_pingSource != null && (life == AllyPlayerDecision.LifeState.Dead ||
+            _stagePlayerHealth == null || _stagePlayerHealth.IsDestroyed || !FieldTime.IsAvailable))
+            DiscardPings();
         canAct = _session.IsGameplayRunning && _controls.CanAct && _fieldBinding.CanAdvance;
         return true;
     }
@@ -198,6 +211,53 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
         if (_hubLeader != null) BindHub(_hubLeader, _hubInput);
     }
 
+    /// <summary>Stage가 동료를 연결한 뒤 Graph 시작 전에 현재 전장의 소스를 주입합니다.</summary>
+    public void BindAllyPings(IAllyPingSource source)
+    {
+        if (!IsStageBound || _stageGraph != null || _pingSource != null)
+            throw new InvalidOperationException("Bind Ally pings once between Stage binding and Graph start.");
+        _pingSource = source ?? throw new ArgumentNullException(nameof(source));
+        _pingSender = StagePlayer.GetComponent<PlayerMatchPresence>();
+        if (_pingSender != null) _pingSender.LeftField += DiscardPings;
+    }
+
+    private void DiscardPings()
+    {
+        _activePing = default;
+        _lastPingRevision = _pingSource?.Revision ?? 0;
+    }
+
+    private AllyPingHint ObservePing(Transform human, double now)
+    {
+        if (_pingSource == null) return default;
+        // 전술지도 전환 중에는 전장 시계가 먼저 재개되고 사람의 조작 잠금은 나중에 풀립니다.
+        if (human == null && _stagePlayerControls != null && _stagePlayerControls.isActiveAndEnabled &&
+            !_stagePlayerControls.CanMove) return default;
+
+        ulong revision = _pingSource.Revision;
+        if (revision > _lastPingRevision)
+        {
+            // 만료된 새 요청도 이전 요청을 대체합니다. 수락한 이동은 소스의 유효 시간이 지나도 유지합니다.
+            _activePing = default;
+            _lastPingRevision = revision;
+            if (!_pingSource.TryRead(out var hint) || hint.Revision != revision) return default;
+            _activePing = hint;
+            _pingEpoch = FieldTime.Snapshot.Epoch;
+        }
+        else if (_activePing.Revision == 0) return default;
+        else if (FieldTime.Snapshot.Epoch != _pingEpoch || now < _lastPingTime)
+            DiscardPings();
+
+        if (_activePing.Kind == AllyPingKind.Retreat && human == null) DiscardPings();
+        _lastPingTime = now;
+        return _activePing;
+    }
+
+    internal void FinishPing(ulong revision)
+    {
+        if (_activePing.Revision == revision) _activePing = default;
+    }
+
     /// <summary>Stage 바인딩이 끝난 Ally의 Behavior Graph를 시작합니다.</summary>
     public void StartStageGraph()
     {
@@ -206,6 +266,7 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
 
         var graph = GetComponent<BehaviorGraphAgent>();
         if (graph.Graph == null) throw new InvalidOperationException("The companion requires a Behavior Graph.");
+        DiscardPings();
         _stageGraph = graph;
         graph.enabled = true;
         graph.Start();
@@ -216,6 +277,10 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
     {
         if (_session == null) return;
         _session.Disposing -= UnbindStage;
+        if (_pingSender != null) _pingSender.LeftField -= DiscardPings;
+        _pingSender = null;
+        _pingSource = null;
+        DiscardPings();
         _session = null;
         BoundStageCompanions.Remove(this);
         ClearGraphDecision();
