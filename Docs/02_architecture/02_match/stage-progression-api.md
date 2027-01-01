@@ -18,22 +18,17 @@
 
 ## Enemy 생성 구현자가 지킬 경계
 
-단일 개체는 생성 때 받은 ID의 사망으로 끝난다. 여러 개체를 한 번에 생성하는 경우에는 같은 생성기가 `IFieldBossGroupStatus`도 구현한다. `IsLastMemberDeath(eventId, actor)`는 실제로 해당 사건 소속인 마지막 생존자가 사망했을 때만 true를 반환한다. 대표 개체가 먼저 죽는 경우와 다른 사건의 사망을 구분한다. 사망 통지 시점에 사건 소속을 조회할 수 있도록 유지한다. 현재 Stage_1의 편성과 등장점 및 다중 편성 연결은 별도 검수 대상이다.
+현재 씬의 `EncounterSceneBinding`이 `IFieldBossSpawnService`와 `IFieldBossGroupStatus`를 함께 구현한다. `StageCheckpointGate`가 등장 전 저장 완료를 확인하면 호스트가 [이벤트 스폰 경로](../08_encounter/encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)로 지정 분대 한 세트를 요청한다. 출처는 `StageProgression`, 위치는 `Automatic`이다. 일반 생산 예산과 자동 편성 추첨은 적용하지 않는다.
 
-`IFieldBossSpawnService`는 현재 Scene에 정확히 하나이거나 실제 Encounter consumer가 구현한다. 현재 구현은 `EncounterSceneBinding.StageEvents`이며, `EnemySpawnExecutor.StageEvents`에서 실제 공통 생성/NGO·분대·위치·HP 관측·저장 경계를 사용한다. 편성을 다시 무작위로 뽑거나 정규 예산을 임의 소비하지 않는다.
+한 일반 스폰 지점에서 전원이 생성되면 최초 개체 ID를 대표로 반환한다. 같은 사건과 분대의 재요청은 최초 결과를 재사용한다. `StageProgression.ObserveEnemyDeath`는 실제 HP 사망만 전달하며, `IsLastMemberDeath(eventId, actor)`가 해당 사건의 마지막 사망을 확인한 뒤에만 완료한다. 단일 개체 분대도 같은 경로를 사용한다.
 
-사건 ID에서 `stage/<event ID>` EntityId를 만든다. 같은 사건을 다시 요청하면 **현재 Executor가 추적하는 실제 개체**를 찾아 ID를 반환한다. 별도 완료 캐시는 없으며, 기존 Enemy 저장이 이 ID를 보존한다. 등장 후 상태를 복원하면 새 NGO 개체에서도 같은 ID를 재사용하고, 등장 전 월드로 복귀해 개체가 없어지면 같은 사건을 다시 실제 생성한다. 과거 생성 성공 응답만 재사용하지 않는다.
-
-33/66 개체 Definition과 유효 진입 위치는 제작 데이터로 필요하다. 해당 시점에도 점유 밖에서 생성 가능한 NavMesh 지점을 미리 보장해야 한다. 모든 후보를 점유한 뒤 일반 포인트 중 하나를 임의 선택하는 방식은 불가하다. 중간보스의 생성 실패는 진단에 남긴다. 11/15 확정에 따라 최종 진입은 현재100%로 판단하며 미연결 중간보스 콘텐츠를 대신 생성하지 않는다.
+등장 전 체크포인트로 복원하면 이전 시도의 생성 결과와 생존 목록을 비운다. 복원이 실패해 롤백하면 기존 시도의 기록을 되살린다. 처치 후 체크포인트에서는 Core가 보관한 완료 상태를 사용한다.
 
 ### Level/Enemy 제작 설정
 
-1. 현재 Scene의 `EncounterSceneConfiguration`에 `fieldBoss33`·`fieldBoss66`를 지정한다. 해당 Executor의 EnemyCatalog에 등록된 **같은 Definition 에셋**과 실제 HP·NGO·Controller 컴포넌트가 필요하다. 새 Prefab은 NGO 등록도 함께 확인한다. 미지정 상태를 일반 Slime 등으로 자동 대체하지 않는다.
-2. `RegionSceneBinding._captureExcludedAreas`에 월드 XY Bounds를 지정해 출현용 진입 셀을 점유 분모에서 제외한다. 양의 면적으로 겹친 셀만 제외하고 선/점 접촉은 제외하지 않는다. 기존 통행 불가 셀은 계속 제외되며 Region ID는 바뀌지 않는다. CU 시작 셀·목표 전체를 제거하면 초기화가 거부된다. 실행 중 값만 바꾸지 말고 기존 명시적 Grid 재설정 절차를 사용한다.
-3. `EncounterSceneConfiguration.fieldBossEntrances`에 **같은 Scene의 활성 Transform을 복수 지정**한다. 위치는 Grid 안의 점유 불가 셀이고 NavMesh 위여야 한다. 탐색은 해당 위치에서0.5 이내이며 다른 임의 위치로 우회하지 않는다. 현재 추적 적과1월드 단위 미만으로 겹치는 지점은 건너뛰므로 두 사건의 동시 출현과 실제 Prefab 크기에 충분한 진입로를 제작한다.
-4. 필수 Weather writer 등 전체 저장 연결을 완료한다. 준비하지 않은 진입로·카탈로그·콘텐츠는 실패 이유를 반환하며 최종 진입을 통과시키지 않는다. 기본 Scene에 보스 콘텐츠나 제외 영역을 임의 지정하지 않았다.
-
-`Game Debugger`의 Statistics/Timeline에는 `StageProgression` Source, 사건 CauseEventId, 별도 요청 번호, 지정 편성과 실제 EntityId/위치를 기록한다. 중복 응답은 새 요청/생성을 기록하지 않는다. 정규 첫 생산보다 먼저 호출돼도 기존 생명·소환·통계 구독을 먼저 연결한다.
+1. [스테이지별 설정](../08_encounter/stage1-boss-guide.md#스테이지별-중간보스-분대-설정)에 카탈로그에 등록한 분대를 지정한다. Stage1은 33%에 슬라임 킹과 퀸, 66%에 고블린 메이지를 사용한다.
+2. 일반 스폰 지점에서 분대 전원이 배치될 NavMesh 공간을 확보한다. 별도 진입점은 필요 없다. 유효한 후보가 없으면 생성 실패 사유를 반환하고 Core가 같은 사건 ID로 재시도한다.
+3. 필수 저장 연결과 적 프리팹의 네트워크 등록을 확인한다. `Game Debugger`에서 요청 출처와 원인 이벤트 ID, 실제 생성 ID와 위치를 확인한다.
 
 ## 저장과 표시
 

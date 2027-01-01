@@ -58,7 +58,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 activate();
                 return;
             }
-            if (!IsCurrentBossActor(player, previous) || ally == null || ally.scene != gameObject.scene)
+            if (!IsCurrentBossActor(player, previous) || ally == null || ally.scene != previous.scene)
                 throw new InvalidOperationException("현재 보스방의 참가자만 같은 슬롯의 Ally로 교체할 수 있습니다.");
             var slot = _finalSceneOperation.Actors[player];
             slot.HandOffTo(ally);
@@ -124,7 +124,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         throw new OperationCanceledException("이전 Match의 Scene 준비는 새 Match를 조작할 수 없습니다.", transition.Cancellation);
                     var ready = await AwaitFinalPreparation(driver.PrepareAsync(this, transition.Cancellation), transition.Cancellation);
                     if (operation.NetworkParty != null)
-                        await operation.NetworkParty.EnterAsync(transition.Cancellation);
+                    {
+                        if (ready == null || ready.MatchId != match || !operation.Scene.isLoaded)
+                            throw new InvalidOperationException("현재 전장의 보스 생성 결과가 없습니다.");
+                        var boss = FindPreparedBoss(operation.Scene, ready.Boss);
+                        await operation.NetworkParty.EnterAsync(boss.NetworkObjectId, transition.Cancellation);
+                    }
                     transition.Cancellation.ThrowIfCancellationRequested();
                     if (!HasCurrentMatch || _ownedMatchId != match || !operation.Scene.isLoaded || ready == null || ready.MatchId != match ||
                         !new HashSet<PlayerId>(_matchSession.Config.Players.Select(p => p.PlayerId)).SetEquals(ready.ArrivedPlayers) ||

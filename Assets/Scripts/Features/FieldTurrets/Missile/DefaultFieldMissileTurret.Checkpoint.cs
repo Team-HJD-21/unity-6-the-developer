@@ -37,7 +37,7 @@ public abstract partial class DefaultFieldMissileTurret : IFieldTurretCombatChec
         if (missiles.Length > 4096) throw new InvalidOperationException("Too many missiles for one checkpoint.");
         // Match 조립/성장 복원은 Start보다 먼저 저장할 수 있습니다. 아직 없는 배열도 제작된 발사 슬롯 수로 기록합니다.
         int targetCount = Targets?.Length ?? ProjectilesPerShot;
-        return codec.Write("turret/missile", 1, CheckpointSectionKind.World, w =>
+        return codec.Write("turret/missile", 2, CheckpointSectionKind.World, w =>
         {
             w.Write(_currentMissileCount); w.Write(targetCount);
             for (int i = 0; i < targetCount; i++)
@@ -51,14 +51,15 @@ public abstract partial class DefaultFieldMissileTurret : IFieldTurretCombatChec
     private (float heat, string[] targets, FieldTurretMissile.State[] missiles) ReadCombat(CheckpointSection section, ICheckpointPayloadCodec codec)
     {
         if (section.Key != "turret/missile") throw new InvalidDataException("Wrong turret combat schema.");
-        return codec.Read(section, 1, r =>
+        if (section.Version != 1 && section.Version != 2) throw new InvalidDataException("Unsupported missile checkpoint version.");
+        return codec.Read(section, section.Version, r =>
         {
             float heat = r.ReadSingle(); var targets = new string[codec.ReadCount(r, 16)];
             for (int i = 0; i < targets.Length; i++) targets[i] = codec.ReadText(r);
             if (targets.Length != ProjectilesPerShot || !float.IsFinite(heat) || heat < 0 || missilePrefab == null || missilePrefab.GetComponent<FieldTurretMissile>() == null)
                 throw new InvalidDataException($"Invalid missile checkpoint: target slots {targets.Length}/{ProjectilesPerShot}, heat {heat}, projectile component {missilePrefab != null && missilePrefab.GetComponent<FieldTurretMissile>() != null}.");
             var missiles = new FieldTurretMissile.State[codec.ReadCount(r, 4096)];
-            for (int i = 0; i < missiles.Length; i++) missiles[i] = FieldTurretMissile.State.Read(r, codec);
+            for (int i = 0; i < missiles.Length; i++) missiles[i] = FieldTurretMissile.State.Read(r, codec, section.Version);
             return (heat, targets, missiles);
         });
     }

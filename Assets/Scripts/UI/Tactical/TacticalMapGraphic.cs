@@ -357,7 +357,7 @@ public sealed class TacticalMapGraphic : MaskableGraphic
             if (!rectTransform.rect.Overlaps(new Rect(point - Vector2.one * 25, Vector2.one * 50))) continue;
             float scale = Overview ? .52f : PixelScale;
             point += Owner.HitOffset(row.EntityId) * (Overview ? .38f : scale);
-            var state = Owner.MapStateOf(row);
+            var state = Owner.StateOf(row);
             Color tone = Owner.MapStateColor(state);
             bool hit = !row.IsDestroyed && Owner.WasHit(row.EntityId);
             bool hasGlyph = !Overview && Owner.HasTurretGlyph(row.EntityId);

@@ -323,7 +323,7 @@ public sealed partial class TacticalCommandController
             if (point.z < 0 || !IsInMapViewport(point)) continue;
             Sprite sprite = Style.GlyphFor(row.DefinitionId.Value); if (sprite == null) continue;
             var icon = View.TurretGlyphs[used++]; icon.gameObject.SetActive(true); icon.sprite = sprite;
-            var state = MapStateOf(row);
+            var state = StateOf(row);
             Color tone = MapStateColor(state);
             bool current = CanPresentFieldPoint(Point(row));
             float detailBlend = current ? TurretDetailBlend : 0;

@@ -1,5 +1,6 @@
 // EnemySpawnExecutor가 적을 생성하기 직전에 요청한 지점 또는 월드 영역에서 NavMesh 좌표를 찾습니다.
 // 일반 자동 편성은 보정된 좌표가 화면 밖에 있을 때만 생성기에 반환합니다.
+// 전원 생성 명령에서는 같은 분대가 먼저 확보한 자리와 겹치는 좌표도 같은 탐색 횟수 안에서 다시 뽑습니다.
 // 적마다 최대 16회만 탐색하며 실패를 보고하고 다른 위치/전달 방식으로 대체하지 않습니다.
 using System;
 using TeamHJD.Game.Application;
@@ -21,10 +22,11 @@ public static class EnemySpawnPlacementPolicy
     /// <param name="agentTypeId">생성할 적의 NavMesh 에이전트 유형입니다.</param>
     /// <param name="areaMask">이동 가능한 NavMesh 영역의 비트 마스크입니다.</param>
     /// <param name="visibility">요청 시점의 시야 제한입니다. 기본값이면 위치를 제한하지 않습니다.</param>
+    /// <param name="isPositionAvailable">보정된 좌표에 다른 분대원이 예약한 자리가 없는지 확인합니다. 부분 생성에서는 생략합니다.</param>
     /// <returns>생성 가능한 위치를 찾으면 true입니다. 횟수를 소진해도 시야 안에는 생성하지 않습니다.</returns>
     public static bool TryResolvePoint(SpawnPoint point, IRandomSource random, BattlefieldSpatialSnapshot battlefield,
         out Vector3 position, out string reason, int agentTypeId = 0, int areaMask = NavMesh.AllAreas,
-        SpawnVisibilityPolicy visibility = default)
+        SpawnVisibilityPolicy visibility = default, Func<Vector3, bool> isPositionAvailable = null)
     {
         position = default;
         reason = "No valid NavMesh location inside the SpawnPoint radius after 16 attempts.";
@@ -42,6 +44,11 @@ public static class EnemySpawnPlacementPolicy
             if (visibility.IsPositionVisible(resolvedPosition))
             {
                 reason = "InsidePlayerView: no offscreen NavMesh location found after 16 attempts.";
+                continue;
+            }
+            if (isPositionAvailable != null && !isPositionAvailable(resolvedPosition))
+            {
+                reason = "No free squad position inside the SpawnPoint radius after 16 attempts.";
                 continue;
             }
             position = resolvedPosition;
@@ -85,10 +92,20 @@ public static class EnemySpawnPlacementPolicy
     }
 
     /// <summary>
-    /// 요청 영역 안에서 제한된 횟수만 시도해 점유와 NavMesh 조건을 만족하는 위치를 찾는다.
+    /// 지정한 월드 영역 안에서 전장과 NavMesh 조건을 만족하고 다른 분대원이 예약하지 않은 위치를 찾습니다.
     /// </summary>
+    /// <param name="area">호스트가 확정한 월드 영역입니다.</param>
+    /// <param name="battlefield">플레이어와 시설이 있는 셀을 제외할 전장 정보입니다.</param>
+    /// <param name="random">월드 좌표 추첨에 사용할 매치 난수원입니다.</param>
+    /// <param name="position">보정된 생성 좌표입니다. 실패하면 기본값입니다.</param>
+    /// <param name="reason">배치하지 못한 사유입니다. 성공하면 빈 문자열입니다.</param>
+    /// <param name="agentTypeId">생성할 적의 NavMesh 에이전트 유형입니다.</param>
+    /// <param name="areaMask">이동 가능한 영역의 비트 마스크입니다.</param>
+    /// <param name="isPositionAvailable">같은 명령에서 먼저 확보한 자리와 겹치지 않으면 true를 반환하는 검사입니다.</param>
+    /// <returns>최대 16회 안에 유효한 위치를 찾으면 true입니다.</returns>
     public static bool TryResolve(SpawnArea area, BattlefieldSpatialSnapshot battlefield, IRandomSource random,
-        out Vector3 position, out string reason, int agentTypeId = 0, int areaMask = NavMesh.AllAreas)
+        out Vector3 position, out string reason, int agentTypeId = 0, int areaMask = NavMesh.AllAreas,
+        Func<Vector3, bool> isPositionAvailable = null)
     {
         position = default; reason = "No valid location inside the requested area/grid/NavMesh after 16 attempts.";
         if (area == null || battlefield == null || random == null || Math.Abs(area.VisualZ) > float.MaxValue) return false;
@@ -104,7 +121,15 @@ public static class EnemySpawnPlacementPolicy
                 Math.Abs(hit.position.y - area.Center.Y) > area.Height / 2 + .001) continue;
             var xy = new BattlefieldPoint(hit.position.x, hit.position.y);
             if (!battlefield.Grid.TryGetCellAt(xy, out var cell) || cell.PlayerCount > 0 || cell.TurretCount > 0) continue;
-            position = new Vector3(hit.position.x, hit.position.y, (float)area.VisualZ); reason = ""; return true;
+            var resolvedPosition = new Vector3(hit.position.x, hit.position.y, (float)area.VisualZ);
+            if (isPositionAvailable != null && !isPositionAvailable(resolvedPosition))
+            {
+                reason = "No free squad position inside the requested area after 16 attempts.";
+                continue;
+            }
+            position = resolvedPosition;
+            reason = "";
+            return true;
         }
         return false;
     }

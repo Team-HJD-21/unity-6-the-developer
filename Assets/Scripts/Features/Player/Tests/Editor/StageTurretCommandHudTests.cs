@@ -973,10 +973,10 @@ public sealed class StageTurretCommandHudTests
         {
             var experience = research.GetComponent<PlayerExperience>();
             var rewards = research.GetComponent<PlayerBaseStats>();
-            while (research.Tokens == 0 && experience.Level < experience.MaximumLevel)
+            while ((research.Tokens == 0 || !research.MeetsUnlockProgress(PlayerSkillId.PlayerTurret)) && experience.Level < experience.MaximumLevel)
             {
                 if (rewards.CanClaimAllRewards) Assert.That(rewards.TryClaimAllRewards(), Is.True);
-                if (research.Tokens != 0) break;
+                if (research.Tokens != 0 && research.MeetsUnlockProgress(PlayerSkillId.PlayerTurret)) break;
                 Assert.That(experience.AddExperience((int)experience.RemainingToNextLevel), Is.True);
             }
             if (research.Tokens == 0 && rewards.CanClaimAllRewards)

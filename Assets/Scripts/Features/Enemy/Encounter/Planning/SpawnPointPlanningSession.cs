@@ -1,9 +1,11 @@
+// Planner가 한 요청에서 사용할 후보와 셀별 부하를 준비합니다.
+// 일반 편성은 세트마다 남은 용량을 다시 확인하고, 자동 위치 이벤트는 같은 분대를 시도할 지점 순서를 한 번에 정합니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 
-/// <summary>요청 한 번의 셀·지점별 예정 병력을 보관한다. 실제 생성 이력은 변경하지 않는다.</summary>
+/// <summary>Planner가 한 요청에서 비교할 셀과 지점의 부하를 보관합니다. 예정 병력은 실제 생성 이력에 더하지 않습니다.</summary>
 public sealed class SpawnPointPlanningSession
 {
     private sealed class CellState
@@ -25,9 +27,13 @@ public sealed class SpawnPointPlanningSession
         public CellState Cell;
         public long Service, AssignedEnemies;
         public int AssignedSets;
+        // 자동 위치 이벤트가 이 지점을 시도할 순서입니다. 0이면 아직 순위를 부여하지 않은 지점입니다.
+        public int EventPriority;
         public double FrontlineDistanceSquared;
     }
 
+    // 셀 부하와 전선 거리가 같아도 고유 ID까지 비교해야 SortedSet에서 서로 다른 후보가 사라지지 않습니다.
+    private static readonly IComparer<PointState> EventCellOrder = Comparer<PointState>.Create(CompareCell);
     private readonly List<PointState> _points = new();
     private readonly Dictionary<string, PointState> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<int, CellState> _cells = new();
@@ -112,6 +118,63 @@ public sealed class SpawnPointPlanningSession
         return true;
     }
 
+    /// <summary>
+    /// SpawnCompositionPlanner가 자동 위치 이벤트의 분대와 수량을 확정한 뒤 호출합니다.
+    /// 셀마다 지점 순서를 한 번만 정하고 각 셀의 최우선 지점끼리 비교해 실행기가 시도할 전체 순서를 만듭니다.
+    /// </summary>
+    /// <param name="sets">같은 지점에 배치할 세트 수입니다.</param>
+    /// <param name="enemiesPerSet">한 세트의 적 수입니다.</param>
+    /// <returns>첫 지점에만 예정 수량을 배정한 뒤 반환하는 시도 순서입니다. 배치할 수 없으면 빈 목록입니다.</returns>
+    internal IReadOnlyList<string> PlanEventSpawnPoints(int sets, int enemiesPerSet)
+    {
+        int totalCount = checked(sets * enemiesPerSet);
+        var orderedIds = new List<string>(_points.Count);
+        if (totalCount <= 0 || _points.Count == 0) return orderedIds;
+
+        // [셀별 후보 정렬]
+        // 같은 분대를 어느 지점에서든 한 번만 생성하므로 모든 후보에 동일한 수량으로 수용 가능 여부를 검사합니다.
+        var pointsByCell = new Dictionary<int, List<PointState>>(_cells.Count);
+        foreach (var point in _points)
+        {
+            var cell = point.Cell;
+            if (point.EventPriority != 0 || totalCount > (long)_cellLimit - cell.EnemyCount - cell.AssignedEnemies)
+                continue;
+            if (!pointsByCell.TryGetValue(cell.Key, out var points))
+            {
+                points = new List<PointState>();
+                pointsByCell.Add(cell.Key, points);
+            }
+            points.Add(point);
+        }
+
+        var bestPerCell = new SortedSet<PointState>(EventCellOrder);
+        foreach (var points in pointsByCell.Values)
+        {
+            // 우선순위가 높은 지점을 끝에 두면 꺼낼 때 나머지 지점을 이동하지 않아도 됩니다.
+            if (points.Count > 1) points.Sort((left, right) => ComparePoint(right, left));
+            bestPerCell.Add(points[points.Count - 1]);
+        }
+
+        // [셀 간 우선순위 결정]
+        // 선택된 셀만 다음 후보로 교체합니다. 나머지 셀은 부하가 그대로여서 다시 탐색할 필요가 없습니다.
+        while (bestPerCell.Count > 0)
+        {
+            var point = bestPerCell.Min;
+            bestPerCell.Remove(point);
+            orderedIds.Add(point.Input.Id);
+            point.EventPriority = orderedIds.Count;
+
+            var points = pointsByCell[point.Cell.Key];
+            points.RemoveAt(points.Count - 1);
+            if (points.Count > 0) bestPerCell.Add(points[points.Count - 1]);
+        }
+
+        // 예약은 셀 비교 기준을 바꿉니다. 정렬 중에는 부하를 유지하고, 대체 지점에 수량이 중복되지 않도록 첫 지점에만 예약합니다.
+        if (orderedIds.Count > 0)
+            Reserve(_byId[orderedIds[0]], totalCount, sets);
+        return orderedIds;
+    }
+
     /// <summary>선택한 타깃 주변의 현재 상황과 출현 셀의 예정 수를 반환한다.</summary>
     public SpawnAreaContext GetAreaContext(SpatialSpawnCandidate point, BattlefieldPoint targetPosition,
         int totalEnemyCount, IReadOnlyList<BattlefieldPoint> playerPositions,
@@ -176,13 +239,14 @@ public sealed class SpawnPointPlanningSession
         return areas.AsReadOnly();
     }
 
-    /// <summary>출현 셀을 공유하는 모든 지점의 용량 검사에 한 편성의 예정 수량을 반영한다.</summary>
-    public void Reserve(SpatialSpawnCandidate point, int count)
+    /// <summary>출현 셀을 공유하는 모든 지점의 용량 검사에 한 세트의 예정 수량을 반영합니다.</summary>
+    public void Reserve(SpatialSpawnCandidate point, int count) => Reserve(_byId[point.Id], count, 1);
+
+    private void Reserve(PointState state, int count, int sets)
     {
-        PointState state = _byId[point.Id];
         if (count <= 0 || count > (long)_cellLimit - state.Cell.EnemyCount - state.Cell.AssignedEnemies)
             throw new ArgumentOutOfRangeException(nameof(count));
-        state.AssignedSets++;
+        state.AssignedSets += sets;
         state.AssignedEnemies += count;
         state.Cell.AssignedEnemies += count;
     }
@@ -200,7 +264,7 @@ public sealed class SpawnPointPlanningSession
     }
 
     /// <summary>
-    /// 배정 결과와 후보 제외 이유를 실행 전 진단 자료로 반환한다.
+    /// 배정 결과와 후보 제외 이유를 실행 전 진단 자료로 반환합니다. 이벤트의 대체 지점에는 예산 부족 대신 시도 순서를 표시합니다.
     /// </summary>
     public IReadOnlyList<SpawnDecisionSnapshot.Candidate> GetObservations()
     {
@@ -210,6 +274,7 @@ public sealed class SpawnPointPlanningSession
                 point.Cell.X, point.Cell.Y, point.Cell.EnemyCount, point.AssignedSets,
                 double.IsInfinity(point.FrontlineDistanceSquared) ? 0d : Math.Sqrt(point.FrontlineDistanceSquared),
                 !double.IsInfinity(point.FrontlineDistanceSquared),
+                point.EventPriority > 0 ? $"Event spawn priority {point.EventPriority}" :
                 point.AssignedSets > 0 ? "Allocated by cell pressure / point service / frontline" :
                 "Eligible; no remaining budget, capacity or affordable preset",
                 point.Cell.Service, point.Service, point.Cell.AssignedEnemies, point.Cell.Score, true));

@@ -48,6 +48,73 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
         Vector2.zero, new(-1.75f, 2.25f), new(-1.75f, -2.25f)
     };
 
+    private enum TacticalTutorialPage { Player, ControlUnit, SelectTurret, UnlockTurret, ToggleTurret }
+    private static readonly string[] TacticalTutorialTextKeys =
+    {
+        "hud.map.player", "hud.map.controlUnit", "hud.map.selectTurret", "hud.map.unlockTurret", "hud.map.toggleTurret"
+    };
+
+    private TacticalTutorialPage? _tacticalTutorial;
+    private GameObject _tacticalBlocker;
+
+    private void BeginTacticalTutorial()
+    {
+        _tacticalBlocker = new GameObject("Tactical Tutorial Blocker", typeof(RectTransform), typeof(Image));
+        var rect = (RectTransform)_tacticalBlocker.transform;
+        rect.SetParent(_guide.transform, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        rect.SetAsFirstSibling();
+        _tacticalBlocker.GetComponent<Image>().color = Color.clear;
+        _tacticalTutorial = TacticalTutorialPage.Player;
+        ShowTacticalTutorialStep();
+    }
+
+    private void ShowTacticalTutorialStep()
+    {
+        var page = _tacticalTutorial.Value;
+        var tactical = _stageHud.Tactical;
+        if (page == TacticalTutorialPage.SelectTurret) tactical.FocusTutorialTurret(_turret);
+        if (page == TacticalTutorialPage.UnlockTurret) tactical.SelectTutorialTurret(_turret);
+        // 위치 이동과 포탑 선택은 직접 해 보고, 잠긴 조작 버튼은 미리보기로 안내합니다.
+        _tacticalBlocker.SetActive(page >= TacticalTutorialPage.UnlockTurret);
+        _instruction.text = $"{PlayerTutorialText.Get("hud.tactical.title")}   ({(int)page + 1}/{TacticalTutorialTextKeys.Length})";
+        _hudDetails.text = PlayerTutorialText.Get(TacticalTutorialTextKeys[(int)page]);
+        _hudNext.gameObject.SetActive(true);
+        _hudNextLabel.text = PlayerTutorialText.Get("channel.next");
+    }
+
+    private void UpdateTacticalTutorialFocus(TacticalTutorialPage page)
+    {
+        var view = _stageHud.Tactical.View;
+        var button = page switch
+        {
+            TacticalTutorialPage.Player => view.FocusPlayer,
+            TacticalTutorialPage.ControlUnit => view.FocusCU,
+            TacticalTutorialPage.UnlockTurret or TacticalTutorialPage.ToggleTurret => view.ToggleTurret,
+            _ => null
+        };
+        if (button == null || !button.gameObject.activeInHierarchy)
+        {
+            _hudFocus.Clear();
+            return;
+        }
+        var target = (RectTransform)button.transform;
+        _hudFocus.PointAt(target, target, Vector2.down);
+    }
+
+    private void EndTacticalTutorial()
+    {
+        _hudFocus.Clear();
+        _tacticalBlocker.SetActive(false);
+        Destroy(_tacticalBlocker);
+        _tacticalBlocker = null;
+        _stageHud.Tactical.RefreshTutorialPreview();
+        _tacticalTutorial = null;
+        _hudNext.gameObject.SetActive(false);
+    }
+
     [SerializeField] private GameObject _playerPrefab;
     [SerializeField] private PlayerStart _playerStart;
     [SerializeField] private MatchCameraFollow _cameraFollow;
@@ -410,7 +477,7 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
     private void LateUpdate()
     {
         if (_player == null) return;
-        _guide.enabled = !IsPanelOpen && !_cinematic.IsPlaying;
+        _guide.enabled = (!IsPanelOpen || (_step == Step.HudOverview && _tacticalTutorial.HasValue && _stageHud.Tactical.IsMapPresented)) && !_cinematic.IsPlaying;
         if (_guide.enabled && _step == Step.HudOverview && _stageHud.Tactical.IsHudEntryComplete)
             UpdateHudFocus();
         else if (_guide.enabled && _step == Step.Bomb && BombSlot == null && _bombPicker != null && !_bombPicker.IsOpen)
@@ -481,11 +548,21 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void UpdateHudPanelPractice()
     {
-        // 전술지도는 전환 효과가 끝나 지도 내용이 표시된 뒤에 열었다고 판단합니다.
-        bool presented = _hudPage == HudPage.Status ? _status.IsOpen : _stageHud.Tactical.IsMapPresented;
-        if (presented) _hudPanelOpened = true;
-        bool open = _hudPage == HudPage.Status ? _status.IsOpen : _stageHud.Tactical.IsOpen;
-        if (_hudPanelOpened && !open) NextHudPage();
+        if (_hudPage == HudPage.Tactical)
+        {
+            var tactical = _stageHud.Tactical;
+            if (!_tacticalTutorial.HasValue && tactical.IsMapPresented) BeginTacticalTutorial();
+            else if (_tacticalTutorial.HasValue && !tactical.IsOpen)
+            {
+                EndTacticalTutorial();
+                if (_hudPanelOpened) NextHudPage();
+                else ShowHudPage();
+            }
+            return;
+        }
+
+        if (_status.IsOpen) _hudPanelOpened = true;
+        else if (_hudPanelOpened) NextHudPage();
     }
 
     private void ShowHudPage()
@@ -502,7 +579,22 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void AdvanceHudPage()
     {
-        if (_step == Step.HudOverview && !IsHudPanelPage) NextHudPage();
+        if (_step != Step.HudOverview) return;
+        if (_tacticalTutorial is TacticalTutorialPage page)
+        {
+            _hudFocus.Clear();
+            if (page == TacticalTutorialPage.ToggleTurret)
+            {
+                _hudPanelOpened = true;
+                _hudNext.gameObject.SetActive(false);
+                _stageHud.Tactical.Close();
+                return;
+            }
+
+            _tacticalTutorial = page + 1;
+            ShowTacticalTutorialStep();
+        }
+        else if (!IsHudPanelPage) NextHudPage();
     }
 
     private void NextHudPage()
@@ -519,6 +611,11 @@ public sealed class PlayerFieldTutorial : MonoBehaviour
 
     private void UpdateHudFocus()
     {
+        if (_tacticalTutorial is TacticalTutorialPage page)
+        {
+            UpdateTacticalTutorialFocus(page);
+            return;
+        }
         switch (_hudPage)
         {
             case HudPage.Health:

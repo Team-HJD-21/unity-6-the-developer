@@ -253,7 +253,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_01 (4)
+      value: Spawn_SpawnPoint-d5bcfb62de05420db5fc848b3164b311
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -504441,7 +504441,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_01 (5)
+      value: Spawn_SpawnPoint-d01cf8574cb64752977ec441883b1599
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -504514,7 +504514,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_03 (2)
+      value: Spawn_SpawnPoint-83ad3be9c8664681a0e52b458ad5ee3f
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -504583,7 +504583,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (7)
+      value: Spawn_SpawnPoint-71c71ac69e43469fb2d87c4935a98480
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -505157,7 +505157,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_03 (1)
+      value: Spawn_SpawnPoint-c4be86a995da47aebed3b851915fae19
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -569746,7 +569746,7 @@ GameObject:
   - component: {fileID: 386022053}
   - component: {fileID: 386022054}
   m_Layer: 0
-  m_Name: Spawn_Outer_01 (5)
+  m_Name: Spawn_SpawnPoint-276a73094a0546738aff2ac2ce97e291
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -569902,7 +569902,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_01 (2)
+      value: Spawn_SpawnPoint-e0e129b3abe74c79bec2ad873e8194e2
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -570158,7 +570158,7 @@ GameObject:
   - component: {fileID: 507613593}
   - component: {fileID: 507613594}
   m_Layer: 0
-  m_Name: Spawn_Outer_01 (3)
+  m_Name: Spawn_SpawnPoint-d7f81e8e5da24475b1b9b5c789c42b41
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -570933,7 +570933,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneC_01 (3)
+      value: Spawn_SpawnPoint-10b761e53b9d4bfbb65632c39afc1f85
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1752334,7 +1752334,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_02 (3)
+      value: Spawn_SpawnPoint-1e53e222c2ff40d085a8eeea97b2163c
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1752989,7 +1752989,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_01 (1)
+      value: Spawn_SpawnPoint-edcacb080d0f49c486ffedfa813c0d17
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1753267,7 +1753267,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_01 (1)
+      value: Spawn_SpawnPoint-98228cd8f8044ad5ac83bcf9803e09ed
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1753525,7 +1753525,6 @@ GameObject:
   - component: {fileID: 1058705462}
   - component: {fileID: 1058705464}
   - component: {fileID: 1058705465}
-  - component: {fileID: 1058705466}
   - component: {fileID: 1058705467}
   m_Layer: 14
   m_Name: Spaceship
@@ -1753707,18 +1753706,6 @@ PolygonCollider2D:
       - {x: -2.27, y: -5.1549997}
       - {x: -1.09, y: -5.1549997}
   m_UseDelaunayMesh: 1
---- !u!114 &1058705466
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1058705461}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0fbc2c3a074b4b84a722e402951c6038, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PoC.Spaceship.Scripts.MutiScene.SpaceshipAnimationEventAdapter
 --- !u!114 &1058705467
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1754346,7 +1754333,6 @@ GameObject:
   - component: {fileID: 1250254887}
   - component: {fileID: 1250254886}
   - component: {fileID: 1250254888}
-  - component: {fileID: 1250254889}
   m_Layer: 0
   m_Name: WeatherManager
   m_TagString: Untagged
@@ -1754415,18 +1754401,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CountTick
   weatherChangeTime: 5
---- !u!114 &1250254889
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1250254885}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2d681a957a844bdea893b762e4b011cf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Map.WeatherChangeEvent
 --- !u!1 &1278898356
 GameObject:
   m_ObjectHideFlags: 0
@@ -1754712,7 +1754686,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_02 (1)
+      value: Spawn_SpawnPoint-dbeb7b0ffc594aab8902ad261950e190
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1755043,7 +1755017,7 @@ GameObject:
   - component: {fileID: 1459026058}
   - component: {fileID: 1459026059}
   m_Layer: 0
-  m_Name: Spawn_Outer_01 (2)
+  m_Name: Spawn_SpawnPoint-065d613edc9b40fc9eed2a3606800a18
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1755297,7 +1755271,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (1)
+      value: Spawn_SpawnPoint-02717126a57545bb9e6e288b73dcf816
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1755573,7 +1755547,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (4)
+      value: Spawn_SpawnPoint-a501b81cc7c6456eb064c546b7b0ba66
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1755761,7 +1755735,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (6)
+      value: Spawn_SpawnPoint-0a074d79d5a443459e39cbd5af3ae187
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1756047,7 +1756021,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (5)
+      value: Spawn_SpawnPoint-2d7b68b1dc804f42aadcecb235f01723
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1756125,7 +1756099,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_03 (1)
+      value: Spawn_SpawnPoint-0cf29323c48246608f18863450908014
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1756380,7 +1756354,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (2)
+      value: Spawn_SpawnPoint-daff820b832647cbaaee6ba1ffb4486a
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1760077,7 +1760051,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_02 (3)
+      value: Spawn_SpawnPoint-c84aa39d8f1f4b47a3f66f1f3f228e69
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1760323,7 +1760297,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_01 (3)
+      value: Spawn_SpawnPoint-060f458ba086478eb81de5b22f903267
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1760396,7 +1760370,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneC_01 (1)
+      value: Spawn_SpawnPoint-4a543559d6e347a08b19a90611666017
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1760800,7 +1760774,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneA_02 (2)
+      value: Spawn_SpawnPoint-7f1564a877b04327902769eb0542e099
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1762145,7 +1762119,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneC_01 (2)
+      value: Spawn_SpawnPoint-7f09dfe82668410fa251bb7bae90e679
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1762223,7 +1762197,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8751386733276466579, guid: 54672b8b43fd9c3429d2a750bdef1970, type: 3}
       propertyPath: m_Name
-      value: Spawn_LaneB_03 (3)
+      value: Spawn_SpawnPoint-6eb21fe4326e4fe798833d92c7647fdf
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

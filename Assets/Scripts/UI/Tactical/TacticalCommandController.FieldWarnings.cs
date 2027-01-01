@@ -270,12 +270,13 @@ public sealed partial class TacticalCommandController
             markerPoint = top.y + 2 * markerInset <= safeArea.yMax
                 ? top + Vector2.up * markerInset : bottom - Vector2.up * markerInset;
         }
-        else if (inView && _app != null && _app.NetworkSession?.IsServer == true)
+        else if (inView)
         {
             // 기준 외형 높이와 여백을 월드 단위로 잡아 카메라 확대 배율을 따릅니다.
             float clearance = 2.2f * canvas.height * viewport.height / (2f * camera.orthographicSize);
             float above = markerPoint.y + clearance + markerInset;
-            markerPoint.y = above + markerInset <= safeArea.yMax ? above : markerPoint.y - markerInset;
+            markerPoint.y = above + markerInset <= safeArea.yMax
+                ? above : markerPoint.y - clearance - markerInset;
         }
         markerPoint.x = Mathf.Clamp(markerPoint.x, safeArea.xMin + markerInset, safeArea.xMax - markerInset);
         markerPoint.y = Mathf.Clamp(markerPoint.y, safeArea.yMin + markerInset, safeArea.yMax - markerInset);

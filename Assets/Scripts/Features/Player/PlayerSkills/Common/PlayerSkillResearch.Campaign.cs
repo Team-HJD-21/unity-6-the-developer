@@ -11,36 +11,14 @@ public sealed partial class PlayerSkillResearch : IFieldTurretCampaignResearchOw
     private Dictionary<string, TurretCampaign> _turretCampaigns = new(StringComparer.Ordinal);
     private int _campaignTokenSpent;
     private Func<FieldTurretResearchSession> _openCampaignResearch;
-    private Func<IDisposable> _acquireResearchInput;
-    private FieldTurretResearchPanel _campaignPanel;
-    private IDisposable _campaignInput;
+    internal bool HasCampaignResearch => _openCampaignResearch != null;
+    internal FieldTurretResearchSession OpenCampaignResearch() => _openCampaignResearch?.Invoke();
 
     void IFieldTurretCampaignResearchOwner.BindCampaignResearchMenu(Func<FieldTurretResearchSession> open, Func<IDisposable> acquireInput)
     {
         _openCampaignResearch = open;
-        _acquireResearchInput = acquireInput;
     }
 
-    private void OnGUI()
-    {
-        if (_openCampaignResearch == null || (_campaignPanel != null && _campaignPanel.IsOpen)) return;
-        if (!GUI.Button(new Rect(Screen.width - 160, 16, 144, 32), "터렛 연구")) return;
-        var session = _openCampaignResearch();
-        if (session == null) return;
-        if (_campaignPanel == null)
-        {
-            _campaignPanel = gameObject.AddComponent<FieldTurretResearchPanel>();
-            _campaignPanel.Closed += ReleaseCampaignInput;
-        }
-        _campaignInput = _acquireResearchInput();
-        _campaignPanel.Open(session);
-    }
-
-    private void ReleaseCampaignInput()
-    {
-        _campaignInput?.Dispose();
-        _campaignInput = null;
-    }
     int IFieldTurretCampaignResearchOwner.ResearchTokens => Tokens;
 
     FieldTurretResearchSnapshot IFieldTurretCampaignResearchOwner.ReadCampaignResearch(string campaign)

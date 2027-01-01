@@ -75,6 +75,13 @@ namespace TeamHJD.Game.Application
             // Enemy의 같은 사망 호출 스택에서 Despawn/등록 해제가 끝난 뒤 다음 Root Update가 캡처합니다.
         }
 
+        private CheckpointSlot SlotFor(string key) => new("stage-" + _run.ToString("N") + "-" + key);
+
+        /// <summary>복원으로 대기열이 비워져도 같은 실행의 중간보스 자동 저장만 식별합니다.</summary>
+        public bool IsFieldBossSlot(CheckpointSlot slot) =>
+            slot.Equals(SlotFor("before-33")) || slot.Equals(SlotFor("before-66")) ||
+            slot.Equals(SlotFor("defeat-33")) || slot.Equals(SlotFor("defeat-66"));
+
         private Entry Queue(string key)
         {
             if (!SyncEpoch()) return null;
@@ -115,7 +122,7 @@ namespace TeamHJD.Game.Application
         {
             try
             {
-                var result = await _save(new CheckpointSlot("stage-" + _run.ToString("N") + "-" + entry.Key), _lifetime.Token);
+                var result = await _save(SlotFor(entry.Key), _lifetime.Token);
                 if (_disposed || _lifetime.IsCancellationRequested || entry.Epoch != _epoch()) return;
                 if (result?.Status == CheckpointOperationStatus.Saved && result.IsCurrentScope) entry.State = State.Saved;
                 else if (result?.Status == CheckpointOperationStatus.Busy) entry.State = State.Queued;

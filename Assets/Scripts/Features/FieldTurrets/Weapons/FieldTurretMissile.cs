@@ -42,6 +42,9 @@ public partial class FieldTurretMissile : MonoBehaviour
     private SpriteRenderer _sr;
     private int _maxReassign;
     private float _currentSpeed;
+    private Vector2 _lastTargetPosition;
+    private Vector2 _targetVelocity;
+    private bool _hasTargetSample;
     private bool _isHoming = false;
     private bool _isInitialized;
     private bool _isExploding;
@@ -147,6 +150,8 @@ public partial class FieldTurretMissile : MonoBehaviour
 
     private void ReleaseTargetReservation()
     {
+        _hasTargetSample = false; // 재조준 시 이전 적의 이동 속도를 이어받지 않는다.
+        _targetVelocity = Vector2.zero;
         _targetReservation?.Dispose();
         _targetReservation = null;
         _target = null;
@@ -154,35 +159,48 @@ public partial class FieldTurretMissile : MonoBehaviour
 
     private void OnDisable() => ReleaseTargetReservation();
     private void OnDestroy() => ReleaseTargetReservation();
+
     private void AccelerateToTarget()
     {
         if (!_isHoming || !_target) return;
-        // 현재 진행 방향과 목표 방향 사이의 각도 계산
-        Vector2 directionToTarget = ((Vector2)_target.position - rb.position).normalized;
-        Vector2 currentDirection = rb.linearVelocity.normalized;
-        
-        // 회전 방향 결정 (양수: 시계방향, 음수: 반시계방향)
-        float angleToTarget = Vector2.SignedAngle(currentDirection, directionToTarget);
-        
-        // 한 프레임당 최대 회전 각도 제한
-        float deltaTime = FieldSimulationTime.FixedDeltaTime(this);
-        float maxTurn = turnSpeed * deltaTime;
-        float rotationThisFrame = Mathf.Clamp(angleToTarget, -maxTurn, maxTurn);
-        
-        // 현재 속도 벡터를 회전
-        Vector2 newDirection = Quaternion.Euler(0, 0, rotationThisFrame) * currentDirection;
-        
-        // 가속도 적용
-        _currentSpeed = Mathf.MoveTowards(_currentSpeed, maxSpeed, acceleration * deltaTime);
-        
-        // 새로운 속도 적용
-        rb.linearVelocity = newDirection * _currentSpeed;
-        
-        // 물리 제약이 적용된 실제 속도로 미사일 스프라이트를 회전한다.
+        float dt = FieldSimulationTime.FixedDeltaTime(this);
+        if (dt <= 0f) return;
+
+        Vector2 targetPosition = _target.position;
+        Vector2 offset = targetPosition - rb.position;
+        float distance = offset.magnitude;
         Vector2 velocity = rb.linearVelocity;
-        float angle = Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg - 90f;
-        transform.rotation = Quaternion.Euler(0, 0, angle);
+
+        if (_hasTargetSample)
+        {
+            Vector2 measured = (targetPosition - _lastTargetPosition) / dt;
+            if (measured.sqrMagnitude > maxSpeed * maxSpeed) measured = Vector2.zero; // 순간이동은 예측에서 제외한다.
+            _targetVelocity = Vector2.Lerp(_targetVelocity, measured, dt / (0.08f + dt));
+        }
+        _lastTargetPosition = targetPosition;
+        _hasTargetSample = true;
+
+        float lead = Mathf.Min(0.4f, distance / Mathf.Max(_currentSpeed, 1f));
+        Vector2 aim = offset + Vector2.ClampMagnitude(_targetVelocity * lead, distance * 0.5f);
+        float heading = Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg;
+        float error = Mathf.DeltaAngle(heading, Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg);
+        float bend = Mathf.InverseLerp(8f, 95f, Mathf.Abs(error));
+        float near = 1f - Mathf.InverseLerp(0f, 16f, distance);
+
+        float rate = turnSpeed * (1f + 2f * near + bend);
+        float turn = Mathf.Clamp(error, -rate * dt, rate * dt);
+        float cruise = Mathf.Lerp(maxSpeed, Mathf.Min(initialSpeed, maxSpeed), bend);
+        float braking = Mathf.Max(acceleration, maxSpeed * 4f);
+        _currentSpeed = Mathf.MoveTowards(_currentSpeed, cruise, (cruise < _currentSpeed ? braking : acceleration) * dt);
+        if (Mathf.Abs(error) > 20f)
+            _currentSpeed = Mathf.Min(_currentSpeed, Mathf.Max(1f, distance * rate * Mathf.Deg2Rad * 0.65f)); // 근접 시 선회 반경을 남은 거리 안으로 제한한다.
+        float radians = (heading + turn) * Mathf.Deg2Rad;
+        rb.linearVelocity = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * _currentSpeed;
+
+        Vector2 actual = rb.linearVelocity;
+        transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(actual.y, actual.x) * Mathf.Rad2Deg - 90f);
     }
+
 
     private void OnCollisionEnter2D(Collision2D other)
     {

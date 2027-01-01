@@ -18,6 +18,19 @@ internal sealed class PlayerSkillResearchTestHub : IDisposable
         using var hub = new PlayerSkillResearchTestHub(research);
         return research.TrySetCandidate(slot, skill);
     }
+    // 전투 시험은 진도와 보상 수령을 분리해 필요한 토큰만 수령합니다.
+    public static void Reach(PlayerSkillResearch research, int stage, int level)
+    {
+        var xp = research.GetComponent<PlayerExperience>();
+        xp.RecordStageEntry($"Assets/Scenes/Gameplay/Stage_{stage}.unity");
+        if (xp.Level < level)
+            NUnit.Framework.Assert.That(xp.AddExperience((int)xp.RemainingToLevel(level)), NUnit.Framework.Is.True);
+    }
+    public static void GrantCombatTokens(PlayerSkillResearch research, int count)
+    {
+        Reach(research, 8, 40);
+        GrantTokens(research, count);
+    }
     public static void GrantTokens(PlayerSkillResearch research, int count)
     {
         var xp = research.GetComponent<PlayerExperience>(); var stats = research.GetComponent<PlayerBaseStats>();

@@ -1,5 +1,5 @@
-// Initial_Stage의 실제 서버 스폰과 타깃 연결, 이동을 검증합니다.
-// Scene·NGO Host를 사용하는 명시적 테스트로 수동 재현과 같은 경로를 실행합니다.
+// Unity Test Runner가 CU와 플레이어의 타깃 연결을 검사하고 Stage_1을 직접 열어 초기 점유와 적의 이동 목적지를 검증합니다.
+// 별도로 지정한 Initial_Stage 검사에서는 실제 호스트가 생성한 적의 타깃 변경과 이동을 확인합니다.
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,7 +17,7 @@ using UnityEngine.AI;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// 스테이지에서 생성한 적의 유효 타깃 이동과 타깃 부재 동작을 검사한다.
+/// 스테이지의 공격 대상과 적의 이동 경로가 올바르게 연결되고 타깃이 사라지면 추적을 멈추는지 검사합니다.
 /// </summary>
 public sealed class EnemyMovementHotfixTests
 {
@@ -46,8 +46,19 @@ public sealed class EnemyMovementHotfixTests
         Assert.That(prefab.GetComponent<TargetableComponent>().TargetType, Is.EqualTo(TargetType.Player));
     }
 
+    /// <summary>재생 중 단언이 실패해도 다음 검사에 실행 중인 매치가 남지 않도록 합니다.</summary>
+    /// <returns>재생 모드에 남아 있을 때만 편집 모드로 돌아갈 때까지 기다립니다.</returns>
+    [UnityTearDown]
+    public IEnumerator ExitPlayModeAfterTest()
+    {
+        if (Application.isPlaying)
+            yield return new ExitPlayMode();
+    }
+
+    /// <summary>Stage_1 직접 진입 시 초기 점유에 사용한 CU를 두 크기의 적이 보행면에 투영할 수 있는지 검사합니다.</summary>
+    /// <returns>재생 모드로 진입한 뒤 호스트의 첫 점유 스냅샷을 최대 15초 동안 기다립니다.</returns>
     [UnityTest]
-    public IEnumerator Stage1ControlUnitFitsInitialCellAndProjectsForBothAgentSizes()
+    public IEnumerator Stage1ControlUnit_CapturesInitialFootprintAndProjectsForBothAgentSizes()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity", OpenSceneMode.Single);
         yield return new EnterPlayMode();
@@ -59,26 +70,13 @@ public sealed class EnemyMovementHotfixTests
             yield return null;
             binding = Object.FindAnyObjectByType<RegionSceneBinding>();
         }
-        Assert.That(binding?.Source?.Snapshot, Is.Not.Null, "Stage_1 region authority is ready.");
-        var snapshot = binding.Source.Snapshot;
-        var cu = Object.FindAnyObjectByType<ControlUnitHealth>();
-        Assert.That(cu, Is.Not.Null);
-        var center = cu.transform.position;
-        Assert.That(snapshot.Definition.TryGetCellIndex(new BattlefieldPoint(center.x, center.y), out int cell), Is.True);
-        Assert.That(snapshot.CapturedCellCount, Is.EqualTo(1));
-        Assert.That(snapshot.CapturedCells[cell], Is.True);
-        var foot = cu.GetComponentsInChildren<Collider2D>().Where(item => item.enabled && !item.isTrigger).ToArray();
-        Assert.That(foot, Is.Not.Empty);
-        foreach (var collider in foot)
-        {
-            var bounds = collider.bounds;
-            foreach (var point in new[] { bounds.min, bounds.max })
-            {
-                Assert.That(snapshot.Definition.TryGetCellIndex(new BattlefieldPoint(point.x, point.y), out int corner), Is.True);
-                Assert.That(corner, Is.EqualTo(cell));
-            }
-        }
+        Assert.That(binding?.Source?.Snapshot, Is.Not.Null, "Stage_1의 초기 점유 상태가 15초 안에 준비되지 않았습니다.");
+        var controlUnit = binding.ControlUnit;
+        Assert.That(controlUnit, Is.Not.Null);
+        Assert.That(controlUnit.GetComponent<ControlUnitHealth>(), Is.Not.Null);
+        AssertInitialControlUnitCapture(binding.Source.Snapshot, controlUnit);
 
+        // CU 중심은 보행면 밖에 있으므로 두 크기 모두 기본 반경을 넘어 CU 전용 탐색 반경 안에서 목적지를 찾아야 합니다.
         var project = typeof(EnemyMovement).GetMethod("TryProjectTarget", BindingFlags.Static | BindingFlags.NonPublic);
         Assert.That(project, Is.Not.Null);
         foreach (var name in new[] { "Humanoid", "LargeEnemy" })
@@ -86,13 +84,42 @@ public sealed class EnemyMovementHotfixTests
             int id = Enumerable.Range(0, NavMesh.GetSettingsCount()).Select(index => NavMesh.GetSettingsByIndex(index).agentTypeID)
                 .Single(agent => NavMesh.GetSettingsNameFromID(agent) == name);
             var filter = new NavMeshQueryFilter { agentTypeID = id, areaMask = NavMesh.AllAreas };
-            object[] args = { cu.transform, filter, null };
+            object[] args = { controlUnit, filter, null };
             Assert.That((bool)project.Invoke(null, args), Is.True, name);
             var hit = (NavMeshHit)args[2];
-            float distance = Vector2.Distance(center, hit.position);
+            float distance = Vector2.Distance(controlUnit.position, hit.position);
             Assert.That(distance, Is.GreaterThan(name == "Humanoid" ? 4 : 5.3f).And.LessThanOrEqualTo(10), name);
         }
-        yield return new ExitPlayMode();
+    }
+
+    /// <summary>CU 중심과 밑면에 해당하는 유효 셀만 점유됐는지 전체 격자를 대조해 누락과 초과를 함께 검사합니다.</summary>
+    /// <param name="snapshot">Stage_1 호스트가 초기화한 정적 점유 격자입니다.</param>
+    /// <param name="controlUnit">점유 격자에 연결된 CU의 중심과 밑면 콜라이더를 제공하는 트랜스폼입니다.</param>
+    private static void AssertInitialControlUnitCapture(RegionGridSnapshot snapshot, Transform controlUnit)
+    {
+        var definition = snapshot.Definition;
+        var grid = definition.Geometry;
+        var center = controlUnit.position;
+        Assert.That(definition.TryGetCellIndex(new BattlefieldPoint(center.x, center.y), out int centerCell), Is.True);
+        Assert.That(snapshot.CapturedCells[centerCell], Is.True, "CU 중심 셀이 초기 점유에서 빠졌습니다.");
+        var footprints = controlUnit.GetComponentsInChildren<CompositeCollider2D>()
+            .Where(collider => collider.enabled && !collider.isTrigger)
+            .Select(collider => collider.bounds).ToArray();
+        Assert.That(footprints, Is.Not.Empty, "CU의 활성 밑면 콜라이더가 없습니다.");
+
+        // 격자 크기가 바뀌어도 밑면과 면적으로 겹치는 셀만 포함합니다. 모서리나 변만 닿은 셀은 제외합니다.
+        for (int y = 0; y < grid.CellsY; y++)
+        for (int x = 0; x < grid.CellsX; x++)
+        {
+            int index = definition.GetCellIndex(x, y);
+            double left = grid.MinimumX + x * grid.CellWidth;
+            double bottom = grid.MinimumY + y * grid.CellHeight;
+            bool overlaps = footprints.Any(bounds =>
+                bounds.max.x > left && bounds.min.x < left + grid.CellWidth &&
+                bounds.max.y > bottom && bounds.min.y < bottom + grid.CellHeight);
+            bool expected = definition.CapturableCells[index] && (index == centerCell || overlaps);
+            Assert.That(snapshot.CapturedCells[index], Is.EqualTo(expected), $"CU 초기 점유 셀 ({x}, {y})");
+        }
     }
 
     [UnityTest]

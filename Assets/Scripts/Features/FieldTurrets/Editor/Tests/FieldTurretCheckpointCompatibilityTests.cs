@@ -60,4 +60,39 @@ public sealed class FieldTurretCheckpointCompatibilityTests
         Assert.That(actor.Pose.Position, Is.EqualTo(position));
         Assert.That(actor.FireElapsed, Is.EqualTo(.75f));
     }
+
+    [TestCase(1, false)]
+    [TestCase(2, false)]
+    [TestCase(2, true)]
+    public void ReadsMissileGuidanceWithoutConsumingNextRecord(int version, bool sampled)
+    {
+        var codec = new BinaryCheckpointPayloadCodec();
+        var type = typeof(FieldTurretMissile).GetNestedType("State", BindingFlags.NonPublic);
+        var section = codec.Write("turret/missile", version, CheckpointSectionKind.World, writer =>
+        {
+            codec.WriteText(writer, "missile");
+            new CheckpointTransformState(Vector3.zero, Quaternion.identity, Vector3.one).Write(writer);
+            new CheckpointRigidbody2DState(Vector2.zero, 0, Vector2.right, 0, true, false).Write(writer);
+            codec.WriteText(writer, "enemy-1");
+            writer.Write(5f); writer.Write(10f); writer.Write(1f); writer.Write(0f);
+            writer.Write(true); writer.Write(false);
+            writer.Write(0d); writer.Write(2d); writer.Write(0d);
+            if (version == 2) writer.Write(sampled);
+            if (sampled)
+            {
+                writer.Write(3f); writer.Write(4f);
+                writer.Write(-2f); writer.Write(1f);
+            }
+            writer.Write(12345);
+        });
+        var state = codec.Read(section, version, reader =>
+        {
+            var value = type.GetMethod("Read").Invoke(null, new object[] { reader, codec, version });
+            Assert.AreEqual(12345, reader.ReadInt32());
+            return value;
+        });
+        Assert.AreEqual(sampled, type.GetField("HasSample").GetValue(state));
+        Assert.AreEqual(sampled ? new Vector2(3, 4) : Vector2.zero, type.GetField("LastPosition").GetValue(state));
+        Assert.AreEqual(sampled ? new Vector2(-2, 1) : Vector2.zero, type.GetField("Velocity").GetValue(state));
+    }
 }

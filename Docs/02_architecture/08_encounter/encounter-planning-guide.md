@@ -45,7 +45,22 @@ Registry가 검사할 정책의 `GetRequirements`를 호출하고 Collector는 �
 - `Wave`는 정규 자동 요청에서만 평가한다. 일반 스폰 처리 후 `EncounterPlan.EventSpawns`의 계획마다 `ForEvent`를 제출한다. 점유율이나 예산 부족으로 일반 편성이 거절되면 `EncounterSituation.EventSpawns`에 미리 확정한 이벤트를 제출한다. 기존 `Deferred`는 일반 편성에서 한 세트를 떼어 예약한다.
 - `Tick`은 SceneBinding의 `Update`가 Field 시각을 전달한다. Planner는 각 정책의 `IntervalSeconds`를 기준으로 검사 시각이 된 정책만 평가한다. 긴 프레임 이후에도 지난 검사를 몰아서 실행하지 않는다. 현재 등록된 `NightAssassinSpawnPolicy`는 0.2필드초마다 늑대 생존을 확인하고 밤에 기습이 가능할 때만 플레이어를 조회한다. 위치 탐색은 경고 직전과 출현 시점에 진행한다.
 
-이벤트 요청은 공통 요청 서비스에서 Host 권한과 현재 배치를 확인하고 고정 프리셋 경로로 실행한다. 이벤트 실행은 정규 생산 회차나 일반 편성 예산을 소모하지 않는다.
+Wave·Tick 이벤트 요청은 공통 요청 서비스에서 Host 권한과 현재 배치를 확인하고 고정 프리셋 경로로 실행한다. 이벤트 실행은 정규 생산 회차나 일반 편성 예산을 소모하지 않는다.
+
+### 점유율 이벤트의 중간보스 분대
+
+점유율 도달 여부는 Core가 판단한다. Enemy는 [스테이지 설정](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)을 읽고 승인된 사건을 처리할 실행 경로를 제공한다. 매 Wave나 Tick에 점유율을 다시 검사하지 않는다.
+
+1. 매치 연결 시 `BindFieldBossSquads`가 33%와 66% 슬롯을 각각 검사한다. 카탈로그에서 같은 Squad ID로 조회한 에셋과 참조까지 일치해야 한다. `TryGetFieldBossPlan`은 해당 단계의 한 세트를 반환하며 빈 슬롯은 `FieldBossSquadNotAssigned`, 미등록 에셋은 `FieldBossSquadNotInCatalog`로 거절한다.
+2. `SpawnEventPreset`은 `StageProgression` 요청을 구분한다. `Automatic`은 고정된 분대를 배치할 **위치**를 고르는 옵션이다. Collector가 수집한 일반 스폰 지점에서 Processor가 이벤트 후보를 추린다. 기준 시설이 없어도 후보가 될 수 있다. 일반 자동 편성의 예산·해금·화면 제외 규칙은 적용하지 않는다.
+3. Planner는 플레이어나 터렛이 있는 셀과 격자 밖 지점을 제외하고, 셀별 부하와 지점별 이력 등을 기준으로 시도할 순서를 한 번 정한다. Executor는 후보를 바꿀 때도 최신 점유 상태를 조회하되, 같은 명령에서 이미 적용한 스냅샷이면 전체 지점을 다시 계산하지 않는다.
+   - `RequireAll`은 한 지점에 분대 전원의 자리를 확보한 뒤 서버에서 생성한다. 전원을 등록한 후 기존 공개 조건에 따라 클라이언트에 생성 통지를 예약한다.
+   - 공간이 부족하면 다음 후보로 넘어간다. 생성 중 지점이 점령되면 해당 시도의 개체를 공개 전에 회수하고 다음 후보를 시도한다. 매치 취소나 생성 오류가 발생하면 순회를 중단한다.
+4. 성공 시 `FieldBossSpawnResult`에 실제 지점과 모든 개체 ID를 보관한다. 같은 매치에서 같은 사건 ID와 분대로 다시 요청하면 처치 여부와 관계없이 최초 결과를 돌려준다. 다른 분대로 같은 사건 ID를 사용하면 `FieldBossEventConflict`로 거절한다. 실패한 사건은 다시 시도할 수 있다. 성공 이력은 체크포인트에 쓰지 않으며 복원 적용 시 초기화하고 롤백 시 되돌린다.
+
+**Core와의 연결** — `EncounterSceneBinding.TrySpawnFieldBoss`는 현재 호스트와 점유 격자를 확인한다. Pipeline은 `EncounterRequest.ForEvent`에 `StageProgression`과 `EncounterSpawnOrigin.Automatic`을 전달한다. 공통 서비스의 성공 수량과 실제 생성 기록이 일치하면 첫 번째 개체 ID를 대표로 반환한다.
+
+Core가 사망을 알리면 `IFieldBossGroupStatus.IsLastMemberDeath`가 해당 사건의 생존 목록에서만 ID를 제거한다. 다른 사건의 사망, 중복 통지, 단순 Despawn은 완료 조건을 충족하지 않는다. 최초 생성 목록은 유지하므로 대표가 먼저 죽어도 재요청 결과가 바뀌지 않는다.
 
 ### 이벤트 상태와 체크포인트
 

@@ -49,7 +49,7 @@ namespace TeamHJD.Game.Enemies.Encounter
 
         /// <summary>
         /// 일반 요청은 예산을 정한 뒤 편성과 위치를 선택합니다. 자동 편성에만 요청 시점의 최소 점유율 조건을 적용합니다.
-        /// 이벤트 요청은 일반 예산을 갱신하지 않고 지정한 위치에 배치합니다.
+        /// 이벤트 요청은 일반 예산을 갱신하지 않습니다. 위치를 지정하면 해당 위치만 검사하고, 자동 위치이면 일반 스폰 지점의 우선순위를 정합니다.
         /// 일반 편성에서 분리한 예고 출현과 이번 Wave에서 독립적으로 발동한 이벤트를 구분해 전달합니다.
         /// </summary>
         /// <param name="situation">전장과 스폰 후보, 현재 점유율을 담은 지역 정보와 이번 Wave에서 확정한 이벤트입니다.</param>
@@ -63,11 +63,12 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <param name="reason">계획을 만들지 못한 이유입니다. 성공하면 <see langword="null"/>입니다.</param>
         /// <param name="allowDeferred">일반 자동 편성 중 한 세트를 예고 후 출현시킬 수 있는지 나타냅니다.</param>
         /// <param name="eventPresetSetCount">이벤트가 지정한 프리셋 세트 수입니다. 0이면 일반 예산을 적용합니다.</param>
+        /// <param name="completionPolicy">자동 위치 이벤트의 분대 전체를 한 지점에서 함께 확정할지 결정합니다.</param>
         /// <returns>현재 요청의 편성을 계획하면 true입니다. 일반 편성이 거절돼도 Pipeline은 독립적인 Wave 이벤트를 제출할 수 있습니다.</returns>
         internal bool TryPlan(EncounterSituation situation, string fixedPreset, int maximumCount,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
             EncounterEnvironmentProfile environmentProfile, out EncounterPlan plan, out string reason, bool allowDeferred = false,
-            int eventPresetSetCount = 0)
+            int eventPresetSetCount = 0, SpawnCompletionPolicy completionPolicy = SpawnCompletionPolicy.AllowPartial)
         {
             var collection = situation.Collection;
             var snapshot = collection.Battlefield;
@@ -83,7 +84,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             if (eventPresetSetCount > 0)
             {
                 planned = _composition.TryPlanEventPreset(fixedPreset, eventPresetSetCount, collection.Points,
-                    snapshot, context.Environment, context.Placement, out instructions);
+                    snapshot, context, situation.EventCandidates, out instructions, completionPolicy);
             }
             else if (isAutomatic)
             {

@@ -12,7 +12,7 @@ public sealed partial class PlayerTurretHealth : MonoBehaviour, IDamageableTarge
     internal static System.Collections.Generic.IEnumerable<PlayerTurretHealth> ActiveInstances => _active;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ClearActive() => _active.Clear();
-    [SerializeField, Min(1)] private float _maxHealth = 100;
+    [SerializeField, Min(1)] private float _maxHealth = 300;
     [SerializeField] private BoxCollider2D _blocker;
     [Tooltip("설치된 본체가 막을 레이어: PlayerFeetBox / EnemyFeetBox")]
     [SerializeField] private LayerMask _blockingLayers = (1 << 18) | (1 << 24);

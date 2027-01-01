@@ -6,7 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = "Team-HJD-21/unity-6-the-developer"
+REPO = "Team-HJD/unity-6-the-developer"
+OLD_REPO = "Team-HJD-21/unity-6-the-developer"
+REPO_ID = 864881359
+OWNER_ID = 183283930
 
 
 def gh(*args, body=None):
@@ -24,8 +27,15 @@ def api(path, method="GET", body=None):
     return gh(*args, body=body)
 
 
-def require_smoke():
+def verify_repository():
     repo = api(f"repos/{REPO}")
+    if repo["id"] != REPO_ID or repo["owner"]["id"] != OWNER_ID:
+        raise RuntimeError("Repository or organization identity mismatch.")
+    return repo
+
+
+def require_smoke():
+    repo = verify_repository()
     sha = api(f"repos/{REPO}/commits/{repo['default_branch']}")["sha"]
     runs = api(f"repos/{REPO}/actions/workflows/discord-threads.yml/runs?event=workflow_dispatch&status=success&per_page=30")["workflow_runs"]
     now = dt.datetime.now(dt.timezone.utc)
@@ -49,7 +59,7 @@ def enable(config, backup):
     if backup.exists():
         raise RuntimeError("Backup already exists; refusing to overwrite rollback evidence.")
     backup.parent.mkdir(parents=True, exist_ok=True)
-    backup.write_text(json.dumps({"repository": REPO, "hooks": saved}, indent=2), encoding="utf-8")
+    backup.write_text(json.dumps({"repository": REPO, "repository_id": REPO_ID, "hooks": saved}, indent=2), encoding="utf-8")
     # Activate the verified replacement before removing any old events. Failure leaves duplicates, not silence.
     gh("variable", "set", "DISCORD_THREADS_ENABLED", "--repo", REPO, "--body", "true")
     for item in config["legacy_hooks"]:
@@ -64,8 +74,9 @@ def enable(config, backup):
 
 def rollback(backup):
     saved = json.loads(backup.read_text(encoding="utf-8"))
-    if saved["repository"] != REPO:
+    if saved["repository"] not in (REPO, OLD_REPO) or saved.get("repository_id", REPO_ID) != REPO_ID:
         raise RuntimeError("Backup repository mismatch.")
+    verify_repository()
     for hook in saved["hooks"]:
         api(f"repos/{REPO}/hooks/{int(hook['id'])}", "PATCH", {"active": hook["active"], "events": hook["events"]})
     gh("variable", "set", "DISCORD_THREADS_ENABLED", "--repo", REPO, "--body", "false")

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32">
+  <circle cx="16" cy="16" r="15.9" fill="#a588ff" fill-opacity="0.065"/>
+  <circle cx="16" cy="16" r="13" fill="#a588ff" fill-opacity="0.065"/>
+  <circle cx="16" cy="16" r="10" fill="#a588ff" fill-opacity="0.065"/>
+<g transform="translate(0 1.3)">
+  <path fill="#6041ae" d="M13 2C-2 2-2 29 13 29C3 24 3 7 13 2ZM19 2C34 2 34 29 19 29C29 24 29 7 19 2Z"/>
+</g>
+  <path fill="#a588ff" d="M13 2C-2 2-2 29 13 29C3 24 3 7 13 2ZM19 2C34 2 34 29 19 29C29 24 29 7 19 2Z"/>
+  <path fill="#f9baff" d="M13 5Q6 15 13 26L10 16ZM19 5Q26 15 19 26L22 16Z"/>
+  <path fill="#f2ffff" d="M9 14H16V10L23 16L16 22V18H9Z"/>
+  <path fill="#ffffff" fill-opacity=".42" d="M4 5H6V7H4ZM26 24H28V26H26Z"/>
+</svg>

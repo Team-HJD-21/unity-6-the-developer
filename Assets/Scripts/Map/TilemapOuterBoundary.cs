@@ -136,7 +136,9 @@ namespace Map
             var edges = GetComponents<EdgeCollider2D>();
             var points = new List<Vector2>();
             Matrix4x4 sourceToBoundary = transform.worldToLocalMatrix * _source.transform.localToWorldMatrix;
-            bool changed = false;
+#if UNITY_EDITOR
+            bool changed = false; // 씬 저장 여부는 에디터에서만 추적합니다.
+#endif
             for (int i = 0; i < exterior.Count; i++)
             {
                 points.Clear();
@@ -152,14 +154,18 @@ namespace Map
 
                 edge.SetPoints(points);
                 edge.enabled = true;
+#if UNITY_EDITOR
                 changed = true;
+#endif
             }
 
             for (int i = exterior.Count; i < edges.Length; i++)
             {
                 if (!edges[i].enabled) continue;
                 edges[i].enabled = false;
+#if UNITY_EDITOR
                 changed = true;
+#endif
             }
 
 #if UNITY_EDITOR

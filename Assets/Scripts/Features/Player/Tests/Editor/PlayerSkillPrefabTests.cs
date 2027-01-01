@@ -100,6 +100,17 @@ public sealed class PlayerSkillPrefabTests
     }
 
     [Test]
+    public void PlayerTurret_UsesSupportGunDamageRangeAndFireInterval()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab");
+        var turret = prefab.GetComponent<PlayerTurret>();
+        var data = new SerializedObject(turret);
+        Assert.That(turret.ShotDamage, Is.EqualTo(9f));
+        Assert.That(data.FindProperty("attackRange").floatValue, Is.EqualTo(25f));
+        Assert.That(data.FindProperty("fireRate").floatValue, Is.EqualTo(.25f));
+    }
+
+    [Test]
     public void PlayerTurret_HasSerializedHealth()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab");

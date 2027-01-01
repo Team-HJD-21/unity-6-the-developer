@@ -33,7 +33,9 @@
 
 ## 고정 슬롯
 
-`PlayerTurretInventory`가 번호별 `Available`, `Deployed`, `Rebuilding` 상태와 체력 비율을 소유한다. 설치 actor의 `PlayerTurret.SlotIndex`가 해당 슬롯을 연결한다. 세 슬롯을 사용하며 기본 설치 간격은 3초, 파괴 복구 시간은 30초다. 최대 체력과 탄환 피해는 `PlayerTurret.prefab`의 설정을 사용한다.
+`PlayerTurretInventory`가 번호별 `Available`, `Deployed`, `Rebuilding` 상태와 체력 비율을 소유한다. 설치 actor의 `PlayerTurret.SlotIndex`가 해당 슬롯을 연결한다. 최대 체력과 탄환 피해는 `PlayerTurret.prefab`의 설정을 사용한다. 현재 프리팹은 세 슬롯, 최대 체력 300, 설치 간격 3초, 파괴 복구 30초다.
+
+플레이어 터렛은 반경 25 안에서 적을 찾아 0.25초 간격으로 한 발씩 발사한다. 기본 피해는 9이며 스킬 강화 배율을 적용한다. 필드 캐논의 능력치와 독립적으로 조정한다.
 
 - 살아 있는 터렛 회수: 같은 번호가 즉시 사용 가능 상태가 되고 남은 체력을 보관한다. 설치 간격은 우회하지 못한다. 회수 상태에서 자동 회복하지 않으며 재설치 시 그 체력으로 시작한다.
 - 보스방 입장이나 1인 우주선 방문이 확정되면 `IPlayerTurretRecall.RecallForSceneTravel()`로 각 참가자의 살아 있는 플레이어 터렛을 자동 회수한다. 소유자와 슬롯 번호, 남은 체력, 설치 간격과 파괴 복구 시간을 유지하며 설치 미리보기와 비행 중인 터렛 탄환은 정리한다. 필드 고정 포탑은 그대로 둔다.

@@ -120,7 +120,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         // Client의 로컬 개체는 Host의 권위 개체와 별개입니다. 보스 생성과 전투 판정은 Host만 수행합니다.
-        internal FinalBattleActorSnapshot EnterReplica(GameObject actor, int slot, int count)
+        internal FinalBattleActorSnapshot EnterReplica(GameObject actor, int slot, int count, NetworkObject boss)
         {
             var destination = SceneManager.GetSceneByPath(scenePath);
             var layout = RequireLayout(destination, count);
@@ -131,6 +131,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _prepared = true;
             try
             {
+                // NGO의 동적 복제본은 아직 활성 씬인 Field에 생성될 수 있다.
+                // Host가 지목한 루트만 옮겨야 필드 보류가 보스의 렌더러와 충돌체를 끄지 않는다.
+                if (boss == null || !boss.IsSpawned || boss.InScenePlaced || boss.transform.parent != null ||
+                    (boss.gameObject.scene != destination && boss.gameObject.scene != gameObject.scene))
+                    throw new InvalidOperationException("이번 입장의 최종 보스 복제본이 필요합니다.");
+                if (boss.gameObject.scene != destination)
+                    SceneManager.MoveGameObjectToScene(boss.gameObject, destination);
                 MoveToStart(actor, layout.playerStarts[slot]);
                 Physics2D.SyncTransforms();
                 SuspendFieldPresentation(gameObject.scene, destination);

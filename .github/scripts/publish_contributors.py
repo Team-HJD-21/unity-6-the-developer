@@ -149,7 +149,7 @@ def main():
     parser.add_argument("--send", action="store_true")
     parser.add_argument("--output", default="contributors.png")
     args = parser.parse_args()
-    repository = os.environ.get("GITHUB_REPOSITORY", "Team-HJD-21/unity-6-the-developer")
+    repository = os.environ.get("GITHUB_REPOSITORY", "Team-HJD/unity-6-the-developer")
     token = os.environ.get("GITHUB_TOKEN")
     webhook = os.environ.get("DISCORD_CONTRIBUTORS_WEBHOOK")
     if args.send and not webhook:

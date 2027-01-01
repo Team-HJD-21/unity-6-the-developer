@@ -301,7 +301,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             // NGO는 연결 종료 시 SpawnManager 자체를 null로 정리합니다.
             // Host 연결 유지 중 null인 경우와 정상 Disconnected 상태를 구분합니다.
             bool objectsClean = spawnManager == null ? _session.State == NetworkConnectionState.Disconnected :
-                !spawnManager.SpawnedObjectsList.Any(item => item != null && item.IsSceneObject != true);
+                !spawnManager.SpawnedObjectsList.Any(item => item != null && !item.InScenePlaced);
             return app != null && _binding.Matches?.Phase == NetworkMatchPhase.Ended && app.CurrentMatchId.IsEmpty &&
                 _binding.TurretCommands == null && _binding.TurretPresentation == null && app.NetworkRegions.Source == null &&
                 app.NetworkEnvironments.Source == null && app.CurrentSpawnSources == null &&
@@ -328,7 +328,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     app.NetworkEnvironments.Source != null ||
                     _binding.TurretCommands != null || _binding.TurretPresentation != null ||
                     _binding.GetComponent<TurretMatchBinding>().Count != 0 ||
-                    (spawnManager != null && spawnManager.SpawnedObjectsList.Any(item => item != null && item.IsSceneObject != true))) return;
+                    (spawnManager != null && spawnManager.SpawnedObjectsList.Any(item => item != null && !item.InScenePlaced))) return;
                 string phase = _lastMatch == _firstMatch ? "Ended" : "FinalEnded";
                 SendOnce(new Probe { Phase = phase, Match = _lastMatch, Descriptor = _lastDescriptor });
                 return;

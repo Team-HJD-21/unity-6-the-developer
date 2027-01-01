@@ -180,10 +180,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerTurret
   bulletPrefab: {fileID: 5527518119625726090, guid: 1698f33ea9824356baa582f287fe7114, type: 3}
   firePoint: {fileID: 7151821700250404988}
-  damagePerShot: 6
+  damagePerShot: 9
   bulletColor: {r: 1, g: 1, b: 1, a: 1}
-  attackRange: 21
-  fireRate: 0.3
+  attackRange: 25
+  fireRate: 0.25
   turretHead: {fileID: 4301739478787231800}
   enemyTag: Enemy
   _depth: {fileID: 933000001}
@@ -199,7 +199,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c3d4604cf50644fcb80fc0a17ff991ab, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerTurretHealth
-  _maxHealth: 100
+  _maxHealth: 300
   _blocker: {fileID: 910222610090000002}
   _blockingLayers:
     serializedVersion: 2

@@ -1,12 +1,14 @@
+// 적 컨트롤러가 추적을 요청하면 NavMeshAgent로 이동하고, 돌진과 넉백 중에는 같은 물리 본체의 위치와 충돌 범위를 사용합니다.
 using System.Collections.Generic;
 using NavMeshPlus.Components;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 /// <summary>
-/// NavMeshAgent로 적의 추적 이동을 제어한다.
+/// 적의 추적 이동을 제어하고 NavMeshAgent와 물리 본체 사이의 이동 제어권을 전환합니다.
 /// </summary>
 public partial class EnemyMovement : MonoBehaviour
 {
@@ -14,7 +16,8 @@ public partial class EnemyMovement : MonoBehaviour
     [SerializeField] private int navMeshAgentTypeId;
 
     [Header("이동 설정")]
-    [SerializeField] private Rigidbody2D rigidbody2D;
+    [FormerlySerializedAs("rigidbody2D")]
+    [SerializeField] private Rigidbody2D enemyBody;
     [SerializeField, Min(0f)] private float moveSpeed = 1.5f;
     [SerializeField, Min(0f)] private float moveAcceleration = 10f;
     [SerializeField, Min(0f), Tooltip("기본 슬라임 스케일에서의 최대 넉백 거리")]
@@ -69,7 +72,7 @@ public partial class EnemyMovement : MonoBehaviour
         _agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh;
 
     private bool IsPositionFrozen =>
-        (rigidbody2D.constraints & RigidbodyConstraints2D.FreezePosition) != 0;
+        (enemyBody.constraints & RigidbodyConstraints2D.FreezePosition) != 0;
 
     /// <summary>추적에 사용할 경로가 있거나 Agent가 경로를 계산 중인지 반환한다.</summary>
     public bool HasPath => AgentReady && (_agent.pathPending ||
@@ -77,11 +80,11 @@ public partial class EnemyMovement : MonoBehaviour
 
     // Unity 생명주기
 
-    /// <summary>이동에 필요한 참조를 연결한다.</summary>
+    /// <summary>프리팹에 지정되지 않은 물리 본체를 연결하고 에이전트를 사용하는 적의 이동 설정을 초기화합니다.</summary>
     private void Awake()
     {
-        if (rigidbody2D == null)
-            rigidbody2D = GetComponent<Rigidbody2D>();
+        if (enemyBody == null)
+            enemyBody = GetComponent<Rigidbody2D>();
         _slowHealth = GetComponent<EnemyHealth>();
         _slowNetwork = GetComponent<EnemyNetworkController>();
 
@@ -89,8 +92,8 @@ public partial class EnemyMovement : MonoBehaviour
             return;
 
         _agent.enabled = false;
-        if (rigidbody2D != null)
-            rigidbody2D.bodyType = RigidbodyType2D.Kinematic;
+        if (enemyBody != null)
+            enemyBody.bodyType = RigidbodyType2D.Kinematic;
         _agent.updatePosition = true;
         _agent.updateRotation = false;
         _agent.updateUpAxis = false;
@@ -118,7 +121,7 @@ public partial class EnemyMovement : MonoBehaviour
 
         _agent.ResetPath();
         _agent.isStopped = true;
-        rigidbody2D.position = transform.position;
+        enemyBody.position = transform.position;
         _knockbackTimeRemaining = 0f;
         _chaseResumeTime = 0d;
         return true;
@@ -135,7 +138,7 @@ public partial class EnemyMovement : MonoBehaviour
 
     /// <summary>현재 이동을 제어하는 본체가 물리 이동으로 전환할 수 있는지 확인한다.</summary>
     internal bool CanHandMovementToPhysics(Rigidbody2D body) =>
-        UsesNavMeshAgent && body != null && body == rigidbody2D && body.bodyType == RigidbodyType2D.Kinematic;
+        UsesNavMeshAgent && body != null && body == enemyBody && body.bodyType == RigidbodyType2D.Kinematic;
 
     /// <summary>돌진이나 도약 중에는 에이전트를 끄고 Rigidbody2D에 이동을 맡긴다.</summary>
     internal void BeginPhysicsMovement(Rigidbody2D body, RigidbodyType2D bodyType = RigidbodyType2D.Dynamic)
@@ -155,8 +158,8 @@ public partial class EnemyMovement : MonoBehaviour
             return;
 
         _physicsOwnsMovement = false;
-        if (rigidbody2D != null)
-            rigidbody2D.bodyType = RigidbodyType2D.Kinematic;
+        if (enemyBody != null)
+            enemyBody.bodyType = RigidbodyType2D.Kinematic;
         // 권위 행동 루프가 재개될 때 현재 위치에 Agent를 다시 붙인다.
     }
 
@@ -187,7 +190,7 @@ public partial class EnemyMovement : MonoBehaviour
 
     internal void TryStartKnockback(Vector2 direction)
     {
-        if (knockbackDistance <= 0f || _agent == null || rigidbody2D == null ||
+        if (knockbackDistance <= 0f || _agent == null || enemyBody == null ||
             !isActiveAndEnabled || _physicsOwnsMovement || IsPositionFrozen ||
             _knockbackTimeRemaining > 0f || !float.IsFinite(direction.x) || !float.IsFinite(direction.y))
             return;
@@ -263,13 +266,13 @@ public partial class EnemyMovement : MonoBehaviour
         if (sourceCollider == null || !sourceCollider.enabled || maxDistance <= 0f)
             return maxDistance;
 
-        sourceCollider.Cast(castOrigin, rigidbody2D.rotation, _knockbackDirection, filter, _knockbackHits, maxDistance + KnockbackClearance);
+        sourceCollider.Cast(castOrigin, enemyBody.rotation, _knockbackDirection, filter, _knockbackHits, maxDistance + KnockbackClearance);
         foreach (RaycastHit2D hit in _knockbackHits)
         {
             if (hit.distance == 0f)
             {
                 // 처음부터 시설에 닿아 있으면 바깥으로 밀리는 경우만 허용한다.
-                Vector2 sourceCenter = (Vector2)sourceCollider.bounds.center + (castOrigin - rigidbody2D.position);
+                Vector2 sourceCenter = (Vector2)sourceCollider.bounds.center + (castOrigin - enemyBody.position);
                 Vector2 awayFromObstacle = sourceCenter - hit.collider.ClosestPoint(sourceCenter);
                 if (Vector2.Dot(awayFromObstacle, _knockbackDirection) > 0f)
                     continue;
