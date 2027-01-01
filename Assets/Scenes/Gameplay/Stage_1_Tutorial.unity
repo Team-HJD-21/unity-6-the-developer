@@ -972,7 +972,6 @@ GameObject:
   - component: {fileID: 206349686}
   - component: {fileID: 206349690}
   - component: {fileID: 206349689}
-  - component: {fileID: 206349688}
   - component: {fileID: 206349687}
   m_Layer: 14
   m_Name: Landed Spaceship
@@ -1012,18 +1011,6 @@ MonoBehaviour:
   m_Area: 1
   m_IgnoreFromBuild: 0
   m_AffectedAgents: ffffffff
---- !u!114 &206349688
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 206349685}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::PoC.Spaceship.Scripts.MutiScene.SpaceshipAnimationEventAdapter
 --- !u!60 &206349689
 PolygonCollider2D:
   m_ObjectHideFlags: 0
