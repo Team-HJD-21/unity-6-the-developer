@@ -1,4 +1,4 @@
-// Unity Test Runner가 능력과 프리팹은 프리뷰 씬에서, 실제 경로를 사용하는 이동은 재생 모드에서 검사합니다.
+// Unity Test Runner가 능력과 프리팹은 프리뷰 씬에서, 실제 이동과 회복 대상의 상태 전환은 재생 모드에서 검사합니다.
 using NUnit.Framework;
 using System.Collections;
 using System.Collections.Generic;
@@ -122,6 +122,133 @@ public sealed class EnemyAbilityTests
         ability.enabled = false;
         Assert.That(ability.TryUse(), Is.False);
         Assert.That(ability.Activations, Is.Zero);
+    }
+
+    /// <summary>동일한 플레이어를 연속 공격할 때 무적으로 막힌 적도 발동에 성공하고 자신의 쿨타임을 사용합니다.</summary>
+    [Test]
+    public void CloseRangeAbility_InvulnerablePlayerConsumesAttackWithoutDamageOrProtectionExtension()
+    {
+        GameObject target = Create("Player");
+        target.AddComponent<BoxCollider2D>();
+        var player = target.AddComponent<PlayerInfo>();
+        player.curHp = player.maxHp = 100;
+        var targetable = target.AddComponent<TargetableComponent>();
+        targetable.SetTargetType(TargetType.Player);
+        targetable.SetHealth(100, 100);
+        var first = CreateMeleeAttacker(target);
+        var second = CreateMeleeAttacker(target);
+        Physics2D.SyncTransforms();
+
+        Assert.That(first.TryUse(), Is.True);
+        Assert.That(player.CurrentHealth, Is.EqualTo(95));
+        Assert.That(player.IsHitInvulnerable, Is.True);
+        var protectionEnd = typeof(PlayerInfo).GetField("_hitProtectedUntil", BindingFlags.Instance | BindingFlags.NonPublic);
+        var originalEnd = protectionEnd.GetValue(player);
+
+        Assert.That(second.TryUse(), Is.True, "발동 성공을 반환해야 컨트롤러가 공격 모션을 재생합니다.");
+        Assert.That(player.CurrentHealth, Is.EqualTo(95));
+        Assert.That(protectionEnd.GetValue(player), Is.EqualTo(originalEnd));
+        Assert.That(second.TryUse(), Is.False);
+
+        // 무적이 먼저 끝나도 이미 사용한 공격의 쿨타임은 유지하고 다음 공격부터 피해를 적용합니다.
+        protectionEnd.SetValue(player, -1d);
+        Assert.That(player.IsHitInvulnerable, Is.False);
+        Assert.That(second.TryUse(), Is.False);
+        typeof(EnemyAbility).GetMethod("ResetCooldown", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(second, null);
+        Assert.That(second.TryUse(), Is.True);
+        Assert.That(player.CurrentHealth, Is.EqualTo(90));
+    }
+
+    /// <summary>피해 수신자가 없는 플레이어는 무적과 구분하며 수신자가 연결되면 바로 다시 공격합니다.</summary>
+    [Test]
+    public void CloseRangeAbility_MissingReceiverDoesNotConsumeCooldown()
+    {
+        GameObject target = Create("Player");
+        target.AddComponent<BoxCollider2D>();
+        var targetable = target.AddComponent<TargetableComponent>();
+        targetable.SetTargetType(TargetType.Player);
+        targetable.SetHealth(100, 100);
+        var ability = CreateMeleeAttacker(target);
+        Physics2D.SyncTransforms();
+
+        Assert.That(ability.TryUse(), Is.False);
+        var receiver = target.AddComponent<EnemyAbilityDamageReceiver>();
+        Assert.That(ability.TryUse(), Is.True);
+        Assert.That(receiver.CurrentHealth, Is.EqualTo(95));
+    }
+
+    /// <summary>근접 공격의 발동 결과만 비교하도록 기본 사거리 안에 적을 배치하고 목표를 연결합니다.</summary>
+    /// <param name="target">시험할 타깃과 몸체가 있는 오브젝트입니다.</param>
+    /// <returns>프리뷰 씬에서 초기화한 일반 근접 능력입니다.</returns>
+    private EnemyCloseRangeAbility CreateMeleeAttacker(GameObject target)
+    {
+        GameObject enemy = Create("Melee");
+        enemy.transform.position = target.transform.position + Vector3.right * 1.2f;
+        enemy.AddComponent<BoxCollider2D>();
+        var targeting = enemy.AddComponent<EnemyTargeting>();
+        var ability = enemy.AddComponent<EnemyCloseRangeAbility>();
+        typeof(EnemyCloseRangeAbility).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(ability, null);
+        targeting.SetTarget(target.transform);
+        return ability;
+    }
+
+    /// <summary>직전 성공 후보를 우선하되 같은 프레임에서 위치와 충돌 상태가 바뀌면 다른 후보도 검사하는지 확인합니다.</summary>
+    [Test]
+    public void RangeCheck_RetriesEarlierAndLaterCollidersWithoutReordering()
+    {
+        var target = Create("Target");
+        var left = target.AddComponent<BoxCollider2D>();
+        var middle = target.AddComponent<BoxCollider2D>();
+        var right = target.AddComponent<BoxCollider2D>();
+        var ability = CreateMeleeAttacker(target);
+        var candidates = new Collider2D[] { left, null, middle, right };
+        var index = typeof(EnemyAbility).GetField("_lastInRangeIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+        left.enabled = false;
+        right.isTrigger = true;
+        Physics2D.SyncTransforms();
+        Assert.That(ability.IsInRange(candidates), Is.True);
+        Assert.That(index.GetValue(ability), Is.EqualTo(2));
+
+        // 앞쪽 후보가 새로 유효해져도 직전 성공 위치를 먼저 방문하는지 확인합니다.
+        left.enabled = true;
+        Assert.That(ability.IsInRange(candidates), Is.True);
+        Assert.That(index.GetValue(ability), Is.EqualTo(2));
+        middle.offset = Vector2.left * 10f;
+        Physics2D.SyncTransforms();
+        Assert.That(ability.IsInRange(candidates), Is.True);
+        Assert.That(index.GetValue(ability), Is.EqualTo(0));
+        left.isTrigger = true;
+        right.isTrigger = false;
+        Assert.That(ability.IsInRange(candidates), Is.True);
+        Assert.That(index.GetValue(ability), Is.EqualTo(3));
+        CollectionAssert.AreEqual(new Collider2D[] { left, null, middle, right }, candidates);
+        right.enabled = false;
+        Assert.That(ability.IsInRange(candidates), Is.False);
+    }
+
+    /// <summary>회복 버섯처럼 배열 내용을 교체하거나 더 짧은 타깃 목록을 전달해도 이전 적의 참조로 성공하지 않는지 검사합니다.</summary>
+    [Test]
+    public void RangeCheck_UsesCurrentArrayAfterTargetReplacementAndDestruction()
+    {
+        var target = Create("Target");
+        var near = target.AddComponent<BoxCollider2D>();
+        var far = Create("Other").AddComponent<BoxCollider2D>();
+        far.transform.position = Vector3.left * 10f;
+        var ability = CreateMeleeAttacker(target);
+        var candidates = new Collider2D[] { null, far, near };
+        Physics2D.SyncTransforms();
+        Assert.That(ability.IsInRange(candidates), Is.True);
+        candidates[2] = far;
+        Assert.That(ability.IsInRange(candidates), Is.False);
+        Assert.That(ability.IsInRange(new Collider2D[] { far }), Is.False);
+        Assert.That(ability.IsInRange(new Collider2D[] { near }), Is.True);
+        candidates[0] = near;
+        Object.DestroyImmediate(near);
+        Assert.That(ability.IsInRange(candidates), Is.False);
+        Assert.That(ability.IsInRange(null), Is.False);
+        Assert.That(ability.IsInRange(System.Array.Empty<Collider2D>()), Is.False);
     }
 
     [Test]
@@ -1341,6 +1468,151 @@ public sealed class EnemyAbilityTests
 /// </summary>
 public sealed class EnemyAbilityPlayModeTests
 {
+    /// <summary>부상, 부분 회복, 비활성화, 복원과 사망을 반복해도 마지막 부상자가 있을 때만 검색이 필요한지 검사합니다.</summary>
+    /// <returns>빈 씬을 재생하고 두 적의 회복 가능 상태를 같은 프레임에 바꿔 등록 누락과 중복을 확인합니다.</returns>
+    [UnityTest]
+    public IEnumerator HealSearch_TracksInjuriesAcrossLifecycleAndRestore()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+
+        var candidates = typeof(EnemyHealth).GetProperty("HasHealableEnemies", BindingFlags.Static | BindingFlags.NonPublic);
+        var restore = typeof(EnemyHealth).GetMethod("RestoreCheckpoint", BindingFlags.Instance | BindingFlags.NonPublic);
+        bool HasInjuries() => (bool)candidates.GetValue(null);
+        var a = new GameObject("First").AddComponent<EnemyHealth>();
+        var b = new GameObject("Second").AddComponent<EnemyHealth>();
+        a.Initialize();
+        b.Initialize();
+        Assert.That(HasInjuries(), Is.False);
+        a.TakeDamage(3);
+        a.TakeDamage(2);
+        a.Heal(4);
+        Assert.That(HasInjuries(), Is.True);
+        b.TakeDamage(1);
+        a.Heal(1);
+        Assert.That(HasInjuries(), Is.True);
+        b.enabled = false;
+        Assert.That(HasInjuries(), Is.False);
+        b.enabled = true;
+        Assert.That(HasInjuries(), Is.True);
+        b.Deactivate();
+        Assert.That(HasInjuries(), Is.False);
+
+        // 복원은 피해 이벤트를 발생시키지 않으며 비활성 상태에서는 다시 활성화될 때까지 대상이 아닙니다.
+        b.gameObject.SetActive(false);
+        restore.Invoke(b, new object[] { b.MaxHealth, 1, true });
+        Assert.That(HasInjuries(), Is.False);
+        b.gameObject.SetActive(true);
+        Assert.That(HasInjuries(), Is.True);
+        b.Initialize();
+        Assert.That(HasInjuries(), Is.False);
+        restore.Invoke(a, new object[] { a.MaxHealth, 1, false });
+        Assert.That(HasInjuries(), Is.False);
+        restore.Invoke(a, new object[] { a.MaxHealth, 1, true });
+        Assert.That(HasInjuries(), Is.True);
+        a.TakeDamage(1);
+        Assert.That(HasInjuries(), Is.False);
+        b.TakeDamage(1);
+        Object.Destroy(b.gameObject);
+        yield return null;
+        Assert.That(HasInjuries(), Is.False);
+    }
+
+    /// <summary>회복 버섯이 빈 검색 뒤에도 검색 간격을 유지하고 사거리 안의 기존 대상을 잃을 때만 즉시 재선택하는지 검사합니다.</summary>
+    /// <returns>실제 프리팹을 빈 씬에 배치하고 검색 시각만 조절해 프레임 속도의 영향을 배제합니다.</returns>
+    [UnityTest]
+    public IEnumerator HealSearch_PreservesTimingAndRetargetsOnLoss()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+
+        var healer = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemies/Runtime/Support/PartyMushroom.prefab"), Vector3.zero, Quaternion.identity);
+        var ability = healer.GetComponent<EnemyHealAbility>();
+        var self = healer.GetComponent<EnemyHealth>();
+        self.Initialize();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Runtime/Melee/Slime.prefab");
+        var near = Object.Instantiate(prefab, Vector3.right, Quaternion.identity).GetComponent<EnemyHealth>();
+        var far = Object.Instantiate(prefab, Vector3.left * 2f, Quaternion.identity).GetComponent<EnemyHealth>();
+        near.Initialize();
+        far.Initialize();
+        Physics2D.SyncTransforms();
+        var deadline = typeof(EnemyHealAbility).GetField("_nextSearchTime", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(ability.CheckCondition(), Is.False);
+        Assert.That((double)deadline.GetValue(ability), Is.EqualTo(Time.timeAsDouble + 0.2d).Within(0.0001d));
+        far.TakeDamage(1);
+        near.TakeDamage(1);
+        Assert.That(ability.CheckCondition(), Is.False);
+        deadline.SetValue(ability, 0d);
+        Assert.That(ability.CheckCondition(), Is.True);
+        Assert.That(ability.FacingTarget, Is.EqualTo(near.transform));
+
+        // 더 가까운 적이 생겨도 기존 대상을 유지하고, 사거리 이탈과 완전 회복에는 즉시 반응해야 합니다.
+        far.transform.position = Vector3.left * 0.5f;
+        Physics2D.SyncTransforms();
+        Assert.That(ability.CheckCondition(), Is.True);
+        Assert.That(ability.FacingTarget, Is.EqualTo(near.transform));
+        near.transform.position = Vector3.right * 30f;
+        Physics2D.SyncTransforms();
+        Assert.That(ability.CheckCondition(), Is.True);
+        Assert.That(ability.FacingTarget, Is.EqualTo(far.transform));
+        far.Heal(1);
+        near.Heal(1);
+        Assert.That(ability.CheckCondition(), Is.False);
+        Assert.That(ability.FacingTarget, Is.Null);
+        self.TakeDamage(1);
+        deadline.SetValue(ability, 0d);
+        Assert.That(ability.CheckCondition(), Is.False);
+    }
+
+    /// <summary>같은 적의 피격체가 여럿이어도 다른 부상자를 누락하지 않고 피격체를 옮기면 새 소속을 찾는지 검사합니다.</summary>
+    /// <returns>실제 회복 버섯과 두 부상자를 빈 씬에 배치하고 한 프레임 안에서 피격체를 이동합니다.</returns>
+    [UnityTest]
+    public IEnumerator HealSearch_ResolvesDuplicateAndReparentedColliders()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+
+        var healer = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemies/Runtime/Support/PartyMushroom.prefab"), Vector3.zero, Quaternion.identity);
+        healer.GetComponent<EnemyHealth>().Initialize();
+        var ability = healer.GetComponent<EnemyHealAbility>();
+        var first = new GameObject("First").AddComponent<EnemyHealth>();
+        var second = new GameObject("Second").AddComponent<EnemyHealth>();
+        first.transform.position = Vector3.right * 2f;
+        second.transform.position = Vector3.right;
+        first.Initialize();
+        second.Initialize();
+        first.TakeDamage(1);
+        second.TakeDamage(1);
+
+        // 두 적 모두 부상 상태지만 처음에는 첫 번째 적만 피격체가 있습니다.
+        var hit = new GameObject("HitBox");
+        hit.layer = healer.transform.Find("HitBox").gameObject.layer;
+        hit.transform.SetParent(first.transform, false);
+        hit.AddComponent<BoxCollider2D>();
+        hit.AddComponent<CircleCollider2D>();
+        Physics2D.SyncTransforms();
+        Assert.That(ability.CheckCondition(), Is.True);
+        Assert.That(ability.FacingTarget, Is.EqualTo(first.transform));
+
+        // 기존 피격체를 새 소유자에게 넘기고 이전 소유자를 완전히 회복시켜 즉시 재검색을 유도합니다.
+        hit.transform.SetParent(second.transform, false);
+        first.Heal(1);
+        Physics2D.SyncTransforms();
+        Assert.That(ability.CheckCondition(), Is.True);
+        Assert.That(ability.FacingTarget, Is.EqualTo(second.transform));
+
+        // 비활성화 후 다시 등록된 적도 동일한 피격체로 선택돼야 합니다.
+        second.enabled = false;
+        Assert.That(ability.CheckCondition(), Is.False);
+        second.enabled = true;
+        typeof(EnemyHealAbility).GetField("_nextSearchTime", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(ability, 0d);
+        Assert.That(ability.CheckCondition(), Is.True);
+        Assert.That(ability.FacingTarget, Is.EqualTo(second.transform));
+    }
+
     /// <summary>검사 중 단언이 실패해도 재생을 종료해 다음 편집 모드 검사에 슬라임과 타깃이 남지 않도록 합니다.</summary>
     /// <returns>재생 중일 때만 편집 모드로 돌아갈 때까지 기다립니다.</returns>
     [UnityTearDown]

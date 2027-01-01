@@ -136,14 +136,20 @@ Enemy 체크포인트 `world/enemies`는 v3부터 분대별 실제 규칙을 저
 
 배정 API는 Test Runner의 EditMode에서 `EnemyTargetAttackerLimitTests`를 선택해 실행한다. 별도 Preview Scene에서 최대 인원 10의 제한·해제 후 재배정·0 상한의 무제한 배정 및 타깃 검색·0 및 음수 요청·과도한 인원·체력 0 및 비활성 상태·체력 회복 후 배정을 검사한다. Player 프리팹의 무제한 설정도 확인한다. 분대의 실제 네트워크 동작을 검증하는 테스트는 아니다.
 
-`EnemyPlayerSensor`는 개체별 CircleCollider2D Trigger의 진입 이벤트로 플레이어를 전달한다. 이미 겹친 상태의 분대 합류나 기존 타깃 무효화는 Stay 이벤트로 보완한다. 센서는 `EnemyNetworkController.CanExecuteBehavior`로 서버/명시적 로컬 테스트 및 시뮬레이션 진행 권한을 검사한 뒤 `EnemyController.NotifyPlayerDetected()`에 전달한다. 공통 컨트롤러는 네트워크 컴포넌트를 직접 참조하지 않고 소속 분대에 전달한다. `EnemySquad.TryPrioritizePlayer()`는 검색 주기를 기다리지 않고 플레이어로 전환한다.
+`EnemyPlayerSensor`는 `EnemySensor`의 비활성 `CircleCollider2D`에서 반경과 오프셋을 읽고 월드 스케일을 반영합니다. 실행 시 센서의 Awake에서 원을 끄므로 기존 프리팹의 설정을 유지할 수 있습니다. 감지를 중단하려면 센서 컴포넌트를 끕니다. 플레이어가 활성화되면 `TargetableComponent`가 방향별 몸체를 등록하고 비활성화되면 후보에서 제거합니다. 새로 감지할 때는 같은 씬에서 레이어와 시뮬레이션 설정이 허용하는 활성 몸체의 최근접점까지 XY 제곱 거리를 비교합니다. 은신 탐지용 트리거는 제외합니다.
 
-일반 `PlayerOrTurret` 분대는 플레이어가 모든 활성 구성원의 감지 반경 1.5배 밖으로 벗어나면 공동 어그로를 해제한다. 센서의 Offset과 월드 스케일을 반영하고 XY 제곱 거리로 판정한다. 한 구성원이라도 1.5배 범위 안이면 추적을 유지하며, 감지 반경 밖에서 1.5배 반경 안까지는 유지 구간이다. 분대 대표만 기존 갱신 경로에서 Match 시간 기준 0.2초마다 확인하며 새로운 Trigger·Update·코루틴·물리 검색은 추가하지 않는다. 센서는 Awake에서 캐시하고 해당 검사 때 활성 구성원을 필요한 만큼 순회한다. 해제 시 플레이어 배정 인원을 반환하고 검색 대기를 초기화한 뒤 분대 중심에서 가장 가까운 수용 가능한 시설을 즉시 검색한다. 시설이 없으면 기존 1초 재검색을 사용한다. `PlayerOnly` 암살자는 거리로 해제하지 않으며 타깃 불가 이벤트까지 추적한다. 센서가 없는 분대는 거리 기준을 알 수 없어 거리 해제를 적용하지 않는다.
+분대 대표가 기존 행동 루프에서 첫 검사를 요청하고 이후 분대별 시점을 분산해 필드 시간 약 0.1초마다 검사합니다. 시설 전용 분대와 이미 플레이어를 추적하는 분대는 탐색을 건너뜁니다. 대표가 멀리 있어도 `EnemyNetworkController.CanExecuteBehavior`가 허용한 활성 분대원 중 한 명이라도 감지하면 `EnemySquad.TryPrioritizePlayer()`로 공동 목표 전환을 시도합니다. 배정이 불가능하면 다음 후보를 확인하고 모두 실패하면 기존 목표를 유지합니다.
+
+일반 `PlayerOrTurret` 분대는 필드 시간 0.2초마다 플레이어 기준점이 모든 활성 구성원의 감지 반경 **2배** 밖에 있는지 검사합니다. 한 명이라도 유지 범위 안에 있으면 계속 추적합니다. 모두 벗어나면 플레이어 배정을 반환하고 가장 가까운 수용 가능한 시설을 즉시 검색합니다. 시설이 없으면 기존 1초 재검색을 적용합니다. `PlayerOnly` 암살자는 타깃 불가 이벤트까지 추적하며 센서가 없는 분대에도 거리 해제를 적용하지 않습니다.
 
 
 ### 이동형 몬스터의 NavMeshAgent
 
 서버의 행동 루프에서 `EnemyMovement`가 XY NavMesh에 목표를 투영하고 `NavMeshAgent`에 경로 계산과 이동, 지역 회피를 맡긴다. 일반 이동 중 Rigidbody2D는 Kinematic이고, 클라이언트는 `NetworkTransform`으로 위치를 받는다. `moveSpeed`에 감속 배율을 적용해 Agent의 속도를 정하고, `moveAcceleration`은 Agent 가속도에 사용한다. 공격 사거리는 콜라이더 간 거리로 판정한다. 사거리 진입·능력 실행·타깃 부재 시 `Brake()`로 Agent를 멈춘다.
+
+일반 몬스터 19종은 `EnemyMovement.syncAgentToRigidbody`를 켠다. `MeleeEnemy`의 파생 프리팹 15종에는 부모 설정을 적용한다. `PartyMushroom`도 `Mushroom`을 통해 이 설정을 받는다. `SpawnerMushroom`과 원거리 3종(`CannonSlime`, `GoblinMage`, `PlantLeafer`)은 개별 설정한다. 원거리 부모는 `GoblinMageMidboss`도 사용하므로 옵션을 끈 채로 둔다. 보스와 중간보스 4종은 Agent의 자동 위치 갱신을 유지한다.
+
+옵션을 켜면 Agent의 자동 위치 갱신을 끄고 `EnemyNetworkController.Update`에서 Agent가 계산한 XY 위치를 키네마틱 본체와 Transform에 즉시 반영한다. `Rigidbody2D.Slide`는 속도·중력·충돌 레이어 마스크를 0으로 두어 이미 결정된 위치에 추가 이동이나 충돌 보정을 적용하지 않는다. 각 프리팹의 `Foot`, `HitBox`와 해당하는 경우 `TurretBodyCollider`의 모양과 레이어, 넉백 충돌 검사는 그대로 사용한다. 물리 이동 중이거나 소환 버섯의 변태 완료 등으로 위치가 고정된 동안에는 본체 위치를 덮어쓰지 않는다.
 
 Troll, BattleTroll, Treant, GreenGolem, MushroomTreant와 InfectiousMushroom은 프리팹 스케일과 발 폭에 맞춘 개별 `NavMeshAgent.radius`를 사용한다. 이 반경은 무리에서 서로 피하는 간격을 정하며, NavMesh 타입의 베이크 반경은 지형과 시설 주변의 보행 가능 영역을 정한다.
 
@@ -159,11 +165,19 @@ Troll, BattleTroll, Treant, GreenGolem, MushroomTreant와 InfectiousMushroom은 
 
 `CheckCondition()`은 효과를 쓸 상황인지 판단하고, `Activate()`는 실행 성공 여부를 반환한다. `TryUse()`가 성공했을 때 공통 쿨타임을 시작하며 컨트롤러가 능력 모션을 재생한다. `IsExecuting`은 진행 중인 공격·소환 등을 기다리는 데 사용한다. `FacingTarget`은 회복할 아군처럼 이동 목표와 다른 대상을 바라볼 때 사용한다.
 
+일반 즉발 근접 공격인 `EnemyCloseRangeAbility.Activate()`는 사거리 안의 유효한 플레이어가 피격 무적(`PlayerInfo.IsHitInvulnerable`)이면 피해를 요청하지 않고 발동에 성공합니다. 이때도 기존 공격 모션과 개별 쿨타임을 사용합니다. 무적이 끝나도 남은 쿨타임은 초기화하지 않으므로 다음 공격 시점까지 피해가 늦어질 수 있습니다. 무적이 아닌 플레이어의 보호막과 시설은 기존 수신자가 피해를 처리하며 다른 사유로 거절되면 발동에 실패합니다. 별도로 공격을 준비하는 암살자와 보스, 몸통 접촉 피해에는 이 규칙을 적용하지 않습니다.
+
 `MovingEnemyController`는 행동 실행마다 전투 타깃의 사거리를 한 번 계산해 `CheckCondition(bool isInTargetRange)`와 `MoveToTarget(bool isInTargetRange)`에 전달한다. 근접·원거리·폭발 능력은 이 결과를 재사용한다. 조건 통과 직후의 내부 실행 경로는 `TryUse(true)`로 조건 재검색을 생략하지만 권한·시뮬레이션 진행·쿨타임·실제 발동 검사는 유지한다. 인자 없는 `TryUse()`는 기존처럼 조건을 직접 검사한다. 힐 능력은 별도 아군 조건을 검사하고, 소환사는 이동 상태에서 계산한 거리 결과를 변태와 이동 판단에 함께 사용한다. 거리 결과는 해당 행동 실행 안에서만 사용하며, 지연 공격·명중 시점의 검사는 재사용하지 않는다.
 
 공통 범위 필드는 `activationRange`다. 몸통과 대상의 활성 비트리거 Collider 사이 표면 거리를 비교한다. 몸통은 명시적으로 연결한 Trigger도 사용할 수 있으며 Bomber는 HitBox의 CapsuleCollider2D를 사용한다. 몸통 참조가 비어 있으면 이름이 `HitBox`인 자식의 Collider를 Trigger 여부와 관계없이 우선 사용하고, 없을 때만 루트의 비트리거 Collider를 찾는다. 대상 측 감지 Trigger를 제외하는 규칙과 본인 몸통 참조 탐색을 구분한다. 발동 거리와 폭발 피해 반경은 별개다.
 
+공통 `EnemyAbility.IsInRange`는 직전 사거리 검사를 통과한 배열 위치부터 확인한다. 현재 배열에서 해당 위치가 사라졌으면 처음부터 검사한다. 이전 위치의 후보가 실패하면 나머지를 원래 순서대로 검사한다. 콜라이더 참조와 거리 결과를 별도로 저장하지 않으므로 같은 프레임에 타깃이나 충돌 상태가 바뀌어도 현재 상태로 판정한다.
+
 `EnemyHealAbility`는 `allyHitboxLayers`에 지정한 아군 피격 레이어만 후보로 조회하고, 같은 아군의 여러 콜라이더는 한 번만 처리한다. 검색 시 가장 가까운 회복 가능한 아군을 선택한 뒤 체력·활성·사거리 조건이 유효한 동안 대상과 콜라이더 목록을 유지한다. 기존 대상을 잃으면 즉시 한 번 재검색하고, 대상이 없을 때는 `targetSearchInterval`(PartyMushroom 기본 0.2초)마다 다시 찾는다. 간격은 Match 시계를 사용하며 능력 쿨타임과 별개다. 유효한 치료 대상이 있으면 쿨타임 중에도 발동 조건을 유지해 정지·바라보기 판단을 보존한다. 프리팹에는 HitBox 자식의 실제 레이어를 연결하며, 새 몬스터 제작 시 이 마스크도 확인한다.
+
+재생 중에는 `EnemyHealth`가 활성화·비활성화, 초기화, 피해, 회복, 사망과 체크포인트 복원 때 `CanBeHealed` 조건에 맞는 적을 등록하거나 제거한다. 회복 버섯은 다음 검색 시각을 먼저 예약하고 등록된 적이 없으면 물리 조회를 생략한다. 자신만 다쳤거나 다른 씬 또는 사거리 밖에만 부상자가 있어도 기존 물리 검색과 대상 선택을 거친다. 이 목록은 저장하지 않으며 체력 복원 시 다시 구성한다.
+
+부상자가 있으면 물리 조회 순서대로 서로 다른 부상자를 세고, 전체 부상자를 모두 확인한 경우에만 남은 후보 검사를 생략한다. 자기 자신도 부상자 수에는 포함되지만 선택 대상에서는 제외한다. 같은 거리에서는 먼저 발견한 대상을 유지한다. 직계 자식의 피격 콜라이더와 `EnemyHealth` 연결은 버섯 간에 공유하며, 소유자가 비활성화되거나 자식 구성이 바뀌면 다시 찾는다. 사거리 검사용 콜라이더는 후보마다 활성 자식에서 다시 수집하고, 현재 선택한 대상과 다음 후보의 배열을 분리해 재사용한다.
 
 `EnemyProjectileAbility`는 발사 위치·방향·피해량을 정하고 `EnemyProjectileGenerator`에 생성을 요청한다. 생성 후 이동·명중·수명은 투사체가 담당한다. 애니메이션 이벤트 발사를 사용하는 프리팹은 `OnProjectileFireAnimationEvent()`와 `OnProjectileAttackAnimationFinished()`를 연결한다.
 

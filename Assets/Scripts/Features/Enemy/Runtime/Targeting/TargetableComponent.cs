@@ -1,14 +1,27 @@
+// 플레이어와 시설 어댑터가 전달한 상태를 분대의 목표 배정과 거리 감지에 제공합니다.
+// 활성 플레이어와 몸체 참조를 분대 간에 공유해 감지할 때마다 씬을 검색하지 않습니다.
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using TeamHJD.Game.FieldTurrets.Contracts;
 
 /// <summary>
-/// 플레이어와 터렛을 <see cref="ITargetable"/>로 연결하는 타깃 상태 컴포넌트다.
-/// 타깃 유형과 체력·화력 상태, 분대가 배정한 공격 인원을 제공한다.
+/// 플레이어와 터렛을 <see cref="ITargetable"/>로 연결하고 상태와 배정 인원을 관리합니다.
 /// </summary>
 public class TargetableComponent : MonoBehaviour, ITargetable
 {
-    // Inspector 설정과 제작 참조
+    // [플레이어 감지 후보]
+    private static readonly List<TargetableComponent> Players = new();
+    internal static IReadOnlyList<TargetableComponent> ActivePlayers => Players;
+
+    // 방향에 따라 번갈아 켜지는 몸체를 모두 보관하고, 감지 시점에 활성 상태를 검사합니다.
+    internal IReadOnlyList<Collider2D> PlayerColliders { get; private set; }
+
+    /// <summary>도메인을 다시 로드하지 않는 에디터에서도 이전 플레이의 후보를 제거합니다.</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetPlayers() => Players.Clear();
+
+    // [Inspector 설정과 제작 참조]
 
     [Header("타깃 설정")]
     [SerializeField] private TargetType targetType;
@@ -69,16 +82,34 @@ public class TargetableComponent : MonoBehaviour, ITargetable
 
     // Unity 생명주기
 
-    /// <summary>활성화 이후 타깃 가능 상태를 갱신한다.</summary>
+    /// <summary>활성화 시 플레이어 후보와 타깃 가능 상태를 갱신합니다.</summary>
     private void OnEnable()
     {
+        RefreshPlayerRegistration();
         RefreshTargetability();
     }
 
-    /// <summary>비활성화로 타깃을 잃는 경우 구독자에게 알린다.</summary>
+    /// <summary>비활성화 시 재검색보다 먼저 후보에서 제외한 뒤 구독자에게 알립니다.</summary>
     private void OnDisable()
     {
+        Players.Remove(this);
         RefreshTargetability();
+    }
+
+    /// <summary>플레이어로 활성화되거나 유형이 변경되면 자식 몸체를 수집하고 중복 없이 등록합니다.</summary>
+    private void RefreshPlayerRegistration()
+    {
+        if (targetType != TargetType.Player)
+        {
+            Players.Remove(this);
+            return;
+        }
+
+        if (Players.Contains(this))
+            return;
+
+        PlayerColliders = GetComponentsInChildren<Collider2D>(true);
+        Players.Add(this);
     }
 
     // 외부 호출과 상태 변경
@@ -117,12 +148,17 @@ public class TargetableComponent : MonoBehaviour, ITargetable
     }
 
     /// <summary>
-    /// 어댑터가 연결하는 실제 대상의 타깃 종류를 지정한다.
+    /// 어댑터가 활성화 후에 연결되더라도 새 타깃 종류를 감지 후보에 반영합니다.
     /// </summary>
-    /// <param name="type">설정할 타깃 종류.</param>
+    /// <param name="type">어댑터가 지정한 타깃 종류입니다.</param>
     public void SetTargetType(TargetType type)
     {
+        if (targetType == type)
+            return;
+
         targetType = type;
+        if (isActiveAndEnabled && Application.IsPlaying(gameObject))
+            RefreshPlayerRegistration();
     }
 
     /// <summary>

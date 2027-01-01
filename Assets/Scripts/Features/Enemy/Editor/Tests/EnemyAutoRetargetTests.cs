@@ -1,10 +1,11 @@
+// EditMode에서 임시 분대와 타깃을 구성해 거리 감지, 목표 전환과 공격 인원 반환을 검증합니다.
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// 분대의 타깃 유지·무효화 후 재검색과 타깃 규칙을 검사한다.
+/// 분대의 타깃 유지·무효화 후 재검색과 타깃 규칙을 검사합니다.
 /// </summary>
 public sealed class EnemyAutoRetargetTests
 {
@@ -42,14 +43,134 @@ public sealed class EnemyAutoRetargetTests
         }
 
         for (int i = _objects.Count - 1; i >= 0; i--)
+        {
+            // EditMode에서는 파괴 전에 등록한 플레이어를 명시적으로 해제합니다.
+            if (_objects[i] != null && _objects[i].TryGetComponent(out TargetableComponent target) &&
+                target.TargetType == TargetType.Player && target.enabled)
+                DisableTarget(target);
+
             if (_objects[i] != null)
                 Object.DestroyImmediate(_objects[i]);
+        }
         _objects.Clear();
 
         foreach (var occupied in _occupiedTargets)
             if (occupied.Target != null)
                 occupied.Target.UnassignAttackers(occupied.Count);
         _occupiedTargets.Clear();
+    }
+
+    /// <summary>대표가 멀어도 분대원의 원에 발만 닿으면 목표를 공유하고 두 배 범위를 벗어나면 해제합니다.</summary>
+    [Test]
+    public void PlayerDetection_FollowerAtBodyEdgeTransfersSquadAndRetainsDoubleRadius()
+    {
+        var turret = CreateTarget("Turret", 2f);
+        var leader = CreateSensingEnemy();
+        leader.transform.position = _origin + Vector3.left * 20f;
+        var follower = CreateSensingEnemy();
+        var squad = new EnemySquad(EnemySquadMode.Shared, EnemyTargetRule.PlayerOrTurret, turret.transform);
+        leader.JoinSquad(squad);
+        follower.JoinSquad(squad);
+
+        // 월드 중심은 +1, 반경은 4입니다. 폭 1인 발의 왼쪽 끝만 감지 원의 +5 경계에 닿습니다.
+        var player = CreatePlayer(5.5f);
+        Physics2D.SyncTransforms();
+        follower.RefreshTarget();
+        Assert.That(leader.AssignedTarget, Is.SameAs(turret.transform));
+        leader.RefreshTarget();
+        Assert.That(leader.AssignedTarget, Is.SameAs(player.transform));
+        Assert.That(follower.AssignedTarget, Is.SameAs(player.transform));
+        Assert.That(player.AssignedAttackerCount, Is.EqualTo(2));
+        Assert.That(turret.AssignedAttackerCount, Is.Zero);
+
+        player.transform.position = _origin + Vector3.right * 9f;
+        leader.RefreshTarget();
+        Assert.That(leader.AssignedTarget, Is.SameAs(player.transform));
+        player.transform.position += Vector3.right * 0.1f;
+        typeof(EnemySquad).GetField("_nextAggroCheckTime", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(squad, 0d);
+        leader.RefreshTarget();
+        Assert.That(leader.AssignedTarget, Is.SameAs(turret.transform));
+        Assert.That(player.AssignedAttackerCount, Is.Zero);
+    }
+
+    /// <summary>은신 탐지 영역이나 비활성 몸체는 제외하며 포화 후보 다음의 유효한 플레이어를 찾습니다.</summary>
+    [Test]
+    public void PlayerDetection_IgnoresTriggersDisabledBodiesAndFullPlayers()
+    {
+        var member = CreateSensingEnemy();
+        member.JoinSquad(new EnemySquad());
+        var distant = CreatePlayer(5.6f);
+        var trigger = distant.gameObject.AddComponent<CircleCollider2D>();
+        trigger.isTrigger = true;
+        trigger.radius = 10f;
+        DisableTarget(distant);
+        EnablePlayer(distant);
+        CreatePlayer(1f).GetComponent<BoxCollider2D>().enabled = false;
+        var full = CreatePlayer(2f);
+        Assert.That(full.TryAssignAttackers(10), Is.True);
+        var available = CreatePlayer(3f);
+        Physics2D.SyncTransforms();
+
+        member.RefreshTarget();
+        Assert.That(member.AssignedTarget, Is.SameAs(available.transform));
+        Assert.That(full.AssignedAttackerCount, Is.EqualTo(10));
+    }
+
+    /// <summary>위치가 같아도 행동 권한이 없거나 시설 전용인 분대는 플레이어로 전환하지 않습니다.</summary>
+    [TestCase(EnemyTargetRule.TurretOnly, true)]
+    [TestCase(EnemyTargetRule.PlayerOrTurret, false)]
+    public void PlayerDetection_RespectsAuthorityAndRule(EnemyTargetRule rule, bool runOffline)
+    {
+        var turret = CreateTarget("Turret", 2f);
+        var member = CreateSensingEnemy(runOffline);
+        member.JoinSquad(new EnemySquad(EnemySquadMode.Shared, rule, turret.transform));
+        CreatePlayer(1f);
+        Physics2D.SyncTransforms();
+
+        member.RefreshTarget();
+        Assert.That(member.AssignedTarget, Is.SameAs(turret.transform));
+    }
+
+    /// <summary>실제 감지용 컴포넌트를 초기화하고 물리 접촉용 원이 꺼지는지 검사합니다.</summary>
+    private EnemyAutoRetargetTestController CreateSensingEnemy(bool runOffline = true)
+    {
+        var member = CreateEnemy();
+        var network = member.gameObject.AddComponent<EnemyNetworkController>();
+        typeof(EnemyNetworkController).GetField("runOffline", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(network, runOffline);
+        var child = Create("EnemySensor");
+        child.layer = LayerMask.NameToLayer("EnemySensor");
+        child.transform.SetParent(member.transform, true);
+        child.transform.localScale = new Vector3(2f, 1f, 1f);
+        var circle = child.AddComponent<CircleCollider2D>();
+        circle.offset = Vector2.right * 0.5f;
+        circle.radius = 2f;
+        var sensor = child.AddComponent<EnemyPlayerSensor>();
+        circle.enabled = true;
+        typeof(EnemyPlayerSensor).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(sensor, null);
+        Assert.That(circle.enabled, Is.False);
+        member.InitializeReferences();
+        return member;
+    }
+
+    /// <summary>발의 중심이 원점에서 지정한 월드 거리만큼 떨어진 플레이어를 등록합니다.</summary>
+    private TargetableComponent CreatePlayer(float distance)
+    {
+        var player = CreateTarget("Player", distance);
+        player.gameObject.layer = LayerMask.NameToLayer("PlayerFeetBox");
+        player.SetTargetType(TargetType.Player);
+        EnablePlayer(player);
+        return player;
+    }
+
+    /// <summary>EditMode에서 플레이어 감지 후보 등록을 위해 활성화 콜백을 재현합니다.</summary>
+    private static void EnablePlayer(TargetableComponent player)
+    {
+        player.enabled = true;
+        typeof(TargetableComponent).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(player, null);
     }
 
     /// <summary>분대 미등록 몬스터는 외부에서 지정한 목표를 임의로 재검색하지 않는다.</summary>
