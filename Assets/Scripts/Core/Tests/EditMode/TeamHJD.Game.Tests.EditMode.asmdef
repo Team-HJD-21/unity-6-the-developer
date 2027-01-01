@@ -9,6 +9,7 @@
     "TeamHJD.Game.Domain",
     "TeamHJD.Game.Infrastructure",
     "TeamHJD.Game.Presentation",
+    "Unity.TextMeshPro",
     "TeamHJD.Game.FieldTurrets"
   ],
   "includePlatforms": ["Editor"],

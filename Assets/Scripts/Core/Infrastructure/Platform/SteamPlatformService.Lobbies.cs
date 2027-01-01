@@ -19,11 +19,11 @@ namespace TeamHJD.Game.Infrastructure
         public PlatformLobby CurrentLobby { get; private set; }
 
         public event Action<string> JoinRequested;
-        /// <summary>우주선 접속 UI/진단이 친구 공개 2인 로비를 만듭니다. Host 서버를 자동 시작하지 않습니다.</summary>
+        /// <summary>게시 정보를 채우기 전에는 친구 목록을 통해 들어올 수 없게 합니다.</summary>
         public Task<PlatformLobby> CreateLobbyAsync(CancellationToken cancellation = default)
         {
             BeforeLobbyRequest(cancellation);
-            return BeginCall<LobbyCreated_t>(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, 2), value =>
+            return BeginCall<LobbyCreated_t>(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePrivate, 2), value =>
             {
                 if (value.m_eResult != EResult.k_EResultOK)
                     throw new InvalidOperationException("Steam lobby creation: " + value.m_eResult);
@@ -68,12 +68,15 @@ namespace TeamHJD.Game.Infrastructure
         {
             RequireReady();
             ClearDeparture();
+            ClearSos();
             // 진행 중 요청도 포기 처리합니다. 늦은 SDK 응답의 로비를 정리할 때까지 새 요청은 받지 않습니다.
             foreach (var call in _calls.ToArray())
                 call.Abandon();
             if (CurrentLobby == null)
                 return;
-            SteamMatchmaking.LeaveLobby(new CSteamID(ulong.Parse(CurrentLobby.LobbyId, CultureInfo.InvariantCulture)));
+            var id = new CSteamID(ulong.Parse(CurrentLobby.LobbyId, CultureInfo.InvariantCulture));
+            if (CurrentLobby.OwnerId == CurrentUser.PlatformId) CloseRecruitment(id);
+            SteamMatchmaking.LeaveLobby(id);
             CurrentLobby = null;
         }
 
@@ -100,11 +103,26 @@ namespace TeamHJD.Game.Infrastructure
                     throw new InvalidOperationException("The lobby version or participant count is incompatible.");
                 if (!SteamAppSettings.SameBuild(build, SteamMatchmaking.GetLobbyData(lobby, BuildKey)))
                     throw new InvalidOperationException("동일한 Windows 빌드에서 초대를 다시 받아주세요.");
-                CurrentLobby = ReadLobby(lobby);
+                var result = ReadLobby(lobby);
+                if (!created)
+                {
+                    var pair = new LobbyDeparture(result, CurrentUser.PlatformId);
+                    if (pair.IsHost || pair.OwnerId != SteamMatchmaking.GetLobbyData(lobby, HostKey))
+                        throw new InvalidOperationException("종료된 SOS입니다.");
+                    var target = SteamMatchmaking.GetLobbyData(lobby, RecipientKey);
+                    if (!string.IsNullOrEmpty(target) && target != CurrentUser.PlatformId)
+                        throw new InvalidOperationException("다른 대원에게 보낸 초대입니다.");
+                }
+                else if (!SteamMatchmaking.SetLobbyData(lobby, HostKey, CurrentUser.PlatformId))
+                    throw new InvalidOperationException("SOS 요청자를 등록하지 못했습니다.");
+                ClearSos();
+                CurrentLobby = result;
+                ReadPartner(lobby);
                 return CurrentLobby;
             }
             catch
             {
+                CurrentLobby = null;
                 SteamMatchmaking.LeaveLobby(lobby);
                 throw;
             }
@@ -115,7 +133,24 @@ namespace TeamHJD.Game.Infrastructure
             if (CurrentLobby == null)
                 return;
             var lobby = new CSteamID(ulong.Parse(CurrentLobby.LobbyId, CultureInfo.InvariantCulture));
-            CurrentLobby = ReadLobby(lobby);
+            var next = ReadLobby(lobby);
+            // Steam의 자동 owner 승계로 원래 요청이 다시 공개되지 않도록 합니다.
+            if (Departure == null && (next.OwnerId != CurrentLobby.OwnerId ||
+                CurrentLobby.MemberIds.Count == 2 && next.MemberIds.Count != 2))
+            {
+                LeaveLobby();
+                return;
+            }
+            if (next.MemberIds.Count == 2 && CurrentLobby.MemberIds.Count == 1 && next.OwnerId == CurrentUser.PlatformId)
+            {
+                if (!CloseRecruitment(lobby) || Recipient != null && next.MemberIds[0] != Recipient.PlatformId && next.MemberIds[1] != Recipient.PlatformId)
+                {
+                    LeaveLobby();
+                    return;
+                }
+            }
+            CurrentLobby = next;
+            ReadPartner(lobby);
         }
 
         private static PlatformLobby ReadLobby(CSteamID lobby)

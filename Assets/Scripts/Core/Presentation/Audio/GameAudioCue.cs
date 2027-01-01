@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Presentation
 {
-    public enum GameSound { PlayerShot, TurretShot, MissileLaunch, Explosion, TurretOn, TurretOff, WolfAttack, WolfComing, SkillEquipUi }
+    public enum GameSound { PlayerShot, TurretShot, MissileLaunch, Explosion, TurretOn, TurretOff, WolfAttack, WolfComing, SkillEquipUi, SosRadio }
 
     [CreateAssetMenu(menuName = "The Developer/Audio/Sound cue")]
     public sealed class GameAudioCue : ScriptableObject
