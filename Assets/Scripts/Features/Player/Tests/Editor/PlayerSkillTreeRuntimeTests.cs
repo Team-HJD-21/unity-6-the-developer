@@ -274,6 +274,47 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator RemotePrecisionFireCannotSpendNormalAmmoWhenAimExpires()
+    {
+        var skill = EquipPrecision(upgrade: false);
+        var controls = _player.GetComponent<PlayerControlState>();
+        controls.BindRemoteAuthority();
+        _player.GetComponent<PlayerInputHandler>().enabled = true;
+        IFieldCombatBinding host = controls;
+        var ammo = _player.GetComponent<PlayerWeaponAmmo>();
+        int magazine = ammo.CurrentRounds;
+        Vector2 target = (Vector2)_player.transform.position + Vector2.right * 8;
+        var normal = new FieldCombatAction(FieldCombatKind.Fire, target.x, target.y);
+        var precision = new FieldCombatAction(FieldCombatKind.PrecisionFire, target.x, target.y);
+
+        host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, target.x, target.y, (byte)PlayerSkillId.PrecisionShot));
+        host.QueueRemoteRequest(normal);
+        for (int i = 0; i < 3; i++) yield return null;
+        Assert.That(skill.RoundsRemaining, Is.EqualTo(PlayerPrecisionShotSkill.ShotLimit),
+            "일반 사격 요청으로 정밀 저격 탄을 사용하면 안 됩니다.");
+
+        host.QueueRemoteRequest(precision);
+        yield return null;
+        yield return null;
+        Assert.That(skill.RoundsRemaining, Is.EqualTo(PlayerPrecisionShotSkill.ShotLimit - 1));
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(magazine));
+
+        // 게스트가 조준 중에 보낸 클릭을 호스트가 처리하기 전에 조준 시간이 끝납니다.
+        host.QueueRemoteRequest(precision);
+        _clock.Now += PlayerPrecisionShotSkill.AimDuration;
+        yield return null;
+        yield return null;
+        Assert.That(skill.IsAiming, Is.False);
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(magazine));
+
+        host.QueueRemoteRequest(normal);
+        host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.ReleaseFire, target.x, target.y));
+        yield return null;
+        yield return null;
+        Assert.That(ammo.CurrentRounds, Is.EqualTo(magazine - 1), "이후 새 일반 사격은 정상 처리해야 합니다.");
+    }
+
+    [UnityTest]
     public IEnumerator PrecisionShotUsesSeparateRoundsAndScalesTheLastRoundWithSkillLevel()
     {
         var skill = EquipPrecision(upgrade: true);
@@ -2178,10 +2219,13 @@ public sealed class PlayerSkillTreeRuntimeTests
         }
         var turret=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab"));SceneManager.MoveGameObjectToScene(turret,_scene);
         var health=turret.GetComponent<PlayerTurretHealth>();typeof(PlayerTurretHealth).GetMethod("SetDeploymentHealth",Private).Invoke(health,new object[]{.5f,1.3f});
-        Assert.That(health.MaxHealth,Is.EqualTo(130).Within(.001));Assert.That(health.Health,Is.EqualTo(65).Within(.001));
+        float upgradedMaximum = health.BaseMaxHealth * 1.3f;
+        Assert.That(health.MaxHealth, Is.EqualTo(upgradedMaximum).Within(.001f));
+        Assert.That(health.Health, Is.EqualTo(upgradedMaximum * .5f).Within(.001f));
         var savedHealth=typeof(PlayerTurretHealth).GetMethod("CaptureCheckpoint",Private).Invoke(health,null);
         health.TakeDamage(10);
         typeof(PlayerTurretHealth).GetMethod("RestoreCheckpoint",Private).Invoke(health,new object[]{130f,65f,0f,0f});
+        Assert.That(health.MaxHealth, Is.EqualTo(upgradedMaximum).Within(.001f));
         Assert.That(health.HealthRatio,Is.EqualTo(.5f).Within(.001));
         Assert.That(PlayerSkillDescriptions.UpgradeStats(PlayerSkillId.EnergyBarrier,_controller),Does.Contain("체력").And.Contain("지속시간").And.Contain("26"));
         yield break;
@@ -2223,6 +2267,129 @@ public sealed class PlayerSkillTreeRuntimeTests
         yield break;
     }
     [UnityTest]
+    public IEnumerator GuestPortalTravelAndRecoveryUseTheOwnersAuthoritativeEndpoints()
+    {
+        Reward();
+        foreach (var id in new[] { PlayerSkillId.PlayerTurret, PlayerSkillId.EnergyBarrier, PlayerSkillId.LureBeacon, PlayerSkillId.Portal })
+            Assert.That(_research.TryUnlock(id), Is.True);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.Portal), Is.True);
+        Assert.That(_controller.TryEquip(0, PlayerSkillId.Portal), Is.True);
+        Assert.That(PlayerSkillResearchTestHub.Assign(_research, 2, PlayerSkillId.PlayerTurret), Is.True);
+        Assert.That(_controller.TryEquip(1, PlayerSkillId.PlayerTurret), Is.True);
+        var portal = _player.GetComponent<PlayerPortalSkill>();
+        var turret = _player.GetComponent<PlayerTurretSkill>();
+        var origin = _player.transform.position;
+        var grid = new GameObject("Portal network grid", typeof(Grid));
+        SceneManager.MoveGameObjectToScene(grid, _scene);
+        grid.transform.position = origin;
+        var map = new GameObject("Ground", typeof(Tilemap), typeof(TilemapCollider2D)).GetComponent<Tilemap>();
+        map.transform.SetParent(grid.transform, false);
+        var tile = ScriptableObject.CreateInstance<Tile>();
+        tile.colliderType = Tile.ColliderType.None;
+        for (int x = -4; x < 16; x++)
+        for (int y = -5; y < 6; y++) map.SetTile(new Vector3Int(x, y, 0), tile);
+        foreach (var device in new Component[] { portal, turret })
+        {
+            var data = new SerializedObject(device);
+            data.FindProperty("_placementGround").objectReferenceValue = map;
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+        var control = _player.GetComponent<PlayerControlState>();
+        control.BindRemoteAuthority();
+        _player.GetComponent<PlayerInputHandler>().enabled = true;
+        _player.GetComponent<PlayerMovement>().enabled = true;
+        _player.GetComponent<Rigidbody2D>().simulated = true;
+        IFieldCombatBinding host = control;
+        // 두 실행 환경의 플레이어가 서로의 포털 진입과 도착을 가로막지 않도록 물리 씬을 분리합니다.
+        var guestScene = SceneManager.CreateScene("Portal guest", new CreateSceneParameters(LocalPhysicsMode.Physics2D));
+        var copy = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab"),
+            origin + Vector3.up * 20, Quaternion.identity);
+        SceneManager.MoveGameObjectToScene(copy, guestScene);
+        var replica = copy.GetComponent<PlayerControlState>();
+        replica.BindLocalReplica();
+        var view = copy.GetComponent<PlayerPortalSkill>();
+        IFieldCombatBinding client = replica;
+        var sent = new System.Collections.Generic.List<FieldCombatKind>();
+        client.Requested += action => { sent.Add(action.Kind); host.QueueRemoteRequest(action); };
+        void Stand(GameObject actor, Vector3 point)
+        {
+            var feet = actor.GetComponent<PlayerDirectionalColliders>().GroundPosition;
+            actor.transform.position += point - (Vector3)feet;
+            actor.GetComponent<Rigidbody2D>().position = actor.transform.position;
+            Physics2D.SyncTransforms();
+        }
+        void Press(bool travel)
+        {
+            int before = sent.Count;
+            var input = copy.GetComponent<PlayerInputHandler>();
+            typeof(PlayerInputHandler).GetProperty("WasReloadPressed").SetValue(input, travel);
+            typeof(PlayerInputHandler).GetProperty("WasRecoverPressed").SetValue(input, !travel);
+            typeof(PlayerSkillController).GetMethod("Update", Private).Invoke(copy.GetComponent<PlayerSkillController>(), null);
+            typeof(PlayerWeaponAmmo).GetMethod("Update", Private).Invoke(copy.GetComponent<PlayerWeaponAmmo>(), null);
+            Assert.That(sent.Count, Is.EqualTo(before + 1));
+            Assert.That(sent[before], Is.EqualTo(travel ? FieldCombatKind.TravelPortal : FieldCombatKind.RecoverDevice));
+        }
+        IEnumerator AdvanceFrames(int count)
+        {
+            int until = Time.frameCount + count;
+            while (Time.frameCount < until) yield return null;
+        }
+        try
+        {
+            var a = origin + Vector3.right * 5;
+            var b = origin + Vector3.right * 10;
+            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, a.x, a.y, (byte)PlayerSkillId.Portal));
+            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, b.x, b.y, (byte)PlayerSkillId.Portal));
+            yield return AdvanceFrames(3);
+            Assert.That(portal.IsLinked, Is.True, portal.PlacementFailure);
+            client.ApplyCombatStatus(host.CaptureCombatStatus());
+            Assert.That(view.IsLinked, Is.True);
+            Assert.That(view.GetEndpoint(0).GetComponentsInChildren<Collider2D>().Any(c => c.enabled), Is.False);
+            Stand(copy, a);
+            Assert.That(view.TryTravel(), Is.False);
+            Assert.That(view.TryRecoverNearest(), Is.False);
+            // 게스트만 A 근처에 보이고 호스트 기준으로는 아직 멀면 이동·회수 모두 거절합니다.
+            Press(true);
+            Press(false);
+            yield return AdvanceFrames(3);
+            Assert.That(portal.IsLinked, Is.True);
+            Assert.That(portal.TravelRemaining, Is.Zero);
+            Assert.That(_player.GetComponent<PlayerWeaponAmmo>().IsReloading, Is.False);
+            Stand(_player, a + Vector3.down * 2);
+            Press(true);
+            yield return AdvanceFrames(2);
+            Assert.That(Vector2.Distance(_player.GetComponent<PlayerDirectionalColliders>().GroundPosition, b),
+                Is.LessThan(.05f), portal.InteractionFailure);
+            Assert.That(view.IsLinked, Is.True);
+            Stand(copy, b + Vector3.down * 2);
+            Press(false);
+            yield return AdvanceFrames(2);
+            Assert.That(portal.GetEndpoint(0), Is.Not.Null);
+            Assert.That(portal.GetEndpoint(1), Is.Null);
+            Assert.That(view.IsLinked, Is.True, "회수 확정 상태가 도착하기 전에는 표시를 지우지 않습니다.");
+            client.ApplyCombatStatus(host.CaptureCombatStatus());
+            Assert.That(view.GetEndpoint(1), Is.Null);
+
+            // 같은 F 입력으로 회수 가능한 터렛도 하나만 반환하고 남은 포털은 유지합니다.
+            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.DeployTurretE, b.x + 4, b.y));
+            yield return AdvanceFrames(2);
+            Assert.That(turret.CurrentTurretCount, Is.EqualTo(turret.MaxTurretCount - 1));
+            Stand(_player, b + Vector3.right * 2);
+            Press(false);
+            yield return AdvanceFrames(2);
+            Assert.That(turret.CurrentTurretCount, Is.EqualTo(turret.MaxTurretCount));
+            Assert.That(portal.GetEndpoint(0), Is.Not.Null);
+            client.UnbindFieldCombat();
+            Assert.That(copy.GetComponent<PlayerPortalSkill>().AvailableCount, Is.EqualTo(2));
+        }
+        finally
+        {
+            Object.Destroy(tile);
+            SceneManager.UnloadSceneAsync(guestScene);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator AuthoredPortalPairTravelsWithRReservesReloadAndFRecoversOneEndpoint()
     {
         Reward();foreach(var id in new[]{PlayerSkillId.PlayerTurret,PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon,PlayerSkillId.Portal})Assert.That(_research.TryUnlock(id),Is.True);
@@ -2251,14 +2418,27 @@ public sealed class PlayerSkillTreeRuntimeTests
         var footColliders=endpoint.GetComponentsInChildren<BoxCollider2D>();
         Assert.That(footColliders.Length,Is.EqualTo(2));Assert.That(footColliders.All(c=>c.enabled&&!c.isTrigger),Is.True);
         // 물리 시뮬레이션으로 받침은 막히고 중앙 통로는 통과되는지 확인합니다.
+        // EditMode 실행기의 코루틴 재개 횟수와 실제 물리 스텝 수가 다를 수 있어 물리 시계로 이동 시간을 잽니다.
+        IEnumerator MoveForTwoUnits(Vector2 direction)
+        {
+            const float speed = 3;
+            double end = Time.fixedTimeAsDouble + 2d / speed;
+            double timeout = Time.realtimeSinceStartupAsDouble + 5;
+            rigidbody.linearVelocity = direction * speed;
+            while (Time.fixedTimeAsDouble < end)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(timeout), "물리 시계가 진행되지 않습니다.");
+                yield return null;
+            }
+            rigidbody.linearVelocity = Vector2.zero;
+            Physics2D.SyncTransforms();
+        }
         Stand(endpoint.transform.position+Vector3.right*2.2f);
         Assert.That(portal.NearestInteractable,Is.SameAs(endpoint),"The portal's own frame must not hide R/F interaction from the side.");
-        rigidbody.linearVelocity=Vector2.left*3;
-        for(int i=0;i<Mathf.CeilToInt(2f/(3*Time.fixedDeltaTime));i++)yield return new WaitForFixedUpdate();
+        yield return MoveForTwoUnits(Vector2.left);
         Assert.That(_player.GetComponent<PlayerDirectionalColliders>().GroundPosition.x,Is.GreaterThan(endpoint.transform.position.x+1.2f),"The right foot must physically stop the player.");
-        rigidbody.linearVelocity=Vector2.zero;Stand(endpoint.transform.position+Vector3.down*1.2f);
-        rigidbody.linearVelocity=Vector2.up*3;
-        for(int i=0;i<Mathf.CeilToInt(2f/(3*Time.fixedDeltaTime));i++)yield return new WaitForFixedUpdate();
+        Stand(endpoint.transform.position+Vector3.down*1.2f);
+        yield return MoveForTwoUnits(Vector2.up);
         Assert.That(_player.GetComponent<PlayerDirectionalColliders>().GroundPosition.y,Is.GreaterThan(endpoint.transform.position.y+.2f),"The center doorway must remain open.");
         rigidbody.linearVelocity=Vector2.zero;
         _player.GetComponent<PlayerInputHandler>().enabled=true;_player.GetComponent<PlayerMovement>().enabled=true;

@@ -29,6 +29,40 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(new FieldCombatAction(FieldCombatKind.Fire, float.NaN, 0).IsValid, Is.False);
             Assert.That(new FieldCombatAction(FieldCombatKind.SkillE, 0, float.PositiveInfinity).IsValid, Is.False);
             Assert.That(new FieldCombatAction((FieldCombatKind)99, 0, 0).IsValid, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, 2, 3).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, 2, 3, 1).IsRequest, Is.True);
+            Assert.That(new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3, 1).IsValid, Is.True);
+        }
+
+        [TestCase(FieldCombatKind.PrecisionFire)]
+        [TestCase(FieldCombatKind.TravelPortal)]
+        [TestCase(FieldCombatKind.RecoverDevice)]
+        public void ContextActionsDoNotAcceptAnExplicitSlot(FieldCombatKind kind)
+        {
+            Assert.That(new FieldCombatAction(kind, 1, 2).IsRequest, Is.True);
+            Assert.That(new FieldCombatAction(kind, 1, 2, 1).IsRequest, Is.False);
+        }
+
+        [Test]
+        public void TurretStatusAndShotsRequireAnExistingSlotAndValidState()
+        {
+            Assert.That(new FieldCombatAction(FieldCombatKind.DeployTurretQ, 0, 0, 2).IsRequest, Is.True);
+            Assert.That(new FieldCombatAction(FieldCombatKind.DeployTurretE, 0, 0, 3).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.TurretFire, 0, 0, 0).IsRequest, Is.False);
+            Assert.That(new FieldCombatAction(FieldCombatKind.TurretFire, 0, 0, 3).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Available, 101, 100).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Deployed, 0, 100).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Deployed, 50, 100, heading: float.NaN).IsValid, Is.False);
+            Assert.That(new FieldTurretSlot(FieldTurretPhase.Rebuilding, remaining: -1).IsValid, Is.False);
+        }
+
+        [Test]
+        public void PortalStateRequiresFiniteCoordinatesAndTwoKnownSlots()
+        {
+            Assert.That(new FieldPortalState(4, 0, 0, 0, 0).IsValid, Is.False);
+            Assert.That(new FieldPortalState(2, 0, 0, 1, float.NaN).IsValid, Is.False);
+            Assert.That(new FieldPortalState(1, 0, 0, 0, 0).IsValid, Is.True);
         }
 
         [UnityTest]
@@ -62,14 +96,19 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(_authority.SendRequest(1, fire), Is.False);
             Assert.That(_replica.SendConfirmation(0, 0, 1, fire), Is.False);
             Assert.That(_replica.SendRequest(0, fire), Is.False);
+            Assert.That(_replica.SendRequest(1, new FieldCombatAction(FieldCombatKind.SkillQ, 2, 3)), Is.False);
             Assert.That(_replica.SendRequest(1, new FieldCombatAction(FieldCombatKind.Equip, 0, 0, 2)), Is.True);
             Assert.That(_replica.SendRequest(2, fire), Is.True);
             _replica.SendRequest(2, fire);
             _replica.SendRequest(1, fire);
-            _replica.SendRequest(3, new FieldCombatAction(FieldCombatKind.SkillQ, -2, 3));
-            _replica.SendRequest(4, new FieldCombatAction(FieldCombatKind.SkillE, 12, -3));
-            yield return WaitFor(() => requests.Count >= 4);
-            Assert.That(requests, Is.EqualTo(new[] { FieldCombatKind.Equip, FieldCombatKind.Fire, FieldCombatKind.SkillQ, FieldCombatKind.SkillE }));
+            _replica.SendRequest(3, new FieldCombatAction(FieldCombatKind.SkillQ, -2, 3, 9));
+            _replica.SendRequest(4, new FieldCombatAction(FieldCombatKind.SkillE, 12, -3, 6));
+            _replica.SendRequest(5, new FieldCombatAction(FieldCombatKind.TravelPortal, 0, 0));
+            _replica.SendRequest(6, new FieldCombatAction(FieldCombatKind.RecoverDevice, 0, 0));
+            _replica.SendRequest(7, new FieldCombatAction(FieldCombatKind.PrecisionFire, 3, 4));
+            yield return WaitFor(() => requests.Count >= 7);
+            Assert.That(requests, Is.EqualTo(new[] { FieldCombatKind.Equip, FieldCombatKind.Fire, FieldCombatKind.SkillQ,
+                FieldCombatKind.SkillE, FieldCombatKind.TravelPortal, FieldCombatKind.RecoverDevice, FieldCombatKind.PrecisionFire }));
             ulong guest = _guest.LocalClientId;
             Assert.That(senders, Is.All.EqualTo(guest));
             Assert.That(results, Is.Empty, "요청 수신만으로 수행을 확정하면 안 됩니다.");
@@ -79,6 +118,17 @@ namespace TeamHJD.Game.Infrastructure.Tests
             _authority.SendConfirmation(guest, _host.LocalClientId, 2, fire);
             yield return WaitFor(() => results.Count >= 2);
             Assert.That(results, Is.EqualTo(new[] { guest, _host.LocalClientId }));
+            FieldCombatAction cast = default;
+            _replica.ConfirmationReceived += (_, action) => cast = action;
+            var bomb = new FieldCombatAction(FieldCombatKind.SkillE, -2, 3, 1);
+            Assert.That(_authority.SendConfirmation(guest, guest, 3, bomb), Is.True);
+            yield return WaitFor(() => cast.Kind == FieldCombatKind.SkillE);
+            Assert.That(cast, Is.EqualTo(bomb));
+            var turretFire = new FieldCombatAction(FieldCombatKind.TurretFire, -4, 8, 2);
+            Assert.That(_replica.SendRequest(8, turretFire), Is.False);
+            Assert.That(_authority.SendConfirmation(guest, guest, 4, turretFire), Is.True);
+            yield return WaitFor(() => cast.Kind == FieldCombatKind.TurretFire);
+            Assert.That(cast, Is.EqualTo(turretFire));
 
             var rescueInput = new List<bool>();
             _authority.InputReceived += (sender, seq, move, dash, held) =>
@@ -117,6 +167,40 @@ namespace TeamHJD.Game.Infrastructure.Tests
             Assert.That(partner.HasValue, Is.False);
             Assert.That(rescue, Is.Zero);
             Assert.That(movement, Is.EqualTo((1f, false)));
+
+            Vector2 aim = Vector2.zero;
+            _authority.AimReceived += (_, direction) => aim = direction;
+            _replica.SendAim(1, Vector2.left);
+            yield return WaitFor(() => aim == Vector2.left);
+            FieldCombatStatus confirmed = default;
+            FieldActorPose pose = default;
+            _replica.CombatStatusReceived += (state, peer) => { confirmed = state; pose = peer; };
+            var turrets = new FieldTurretSlots(
+                new FieldTurretSlot(FieldTurretPhase.Deployed, 60, 115, x: -10, y: 4, heading: 270),
+                new FieldTurretSlot(FieldTurretPhase.Available, 85, 100),
+                new FieldTurretSlot(FieldTurretPhase.Rebuilding, remaining: 17.5f));
+            var ownWalls = new FieldBarrierSlots(new FieldBarrier(0, 0, 2, 4, 255), default,
+                new FieldBarrier(-8, 1, 2, 1, 1));
+            var peerWalls = new FieldBarrierSlots(default, new FieldBarrier(1, -2, 3, 4, 127), default);
+            var status = new FieldCombatStatus(2, 14, 15, .5f, new FieldSkillStatus(1, 2, 1f, 3f, isReady: true),
+                new FieldSkillStatus(2, 1, 0f, 3f, isReady: false),
+                0, 1, FieldSkillPose.CryoCharge, turrets, new FieldPortalState(3, -4, 3, 7, -8), ownWalls);
+            var partnerTurrets = new FieldTurretSlots(
+                new FieldTurretSlot(FieldTurretPhase.Deployed, 270, 300, x: 3, y: 8, heading: 20), default,
+                new FieldTurretSlot(FieldTurretPhase.Deployed, 10, 100, x: -2, y: 9, heading: 90));
+            var partnerPose = new FieldActorPose(-1, 0, 3, .85f, true, peerWalls, partnerTurrets);
+            _authority.SendCombatStatus(guest, 2, status, partnerPose);
+            yield return WaitFor(() => confirmed.Weapon == 2);
+            Assert.That(confirmed, Is.EqualTo(status));
+            Assert.That(pose, Is.EqualTo(partnerPose));
+            _authority.SendCombatStatus(guest, 1, new FieldCombatStatus(1, 0, 0, -1, default, default, 0, 0), partnerPose);
+            yield return null;
+            yield return null;
+            Assert.That(confirmed, Is.EqualTo(status));
+            var cleared = new FieldActorPose(0, -1, 2, 1, false);
+            _authority.SendCombatStatus(guest, 3, status, cleared);
+            yield return WaitFor(() => pose.Weapon == 2);
+            Assert.That(pose, Is.EqualTo(cleared));
         }
 
         private static NetworkManager Create(string name, ushort port)

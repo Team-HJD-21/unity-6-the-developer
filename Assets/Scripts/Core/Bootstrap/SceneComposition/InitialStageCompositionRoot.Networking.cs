@@ -88,6 +88,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
         }
 
+        internal IMatchSkillLoadout AuthoredSkillLoadout => playerPrefab != null
+            ? playerPrefab.GetComponent<IMatchSkillLoadout>() : null;
+
         internal MatchPlayerActorScope SpawnRemoteAuthorityPlayers(NetworkMatchDescriptor descriptor, ulong localConnectionId,
             GameObject prefab = null)
         {

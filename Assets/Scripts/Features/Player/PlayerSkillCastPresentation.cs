@@ -48,7 +48,7 @@ public sealed class PlayerSkillCastPresentation : MonoBehaviour
     private void OnCast(PlayerSkillId skill, Vector3 target)
     {
         if (!IsConfigured || !isActiveAndEnabled || _motion == null || !_motion.OwnsDisplay ||
-            !_motion.UsesSpaceManBody || (_controls != null && !_controls.CanAct)) return;
+            !_motion.UsesSpaceManBody || (_controls != null && !_controls.CanOperateCombat)) return;
         _target = target;
         _elapsed = 0;
         _startedAt = FieldSimulationTime.Seconds(this);
@@ -58,7 +58,7 @@ public sealed class PlayerSkillCastPresentation : MonoBehaviour
     private void LateUpdate()
     {
         if (!IsPlaying) return;
-        if ((_controls != null && !_controls.CanAct && !_controls.IsFieldPaused) ||
+        if ((_controls != null && !_controls.CanOperateCombat && !_controls.IsFieldPaused) ||
             (_info != null && (_info.IsDestroyed || _info.curHp <= 0)) ||
             _motion == null || !_motion.OwnsDisplay || !_body.enabled ||
             (_skills != null && _skills.IsSelectionOpen))

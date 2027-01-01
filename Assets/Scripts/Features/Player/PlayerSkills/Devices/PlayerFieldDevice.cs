@@ -1,4 +1,5 @@
 // Player 필드 장치의 실제 소유권·남은 수명·제거를 관리합니다.
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -34,6 +35,26 @@ public sealed partial class PlayerFieldDevice : MonoBehaviour, IPlayerFieldTarge
     public Sprite EmitterSprite => _firstEmitter != null ? _firstEmitter.sprite : null;
     public Vector3 EmitterScale => _firstEmitter != null ? _firstEmitter.transform.localScale : Vector3.one;
     public float VisualScale => Mathf.Max(.1f, _visualScale);
+    internal Vector2 BarrierStart => _start;
+    internal Vector2 BarrierEnd => _end;
+
+    // 게스트는 방벽의 외형만 사용합니다. 장치 등록과 충돌, 피해, 수명 계산은 호스트가 맡습니다.
+    internal void ShowReplicaBarrier(FieldBarrier wall, float width, Transform owner)
+    {
+        if (_visual == null)
+        {
+            foreach (var collider in GetComponentsInChildren<Collider2D>(true)) collider.enabled = false;
+            if (_bodyCollision != null) _bodyCollision.enabled = false;
+            _start = new Vector2(wall.AX, wall.AY);
+            _end = new Vector2(wall.BX, wall.BY);
+            _visual = new PlayerFieldDeviceVisual(transform, _firstEmitter, _secondEmitter, _membrane, VisualScale);
+            _visual.Initialize(PlayerFieldDeviceKind.Barrier, _start, _end, width, 0);
+            _depth?.Bind(owner);
+            GetComponent<PlayerPlacementPresentation>()?.Play();
+        }
+        _visual.Refresh(PlayerFieldDeviceKind.Barrier, wall.Health / 255f, false, 0);
+    }
+
     /// <summary>양끝 본체와 구분해 아군 탄환이 통과할 연결 장벽 Collider인지 확인합니다.</summary>
     public bool IsBarrierMembrane(Collider2D collider) =>
         _kind == PlayerFieldDeviceKind.Barrier && collider != null && collider == _blocker;

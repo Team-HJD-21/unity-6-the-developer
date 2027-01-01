@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using TeamHJD.Game.Application;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -55,6 +56,10 @@ public sealed class PlayerSkillRuntimeTests
         _hud = Object.Instantiate(prefab).GetComponent<PlayerSkillHud>();
         // 씬 바인더의 자동 탐색 대신 테스트 대상 플레이어를 명시적으로 연결합니다.
         _hud.GetComponent<PlayerSkillHudSceneBinding>().enabled = false;
+        // 이 테스트의 Open·카드 검증은 HUD가 지원하는 기존 선택 패널을 대상으로 합니다.
+        var hudData = new SerializedObject(_hud);
+        hudData.FindProperty("_combatPicker").objectReferenceValue = null;
+        hudData.ApplyModifiedPropertiesWithoutUndo();
         Assert.That(_controller.BindHud(_hud), Is.True);
         if (EventSystem.current == null)
             _events = new GameObject("Skill test EventSystem", typeof(EventSystem),
@@ -344,7 +349,7 @@ public sealed class PlayerSkillRuntimeTests
         _controller.TrySelect(PlayerSkillId.PlayerTurret);
         _hud.Close(); _preparing = false;
         yield return null;
-        var slot = _hud.transform.Find("Q Skill Slot").gameObject;
+        var slot = _hud.SlotRect(0).gameObject;
         ExecuteEvents.Execute(slot, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
         var tooltip = _hud.transform.Find("Skill Tooltip");
         Assert.That(tooltip.gameObject.activeSelf, Is.True);
@@ -399,6 +404,44 @@ public sealed class PlayerSkillRuntimeTests
         Assert.That(skill.IsPending, Is.False);
         Assert.That(skill.Charges, Is.EqualTo(2));
         yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator LeavingGuestHandsOffOriginalBarrierAndBeaconWithoutRecreatingTargets()
+    {
+        var owner = _player.transform.position;
+        var barrier = _player.GetComponent<PlayerBarrierSkill>();
+        var beacon = _player.GetComponent<PlayerBeaconSkill>();
+        Assert.That(_controller.TrySelect(PlayerSkillId.EnergyBarrier), Is.True);
+        Assert.That(_controller.TryUse(PlayerSkillId.EnergyBarrier), Is.True);
+        Assert.That(barrier.TryConfirmPlacement(owner + Vector3.right * 4), Is.True);
+        Assert.That(barrier.TryConfirmPlacement(owner + Vector3.up * 4), Is.True);
+        Assert.That(_controller.TrySelect(PlayerSkillId.LureBeacon), Is.True);
+        Assert.That(_controller.TryUse(PlayerSkillId.LureBeacon), Is.True);
+        Assert.That(beacon.TryConfirmPlacement(owner + Vector3.left * 5), Is.True);
+
+        var ally = new GameObject("Replacement");
+        try
+        {
+            var nextWall = ally.AddComponent<PlayerBarrierSkill>();
+            var nextBeacon = ally.AddComponent<PlayerBeaconSkill>();
+            var original = barrier.CaptureBarriersInScene()[0];
+            var lure = PlayerFieldDevice.Resolve(owner, owner + Vector3.left);
+            Assert.That(lure, Is.Not.Null);
+            Assert.That(lure.Kind, Is.EqualTo(PlayerFieldDeviceKind.Beacon));
+            nextWall.TakeOverFrom(barrier);
+            nextBeacon.TakeOverFrom(beacon);
+            Assert.That(barrier.CaptureBarriersInScene()[0].Health, Is.Zero);
+            Assert.That(nextWall.CaptureBarriersInScene()[0], Is.EqualTo(original));
+            Assert.That(nextWall.Charges, Is.EqualTo(2));
+            Assert.That(nextWall.RechargeRemaining, Is.EqualTo(barrier.RechargeRemaining));
+            Assert.That(nextBeacon.RemainingCooldown, Is.EqualTo(beacon.RemainingCooldown));
+            Object.Destroy(_player);
+            yield return null;
+            Assert.That(lure.IsAlive, Is.True);
+            Assert.That(nextWall.CaptureBarriersInScene()[0].Health, Is.Positive);
+        }
+        finally { Object.Destroy(ally); }
     }
 
     [UnityTest]
@@ -467,18 +510,18 @@ public sealed class PlayerSkillRuntimeTests
         Assert.That(DeployTurret(), Is.True);
         var skill = _player.GetComponent<PlayerTurretSkill>();
         var health = skill.RecoverableTurret.Health;
-        Assert.That(health.MaxHealth, Is.EqualTo(100).Within(.001f));
+        float remaining = health.MaxHealth * .5f;
         var blocker = health.GetComponent<BoxCollider2D>();
         Assert.That(blocker, Is.Not.Null);
         Assert.That(blocker.isTrigger, Is.False);
-        health.TakeDamage(50);
+        health.TakeDamage(remaining);
         Assert.That(skill.TryRecoverNearest(), Is.True);
         Assert.That(skill.CurrentTurretCount, Is.EqualTo(3));
         Assert.That(skill.RepairRemaining, Is.Zero);
         Assert.That(skill.GetSlot(0).HealthRatio, Is.EqualTo(.5f));
         skill.Tick(skill.SkillCooldown);
         Assert.That(DeployTurret(), Is.True);
-        Assert.That(skill.RecoverableTurret.Health.Health, Is.EqualTo(50).Within(.001f));
+        Assert.That(skill.RecoverableTurret.Health.Health, Is.EqualTo(remaining).Within(.001f));
         yield break;
     }
 
@@ -488,7 +531,8 @@ public sealed class PlayerSkillRuntimeTests
         _controller.TrySelect(PlayerSkillId.PlayerTurret);
         Assert.That(DeployTurret(), Is.True);
         var skill = _player.GetComponent<PlayerTurretSkill>();
-        skill.RecoverableTurret.Health.TakeDamage(100);
+        var health = skill.RecoverableTurret.Health;
+        health.TakeDamage(health.MaxHealth);
         yield return null; // Destroy completes through Unity's lifecycle.
         Assert.That(skill.CurrentTurretCount, Is.EqualTo(2));
         Assert.That(skill.RepairRemaining, Is.InRange(29f, 30f));
@@ -542,6 +586,8 @@ public sealed class PlayerSkillRuntimeTests
         Assert.That(_controller.TrySelect(PlayerSkillId.Bomb), Is.True);
         var enemy = new GameObject("Bomb placement enemy", typeof(BoxCollider2D));
         GameObject deployed = null;
+        using var alerts = new AlertService();
+        using var alertBinding = GameAlerts.Bind(alerts);
         try
         {
             enemy.layer = LayerMask.NameToLayer("Enemy");
@@ -555,9 +601,8 @@ public sealed class PlayerSkillRuntimeTests
             Assert.That(skill.RemainingCooldown, Is.Zero);
             Assert.That(skill.PlacementFeedback, Is.EqualTo(PlayerBombPlacementResult.OverlapsEnemy));
             yield return null;
-            var failure = (TMPro.TMP_Text)new SerializedObject(_hud).FindProperty("_placementFailure").objectReferenceValue;
-            Assert.That(failure.gameObject.activeSelf, Is.True);
-            Assert.That(failure.text, Does.Contain("몬스터"));
+            alerts.Tick(Time.realtimeSinceStartupAsDouble);
+            Assert.That(alerts.Current?.Text, Does.Contain("몬스터"));
 
             enemy.transform.position += Vector3.right * 10;
             Assert.That(skill.TryConfirmPlacement(pointer), Is.True);

@@ -72,7 +72,7 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
         _movement?.StopImmediately();
         GetComponent<PlayerSkillCastPresentation>()?.Cancel();
         GetComponent<PlayerSpriteMotion>()?.CancelToolAction();
-        GameInput.ReservePrimaryPointerForPlacement();
+        if (ControlState == null || !ControlState.IsRemoteCombat) GameInput.ReservePrimaryPointerForPlacement();
         UpdateView();
         return true;
     }
@@ -186,6 +186,7 @@ public sealed partial class PlayerPrecisionShotSkill : PlayerSkillBase
 
     private void UpdateView()
     {
+        if (ControlState != null && ControlState.IsRemoteCombat) return;
         var camera = CameraManager.Current;
         if (_viewCamera != camera)
         {

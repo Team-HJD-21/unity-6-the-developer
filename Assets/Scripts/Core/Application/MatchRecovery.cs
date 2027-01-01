@@ -193,6 +193,10 @@ namespace TeamHJD.Game.Application
             _failed = false; _waiting = false; _lastTime = _clock.ElapsedSeconds;
             FailureId = Guid.Empty; FailureReason = null;
             _holds.Clear();
+            // 월드 복원이나 개별 구조와 달리, 안전장치 사용이 확정된 참가자에게 한 번만 알립니다.
+            foreach (var player in _roster)
+                if (_actors[player] is ISafetyRecoveryParticipant participant)
+                    participant.OnSafetyRecoveryCompleted();
         }
         public void Dispose()
         {

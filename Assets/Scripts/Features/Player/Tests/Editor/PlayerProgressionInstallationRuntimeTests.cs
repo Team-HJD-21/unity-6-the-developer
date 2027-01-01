@@ -7,6 +7,7 @@ using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor;
 using UnityEngine;
@@ -406,6 +407,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     {
         var turret = Spawn("PlayerTurret", Vector3.left * 3);
         var health = turret.GetComponent<PlayerTurretHealth>(); health.TakeDamage(50);
+        float maxHealth = health.MaxHealth;
         var point = (Vector2)turret.GetComponent<SpriteRenderer>().bounds.center;
         _hud.Refresh(_camera, point, false);
         var view = _hud.View;
@@ -413,10 +415,10 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
         var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
         var track = fill.transform.parent.GetComponent<Image>();
-        var background = panel.GetComponent<Image>();
+        var meter = fill.GetComponentInChildren<MissionMeter>(true);
         Assert.That(view.IsVisible, Is.True);
-        Color hoverColor = fill.color;
-        Color hoverTrackColor = track.color;
+        Assert.That(meter, Is.Not.Null);
+        Color hoverColor = meter.color;
         Vector2 hoverSize = track.rectTransform.sizeDelta;
         Vector2 hoverPosition = panel.anchoredPosition;
         Vector3 hoverScale = panel.localScale;
@@ -424,12 +426,12 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         _hud.ShowRepairTarget(turret.transform);
         _hud.Refresh(_camera, offTarget, false);
         Assert.That(view.IsVisible, Is.True);
-        Assert.That(view.HealthRatio, Is.EqualTo(.5f));
-        Assert.That(view.HealthText, Is.EqualTo("50 / 100"));
-        Assert.That(fill.color, Is.EqualTo(hoverColor));
-        Assert.That(track.color, Is.EqualTo(hoverTrackColor));
+        Assert.That(view.HealthRatio, Is.EqualTo((maxHealth - 50f) / maxHealth).Within(.001f));
+        Assert.That(view.HealthText, Is.EqualTo($"{maxHealth - 50f:0} / {maxHealth:0}"));
+        Assert.That(fill.GetComponentInChildren<MissionMeter>(), Is.SameAs(meter));
+        Assert.That(meter.color, Is.EqualTo(hoverColor));
         Assert.That(track.rectTransform.sizeDelta, Is.EqualTo(hoverSize));
-        Assert.That(numbers.isActiveAndEnabled && background.isActiveAndEnabled, Is.True);
+        Assert.That(numbers.isActiveAndEnabled && meter.isActiveAndEnabled, Is.True);
         Assert.That(panel.localScale, Is.EqualTo(hoverScale));
         Canvas.ForceUpdateCanvases();
         Vector2 panelBottom = RectTransformUtility.WorldToScreenPoint(null,
@@ -446,14 +448,14 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         Assert.That(panel.anchoredPosition, Is.EqualTo(repairPosition), "Rotating the barrel must not shift the repair card.");
         health.Repair(25, 1);
         _hud.Refresh(_camera, offTarget, false);
-        Assert.That(view.HealthRatio, Is.EqualTo(.75f));
-        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        Assert.That(view.HealthRatio, Is.EqualTo((maxHealth - 25f) / maxHealth).Within(.001f));
+        Assert.That(view.HealthText, Is.EqualTo($"{maxHealth - 25f:0} / {maxHealth:0}"));
         typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_hud, 0d);
         _hud.Refresh(_camera, offTarget, false);
         Assert.That(view.IsVisible, Is.False);
         _hud.Refresh(_camera, point, false);
         Assert.That(view.IsVisible, Is.True);
-        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        Assert.That(view.HealthText, Is.EqualTo($"{maxHealth - 25f:0} / {maxHealth:0}"));
         Assert.That(panel.localScale, Is.EqualTo(hoverScale));
         Assert.That(panel.anchoredPosition, Is.EqualTo(hoverPosition));
         _hud.ShowRepairTarget(turret.transform);
@@ -467,8 +469,9 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     {
         var turret=Spawn("PlayerTurret",Vector3.left*3);var health=turret.GetComponent<PlayerTurretHealth>();health.TakeDamage(50);
         var point=(Vector2)turret.GetComponentInChildren<SpriteRenderer>().bounds.center;
-        _hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo("50 / 100"));
-        health.Repair(50,1);_hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo("100 / 100"));
+        float maxHealth = health.MaxHealth;
+        _hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo($"{maxHealth - 50f:0} / {maxHealth:0}"));
+        health.Repair(50,1);_hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo($"{maxHealth:0} / {maxHealth:0}"));
         _hud.enabled=false;Assert.That(_hud.View,Is.Null);_hud.enabled=true;Assert.That(_hud.View,Is.Not.Null);
         yield break;
     }

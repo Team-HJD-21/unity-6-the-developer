@@ -1,4 +1,5 @@
 // Player 터렛의 선택·배치 의도와 실제 소유 생성물을 관리합니다.
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 /// <summary>고정 슬롯 선택·설치·회수 체력과 파괴 후 복구를 담당합니다.</summary>
-public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
+public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase, IPlayerTurretRecall
 {
     private const float PreviewCheckInterval = .05f;
 
@@ -42,7 +43,7 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
     public bool IsPending => IsSelecting || IsPlacing;
     public int SelectedSlotIndex => _selectedSlot;
     public string PlacementHint => IsPlacing ? "왼쪽 클릭으로 설치 · 오른쪽 클릭 / Esc로 취소" : "";
-    public override int AvailableCount => _inventory != null ? _inventory.Available : 0;
+    public override int AvailableCount => _replicaInventory?.Available ?? _inventory?.Available ?? 0;
     public int CurrentTurretCount => AvailableCount;
     public int MaxTurretCount => Mathf.Max(1, maxTurretCount);
     public float EffectDamage => turretPrefab != null && turretPrefab.GetComponent<PlayerTurret>() is PlayerTurret turret ? turret.ShotDamage * UpgradeMultiplier : 0;
@@ -55,9 +56,10 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
     public float CurrentCooldownTimer => RemainingCooldown;
     public float SkillCooldown => Mathf.Max(.1f, skillCooldown);
     internal float MaximumRepairSeconds => _inventory?.MaximumRepairSeconds ?? Mathf.Max(0, _maximumRepairSeconds);
-    public bool IsCooldown => _installationRemaining > 0;
-    public float RepairRemaining => _inventory != null ? _inventory.RepairRemaining : 0;
-    public override float RemainingCooldown => AvailableCount > 0 ? _installationRemaining : Mathf.Max(_installationRemaining, RepairRemaining);
+    public bool IsCooldown => (Controller?.ReplicaSkill(Id)?.Cooldown ?? _installationRemaining) > 0;
+    public float RepairRemaining => _replicaInventory?.RepairRemaining ?? _inventory?.RepairRemaining ?? 0;
+    public override float RemainingCooldown => Controller?.ReplicaSkill(Id)?.Cooldown ??
+        (AvailableCount > 0 ? _installationRemaining : Mathf.Max(_installationRemaining, RepairRemaining));
     public override float CooldownDuration => AvailableCount > 0 || RepairRemaining <= _installationRemaining ? SkillCooldown : Mathf.Max(.1f, _maximumRepairSeconds);
     // 사용 입력은 수량·쿨다운 중에도 상태 창을 열 수 있습니다. 실제 설치는 슬롯 선택에서 검사합니다.
     public override bool IsReady => HasPrefab;
@@ -73,22 +75,33 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
     private void Update() => Tick(FieldSimulationTime.DeltaTime(this));
     public void Tick(float elapsed)
     {
-        if (!FieldSimulationTime.CanAdvance(this)) return;
+        if (IsReplica || !FieldSimulationTime.CanAdvance(this)) return;
         if (elapsed <= 0 || float.IsNaN(elapsed) || float.IsInfinity(elapsed)) return;
         _installationRemaining = Mathf.Max(0, _installationRemaining - elapsed);
         _inventory?.Tick(elapsed);
     }
     protected override bool TryActivate()
     {
+        if (ControlState != null && ControlState.IsRemoteCombat)
+        {
+            if (_input.ActiveController is not RemotePlayerInputController remote || !_input.HasAimTarget) return false;
+            int slot = remote.Command.Slot;
+            if (_installationRemaining > 0 || slot >= MaxTurretCount ||
+                _inventory.GetSlot(slot).Status != PlayerTurretInventory.SlotStatus.Available) return false;
+            _selectedSlot = slot;
+            bool deployed = Deploy(GetPlacementPosition(_input.MouseWorldPosition));
+            if (!deployed) CancelPlacement();
+            return deployed;
+        }
         GameInput.ReservePrimaryPointerForPlacement();
         if (IsPending) { CancelPlacement(); return true; }
         _selecting = true;
         return true;
     }
 
-    public PlayerTurretInventory.Slot GetSlot(int index) => _inventory.GetSlot(index);
-    public bool CanSelectSlot(int index) => IsSelecting && CanContinueSelection() && _installationRemaining <= 0 &&
-        index >= 0 && index < MaxTurretCount && _inventory.GetSlot(index).Status == PlayerTurretInventory.SlotStatus.Available;
+    public PlayerTurretInventory.Slot GetSlot(int index) => (_replicaInventory ?? _inventory).GetSlot(index);
+    public bool CanSelectSlot(int index) => IsSelecting && CanContinueSelection() && !IsCooldown &&
+        index >= 0 && index < MaxTurretCount && GetSlot(index).Status == PlayerTurretInventory.SlotStatus.Available;
 
     public bool TrySelectSlot(int index)
     {
@@ -135,9 +148,9 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
     private bool CanContinueSelection() => isActiveAndEnabled && Time.timeScale > 0f && HasPrefab
         && (ControlState == null || ControlState.CanAct)
         && (Controller == null || Controller.CanUse && Controller.Loadout.Contains(Id));
-    private bool CanContinuePlacement() => CanContinueSelection() && _installationRemaining <= 0 &&
+    private bool CanContinuePlacement() => CanContinueSelection() && !IsCooldown &&
         _selectedSlot >= 0 && _selectedSlot < MaxTurretCount &&
-        _inventory.GetSlot(_selectedSlot).Status == PlayerTurretInventory.SlotStatus.Available;
+        GetSlot(_selectedSlot).Status == PlayerTurretInventory.SlotStatus.Available;
 
     /// <summary>커서까지의 거리와 관계없이 플레이어 주변 8칸 중 조준 방향의 한 칸을 반환합니다.</summary>
     public Vector3 GetPlacementPosition(Vector2 pointerPosition)
@@ -152,7 +165,7 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
             float.IsNaN(position.y) || float.IsInfinity(position.y)) return PlayerTurretPlacementResult.InvalidFootprint;
         position.z = transform.position.z;
         Physics2D.SyncTransforms();
-        if (_placementGround == null)
+        if (_placementGround == null || _placementGround.gameObject.scene != gameObject.scene)
             _placementGround = PlayerTurretPlacementRules.FindGround(gameObject.scene);
         return PlayerTurretPlacementRules.Evaluate(turretPrefab, position, gameObject, _placementGround);
     }
@@ -164,8 +177,20 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         if (float.IsNaN(pointerPosition.x) || float.IsInfinity(pointerPosition.x) ||
             float.IsNaN(pointerPosition.y) || float.IsInfinity(pointerPosition.y)) return false;
         Vector3 position = GetPlacementPosition(pointerPosition);
+        return Deploy(position);
+    }
+
+    private bool Deploy(Vector3 position)
+    {
         _placementFeedback = EvaluatePlacement(position);
-        _preview.Refresh(position, _placementFeedback == PlayerTurretPlacementResult.Allowed);
+        if (_preview != null) _preview.Refresh(position, _placementFeedback == PlayerTurretPlacementResult.Allowed);
+        if (ControlState != null && ControlState.IsCombatReplica)
+        {
+            if (_placementFeedback != PlayerTurretPlacementResult.Allowed ||
+                !ControlState.RequestPlacement(Id, position, _selectedSlot)) return false;
+            CancelPlacement();
+            return true;
+        }
         if (_placementFeedback != PlayerTurretPlacementResult.Allowed || !_inventory.TryDeploy(_selectedSlot))
         {
             if (Controller != null) Controller.NotifyPlacementRejected(PlayerSkillDescriptions.TurretPlacementFailure(_placementFeedback));
@@ -197,10 +222,22 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         _placementFeedback = PlayerTurretPlacementResult.Allowed;
     }
 
+    void IPlayerTurretRecall.RecallForSceneTravel()
+    {
+        if (IsReplica) return;
+        CancelPlacement();
+        RemoveProjectiles();
+        // 회수에 성공한 터렛은 즉시 설치 목록에서 빠집니다. 복구 중인 슬롯과 설치 간격은 유지합니다.
+        if (_deployed.Count == 0) return;
+        foreach (var turret in new List<PlayerTurret>(_deployed))
+            if (turret != null) turret.TryReturnToSlot(this);
+    }
+
     public bool TryRecoverNearest()
     {
         if (!isActiveAndEnabled || IsPending || (Controller != null && !Controller.CanRecover)) return false;
         var turret = FindRecoverableTurret();
+        if (IsReplica) return turret != null && Controller != null && Controller.TryRecoverNearest();
         return turret != null && turret.TryRecover(this);
     }
     private PlayerTurret FindRecoverableTurret()
@@ -208,15 +245,28 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         if (!isActiveAndEnabled || IsPending || (Controller != null && !Controller.CanRecover)) return null;
         float distanceLimit = recoveryRange * recoveryRange;
         PlayerTurret nearest = null;
-        foreach (var turret in _deployed)
+        if (IsReplica)
         {
-            if (turret == null || !turret.isActiveAndEnabled || turret.Health == null || !turret.Health.IsAlive) continue;
-            // 커진 본체 바깥에서도 회수할 수 있도록 중심 대신 표면까지의 XY 거리를 사용합니다.
-            float distance = (turret.Health.ApproachPoint(transform.position) - (Vector2)transform.position).sqrMagnitude;
-            if (distance > distanceLimit) continue;
-            nearest = turret; distanceLimit = distance;
+            foreach (var turret in _replicaTurrets) Consider(turret);
+        }
+        else
+        {
+            foreach (var turret in _deployed) Consider(turret);
         }
         return nearest;
+
+        void Consider(PlayerTurret turret)
+        {
+            // 정지된 전장 콜라이더는 거리가 0으로 나올 수 있으므로 보스방에서 먼저 제외합니다.
+            if (turret == null || turret.gameObject.scene != gameObject.scene ||
+                !turret.isActiveAndEnabled || turret.Health == null || !turret.Health.IsAlive) return;
+            // 커진 본체 바깥에서도 회수할 수 있도록 중심 대신 표면까지의 XY 거리를 사용합니다.
+            float distance = (turret.Health.ApproachPoint(transform.position) - (Vector2)transform.position).sqrMagnitude;
+            if (distance > distanceLimit) return;
+            // 같은 거리의 후보는 양쪽에서 슬롯 번호가 작은 터렛을 고릅니다.
+            if (distance == distanceLimit && nearest != null && turret.SlotIndex >= nearest.SlotIndex) return;
+            nearest = turret; distanceLimit = distance;
+        }
     }
     internal bool ReleaseTurret(PlayerTurret turret, float healthRatio)
     {
@@ -230,7 +280,11 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         if (_deployed.Contains(turret)) _inventory.UpdateHealth(turret.SlotIndex, turret.Health.HealthRatio);
     }
 
-    private void OnDisable() => CancelPlacement();
+    private void OnDisable()
+    {
+        CancelPlacement();
+        ClearReplicaTurrets();
+    }
 
     private void OnDestroy()
     {
