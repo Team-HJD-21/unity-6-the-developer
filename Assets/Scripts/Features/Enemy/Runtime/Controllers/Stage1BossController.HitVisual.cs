@@ -11,6 +11,13 @@ public sealed partial class Stage1BossController
     [SerializeField] private SpriteRenderer hitCrack;
     [SerializeField] private Sprite[] sapSprites;
 
+    [Header("피격 나무껍질과 탈진 수액")]
+    [SerializeField] private Color32 lightBarkColor = new Color32(199, 148, 100, 255);
+    [SerializeField] private Color32 darkBarkColor = new Color32(145, 99, 80, 255);
+    [SerializeField, Min(.001f)] private float sapHoldSeconds = .045f;
+    [SerializeField, Min(.001f)] private float sapSpreadSeconds = .055f;
+    [SerializeField] private Color sapColor = new Color(1f, .82f, .6f, 1f);
+
     // 실행 중 참조와 상태
     private bool _sapPending;
     private float _nextSapAt;
@@ -62,7 +69,7 @@ public sealed partial class Stage1BossController
         if (shielded)
         {
             _shieldHitAt = now;
-            EmitHitFragments(transform.TransformPoint(side * .225f, .214f, 0f), side, seed, now,
+            EmitHitFragments(GetBodyVisualPosition(new Vector3(side * .225f, .214f, 0f)), side, seed, now,
                 blightSporeColors, 3);
             return;
         }
@@ -83,7 +90,7 @@ public sealed partial class Stage1BossController
                     startLifetime = .22f + .1f * spread,
                     startSize = .34f + .22f * spread,
                     angularVelocity = side * (240f + spread * 420f),
-                    startColor = i % 2 == 0 ? new Color32(199, 148, 100, 255) : new Color32(145, 99, 80, 255)
+                    startColor = i % 2 == 0 ? lightBarkColor : darkBarkColor
                 }, 1);
             }
         }
@@ -113,12 +120,12 @@ public sealed partial class Stage1BossController
         return ref fragment;
     }
 
-    /// <summary>피격 위치 주변에 방향과 속도가 다른 파편을 뿌린다.</summary>
-    private void EmitHitFragments(Vector3 origin, float side, int seed, float now, Color32[] colors, int count)
+    /// <summary>피격 또는 포효 위치에서 방향과 속도가 다른 파편을 뿌립니다. 포효는 작은 진액 알갱이를 지정하고 피격은 기본 포자를 사용합니다.</summary>
+    private void EmitHitFragments(Vector3 origin, float side, int seed, float now, Color32[] colors, int count, Sprite sprite = null)
     {
         for (int i = 0; i < count; i++)
         {
-            ref HitFragment fragment = ref BeginFragment(origin, now, infectionSporePrefab.sprite);
+            ref HitFragment fragment = ref BeginFragment(origin, now, sprite != null ? sprite : infectionSporePrefab.sprite);
             float speed = SporeVariation(seed + 10 + i);
             fragment.Lifetime = .22f + speed * .10f;
             fragment.Velocity = new Vector2(side * (4f + 5f * speed), 1.5f + 1.7f * i);
@@ -128,8 +135,6 @@ public sealed partial class Stage1BossController
     }
 
     // 진액 연출
-    private const float SapHoldDuration = .045f;
-    private const float SapSpreadDuration = .055f;
 
     /// <summary>탈진 중 피격으로 생긴 균열에서 진액 한 방울을 떨어뜨린다.</summary>
     private void EmitSapDrop(float now)
@@ -140,24 +145,26 @@ public sealed partial class Stage1BossController
         Vector3 origin = transform.TransformPoint(CrackCenter() + new Vector3(x, -.026f));
         ref HitFragment drop = ref BeginFragment(origin, now, sapSprites[1]);
         drop.SapTravelDistance = origin.y - transform.TransformPoint(0f, -.008f, 0f).y;
-        drop.Lifetime = SapHoldDuration + Mathf.Sqrt(drop.SapTravelDistance / 66f) + SapSpreadDuration;
+        drop.Lifetime = sapHoldSeconds + Mathf.Sqrt(drop.SapTravelDistance / 66f) + sapSpreadSeconds;
         UpdateSapDrop(drop, 0f);
     }
 
     /// <summary>진액이 몸에 맺혔다가 떨어지는 동안 위치와 크기를 갱신한다.</summary>
     private void UpdateSapDrop(in HitFragment drop, float age)
     {
-        float landing = drop.Lifetime - SapSpreadDuration;
-        float fall = Mathf.InverseLerp(SapHoldDuration, landing, age);
+        float landing = drop.Lifetime - sapSpreadSeconds;
+        float fall = Mathf.InverseLerp(sapHoldSeconds, landing, age);
         float spread = Mathf.InverseLerp(landing, drop.Lifetime, age);
         var renderer = drop.Renderer;
         renderer.sprite = age >= landing ? sapSprites[0] : fall > 0f && fall < .35f ? sapSprites[2] : sapSprites[1];
         renderer.transform.position = drop.Origin + Vector3.down * (drop.SapTravelDistance * fall * fall);
-        float size = Mathf.Lerp(.32f, .54f, age / SapHoldDuration);
+        float size = Mathf.Lerp(.32f, .54f, age / sapHoldSeconds);
         renderer.transform.localScale = age >= landing
             ? new Vector3(size * (1f + spread * .65f), size * (1f - spread), 1f)
             : Vector3.one * size;
-        renderer.color = new Color(1f, .82f, .6f, 1f - spread);
+        var tint = sapColor;
+        tint.a *= 1f - spread;
+        renderer.color = tint;
     }
 
     // 파편과 균열 갱신

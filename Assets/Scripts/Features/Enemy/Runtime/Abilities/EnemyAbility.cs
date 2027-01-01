@@ -24,7 +24,8 @@ public abstract partial class EnemyAbility : MonoBehaviour
     private double _nextUseTime;
 
     internal void ResetCooldown() => _nextUseTime = 0d;
-    protected bool IsOnCooldown => FieldSimulationTime.Seconds(this) < _nextUseTime;
+    /// <summary>같은 어셈블리의 컨트롤러가 다음 공격을 고를 때 능력 실행과 같은 필드 시각으로 대기 여부를 확인합니다.</summary>
+    protected internal bool IsOnCooldown => FieldSimulationTime.Seconds(this) < _nextUseTime;
     internal virtual bool UsesAttackTrigger => true;
 
     /// <summary>능력 모션이나 지연 실행으로 행동이 잠겨 있는지 반환한다.</summary>

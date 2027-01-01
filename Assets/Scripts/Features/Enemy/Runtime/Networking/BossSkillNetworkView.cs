@@ -1,11 +1,17 @@
 using TeamHJD.Game.Presentation.Scene;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
-/// <summary>공유할 보스 모션을 포효와 땅 구르기로 구분한다.</summary>
-public enum BossSkill : byte { Roar, Stomp }
+/// <summary>서버가 방향과 함께 전달하는 보스 모션입니다. 기존 포효와 땅구르기의 전송 값을 유지합니다.</summary>
+public enum BossSkill : byte
+{
+    Roar, Stomp, Cleave, Backswing, Slam, FissureSlam, RangedSlam,
+    // 기존 번호를 유지하고 첫 휘두르기 뒤의 직선과 부채꼴을 구분해 원격 화면에도 같은 예고를 표시합니다.
+    RetreatSlam, FanSlam
+}
 
-/// <summary>서버가 정한 보스 특수 모션과 원형 예고를 전달한다. 피해 판정은 능력이 담당한다.</summary>
+/// <summary>서버가 정한 보스 모션과 지면 예고를 전달합니다. 피해 판정은 각 능력이 담당합니다.</summary>
 [RequireComponent(typeof(Animator))]
 public sealed class BossSkillNetworkView : NetworkBehaviour
 {
@@ -32,6 +38,8 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     [SerializeField, Min(0.01f)] private float warningSpriteFrameInterval = 0.18f;
     [SerializeField] private float warningZ;
     [SerializeField] private LineRenderer chargeWarning;
+    [Tooltip("돌진 경로에 표시할 균열입니다. 중심 피벗과 같은 크기를 유지하고 오른쪽으로 뻗는 순서로 지정합니다.")]
+    [SerializeField] private Sprite[] chargeWarningFrames;
     [SerializeField] private LineRenderer landingWavePrefab;
     [SerializeField] private SpriteRenderer groundFissurePrefab;
     [SerializeField] private SpriteRenderer looseEarthPrefab;
@@ -40,8 +48,50 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     [SerializeField] private Sprite[] rootFinaleFrames;
     [SerializeField] private Sprite[] rootShockwaveFrames;
     [SerializeField] private TeamHJD.Game.Presentation.GameAudioCue rootImpactSound;
+    [Tooltip("일반 뿌리 파열의 흙과 균열만 강조합니다. 대침식 격자에는 적용하지 않습니다.")]
+    [SerializeField] private Material ruptureWarningMaterial;
     [SerializeField] private Sprite[] rootFissureFrames;
     [SerializeField] private Sprite[] rootEruptionFrames;
+    [Tooltip("지면 파열과 근접 공격의 직선 내려찍기에서 두 종류의 뿌리를 한 칸씩 번갈아 표시합니다. 종류별로 20장입니다.")]
+    [SerializeField] private Sprite[] phase1RuptureFrames;
+
+    [Header("2·3페이즈 트렌트 소환")]
+    [Tooltip("서버가 예약한 순서로 트렌트 최대 네 마리를 표시합니다. 실제 소환수와 발 피벗을 맞춥니다.")]
+    [SerializeField] private SpriteRenderer[] treantEmergenceRenderers;
+    [Tooltip("앞 20장은 소환 직전 1초 동안 몸을 꺼내는 동작입니다. 뒤 10장은 소환 후 0.25초 동안 흙이 가라앉는 동작입니다.")]
+    [SerializeField] private Sprite[] treantEmergenceFrames;
+
+    // 첫 각성은 이 시간만큼 먼저 땅을 파기 시작합니다. 반복 포효는 네 방향 클립의 방출 이벤트를
+    // Roar 상태의 재생 속도로 나눈 시간이 이 값과 같아야 몸을 꺼내는 동작이 끝까지 보입니다.
+    internal const float TreantEmergenceDurationSeconds = 1f;
+    private const int MaxEmergingTreants = 4;
+    private const int SoilFramesPerSecond = 40;
+    private const int SoilFrame = 20;
+    private const int EmergenceFrameCount = 30;
+
+    /// <summary>첫 각성과 반복 포효에서 서버가 고른 최대 네 곳의 발 위치와 시작 시각을 공유해 중도 접속 시 남은 프레임만 표시합니다.</summary>
+    private struct TreantEmergence : INetworkSerializeByMemcpy
+    {
+        public FixedList64Bytes<Vector3> Positions;
+        public double StartedAt;
+        public bool Released;
+    }
+    private readonly NetworkVariable<TreantEmergence> _treantEmergence = new();
+    private EnemySummonAbility _emergenceSource;
+    private bool _emergenceVisible;
+
+    /// <summary>서버가 위치를 예약하기 전에 이번 포효에 필요한 등장 시트와 렌더러가 있는지 검사합니다.</summary>
+    /// <param name="count">현재 페이즈에서 요청하는 소환 수입니다.</param>
+    /// <returns>표시할 수 없으면 거짓을 반환해 기존 방출 시점의 배치로 진행합니다.</returns>
+    internal bool CanShowTreantEmergence(int count)
+    {
+        if (!IsSpawned || !IsServer || count is < 1 or > MaxEmergingTreants ||
+            treantEmergenceFrames is not { Length: EmergenceFrameCount } ||
+            treantEmergenceRenderers == null || treantEmergenceRenderers.Length < count) return false;
+        for (int i = 0; i < count; i++)
+            if (treantEmergenceRenderers[i] == null) return false;
+        return true;
+    }
 
     // 실행 중 참조와 상태
     private static readonly int ColorHash = Shader.PropertyToID("_Color");
@@ -86,15 +136,20 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         public double PreviousImpactAt;
     }
 
-    /// <summary>페이즈 진입 연출에 사용할 단계와 시작 시각을 전달한다.</summary>
+    /// <summary>각 화면이 서버의 첫 각성 시작 시각과 진입 방향에서 현재 자세를 재현합니다. 종료 후에도 페이즈는 유지합니다.</summary>
     internal struct PhaseEntry : INetworkSerializeByMemcpy
     {
         public int Phase;
+        public Vector2 InitialFacing;
         public double StartedAt;
+        public bool IsAwakening;
     }
     private readonly NetworkVariable<GroundWarning> _warning = new();
     private readonly NetworkVariable<PhaseEntry> _phaseEntry = new();
     private readonly NetworkVariable<BossRootInvasion> _rootInvasion = new();
+    // 뿌리 파열은 시전 정보만 동기화합니다. 각 화면은 같은 필드 시각에서 아직 남은 칸만 그립니다.
+    private readonly NetworkVariable<BossRootRupture> _rootRupture = new();
+    private BossRootRupture _currentRupture;
     private BossRootInvasionVisual _rootVisual;
     internal bool HasRootSprites => _rootVisual != null && _rootVisual.IsReady;
     internal PhaseEntry CurrentPhaseEntry => _phaseEntry.Value;
@@ -111,7 +166,10 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     }
     private readonly NetworkVariable<ChargeMotion> _chargeMotion = new();
     internal ChargeMotion CurrentCharge => _chargeMotion.Value;
-    internal bool HasGroundWarning => _visibleWarning.z > 0f;
+    internal bool HasGroundWarning => _visibleWarning.z > 0f ||
+        (_currentRupture.Active && LastGroundImpactAt < _currentRupture.StartedAt);
+    /// <summary>본체가 마지막 뿌리의 잔상에 맞춰 일어나도록 파열이 끝나는 필드 시각을 초 단위로 전달합니다.</summary>
+    internal double RuptureEndsAt => _currentRupture.Active ? _currentRupture.EndsAt : double.NegativeInfinity;
     internal double GroundWarningStartedAt => _warningStartedAt;
     internal double LastGroundImpactAt { get; private set; } = double.NegativeInfinity;
 
@@ -148,7 +206,7 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
             chargeWarning.enabled = false;
             if (_stageBoss != null && TryGetComponent<BossChargeAbility>(out var charge))
                 _attackWarning = new BossAttackWarningVisual(charge, chargeWarning, warningZ,
-                    warningSpriteFrames, groundFissurePrefab, looseEarthPrefab);
+                    warningSpriteFrames, groundFissurePrefab, looseEarthPrefab, chargeWarningFrames);
         }
         if (warningFill != null)
         {
@@ -195,9 +253,11 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     }
 
     // 네트워크 상태 반영과 정리
-    /// <summary>보스가 밀려도 채움 원은 예고한 월드 위치와 반경을 유지한다.</summary>
+    /// <summary>필드 시각에 맞춰 트렌트와 공격 예고를 갱신합니다. 보스가 밀려도 표시 위치는 서버가 정한 월드 좌표에 고정합니다.</summary>
     private void LateUpdate()
     {
+        if (_emergenceVisible || _treantEmergence.Value.Positions.Length > 0)
+            UpdateTreantEmergence(FieldSimulationTime.Seconds(this));
         if (_attackWarning != null && _attackWarning.Active)
             _attackWarning.Tick(FieldSimulationTime.Seconds(this));
         if (warningFill != null && warningFill.enabled && _visibleWarning.z > 0f)
@@ -223,10 +283,14 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
             if (IsServer)
             {
                 _phaseEntry.Value = default;
+                _treantEmergence.Value = default;
                 _exhaustion.Value = default;
                 _rootInvasion.Value = default;
+                _rootRupture.Value = default;
             }
             PrepareRootVisual();
+            _rootRupture.OnValueChanged += OnRootRuptureChanged;
+            OnRootRuptureChanged(default, _rootRupture.Value);
         }
         _followUpWarnings.OnListChanged += OnFollowUpChanged;
         DrawFollowUpWarnings();
@@ -244,14 +308,17 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
             if (circle != null) circle.enabled = false;
         _warning.OnValueChanged -= OnWarningChanged;
         _chargeMotion.OnValueChanged -= OnChargeMotionChanged;
+        _rootRupture.OnValueChanged -= OnRootRuptureChanged;
         ClearAttackVisuals();
         base.OnNetworkDespawn();
     }
 
-    /// <summary>탈진이나 사망으로 중단된 공격의 예고와 파열 효과를 지운다.</summary>
+    /// <summary>탈진이나 사망으로 포효 또는 공격이 중단되면 임시 트렌트와 공격 예고, 파열 효과를 지웁니다.</summary>
     internal void ClearAttackVisuals()
     {
+        CancelTreantEmergence();
         _rootVisual?.Clear();
+        _currentRupture = default;
         LastGroundImpactAt = double.NegativeInfinity;
         DrawWarning(default);
         _attackWarning?.HideCharge();
@@ -260,8 +327,12 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         if (groundRupture != null) groundRupture.Clear();
     }
 
-    /// <summary>비활성화할 때 대침식 연출을 정리한다.</summary>
-    private void OnDisable() => _rootVisual?.Clear();
+    /// <summary>비활성화할 때 대침식과 방출 대기 중인 트렌트의 임시 표시를 정리합니다.</summary>
+    private void OnDisable()
+    {
+        CancelTreantEmergence();
+        _rootVisual?.Clear();
+    }
 
     /// <summary>파괴 전에 대침식이 사용한 화면 효과를 해제한다.</summary>
     public override void OnDestroy()
@@ -270,28 +341,57 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         base.OnDestroy();
     }
 
-    // 뿌리 대침식
-    /// <summary>대침식에 사용할 균열과 뿌리 연출을 준비한다.</summary>
+    // [뿌리 파열과 대침식]
+    /// <summary>최종보스가 두 패턴에 공용으로 사용할 균열과 뿌리 연출을 준비합니다.</summary>
     private void PrepareRootVisual()
     {
         if (chargeWarning != null)
             _rootVisual ??= new BossRootInvasionVisual(chargeWarning, warningZ,
                 rootSpreadFrames, rootFissureFrames, rootEruptionFrames,
-                rootFinaleFrames, rootShockwaveFrames, rootImpactSound);
+                rootFinaleFrames, rootShockwaveFrames, rootImpactSound,
+                _stageBoss != null ? _stageBoss.RootSporeSprite : null, ruptureWarningMaterial);
         if (!HasRootSprites) Debug.LogError("Stage1Boss의 뿌리 대침식 스프라이트를 확인하세요.", this);
     }
 
-    /// <summary>서버에서 확정한 대침식 위치와 시전 시각을 공유한다.</summary>
+    /// <summary>땅구르기 능력이 뿌리 파열을 시작하거나 종료할 때 서버에서 한 번씩 전송합니다.</summary>
+    /// <param name="cast">발 위치와 방향, 필드 시작 시각과 측면 갈래 사용 여부가 고정된 시전 정보입니다. 취소와 종료에는 기본값을 전달합니다.</param>
+    internal void SyncRootRupture(BossRootRupture cast)
+    {
+        if (IsSpawned && IsServer) _rootRupture.Value = cast;
+        else if (!IsSpawned && NetworkManager?.IsListening != true) OnRootRuptureChanged(_currentRupture, cast);
+    }
+
+    /// <summary>중도 접속과 시전 변경 시 본체의 준비 자세를 맞추고 종료 즉시 지면 표시를 회수합니다.</summary>
+    private void OnRootRuptureChanged(BossRootRupture previous, BossRootRupture current)
+    {
+        _currentRupture = current;
+        if (current.Active) _warningStartedAt = current.StartedAt;
+        else if (previous.Active) _rootVisual?.Clear();
+    }
+
+    /// <summary>서버에서 확정한 대침식 위치와 시전 시각을 공유합니다.</summary>
     internal void SyncRootInvasion(BossRootInvasion cast)
     {
         if (IsSpawned && IsServer) _rootInvasion.Value = cast;
     }
 
-    /// <summary>본체와 같은 필드 시각으로 대침식의 각 파동을 표시한다.</summary>
+    /// <summary>본체가 매 프레임 전달한 시각에 맞춰 뿌리 파열 또는 대침식의 남은 지면 효과를 그립니다.</summary>
+    /// <param name="now">현재 필드 시각입니다. 단위는 초입니다.</param>
+    /// <param name="cast">본체의 전용 모션에 사용할 대침식 정보입니다.</param>
+    /// <returns>대침식 전용 모션이 필요할 때만 true입니다. 뿌리 파열에는 기존 땅구르기 모션을 유지합니다.</returns>
     internal bool DrawRootInvasion(double now, out BossRootInvasion cast)
     {
-        // 본체는 첫 균열 전부터 마지막 뿌리가 사라질 때까지 같은 시전 시각을 사용한다.
         cast = _rootInvasion.Value;
+        if (isActiveAndEnabled && HasRootSprites && _currentRupture.Active)
+        {
+            // 발을 내리는 시각은 첫 칸에만 맞춥니다. 후속 칸마다 본체와 파편을 다시 재생하지 않습니다.
+            double firstImpact = _currentRupture.ImpactAt(0);
+            if (now >= firstImpact) LastGroundImpactAt = firstImpact;
+            // 중도 접속해도 현재 보스의 모션과 무관하게 시전 시 확정한 1·2페이즈의 뿌리 시트를 유지합니다.
+            var frames = _currentRupture.Enhanced ? null : phase1RuptureFrames;
+            _rootVisual.DrawRupture(_currentRupture, now, frames);
+            return false;
+        }
         if (!isActiveAndEnabled || !cast.Active || now >= cast.EndsAt || !HasRootSprites)
         {
             _rootVisual?.Clear();
@@ -302,40 +402,209 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         return true;
     }
 
+    // [트렌트 소환 연출]
+    /// <summary>서버가 소환 1초 전에 확정한 위치만 표시합니다. 실제 소환과 피해 판정은 기존 능력에서 처리합니다.</summary>
+    /// <param name="positions">보행면 위에 확보한 최대 네 곳의 월드 좌표입니다.</param>
+    /// <param name="source">실제 방출 시점과 취소 여부를 확인할 소환 능력입니다.</param>
+    internal void BeginTreantEmergence(Vector3[] positions, EnemySummonAbility source)
+    {
+        if (!CanShowTreantEmergence(positions.Length)) return;
+        _emergenceSource = source;
+        var state = new TreantEmergence { StartedAt = FieldSimulationTime.Seconds(this) };
+        foreach (var position in positions) state.Positions.Add(position);
+        _treantEmergence.Value = state;
+    }
+
+    /// <summary>방출 전에는 땅을 짚는 마지막 자세에서 기다리고, 서버가 소환을 처리한 프레임부터 흙만 표시합니다.</summary>
+    /// <param name="now">일시 정지와 배속을 반영한 필드 시각입니다. 단위는 초입니다.</param>
+    private void UpdateTreantEmergence(double now)
+    {
+        var state = _treantEmergence.Value;
+        if (state.Positions.Length == 0 || IsExposed || _stageBoss == null || !_stageBoss.isActiveAndEnabled)
+        {
+            CancelTreantEmergence();
+            return;
+        }
+
+        if (IsServer && !state.Released)
+        {
+            if (_emergenceSource == null || !_emergenceSource.IsExecuting)
+            {
+                CancelTreantEmergence();
+                return;
+            }
+            if (!_emergenceSource.HasPlannedSummons)
+            {
+                state.Released = true;
+                state.StartedAt = now;
+                _treantEmergence.Value = state;
+            }
+        }
+
+        float elapsedSeconds = (float)System.Math.Max(0d, now - state.StartedAt);
+        DrawTreantEmergence(elapsedSeconds, state.Released, state.Positions);
+    }
+
+    /// <summary>땅을 짚는 순간을 개체별로 엇갈리게 하고, 남은 시간에는 모두 마지막 자세까지 몸을 일으킵니다.</summary>
+    /// <param name="elapsedSeconds">땅을 파기 시작한 뒤 흐른 필드 시간입니다. 단위는 초입니다.</param>
+    /// <param name="index">서버가 예약한 위치의 순서입니다. 좌우 두 마리의 동작부터 구분합니다.</param>
+    /// <returns>방출이 늦어져도 흙만 남은 프레임으로 넘어가지 않는 본체 프레임 번호입니다.</returns>
+    private static int GetTreantBodyFrame(float elapsedSeconds, int index)
+    {
+        const int handPlantFrame = 10;
+        // 흙이 갈라지는 앞부분에 35~47%를 쓰고, 팔로 몸을 밀어 올리는 뒷부분에 더 긴 시간을 둡니다.
+        // 두 번째 쌍의 첫 자세가 앞 쌍과 같은 프레임으로 내림되지 않도록 간격을 조정합니다.
+        float handPlantRatio = index switch { 0 => .35f, 1 => .43f, 2 => .385f, _ => .47f };
+        float handPlantTime = TreantEmergenceDurationSeconds * handPlantRatio;
+        if (elapsedSeconds < handPlantTime)
+            return Mathf.FloorToInt(handPlantFrame * (elapsedSeconds / handPlantTime));
+
+        float progress = (elapsedSeconds - handPlantTime) / (TreantEmergenceDurationSeconds - handPlantTime);
+        return Mathf.Min(SoilFrame - 1, handPlantFrame + Mathf.FloorToInt(progress * (SoilFrame - handPlantFrame)));
+    }
+
+    /// <summary>방출 전에는 몸을 꺼내고, 방출 후에는 같은 위치에서 흙이 가라앉는 동작만 재생합니다.</summary>
+    /// <param name="elapsedSeconds">예고 또는 실제 방출 이후 흐른 필드 시간입니다. 단위는 초입니다.</param>
+    /// <param name="released">서버가 소환을 처리하면 참입니다. 이때부터 실제 트렌트가 본체를 표시합니다.</param>
+    /// <param name="positions">생존 상한과 배치 검사를 통과한 소환 지점입니다. 순서대로 렌더러에 대응합니다.</param>
+    private void DrawTreantEmergence(float elapsedSeconds, bool released, FixedList64Bytes<Vector3> positions)
+    {
+        int soilFrame = SoilFrame + Mathf.FloorToInt(elapsedSeconds * SoilFramesPerSecond);
+        if (released && soilFrame >= EmergenceFrameCount)
+        {
+            CancelTreantEmergence();
+            return;
+        }
+        if (treantEmergenceRenderers == null || treantEmergenceFrames is not { Length: EmergenceFrameCount }) return;
+        _emergenceVisible = true;
+        var player = released ? null : Stage1BossController.GetFollowedPlayer();
+        for (int i = 0; i < treantEmergenceRenderers.Length; i++)
+        {
+            var layer = treantEmergenceRenderers[i];
+            if (layer == null) continue;
+            if (i >= positions.Length)
+            {
+                layer.enabled = false;
+                continue;
+            }
+
+            int frame = released ? soilFrame : GetTreantBodyFrame(elapsedSeconds, i);
+            var sprite = treantEmergenceFrames[frame];
+            layer.enabled = sprite != null;
+            if (!layer.enabled) continue;
+            layer.transform.SetPositionAndRotation(positions[i], Quaternion.identity);
+            if (layer.sprite != sprite)
+            {
+                layer.sprite = sprite;
+                layer.sortingLayerName = frame < SoilFrame ? "Entities" : "Default";
+                layer.sortingOrder = frame < SoilFrame ? 0 : 29999;
+            }
+            // 같은 프레임을 유지하는 동안에도 플레이어가 걸어 나올 수 있습니다. 흙은 지면에만 표시합니다.
+            Color tint = layer.color;
+            float height = frame < 3 ? 0f : frame < 10 ? 18f : frame < 15 ? 30f : 44f;
+            tint.a = released || height == 0f ? 1f : Stage1BossController.GetTreantOpacity(layer.transform, player, height);
+            layer.color = tint;
+        }
+    }
+
+    /// <summary>포효 중단, 사망 및 네트워크 해제 시 실제 소환수는 유지하고 임시 표시와 서버 예약 정보만 제거합니다.</summary>
+    internal void CancelTreantEmergence()
+    {
+        _emergenceSource = null;
+        if (IsSpawned && IsServer && _treantEmergence.Value.Positions.Length != 0) _treantEmergence.Value = default;
+        if (!_emergenceVisible) return;
+        _emergenceVisible = false;
+        foreach (var layer in treantEmergenceRenderers)
+            if (layer != null) layer.enabled = false;
+    }
+
     // 페이즈 진입과 공격 모션
-    /// <summary>새 페이즈의 진입 시각을 기록하고 포효 모션을 재생한다.</summary>
-    internal void PlayPhaseRoar(int phase)
-    {
-        // 전환 시각은 실제 포효 시작 때 한 번만 기록한다. 다음 사이클의 포효는 일반 소환이다.
-        if (!IsSpawned || !IsServer) return;
-        if (phase >= 2 && phase > CurrentPhaseEntry.Phase)
-            _phaseEntry.Value = new PhaseEntry { Phase = phase, StartedAt = FieldSimulationTime.Seconds(this) };
-        PlaySkill(BossSkill.Roar);
-    }
-
-    /// <summary>서버에서 한 번 재생한 뒤 다른 클라이언트에 동일 모션과 방향을 전달한다.</summary>
-    public void PlaySkill(BossSkill skill)
+    /// <summary>서버가 새 페이즈의 첫 소환을 시작할 때만 각성 정보를 게시합니다. 일반 포효 클립의 이벤트는 실행하지 않습니다.</summary>
+    /// <param name="phase">진입할 페이즈입니다.</param>
+    /// <param name="initialFacing">소환 대상으로 시선을 바꾸기 전의 네 방향 중 하나입니다.</param>
+    /// <param name="startedAt">서버가 소환 능력을 시작한 필드 시각입니다. 단위는 초입니다.</param>
+    internal void BeginAwakening(int phase, Vector2 initialFacing, double startedAt)
     {
         if (!IsSpawned || !IsServer) return;
-        float x = animator.GetFloat(MoveXHash);
-        float y = animator.GetFloat(MoveYHash);
-        ApplySkill(skill, x, y);
-        PlaySkillRpc(skill, x, y);
+        _phaseEntry.Value = new PhaseEntry
+        {
+            Phase = phase, InitialFacing = initialFacing, StartedAt = startedAt, IsAwakening = true
+        };
     }
 
-    /// <summary>클라이언트에서 탈진 중이 아닐 때 전달받은 공격 모션을 재생한다.</summary>
+    /// <summary>서버가 각성을 완료하거나 보스를 비활성화할 때 이전 모션을 다시 재생하지 않도록 표시합니다.</summary>
+    internal void EndAwakening()
+    {
+        if (!IsSpawned || !IsServer || !CurrentPhaseEntry.IsAwakening) return;
+        var entry = CurrentPhaseEntry;
+        entry.IsAwakening = false;
+        _phaseEntry.Value = entry;
+    }
+
+    /// <summary>서버가 능력 시작 시 모션을 한 번 재생하고 같은 동작과 방향을 클라이언트에 전달합니다.</summary>
+    /// <param name="skill">근접 연타 순서 또는 사용한 능력에 대응하는 모션입니다.</param>
+    /// <param name="direction">내려찍기에는 균열의 실제 방향을 사용합니다. 생략하면 현재 애니메이터 방향을 사용합니다.</param>
+    public void PlaySkill(BossSkill skill, Vector2 direction = default)
+    {
+        if (!IsSpawned || !IsServer) return;
+        if (direction == Vector2.zero)
+            direction = new Vector2(animator.GetFloat(MoveXHash), animator.GetFloat(MoveYHash));
+        Vector2 origin = transform.position;
+        ApplySkill(skill, direction, origin);
+        PlaySkillRpc(skill, direction, origin);
+    }
+
+    /// <summary>서버에서 이미 재생한 호스트와 탈진 중인 클라이언트를 제외하고 모션을 재생합니다.</summary>
+    /// <param name="skill">서버가 정한 공격 모션입니다.</param>
+    /// <param name="direction">공격을 시작한 방향입니다. 지면 균열은 대각선도 그대로 유지합니다.</param>
+    /// <param name="origin">서버에서 공격을 시작한 보스의 발 위치입니다.</param>
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-    private void PlaySkillRpc(BossSkill skill, float moveX, float moveY)
+    private void PlaySkillRpc(BossSkill skill, Vector2 direction, Vector2 origin)
     {
-        if (!IsServer && !IsExposed) ApplySkill(skill, moveX, moveY);
+        if (IsServer) return;
+
+        // 탈진 해제 값보다 첫 공격이 먼저 도착해도 화면에서 이미 일어났다면 해당 공격을 표시합니다.
+        var exhaustion = CurrentExhaustion;
+        if (exhaustion.Duration > 0f && FieldSimulationTime.Seconds(this) < exhaustion.EndsAt) return;
+        ApplySkill(skill, direction, origin);
     }
 
-    /// <summary>바라보는 방향을 적용한 뒤 포효나 땅 구르기를 재생한다.</summary>
-    private void ApplySkill(BossSkill skill, float moveX, float moveY)
+    /// <summary>서버와 각 클라이언트가 공격 시작 방향을 적용하고 해당 모션을 한 번 재생합니다.</summary>
+    /// <param name="skill">서버가 선택한 모션입니다.</param>
+    /// <param name="direction">공격을 시작한 방향입니다. 지면 균열은 대각선도 그대로 유지합니다.</param>
+    /// <param name="origin">서버에서 공격을 시작한 보스의 발 위치입니다.</param>
+    private void ApplySkill(BossSkill skill, Vector2 direction, Vector2 origin)
     {
-        animator.SetFloat(MoveXHash, moveX);
-        animator.SetFloat(MoveYHash, moveY);
+        Vector2 facing = direction == Vector2.zero ? Vector2.zero : EnemyAnimation.GetAnimationDirection(direction);
+        animator.SetFloat(MoveXHash, facing.x);
+        animator.SetFloat(MoveYHash, facing.y);
+        if (skill is BossSkill.Cleave or BossSkill.Backswing or BossSkill.Slam or BossSkill.FissureSlam or BossSkill.RangedSlam
+            or BossSkill.RetreatSlam or BossSkill.FanSlam)
+        {
+            // 모션과 방향을 같은 RPC로 받으므로 일반 적의 공격 RPC를 추가로 보내지 않습니다.
+            if (_stageBoss != null) _stageBoss.PlayMeleeAnimation(skill, direction, origin);
+            return;
+        }
         animator.SetTrigger(skill == BossSkill.Roar ? RoarHash : StompHash);
+    }
+
+    /// <summary>3페이즈 전환 균열에 대침식의 확산 프레임을 제공합니다. 내려찍기의 전용 시트가 빠진 경우에도 사용합니다.</summary>
+    /// <param name="progress">확산부터 소멸까지 0에서 1로 변하는 진행률입니다.</param>
+    /// <returns>해당 시각의 지면 스프라이트입니다. 프레임이 없으면 null입니다.</returns>
+    internal Sprite GetRootSpreadFrame(float progress) =>
+        rootSpreadFrames is { Length: > 0 }
+            ? rootSpreadFrames[Mathf.RoundToInt(Mathf.Clamp01(progress) * (rootSpreadFrames.Length - 1))]
+            : null;
+
+    /// <summary>본체가 직선 내려찍기를 표시할 때 지면 파열에 연결된 두 종류의 뿌리를 번갈아 제공합니다.</summary>
+    /// <param name="index">보스에게 가장 가까운 뿌리부터 매긴 순서입니다. 0부터 시작합니다.</param>
+    /// <param name="progress">해당 뿌리가 솟아오른 뒤 사라질 때까지의 진행률입니다.</param>
+    /// <returns>재생 구간 밖이거나 시트가 없으면 null을 반환해 해당 뿌리를 숨깁니다.</returns>
+    internal Sprite GetSlamRootFrame(int index, float progress)
+    {
+        const int frameCount = 20;
+        if (progress < 0f || progress >= 1f || phase1RuptureFrames?.Length != 2 * frameCount) return null;
+        return phase1RuptureFrames[(index & 1) * frameCount + (int)(progress * frameCount)];
     }
 
     // 지면 공격 예고와 파열
@@ -364,28 +633,33 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         else if (!IsSpawned && NetworkManager?.IsListening != true) DrawWarning(default);
     }
 
-    /// <summary>타격 위치만 전달하며 피해는 서버의 능력에서 한 번 처리한다.</summary>
-    public void PlayGroundRupture(Vector2 center, float radius, int count = 1, int seed = 0)
+    /// <summary>서버의 피해 판정에 사용한 가시 배치와 높이 연출을 각 화면에 전달합니다.</summary>
+    /// <param name="center">예고한 배치의 기준 월드 좌표입니다.</param>
+    /// <param name="radius">각 가시의 월드 반경입니다.</param>
+    /// <param name="count">실제로 타격할 가시 수입니다.</param>
+    /// <param name="seed">예고 때 서버가 고정한 배치 값입니다.</param>
+    /// <param name="raiseSpikes">2페이즈의 두 번째 파동일 때 가시만 더 높게 표시합니다.</param>
+    public void PlayGroundRupture(Vector2 center, float radius, int count = 1, int seed = 0, bool raiseSpikes = false)
     {
         if (!IsSpawned && NetworkManager?.IsListening != true)
         {
-            PlayGroundRuptures(center, radius, count, seed);
+            PlayGroundRuptures(center, radius, count, seed, raiseSpikes);
             return;
         }
         if (!IsSpawned || !IsServer) return;
-        PlayGroundRuptureRpc(center, radius, count, seed);
+        PlayGroundRuptureRpc(center, radius, count, seed, raiseSpikes);
     }
 
-    /// <summary>탈진 중이 아니면 전달받은 가시 배치에 맞춰 파열 연출을 재생한다.</summary>
+    /// <summary>탈진 중이 아니면 서버가 타격 시점에 전달한 위치와 높이로 파열을 재생합니다.</summary>
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-    private void PlayGroundRuptureRpc(Vector2 center, float radius, int count, int seed)
+    private void PlayGroundRuptureRpc(Vector2 center, float radius, int count, int seed, bool raiseSpikes)
     {
         if (IsExposed) return;
-        PlayGroundRuptures(center, radius, count, seed);
+        PlayGroundRuptures(center, radius, count, seed, raiseSpikes);
     }
 
-    /// <summary>같은 파동에 속한 가시가 예고했던 위치에서 솟도록 배치한다.</summary>
-    private void PlayGroundRuptures(Vector2 center, float radius, int count, int seed)
+    /// <summary>예고한 배치 값을 피해 판정과 같은 방식으로 풀어 가시마다 월드 좌표와 높이 연출을 지정합니다.</summary>
+    private void PlayGroundRuptures(Vector2 center, float radius, int count, int seed, bool raiseSpikes)
     {
         LastGroundImpactAt = FieldSimulationTime.Seconds(this);
         if (groundRupture == null) return;
@@ -395,7 +669,7 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         for (int i = 0; i < count; i++)
         {
             Vector2 point = GroundStrikeLayout.GetGroundStrikeCenter(center, radius, count, seed, i);
-            groundRupture.Play(point, radius);
+            groundRupture.Play(point, radius, raiseSpike: raiseSpikes);
         }
     }
 
@@ -481,7 +755,8 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     /// <summary>돌진 단계가 바뀌면 경로 예고를 갱신한다.</summary>
     private void OnChargeMotionChanged(ChargeMotion previous, ChargeMotion current) => DrawChargeWarning(current);
 
-    /// <summary>돌진 준비 중에만 고정된 진행 경로를 표시한다.</summary>
+    /// <summary>서버가 예고한 방향과 준비 시간을 전달하고, 실제 이동이 시작되면 전체 경로 표시를 지웁니다.</summary>
+    /// <param name="motion">현재 동기화된 돌진 단계, 시작 위치, 변위와 필드 시각입니다.</param>
     private void DrawChargeWarning(ChargeMotion motion)
     {
         if (chargeWarning == null) return;

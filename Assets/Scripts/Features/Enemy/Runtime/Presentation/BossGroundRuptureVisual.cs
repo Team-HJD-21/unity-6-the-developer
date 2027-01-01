@@ -2,7 +2,11 @@ using System;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
-/// <summary>예고가 끝난 월드 위치에서 가시 프레임을 재생한다. 피해와 충돌은 처리하지 않는다.</summary>
+/// <summary>
+/// 보스 네트워크 뷰가 타격을 알리면 예고한 지점에서 가시를 재생합니다.
+/// 트렌트는 타격 순간 본체의 파편을 한 번 내보내고 뿌리 자국을 남깁니다. 슬라임 킹은 전용 점액을 사용합니다.
+/// 피해와 충돌은 각 능력이 판정하며, 연출은 필드 시각에 맞춰 진행합니다.
+/// </summary>
 public sealed class BossGroundRuptureVisual : MonoBehaviour
 {
     // Inspector 설정과 제작 참조
@@ -18,22 +22,25 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
     // 실행 중 참조와 상태
     private double[] _startedAt;
     private Vector3[] _centers;
-    private float[] _scales;
+    // 가시별로 타격 시점의 가로·세로 배율을 보관해 후속 가시가 앞선 파동의 높이를 바꾸지 않게 합니다.
+    private Vector2[] _scales;
     private int _next;
     private SlimeMidbossVisual _slimeVisual;
+    private Stage1BossController _treant;
     private SpriteRenderer[] _groundScars;
 
     public bool IsConfigured => frames != null && frames.Length > 0 && renderers != null && renderers.Length > 0;
 
     // Unity 생명주기
-    /// <summary>가시 렌더러마다 재생 시각과 위치, 크기를 기록할 공간을 준비한다.</summary>
+    /// <summary>보스별 파편 연출을 연결하고 가시별 재생 시각과 위치, 크기를 기록할 공간을 준비합니다.</summary>
     private void Awake()
     {
         TryGetComponent(out _slimeVisual);
+        TryGetComponent(out _treant);
         int count = renderers != null ? renderers.Length : 0;
         _startedAt = new double[count];
         _centers = new Vector3[count];
-        _scales = new float[count];
+        _scales = new Vector2[count];
         _groundScars = new SpriteRenderer[count];
         for (int i = 0; i < count; i++)
             _groundScars[i] = FindGroundScar(renderers[i]);
@@ -48,17 +55,28 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
     }
 
     // 외부 호출과 상태 변경
-    /// <summary>연속 원이 겹쳐도 이전 가시를 유지하도록 연결된 렌더러를 순환 사용한다.</summary>
-    public void Play(Vector2 center, float radius, bool playImpact = true)
+    /// <summary>예고가 끝난 위치에서 한 번만 파편을 뿌리고, 파동이 겹쳐도 이전 가시가 남도록 렌더러를 순환 사용합니다.</summary>
+    /// <param name="center">피해 판정에 사용한 월드 중심입니다.</param>
+    /// <param name="radius">예고와 같은 월드 반경입니다.</param>
+    /// <param name="playImpact">가시가 솟는 순간에 파편 또는 점액을 함께 재생할지 정합니다.</param>
+    /// <param name="raiseSpike">2페이즈 후속 파동에서 가시를 높이고 파편을 더 흩뿌릴지 정합니다.</param>
+    public void Play(Vector2 center, float radius, bool playImpact = true, bool raiseSpike = false)
     {
         if (!IsConfigured || _startedAt == null) return;
         int slot = _next++ % renderers.Length;
         if (renderers[slot] == null) return;
         _startedAt[slot] = FieldSimulationTime.Seconds(this);
         _centers[slot] = new Vector3(center.x, center.y, transform.position.z);
-        _scales[slot] = radius * 2f / spriteDiameter;
+        float scale = radius * 2f / spriteDiameter;
+        _scales[slot] = Vector2.one * scale;
         if (_groundScars[slot] != null)
         {
+            // 가시의 자식인 원형 자국은 부모의 세로 확대를 상쇄합니다. 같은 렌더러가 일반 가시로 돌아올 때도 복원합니다.
+            float height = raiseSpike ? 1.18f : 1f;
+            _scales[slot].y *= height;
+            Transform scar = _groundScars[slot].transform;
+            Vector3 size = scar.localScale;
+            scar.localScale = new Vector3(size.x, size.x / height, size.z);
             DrawTreantSpike(slot, 0f);
         }
         else
@@ -67,7 +85,14 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
             renderers[slot].enabled = true;
         }
         Place(slot);
-        if (!playImpact || impactParticles == null) return;
+        if (!playImpact) return;
+        // 트렌트는 가시마다 별도 파티클 시스템을 만들지 않고 본체의 월드 공간 파편을 공유합니다.
+        if (_treant != null)
+        {
+            _treant.EmitSpikeDebris(center, raiseSpike);
+            return;
+        }
+        if (impactParticles == null) return;
         if (_slimeVisual != null)
             _slimeVisual.SplashOnRupture(impactParticles, _centers[slot], radius);
         else
@@ -123,10 +148,12 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
         }
     }
 
-    /// <summary>트렌트 가시가 솟고 흙먼지가 가라앉는 구간에 맞춰 프레임을 선택한다.</summary>
+    /// <summary>타격 직후 뿌리 아래를 어둡게 눌러 솟는 가시를 드러내고, 흙먼지가 가라앉을 때 자국을 지웁니다.</summary>
+    /// <param name="slot">같은 위치에 배치한 가시와 뿌리 자국의 공통 인덱스입니다.</param>
+    /// <param name="elapsed">타격부터 흐른 필드 시간입니다. 단위는 초입니다.</param>
     private void DrawTreantSpike(int slot, float elapsed)
     {
-        // 배열은 시트 02번부터 시작한다. 05~13번은 20ms 간격, 14~15번은 흙먼지가 퍼지는 구간이다.
+        // 배열은 시트 02번부터 시작합니다. 05~13번은 20ms 간격이며 14~15번에서 흙먼지가 퍼집니다.
         const float peak = .18f, retract = .26f, buried = .50f, cleared = .72f;
         var spike = renderers[slot];
         spike.enabled = elapsed < buried;
@@ -139,19 +166,23 @@ public sealed class BossGroundRuptureVisual : MonoBehaviour
         }
         var scar = _groundScars[slot];
         scar.enabled = elapsed < cleared;
-        float opacity = Mathf.SmoothStep(1f, .6f, elapsed / .14f);
-        opacity *= 1f - Mathf.SmoothStep(0f, 1f, (elapsed - retract) / (cleared - retract));
-        scar.color = new Color(1f, 1f, 1f, opacity);
+        // 예고 마지막 장의 밝은 색을 그대로 남기면 다음 파동의 위험 지점과 혼동할 수 있습니다.
+        // 외곽선과 피벗은 그대로 두고 타격 순간의 짙은 그림자를 흙빛으로 풀어 줍니다.
+        Color soil = Color.Lerp(new Color32(109, 76, 59, 255), new Color32(206, 173, 139, 153),
+            Mathf.SmoothStep(0f, 1f, elapsed / .14f));
+        soil.a *= 1f - Mathf.SmoothStep(0f, 1f, (elapsed - retract) / (cleared - retract));
+        scar.color = soil;
     }
 
-    /// <summary>보스의 이동·확대와 분리해 예고한 위치와 지름을 유지한다.</summary>
+    /// <summary>보스의 이동과 확대를 상쇄하고 타격 시점의 가시 높이와 예고 중심을 유지합니다.</summary>
+    /// <param name="slot">현재 가시의 월드 중심과 표시 배율을 보관한 인덱스입니다.</param>
     private void Place(int slot)
     {
         Transform visual = renderers[slot].transform;
         visual.SetPositionAndRotation(_centers[slot], Quaternion.identity);
         Vector3 parent = visual.parent != null ? visual.parent.lossyScale : Vector3.one;
-        visual.localScale = new Vector3(_scales[slot] / Mathf.Max(.0001f, Mathf.Abs(parent.x)),
-            _scales[slot] / Mathf.Max(.0001f, Mathf.Abs(parent.y)), 1f / Mathf.Max(.0001f, Mathf.Abs(parent.z)));
+        visual.localScale = new Vector3(_scales[slot].x / Mathf.Max(.0001f, Mathf.Abs(parent.x)),
+            _scales[slot].y / Mathf.Max(.0001f, Mathf.Abs(parent.y)), 1f / Mathf.Max(.0001f, Mathf.Abs(parent.z)));
     }
 
     // 파열 연출 정리

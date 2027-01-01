@@ -1,6 +1,9 @@
 using UnityEngine;
 
-/// <summary>Stage 1 트렌트의 돌진 경로와 지면 균열을 필드 시각에 맞춰 그린다. 판정은 능력에 남긴다.</summary>
+/// <summary>
+/// BossSkillNetworkView가 전달한 경로와 필드 시각으로 Stage 1 트렌트의 돌진과 지면 균열을 표시합니다.
+/// 각 화면에서 같은 시각의 프레임을 선택하며 실제 피해 범위는 능력에서 결정합니다.
+/// </summary>
 internal sealed class BossAttackWarningVisual
 {
     // 실행 중 참조와 상태
@@ -9,6 +12,8 @@ internal sealed class BossAttackWarningVisual
     private readonly float _z;
     private readonly LineRenderer[] _edges;
     private readonly SpriteRenderer[] _arrows;
+    // 돌진마다 새 렌더러를 만들지 않고 첫 방향 표시를 전체 경로의 균열로 사용합니다.
+    private readonly Sprite[] _chargeFrames;
     private readonly SpriteRenderer[] _cracks = new SpriteRenderer[4];
     private SpriteRenderer _previousCrack;
     private Vector2 _previousCenter;
@@ -33,9 +38,16 @@ internal sealed class BossAttackWarningVisual
     internal bool Active => _count > 0 || _strip.enabled;
 
     // 생성자
-    /// <summary>돌진 경로와 지면 균열에 사용할 렌더러와 프리팹을 연결한다.</summary>
+    /// <summary>돌진 경로와 지면 균열에 사용할 렌더러를 연결하고 예고 프레임의 누락 여부를 한 번 검사합니다.</summary>
+    /// <param name="charge">각 방향의 실제 공격 범위를 계산하는 능력입니다.</param>
+    /// <param name="strip">지면에 표시할 돌진 경로와 자식 렌더러의 기준입니다.</param>
+    /// <param name="z">지면 예고의 월드 깊이입니다.</param>
+    /// <param name="fissureFrames">땅구르기 예고에 사용할 균열 프레임입니다.</param>
+    /// <param name="fissurePrefab">균열 표시용 프리팹입니다.</param>
+    /// <param name="looseEarthPrefab">들썩이는 흙 파편 프리팹입니다.</param>
+    /// <param name="chargeFrames">돌진 예고의 전체 프레임입니다. 누락 시 기존 경계선과 화살표로 범위를 표시합니다.</param>
     internal BossAttackWarningVisual(BossChargeAbility charge, LineRenderer strip, float z,
-        Sprite[] fissureFrames, SpriteRenderer fissurePrefab, SpriteRenderer looseEarthPrefab)
+        Sprite[] fissureFrames, SpriteRenderer fissurePrefab, SpriteRenderer looseEarthPrefab, Sprite[] chargeFrames)
     {
         _charge = charge;
         _strip = strip;
@@ -43,12 +55,15 @@ internal sealed class BossAttackWarningVisual
         _fissureFrames = fissureFrames;
         _edges = strip.transform.Find("Edges").GetComponentsInChildren<LineRenderer>(true);
         _arrows = strip.GetComponentsInChildren<SpriteRenderer>(true);
+        if (_arrows.Length > 0 && chargeFrames is { Length: > 0 } && System.Array.TrueForAll(chargeFrames, frame => frame != null))
+            _chargeFrames = chargeFrames;
         _fissurePrefab = fissurePrefab;
         _looseEarthPrefab = looseEarthPrefab;
     }
 
-    // 돌진 경로 예고
-    /// <summary>실제 돌진 판정에서 구한 폭과 길이에 맞춰 이동 경로를 표시한다.</summary>
+    // [돌진 경로 예고]
+    /// <summary>예고가 시작되면 판정에서 받은 폭과 앞쪽 끝을 고정하고 그 안에 균열을 펼칩니다.</summary>
+    /// <param name="motion">서버가 확정한 출발점과 진행 벡터, 준비 시작 시각과 지속 시간입니다.</param>
     internal void ShowCharge(BossSkillNetworkView.ChargeMotion motion)
     {
         _chargeStart = motion.StartedAt;
@@ -59,6 +74,22 @@ internal sealed class BossAttackWarningVisual
         _strip.SetPosition(0, AtDepth(_start));
         _strip.SetPosition(1, AtDepth(_end));
         Vector2 path = _end - _start;
+        Quaternion rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg);
+        if (_chargeFrames != null)
+        {
+            // 불투명 픽셀의 경계 대신 원본 프레임 전체를 맞춰 균열이 자라도 예고 폭이 흔들리지 않게 합니다.
+            Sprite frame = _chargeFrames[0];
+            Vector2 size = frame.rect.size / frame.pixelsPerUnit;
+            var trail = _arrows[0];
+            Vector3 scale = trail.transform.parent.lossyScale;
+            trail.transform.rotation = rotation;
+            trail.transform.localScale = new Vector3(path.magnitude / (size.x * scale.x), _width / (size.y * scale.y), 1f);
+            trail.color = Color.white;
+            trail.enabled = true;
+            DrawCharge(0f);
+            return;
+        }
+
         Vector2 halfWidth = Vector2.Perpendicular(path.normalized) * (_width * .5f);
         for (int i = 0; i < _edges.Length; i++)
         {
@@ -67,16 +98,15 @@ internal sealed class BossAttackWarningVisual
             _edges[i].SetPosition(0, AtDepth(_start + offset));
             _edges[i].SetPosition(1, AtDepth(_end + offset));
         }
-        float angle = Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg;
         for (int i = 0; i < _arrows.Length; i++)
         {
-            _arrows[i].transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            _arrows[i].transform.rotation = rotation;
             _arrows[i].enabled = true;
         }
         DrawCharge(0f);
     }
 
-    /// <summary>돌진 범위와 양쪽 경계선, 진행 방향 표시를 숨긴다.</summary>
+    /// <summary>돌진이 시작되거나 취소되면 경로의 바탕과 균열, 대체 표시를 모두 숨깁니다.</summary>
     internal void HideCharge()
     {
         _strip.enabled = false;
@@ -84,12 +114,24 @@ internal sealed class BossAttackWarningVisual
         foreach (var arrow in _arrows) arrow.enabled = false;
     }
 
-    /// <summary>돌진 준비 시간에 맞춰 경로 위의 방향 표시를 갱신한다.</summary>
+    /// <summary>준비 시간을 프레임 수로 균등하게 나누고 마지막 프레임은 돌진이 시작될 때까지 유지합니다.</summary>
+    /// <param name="progress">필드 시각으로 계산한 0부터 1까지의 준비 진행률입니다.</param>
     private void DrawCharge(float progress)
     {
         float flash = Mathf.SmoothStep(0f, 1f, (progress - .72f) / .28f);
-        _strip.startColor = _strip.endColor = Color.Lerp(new Color32(124, 37, 21, 64), new Color32(226, 62, 23, 94), flash);
-        Color edgeColor = Color.Lerp(new Color32(227, 84, 42, 204), new Color32(255, 223, 135, 255), flash);
+        if (_chargeFrames != null)
+        {
+            // 보스의 위치 보간과 무관하게 균열은 서버가 정한 지면 좌표에 유지합니다.
+            var trail = _arrows[0];
+            trail.transform.position = AtDepth((_start + _end) * .5f);
+            int frame = Mathf.Min((int)(progress * _chargeFrames.Length), _chargeFrames.Length - 1);
+            if (trail.sprite != _chargeFrames[frame]) trail.sprite = _chargeFrames[frame];
+            _strip.startColor = _strip.endColor = Color.Lerp(new Color32(63, 34, 26, 30), new Color32(111, 54, 29, 44), flash);
+            return;
+        }
+
+        _strip.startColor = _strip.endColor = Color.Lerp(new Color32(88, 43, 26, 74), new Color32(153, 65, 29, 94), flash);
+        Color edgeColor = Color.Lerp(new Color32(177, 91, 45, 206), new Color32(235, 171, 82, 255), flash);
         foreach (var edge in _edges) edge.startColor = edge.endColor = edgeColor;
         for (int i = 0; i < _arrows.Length; i++)
         {
@@ -136,10 +178,14 @@ internal sealed class BossAttackWarningVisual
         if (_count > 0) DrawGround(now);
     }
 
-    /// <summary>가시가 솟기까지 남은 시간에 맞는 균열 프레임을 구한다.</summary>
+    /// <summary>균열이 번지는 구간과 흙이 들리는 구간을 구분해 남은 시간에 맞는 프레임을 고릅니다.</summary>
+    /// <param name="progress">예고 시작부터 타격까지의 진행률입니다.</param>
+    /// <param name="lifting">타격 직전에 흙이 들리는 구간이면 true입니다.</param>
+    /// <param name="phase">현재 구간 안에서의 진행률입니다.</param>
+    /// <returns>예고 시트에서 사용할 프레임의 인덱스입니다.</returns>
     private int GroundFrame(float progress, out bool lifting, out float phase)
     {
-        // 짧은 후속 예고에서도 마지막 두 프레임은 파열 직전 0.15초에 배정한다.
+        // 짧은 후속 예고에서도 마지막 두 프레임은 파열 직전 0.15초에 배정합니다.
         float liftStart = 1f - Mathf.Min(.5f, .15f / _groundDuration);
         lifting = progress >= liftStart;
         phase = lifting ? Mathf.InverseLerp(liftStart, 1f, progress) : progress / liftStart;
@@ -148,48 +194,82 @@ internal sealed class BossAttackWarningVisual
         return Mathf.Min(frame, _fissureFrames.Length - 1);
     }
 
-    /// <summary>예고한 위치마다 균열과 돌 조각을 표시하고 직전 가시의 남은 연출을 이어간다.</summary>
+    /// <summary>같은 시각에 솟는 가시는 예고 색과 프레임을 공유합니다. 앞선 추적 가시는 원래 위치와 타격 시각을 유지합니다.</summary>
+    /// <param name="now">각 예고의 진행률을 계산할 현재 필드 시각입니다. 단위는 초입니다.</param>
     private void DrawGround(double now)
     {
-        // 겹치는 구간에는 앞 가시의 마지막 들썩임도 원래 좌표와 시각에 맞춘다.
-        if (_previousImpactAt > now)
+        // 추적 예고가 겹치는 동안에는 먼저 터질 균열에서 흙이 들리도록 같은 조각을 이어 씁니다.
+        bool previousVisible = _previousImpactAt > now;
+        if (previousVisible)
         {
             float previousProgress = Mathf.Clamp01(1f - (float)(_previousImpactAt - now) / _groundDuration);
             _previousCrack ??= Create(_fissurePrefab, "Root Fissure");
             _previousCrack.enabled = true;
-            _previousCrack.sprite = _fissureFrames[GroundFrame(previousProgress, out _, out _)];
-            _previousCrack.transform.position = AtDepth(_previousCenter);
-            Scale(_previousCrack, 2f * _radius);
+            int previousFrame = GroundFrame(previousProgress, out bool previousLift, out float previousPhase);
+            DrawCrack(_previousCrack, _previousCenter, previousFrame, GroundTint(previousLift, previousPhase));
+            DrawLooseEarth(_previousCenter, 0, 8, previousLift, previousPhase);
         }
         else if (_previousCrack != null) _previousCrack.enabled = false;
 
         float progress = Mathf.Clamp01((float)(now - _groundStart) / _groundDuration);
         int frame = GroundFrame(progress, out bool lifting, out float phase);
-        int perStrike = _count == 1 ? 8 : 4;
+        Color tint = GroundTint(lifting, phase);
         for (int i = 0; i < _count; i++)
         {
-            _cracks[i].transform.position = AtDepth(_centers[i]);
-            if (_cracks[i].sprite != _fissureFrames[frame]) _cracks[i].sprite = _fissureFrames[frame];
-            Scale(_cracks[i], 2f * _radius);
-            for (int j = 0; j < perStrike; j++)
-            {
-                int index = i * perStrike + j;
-                var chip = _stones[index] ??= Create(_looseEarthPrefab, "Loose Earth");
-                float delay = (j * 3 % 8) * .05f;
-                float t = lifting ? (phase - delay) / (1f - delay) : (phase - .15f - delay) / .42f;
-                chip.enabled = t > 0f && t < 1f;
-                if (!chip.enabled) continue;
-                float angle = index * 2.4f + .7f;
-                Vector2 direction = new(Mathf.Cos(angle), Mathf.Sin(angle));
-                int root = (j * (8 / perStrike) + i) % RootContacts.Length;
-                Vector2 origin = (Vector2)RootContacts[root] * (_radius / 48f);
-                Vector2 offset = lifting ? origin + direction * (_radius * .11f * t)
-                    : direction * (_radius * (.85f + .13f * t));
-                offset.y += _radius * (lifting ? .92f : .48f) * t * (1f - t);
-                chip.transform.position = AtDepth(_centers[i] + offset);
-                chip.transform.rotation = Quaternion.Euler(0f, 0f, angle * 50f + t * 160f);
-                Scale(chip, _radius * (lifting ? .082f : .06f) * (1f - t * .45f));
-            }
+            DrawCrack(_cracks[i], _centers[i], frame, tint);
+            if (!previousVisible) DrawLooseEarth(_centers[i], i, _count == 1 ? 8 : 4, lifting, phase);
+        }
+    }
+
+    /// <summary>흙이 들리기 전에 균열을 검붉게 물들였다가, 타격 직전 한 번만 원래 밝기로 돌려놓습니다.</summary>
+    /// <param name="lifting">타격 직전의 들썩임이 시작되면 true입니다.</param>
+    /// <param name="phase">균열이 번지거나 흙이 들리는 구간 안의 진행률입니다.</param>
+    /// <returns>예고의 투명도를 유지하는 스프라이트 색상입니다.</returns>
+    private static Color GroundTint(bool lifting, float phase)
+    {
+        float tension = lifting ? 1f - Mathf.SmoothStep(0f, 1f, phase * 1.5f)
+            : Mathf.SmoothStep(0f, 1f, (phase - .55f) / .45f);
+        return Color.Lerp(Color.white, new Color32(201, 121, 92, 255), tension);
+    }
+
+    /// <summary>예고 색이 바뀌어도 균열 외곽은 판정 중심과 지름에 고정합니다.</summary>
+    /// <param name="crack">현재 또는 직전 예고를 표시할 렌더러입니다.</param>
+    /// <param name="center">피해를 적용할 월드 중심입니다.</param>
+    /// <param name="frame">해당 예고의 시각에 맞는 균열 프레임 번호입니다.</param>
+    /// <param name="tint">현재 균열이 솟기까지 남은 시간에 따른 색상입니다.</param>
+    private void DrawCrack(SpriteRenderer crack, Vector2 center, int frame, Color tint)
+    {
+        crack.transform.position = AtDepth(center);
+        if (crack.sprite != _fissureFrames[frame]) crack.sprite = _fissureFrames[frame];
+        crack.color = tint;
+        Scale(crack, 2f * _radius);
+    }
+
+    /// <summary>흙 조각을 밑동에서부터 두 차례 튀깁니다. 타격 직전에는 더 큰 조각이 높이 솟았다가 사라집니다.</summary>
+    /// <param name="center">예고한 가시의 월드 중심입니다.</param>
+    /// <param name="strike">동시에 표시하는 가시 중 이번 가시의 순서입니다.</param>
+    /// <param name="perStrike">한 곳은 8개, 여러 곳은 각 4개로 제한해 기존 렌더러 16개를 공유합니다.</param>
+    /// <param name="lifting">타격 직전의 두 번째 들썩임이면 true입니다.</param>
+    /// <param name="phase">해당 구간의 진행률입니다. 필드 시간이 멈추면 같은 자세를 유지합니다.</param>
+    private void DrawLooseEarth(Vector2 center, int strike, int perStrike, bool lifting, float phase)
+    {
+        for (int j = 0; j < perStrike; j++)
+        {
+            int index = strike * perStrike + j;
+            var chip = _stones[index] ??= Create(_looseEarthPrefab, "Loose Earth");
+            float delay = ((j * 3 + strike) % 8) * .05f;
+            float t = lifting ? (phase - delay) / (1f - delay) : (phase - .15f - delay) / .42f;
+            chip.enabled = t > 0f && t < 1f;
+            if (!chip.enabled) continue;
+
+            // 밑동 위치와 같은 방향으로만 튀겨 파편이 위험 반경보다 멀리 나가지 않게 합니다.
+            int root = (j * (8 / perStrike) + strike) % RootContacts.Length;
+            Vector2 offset = (Vector2)RootContacts[root] * (_radius / 48f * (.76f + .2f * t));
+            offset.y += _radius * (lifting ? 1.24f : .48f) * t * (1f - t);
+            chip.transform.position = AtDepth(center + offset);
+            float spin = (index & 1) == 0 ? t : -t;
+            chip.transform.rotation = Quaternion.Euler(0f, 0f, root * 45f + spin * 160f);
+            Scale(chip, _radius * (lifting ? .14f : .09f) * (1f - t * .35f));
         }
     }
 

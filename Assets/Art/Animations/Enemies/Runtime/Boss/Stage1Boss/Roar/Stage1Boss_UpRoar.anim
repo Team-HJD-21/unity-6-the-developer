@@ -21,19 +21,19 @@ AnimationClip:
   - serializedVersion: 2
     curve:
     - time: 0
-      value: {fileID: -1215410552, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     - time: 0.083333336
-      value: {fileID: -487394422, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: -1854719668, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     - time: 0.16666667
-      value: {fileID: -1978343019, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: 1294294202, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     - time: 0.25
-      value: {fileID: -1179879034, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     - time: 0.33333334
-      value: {fileID: 1733855678, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: 398716573, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     - time: 0.41666666
-      value: {fileID: 2079927184, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     - time: 0.5
-      value: {fileID: 2079927184, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+      value: {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
     attribute: m_Sprite
     path: 
     classID: 212
@@ -56,13 +56,13 @@ AnimationClip:
       isIntCurve: 0
       isSerializeReferenceCurve: 0
     pptrCurveMapping:
-    - {fileID: -1215410552, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
-    - {fileID: -487394422, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
-    - {fileID: -1978343019, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
-    - {fileID: -1179879034, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
-    - {fileID: 1733855678, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
-    - {fileID: 2079927184, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
-    - {fileID: 2079927184, guid: d60abd76c4c001641930f16f50b579cb, type: 3}
+    - {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
+    - {fileID: -1854719668, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
+    - {fileID: 1294294202, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
+    - {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
+    - {fileID: 398716573, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
+    - {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
+    - {fileID: -705705747, guid: 688114ee7542b3246b15449ce5e69be8, type: 3}
   m_AnimationClipSettings:
     serializedVersion: 2
     m_AdditiveReferencePoseClip: {fileID: 0}
@@ -88,7 +88,14 @@ AnimationClip:
   m_HasGenericRootTransform: 0
   m_HasMotionFloatCurves: 0
   m_Events:
-  - time: 0.19444443
+  - time: 0.33333334
+    functionName: PlaySummonRoarSpores
+    data:
+    objectReferenceParameter: {fileID: 0}
+    floatParameter: 0
+    intParameter: 0
+    messageOptions: 0
+  - time: 0.38888887
     functionName: OnSummonAnimationEvent
     data: 
     objectReferenceParameter: {fileID: 0}

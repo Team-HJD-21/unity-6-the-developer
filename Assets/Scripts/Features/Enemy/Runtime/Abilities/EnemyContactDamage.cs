@@ -17,6 +17,8 @@ public sealed class EnemyContactDamage : MonoBehaviour
     [SerializeField, Min(0.01f)] private float contactDamageInterval = 0.5f;
 
     // 실행 중 참조와 상태
+    // 최종보스가 도약하거나 공격을 위해 발을 내딛는 동안만 설정합니다. 대상별 피격 간격은 보존합니다.
+    internal bool SuppressContactDamage { get; set; }
     private int _playerHurtboxLayer;
     private Dictionary<PlayerInfo, double> _nextDamageTimes;
 
@@ -51,7 +53,7 @@ public sealed class EnemyContactDamage : MonoBehaviour
     /// <summary>돌진 판정과 실제 접촉이 같은 피해량·권한·재피격 간격을 사용한다.</summary>
     internal void ApplyContactDamage(PlayerInfo player)
     {
-        if (!isActiveAndEnabled || contactDamage <= 0 || EnemyDamage.IsTestProtectionActive || networkController == null ||
+        if (SuppressContactDamage || !isActiveAndEnabled || contactDamage <= 0 || EnemyDamage.IsTestProtectionActive || networkController == null ||
             !networkController.CanExecuteBehavior || enemyHealth == null ||
             !enemyHealth.isActiveAndEnabled || enemyHealth.CurrentHealth <= 0)
             return;

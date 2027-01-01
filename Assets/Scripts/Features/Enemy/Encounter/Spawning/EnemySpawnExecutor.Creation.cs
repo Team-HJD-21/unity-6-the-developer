@@ -12,7 +12,10 @@ using UnityEngine.SceneManagement;
 
 public partial class EnemySpawnExecutor
 {
-    private NavMeshQueryFilter? GetAgentSpawnFilter(EnemyDefinition definition)
+    /// <summary>실제 생성과 포효 위치 예고가 같은 씬에서 같은 에이전트의 보행면을 조회하도록 필터를 제공합니다.</summary>
+    /// <param name="definition">생성할 적의 이동 설정이 담긴 정의입니다.</param>
+    /// <returns>이동에 NavMesh를 사용하면 해당 에이전트의 필터를, 그 외에는 null을 반환합니다.</returns>
+    internal NavMeshQueryFilter? GetAgentSpawnFilter(EnemyDefinition definition)
     {
         var movement = definition.Prefab.GetComponent<EnemyMovement>();
         return movement != null && movement.UsesNavMeshAgent
