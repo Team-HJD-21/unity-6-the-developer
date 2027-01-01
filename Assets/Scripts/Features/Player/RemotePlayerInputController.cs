@@ -63,12 +63,14 @@ internal sealed class RemotePlayerInputController : PlayerInputController
                 break;
             case FieldCombatKind.ReleaseFire: _fire = false; aimed = true; break;
             case FieldCombatKind.CancelFire: _fire = false; break;
-            case FieldCombatKind.SkillQ: _holdQ = true; aimed = true; break;
-            case FieldCombatKind.SkillE: _holdE = true; aimed = true; break;
+            case FieldCombatKind.SkillQ: _holdQ |= Command.Slot == (byte)PlayerSkillId.CryoBurst; aimed = true; break;
+            case FieldCombatKind.SkillE: _holdE |= Command.Slot == (byte)PlayerSkillId.CryoBurst; aimed = true; break;
             case FieldCombatKind.ReleaseQ: _holdQ = false; break;
             case FieldCombatKind.ReleaseE: _holdE = false; break;
             case FieldCombatKind.AnchorQ:
             case FieldCombatKind.AnchorE:
+            case FieldCombatKind.PlaceSkillQ:
+            case FieldCombatKind.PlaceSkillE:
             case FieldCombatKind.DeployTurretQ:
             case FieldCombatKind.DeployTurretE: aimed = true; break;
         }
@@ -82,6 +84,7 @@ internal sealed class RemotePlayerInputController : PlayerInputController
             FaceMovement = true,
             AimPoint = aimed ? target : (Vector2)Target.transform.position + _aim * 20f,
             WeaponSlot = Command.Kind == FieldCombatKind.Equip ? Command.Slot : 0,
+            WeaponScrollStep = Command.Kind == FieldCombatKind.NextWeapon ? 1 : Command.Kind == FieldCombatKind.PreviousWeapon ? -1 : 0,
             Reload = Command.Kind == FieldCombatKind.Reload,
             SkillQ = Command.Kind == FieldCombatKind.SkillQ,
             SkillE = Command.Kind == FieldCombatKind.SkillE

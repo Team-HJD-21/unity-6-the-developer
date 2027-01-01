@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 internal sealed class PlayerPartnerView : IDisposable
 {
     private readonly GameObject _root;
-        private readonly GameObject _source;
+    private readonly GameObject _source;
     private readonly SpriteRenderer _body, _weapon, _flash, _cast;
     private readonly PlayerSpriteMotion _motion;
     private readonly PlayerWeaponVisual _art;
@@ -19,9 +19,13 @@ internal sealed class PlayerPartnerView : IDisposable
     private Vector2 _shotAim;
     private float _phase, _shotUntil, _castUntil;
 
+    // 체력 표식은 수신한 다음 위치가 아니라 보간된 현재 몸체를 따라갑니다.
+    internal Bounds? VisibleBodyBounds =>
+        _body != null && _body.enabled && _body.sprite != null && _root.activeInHierarchy ? _body.bounds : null;
+
     internal PlayerPartnerView(GameObject source)
     {
-            _source = source;
+        _source = source;
         _motion = source.GetComponent<PlayerSpriteMotion>();
         _art = source.GetComponent<PlayerWeaponVisual>();
         _sourceEffects = source.GetComponent<PlayerMovementEffectsView>();
@@ -84,9 +88,11 @@ internal sealed class PlayerPartnerView : IDisposable
         _cast.transform.localScale = Vector3.one * (.25f + (1 - cast) * .55f);
     }
 
+    internal bool IsShowing(PlayerId actor) => _root != null && _root.activeSelf && actor == _actor;
+
     internal void Present(PlayerId actor, FieldCombatAction action)
     {
-        if (_root == null || !_root.activeSelf || actor != _actor) return;
+        if (!IsShowing(actor)) return;
         var point = new Vector3(action.TargetX, action.TargetY, 0);
         if (action.Kind == FieldCombatKind.Fire)
         {
@@ -104,14 +110,14 @@ internal sealed class PlayerPartnerView : IDisposable
     {
         _shotUntil = _castUntil = 0;
         if (_root != null && _root.activeSelf) _root.SetActive(false);
-            FollowSourceScene();
+        FollowSourceScene();
     }
 
-        private void FollowSourceScene()
-        {
-            if (_root != null && _source != null && _source.scene.isLoaded && _root.scene != _source.scene)
-                SceneManager.MoveGameObjectToScene(_root, _source.scene);
-        }
+    private void FollowSourceScene()
+    {
+        if (_root != null && _source != null && _source.scene.isLoaded && _root.scene != _source.scene)
+            SceneManager.MoveGameObjectToScene(_root, _source.scene);
+    }
 
     public void Dispose()
     {

@@ -55,7 +55,7 @@ namespace TeamHJD.Game.Tests.EditMode
         [TestCase(FieldCombatKind.SkillQ)]
         public void IdleMovementPacketsKeepHeldActionUntilInputStops(FieldCombatKind kind)
         {
-            Invoke("ReceiveAction", 0d, new FieldCombatAction(kind, 1, 0));
+            Invoke("ReceiveAction", 0d, new FieldCombatAction(kind, 1, 0, kind == FieldCombatKind.SkillQ ? (byte)9 : (byte)0));
             for (int tick = 1; tick <= 10; tick++)
             {
                 Invoke("ReceiveMovement", tick * .1d, Vector2.zero, false);
@@ -71,7 +71,7 @@ namespace TeamHJD.Game.Tests.EditMode
         public void LosingControlImmediatelyStopsMovementAndCombat()
         {
             Invoke("ReceiveMovement", 1d, Vector2.up, false);
-            Invoke("ReceiveAction", 1d, new FieldCombatAction(FieldCombatKind.SkillE, 0, 1));
+            Invoke("ReceiveAction", 1d, new FieldCombatAction(FieldCombatKind.SkillE, 0, 1, 9));
             Invoke("ExpireInput", 1.01d, false);
             Assert.That(_binding.Direction, Is.EqualTo(Vector2.zero));
             Assert.That(_binding.Held, Is.Null);

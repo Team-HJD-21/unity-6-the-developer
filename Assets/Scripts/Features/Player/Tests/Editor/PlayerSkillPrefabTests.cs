@@ -89,20 +89,27 @@ public sealed class PlayerSkillPrefabTests
     }
 
     [Test]
-    public void PlayerTurret_DamageIsHalfOfLevelOneCannon()
+    public void PlayerTurret_HasItsOwnSerializedDamage()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab");
-        var definition = AssetDatabase.LoadAssetAtPath<TeamHJD.Game.Content.FieldTurretDefinition>(
-            "Assets/Data/FieldTurrets/CanonDefinition/Canon_Stage1_LV1.asset");
-        Assert.That(new SerializedObject(prefab.GetComponent<PlayerTurret>()).FindProperty("damagePerShot").floatValue,
-            Is.EqualTo(definition.Damage * .5f).Within(.001f));
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var data = new SerializedObject(prefab.GetComponent<PlayerTurret>());
+        float damage = data.FindProperty("damagePerShot").floatValue;
+        Assert.That(damage, Is.GreaterThan(0f));
+        Assert.That(player.GetComponent<PlayerTurretSkill>().EffectDamage, Is.EqualTo(damage).Within(.001f));
     }
+
     [Test]
     public void PlayerTurret_HasSerializedHealth()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab");
-        Assert.That(prefab.GetComponent<PlayerTurretHealth>(), Is.Not.Null);
-        Assert.That(prefab.GetComponent<PlayerTurretHealth>().MaxHealth, Is.EqualTo(100).Within(.001f));
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var health = prefab.GetComponent<PlayerTurretHealth>();
+        Assert.That(health, Is.Not.Null);
+        float maximum = new SerializedObject(health).FindProperty("_maxHealth").floatValue;
+        Assert.That(maximum, Is.GreaterThan(0f));
+        Assert.That(health.MaxHealth, Is.EqualTo(maximum).Within(.001f));
+        Assert.That(player.GetComponent<PlayerTurretSkill>().EffectHealth, Is.EqualTo(maximum).Within(.001f));
     }
 
     [Test]

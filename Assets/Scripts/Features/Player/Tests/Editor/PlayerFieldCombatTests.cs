@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
@@ -95,6 +96,45 @@ public sealed class PlayerFieldCombatTests
     }
 
     [UnityTest]
+    public IEnumerator RepeatedBarrierStatusShowsOnlyLiveWallsWithoutClientCollisions()
+    {
+        yield return new EnterPlayMode();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Player.prefab");
+        var copy = Object.Instantiate(prefab, new Vector3(22000, 22000), Quaternion.identity);
+        var replica = copy.GetComponent<PlayerControlState>();
+        replica.BindLocalReplica();
+        IFieldCombatBinding display = replica;
+        try
+        {
+            var walls = new FieldBarrierSlots(new FieldBarrier(22001, 22002, 22005, 22002, 255),
+                new FieldBarrier(22001, 22004, 22005, 22004, 125), default);
+            var state = new FieldCombatStatus(2, 14, 15, -1, default, default, 0, 0, barriers: walls);
+            display.ApplyCombatStatus(state);
+            var views = Object.FindObjectsByType<PlayerFieldDevice>(FindObjectsSortMode.None)
+                .Where(d => d.Kind == PlayerFieldDeviceKind.Barrier && d.Position.x == 22003).ToArray();
+            Assert.That(views.Length, Is.EqualTo(2));
+            display.ApplyCombatStatus(state);
+            foreach (var view in views)
+            {
+                Assert.That(view.gameObject.activeInHierarchy, Is.True);
+                Assert.That(view.IsAlive, Is.False, "표시물은 피격 대상에 등록하지 않습니다.");
+                Assert.That(view.GetComponentsInChildren<Collider2D>(true).Any(c => c.enabled), Is.False);
+            }
+            display.ApplyCombatStatus(new FieldCombatStatus(2, 14, 15, -1, default, default, 0, 0));
+            Assert.That(views.Any(d => d.gameObject.activeSelf), Is.False);
+            yield return null;
+            Assert.That(Object.FindObjectsByType<PlayerFieldDevice>(FindObjectsSortMode.None)
+                .Any(d => d.Kind == PlayerFieldDeviceKind.Barrier && d.Position.x == 22003), Is.False);
+        }
+        finally
+        {
+            display.UnbindFieldCombat();
+            Object.Destroy(copy);
+        }
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
     public IEnumerator GuestReleasingSkillAfterEquipEndsHostCryoChargeBeforeStatusArrives()
     {
         yield return new EnterPlayMode();
@@ -133,18 +173,22 @@ public sealed class PlayerFieldCombatTests
             Assert.That(GameInput.IsPressed(GameKey.Q), Is.True);
             Assert.That(guestSkills.TryUseSlot(0), Is.True);
             InputSystem.Update();
-            for (int i = 0; i < 6 && host.CaptureCombatStatus().Pose != FieldSkillPose.CryoCharge; i++)
-                yield return null;
+            for (int i = 0; i < 6; i++) yield return null;
             Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ }));
             Assert.That(hostSkills.Loadout.Q, Is.EqualTo(PlayerSkillId.CryoBurst));
-            Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.CryoCharge));
+            Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.Normal));
             Assert.That(guestSkills.Loadout.Q, Is.EqualTo(PlayerSkillId.DualWield));
 
+            guest.ApplyCombatStatus(host.CaptureCombatStatus());
+            Assert.That(guestSkills.TryUseSlot(0), Is.True);
+            for (int i = 0; i < 6 && host.CaptureCombatStatus().Pose != FieldSkillPose.CryoCharge; i++)
+                yield return null;
+            Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.CryoCharge));
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             InputSystem.Update();
             Assert.That(GameInput.IsPressed(GameKey.Q), Is.False);
             for (int i = 0; i < 6; i++) yield return null;
-            Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ, FieldCombatKind.ReleaseQ }));
+            Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ, FieldCombatKind.SkillQ, FieldCombatKind.ReleaseQ }));
             Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.Normal));
             Assert.That(hostSkills.RemainingCooldown(PlayerSkillId.CryoBurst), Is.Positive);
         }
@@ -224,6 +268,14 @@ public sealed class PlayerFieldCombatTests
             Assert.That(copy.GetComponent<PlayerAttack>().TryFire(), Is.False);
             display.ApplyCombatStatus(hostCombat.CaptureCombatStatus());
             Assert.That(copy.GetComponent<PlayerWeaponAmmo>().CurrentRounds, Is.EqualTo(before - 1));
+            var replicaWeapons = copy.GetComponent<PlayerWeaponSelection>();
+            Assert.That(replicaWeapons.SelectAdjacentWeapon(1), Is.True);
+            Assert.That(replicaWeapons.SelectAdjacentWeapon(1), Is.True);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(weapon.CurrentWeapon, Is.EqualTo(WeaponType.Spanner));
+            Assert.That(replicaWeapons.CurrentWeapon, Is.EqualTo(WeaponType.Spanner));
+            Assert.That(replicaWeapons.TrySelectWeaponSlot(2), Is.True);
+            yield return null;
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.Reload, 0, 0));
             yield return null;
             Assert.That(ammo.IsReloading, Is.True);
@@ -231,11 +283,15 @@ public sealed class PlayerFieldCombatTests
             yield return null;
             Assert.That(skills.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb));
             int bombs = skills.BombCount;
-            hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, 30000, 30000));
+            hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, 22000, 22006, (byte)PlayerSkillId.DualWield));
+            hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, 22000, 22006, (byte)PlayerSkillId.Bomb));
+            hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, 30000, 30000, (byte)PlayerSkillId.Bomb));
+            yield return null;
+            yield return null;
             yield return null;
             Assert.That(skills.BombCount, Is.EqualTo(bombs));
             Assert.That(received.Contains(FieldCombatKind.SkillQ), Is.False);
-            var place = new FieldCombatAction(FieldCombatKind.SkillQ, 22000, 22006);
+            var place = new FieldCombatAction(FieldCombatKind.PlaceSkillQ, 22000, 22006, (byte)PlayerSkillId.Bomb);
             hostCombat.QueueRemoteRequest(place);
             hostCombat.QueueRemoteRequest(place);
             yield return null;
@@ -295,6 +351,7 @@ public sealed class PlayerFieldCombatTests
             var view = GameObject.Find("Field partner");
             Assert.That(view, Is.Not.Null);
             Assert.That(view.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+            Assert.That(replica.PartnerBodyBounds, Is.EqualTo(view.GetComponent<SpriteRenderer>().bounds));
             Assert.That(view.transform.Find("Weapon").GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
             Assert.That(view.GetComponentsInChildren<Collider2D>(), Is.Empty);
             Assert.That(view.GetComponentInChildren<PlayerAttack>(), Is.Null);
@@ -302,6 +359,7 @@ public sealed class PlayerFieldCombatTests
             Assert.That(view.transform.Find("Player Root Brackets").gameObject.activeSelf, Is.True);
             display.ShowPartner(null, default);
             Assert.That(view.activeSelf, Is.False);
+            Assert.That(replica.PartnerBodyBounds, Is.Null);
         }
         finally
         {

@@ -106,6 +106,7 @@ public sealed class PlayerWeaponSelection : MonoBehaviour
     public bool SelectAdjacentWeapon(int direction)
     {
         if (!CanSelectWeapon || direction == 0) return false;
+        if (_control != null && _control.IsCombatReplica) return _control.RequestAdjacentWeapon(direction);
         int slot = PlayerWeaponSlotMapping.GetSlot(_currentWeapon);
         int step = direction > 0 ? 1 : -1;
         if (slot == 0) slot = step > 0 ? 0 : 1;

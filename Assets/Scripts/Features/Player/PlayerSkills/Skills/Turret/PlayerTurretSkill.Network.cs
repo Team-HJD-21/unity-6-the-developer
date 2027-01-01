@@ -7,6 +7,8 @@ public sealed partial class PlayerTurretSkill
 {
     // 게스트 표시물과 슬롯은 호스트의 체크포인트 및 실제 생성물 목록에 들어가지 않습니다.
     private readonly PlayerTurret[] _replicaTurrets = new PlayerTurret[FieldTurretSlots.Count];
+    // 슬롯 번호가 같아도 동료의 터렛은 내 회수 후보와 슬롯 카드에 포함하지 않습니다.
+    private readonly PlayerTurret[] _partnerTurrets = new PlayerTurret[FieldTurretSlots.Count];
     private PlayerTurretInventory _replicaInventory;
     private PlayerMatchPresence _replicaPresence;
     private bool IsReplica => ControlState != null && ControlState.IsCombatReplica;
@@ -27,9 +29,21 @@ public sealed partial class PlayerTurretSkill
         if (slot.Status == PlayerTurretInventory.SlotStatus.Rebuilding)
             return new FieldTurretSlot(FieldTurretPhase.Rebuilding, remaining: slot.Remaining);
 
+        return CapturePlacedSlot(index, forOwner: true);
+    }
+
+    internal FieldTurretSlots CapturePlacedTurrets() => IsReplica || _deployed.Count == 0
+        ? default : new FieldTurretSlots(CapturePlacedSlot(0), CapturePlacedSlot(1), CapturePlacedSlot(2));
+
+    private FieldTurretSlot CapturePlacedSlot(int index, bool forOwner = false)
+    {
         foreach (var turret in _deployed)
         {
             if (turret == null || turret.SlotIndex != index || !turret.Health.IsAlive) continue;
+            // 입장 확정 전에는 원복될 수 있으므로 기존 씬의 터렛을 다른 씬에 그리지 않습니다.
+            if (turret.gameObject.scene != gameObject.scene)
+                return forOwner ? new FieldTurretSlot(FieldTurretPhase.DeployedElsewhere,
+                    turret.Health.Health, turret.Health.MaxHealth) : default;
             var position = turret.transform.position;
             return new FieldTurretSlot(FieldTurretPhase.Deployed, turret.Health.Health, turret.Health.MaxHealth,
                 x: position.x, y: position.y, heading: turret.Heading);
@@ -37,31 +51,32 @@ public sealed partial class PlayerTurretSkill
         return default;
     }
 
-    internal void ApplyReplicaTurrets(FieldTurretSlots slots)
+    internal void ApplyReplicaTurrets(FieldTurretSlots slots, bool partner = false)
     {
         if (!IsReplica || !isActiveAndEnabled || turretPrefab == null) return;
-        if (_replicaInventory == null)
+        if (!partner && _replicaInventory == null)
         {
             _replicaInventory = new PlayerTurretInventory(MaxTurretCount, _maximumRepairSeconds);
             _replicaPresence = GetComponent<PlayerMatchPresence>();
             if (_replicaPresence != null) _replicaPresence.LeftField += ClearReplicaTurrets;
         }
-        for (int i = 0; i < _replicaTurrets.Length && i < MaxTurretCount; i++)
+        var views = partner ? _partnerTurrets : _replicaTurrets;
+        for (int i = 0; i < views.Length && i < MaxTurretCount; i++)
         {
             var slot = slots[i];
-            _replicaInventory.SetReplicaSlot(i, ToInventorySlot(slot));
+            if (!partner) _replicaInventory.SetReplicaSlot(i, ToInventorySlot(slot));
             if (slot.Phase != FieldTurretPhase.Deployed)
             {
-                RemoveReplica(i);
+                RemoveReplica(views, i);
                 continue;
             }
 
             var position = new Vector3(slot.X, slot.Y, transform.position.z);
-            var view = _replicaTurrets[i];
-            if (view != null && (Vector2)view.transform.position != (Vector2)position)
+            var view = views[i];
+            if (view != null && (view.gameObject.scene != gameObject.scene || (Vector2)view.transform.position != (Vector2)position))
             {
                 // 회수 패킷이 유실된 사이 같은 번호를 다른 칸에 재설치할 수 있습니다.
-                RemoveReplica(i);
+                RemoveReplica(views, i);
                 view = null;
             }
             if (view == null)
@@ -69,7 +84,7 @@ public sealed partial class PlayerTurretSkill
                 view = Instantiate(turretPrefab, position, Quaternion.identity).GetComponent<PlayerTurret>();
                 FieldSimulationTime.BindSpawned(view.gameObject, this);
                 view.InitializeReplica(transform, i);
-                _replicaTurrets[i] = view;
+                views[i] = view;
                 view.GetComponent<PlayerPlacementPresentation>()?.Play();
             }
             view.ApplyReplicaState(slot);
@@ -80,16 +95,16 @@ public sealed partial class PlayerTurretSkill
     {
         if (slot.Phase == FieldTurretPhase.Rebuilding)
             return new PlayerTurretInventory.Slot(PlayerTurretInventory.SlotStatus.Rebuilding, 0, slot.Remaining);
-        var status = slot.Phase == FieldTurretPhase.Deployed
+        var status = slot.Phase is FieldTurretPhase.Deployed or FieldTurretPhase.DeployedElsewhere
             ? PlayerTurretInventory.SlotStatus.Deployed : PlayerTurretInventory.SlotStatus.Available;
         return new PlayerTurretInventory.Slot(status, slot.MaxHealth > 0 ? slot.Health / slot.MaxHealth : 1);
     }
 
     internal void ConfirmTurretFire(int slot, Vector2 target) => ControlState?.ConfirmTurretFire(slot, target);
 
-    internal void PresentTurretFire(int slot, Vector2 target)
+    internal void PresentTurretFire(int slot, Vector2 target, bool partner = false)
     {
-        var turret = _replicaTurrets[slot];
+        var turret = (partner ? _partnerTurrets : _replicaTurrets)[slot];
         if (turret != null) turret.PresentReplicaShot(target);
     }
 
@@ -98,13 +113,17 @@ public sealed partial class PlayerTurretSkill
         if (_replicaPresence != null) _replicaPresence.LeftField -= ClearReplicaTurrets;
         _replicaPresence = null;
         _replicaInventory = null;
-        for (int i = 0; i < _replicaTurrets.Length; i++) RemoveReplica(i);
+        for (int i = 0; i < _replicaTurrets.Length; i++)
+        {
+            RemoveReplica(_replicaTurrets, i);
+            RemoveReplica(_partnerTurrets, i);
+        }
     }
 
-    private void RemoveReplica(int index)
+    private static void RemoveReplica(PlayerTurret[] views, int index)
     {
-        var view = _replicaTurrets[index];
-        _replicaTurrets[index] = null;
+        var view = views[index];
+        views[index] = null;
         if (view == null) return;
         view.gameObject.SetActive(false);
         PlayerFieldDevice.Dispose(view.gameObject);

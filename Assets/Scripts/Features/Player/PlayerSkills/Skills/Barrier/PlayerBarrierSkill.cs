@@ -116,6 +116,11 @@ public sealed partial class PlayerBarrierSkill : PlayerPlacementSkillBase
         return true;
     }
     protected override void OnPlacementCancelled() { _hasFirst = false; _first = default; }
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        ClearReplicaBarriers();
+    }
     protected override void OnDestroy()
     {
         base.OnDestroy();

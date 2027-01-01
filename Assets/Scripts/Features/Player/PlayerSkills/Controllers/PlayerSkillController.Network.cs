@@ -60,9 +60,16 @@ public sealed partial class PlayerSkillController
             case FieldCombatKind.SkillE:
                 int selected = command.Kind == FieldCombatKind.SkillQ ? 0 : 1;
                 var skill = selected == 0 ? Loadout.Q : Loadout.E;
-                if (skill == PlayerSkillId.PlayerTurret) return;
-                if (skill == PlayerSkillId.EnergyBarrier && !_barrier.HasRemoteAnchor) return;
+                if ((byte)skill != command.Slot || FindSkill(skill) is PlayerPlacementSkillBase or PlayerTurretSkill) return;
                 TryUseSlot(selected);
+                return;
+            case FieldCombatKind.PlaceSkillQ:
+            case FieldCombatKind.PlaceSkillE:
+                int placement = command.Kind == FieldCombatKind.PlaceSkillQ ? 0 : 1;
+                var placedSkill = placement == 0 ? Loadout.Q : Loadout.E;
+                if ((byte)placedSkill != command.Slot || FindSkill(placedSkill) is not PlayerPlacementSkillBase) return;
+                if (placedSkill == PlayerSkillId.EnergyBarrier && !_barrier.HasRemoteAnchor) return;
+                TryUseSlot(placement);
                 return;
             case FieldCombatKind.AnchorQ:
             case FieldCombatKind.AnchorE:

@@ -12,6 +12,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
     internal bool IsCombatReplica { get; private set; }
     internal bool HasCombatStatus => IsCombatReplica && CombatStatus.Weapon != 0;
     internal FieldCombatStatus CombatStatus { get; private set; }
+    internal Bounds? PartnerBodyBounds => _partnerView?.VisibleBodyBounds;
     internal bool IsRemoteCombat => _remoteFieldAuthority;
     internal bool CanPrepareRemoteCombat => _remoteFieldAuthority && CanOperateCombat &&
         (!_wasBound || IsPreparing || _allowSelectionDuringCombat && IsRunning);
@@ -25,6 +26,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
     private PlayerWeaponAmmo _combatAmmo;
     private PlayerSkillController _combatSkills;
     private PlayerPortalSkill _combatPortal;
+    private PlayerBarrierSkill _combatBarrier;
     private PlayerTurretSkill _combatTurret;
     private PlayerExperience _combatExperience;
     // 전장 표시를 다시 연결해도 같은 매치에서 이미 처리한 복귀는 다시 적용하지 않습니다.
@@ -45,6 +47,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         _combatAmmo = GetComponent<PlayerWeaponAmmo>();
         _combatSkills = GetComponent<PlayerSkillController>();
         _combatPortal = GetComponent<PlayerPortalSkill>();
+        _combatBarrier = GetComponent<PlayerBarrierSkill>();
         _combatTurret = GetComponent<PlayerTurretSkill>();
         _combatIdentity = GetComponent<PlayerActorIdentity>();
         _combatExperience = GetComponent<PlayerExperience>();
@@ -78,19 +81,19 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
 
     internal bool RequestEquip(WeaponType weapon) =>
         Request(FieldCombatKind.Equip, (byte)PlayerWeaponSlotMapping.GetSlot(weapon));
+    internal bool RequestAdjacentWeapon(int direction) =>
+        Request(direction > 0 ? FieldCombatKind.NextWeapon : FieldCombatKind.PreviousWeapon);
     internal void RequestReload() => Request(FieldCombatKind.Reload);
     internal bool RequestPortalTravel() => Request(FieldCombatKind.TravelPortal);
     internal bool RequestDeviceRecovery() => Request(FieldCombatKind.RecoverDevice);
     internal bool RequestLoadout(int slot, PlayerSkillId id) =>
         Request(slot == 0 ? FieldCombatKind.EquipQ : FieldCombatKind.EquipE, (byte)id);
 
-    internal bool RequestSkill(int slot, Vector2? target = null, int turret = -1)
+    internal bool RequestSkill(int slot, PlayerSkillId skill)
     {
         var kind = slot == 0 ? FieldCombatKind.SkillQ : FieldCombatKind.SkillE;
-        if (turret >= 0) kind = slot == 0 ? FieldCombatKind.DeployTurretQ : FieldCombatKind.DeployTurretE;
-        if (!Request(kind, (byte)Math.Max(0, turret), target)) return false;
-        // 장착 표시가 늦게 도착할 수 있으므로 보낸 슬롯 요청을 기준으로 키 해제를 추적합니다.
-        if (kind is FieldCombatKind.SkillQ or FieldCombatKind.SkillE)
+        if (!Request(kind, (byte)skill)) return false;
+        if (skill == PlayerSkillId.CryoBurst)
             _skillSlotsAwaitingRelease |= 1 << slot;
         return true;
     }
@@ -101,7 +104,9 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         int slot = _combatSkills.Loadout.Q == skill ? 0 : 1;
         if (anchor.HasValue && !Request(slot == 0 ? FieldCombatKind.AnchorQ : FieldCombatKind.AnchorE,
             point: anchor.Value)) return false;
-        return RequestSkill(slot, point, turret);
+        if (turret >= 0)
+            return Request(slot == 0 ? FieldCombatKind.DeployTurretQ : FieldCombatKind.DeployTurretE, (byte)turret, point);
+        return Request(slot == 0 ? FieldCombatKind.PlaceSkillQ : FieldCombatKind.PlaceSkillE, (byte)skill, point);
     }
 
     private void ReleaseGuestSkillSlots(LocalPlayerInputController local)
@@ -168,7 +173,9 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         if (_combatWeapon == null) BindCombatParts();
         Vector2 direction = _fieldInput != null ? _fieldInput.AimDirection : Vector2.down;
         byte weapon = (byte)PlayerWeaponSlotMapping.GetSlot(_combatWeapon != null ? _combatWeapon.DisplayedWeapon : WeaponType.DefaultGun);
-        return new FieldActorPose(direction.x, direction.y, weapon, FieldSpeedMultiplier, IsFieldMovementRooted);
+        return new FieldActorPose(direction.x, direction.y, weapon, FieldSpeedMultiplier, IsFieldMovementRooted,
+            _combatBarrier != null ? _combatBarrier.CaptureBarriersInScene() : default,
+            _combatTurret != null ? _combatTurret.CapturePlacedTurrets() : default);
     }
 
     FieldCombatStatus IFieldCombatBinding.CaptureCombatStatus()
@@ -181,7 +188,8 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
             _combatSkills.IsCryoCharging ? FieldSkillPose.CryoCharge :
             _combatSkills.IsBarragePosing ? FieldSkillPose.Barrage : FieldSkillPose.Normal,
             _combatTurret != null ? _combatTurret.CaptureTurretSlots() : default,
-            _combatPortal != null ? _combatPortal.CapturePortalState() : default);
+            _combatPortal != null ? _combatPortal.CapturePortalState() : default,
+            _combatBarrier != null ? _combatBarrier.CaptureBarriersInScene() : default);
     }
 
     private FieldSkillStatus ReadSkill(PlayerSkillId id)
@@ -202,6 +210,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         CombatStatus = status;
         if (_combatTurret != null) _combatTurret.ApplyReplicaTurrets(status.Turrets);
         if (_combatPortal != null) _combatPortal.ApplyReplicaPortals(status.Portals);
+        if (_combatBarrier != null) _combatBarrier.ApplyReplicaBarriers(status.Barriers, partner: false);
         _combatWeapon?.DisplayConfirmedWeapon(weapon);
         if (_combatSkills != null)
         {
@@ -220,7 +229,8 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         bool own = _combatIdentity != null && actor == _combatIdentity.PlayerId;
         if (action.Kind == FieldCombatKind.TurretFire)
         {
-            if (own) _combatTurret?.PresentTurretFire(action.Slot, new Vector2(action.TargetX, action.TargetY));
+            if (own || _partnerView?.IsShowing(actor) == true)
+                _combatTurret?.PresentTurretFire(action.Slot, new Vector2(action.TargetX, action.TargetY), partner: !own);
             return;
         }
         if (action.Kind is FieldCombatKind.SkillQ or FieldCombatKind.SkillE)
@@ -242,10 +252,14 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         if (!IsCombatReplica || !partner.HasValue || !pose.IsValid)
         {
             _partnerView?.Hide();
+            if (IsCombatReplica && _combatTurret != null) _combatTurret.ApplyReplicaTurrets(default, partner: true);
+            if (IsCombatReplica && _combatBarrier != null) _combatBarrier.ApplyReplicaBarriers(default, partner: true);
             return;
         }
         _partnerView ??= new PlayerPartnerView(gameObject);
         _partnerView.Refresh(partner.Value, pose);
+        if (_combatTurret != null) _combatTurret.ApplyReplicaTurrets(pose.PlacedTurrets, partner: true);
+        if (_combatBarrier != null) _combatBarrier.ApplyReplicaBarriers(pose.Barriers, partner: true);
     }
 
     void IFieldCombatBinding.UnbindFieldCombat()
@@ -255,6 +269,7 @@ public sealed partial class PlayerControlState : IFieldCombatBinding
         _partnerView = null;
         if (IsCombatReplica && _combatTurret != null) _combatTurret.ClearReplicaTurrets();
         if (IsCombatReplica && _combatPortal != null) _combatPortal.ApplyReplicaPortals(default);
+        if (IsCombatReplica && _combatBarrier != null) _combatBarrier.ClearReplicaBarriers();
         if (IsCombatReplica && _combatWeapon != null)
         {
             _combatWeapon.SetPrecisionStance(false);

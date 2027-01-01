@@ -281,7 +281,7 @@ public sealed partial class PlayerSkillController : MonoBehaviour
         if (skill == null || !IsSkillReady(id)) return false;
         CancelPlacements(id);
         if (IsReplica && skill is not (PlayerPlacementSkillBase or PlayerTurretSkill))
-            return _control.RequestSkill(Loadout.Q == id ? 0 : 1);
+            return _control.RequestSkill(Loadout.Q == id ? 0 : 1, id);
         bool accepted = skill.TryUseSkill();
         if (accepted && skill is PlayerPrecisionShotSkill or PlayerFocusedBarrageSkill or PlayerCryoBurstSkill)
             _control?.ConfirmSkill(Loadout.Q == id ? 0 : 1, id, _input.MouseWorldPosition);

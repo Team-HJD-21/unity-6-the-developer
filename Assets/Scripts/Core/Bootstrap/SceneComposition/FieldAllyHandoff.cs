@@ -13,6 +13,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
     {
         GameObject Prefab { get; }
         bool Supports(GameObject actor);
+        // 현재 설치물을 그대로 넘기는 스킬은 체크포인트 복제로 같은 ID를 다시 만들지 않습니다.
+        bool TransfersDirectly(ICheckpointParticipant writer);
         void Bind(GameObject actor, InitialStageCompositionRoot stage, Transform guard);
         (IMissionCompanion Companion, Action RestoreLiveState) Prepare(GameObject guest, GameObject actor);
     }
@@ -34,7 +36,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             var config = descriptor.Config;
             var clock = scene.MatchTime;
             var context = new CheckpointCaptureContext(config, clock.ElapsedSeconds, clock.Snapshot.Epoch);
+            var profile = Resources.Load<ScriptableObject>("Core/FieldAlly") as IFieldAllyProfile ??
+                throw new InvalidOperationException("Missing Core/FieldAlly profile.");
             var sections = source.GetComponentsInChildren<MonoBehaviour>(true).OfType<ICheckpointParticipant>()
+                .Where(writer => !profile.TransfersDirectly(writer))
                 .Select(writer => writer.Capture(context, _codec)).ToArray();
             if (sections.Length == 0)
                 throw new InvalidOperationException("The Guest has no transferable actor state.");
@@ -43,13 +48,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 config.DifficultyProfileId, config.Mode, config.RandomSeed, config.ContentVersion, context.GameSeconds,
                 config.Players.Count, sections);
             _transfer = new CheckpointRestoreContext(context, state, CheckpointRestorePolicy.Default);
-            var profile = Resources.Load<ScriptableObject>("Core/FieldAlly") as IFieldAllyProfile ??
-                throw new InvalidOperationException("Missing Core/FieldAlly profile.");
             _actors = scene.SpawnRemoteAuthorityPlayers(descriptor, hostConnection, profile.Prefab);
             try
             {
                 (_companion, _restoreLiveState) = profile.Prepare(source, _actors.Actors.Values.Single());
-                scene.BindStageCompanion(_companion);
             }
             catch
             {
@@ -81,12 +83,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 using var step = writers[section.Key].PrepareRestore(_transfer, section, _codec);
                 step.Apply();
             }
-            // 월드 복원과 같은 매치 안에서의 인계가 다르게 처리하는 상태를 마지막에 적용합니다.
-            _restoreLiveState();
-            _restoreLiveState = null;
-            _companion.StartStageGraph();
             _transfer = null; // 인계용 사본을 매치가 끝날 때까지 보관하지 않습니다.
             return target;
+        }
+
+        // 보스전 교대에서는 필드에 생성된 동료가 호스트와 같은 씬으로 옮겨진 뒤에만 연결합니다.
+        internal void Activate(InitialStageCompositionRoot scene)
+        {
+            scene.BindStageCompanion(_companion);
+            _companion.StartStageGraph();
+            // 연결이 실패한 경우 원래 소유자에게 설치물과 잔탄을 그대로 남겨 둡니다.
+            _restoreLiveState();
+            _restoreLiveState = null;
         }
     }
 }

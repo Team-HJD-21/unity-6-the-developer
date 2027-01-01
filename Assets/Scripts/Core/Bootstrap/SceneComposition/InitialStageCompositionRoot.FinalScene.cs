@@ -51,12 +51,24 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _finalSceneOperation.Scene.isLoaded && actor != null && actor.scene == _finalSceneOperation.Scene &&
             _finalSceneOperation.Actors.TryGetValue(player, out var snapshot) && snapshot.Actor == actor;
 
-        internal void HandOffBossSlot(PlayerId player, GameObject previous, GameObject ally)
+        internal void HandOffBossSlot(PlayerId player, GameObject previous, GameObject ally, Action activate)
         {
-            if (previous.scene == gameObject.scene && _finalSceneOperation == null) return;
+            if (previous.scene == gameObject.scene && _finalSceneOperation == null)
+            {
+                activate();
+                return;
+            }
             if (!IsCurrentBossActor(player, previous) || ally == null || ally.scene != gameObject.scene)
                 throw new InvalidOperationException("현재 보스방의 참가자만 같은 슬롯의 Ally로 교체할 수 있습니다.");
-            _finalSceneOperation.Actors[player].HandOffTo(ally);
+            var slot = _finalSceneOperation.Actors[player];
+            slot.HandOffTo(ally);
+            try { activate(); }
+            catch
+            {
+                // 기존 게스트의 권위 등록을 복구할 수 있도록 보스방 슬롯도 함께 되돌립니다.
+                slot.HandOffTo(previous);
+                throw;
+            }
         }
         public bool FinalBattleFlowBusy => _finalBattleFlow != null && !_finalBattleFlow.IsCompleted;
         private bool AllowsFieldCheckpointWorld => _finalSceneOperation?.TransactionStarted != true && _finalBossTransition?.IsPrepared != true;

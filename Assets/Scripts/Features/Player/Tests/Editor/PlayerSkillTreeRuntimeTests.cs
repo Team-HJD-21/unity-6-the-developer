@@ -287,7 +287,7 @@ public sealed class PlayerSkillTreeRuntimeTests
         var normal = new FieldCombatAction(FieldCombatKind.Fire, target.x, target.y);
         var precision = new FieldCombatAction(FieldCombatKind.PrecisionFire, target.x, target.y);
 
-        host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, target.x, target.y));
+        host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, target.x, target.y, (byte)PlayerSkillId.PrecisionShot));
         host.QueueRemoteRequest(normal);
         for (int i = 0; i < 3; i++) yield return null;
         Assert.That(skill.RoundsRemaining, Is.EqualTo(PlayerPrecisionShotSkill.ShotLimit),
@@ -2212,10 +2212,13 @@ public sealed class PlayerSkillTreeRuntimeTests
         }
         var turret=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurret.prefab"));SceneManager.MoveGameObjectToScene(turret,_scene);
         var health=turret.GetComponent<PlayerTurretHealth>();typeof(PlayerTurretHealth).GetMethod("SetDeploymentHealth",Private).Invoke(health,new object[]{.5f,1.3f});
-        Assert.That(health.MaxHealth,Is.EqualTo(130).Within(.001));Assert.That(health.Health,Is.EqualTo(65).Within(.001));
+        float upgradedMaximum = health.BaseMaxHealth * 1.3f;
+        Assert.That(health.MaxHealth, Is.EqualTo(upgradedMaximum).Within(.001f));
+        Assert.That(health.Health, Is.EqualTo(upgradedMaximum * .5f).Within(.001f));
         var savedHealth=typeof(PlayerTurretHealth).GetMethod("CaptureCheckpoint",Private).Invoke(health,null);
         health.TakeDamage(10);
         typeof(PlayerTurretHealth).GetMethod("RestoreCheckpoint",Private).Invoke(health,new object[]{130f,65f,0f,0f});
+        Assert.That(health.MaxHealth, Is.EqualTo(upgradedMaximum).Within(.001f));
         Assert.That(health.HealthRatio,Is.EqualTo(.5f).Within(.001));
         Assert.That(PlayerSkillDescriptions.UpgradeStats(PlayerSkillId.EnergyBarrier,_controller),Does.Contain("체력").And.Contain("지속시간").And.Contain("26"));
         yield break;
@@ -2328,8 +2331,8 @@ public sealed class PlayerSkillTreeRuntimeTests
         {
             var a = origin + Vector3.right * 5;
             var b = origin + Vector3.right * 10;
-            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, a.x, a.y));
-            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, b.x, b.y));
+            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, a.x, a.y, (byte)PlayerSkillId.Portal));
+            host.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, b.x, b.y, (byte)PlayerSkillId.Portal));
             yield return AdvanceFrames(3);
             Assert.That(portal.IsLinked, Is.True, portal.PlacementFailure);
             client.ApplyCombatStatus(host.CaptureCombatStatus());

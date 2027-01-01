@@ -133,6 +133,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     var result = checkpoints.Restore(data, CheckpointRestorePolicy.SafetyRecovery, gameplay);
                     if (result.Status != CheckpointOperationStatus.Restored)
                         throw new InvalidOperationException("Recovery restore failed: " + result.Reason, result.Error);
+                    // 보스전 직전 저장에는 입장 확정 전에 설치했던 터렛이 포함됩니다.
+                    if (beforeFinal) RecallPlayerTurrets();
                     if (fromBoss) FinishBossReturn();
                     ResetSafetyExperience(failure);
                     service.CompleteRecovery(failure);

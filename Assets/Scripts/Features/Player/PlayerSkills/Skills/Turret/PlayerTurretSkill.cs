@@ -1,4 +1,5 @@
 // Player 터렛의 선택·배치 의도와 실제 소유 생성물을 관리합니다.
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 /// <summary>고정 슬롯 선택·설치·회수 체력과 파괴 후 복구를 담당합니다.</summary>
-public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
+public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase, IPlayerTurretRecall
 {
     private const float PreviewCheckInterval = .05f;
 
@@ -164,7 +165,7 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
             float.IsNaN(position.y) || float.IsInfinity(position.y)) return PlayerTurretPlacementResult.InvalidFootprint;
         position.z = transform.position.z;
         Physics2D.SyncTransforms();
-        if (_placementGround == null)
+        if (_placementGround == null || _placementGround.gameObject.scene != gameObject.scene)
             _placementGround = PlayerTurretPlacementRules.FindGround(gameObject.scene);
         return PlayerTurretPlacementRules.Evaluate(turretPrefab, position, gameObject, _placementGround);
     }
@@ -221,6 +222,17 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
         _placementFeedback = PlayerTurretPlacementResult.Allowed;
     }
 
+    void IPlayerTurretRecall.RecallForSceneTravel()
+    {
+        if (IsReplica) return;
+        CancelPlacement();
+        RemoveProjectiles();
+        // 회수에 성공한 터렛은 즉시 설치 목록에서 빠집니다. 복구 중인 슬롯과 설치 간격은 유지합니다.
+        if (_deployed.Count == 0) return;
+        foreach (var turret in new List<PlayerTurret>(_deployed))
+            if (turret != null) turret.TryReturnToSlot(this);
+    }
+
     public bool TryRecoverNearest()
     {
         if (!isActiveAndEnabled || IsPending || (Controller != null && !Controller.CanRecover)) return false;
@@ -245,7 +257,9 @@ public sealed partial class PlayerTurretSkill : PlayerSavedSkillBase
 
         void Consider(PlayerTurret turret)
         {
-            if (turret == null || !turret.isActiveAndEnabled || turret.Health == null || !turret.Health.IsAlive) return;
+            // 정지된 전장 콜라이더는 거리가 0으로 나올 수 있으므로 보스방에서 먼저 제외합니다.
+            if (turret == null || turret.gameObject.scene != gameObject.scene ||
+                !turret.isActiveAndEnabled || turret.Health == null || !turret.Health.IsAlive) return;
             // 커진 본체 바깥에서도 회수할 수 있도록 중심 대신 표면까지의 XY 거리를 사용합니다.
             float distance = (turret.Health.ApproachPoint(transform.position) - (Vector2)transform.position).sqrMagnitude;
             if (distance > distanceLimit) return;

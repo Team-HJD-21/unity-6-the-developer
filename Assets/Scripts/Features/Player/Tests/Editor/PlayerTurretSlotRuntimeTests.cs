@@ -95,7 +95,7 @@ public sealed class PlayerTurretSlotRuntimeTests
         return Find(slot);
     }
     private PlayerTurret Find(int slot) => Object.FindObjectsByType<PlayerTurret>(FindObjectsSortMode.None)
-        .Single(t => t.gameObject.scene == _scene && t.SlotIndex == slot);
+        .Single(t => t.gameObject.scene == _player.scene && t.SlotIndex == slot);
 
     [UnityTest]
     public IEnumerator SlotCardsRequireSelectionShowIndependentStatesAndPreserveRecoveredHealth()
@@ -115,15 +115,17 @@ public sealed class PlayerTurretSlotRuntimeTests
         ((Button)data.FindProperty("_buttons").GetArrayElementAtIndex(2).objectReferenceValue).onClick.Invoke();
         Assert.That(_skill.SelectedSlotIndex, Is.EqualTo(2)); Assert.That(_skill.IsPlacing, Is.True);
         _skill.CancelPlacement(); Assert.That(_skill.AvailableCount, Is.EqualTo(3));
-        var recovered = Deploy(2, Vector2.right); recovered.Health.TakeDamage(50);
+        var recovered = Deploy(2, Vector2.right);
+        float halfHealth = recovered.Health.MaxHealth * .5f;
+        recovered.Health.TakeDamage(halfHealth);
         Assert.That(recovered.TryRecover(_skill), Is.True);
         var deployed = Deploy(0, Vector2.down);
-        var destroyed = Deploy(1, Vector2.left); destroyed.Health.TakeDamage(100);
+        var destroyed = Deploy(1, Vector2.left); destroyed.Health.TakeDamage(destroyed.Health.MaxHealth);
         _skill.Tick(_skill.SkillCooldown);
         Assert.That(_controller.TryUse(PlayerSkillId.PlayerTurret), Is.True); panel.Refresh();
         Assert.That(panel.Select(0), Is.False); Assert.That(panel.Select(1), Is.False);
         Assert.That(_skill.GetSlot(2).HealthRatio, Is.EqualTo(.5f));
-        deployed.Health.ApplyDamage(40); panel.Refresh();
+        deployed.Health.TakeDamage(deployed.Health.MaxHealth * .4f); panel.Refresh();
         string Text(int i) => ((TMPro.TMP_Text)data.FindProperty("_statuses").GetArrayElementAtIndex(i).objectReferenceValue).text;
         Assert.That(Text(0), Does.Contain("설치됨").And.Contain("60%"));
         Assert.That(Text(1), Does.Contain("복구 중"));
@@ -131,7 +133,7 @@ public sealed class PlayerTurretSlotRuntimeTests
         yield return null;
         Assert.That(panel.Select(2), Is.True);
         Assert.That(_skill.TryConfirmPlacement(Origin + Vector3.right * 4), Is.True);
-        Assert.That(Find(2).Health.Health, Is.EqualTo(50).Within(.001f));
+        Assert.That(Find(2).Health.Health, Is.EqualTo(halfHealth).Within(.001f));
     }
 
     private GameObject CreateTurretOwner(Vector3 position)
@@ -146,6 +148,96 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.PlayerTurret), Is.True);
         Assert.That(controller.TryEquip(0, PlayerSkillId.PlayerTurret), Is.True);
         return player;
+    }
+
+    [UnityTest]
+    public IEnumerator AbortedTravelKeepsFieldTurretAndBlocksManualRecoveryAcrossScenes()
+    {
+        var deployed = Deploy(0, Vector2.right);
+        deployed.Health.TakeDamage(30);
+        var remaining = deployed.Health.Health;
+        Assert.That(_skill.RecoverableTurret, Is.SameAs(deployed));
+        var other = SceneManager.CreateScene("Turret owner in boss room");
+        var control = _player.GetComponent<PlayerControlState>();
+        control.BindRemoteAuthority();
+        IFieldCombatBinding actor = control;
+        try
+        {
+            // 같은 좌표를 유지해 씬이 다르다는 이유만으로 회수와 표시가 차단되는지 검사합니다.
+            SceneManager.MoveGameObjectToScene(_player, other);
+            Assert.That(_skill.RecoverableTurret, Is.Null);
+            Assert.That(_controller.TryRecoverNearest(), Is.False);
+            Assert.That(deployed.TryRecover(_skill), Is.False);
+            var status = actor.CaptureCombatStatus();
+            Assert.That(status.Turrets[0].Phase, Is.EqualTo(FieldTurretPhase.DeployedElsewhere));
+            Assert.That(status.Turrets[0].Health, Is.EqualTo(remaining));
+            Assert.That(actor.CapturePose().PlacedTurrets[0].Phase, Is.EqualTo(FieldTurretPhase.Empty));
+            var copy = CreateTurretOwner(Origin + Vector3.down * 10);
+            var replica = copy.GetComponent<PlayerControlState>();
+            replica.BindLocalReplica();
+            ((IFieldCombatBinding)replica).ApplyCombatStatus(status);
+            var replicaSkill = copy.GetComponent<PlayerTurretSkill>();
+            copy.GetComponent<IPlayerTurretRecall>().RecallForSceneTravel();
+            Assert.That(replicaSkill.GetSlot(0).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Deployed));
+            Assert.That(replicaSkill.GetSlot(0).HealthRatio, Is.EqualTo(deployed.Health.HealthRatio).Within(.001f));
+            Assert.That(replicaSkill.CurrentTurretCount, Is.EqualTo(2));
+            Assert.That(Object.FindObjectsByType<PlayerTurret>(FindObjectsSortMode.None)
+                .Count(t => t.gameObject.scene == _scene), Is.EqualTo(1));
+            ((IFieldCombatBinding)replica).UnbindFieldCombat();
+        }
+        finally
+        {
+            SceneManager.MoveGameObjectToScene(_player, _scene);
+            SceneManager.UnloadSceneAsync(other);
+        }
+        Physics2D.SyncTransforms();
+        Assert.That(_skill.RecoverableTurret, Is.SameAs(deployed));
+        Assert.That(actor.CaptureCombatStatus().Turrets[0].Phase, Is.EqualTo(FieldTurretPhase.Deployed));
+        actor.UnbindFieldCombat();
+        yield break;
+    }
+
+    [UnityTest]
+    public IEnumerator ConfirmedTravelRecallsLiveSlotsAndAllowsRedeploymentOnDestinationGround()
+    {
+        var first = Deploy(0, Vector2.right);
+        first.Health.TakeDamage(first.Health.MaxHealth * .25f);
+        var broken = Deploy(1, Vector2.left);
+        broken.Health.TakeDamage(broken.Health.MaxHealth);
+        var last = Deploy(2, Vector2.down);
+        last.Health.TakeDamage(last.Health.MaxHealth * .5f);
+        _skill.Tick(.5f);
+        float repair = _skill.GetSlot(1).Remaining;
+        float cooldown = _skill.SkillCooldown - .5f;
+        var destination = SceneManager.CreateScene("Turret travel destination");
+        try
+        {
+            // 원래 지면을 남겨 둔 채 이동해도 도착한 씬의 타일맵에 다시 설치할 수 있어야 합니다.
+            var grid = Object.Instantiate(_scene.GetRootGameObjects().Single(go => go.name == "Land Grid"));
+            SceneManager.MoveGameObjectToScene(grid, destination);
+            SceneManager.MoveGameObjectToScene(_player, destination);
+            var recall = _player.GetComponent<IPlayerTurretRecall>();
+            recall.RecallForSceneTravel();
+            recall.RecallForSceneTravel();
+            Assert.That(first.gameObject.activeSelf || last.gameObject.activeSelf, Is.False);
+            Assert.That(_skill.CurrentTurretCount, Is.EqualTo(2));
+            Assert.That(_skill.GetSlot(0).HealthRatio, Is.EqualTo(.75f).Within(.001f));
+            Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Rebuilding));
+            Assert.That(_skill.GetSlot(1).Remaining, Is.EqualTo(repair).And.Positive);
+            Assert.That(_skill.GetSlot(2).HealthRatio, Is.EqualTo(.5f).Within(.001f));
+            Assert.That(_skill.RemainingCooldown, Is.EqualTo(cooldown));
+            Assert.That(_controller.TryUse(PlayerSkillId.PlayerTurret), Is.True);
+            Assert.That(_skill.CanSelectSlot(0), Is.False);
+            var reinstalled = Deploy(0, Vector2.right);
+            Assert.That(reinstalled.Health.HealthRatio, Is.EqualTo(.75f).Within(.001f));
+            recall.RecallForSceneTravel();
+        }
+        finally
+        {
+            SceneManager.MoveGameObjectToScene(_player, _scene);
+            SceneManager.UnloadSceneAsync(destination);
+        }
+        yield break;
     }
 
     [UnityTest]
@@ -197,11 +289,15 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(view.GetComponent<TargetableComponent>().CanBeTargeted, Is.False);
         Assert.That(view.Health.ApplyDamage(20), Is.False);
         Assert.That(view.TryRecover(_skill), Is.False);
-        original.Health.TakeDamage(40);
+        float maximum = original.Health.MaxHealth;
+        const float damage = 40f;
+        float remaining = maximum - damage;
+        float remainingRatio = remaining / maximum;
+        original.Health.TakeDamage(damage);
         Sync();
         Assert.That(_skill.RecoverableTurret, Is.SameAs(view));
-        Assert.That(view.Health.CurrentHealth, Is.EqualTo(60));
-        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(.6f).Within(.001f));
+        Assert.That(view.Health.CurrentHealth, Is.EqualTo(Mathf.CeilToInt(remaining)));
+        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(remainingRatio).Within(.001f));
         Assert.That(_skill.CurrentTurretCount, Is.EqualTo(2));
 
         // 호스트도 같은 슬롯 번호로 반대쪽에 설치합니다. 게스트가 양쪽 터렛의 회수 범위 안에 있습니다.
@@ -213,6 +309,22 @@ public sealed class PlayerTurretSlotRuntimeTests
         Physics2D.SyncTransforms();
         var localTurret = localSkill.RecoverableTurret;
         Assert.That(localTurret, Is.Not.Null);
+        var partnerId = new PlayerId("host");
+        var partner = new FieldPartnerState(partnerId, new BattlefieldPoint(Origin.x - 8, Origin.y), 100, 100);
+        IFieldCombatBinding partnerControl = local.GetComponent<PlayerControlState>();
+        guest.ShowPartner(partner, partnerControl.CapturePose());
+        guest.ShowPartner(partner, partnerControl.CapturePose());
+        var partnerView = Object.FindObjectsByType<PlayerTurret>(FindObjectsSortMode.None).Single(t =>
+            t.gameObject.scene == _scene && t != localTurret && t.transform.position == localTurret.transform.position);
+        Assert.That(partnerView.Health.HasStateAuthority, Is.False);
+        Assert.That(partnerView.SlotIndex, Is.EqualTo(view.SlotIndex));
+        Assert.That(_skill.RecoverableTurret, Is.SameAs(view));
+        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(remainingRatio).Within(.001f));
+        Assert.That(partnerView.TryRecover(_skill), Is.False);
+        guest.PresentConfirmed(partnerId, new FieldCombatAction(FieldCombatKind.TurretFire, Origin.x - 12, Origin.y, 1));
+        var visualShot = Object.FindObjectsByType<PlayerTurretProjectile>(FindObjectsSortMode.None)
+            .Single(p => p.gameObject.scene == _scene && !p.GetComponent<Rigidbody2D>().simulated);
+        Assert.That(visualShot.transform.position.x, Is.LessThan(Origin.x), "동료의 포신에서 발사해야 합니다.");
         Assert.That(localTurret.TryRecover(remoteSkill), Is.False);
         Assert.That(original.TryRecover(localSkill), Is.False);
         Assert.That(_controller.TryUnequip(0), Is.True);
@@ -227,8 +339,9 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(prompt.gameObject.activeSelf, Is.False);
         Assert.That(_skill.RecoverableTurret, Is.Null);
         Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Available));
-        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(.6f).Within(.001f));
+        Assert.That(_skill.GetSlot(1).HealthRatio, Is.EqualTo(remainingRatio).Within(.001f));
         Assert.That(localSkill.RecoverableTurret, Is.SameAs(localTurret));
+        Assert.That(partnerView.gameObject.activeSelf, Is.True);
         Assert.That(localSkill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Deployed));
 
         Assert.That(_controller.TryEquip(0, PlayerSkillId.PlayerTurret), Is.True);
@@ -238,10 +351,13 @@ public sealed class PlayerTurretSlotRuntimeTests
         RequestDeployment();
         yield return null;
         Sync();
-        Assert.That(_skill.RecoverableTurret.Health.CurrentHealth, Is.EqualTo(60));
+        Assert.That(_skill.RecoverableTurret.Health.CurrentHealth, Is.EqualTo(Mathf.CeilToInt(remaining)));
         Assert.That(local.GetComponent<PlayerSkillController>().TryRecoverNearest(), Is.True);
+        guest.ShowPartner(partner, partnerControl.CapturePose());
+        Assert.That(partnerView == null || !partnerView.gameObject.activeSelf, Is.True);
         Assert.That(remoteSkill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Deployed));
-        remoteSkill.RecoverableTurret.Health.TakeDamage(100);
+        var redeployed = remoteSkill.RecoverableTurret.Health;
+        redeployed.TakeDamage(redeployed.MaxHealth);
         Sync();
         Assert.That(_skill.RecoverableTurret, Is.Null);
         Assert.That(prompt.gameObject.activeSelf, Is.False);
@@ -258,7 +374,7 @@ public sealed class PlayerTurretSlotRuntimeTests
     }
 
     [UnityTest]
-    public IEnumerator OnlyTheOwnersConfirmedTurretShotIsShownAndItCannotDealDamageTwice()
+    public IEnumerator ConfirmedTurretShotUsesTheMatchingOwnerAndCannotDealDamageTwice()
     {
         var original = Deploy(0, Vector2.right);
         var hostControl = _player.GetComponent<PlayerControlState>();
@@ -279,6 +395,7 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(view.TryRecover(_skill), Is.False);
 
         var enemy = Enemy(Origin + Vector3.right * 13 + Vector3.up * 4);
+        int initialHealth = enemy.health.CurrentHealth;
         Physics2D.SyncTransforms();
         FieldCombatAction fired = default;
         host.Performed += action => fired = action;
@@ -300,9 +417,9 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(bullets, Has.Length.EqualTo(2));
         var visual = bullets.Single(b => !b.GetComponent<Rigidbody2D>().simulated);
         Call(visual, "ProcessHit", enemy.hitbox);
-        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(20));
+        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(initialHealth));
         Call(bullets.Single(b => b != visual), "ProcessHit", enemy.hitbox);
-        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(14));
+        AssertSingleShotDamage(enemy.health, initialHealth);
         guest.UnbindFieldCombat();
         Assert.That(view.gameObject.activeSelf, Is.False);
         Assert.That(original.Health.IsAlive, Is.True);
@@ -329,11 +446,12 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(targeting.Target, Is.EqualTo(turret.transform));
         var ability = enemy.AddComponent<EnemyCloseRangeAbility>();
         Physics2D.SyncTransforms();
-        Assert.That(ability.TryUse(), Is.True); Assert.That(turret.Health.Health, Is.EqualTo(95));
+        Assert.That(ability.TryUse(), Is.True);
+        Assert.That(turret.Health.Health, Is.EqualTo(turret.Health.MaxHealth - 5));
         Assert.That(turret.GetComponent<IDamageableTarget>(), Is.Not.Null);
         Assert.That(turret.GetComponent<FieldTurretBase>(), Is.Null);
         Assert.That(Object.FindObjectsByType<FieldTurretController>(FindObjectsSortMode.None).Length, Is.EqualTo(controllers));
-        Assert.That(turret.Health.ApplyDamage(100), Is.True);
+        Assert.That(turret.Health.ApplyDamage(Mathf.CeilToInt(turret.Health.MaxHealth)), Is.True);
         Assert.That(target.CanBeTargeted, Is.False);
         Assert.That(_skill.GetSlot(0).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Rebuilding));
         _skill.Tick(30);
@@ -345,6 +463,8 @@ public sealed class PlayerTurretSlotRuntimeTests
     public IEnumerator EnemyProjectilePhysicallyHitsTheTurretAndUpdatesItsSlotHealth()
     {
         var turret = Deploy(0, Vector2.right);
+        float maximum = turret.Health.MaxHealth;
+        const int projectileDamage = 13;
         var point = turret.Health.ApproachPoint(Origin);
         var projectileObject = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
             "Assets/Prefabs/Enemies/Runtime/Projectile/PlantLeaferProjectile.prefab"),
@@ -352,17 +472,21 @@ public sealed class PlayerTurretSlotRuntimeTests
         SceneManager.MoveGameObjectToScene(projectileObject, _scene);
         var projectile = projectileObject.GetComponent<EnemyDamageProjectile>();
         var data = new SerializedObject(projectile); data.FindProperty("projectileSpeed").floatValue = 10; data.ApplyModifiedPropertiesWithoutUndo();
-        projectile.Initialize(13, Vector2.right); Physics2D.SyncTransforms();
+        projectile.Initialize(projectileDamage, Vector2.right); Physics2D.SyncTransforms();
         float until = Time.realtimeSinceStartup + 1.5f;
-        while (Time.realtimeSinceStartup < until && turret.Health.Health == 100) yield return null;
-        Assert.That(turret.Health.Health, Is.EqualTo(87));
-        Assert.That(_skill.GetSlot(0).HealthRatio, Is.EqualTo(.87f).Within(.001f));
+        while (Time.realtimeSinceStartup < until && turret.Health.Health == maximum) yield return null;
+        Assert.That(turret.Health.Health, Is.EqualTo(maximum - projectileDamage));
+        Assert.That(_skill.GetSlot(0).HealthRatio, Is.EqualTo((maximum - projectileDamage) / maximum).Within(.001f));
     }
 
     [UnityTest]
     public IEnumerator SpannerImpactRepairsTheInstalledTurretShowsParticlesAndKeepsHealthAfterRecovery()
     {
-        var turret = Deploy(0, Vector2.down); turret.Health.TakeDamage(60);
+        var turret = Deploy(0, Vector2.down);
+        const float damage = 60f;
+        float damaged = turret.Health.MaxHealth - damage;
+        float repaired = damaged + turret.Health.MaxHealth * .06f;
+        turret.Health.TakeDamage(damage);
         _player.transform.position = turret.transform.position + Vector3.up * 2.5f;
         Physics2D.SyncTransforms();
         _player.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
@@ -371,20 +495,20 @@ public sealed class PlayerTurretSlotRuntimeTests
         int attacks = 0;
         _player.GetComponent<PlayerAttack>().AttackPerformed += () => attacks++;
         yield return PressSpannerPrimaryAttack(turret.transform.position);
-        Assert.That(turret.Health.Health, Is.EqualTo(40).Within(.001f), "Starting a swing must not repair before impact.");
+        Assert.That(turret.Health.Health, Is.EqualTo(damaged).Within(.001f), "Starting a swing must not repair before impact.");
         float until = Time.realtimeSinceStartup + 2;
-        while (Time.realtimeSinceStartup < until && turret.Health.Health == 40) yield return null;
+        while (Time.realtimeSinceStartup < until && turret.Health.Health == damaged) yield return null;
         Assert.That(attacks, Is.EqualTo(1), "Use the ordinary LMB attack. " + PrimaryAttackState());
         ReleasePrimaryAttack();
         _player.GetComponent<PlayerWeaponVisual>().TryGetSpannerStrikeGeometry(Vector2.down,
             out var origin, out var range, out var minimumForward);
-        Assert.That(turret.Health.Health, Is.EqualTo(46).Within(.001f),
+        Assert.That(turret.Health.Health, Is.EqualTo(repaired).Within(.001f),
             $"player={_player.transform.position}, turret={turret.transform.position}, origin={origin}, range={range}, inner={minimumForward}");
         Assert.That(Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
             .Any(p => p.gameObject.scene == _scene && p.name.StartsWith("SpannerRepairImpact") && p.isPlaying), Is.True);
         Assert.That(turret.TryRecover(_skill), Is.True);
         var restored = Deploy(0, Vector2.down);
-        Assert.That(restored.Health.Health, Is.EqualTo(46).Within(.001f));
+        Assert.That(restored.Health.Health, Is.EqualTo(repaired).Within(.001f));
         Assert.That(restored.Health.Repair(float.NaN, 1), Is.EqualTo(FieldTurretRepairResult.InvalidRepairRate));
         yield break;
     }
@@ -505,25 +629,30 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(armory.State.Upgrade(WeaponType.Spanner), Is.True);
         var healthHud = _player.GetComponent<PlayerInstallationHealthHud>();
         healthHud.BindInputBlocker(new TeamHJD.Game.Application.InputLockService());
-        var turret = Deploy(0, Vector2.down); turret.Health.TakeDamage(60);
+        var turret = Deploy(0, Vector2.down);
+        const float damage = 60f;
+        float maximum = turret.Health.MaxHealth;
+        float damaged = maximum - damage;
+        float repaired = damaged + maximum * .078f;
+        turret.Health.TakeDamage(damage);
         _player.transform.position = turret.transform.position + Vector3.up * 2.5f;
         Physics2D.SyncTransforms();
         Assert.That(_player.GetComponent<PlayerWeaponSelection>().TrySelectWeapon(WeaponType.Spanner), Is.True);
         yield return PressSpannerPrimaryAttack(turret.transform.position);
         float until = Time.realtimeSinceStartup + 2;
-        while (Time.realtimeSinceStartup < until && turret.Health.Health == 40) yield return null;
+        while (Time.realtimeSinceStartup < until && turret.Health.Health == damaged) yield return null;
         ReleasePrimaryAttack();
         _player.GetComponent<PlayerInputHandler>().enabled = false;
-        Assert.That(turret.Health.Health, Is.EqualTo(47.8f).Within(.001f));
+        Assert.That(turret.Health.Health, Is.EqualTo(repaired).Within(.001f));
         healthHud.Refresh(_pointerCamera, new Vector2(-1000, -1000), false);
         Assert.That(healthHud.View.IsVisible, Is.True);
-        Assert.That(healthHud.View.HealthRatio, Is.EqualTo(.478f).Within(.001f));
+        Assert.That(healthHud.View.HealthRatio, Is.EqualTo(repaired / maximum).Within(.001f));
         double hiddenAfter = TeamHJD.Game.Presentation.Scene.FieldSimulationTime.Seconds(healthHud) + 1.6;
         float timeout = Time.realtimeSinceStartup + 15;
         while (TeamHJD.Game.Presentation.Scene.FieldSimulationTime.Seconds(healthHud) < hiddenAfter && Time.realtimeSinceStartup < timeout)
             yield return null;
         healthHud.Refresh(_pointerCamera, new Vector2(-1000, -1000), false);
-        Assert.That(turret.Health.Health, Is.EqualTo(47.8f).Within(.001f), "Only the injected strike may repair the turret.");
+        Assert.That(turret.Health.Health, Is.EqualTo(repaired).Within(.001f), "Only the injected strike may repair the turret.");
         var deadline = typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", Private).GetValue(healthHud);
         Assert.That(healthHud.View.IsVisible, Is.False,
             $"now={TeamHJD.Game.Presentation.Scene.FieldSimulationTime.Seconds(healthHud)}, " +
@@ -589,7 +718,9 @@ public sealed class PlayerTurretSlotRuntimeTests
     [UnityTest]
     public IEnumerator MovingAwayBeforeSpannerImpactDoesNotRepairOrCreateParticles()
     {
-        var turret = Deploy(0, Vector2.down); turret.Health.TakeDamage(60);
+        var turret = Deploy(0, Vector2.down);
+        const float damage = 60f;
+        turret.Health.TakeDamage(damage);
         _player.transform.position = turret.transform.position + Vector3.up * 2.5f;
         Physics2D.SyncTransforms();
         var selection = _player.GetComponent<PlayerWeaponSelection>();
@@ -597,7 +728,7 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(selection.Spanner.TryAttack(Vector2.down), Is.True);
         _player.transform.position += Vector3.up * 10;
         yield return new WaitForSeconds(.5f);
-        Assert.That(turret.Health.Health, Is.EqualTo(40).Within(.001f));
+        Assert.That(turret.Health.Health, Is.EqualTo(turret.Health.MaxHealth - damage).Within(.001f));
         Assert.That(Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
             .Any(p => p.gameObject.scene == _scene && p.name.StartsWith("SpannerRepairImpact") && p.isPlaying), Is.False);
     }
@@ -605,9 +736,12 @@ public sealed class PlayerTurretSlotRuntimeTests
     [UnityTest]
     public IEnumerator CheckpointRoundTripRestoresSlotIdentityHealthRebuildAndSelectionWithoutRefilling()
     {
-        var recovered = Deploy(0, Vector2.down); recovered.Health.TakeDamage(60); recovered.TryRecover(_skill);
-        var deployed = Deploy(1, Vector2.right); deployed.Health.TakeDamage(25);
-        var destroyed = Deploy(2, Vector2.left); destroyed.Health.TakeDamage(100);
+        var recovered = Deploy(0, Vector2.down);
+        recovered.Health.TakeDamage(recovered.Health.MaxHealth * .6f); recovered.TryRecover(_skill);
+        var deployed = Deploy(1, Vector2.right);
+        float maximum = deployed.Health.MaxHealth;
+        deployed.Health.TakeDamage(25);
+        var destroyed = Deploy(2, Vector2.left); destroyed.Health.TakeDamage(destroyed.Health.MaxHealth);
         _skill.Tick(3); _controller.TryUse(PlayerSkillId.PlayerTurret);
         var codec = new BinaryCheckpointPayloadCodec();
         var write = (Action<BinaryWriter>)Call(_skill, "CaptureCheckpointState", codec);
@@ -621,11 +755,11 @@ public sealed class PlayerTurretSlotRuntimeTests
         Assert.That(_skill.IsSelecting, Is.True);
         Assert.That(_skill.GetSlot(0).HealthRatio, Is.EqualTo(.4f).Within(.0001f));
         Assert.That(_skill.GetSlot(1).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Deployed));
-        Assert.That(Find(1).Health.Health, Is.EqualTo(75).Within(.001f));
+        Assert.That(Find(1).Health.Health, Is.EqualTo(maximum - 25).Within(.001f));
         Assert.That(_skill.GetSlot(2).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Rebuilding));
         Assert.That(_skill.GetSlot(2).Remaining, Is.InRange(26.9f, 27.1f));
         step.Rollback();
-        Assert.That(Find(1).Health.Health, Is.EqualTo(65).Within(.001f));
+        Assert.That(Find(1).Health.Health, Is.EqualTo(maximum - 35).Within(.001f));
         Assert.That(_skill.GetSlot(2).Status, Is.EqualTo(PlayerTurretInventory.SlotStatus.Available));
         yield break;
     }
@@ -644,11 +778,19 @@ public sealed class PlayerTurretSlotRuntimeTests
         return (health, feet, sensor, hitbox);
     }
 
+    private void AssertSingleShotDamage(EnemyHealth target, int initialHealth)
+    {
+        int damage = Mathf.RoundToInt(_skill.EffectDamage);
+        Assert.That(damage, Is.GreaterThan(0));
+        Assert.That(initialHealth - target.CurrentHealth, Is.EqualTo(damage));
+    }
+
     [UnityTest]
     public IEnumerator TurretTargetsTheNestedHurtboxAndAimsAtItsBoundsInsteadOfTheSensorOrFeet()
     {
         var turret = Deploy(0, Vector2.right); turret.enabled = false;
         var enemy = Enemy(Origin + Vector3.right * 13); Physics2D.SyncTransforms();
+        int initialHealth = enemy.health.CurrentHealth;
         var target = PlayerTurretTargeting.FindClosest(turret.transform.position, 21, "Enemy", turret);
         Assert.That(target, Is.EqualTo(enemy.hitbox.transform));
         typeof(PlayerTurret).GetField("targetEnemy", Private).SetValue(turret, target); Call(turret, "AimAtTarget");
@@ -656,16 +798,17 @@ public sealed class PlayerTurretSlotRuntimeTests
         var head = (Transform)data.FindProperty("turretHead").objectReferenceValue;
         var muzzle = (Transform)data.FindProperty("firePoint").objectReferenceValue;
         var bullet = PlayerTurretWeapon.Fire(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/PlayerTurretProjectile.prefab"),
-            target, muzzle, head, 6, Color.white);
+            target, muzzle, head, turret.ShotDamage, Color.white);
         Assert.That(bullet, Is.Not.Null);
         Assert.That(Vector2.Angle(bullet.GetComponent<Rigidbody2D>().linearVelocity,
             (Vector2)(enemy.hitbox.bounds.center - muzzle.position)), Is.LessThan(.01f));
         int hits = 0; TeamHJD.Game.Enemy.Contracts.AttackSourceType source = default;
         enemy.health.DamageApplied += (_, _, kind) => { hits++; source = kind; };
         Call(bullet, "ProcessHit", enemy.sensor); Call(bullet, "ProcessHit", enemy.feet);
-        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(20)); Assert.That(bullet.gameObject.activeSelf, Is.True);
+        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(initialHealth)); Assert.That(bullet.gameObject.activeSelf, Is.True);
         Call(bullet, "ProcessHit", enemy.hitbox); Call(bullet, "ProcessHit", enemy.hitbox);
-        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(14)); Assert.That(hits, Is.EqualTo(1));
+        AssertSingleShotDamage(enemy.health, initialHealth);
+        Assert.That(hits, Is.EqualTo(1));
         Assert.That(source, Is.EqualTo(TeamHJD.Game.Enemy.Contracts.AttackSourceType.Turret));
         yield break;
     }
@@ -675,6 +818,7 @@ public sealed class PlayerTurretSlotRuntimeTests
     {
         var turret = Deploy(0, Vector2.right);
         var enemy = Enemy(Origin + Vector3.right * 13);
+        int initialHealth = enemy.health.CurrentHealth;
         var movement = Create("Movement body before hurtbox"); movement.transform.SetParent(enemy.health.transform, false);
         movement.layer = LayerMask.NameToLayer("EnemyFeetBox"); movement.transform.localPosition = new Vector3(-3, 1);
         var collider = movement.AddComponent<BoxCollider2D>(); collider.size = Vector2.one * .5f;
@@ -687,8 +831,8 @@ public sealed class PlayerTurretSlotRuntimeTests
         };
         Physics2D.SyncTransforms();
         float until = Time.realtimeSinceStartup + 1.5f;
-        while (Time.realtimeSinceStartup < until && enemy.health.CurrentHealth == 20) yield return new WaitForFixedUpdate();
-        Assert.That(enemy.health.CurrentHealth, Is.EqualTo(14));
+        while (Time.realtimeSinceStartup < until && enemy.health.CurrentHealth == initialHealth) yield return new WaitForFixedUpdate();
+        AssertSingleShotDamage(enemy.health, initialHealth);
         Assert.That(typeof(PlayerTurret).GetField("targetEnemy", Private).GetValue(turret), Is.EqualTo(enemy.hitbox.transform));
         Assert.That(hits, Is.EqualTo(1));
         Assert.That(source, Is.EqualTo(TeamHJD.Game.Enemy.Contracts.AttackSourceType.Turret));

@@ -65,7 +65,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             else
                 identity.BindCheckpointSlot(slot);
 
-            var commands = _turretCommands.RegisterAuthorityActor(playerId, actor);
+            var commands = _turretCommands.RegisterAuthorityActor(playerId, actor, _scene);
             try { return new AuthorityActorLease(commands, _scene.RegisterAuthorityPresence(playerId, actor)); }
             catch { commands.Dispose(); throw; }
         }

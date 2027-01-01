@@ -87,9 +87,14 @@ public partial class PlayerTurret : MonoBehaviour
     internal void NotifyHealthChanged()
     { if (_owner != null && _health != null && _health.IsAlive) _owner.UpdateTurretHealth(this); }
 
-    public bool TryRecover(PlayerTurretSkill owner)
+    public bool TryRecover(PlayerTurretSkill owner) =>
+        owner != null && gameObject.scene == owner.gameObject.scene && TryReturnToSlot(owner);
+
+    // 씬 이동을 확정할 때는 소유자가 이미 다른 씬에 있으므로 수동 회수만 같은 씬을 요구합니다.
+    internal bool TryReturnToSlot(PlayerTurretSkill owner)
     {
-        if (_recovered || owner == null || _owner != owner || _health == null || !_health.IsAlive ||
+        if (_recovered || owner == null || _owner != owner ||
+            _health == null || !_health.IsAlive ||
             !owner.ReleaseTurret(this, _health.HealthRatio)) return false;
         _recovered = true;
         _owner = null;

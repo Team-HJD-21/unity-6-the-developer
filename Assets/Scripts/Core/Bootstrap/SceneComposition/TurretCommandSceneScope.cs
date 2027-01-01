@@ -93,10 +93,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             catch { Dispose(); throw; }
         }
         /// <summary>B가 Host에 생성한 실제 원격 actor를 등록하고 교체/Despawn 때 반환 lease를 해제합니다.</summary>
-        public PlayerInteractionActorBinding RegisterAuthorityActor(PlayerId playerId, GameObject actor)
+        public PlayerInteractionActorBinding RegisterAuthorityActor(PlayerId playerId, GameObject actor) =>
+            RegisterAuthorityActor(playerId, actor, null);
+
+        internal PlayerInteractionActorBinding RegisterAuthorityActor(PlayerId playerId, GameObject actor,
+            InitialStageCompositionRoot stage)
         {
             if (!IsAuthority() || _actors == null) throw new InvalidOperationException("Only the current Host may register authoritative actors.");
-            if (actor == null || actor.scene != _turrets.gameObject.scene) throw new ArgumentException("The actor must belong to this Match scene.", nameof(actor));
+            // 교대가 실패하면 전장으로 돌아가기 전에 같은 슬롯의 기존 보스방 참가자를 다시 등록합니다.
+            if (actor == null || actor.scene != _turrets.gameObject.scene &&
+                (stage == null || stage.gameObject.scene != _turrets.gameObject.scene || !stage.IsCurrentBossActor(playerId, actor)))
+                throw new ArgumentException("The actor must belong to this Match scene.", nameof(actor));
             return new PlayerInteractionActorBinding(_actors, playerId, actor, IsAuthority);
         }
         private BattlefieldPoint? CaptureTurretPosition(EntityId id)
