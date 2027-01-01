@@ -226,9 +226,13 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
             return System.Array.Empty<Vector3>();
         Vector3 origin = flankOrigin ?? transform.position;
         origin.z = 0f;
-        if (!NavMesh.SamplePosition(origin, out var destination,
-                EnemyMovement.GetTargetProjectionDistance(filter.agentTypeID), filter))
-            return System.Array.Empty<Vector3>();
+        float projection = EnemyMovement.GetTargetProjectionDistance(filter.agentTypeID);
+        bool hasOrigin = NavMesh.SamplePosition(origin, out var destination, projection, filter);
+        Vector3 bossOrigin = transform.position;
+        bossOrigin.z = 0f;
+        NavMeshHit bossDestination = default;
+        bool hasBossOrigin = flankOrigin.HasValue && NavMesh.SamplePosition(bossOrigin, out bossDestination, projection, filter);
+        if (!hasOrigin && !hasBossOrigin) return System.Array.Empty<Vector3>();
 
         var physics = gameObject.scene.GetPhysicsScene2D();
         var terrain = new ContactFilter2D { useTriggers = false };
@@ -244,19 +248,44 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
         float distance = Mathf.Max(spawnDistance, minimumDistance + .5f);
         var positions = new Vector3[count];
         int placed = 0;
-        int slots = planned?.Length ?? (flankOrigin.HasValue ? 4 : count);
-        for (int i = 0; i < slots && placed < count; i++)
+        if (planned != null)
         {
-            if (planned != null)
+            // 방출 시에는 막힌 자리를 다른 곳으로 옮기지 않고 예고한 위치만 다시 검사합니다.
+            foreach (var point in planned)
             {
-                TryPlace(planned[i]);
+                if (placed == count) break;
+                TryPlace(point);
             }
-            else if (flankOrigin.HasValue)
+        }
+        else if (flankOrigin.HasValue)
+        {
+            // 정해진 포위 위치가 먼저 자리를 차지합니다. 벽에 막힌 쪽만 플레이어 주변과 방 안쪽에서 보충합니다.
+            for (int i = 0; i < 6 && placed < count && hasOrigin; i++)
+                TryPlace(GetFlankingSpawnPosition(target, i, spacing));
+
+            Vector2 forward = GetSpawnDirection(target);
+            for (int i = 0; i < 8 && placed < count && hasOrigin; i++)
+                TryPlace(Around(origin, i, 8, spacing));
+
+            // 플레이어가 외벽에 붙으면 발 위치에서 시작하는 모든 경로가 벽에 걸릴 수 있습니다.
+            // 보스에서 직접 닿는 자리만 추가하고 앞서 예약한 자리와의 거리도 그대로 검사합니다.
+            for (int i = 0; i < 12 && placed < count && hasBossOrigin; i++)
+                TryPlace(Around(bossOrigin, i, 12, Mathf.Max(spacing, distance)), true);
+
+            // 외벽을 등진 보스는 첫 원의 절반을 사용할 수 없으므로 한 줄 간격만 더 넓혀 봅니다.
+            for (int i = 0; i < 8 && placed < count && hasBossOrigin; i++)
+                TryPlace(Around(bossOrigin, i, 8, Mathf.Max(spacing, distance) + separation), true);
+
+            Vector3 Around(Vector3 center, int index, int slots, float ringRadius)
             {
-                if (!TryPlace(GetFlankingSpawnPosition(target, i, spacing)))
-                    TryPlace(GetFlankingSpawnPosition(target, i + 2, spacing));
+                float angle = index * (2f * Mathf.PI / slots);
+                Vector2 offset = forward * Mathf.Cos(angle) + Vector2.Perpendicular(forward) * Mathf.Sin(angle);
+                return center + (Vector3)(offset * ringRadius);
             }
-            else
+        }
+        else
+        {
+            for (int i = 0; i < count; i++)
             {
                 // 포효 전에 정면부터 검사하고, 벽이나 기존 소환수에 막힌 자리만 양옆과 뒤에서 찾습니다.
                 var point = GetSpawnPosition(target, i, count, Mathf.Max(spacing, separation), distance);
@@ -269,17 +298,26 @@ public sealed class EnemySummonGenerator : NetworkBehaviour
         if (placed < positions.Length) System.Array.Resize(ref positions, placed);
         return positions;
 
-        bool TryPlace(Vector3 requested)
+        bool HasClearPath(Vector3 from, NavMeshHit start, Vector3 point)
+        {
+            if (NavMesh.Raycast(start.position, new Vector3(point.x, point.y, 0f), out _, filter)) return false;
+            physics.Linecast(from, point, terrain, walls);
+            foreach (var wall in walls)
+                if (wall.collider.gameObject.scene == gameObject.scene) return false;
+            return true;
+        }
+
+        bool TryPlace(Vector3 requested, bool fromBoss = false)
         {
             if (!EnemySpawnExecutor.TryResolveSummonPosition(requested, out var point, spawnFilter) ||
                 (planned != null && (point - requested).sqrMagnitude > .0001f) ||
-                ((Vector2)(point - transform.position)).sqrMagnitude < minimumDistance * minimumDistance ||
-                NavMesh.Raycast(destination.position, new Vector3(point.x, point.y, 0f), out _, filter))
+                ((Vector2)(point - transform.position)).sqrMagnitude < minimumDistance * minimumDistance)
                 return false;
 
-            physics.Linecast(origin, point, terrain, walls);
-            foreach (var wall in walls)
-                if (wall.collider.gameObject.scene == gameObject.scene) return false;
+            // 예고 당시 허용한 두 경로 중 하나가 남아 있어야 같은 좌표에 방출할 수 있습니다.
+            bool reachable = !fromBoss && hasOrigin && HasClearPath(origin, destination, point);
+            if (!reachable && !((fromBoss || planned != null) && hasBossOrigin && HasClearPath(bossOrigin, bossDestination, point)))
+                return false;
 
             // 기존 소환수와 플레이어의 발, 아직 생성되지 않은 같은 파동의 예약 자리도 피합니다.
             physics.OverlapCircle(point, radius, occupied, bodies);
