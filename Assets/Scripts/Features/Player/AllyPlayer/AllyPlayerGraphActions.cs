@@ -74,7 +74,7 @@ public partial class DecideAllyAction : BehaviorAction
         if (_actor == null) _actor = GameObject.GetComponent<AllyPlayerActor>();
         if (_actor != null && _actor.Decision != null && _actor.TryObserveAction(out var observation))
         {
-            _actor.GraphDecision = _actor.Decision.Evaluate(observation, _actor.ObserveActionCandidates());
+            _actor.GraphDecision = _actor.Decision.Evaluate(observation, _actor.ObserveActionCandidates(observation));
             if (_actor.GraphDecision.Action.HasValue &&
                 GameObject.GetComponent<BehaviorGraphAgent>().BlackboardReference.SetVariableValue("Action", _actor.GraphDecision.Action.Value))
                 return Status.Success;

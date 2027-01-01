@@ -27,15 +27,12 @@ internal sealed partial class AllyPlayerCombat
     private readonly WeaponObservation[] _observedWeapons = new WeaponObservation[CombatWeapons.Length];
     private readonly List<Collider2D> _meleeCandidates = new();
 
-    /// <summary>장착 무기별 사거리, 사선, 탄약과 재장전 상태를 확인합니다.</summary>
-    private (bool CanEngage, bool CanFire) ObserveWeapons(Vector2 position, Transform enemy, bool holdingTarget)
+    /// <summary>무기 상태를 갱신합니다. 전투 실행 시에는 선택한 적에 대한 무기별 판정도 저장합니다.</summary>
+    private void ObserveWeapons(Vector2 position, Transform enemy = null)
     {
-        Vector2 target = enemy.position;
-        // 접근 중에도 이미 향한 목표의 실제 총구가 가려져 있으면 계속 접근합니다.
-        bool muzzleBlocked = PlayerArmoryState.IsGun(_selection.CurrentWeapon) &&
-            _input.HasAimTarget && Vector2.Distance(_input.MouseWorldPosition, target) <= .5f &&
-            !_shots.CanAimFromMuzzle(_selection.CurrentWeapon, target);
-        bool anyEngageable = false, anyCanFire = false;
+        bool hasTarget = enemy != null;
+        Vector2 target = hasTarget ? (Vector2)enemy.position : default;
+        bool muzzleBlocked = hasTarget && IsMuzzleBlocked(target);
         for (int i = 0; i < CombatWeapons.Length; i++)
         {
             var weapon = CombatWeapons[i];
@@ -45,24 +42,43 @@ internal sealed partial class AllyPlayerCombat
 
             // 실제 무기 사거리의 끝에 걸쳐 서지 않도록 총구·이동 여유를 둡니다.
             float range = available ? Mathf.Min(GetWeaponDistance(weapon), Mathf.Max(.1f, stats.Range - .35f)) : 0f;
-            float engageRange = holdingTarget ? range : Mathf.Max(.1f, range - EngagementEntryMargin);
-
             bool isMelee = weapon == WeaponType.Spanner;
-            bool canEngage = available && (isMelee || !muzzleBlocked) &&
-                CanAttackFrom(weapon, engageRange, position, enemy, target);
+            bool canEngage = hasTarget && available && (isMelee || !muzzleBlocked) &&
+                CanAttackFrom(weapon, range, position, enemy, target);
             bool usesAmmo = !isMelee && _ammo != null;
-            bool hasAmmo = !usesAmmo || _ammo.GetRounds(weapon) > 0;
+            int rounds = usesAmmo ? _ammo.GetRounds(weapon) : 0;
+            bool hasAmmo = !usesAmmo || rounds > 0;
             bool reloading = usesAmmo && _ammo.IsReloading && _selection.CurrentWeapon == weapon;
-            bool canReload = usesAmmo && _ammo.GetRounds(weapon) < _ammo.GetCapacity(weapon) &&
+            bool canReload = usesAmmo && rounds < _ammo.GetCapacity(weapon) &&
                 _ammo.GetReloadDuration(weapon) > 0f;
             // 교전 위치가 유효해도 탄약이 없거나 재장전 중이면 사격할 수 없습니다.
             bool canFire = canEngage && hasAmmo && !reloading;
             _observedWeapons[i] = new(weapon, available, hasAmmo, reloading, canReload, canFire, canEngage, range);
-            anyEngageable |= canEngage;
-            anyCanFire |= canFire;
         }
-        return (anyEngageable, anyCanFire);
     }
+
+    /// <summary>후보 판단에는 교전 가능 여부와 즉시 공격 가능한 무기가 하나라도 있는지만 필요합니다.</summary>
+    private (bool CanEngage, bool CanFire) CheckCandidateWeapons(Vector2 position, Transform enemy, Vector2 target)
+    {
+        bool holdingTarget = enemy == _target;
+        bool muzzleBlocked = IsMuzzleBlocked(target);
+        bool canEngage = false;
+        foreach (var weapon in _observedWeapons)
+        {
+            if (!weapon.Available || (muzzleBlocked && weapon.Weapon != WeaponType.Spanner)) continue;
+            float range = holdingTarget ? weapon.Range : Mathf.Max(.1f, weapon.Range - EngagementEntryMargin);
+            if (!CanAttackFrom(weapon.Weapon, range, position, enemy, target)) continue;
+            if (weapon.HasAmmo && !weapon.Reloading) return (true, true);
+            canEngage = true;
+        }
+        return (canEngage, false);
+    }
+
+    // 접근 중에도 이미 향한 목표의 실제 총구가 가려져 있으면 계속 접근합니다.
+    private bool IsMuzzleBlocked(Vector2 target) =>
+        PlayerArmoryState.IsGun(_selection.CurrentWeapon) &&
+        _input.HasAimTarget && Vector2.Distance(_input.MouseWorldPosition, target) <= .5f &&
+        !_shots.CanAimFromMuzzle(_selection.CurrentWeapon, target);
 
     /// <summary>무기에 맞는 근접 타격 또는 총기 사선 검사를 수행합니다.</summary>
     private bool CanAttackFrom(WeaponType weapon, float range, Vector2 position, Transform enemy, Vector2 target) =>
