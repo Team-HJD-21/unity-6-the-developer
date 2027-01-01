@@ -37,6 +37,7 @@ namespace TeamHJD.Game.Bootstrap
         private string _pendingRoomReturnDoorName;
         private Transform _pendingRoomReturnDoor;
         public bool IsInitialized => !_isDisposed && Services != null;
+        public bool IsSceneCoverVisible => _screenPresenter?.IsSceneCoverVisible == true;
         private AppScreenPresenter _screenPresenter;
         private SpaceshipTravelService _spaceshipTravel;
         private IDisposable _completionSubscription;
@@ -267,9 +268,9 @@ namespace TeamHJD.Game.Bootstrap
 
         public bool CanPlanDuringTacticalPause() => _currentMatchTime?.IsPausedOnlyBy(TacticalMapPause) == true;
 
-        // 포털의 실제 Scene/actor 이동은 완전 암전 구간에서만 실행합니다.
+        // 우주선 출입은 공용 로딩 화면이 전환 전체를 덮는 동안 실행합니다.
         internal Task FadeSpaceshipTravelAsync(Func<Task> move)
-            => FadeSceneTravelAsync(move, destroyCancellationToken);
+            => FadeSceneTravelAsync(move, destroyCancellationToken, showLoading: true);
 
         public void PrepareRoomHubReturn(GameObject hubRoot, string destinationSceneName, string destinationDoorName)
         {
@@ -314,7 +315,10 @@ namespace TeamHJD.Game.Bootstrap
         private bool _sceneTravelMusicActive;
 
         /// <summary>Scene 이동 소유자가 BGM과 화면을 암전한 동안 이동합니다. 실패·취소 뒤에도 자기 음량을 복구합니다.</summary>
-        public async Task FadeSceneTravelAsync(Func<Task> move, CancellationToken cancellation = default)
+        public Task FadeSceneTravelAsync(Func<Task> move, CancellationToken cancellation = default) =>
+            FadeSceneTravelAsync(move, cancellation, showLoading: false);
+
+        private async Task FadeSceneTravelAsync(Func<Task> move, CancellationToken cancellation, bool showLoading)
         {
             ThrowIfUnavailable();
             if (_screenPresenter == null) throw new InvalidOperationException("Scene fade requires the App screen presenter.");
@@ -335,7 +339,7 @@ namespace TeamHJD.Game.Bootstrap
                         if (Audio != null && !destroyCancellationToken.IsCancellationRequested)
                             fadeIn = Audio.FadeSceneMusicAsync(1, .3f, destroyCancellationToken);
                     }
-                }, lifetime.Token);
+                }, lifetime.Token, showLoading);
             }
             finally
             {

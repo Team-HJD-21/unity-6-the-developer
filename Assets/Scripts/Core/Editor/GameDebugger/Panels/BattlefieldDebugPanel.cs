@@ -28,11 +28,15 @@ namespace TeamHJD.Game.Editor
         [SerializeField] private string _encounterSquadOrder = "Normal";
         [SerializeField] private int _encounterMaxEnemyCount = 10;
         [SerializeField] private bool _showLayers=true, _showCell, _showAuthored, _showRuntime, _showSetup, _showNotes, _showLastCommand;
+        [SerializeField] private bool _showFieldUi = true;
         [SerializeField] private Vector2 _cellContentsScroll;
         [SerializeField] private EncounterOriginDebugControls _originControls = new EncounterOriginDebugControls();
         private string _encounterStatus;
         private bool _encounterRequestSucceeded;
         [NonSerialized] private bool _isAttached;
+        // UI의 Editor 스크립트는 전술 HUD를 참조하는 Assembly-CSharp-Editor에 있습니다.
+        public static event Action<BattlefieldDebugPanel> DrawFieldUiScenarios;
+        public event Action Disposing;
 
         public void Attach()
         {
@@ -44,6 +48,7 @@ namespace TeamHJD.Game.Editor
 
         public void Dispose()
         {
+            Disposing?.Invoke();
             EncounterRepeatDebugControls.Release(this);
             if (!_isAttached) return;
             BattlefieldDebugSession.Changed -= OnDiagnosticsChanged;
@@ -66,6 +71,11 @@ namespace TeamHJD.Game.Editor
             if (tab == 1)
             {
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox)) BattlefieldDiagnosticPanels.DrawOverview();
+                if (!BattlefieldDebugSession.Display.IsCaptureMode && DrawFieldUiScenarios != null)
+                {
+                    _showFieldUi = EditorGUILayout.Foldout(_showFieldUi, "Field UI 시나리오 검증", true);
+                    if (_showFieldUi) DrawFieldUiScenarios.Invoke(this);
+                }
                 if (!BattlefieldDebugSession.Display.IsCaptureMode) RegionDebugControls.Draw();
                 FrontlineInspector.Draw();
                 _showLayers=EditorGUILayout.Foldout(_showLayers,"Scene 표시 / 레이어",true);

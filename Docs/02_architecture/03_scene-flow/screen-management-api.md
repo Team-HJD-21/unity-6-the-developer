@@ -83,7 +83,7 @@ Pause의 메인 화면 버튼은 `ScreenManager.ShowMainMenuConfirmation`으로 
 
 ### 우주선 왕복 전환
 
-우주선↔Initial_Stage는 `SceneFadePresenter`가 담당합니다. 이 구간에서는 `Screen:Loading`, 문구, 진행 바를 만들지 않습니다. 0.3초 암전 → 최소 0.3초 실제 이동/준비 → 0.3초 복귀이며, 실제 Scene 준비가 길면 완전 암전을 유지합니다. Startup에서 우주선으로 처음 들어오는 일반 진입은 제작된 로딩 화면을 사용합니다.
+우주선과 Stage_1 왕복 시 `SceneFadePresenter`가 기존 `AppLoadingView`를 페이드 화면 안에서 재사용합니다. 별도 로딩 화면을 중첩하지 않습니다. 0.3초 암전 → 최소 0.3초 실제 이동/준비 → 0.3초 복귀이며, 실제 Scene 준비가 길면 완전 암전을 유지합니다. Startup에서 우주선으로 처음 들어오는 일반 진입은 제작된 로딩 화면을 사용합니다.
 
 `AppScreenPresenter`는 페이드가 보일 때 일반 로딩 표시와 Escape 메뉴 처리를 보류합니다. Core 이동 서비스가 전환 동안 입력 lease를 소유하고, 실제 이동/실패 복구는 화면이 완전히 검은 상태에서 끝냅니다. Camera는 `MatchCameraFollow.SnapToTarget()`으로 맞추고 평소 이동 추적은 유지합니다. [왕복 구조·설정·네트워크 경계](spaceship-travel-api.md)를 참고합니다.
 
