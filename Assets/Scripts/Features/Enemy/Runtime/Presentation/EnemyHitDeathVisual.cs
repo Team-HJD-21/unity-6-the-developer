@@ -5,7 +5,8 @@ using UnityEngine.Sprites;
 using UnityEngine.U2D;
 
 /// <summary>
-/// 몬스터가 피해를 받으면 한 번 점멸하고, 사망하면 정지한 채 페이드아웃한다.
+/// 몬스터의 피격·감속 통지를 받아 본체의 점멸과 서리를 갱신하고 사망하면 페이드아웃합니다.
+/// 전투 모션이 Animator의 자세를 덮어쓰면 해당 모션에서 전달한 몸체 영역을 서리의 기준으로 유지합니다.
 /// </summary>
 public sealed class EnemyHitDeathVisual : MonoBehaviour
 {
@@ -65,6 +66,9 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     [SerializeField] private Vector2 hitParticleOffsetRange;
     [SerializeField] private bool scatterHitParticlesAroundBody;
 
+    [SerializeField, Tooltip("냉각 적중이 이어지면 발 주변에서 작은 냉기 입자가 여러 방향으로 흩어집니다.")]
+    private ParticleSystem sustainedCryoFrostPrefab;
+
     [Header("사망 연출")]
     [SerializeField, Min(0f)] private float deathFadeDuration = 0.55f;
 
@@ -101,7 +105,13 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
     private double _cryoFrostStartedAt = double.NegativeInfinity;
     private float _cryoFrostProgress = 1f;
     private Sprite _cryoFrostSprite;
+    private Sprite _combatPose;
+    private Vector4 _combatPoseUv;
+    private Sprite FrostSprite => _combatPose != null ? _combatPose : _flashRenderer.sprite;
     private bool _cryoFrostFlipY;
+    // 연속 냉각의 다음 방출 시각(필드 초)과 입자 위치·방향을 바꾸는 방출 순번입니다. 새로운 감속이 시작되면 초기화합니다.
+    private double _nextCryoVaporAt;
+    private int _cryoVaporSequence;
     private ParticleSystem _cryoFrostParticles;
     private Collider2D _cryoFrostFootCollider;
     private float _nextHitFlashTime;
@@ -200,7 +210,7 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
 
         double cryoFadeElapsed = _cryoSlowEndsAt > 0d ? FieldSimulationTime.Seconds(this) - _cryoSlowEndsAt : -1d;
         bool updateFrost = _supportsCryoFrost && _cryoSlowEndsAt > 0d &&
-            (_cryoFrostProgress < 1f || _cryoFrostSprite != _flashRenderer.sprite || _cryoFrostFlipY != _flashRenderer.flipY);
+            (_cryoFrostProgress < 1f || _cryoFrostSprite != FrostSprite || _cryoFrostFlipY != _flashRenderer.flipY);
         if (_hitReactionElapsed < 0f && cryoFadeElapsed < 0d && !updateFrost)
             return;
 
@@ -323,11 +333,23 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         if (isFirstHit && showFrost)
             _cryoFrostStartedAt = now;
         ApplyHitFlash(0f);
-        if (isFirstHit && showFrost)
-            PlayCryoFrost();
+        if (isFirstHit)
+        {
+            _nextCryoVaporAt = now + .25d;
+            _cryoVaporSequence = 0;
+            if (showFrost) PlayCryoFrost(false);
+        }
+        else if (showFrost && sustainedCryoFrostPrefab != null && now >= _nextCryoVaporAt)
+        {
+            PlayCryoFrost(true);
+            _cryoVaporSequence++;
+            _nextCryoVaporAt = now + .25d + .06d * Mathf.Repeat(_cryoVaporSequence * .618f, 1f);
+        }
     }
 
-    private void PlayCryoFrost()
+    /// <summary>실제 냉각 적중 때 기존 입자 시스템을 재사용해 첫 적중의 서리 또는 발목에서 떠오르는 냉기를 방출합니다.</summary>
+    /// <param name="sustained">연속 적중이면 발 주변의 서로 다른 위치에서 냉기를 비스듬히 흩뿌립니다.</param>
+    private void PlayCryoFrost(bool sustained)
     {
         if (_flashRenderer == null || !_flashRenderer.enabled || _flashRenderer.sprite == null)
             return;
@@ -335,35 +357,12 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         if (_cryoFrostParticles == null)
         {
             _cryoFrostFootCollider = transform.Find("Foot")?.GetComponent<Collider2D>();
-            if (_cryoFrostMaterial == null)
-            {
-                var shader = Shader.Find("Sprites/Default");
-                if (shader == null)
-                    return;
-                _cryoFrostMaterial = new Material(shader) { hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild };
-            }
-
-            var frost = new GameObject("Cryo Hit Frost") { layer = _flashRenderer.gameObject.layer };
-            frost.transform.SetParent(transform, false);
-            _cryoFrostParticles = frost.AddComponent<ParticleSystem>();
-            _cryoFrostParticles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = _cryoFrostParticles.main;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.scalingMode = ParticleSystemScalingMode.Local;
-            main.maxParticles = 8;
-            var emission = _cryoFrostParticles.emission;
-            emission.enabled = false;
-            var shape = _cryoFrostParticles.shape;
-            shape.enabled = false;
-            var fade = _cryoFrostParticles.colorOverLifetime;
-            fade.enabled = true;
-            fade.color = new Gradient
-            {
-                alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) }
-            };
-            frost.GetComponent<ParticleSystemRenderer>().sharedMaterial = _cryoFrostMaterial;
+            _cryoFrostParticles = sustainedCryoFrostPrefab != null
+                ? Instantiate(sustainedCryoFrostPrefab, transform, false)
+                : CreateFirstHitFrost();
+            if (_cryoFrostParticles == null) return;
+            _cryoFrostParticles.name = "Cryo Hit Frost";
+            _cryoFrostParticles.gameObject.layer = _flashRenderer.gameObject.layer;
         }
 
         var frostRenderer = _cryoFrostParticles.GetComponent<ParticleSystemRenderer>();
@@ -372,8 +371,39 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         Vector3 origin = _cryoFrostFootCollider != null
             ? _cryoFrostFootCollider.transform.TransformPoint(_cryoFrostFootCollider.offset)
             : transform.position;
-        float halfSpread = Mathf.Min(_flashRenderer.bounds.extents.x * 0.6f, 0.45f);
         _cryoFrostParticles.Play(false);
+        if (sustained)
+        {
+            var settings = _cryoFrostParticles.main;
+            var lifetime = settings.startLifetime;
+            var size = settings.startSize;
+            var colors = settings.startColor;
+            float footHalfWidth = Mathf.Min(_flashRenderer.bounds.extents.x * .62f, 2.75f);
+            Vector3 footPosition = origin + (Vector3)BodyOffset;
+            // 발 사이와 바깥 가장자리를 고르게 샘플링하고, 방출 각도는 별도 주기로 바꿔 같은 궤적이 겹치는 것을 줄입니다.
+            for (int index = 0; index < 2; index++)
+            {
+                bool isPrimary = index == 0;
+                int particleIndex = _cryoVaporSequence * 2 + index + 1;
+                float lateralPosition = Mathf.Repeat(particleIndex * .618034f, 1f) * 2f - 1f;
+                float scatterAngle = Mathf.Lerp(-12f, 62f, Mathf.Repeat(particleIndex * .414214f, 1f)) * Mathf.Deg2Rad;
+                float direction = lateralPosition < 0f ? -1f : 1f;
+                float variation = Mathf.Repeat((_cryoVaporSequence + 1) * .618f + index * .37f, 1f);
+                float height = .15f + .55f * variation;
+                float speed = 2.8f + 1.1f * variation;
+                _cryoFrostParticles.Emit(new ParticleSystem.EmitParams
+                {
+                    position = footPosition + new Vector3(lateralPosition * footHalfWidth, height),
+                    velocity = new Vector3(direction * Mathf.Cos(scatterAngle), Mathf.Sin(scatterAngle)) * speed,
+                    startLifetime = (isPrimary ? lifetime.constantMax : lifetime.constantMin) + .1f * variation,
+                    startSize = (isPrimary ? size.constantMax : size.constantMin) + .05f * variation,
+                    startColor = isPrimary ? colors.colorMax : colors.colorMin
+                }, 1);
+            }
+            return;
+        }
+
+        float halfSpread = Mathf.Min(_flashRenderer.bounds.extents.x * 0.6f, 0.45f);
         for (int i = 0; i < 5; i++)
         {
             float spread = (i - 2) * 0.5f;
@@ -387,6 +417,42 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             };
             _cryoFrostParticles.Emit(particle, 1);
         }
+    }
+
+    /// <summary>별도의 냉기 프리팹이 없는 적이 처음 냉각될 때 사용할 서리 입자 시스템을 준비합니다.</summary>
+    /// <returns>첫 적중에 재사용할 시스템입니다. 스프라이트 셰이더가 없으면 생성을 중단하고 null을 반환합니다.</returns>
+    private ParticleSystem CreateFirstHitFrost()
+    {
+        if (_cryoFrostMaterial == null)
+        {
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+                return null;
+            _cryoFrostMaterial = new Material(shader) { hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild };
+        }
+
+        var frost = new GameObject("Cryo Hit Frost") { layer = _flashRenderer.gameObject.layer };
+        frost.transform.SetParent(transform, false);
+        var particles = frost.AddComponent<ParticleSystem>();
+        particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = particles.main;
+        main.playOnAwake = false;
+        main.loop = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.scalingMode = ParticleSystemScalingMode.Local;
+        main.maxParticles = 8;
+        var emission = particles.emission;
+        emission.enabled = false;
+        var shape = particles.shape;
+        shape.enabled = false;
+        var fade = particles.colorOverLifetime;
+        fade.enabled = true;
+        fade.color = new Gradient
+        {
+            alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) }
+        };
+        frost.GetComponent<ParticleSystemRenderer>().sharedMaterial = _cryoFrostMaterial;
+        return particles;
     }
 
     /// <summary>이미 방출한 파편을 남겨 두고 새 피격 파편을 재생한다.</summary>
@@ -653,9 +719,26 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
         }
     }
 
+    /// <summary>전투 자세가 바뀌면 새 몸체 영역을 기억합니다. 이번 프레임의 피격 갱신이 이미 끝났어도 서리를 즉시 맞춥니다.</summary>
+    /// <param name="pose">Animator 대신 표시할 스프라이트입니다. null이면 Animator의 현재 자세로 돌아갑니다.</param>
+    /// <param name="outerUv">투명 여백을 뺀 영역의 최소 및 최대 UV입니다. 영벡터이면 기본 영역을 사용합니다.</param>
+    internal void SetCombatFrostFrame(Sprite pose, Vector4 outerUv)
+    {
+        _combatPose = pose;
+        _combatPoseUv = outerUv;
+        if (!_supportsCryoFrost || _cryoSlowEndsAt <= 0d || _flashRenderer == null) return;
+
+        // 감염핵과 피격 변형 등 다른 연출이 같은 프레임에 기록한 값도 보존합니다.
+        _flashRenderer.GetPropertyBlock(_flashProperties);
+        ApplyCryoFrostProperties(FieldSimulationTime.Seconds(this));
+        _flashRenderer.SetPropertyBlock(_flashProperties);
+    }
+
+    /// <summary>표시할 자세의 UV를 발에서 머리로 정규화하고 첫 냉각 타격 이후의 진행률을 기록합니다.</summary>
+    /// <param name="now">감속 종료 시각과 같은 기준의 필드 시각입니다. 단위는 초입니다.</param>
     private void ApplyCryoFrostProperties(double now)
     {
-        Sprite sprite = _flashRenderer.sprite;
+        Sprite sprite = FrostSprite;
         bool flipY = _flashRenderer.flipY;
         if (_cryoFrostSprite != sprite || _cryoFrostFlipY != flipY)
         {
@@ -664,7 +747,8 @@ public sealed class EnemyHitDeathVisual : MonoBehaviour
             Vector4 uvTransform = Vector4.zero;
             if (sprite != null)
             {
-                Vector4 outerUv = DataUtility.GetOuterUV(sprite);
+                Vector4 outerUv = _combatPose != null && _combatPoseUv != Vector4.zero
+                    ? _combatPoseUv : DataUtility.GetOuterUV(sprite);
                 float width = outerUv.z - outerUv.x;
                 float height = outerUv.w - outerUv.y;
                 if (width > 0f && height > 0f)
