@@ -135,6 +135,15 @@ public sealed class PlayerFieldCombatTests
         yield return new ExitPlayMode();
     }
 
+    // EditMode의 코루틴은 Player.Update보다 자주 진행될 수 있습니다. 원격 명령을 소비할 게임 프레임을 기다립니다.
+    private static IEnumerator WaitForGameFrames(int count = 1)
+    {
+        int target = Time.frameCount + count;
+        double deadline = EditorApplication.timeSinceStartup + 3;
+        while (Time.frameCount < target && EditorApplication.timeSinceStartup < deadline) yield return null;
+        Assert.That(Time.frameCount, Is.GreaterThanOrEqualTo(target), "전투 명령을 처리할 게임 프레임이 진행되지 않았습니다.");
+    }
+
     [UnityTest]
     public IEnumerator GuestReleasingSkillAfterEquipEndsHostCryoChargeBeforeStatusArrives()
     {
@@ -174,7 +183,7 @@ public sealed class PlayerFieldCombatTests
             Assert.That(GameInput.IsPressed(GameKey.Q), Is.True);
             Assert.That(guestSkills.TryUseSlot(0), Is.True);
             InputSystem.Update();
-            for (int i = 0; i < 6; i++) yield return null;
+            yield return WaitForGameFrames(6);
             Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ }));
             Assert.That(hostSkills.Loadout.Q, Is.EqualTo(PlayerSkillId.CryoBurst));
             Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.Normal));
@@ -183,12 +192,12 @@ public sealed class PlayerFieldCombatTests
             guest.ApplyCombatStatus(host.CaptureCombatStatus());
             Assert.That(guestSkills.TryUseSlot(0), Is.True);
             for (int i = 0; i < 6 && host.CaptureCombatStatus().Pose != FieldSkillPose.CryoCharge; i++)
-                yield return null;
+                yield return WaitForGameFrames();
             Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.CryoCharge));
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             InputSystem.Update();
             Assert.That(GameInput.IsPressed(GameKey.Q), Is.False);
-            for (int i = 0; i < 6; i++) yield return null;
+            yield return WaitForGameFrames(6);
             Assert.That(sent, Is.EqualTo(new[] { FieldCombatKind.EquipQ, FieldCombatKind.SkillQ, FieldCombatKind.SkillQ, FieldCombatKind.ReleaseQ }));
             Assert.That(host.CaptureCombatStatus().Pose, Is.EqualTo(FieldSkillPose.Normal));
             Assert.That(hostSkills.RemainingCooldown(PlayerSkillId.CryoBurst), Is.Positive);
@@ -253,16 +262,16 @@ public sealed class PlayerFieldCombatTests
         display.Requested += hostCombat.QueueRemoteRequest;
         try
         {
-            yield return null;
+            yield return WaitForGameFrames();
             Assert.That(control.CanAct, Is.False, "호스트의 로컬 입력은 차단해야 합니다.");
             Assert.That(copy.GetComponent<PlayerWeaponSelection>().TrySelectWeaponSlot(1), Is.True);
-            yield return null;
+            yield return WaitForGameFrames();
             Assert.That(weapon.CurrentWeapon, Is.EqualTo(WeaponType.Spanner));
             int before = ammo.GetRounds(WeaponType.DefaultGun);
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.Equip, 0, 0, 2));
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.Fire, 22010, 22000));
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.ReleaseFire, 22010, 22000));
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return WaitForGameFrames(5);
             Assert.That(received, Is.EqualTo(new[] { FieldCombatKind.Equip, FieldCombatKind.Equip, FieldCombatKind.Fire }));
             Assert.That((shots, duplicateShots), Is.EqualTo((1, 0)));
             Assert.That(ammo.CurrentRounds, Is.EqualTo(before - 1));
@@ -272,31 +281,28 @@ public sealed class PlayerFieldCombatTests
             var replicaWeapons = copy.GetComponent<PlayerWeaponSelection>();
             Assert.That(replicaWeapons.SelectAdjacentWeapon(1), Is.True);
             Assert.That(replicaWeapons.SelectAdjacentWeapon(1), Is.True);
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return WaitForGameFrames(5);
             Assert.That(weapon.CurrentWeapon, Is.EqualTo(WeaponType.Spanner));
             Assert.That(replicaWeapons.CurrentWeapon, Is.EqualTo(WeaponType.Spanner));
             Assert.That(replicaWeapons.TrySelectWeaponSlot(2), Is.True);
-            yield return null;
+            yield return WaitForGameFrames();
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.Reload, 0, 0));
-            yield return null;
+            yield return WaitForGameFrames();
             Assert.That(ammo.IsReloading, Is.True);
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.EquipQ, 0, 0, (byte)PlayerSkillId.Bomb));
-            yield return null;
+            yield return WaitForGameFrames();
             Assert.That(skills.Loadout.Q, Is.EqualTo(PlayerSkillId.Bomb));
             int bombs = skills.BombCount;
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, 22000, 22006, (byte)PlayerSkillId.DualWield));
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.SkillQ, 22000, 22006, (byte)PlayerSkillId.Bomb));
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.PlaceSkillQ, 30000, 30000, (byte)PlayerSkillId.Bomb));
-            yield return null;
-            yield return null;
-            yield return null;
+            yield return WaitForGameFrames(3);
             Assert.That(skills.BombCount, Is.EqualTo(bombs));
             Assert.That(received.Contains(FieldCombatKind.SkillQ), Is.False);
             var place = new FieldCombatAction(FieldCombatKind.PlaceSkillQ, 22000, 22006, (byte)PlayerSkillId.Bomb);
             hostCombat.QueueRemoteRequest(place);
             hostCombat.QueueRemoteRequest(place);
-            yield return null;
-            yield return null;
+            yield return WaitForGameFrames(2);
             Assert.That(skills.BombCount, Is.EqualTo(bombs - 1), guest.GetComponent<PlayerBomb>().PlacementFailure);
             Assert.That(received.FindAll(kind => kind == FieldCombatKind.SkillQ), Has.Count.EqualTo(1));
             Assert.That(skills.RemainingCooldown(PlayerSkillId.Bomb), Is.Positive);
@@ -305,7 +311,7 @@ public sealed class PlayerFieldCombatTests
             Assert.That(clientSkills.BombCount, Is.EqualTo(bombs - 1));
             Assert.That(clientSkills.RemainingCooldown(PlayerSkillId.Bomb), Is.Positive);
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.EquipE, 0, 0, (byte)PlayerSkillId.Bomb));
-            yield return null;
+            yield return WaitForGameFrames();
             display.ApplyCombatStatus(hostCombat.CaptureCombatStatus());
             Assert.That(clientSkills.Loadout.E, Is.EqualTo(PlayerSkillId.Bomb));
             Assert.That(clientSkills.Loadout.Q, Is.Not.EqualTo(PlayerSkillId.Bomb));
@@ -321,8 +327,7 @@ public sealed class PlayerFieldCombatTests
             Assert.That(ammo.IsReloading, Is.False);
             Assert.That(ammo.CurrentRounds, Is.EqualTo(ammo.CurrentCapacity));
             hostCombat.QueueRemoteRequest(new FieldCombatAction(FieldCombatKind.Fire, 22010, 22000));
-            yield return null;
-            yield return null;
+            yield return WaitForGameFrames(2);
             Assert.That(shots, Is.EqualTo(2));
             hostCombat.CancelRemoteActions();
             deadline = Time.timeAsDouble + .45;
