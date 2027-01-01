@@ -240,7 +240,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 throw new InvalidOperationException("The network Scene requires region authoring.");
             _scene.ValidateStageSetup(config);
             RegionGridDefinition definition = region.CaptureInitialDefinition();
-            return _matches.TryPrepare(config, definition, region.InitialMode, participants);
+            var skills = _scene.AuthoredSkillLoadout;
+            return _matches.TryPrepare(config, definition, region.InitialMode, participants,
+                skills == null ? null : skills.IsValidForDeparture);
         }
 
         private async Task ConnectLobbyAsync(SteamPlatformService steam, CancellationToken cancellation)
@@ -407,7 +409,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             try
             {
                 _scene.ValidateNetworkPreparation(descriptor);
-                _matches.MarkLocalReady();
+                MatchSkillLoadout skills = null;
+                if (!_session.IsServer && _scene.AuthoredSkillLoadout is { } source)
+                {
+                    var owner = InitialStageCompositionRoot.LocalPlayerId;
+                    var slot = GrowthSaveService.SlotForOwner("player/" + owner.Value);
+                    // 우주선 성장 저장과 같은 로컬 계정만 읽고, 전송 데이터에는 출격 스킬만 포함합니다.
+                    var growth = _app.Services.CheckpointStore?.LoadAsync(slot).GetAwaiter().GetResult();
+                    skills = source.ReadForDeparture(growth, _app.Services.CheckpointPayloads, owner, _app.Services.InputLocks);
+                }
+                _matches.MarkLocalReady(skills);
             }
             catch (Exception error) { FailMatch(error); throw; }
         }
@@ -445,6 +456,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }
             catch (Exception error) { FailMatch(error); throw; }
+        }
+
+        internal void ApplyGuestSkills(ulong connection, GameObject actor)
+        {
+            if (_matches.GetGuestSkills(connection) is not { } skills) return;
+            var target = actor.GetComponent<IMatchSkillLoadout>() ??
+                throw new InvalidOperationException("게스트 캐릭터의 출격 스킬을 적용할 컴포넌트가 없습니다.");
+            target.ApplyForMatch(skills);
         }
 
         private void FailMatch(Exception error)

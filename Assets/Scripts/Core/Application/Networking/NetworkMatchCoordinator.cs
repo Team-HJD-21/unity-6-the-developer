@@ -14,6 +14,8 @@ namespace TeamHJD.Game.Application
         private MatchReadyBarrier _barrier;
         private long _preparationSequence;
         private bool _localReady;
+        private Func<MatchSkillLoadout, bool> _validateGuestSkills;
+        private readonly Dictionary<ulong, MatchSkillLoadout> _guestSkills = new();
         private bool _disposed;
         // 출격 명단과 PlayerId는 그대로 둡니다. 이탈한 연결은 이번 매치에서만 권한을 잃습니다.
         private readonly HashSet<ulong> _departed = new HashSet<ulong>();
@@ -42,7 +44,7 @@ namespace TeamHJD.Game.Application
             _network.StateChanged += OnConnectionState;
         }
         public bool TryPrepare(MatchConfig config, RegionGridDefinition grid, RegionPolicyMode mode,
-            IEnumerable<MatchParticipantBinding> participants)
+            IEnumerable<MatchParticipantBinding> participants, Func<MatchSkillLoadout, bool> validateGuestSkills = null)
         {
             ThrowIfDisposed();
             if (!_network.IsServer || Phase == NetworkMatchPhase.Running) return false;
@@ -56,6 +58,7 @@ namespace TeamHJD.Game.Application
             if (Descriptor != null) TryEnd();
             if (_disposed || Descriptor != null) return false;
             _preparationSequence = descriptor.PreparationSequence;
+            _validateGuestSkills = validateGuestSkills;
             Completion = null;
             Descriptor = descriptor; _barrier = barrier; _localReady = false; Phase = NetworkMatchPhase.Preparing;
             foreach (MatchParticipantBinding binding in descriptor.Participants)
@@ -64,18 +67,29 @@ namespace TeamHJD.Game.Application
             Notify(Preparing, descriptor);
             return !_disposed && ReferenceEquals(Descriptor, descriptor);
         }
-        public bool MarkLocalReady()
+        public MatchSkillLoadout GetGuestSkills(ulong connection) =>
+            TryResolveParticipant(connection, out _) && _guestSkills.TryGetValue(connection, out var skills) ? skills : null;
+
+        public bool MarkLocalReady(MatchSkillLoadout skills = null)
         {
             ThrowIfDisposed();
             if (Phase != NetworkMatchPhase.Preparing || Descriptor == null || _localReady) return false;
             if (!TryResolveParticipant(_network.LocalConnectionId, out _)) return false;
-            var signal = new MatchLifecycleSignal(Descriptor.Config.MatchId, Descriptor.DescriptorId);
+            var signal = new MatchLifecycleSignal(Descriptor.Config.MatchId, Descriptor.DescriptorId, skills: skills);
             if (_network.IsServer)
             {
                 MatchReadinessStatus result = _barrier.MarkReady(_network.LocalConnectionId, signal.MatchId, signal.DescriptorId);
                 if (result != MatchReadinessStatus.Accepted && result != MatchReadinessStatus.AlreadyReady) return false;
             }
-            else if (!_transport.TrySendSignal(_serverConnectionId, MatchLifecycleSignalKind.Ready, signal)) return false;
+            else
+            {
+                if (skills != null) _guestSkills.Add(_network.LocalConnectionId, skills);
+                if (!_transport.TrySendSignal(_serverConnectionId, MatchLifecycleSignalKind.Ready, signal))
+                {
+                    _guestSkills.Remove(_network.LocalConnectionId);
+                    return false;
+                }
+            }
             _localReady = true;
             return true;
         }
@@ -172,6 +186,7 @@ namespace TeamHJD.Game.Application
                 if (binding.ConnectionId == _serverConnectionId && binding.IsHost) correctHost = true;
             }
             if (!localBound || !correctHost) return;
+            _guestSkills.Clear();
             Descriptor = descriptor; _preparationSequence = descriptor.PreparationSequence;
             Completion = null;
             _localReady = false; Phase = NetworkMatchPhase.Preparing;
@@ -183,8 +198,18 @@ namespace TeamHJD.Game.Application
                 signal.DescriptorId != Descriptor.DescriptorId) return;
             if (_network.IsServer)
             {
-                if (kind == MatchLifecycleSignalKind.Ready && Phase == NetworkMatchPhase.Preparing)
-                    _barrier.MarkReady(sender, signal.MatchId, signal.DescriptorId);
+                if (kind == MatchLifecycleSignalKind.Ready && Phase == NetworkMatchPhase.Preparing &&
+                    sender != _network.LocalConnectionId && TryResolveParticipant(sender, out _) && !_guestSkills.ContainsKey(sender))
+                {
+                    if (_validateGuestSkills != null && !_validateGuestSkills(signal.Skills))
+                    {
+                        TryEnd();
+                        return;
+                    }
+                    if (_barrier.MarkReady(sender, signal.MatchId, signal.DescriptorId) == MatchReadinessStatus.Accepted &&
+                        signal.Skills != null)
+                        _guestSkills.Add(sender, signal.Skills);
+                }
                 return;
             }
             if (sender != _serverConnectionId) return;
@@ -219,6 +244,8 @@ namespace TeamHJD.Game.Application
         }
         private void EndLocal()
         {
+            _validateGuestSkills = null;
+            _guestSkills.Clear();
             var current = Descriptor;
             Descriptor = null; _barrier = null; _localReady = false;
             _departed.Clear();

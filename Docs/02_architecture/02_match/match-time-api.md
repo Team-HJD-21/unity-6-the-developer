@@ -118,6 +118,6 @@ Host는 기존 NetworkMatchAnchor에 `TimeState`와 `FieldTimeState`를 함께 �
 
 `BindTimeReplica(common, field)`가 두 원본을 명시적으로 받는다. 처음 수신 전 null이며 `InitialStageCompositionRoot.FieldTime`은 Client에서 Field replica다. 공용 시간만 Field에 연결하는 옛 호출은 사용하지 않는다. Field의 epoch가 바뀌어도 revision을 초기화하지 않아 과거 anchor로 오인하지 않는다.
 
-Core가 시작하는 NGO 연결은 `NgoNetworkSession.CoreProtocolVersion = 3`를 사용한다. 필드 플레이어 상태 패킷에 감속 배율과 속박 여부를 추가했다. 이미 외부에서 시작한 연결은 소유권을 가져오거나 설정을 바꾸지 않는다. 팀원은 같은 Build를 사용한다.
+Core가 시작하는 NGO 연결은 `NgoNetworkSession.CoreProtocolVersion = 4`를 사용한다. 필드 상태에는 감속 배율과 속박 여부가 포함되며, Guest의 준비 응답에는 이번 출격에 사용할 액티브 스킬 구성이 들어간다. 보스방 이동과 복귀는 별도의 `NetworkBossParty` 경로에서 확인한다. 이미 외부에서 시작한 연결은 소유권을 가져오거나 설정을 바꾸지 않는다. 팀원은 같은 Build를 사용한다.
 
 검증: Field 시각/배속/복원 투영 PlayMode3/3, FieldSimulationClock EditMode6/6, 실제 Anchor Prefab+localhost UTP Host/Client SDK 두 인스턴스1/1(프로토콜1 포함). 실제 Stage_1 Host에서는 공용1.202초 진행/Field0초, TimeState.Pausedfalse/FieldTimeState.Pausedtrue와 해제 후Field false를 관측했다. 이는 실제 두 Build/Steam·원격 Player 생성/이동 인수를 뜻하지 않는다.

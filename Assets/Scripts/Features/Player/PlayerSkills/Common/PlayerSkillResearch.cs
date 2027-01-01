@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using TeamHJD.Game.Contracts;
 using UnityEngine;
 
 public enum PlayerPassiveSkill
@@ -24,6 +25,8 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     private readonly PlayerSkillId[] _candidates = { PlayerSkillId.Bomb, PlayerSkillId.None, PlayerSkillId.None, PlayerSkillId.None };
     private const int SkillCount = (int)PlayerSkillId.OrbitalStrike + 1;
     private readonly int[] _upgrades = new int[SkillCount];
+    private MatchSkillLoadout _departureSkills;
+    internal MatchSkillLoadout DepartureSkills => _departureSkills;
     private const int OriginalPassiveCount = (int)PlayerPassiveSkill.SpannerRepair + 1;
     private const int BasicStatCount = (int)PlayerPassiveSkill.CriticalChance + 1;
     private const int StoredRepeatedCount = (int)PlayerPassiveSkill.EmergencyRepair + 1;
@@ -40,7 +43,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
     public const int MaximumLevel = 3;
     internal float SpannerRepairBonusAtRank(int rank) => Mathf.Max(0, _spannerRepairPerRank) * rank;
     public static float MultiplierAtLevel(int level) => 1f + .15f * Mathf.Clamp(level - 1, 0, MaximumLevel - 1);
-    public int Level(PlayerSkillId id) => IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0;
+    public int Level(PlayerSkillId id) => _departureSkills?.Level((int)id) ?? (IsUnlocked(id) ? 1 + _upgrades[(int)id] : 0);
     public float Multiplier(PlayerSkillId id) => MultiplierAtLevel(Level(id));
     public bool CanUpgrade(PlayerSkillId id) => CanModify && IsUnlocked(id) && Level(id) < MaximumLevel &&
         (PracticeEnabled || Tokens > 0) && _controller.IsConfiguredSkill(id);
@@ -161,9 +164,61 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
         ResetCombatPassives();
         Changed?.Invoke();
     }
-    public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < 4 ? _candidates[slot] : PlayerSkillId.None;
-    public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
-    public bool Contains(PlayerSkillId id) => id != PlayerSkillId.None && Array.IndexOf(_candidates, id) >= 0;
+    public PlayerSkillId Candidate(int slot) => slot >= 0 && slot < _candidates.Length
+        ? (_departureSkills != null ? (PlayerSkillId)_departureSkills.Candidates[slot] : _candidates[slot])
+        : PlayerSkillId.None;
+    public bool IsUnlocked(PlayerSkillId id) => IsKnown(id) && (_departureSkills != null
+        ? _departureSkills.Level((int)id) > 0 : PracticeEnabled || (_unlocked & (1 << (int)id)) != 0);
+    public bool Contains(PlayerSkillId id)
+    {
+        if (!IsKnown(id)) return false;
+        for (int slot = 0; slot < _candidates.Length; slot++)
+            if (Candidate(slot) == id) return true;
+        return false;
+    }
+
+    internal static MatchSkillLoadout BuildDepartureLoadout(Snapshot saved, PlayerSkillId q, PlayerSkillId e)
+    {
+        var levels = new byte[SkillCount];
+        var candidates = new byte[MatchSkillLoadout.CandidateCount];
+        if (saved == null)
+        {
+            levels[(int)PlayerSkillId.Bomb] = 1;
+            candidates[0] = (byte)PlayerSkillId.Bomb;
+        }
+        else
+        {
+            for (int i = 1; i < SkillCount; i++)
+                if ((saved.Unlocked & (1 << i)) != 0) levels[i] = (byte)(1 + saved.Upgrades[i]);
+            for (int slot = 0; slot < candidates.Length; slot++) candidates[slot] = (byte)saved.Candidates[slot];
+        }
+        return new MatchSkillLoadout(levels, candidates,
+            Array.IndexOf(candidates, (byte)q) >= 0 ? (byte)q : (byte)0,
+            Array.IndexOf(candidates, (byte)e) >= 0 ? (byte)e : (byte)0);
+    }
+
+    internal static bool IsValidDeparture(MatchSkillLoadout skills)
+    {
+        if (skills == null || skills.Levels.Count != SkillCount || skills.Level((int)PlayerSkillId.Bomb) == 0) return false;
+        int unlocked = 0;
+        for (int i = 1; i < SkillCount; i++)
+        {
+            int level = skills.Level(i);
+            if (level > MaximumLevel) return false;
+            if (level == 0) continue;
+            unlocked |= 1 << i;
+            if (i != (int)PlayerSkillId.Bomb && skills.Level((int)Prerequisite((PlayerSkillId)i)) == 0) return false;
+        }
+        return skills.Level((int)PlayerSkillId.OrbitalStrike) == 0 || HasWeaponUltimate(unlocked);
+    }
+
+    // 출격 정보는 이번 매치의 조회에만 사용하며 개인 성장이나 토큰 원본에 쓰지 않습니다.
+    internal void ApplyDepartureLoadout(MatchSkillLoadout skills)
+    {
+        _departureSkills = skills;
+        _controller?.OnCandidatesChanged();
+        Changed?.Invoke();
+    }
     public static bool IsKnown(PlayerSkillId id) => id >= PlayerSkillId.Bomb && id <= PlayerSkillId.OrbitalStrike;
     public static PlayerSkillId Prerequisite(PlayerSkillId id) => id switch
     {
@@ -214,7 +269,7 @@ public sealed partial class PlayerSkillResearch : MonoBehaviour
             : (unlocked & (1 << (int)ActivePrerequisite(passive, tier))) != 0;
     }
 
-    public bool CanModify => isActiveAndEnabled && Time.timeScale > 0 && _controller != null &&
+    public bool CanModify => _departureSkills == null && isActiveAndEnabled && Time.timeScale > 0 && _controller != null &&
         (_controls == null || !_controls.IsBlocked) &&
         (_controls == null || _controls.CanPrepare || _controls.IsInSpaceship) &&
         GetComponent<PlayerInfo>() is PlayerInfo health && !health.IsDestroyed && health.curHp > 0 &&

@@ -153,6 +153,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     {
                         if (peer.ConnectionId == manager.LocalClientId) continue;
                         var actor = _authorityActors.Actors[peer.PlayerId];
+                        binding.ApplyGuestSkills(peer.ConnectionId, actor);
                         var input = actor.GetComponent<IFieldPlayerNetworkBinding>();
                         var health = actor.GetComponent<IDamageableTarget>();
                         if (input == null || health == null)
@@ -181,6 +182,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                         !scene.LocalPlayerActors.TryGetValue(player, out var actor))
                         throw new InvalidOperationException("The current Match has no local replica for this Client.");
                     _localActor = actor;
+                    binding.ApplyGuestSkills(manager.LocalClientId, actor);
                     _localReplica = actor.GetComponent<IFieldPlayerNetworkBinding>() ??
                         throw new InvalidOperationException("The field Player prefab must accept Host position and health.");
                     _localReplica.BindLocalReplica();

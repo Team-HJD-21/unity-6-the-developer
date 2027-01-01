@@ -12,7 +12,8 @@ namespace TeamHJD.Game.Contracts
         public MatchId MatchId { get; }
         public Guid DescriptorId { get; }
         public MatchCompletion Completion { get; }
-        public MatchLifecycleSignal(MatchId matchId, Guid descriptorId, MatchCompletion completion = null)
+        public MatchSkillLoadout Skills { get; }
+        public MatchLifecycleSignal(MatchId matchId, Guid descriptorId, MatchCompletion completion = null, MatchSkillLoadout skills = null)
         {
             if (matchId.IsEmpty) throw new ArgumentException("A match id is required.", nameof(matchId));
             if (descriptorId == Guid.Empty) throw new ArgumentException("A descriptor id is required.", nameof(descriptorId));
@@ -27,7 +28,7 @@ namespace TeamHJD.Game.Contracts
                     if (utf8.GetByteCount(delta.CurrencyId.Value) > MaximumCurrencyIdBytes)
                         throw new ArgumentException("A currency ID exceeds the wire limit.", nameof(completion));
             }
-            MatchId = matchId; DescriptorId = descriptorId; Completion = completion;
+            MatchId = matchId; DescriptorId = descriptorId; Completion = completion; Skills = skills;
         }
     }
 }
