@@ -65,9 +65,11 @@ public sealed class StageTurretCommandHudTests
             pointer.OnPointerClick(left);
             Assert.That(left.used, Is.True, "다른 버튼을 눌러도 핑 클릭을 터렛 선택으로 전달하면 안 됩니다.");
             Assert.That(left.clickCount, Is.Zero);
-            yield return null;
-            yield return null;
             var session = Object.FindAnyObjectByType<InitialStageCompositionRoot>().TeamPings;
+            // 클릭이 소비된 뒤 다음 게임 Update에서 실제 전송까지 완료됐는지 확인합니다.
+            double deadline = EditorApplication.timeSinceStartup + 2;
+            while (!session.TryLatest(false, out _, out _) && EditorApplication.timeSinceStartup < deadline)
+                yield return null;
             Assert.That(session.TryLatest(false, out _, out _), Is.True);
         }
         finally

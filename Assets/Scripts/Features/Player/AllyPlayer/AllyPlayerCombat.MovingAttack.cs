@@ -76,8 +76,7 @@ internal sealed partial class AllyPlayerCombat
         _movingWeapons.Clear();
         foreach (var weapon in CombatWeapons)
         {
-            if (!TryGetCombatStats(weapon, out var stats)) continue;
-            float range = Mathf.Min(GetWeaponDistance(weapon), Mathf.Max(.1f, stats.Range - .35f));
+            if (!TryGetCombatRange(weapon, out float range)) continue;
             bool usesAmmo = weapon != WeaponType.Spanner && _ammo != null;
             if (usesAmmo && _ammo.IsReloading && _selection.CurrentWeapon == weapon) continue;
             bool loaded = !usesAmmo || _ammo.GetRounds(weapon) > 0;
