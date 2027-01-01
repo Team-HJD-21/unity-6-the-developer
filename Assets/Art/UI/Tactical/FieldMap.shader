@@ -77,23 +77,25 @@ Shader "UI/The Developer/Field Map"
             {
                 float depth = max(player, fixedSight);
                 float other = min(player, fixedSight);
+                // 모든 분기가 같은 초기값을 반환해 D3D11에서도 비중첩 경로가 정의된다.
                 UNITY_BRANCH
-                if (depth <= 0 || depth >= width || other <= -width)
-                    return depth;
-
-                float2 uv = (world - _VisionBounds.xy) / _VisionBounds.zw;
-                float2 delta = _MainTex_TexelSize.xy;
-                float2 x = float2(delta.x, 0), y = float2(0, delta.y);
-                float2 normal = float2(
-                    tex2Dlod(_MainTex, float4(uv + x,0,0)).b - tex2Dlod(_MainTex, float4(uv - x,0,0)).b,
-                    tex2Dlod(_MainTex, float4(uv + y,0,0)).b - tex2Dlod(_MainTex, float4(uv - y,0,0)).b);
-                normal /= delta * _VisionBounds.zw;
-                float2 observer = _SightCircle.xy - world;
-                float scale = rsqrt(max(1e-6, dot(normal, normal) * dot(observer, observer)));
-                float cosine = clamp(dot(normal, observer) * scale, -1, 1);
-                float along = max(0, other - depth * cosine);
-                // 거의 평행한 접선에서 무한히 먼 교점을 만들지 않도록 최소 각도를 둔다.
-                return sqrt(depth * depth + along * along / max(.04, 1 - cosine * cosine));
+                if (depth > 0 && depth < width && other > -width)
+                {
+                    float2 uv = (world - _VisionBounds.xy) / _VisionBounds.zw;
+                    float2 delta = _MainTex_TexelSize.xy;
+                    float2 x = float2(delta.x, 0), y = float2(0, delta.y);
+                    float2 normal = float2(
+                        tex2Dlod(_MainTex, float4(uv + x,0,0)).b - tex2Dlod(_MainTex, float4(uv - x,0,0)).b,
+                        tex2Dlod(_MainTex, float4(uv + y,0,0)).b - tex2Dlod(_MainTex, float4(uv - y,0,0)).b);
+                    normal /= delta * _VisionBounds.zw;
+                    float2 observer = _SightCircle.xy - world;
+                    float scale = rsqrt(max(1e-6, dot(normal, normal) * dot(observer, observer)));
+                    float cosine = clamp(dot(normal, observer) * scale, -1, 1);
+                    float along = max(0, other - depth * cosine);
+                    // 거의 평행한 접선에서 무한히 먼 교점을 만들지 않도록 최소 각도를 둔다.
+                    depth = sqrt(depth * depth + along * along / max(.04, 1 - cosine * cosine));
+                }
+                return depth;
             }
 
             // 밉에서 먼저 잔무늬를 낮추고 화면 픽셀 단위의 커널로 묶는다. 시야와 표식에는 적용하지 않는다.
