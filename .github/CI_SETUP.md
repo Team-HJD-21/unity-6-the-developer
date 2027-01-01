@@ -19,7 +19,7 @@
 - 해결되지 않은 Merge conflict 표시
 - 50MB 초과 Asset 경고
 
-2026-11-07 확인 기준 [활성 `main` Ruleset](https://github.com/Team-HJD-21/unity-6-the-developer/rules/23734087)의 필수 Status Check는 `Repository checks`다. 최신 `main` 기준으로 검사를 통과해야 하며, 이 검사는 Unity License가 없어도 실행된다.
+2026-11-07 확인 기준 [활성 `main` Ruleset](https://github.com/Team-HJD/unity-6-the-developer/rules/23734087)의 필수 Status Check는 `Repository checks`다. 최신 `main` 기준으로 검사를 통과해야 하며, 이 검사는 Unity License가 없어도 실행된다.
 
 ## CI 실패를 Discord로 알리기
 
@@ -67,7 +67,7 @@ python -B .github/scripts/validate_meta.py
 
 Actions는 push/PR 이벤트를 받은 **뒤에** 실행된다. 작업 브랜치에 push하는 것과 `main`에 반영하는 것은 다르다. 작업 브랜치 push는 허용하고, CI가 실패한 변경의 `main` 반영을 차단한다.
 
-2026-11-07 확인 기준 원격 `main`에는 `Project Default Branch Ruleset`이 **Active** 상태로 적용된다. 예전 `CI Approval` Ruleset은 **Disabled**이며 Merge 조건에 적용되지 않는다. 실제 GitHub 설정이 바뀌면 이 문서보다 [Ruleset 화면](https://github.com/Team-HJD-21/unity-6-the-developer/rules/23734087)을 우선 확인한다.
+2026-11-07 확인 기준 원격 `main`에는 `Project Default Branch Ruleset`이 **Active** 상태로 적용된다. 예전 `CI Approval` Ruleset은 **Disabled**이며 Merge 조건에 적용되지 않는다. 실제 GitHub 설정이 바뀌면 이 문서보다 [Ruleset 화면](https://github.com/Team-HJD/unity-6-the-developer/rules/23734087)을 우선 확인한다.
 
 - `main`에 병합하려면 PR을 열고 쓰기 권한이 있는 리뷰어 2명의 유효한 승인을 받는다. Code Owner 필수 승인 설정은 꺼져 있다.
 - 새 검토 가능 커밋을 푸시하면 기존 승인이 해제된다. 검토 가능한 변경을 마지막으로 푸시한 사람과 다른 리뷰어의 승인이 최소 1건 있어야 하며, Review 대화를 모두 해결한다.

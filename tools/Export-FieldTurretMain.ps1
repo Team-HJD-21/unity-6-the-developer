@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $remote = git -C $Repository remote get-url origin
-if ($LASTEXITCODE -ne 0 -or $remote -notmatch '(?:github\.com[:/])Team-HJD-21/unity-6-the-developer(?:\.git)?$') {
+if ($LASTEXITCODE -ne 0 -or $remote -notmatch '(?:github\.com[:/])Team-HJD/unity-6-the-developer(?:\.git)?$') {
     throw 'Expected the TeamHJD game repository as origin.'
 }
 
