@@ -92,6 +92,10 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
     {
         if (_inputLease == null) _inputLease = _input.Acquire("StageBossBattlePresentation");
         if (_hudLease == null) _hudLease = HudPresentationVisibility.Suppress();
+        SuspendFieldControls();
+    }
+    private void SuspendFieldControls()
+    {
         SkillHud.Close();
         if (_tacticalCaptured || StageHud.Tactical == null) return;
         _tactical = StageHud.Tactical; _tacticalCaptured = true;
@@ -115,6 +119,56 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
         catch { ResetBattle(); throw; }
         finally { End(operation); }
     }
+    private void BindBattleHud(PlayerInfo actor)
+    {
+        StageHud.BindBattleActor(actor.gameObject);
+        if (!_skillBindingCaptured)
+        {
+            _skillBinding = SkillHud.GetComponent<PlayerSkillHudSceneBinding>();
+            _skillBindingCaptured = true; _skillBindingEnabled = _skillBinding != null && _skillBinding.enabled;
+            if (_skillBinding != null) _skillBinding.enabled = false;
+        }
+        _battleOwner = actor.GetComponent<PlayerSkillController>();
+        if (_battleOwner == null || !_battleOwner.BindBattleHud(SkillHud)) throw new InvalidOperationException("Cannot bind the existing local skill HUD to the additive battle actor.");
+        if (!StageHud.HasFieldActor || !SkillHud.IsFieldVisible) throw new InvalidOperationException("The boss actor must retain its field presentation context.");
+        _battleBound = true;
+        _header.SetBattleMode(true);
+        SkillHud.SetBattleLayout(true);
+        StageHud.SetBattleLayout(true);
+    }
+
+    public bool TryReadBattleHealth(GameObject boss, out int current, out int maximum)
+    {
+        var source = _bossView != null ? _bossView.Source : null;
+        current = maximum = 0;
+        if (!_battleBound || source == null || boss == null || !source.transform.IsChildOf(boss.transform)) return false;
+        current = source.CurrentHealth;
+        maximum = source.MaxHealth;
+        return maximum > 0 && current >= 0 && current <= maximum;
+    }
+
+    // Guest는 이미 전환된 자기 슬롯에 HUD만 붙인다. Host의 컷씬, 일시정지, 전투 시작 판정을 재실행하지 않는다.
+    public void BeginReplicaBattle(GameObject localActor)
+    {
+        ResolveViews();
+        if (localActor == null || !localActor.TryGetComponent<PlayerInfo>(out var actor) ||
+            _bossView == null || _header == null || _battleBound)
+            throw new InvalidOperationException("Guest 보스전 HUD와 현재 로컬 참가자가 필요합니다.");
+        try
+        {
+            BindBattleHud(actor);
+            SuspendFieldControls();
+        }
+        catch { ResetBattle(); throw; }
+    }
+
+    public void ShowReplicaHealth(GameObject boss, string displayName, int current, int maximum)
+    {
+        if (!_battleBound || _battleOwner == null || _bossView == null || boss == null ||
+            boss.scene != _battleOwner.gameObject.scene || !boss.TryGetComponent<EnemyHealth>(out var health)) return;
+        _bossView.ShowReplicaHealth(health, displayName, current, maximum);
+    }
+
     public async Task ShowBattleIntroAsync(GameObject boss, string displayName, CancellationToken cancellation)
     {
         var operation = Begin(cancellation);
@@ -124,21 +178,8 @@ public sealed class StageBossBattlePresentation : MonoBehaviour, IStageBossBattl
             if (health == null || string.IsNullOrWhiteSpace(displayName) || _bossView == null || _header == null)
                 throw new InvalidOperationException("Boss intro requires the explicitly spawned EnemyHealth, name and existing HUD views.");
             var actor = LocalActor();
-            StageHud.BindBattleActor(actor.gameObject);
-            if (!_skillBindingCaptured)
-            {
-                _skillBinding = SkillHud.GetComponent<PlayerSkillHudSceneBinding>();
-                _skillBindingCaptured = true; _skillBindingEnabled = _skillBinding != null && _skillBinding.enabled;
-                if (_skillBinding != null) _skillBinding.enabled = false;
-            }
-            _battleOwner = actor.GetComponent<PlayerSkillController>();
-            if (_battleOwner == null || !_battleOwner.BindBattleHud(SkillHud)) throw new InvalidOperationException("Cannot bind the existing local skill HUD to the additive battle actor.");
-            if (!StageHud.HasFieldActor || !SkillHud.IsFieldVisible) throw new InvalidOperationException("The boss actor must retain its field presentation context.");
+            BindBattleHud(actor);
             HoldInputAndHud();
-            _battleBound = true;
-            _header.SetBattleMode(true);
-            SkillHud.SetBattleLayout(true);
-            StageHud.SetBattleLayout(true);
             _bossView.BindBattle(health, displayName);
             var skills = SkillHud.GetComponent<CombatHudIntro>(); var vitals = StageHud.GetComponent<CombatHudIntro>();
             if (skills == null || vitals == null) throw new InvalidOperationException("Both authored combat HUD scans are required.");
