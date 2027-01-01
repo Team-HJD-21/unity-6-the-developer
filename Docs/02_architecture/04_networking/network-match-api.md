@@ -127,9 +127,11 @@ AppRoot.Update의 공통 pump는 Unity 주 스레드에서 전송/조율 작업�
 2. NGO가 `Stage_1_BossRoom`을 추가로 로드한다. `FinalBattleSceneDriver`가 `MatchConfig.Players` 순서에 맞춰 서로 다른 `FinalBattleSceneLayout.playerStarts`에 권위 개체를 배치하고 Host만 보스를 생성한다.
 3. `NetworkBossParty`는 출격별 채널과 요청 순번으로 이동을 구분한다. Client는 자신의 연결로 결정된 슬롯에만 로컬 개체를 옮기고 응답한다. 응답에 플레이어 ID나 좌표를 받지 않는다. Host는 대기 중인 연결의 같은 순번 응답만 처리한다. 접속자가 없는 대체 슬롯은 Host가 직접 옮긴다.
    - 이동을 요청하기 전에 Host의 `NetworkFieldPlayerScope`가 위치 전송을 멈춘다. 도착 응답을 기다리는 동안 보스방의 마지막 위치가 복귀한 Client에게 전송되는 것을 막는다.
-   - 이동 메시지는 종류 1바이트, 이동 요청 순번 4바이트, 직전 씬에서 마지막으로 발송한 상태 순번 4바이트다. 위치 상태는 별도 채널로 오므로 Client는 이전 씬의 마지막 순번 이하인 상태를 버린다. 양쪽 모두 같은 버전으로 검사한다.
+   - 이동 메시지는 종류 1바이트, 이동 요청 순번 4바이트, 직전 씬의 마지막 상태 순번 4바이트가 공통이다. 입장 요청에만 Host가 생성한 최종 보스의 `NetworkObjectId` 8바이트를 붙인다. 위치 상태는 별도 채널로 오므로 Client는 이전 씬의 마지막 순번 이하인 상태를 버린다. 양쪽 모두 같은 버전으로 검사한다.
+   - Client는 지정된 보스가 NGO에 생성될 때까지 최장 10초간 기다린다. 활성 필드에 생성된 동적 보스 루트는 로컬 배우와 함께 보스방으로 옮긴 뒤 필드 렌더러를 숨긴다. 보스 HUD에 전환을 알리고 도착을 회신한다. 실패하면 도착으로 처리하지 않는다.
+   - Host는 입장 확인 후 최초 한 번과 체력 변경 시에만 `BossHealth`를 보낸다. 종류 1바이트, 이동 순번 4바이트, 개체 ID 8바이트, 현재·최대 HP 각 4바이트다. Client는 현재 출격·입장 순번·보스 ID가 일치하는 Host의 값만 표시한다. Guest의 `EnemyHealth`에 피해를 다시 적용하지 않는다. 복귀와 연결 해제 시 대기 값과 HUD 연결을 해제하고 필드 표시를 복원한다.
 4. Host는 보스방 로드 전에 전장을 저장한다. 저장 중 참가자가 교체되면 복귀 지점을 교체하지 않는다. 도착 시점과 도입 연출 직후에도 출격 명단의 실제 개체와 씬을 확인한다. 실패하면 Client와 Host가 원래 위치를 복구하고 반환을 확인한 뒤 방을 해제한다. Client의 보스 연출과 전투 표현은 별도 검수 대상이다.
-5. 보스 전투 중 Guest 연결이 종료되면 Host의 기존 매치를 유지한다. `NetworkFieldPlayerScope.HandOffGuest`가 원격 입력을 닫고 같은 PlayerId의 전투 상태를 Ally에게 넘긴다. `FinalBattleActorSnapshot.HandOffTo`는 보스방의 현재 위치·속도를 이어받게 하고 전장 복귀 지점은 유지한다. 이동·복구 중에는 명단을 교체하지 않는다.
+5. 보스 전투 중 Guest 연결이 종료되면 Host의 기존 매치를 유지한다. `NetworkFieldPlayerScope.HandOffGuest`가 원격 입력을 닫고 같은 PlayerId의 전투 상태를 Ally에게 넘긴다. `FieldAllyHandoff.Register`는 Stage에서 권위 등록을 마친 뒤 기존 Guest가 현재 보스 슬롯의 참가자인지 확인한다. 새 Ally를 그 보스방으로 옮겨 Host와 같은 씬에서 동행자를 연결하고 상태를 복원한다. 성공한 뒤에만 `FinalBattleActorSnapshot.HandOffTo`가 보스방의 현재 위치·속도를 넘기고 전장 복귀 지점은 유지한다. 이동·복구 중에는 명단을 교체하지 않는다.
 6. 전멸 후 안전장치를 사용하면 교체된 Ally도 Field로 돌아온다. 보스 진입 전 저장한 플레이어 정보는 `BossPlayerWriter`가 같은 슬롯의 현재 등록 객체에 복원한다. 이후 재입장에도 이 Ally가 참여한다. 비용·횟수 정책이나 재접속을 추가하지 않는다.
 
 검증 절차는 Stage_1 두 명 출격 → 점유율 100% → 양쪽 보스방 도착 → 전투 시작 후 Guest 종료 → Host에서 같은 매치와 슬롯·위치·HP 확인 → 전멸 → 안전장치 → Field 복귀 → 재입장 순서다. `-GuestLeave`는 Field 이탈 검사이므로 보스방 이탈은 별도로 재현한다.

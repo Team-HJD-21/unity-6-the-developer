@@ -19,6 +19,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
     public sealed partial class InitialStageCompositionRoot
     {
         [SerializeField] private bool enableStage1BossFlow;
+        internal const string FinalBossName = "감염된 트리언트";
         private Task _bossBattleTask;
         private IStageBossBattlePresentation _bossPresentation;
         private MatchCheckpointScope _bossCheckpointScope;
@@ -33,6 +34,26 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         internal bool PresentsBossVictory(MatchCompletion completion) => enableStage1BossFlow &&
             BossBattlePhase == StageBossBattlePhase.Returning && completion.Result.MatchId == _ownedMatchId &&
             completion.Result.Outcome == MatchOutcome.Victory;
+
+        // 씬 전환만 검사하는 테스트용 Stage에는 최종전 연출이 없다.
+        internal IStageBossBattlePresentation ResolveGuestBattlePresentation() =>
+            enableStage1BossFlow ? ResolveBattlePresentation() : null;
+
+        private IStageBossBattlePresentation ResolveBattlePresentation() =>
+            FindSceneBehaviours().OfType<IStageBossBattlePresentation>().SingleOrDefault()
+            ?? throw new InvalidOperationException("Stage1 보스 연출 연결이 필요합니다.");
+
+        internal bool TryReadFinalBoss(out ulong networkId, out int current, out int maximum)
+        {
+            networkId = 0;
+            current = maximum = 0;
+            if (_bossActor == null || _bossPresentation == null ||
+                BossBattlePhase is not (StageBossBattlePhase.Intro or StageBossBattlePhase.Battle) ||
+                !_bossActor.TryGetComponent<Unity.Netcode.NetworkObject>(out var network) || !network.IsSpawned ||
+                !_bossPresentation.TryReadBattleHealth(_bossActor, out current, out maximum)) return false;
+            networkId = network.NetworkObjectId;
+            return true;
+        }
 
         private void PumpStageBossBattle()
         {
@@ -56,8 +77,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             BossBattlePhase = StageBossBattlePhase.Entrance; BossBattleError = null;
             try
             {
-                _bossPresentation = FindSceneBehaviours().OfType<IStageBossBattlePresentation>().SingleOrDefault()
-                    ?? throw new InvalidOperationException("Stage1 보스 연출 연결이 필요합니다.");
+                _bossPresentation = ResolveBattlePresentation();
                 using var pause = _matchTime.AcquirePause("BossEntrance");
                 using var input = app.LocalInput.Acquire("BossEntrance");
                 if (_waitingForBossRetry && _bossPresentation is IStageBossRetryInput retry) retry.PrepareRetry();
@@ -67,10 +87,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 {
                     BossBattlePhase = StageBossBattlePhase.Preparing;
                     await EnterFinalBattleSceneAsync(match, cancellation);
-                    _bossActor = FindPreparedBossActor();
+                    _bossActor = FindPreparedBoss(_finalSceneOperation.Scene, _preparedBossId).gameObject;
                     BossBattlePhase = StageBossBattlePhase.Intro;
                     // UI는 암전 중 마지막 컷씬 화면을 해제한 뒤 기존 HUD 등장 연출을 시작합니다.
-                    intro = _bossPresentation.ShowBattleIntroAsync(_bossActor, "감염된 트리언트", cancellation);
+                    intro = _bossPresentation.ShowBattleIntroAsync(_bossActor, FinalBossName, cancellation);
                 }, cancellation);
                 await intro;
                 cancellation.ThrowIfCancellationRequested();
@@ -157,13 +177,14 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
         }
 
-        private GameObject FindPreparedBossActor()
+        private static Unity.Netcode.NetworkObject FindPreparedBoss(UnityEngine.SceneManagement.Scene scene, EntityId id)
         {
             // 이번 입장에서 생성한 네트워크 개체만 연출에 연결합니다.
-            return _finalSceneOperation.Scene.GetRootGameObjects()
+            return scene.GetRootGameObjects()
                 .SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true))
-                .Single(b => b is IEntityIdentity identified && identified.EntityId == _preparedBossId &&
-                    b.TryGetComponent<Unity.Netcode.NetworkObject>(out var network) && network.IsSpawned).gameObject;
+                .Single(b => b is IEntityIdentity identified && identified.EntityId == id &&
+                    b.TryGetComponent<Unity.Netcode.NetworkObject>(out var network) && network.IsSpawned)
+                .GetComponent<Unity.Netcode.NetworkObject>();
         }
 
         /// <summary>수정된 제작 연결을 다시 적용한 뒤 Debugger가 명시적으로 재시도합니다. 자동 재시도 루프는 만들지 않습니다.</summary>
