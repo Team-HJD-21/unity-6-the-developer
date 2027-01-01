@@ -9,6 +9,7 @@ using UnityEngine.SceneManagement;
 internal sealed class PlayerPartnerView : IDisposable
 {
     private readonly GameObject _root;
+        private readonly GameObject _source;
     private readonly SpriteRenderer _body, _weapon, _flash, _cast;
     private readonly PlayerSpriteMotion _motion;
     private readonly PlayerWeaponVisual _art;
@@ -20,6 +21,7 @@ internal sealed class PlayerPartnerView : IDisposable
 
     internal PlayerPartnerView(GameObject source)
     {
+            _source = source;
         _motion = source.GetComponent<PlayerSpriteMotion>();
         _art = source.GetComponent<PlayerWeaponVisual>();
         _sourceEffects = source.GetComponent<PlayerMovementEffectsView>();
@@ -43,6 +45,9 @@ internal sealed class PlayerPartnerView : IDisposable
     internal void Refresh(FieldPartnerState partner, FieldActorPose pose)
     {
         if (_root == null) return;
+        FollowSourceScene();
+        // 이전 전장을 숨기면서 꺼진 몸체 렌더러도 현재 씬에서는 다시 표시합니다.
+        _body.enabled = true;
         var target = new Vector3((float)partner.Position.X, (float)partner.Position.Y, 0);
         bool snap = !_root.activeSelf || partner.Player != _actor || (target - _destination).sqrMagnitude > 36;
         _actor = partner.Player;
@@ -99,7 +104,14 @@ internal sealed class PlayerPartnerView : IDisposable
     {
         _shotUntil = _castUntil = 0;
         if (_root != null && _root.activeSelf) _root.SetActive(false);
+            FollowSourceScene();
     }
+
+        private void FollowSourceScene()
+        {
+            if (_root != null && _source != null && _source.scene.isLoaded && _root.scene != _source.scene)
+                SceneManager.MoveGameObjectToScene(_root, _source.scene);
+        }
 
     public void Dispose()
     {
