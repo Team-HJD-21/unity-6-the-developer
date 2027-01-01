@@ -118,16 +118,22 @@ namespace TeamHJD.Game.Tests.EditMode
             Assert.That(app.Screens.ShowMenu(), Is.Not.Null);
             var panel = Object.FindObjectsByType<AppPanelView>(FindObjectsSortMode.None)
                 .Single(view => view.name == "Screen:Menu");
-            yield return WaitUntil(() => panel.Secondary.IsInteractable() && panel.Secondary.gameObject.activeInHierarchy);
+            // 이 대역은 IPlatformLobbyService 경로다. 화면이 실제로 해당 조작을 표시한 뒤 눌러야 한다.
+            // 이전 프레임의 파티를 읽은 클릭을 거부하는 게임 쪽 보호 조건은 그대로 검사한다.
+            var label = panel.Secondary.GetComponentInChildren<TMPro.TMP_Text>(true);
+            IEnumerator WaitForAction(string text) => WaitUntil(() => panel.Secondary.IsInteractable() &&
+                panel.Secondary.gameObject.activeInHierarchy && label.text == text);
+
+            yield return WaitForAction("친구 초대");
             panel.Secondary.onClick.Invoke();
             Assert.That(login.Invites, Is.EqualTo(1));
-            yield return null;
+            yield return WaitForAction("초대 취소");
             panel.Secondary.onClick.Invoke();
             Assert.That(login.CurrentLobby, Is.Null);
-            yield return null;
+            yield return WaitForAction("친구 초대");
             panel.Secondary.onClick.Invoke();
             Assert.That(login.Invites, Is.EqualTo(2));
-            yield return null;
+            yield return WaitForAction("초대 취소");
             // 새 목록이 화면에 반영되기 전에 클릭해도 기존 로비만 취소할 수 있습니다.
             login.CurrentLobby = new PlatformLobby("1", "test", new[] { "test", "guest" });
             panel.Secondary.onClick.Invoke();
@@ -140,8 +146,7 @@ namespace TeamHJD.Game.Tests.EditMode
             var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
             ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerDownHandler);
             login.CurrentLobby = new PlatformLobby("1", "test", new[] { "test", "guest" });
-            yield return null;
-            yield return null;
+            yield return WaitForAction("로비 나가기");
             ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerUpHandler);
             ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerClickHandler);
             Assert.That(login.CurrentLobby, Is.Not.Null);
@@ -150,6 +155,7 @@ namespace TeamHJD.Game.Tests.EditMode
             ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerUpHandler);
             ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerClickHandler);
             Assert.That(login.CurrentLobby, Is.Null);
+            yield return WaitForAction("친구 초대");
             Assert.That(app.CurrentMatchId.IsEmpty, Is.True);
             Assert.That(app.GameFlow.Phase, Is.EqualTo(GameFlowPhase.Spaceship));
         }
