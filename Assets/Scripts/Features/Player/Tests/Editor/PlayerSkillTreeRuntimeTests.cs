@@ -71,6 +71,43 @@ public sealed class PlayerSkillTreeRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator GuestDepartureUsesOnlyPersonalResearchAndFiltersSessionSlots()
+    {
+        using var scope = new InputLockService();
+        var (_, context, codec) = LoadoutCheckpoint();
+        var owner = context.Config.Players.Single().PlayerId;
+        var requirement = PlayerSkillResearch.UnlockRequirement(PlayerSkillId.PlayerTurret);
+        PlayerSkillResearchTestHub.Reach(_research, requirement.Stage, requirement.Level);
+        PlayerSkillResearchTestHub.GrantTokens(_research, 1);
+        _player.GetComponent<PlayerControlState>().BindHub(scope);
+        _controller.BindHub(scope);
+        Assert.That(_research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
+        Assert.That(_research.TrySetCandidate(1, PlayerSkillId.PlayerTurret), Is.True);
+        _controller.Loadout.Restore(PlayerSkillId.PlayerTurret, PlayerSkillId.Bomb);
+        _controller.UnbindHub();
+
+        // 세션에 포탑이 남아 있어도 개인 저장이 없으면 기본 폭탄만 유효합니다.
+        IMatchSkillLoadout source = _controller;
+        var fresh = source.ReadForDeparture(null, codec, owner, scope);
+        Assert.That(source.IsValidForDeparture(fresh), Is.True);
+        Assert.That(fresh.Level((int)PlayerSkillId.PlayerTurret), Is.Zero);
+        Assert.That(fresh.Level((int)PlayerSkillId.Bomb), Is.EqualTo(1));
+        Assert.That(fresh.Q, Is.Zero);
+        Assert.That(fresh.E, Is.EqualTo((byte)PlayerSkillId.Bomb));
+
+        var stats = (IGrowthCheckpointParticipant)_player.GetComponent<PlayerBaseStats>();
+        var section = stats.Capture(context, codec);
+        var growth = LoadoutData(context, new CheckpointSection(stats.PersistenceKey, section.Version,
+            section.Kind, section.CopyPayload()));
+        var known = source.ReadForDeparture(growth, codec, owner, scope);
+        Assert.That(source.IsValidForDeparture(known), Is.True);
+        Assert.That(known.Level((int)PlayerSkillId.PlayerTurret), Is.EqualTo(1));
+        Assert.That(known.Q, Is.EqualTo((byte)PlayerSkillId.PlayerTurret));
+        Assert.That(known.E, Is.EqualTo((byte)PlayerSkillId.Bomb));
+        yield return null;
+    }
+
+    [UnityTest]
     public IEnumerator HubUpgradesCandidatesAndSpentTokensSurviveFieldAndHubActorReplacement()
     {
         using var scope=new InputLockService();

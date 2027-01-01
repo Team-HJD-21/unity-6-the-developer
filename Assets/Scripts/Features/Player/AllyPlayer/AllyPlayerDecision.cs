@@ -170,6 +170,9 @@ public sealed class AllyPlayerDecision
         return canAct ? Availability.Normal : Availability.Suspended;
     }
 
+    internal bool IsAtRisk(in Observation observation) =>
+        observation.RecentlyDamaged || observation.HealthRatio <= _dangerHealthRatio;
+
     /// <summary>행동 가능 여부와 후보 점수를 평가해 다음 상태와 목표를 선택합니다.</summary>
     internal Result Evaluate(in Observation observation, IReadOnlyList<Candidate> candidates)
     {
@@ -181,7 +184,7 @@ public sealed class AllyPlayerDecision
         if (!AllyPlayerMath.IsFinite(observation.Position))
             throw new ArgumentException("판단 위치는 유한한 XY 좌표여야 합니다.", nameof(observation));
 
-        bool atRisk = observation.RecentlyDamaged || observation.HealthRatio <= _dangerHealthRatio;
+        bool atRisk = IsAtRisk(observation);
         bool nearbyResponse = atRisk && HasNearbyResponse(observation, candidates);
         if (observation.HasAttackPing)
         {

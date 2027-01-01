@@ -99,6 +99,9 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     internal void StopStageAction()
     {
         _movement?.Release();
+        // 이동이나 합류가 끝나면 도착 위치에서 교전 후보를 새로 확인합니다.
+        if (StageAction.NeedsApproach || StageAction.Action == AllyPlayerDecision.State.Follow)
+            _combat?.InvalidateCandidates();
         if (StageAction.NeedsApproach) _moveToTarget?.Cancel();
         if (StageAction.IsAttackPing || (!StageAction.NeedsApproach && StageAction.Action == AllyPlayerDecision.State.Combat))
             _combat?.Cancel();

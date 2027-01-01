@@ -22,6 +22,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5369298898549314971, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
       insertIndex: -1
       addedObject: {fileID: 756147594273576416}
+    - targetCorrespondingSourceObject: {fileID: 5369298898549314971, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4204848706814786074}
   m_SourcePrefab: {fileID: 100100000, guid: db66c7594231c4a33a505e1f7d0b1356, type: 3}
 --- !u!1 &6902837620274731629 stripped
 GameObject:
@@ -72,3 +75,19 @@ MonoBehaviour:
           m_Value1: 0
         Name: Self
         m_Value: {fileID: 6902837620274731629}
+--- !u!114 &4204848706814786074
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6902837620274731629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d3b238c2c7547c78fb76d996e976639, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::AllyPlayerCrosshair
+  _combat: {fileID: 2800000, guid: 8fd7f77a23d09b742aa5fa1ccce5de39, type: 3}
+  _repair: {fileID: 2800000, guid: 20b0715a92a84d0b988c77e336ac9869, type: 3}
+  _restore: {fileID: 2800000, guid: 2a27cb8093d74522b21cbdd5596f28bc, type: 3}
+  _color: {r: 0.1, g: 0.9, b: 0.8, a: 0.8}

@@ -101,7 +101,7 @@ internal sealed partial class AllyPlayerCombat
         }
 
         Vector2 target = decision.Target.position;
-        ObserveWeapons(position, decision.Target, true);
+        ObserveWeapons(position, decision.Target);
         if (_target != decision.Target)
         {
             ResetWeapon();
