@@ -15,6 +15,8 @@ public sealed class FieldEnvironmentAuthoringTests
     [Test]
     public void Stage1ResolvesFieldComponentsAndTheirSceneReferences()
     {
+        if (Application.isBatchMode) // 이전 테스트가 남긴 전역 조명과 검사할 씬을 분리합니다.
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Gameplay/Stage_1.unity");
         try
         {
