@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 import discord_threads as m
 
-REPO = "Team-HJD-21/unity-6-the-developer"
+REPO = "Team-HJD/unity-6-the-developer"
 
 
 def payload(number=12):
