@@ -126,7 +126,19 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         public float Duration;
     }
     private readonly NetworkVariable<ExhaustionMotion> _exhaustion = new();
-    internal ExhaustionMotion CurrentExhaustion => _exhaustion.Value;
+    // 탈진 해제보다 먼저 받은 공격이 다음 화면 갱신에서 다시 탈진 자세로 덮이지 않도록
+    // 원격 화면에서 마지막으로 수락한 공격의 서버 필드 시각(초)을 보관합니다.
+    private double _lastRemoteSkillStartedAt = double.NegativeInfinity;
+
+    internal ExhaustionMotion CurrentExhaustion
+    {
+        get
+        {
+            var motion = _exhaustion.Value;
+            // 탈진 중 사망할 때는 지속 시간이 0이고 붕괴 방향만 남으므로 그대로 전달합니다.
+            return motion.Duration > 0f && _lastRemoteSkillStartedAt >= motion.EndsAt ? default : motion;
+        }
+    }
     internal bool IsExposed => CurrentExhaustion.Duration > 0f;
     internal int ProtectionCount => _protectingSummons.Count;
     private System.Collections.Generic.List<Vector3> _offlineWarnings;
@@ -294,6 +306,7 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     /// <summary>보스가 생성되면 예고 변경을 구독하고 이미 진행 중인 공격을 표시한다.</summary>
     public override void OnNetworkSpawn()
     {
+        _lastRemoteSkillStartedAt = double.NegativeInfinity;
         if (_stageBoss != null)
         {
             if (IsServer)
@@ -566,28 +579,40 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         if (direction == Vector2.zero)
             direction = new Vector2(animator.GetFloat(MoveXHash), animator.GetFloat(MoveYHash));
         Vector2 origin = transform.position;
+        double startedAt = FieldSimulationTime.Seconds(this);
         ApplySkill(skill, direction, origin);
         // 원격 보스가 필드 씬에 남아 있어도 보스방의 내벽을 기준으로 균열을 잘라야 합니다.
         Vector4 room = default;
         if (skill is BossSkill.FissureSlam or BossSkill.RangedSlam or BossSkill.RetreatSlam or BossSkill.FanSlam &&
             TryGetComponent<BossStompAbility>(out var stomp) && stomp.RoomBounds() is Bounds bounds)
             room = new Vector4(bounds.center.x, bounds.center.y, bounds.size.x, bounds.size.y);
-        PlaySkillRpc(skill, direction, origin, room);
+        PlaySkillRpc(skill, direction, origin, room, startedAt);
     }
 
-    /// <summary>서버에서 이미 재생한 호스트와 탈진 중인 클라이언트를 제외하고 모션을 재생합니다.</summary>
+    /// <summary>호스트의 중복 재생을 건너뛰고 서버가 보낸 모션을 원격 화면에 전달합니다.</summary>
     /// <param name="skill">서버가 정한 공격 모션입니다.</param>
     /// <param name="direction">공격을 시작한 방향입니다. 지면 균열은 대각선도 그대로 유지합니다.</param>
     /// <param name="origin">서버에서 공격을 시작한 보스의 발 위치입니다.</param>
     /// <param name="room">서버 보스방의 중심과 가로·세로 길이입니다. 전용 경계가 없으면 영벡터입니다.</param>
+    /// <param name="startedAt">서버에서 모션을 시작한 필드 시각입니다. 단위는 초입니다.</param>
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-    private void PlaySkillRpc(BossSkill skill, Vector2 direction, Vector2 origin, Vector4 room)
+    private void PlaySkillRpc(BossSkill skill, Vector2 direction, Vector2 origin, Vector4 room, double startedAt)
     {
-        if (IsServer) return;
+        if (!IsServer) ApplyRemoteSkill(skill, direction, origin, room, startedAt);
+    }
 
-        // 탈진 해제 값보다 첫 공격이 먼저 도착해도 화면에서 이미 일어났다면 해당 공격을 표시합니다.
-        var exhaustion = CurrentExhaustion;
-        if (exhaustion.Duration > 0f && FieldSimulationTime.Seconds(this) < exhaustion.EndsAt) return;
+    /// <summary>탈진으로 취소된 공격은 무시하고 회복 직후의 첫 공격부터 서버와 같은 순서로 표시합니다.</summary>
+    /// <param name="skill">서버가 선택한 공격 모션입니다.</param>
+    /// <param name="direction">공격을 시작한 방향입니다.</param>
+    /// <param name="origin">공격을 시작한 월드 좌표입니다.</param>
+    /// <param name="room">균열을 제한할 보스방의 중심과 크기입니다.</param>
+    /// <param name="startedAt">탈진 종료 시각과 비교할 서버의 공격 시작 시각입니다. 단위는 초입니다.</param>
+    private void ApplyRemoteSkill(BossSkill skill, Vector2 direction, Vector2 origin, Vector4 room, double startedAt)
+    {
+        // RPC가 탈진 해제 동기화보다 먼저 도착할 수 있으므로 클라이언트의 수신 시각으로 판단하지 않습니다.
+        var exhaustion = _exhaustion.Value;
+        if (exhaustion.Duration > 0f && startedAt < exhaustion.EndsAt) return;
+        _lastRemoteSkillStartedAt = startedAt;
         if (room.z > 0f && room.w > 0f && TryGetComponent<BossStompAbility>(out var stomp))
             stomp.SetRemoteRoomBounds(new Bounds(new Vector3(room.x, room.y), new Vector3(room.z, room.w)));
         ApplySkill(skill, direction, origin);

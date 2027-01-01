@@ -1188,6 +1188,42 @@ public sealed class Stage1BossAbilityTests
         Assert.That(_boss.transform.position, Is.EqualTo(Vector3.right * .12f));
     }
 
+    /// <summary>
+    /// 원격 화면이 아직 탈진 마지막 자세일 때 첫 공격이 먼저 도착하는 순서를 재현합니다.
+    /// 종료 직전의 공격은 취소하고 종료 시각부터는 로컬 시계가 늦어도 첫 휘두르기를 표시해야 합니다.
+    /// </summary>
+    /// <param name="offset">서버의 탈진 종료 시각을 기준으로 한 공격 시작 시각의 차이입니다. 단위는 초입니다.</param>
+    /// <param name="accepted">휘두르기를 표시해야 하면 참입니다.</param>
+    [TestCase(-.001d, false)]
+    [TestCase(0d, true)]
+    [TestCase(.02d, true)]
+    public void RemoteCleave_UsesServerStartWhenExhaustionClearIsLate(double offset, bool accepted)
+    {
+        var controller = PrepareController(2000);
+        var motion = Read(_view, "CurrentExhaustion");
+        var state = typeof(BossSkillNetworkView).GetField("_exhaustion", Hidden).GetValue(_view);
+        motion.GetType().GetField("EndsAt").SetValue(motion, 13d);
+        motion.GetType().GetField("Duration").SetValue(motion, 3f);
+        state.GetType().GetMethod("Reset").Invoke(state, new[] { motion });
+        Call(controller, "UpdateExhaustion", motion, 12.97d, Vector2.left);
+
+        Call(_view, "ApplyRemoteSkill", BossSkill.Cleave, Vector2.right, Vector2.zero, Vector4.zero, 13d + offset);
+        Call(controller, "UpdateExhaustion", Read(_view, "CurrentExhaustion"), 12.98d, Vector2.left);
+        Assert.That(Read(_view, "IsExposed"), Is.EqualTo(!accepted));
+        var frames = typeof(Stage1BossController).GetField("_activeMeleeFrames", Hidden).GetValue(controller);
+        Assert.That(frames != null, Is.EqualTo(accepted));
+        if (accepted)
+        {
+            Call(controller, "UpdateSwingVisual", .1f);
+            Assert.That(_boss.GetComponent<SpriteRenderer>().sprite.name, Does.StartWith("Treant_Cleave_Right_"));
+        }
+
+        // 다음 소환수 전멸로 시작된 탈진은 앞선 휘두르기와 무관하게 표시해야 합니다.
+        motion.GetType().GetField("EndsAt").SetValue(motion, 20d);
+        state.GetType().GetMethod("Reset").Invoke(state, new[] { motion });
+        Assert.That(Read(_view, "IsExposed"), Is.True);
+    }
+
     /// <summary>각성 종료 통지가 늦어져도 탈진 자세에 현재 단계의 감염색과 3페이즈 가슴 박동이 남아야 합니다.</summary>
     /// <param name="x">탈진을 시작할 때의 가로 방향입니다.</param>
     /// <param name="y">탈진을 시작할 때의 세로 방향입니다.</param>
