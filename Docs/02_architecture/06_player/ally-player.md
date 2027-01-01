@@ -32,6 +32,8 @@ Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제
 
 Ally가 파괴 터렛을 실제로 타격하면 `TacticalCommandController`가 Ally의 `PlayerInstallationHealthHud`에서 대상을 읽어 화면 안 터렛 카드에 `복구 N%`를 표시한다. 터렛 정보 표시가 켜져 있을 때 호버 없이 표시하며, 로컬 플레이어의 수리·복구 카드가 우선한다.
 
+[`AllyPlayerCrosshair`](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCrosshair.cs)는 접근 중에도 `AllyPlayerBrain.StageAction.Target`을 따라간다. Combat은 적 본체 중심에 조준점, Repair와 Restore는 터렛 받침 중심에 각각 단일 스패너와 교차 스패너를 표시한다. `AllyPlayer.prefab`에서 표식의 그림과 공통 색상(청록색, 알파 0.8)을 설정한다. 표식은 화면에서 38.4×38.4px이며 전장 시야 밖이거나 전술지도·화면 전환으로 월드 표시가 가려지면 숨긴다.
+
 기본총의 Orbit은 적과 가까울수록 한 번에 오래 움직인다. 거리 0~30유닛에서 이동 시간은 0.6초에서 0.3초까지 줄고, 정지 시간은 0.35초다. 기본총의 원호 계산 각도는 기존 계산값의 1.5배로 최대 30°다. 위험할 때는 6유닛 이내의 적을 상대로 안전한 대시 경로를 먼저 확인한다. [플레이어 대시 API](player-dash-api.md)
 
 ## Stage 1 동기화
