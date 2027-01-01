@@ -670,10 +670,15 @@ public sealed class Stage1WeatherCheckpointTests
         using (stage.RegisterCheckpointParticipant(missing))
         {
             string reason = "Recovery restore failed: Required saved Feature is missing: " + missing.Key;
+            bool runningBatch = UnityEngine.Application.isBatchMode && !EditorApplication.isPaused;
             LogAssert.Expect(LogType.Error, "안전장치 복귀 중단: " + reason);
             yield return Travel(stage.UseSafetyAsync(), "첫 안전장치 복귀 실패");
             Assert.That(stage.RecoveryError, Is.EqualTo(reason));
             Assert.That(stage.Recovery.Ledger.SafetyUses, Is.EqualTo(uses + 1));
+
+            // Error Pause는 LogAssert가 기대한 오류에도 재생을 멈춘다. 자동 검사에서만 원래 재생 상태로 돌린다.
+            if (runningBatch && EditorApplication.isPaused)
+                EditorApplication.isPaused = false;
         }
     }
 
