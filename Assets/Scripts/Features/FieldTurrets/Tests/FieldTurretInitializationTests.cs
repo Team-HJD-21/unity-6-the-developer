@@ -21,6 +21,18 @@ namespace TeamHJD.Game.FieldTurrets.Tests
         private readonly List<Object> _objects = new();
         private FieldTurretDefinition _definition;
 
+        [Test]
+        public void SerializedTurretDoesNotCarryRuntimeRegistrationIntoAnotherInstance()
+        {
+            var state = new FieldTurretRuntimeState();
+            state.AssignInstanceId(42);
+            state.SetDamageBonus(7);
+            var copy = JsonUtility.FromJson<FieldTurretRuntimeState>(JsonUtility.ToJson(state));
+            Assert.That(copy.InstanceId, Is.Zero);
+            Assert.That(copy.DamageBonus, Is.EqualTo(7));
+            Assert.That(state.InstanceId, Is.EqualTo(42));
+        }
+
         [SetUp]
         public void SetUp()
         {

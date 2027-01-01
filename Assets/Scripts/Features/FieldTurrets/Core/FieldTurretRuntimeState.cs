@@ -8,7 +8,7 @@ namespace TeamHJD.Game.FieldTurrets
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "TeamHJD.Game.Turrets", sourceAssembly: "TeamHJD.Game.Turrets", sourceClassName: "TurretRuntimeState")]
     public sealed partial class FieldTurretRuntimeState
     {
-        [SerializeField, Min(0)] private int _instanceId;
+        [NonSerialized] private int _instanceId; // 로컬 등록 번호는 씬과 복제본에 저장하지 않고 승급 시에만 직접 넘깁니다.
         [SerializeField] private bool _isActivated;
         [SerializeField] private int _damageBonus;
         [SerializeField] private bool _isLocked;
