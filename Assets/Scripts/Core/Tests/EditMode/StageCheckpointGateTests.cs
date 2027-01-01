@@ -15,6 +15,27 @@ namespace TeamHJD.Game.Tests.EditMode
     public sealed class StageCheckpointGateTests
     {
         private static readonly MatchId Match = new("stage-save-test");
+
+        [Test]
+        public void FieldBossSlotsBelongToThisRunEvenAfterRestoreClearsTheQueue()
+        {
+            var run = Guid.NewGuid();
+            var epoch = Guid.NewGuid();
+            var saves = new Saves();
+            using var gate = new StageCheckpointGate(Match, run, () => epoch, saves.Save, null, default);
+            gate.RecordFieldBossDefeated(33);
+            gate.Pump();
+            epoch = Guid.NewGuid();
+            gate.Pump();
+            Assert.That(gate.PendingKeys, Is.Empty);
+            Assert.That(gate.IsFieldBossSlot(saves.Slots.Single()), Is.True);
+            foreach (var key in new[] { "before-33", "before-66", "defeat-33", "defeat-66" })
+                Assert.That(gate.IsFieldBossSlot(new CheckpointSlot($"stage-{run:N}-{key}")), Is.True);
+            Assert.That(gate.IsFieldBossSlot(new CheckpointSlot($"stage-{run:N}-before-final")), Is.False);
+            Assert.That(gate.IsFieldBossSlot(new CheckpointSlot($"stage-{Guid.NewGuid():N}-before-33")), Is.False);
+            Assert.That(gate.IsFieldBossSlot(new CheckpointSlot("manual")), Is.False);
+        }
+
         private sealed class Spawns : IFieldBossSpawnService
         {
             public int Calls;

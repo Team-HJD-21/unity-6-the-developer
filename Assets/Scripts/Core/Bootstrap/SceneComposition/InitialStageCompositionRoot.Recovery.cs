@@ -62,7 +62,10 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (saved != null && saved.CheckpointId != _observedFieldCheckpoint && !service.IsRecoveryPending)
             {
                 _observedFieldCheckpoint = saved.CheckpointId;
-                _recoveryLedger.RecordCheckpoint(Checkpoints.LastSavedSlot, saved.CheckpointId);
+                // 중간보스 저장은 별도 큐에서 늦게 끝날 수 있다. 최종전 복귀 지점을 과거 단계로 되돌리지 않는다.
+                var slot = Checkpoints.LastSavedSlot;
+                if (BossStartCheckpoint?.LastSavedData == null || _stageCheckpoints?.IsFieldBossSlot(slot) != true)
+                    _recoveryLedger.RecordCheckpoint(slot, saved.CheckpointId);
             }
             service.Pump();
         }
