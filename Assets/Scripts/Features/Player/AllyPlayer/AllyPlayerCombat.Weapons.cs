@@ -78,8 +78,20 @@ internal sealed partial class AllyPlayerCombat
         _ => throw new ArgumentOutOfRangeException(nameof(weapon))
     };
 
+    /// <summary>일반 교전과 이동 사격 모두 총구와 이동 여유를 뺀 유효 사거리를 사용합니다.</summary>
+    private bool TryGetCombatRange(WeaponType weapon, out float range)
+    {
+        range = 0f;
+        if (!IsDebugWeaponAllowed(weapon) || !_selection.IsWeaponAvailable(weapon) ||
+            !_attack.TryGetWeaponStats(weapon, 0, out var stats) || !(stats.Range > .1f)) return false;
+
+        range = Mathf.Min(GetWeaponDistance(weapon), Mathf.Max(.1f, stats.Range - .35f));
+        return true;
+    }
+
     /// <summary>교전 가능한 무기 중 유지 조건을 만족한 무기와 현재 거리의 우선 무기를 먼저 평가합니다.</summary>
-    private bool TryChooseWeapon(IReadOnlyList<WeaponObservation> weapons, float distance, double now, out WeaponObservation weapon)
+    private bool TryChooseWeapon(IReadOnlyList<WeaponObservation> weapons, float distance, double now,
+        out WeaponObservation weapon, bool movingAttack)
     {
         WeaponType desired = distance <= NearDistance ? _nearWeapon
             : distance <= MiddleDistance ? _middleWeapon : _farWeapon;
@@ -94,6 +106,7 @@ internal sealed partial class AllyPlayerCombat
         {
             var candidate = weapons[i];
             if (!candidate.Available || !candidate.CanEngage || !IsDebugWeaponAllowed(candidate.Weapon)) continue;
+            if (movingAttack && !candidate.CanFire) continue;
             int priority = candidate.Weapon switch
             {
                 var type when keepCurrent && type == _chosenWeapon => 0,

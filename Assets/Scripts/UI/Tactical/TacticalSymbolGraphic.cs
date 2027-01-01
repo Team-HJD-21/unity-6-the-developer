@@ -1,3 +1,4 @@
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -5,7 +6,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class TacticalSymbolGraphic : MaskableGraphic
 {
-    public enum Symbol { Map, Settings, Captured, Available, Capturing, Unoccupied, Frontline, Previous, Close, ClearGoal, RangeAll, RangeSelected, TerrainVisible, TerrainHidden, Active, Off, Locked, Cooling, NoPower, Destroyed, Busy, Threat, Impact, OutsideTerritory, RegionExit, Critical }
+    public enum Symbol { Map, Settings, Captured, Available, Capturing, Unoccupied, Frontline, Previous, Close, ClearGoal, RangeAll, RangeSelected, TerrainVisible, TerrainHidden, Active, Off, Locked, Cooling, NoPower, Destroyed, Busy, Threat, Impact, OutsideTerritory, RegionExit, Critical, TeamPing }
     private static readonly Vector4[] ImpactStrokes =
     {
         new(-8,2,-3,2), new(-3,2,0,-7), new(0,-7,3,8), new(3,8,5,2), new(5,2,9,2)
@@ -33,6 +34,22 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
     };
 
     public Symbol Shape;
+    public TeamPingKind PingKind { get; private set; }
+
+    private int _flagFrame;
+
+    public void SetPing(TeamPingKind kind, float remaining, bool reduceMotion)
+    {
+        float opacity = Mathf.Clamp01(remaining);
+        int frame = TacticalPingArt.FlagFrame(kind, MatchTeamPings.VisibleSeconds - remaining, reduceMotion);
+        var tone = TacticalPingArt.Tone(kind);
+        tone.a = opacity;
+        if (Shape == Symbol.TeamPing && PingKind == kind && color == tone && _flagFrame == frame) return;
+        _flagFrame = frame;
+        PingKind = kind;
+        Set(Symbol.TeamPing, tone);
+    }
+
     public void Set(Symbol shape,Color tone){Shape=shape;color=tone;SetVerticesDirty();}
     public static Symbol ForState(TacticalPresentationRules.TurretState state)=>state switch
     {
@@ -67,6 +84,9 @@ public sealed class TacticalSymbolGraphic : MaskableGraphic
                     Line(stroke.x, stroke.y, stroke.z, stroke.w, 2);
                 break;
             case Symbol.Capturing: Circle(8,25,325);Line(0,-3,0,3,2);break;
+            case Symbol.TeamPing:
+                TacticalPingArt.Draw(vh, PingKind, r.center, Mathf.Min(r.width, r.height), color.a, _flagFrame);
+                break;
             case Symbol.Previous:
                 Line(7,6,-6,6);Line(-6,6,-6,-6);Line(-6,-6,7,-6);Line(-6,6,-1,11);Line(-6,6,-11,1);break;
             case Symbol.Close: Line(-6,-6,6,6,2);Line(-6,6,6,-6,2);break;

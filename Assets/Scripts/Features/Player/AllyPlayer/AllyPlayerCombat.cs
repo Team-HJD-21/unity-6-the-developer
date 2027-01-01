@@ -73,9 +73,24 @@ internal sealed partial class AllyPlayerCombat
     /// <summary>현재 목표와 무기 상태를 읽어 교전 의도를 계산합니다.</summary>
     internal AllyPlayerActionIntent Tick(in AllyPlayerDecision.Result decision, Vector2 position, Vector2 feet, double now)
     {
-        if (!IsTargetValid(decision.Target) || _shots == null || _selection == null || _attack == null)
+        bool validTarget = IsTargetValid(decision.Target);
+        if (decision.IsAttackPing && !validTarget)
+        {
+            // 사격 대상이 사라져도 이동 경로는 Brain이 유지합니다.
+            if (!ReferenceEquals(_target, null))
+            {
+                _target = null;
+                ResetWeapon();
+                _lastCryoShotAt = double.NegativeInfinity;
+            }
+            if (decision.Target == null && _emptyGunInRange is WeaponType emptyGun && _selection != null &&
+                _selection.CurrentWeapon != emptyGun && _ammo != null && !_ammo.IsReloading)
+                return new(Progress.Running, weapon: emptyGun);
+            return AllyPlayerActionIntent.Stop(Progress.Blocked);
+        }
+        if (!validTarget || _shots == null || _selection == null || _attack == null)
             return AllyPlayerActionIntent.Stop(Progress.Failed);
-        if (decision.NeedsApproach || decision.Action != AllyPlayerDecision.State.Combat ||
+        if ((decision.NeedsApproach && !decision.IsAttackPing) || decision.Action != AllyPlayerDecision.State.Combat ||
             !decision.Target.gameObject.activeInHierarchy ||
             !AllyPlayerMath.IsFinite(position) || !AllyPlayerMath.IsFinite(decision.Target.position) ||
             !double.IsFinite(now))
@@ -102,6 +117,8 @@ internal sealed partial class AllyPlayerCombat
             return new(Progress.Running, aimPoint: target);
         }
         float distance = Vector2.Distance(position, target);
+        // 공격 핑에서는 이동 경로를 벗어나는 회피·추격 없이 사격 입력만 전달합니다.
+        if (decision.IsAttackPing) return TickAttack(position, feet, target, distance, now, movingAttack: true);
         if (decision.IsAtRisk && distance <= AvoidDistance && now >= _nextDashAt &&
             TryGetDashDestination(position, feet, target, out var dashDestination) &&
             AllyPlayerMath.IsFinite(dashDestination) &&
@@ -113,6 +130,12 @@ internal sealed partial class AllyPlayerCombat
             return new(Progress.Running, aimPoint: target, dashDestination: dashDestination);
         }
 
+        return TickAttack(position, feet, target, distance, now, movingAttack: false);
+    }
+
+    private AllyPlayerActionIntent TickAttack(Vector2 position, Vector2 feet, Vector2 target, float distance,
+        double now, bool movingAttack)
+    {
         // 예약 타격과 휘두르기 연출이 끝날 때까지 스패너를 유지합니다.
         if (_selection.CurrentWeapon == WeaponType.Spanner &&
             _selection.Spanner != null && _selection.Spanner.TryGetSwingDirection(out _))
@@ -131,15 +154,14 @@ internal sealed partial class AllyPlayerCombat
                     weapon.HasAmmo && !weapon.Reloading && distance <= weapon.Range)
                 {
                     CurrentPhase = Phase.Attack;
-                    return weapon.CanFire
-                        ? new(Progress.Running, GetOrbit(position, feet, target, now), aimPoint: target, attack: true)
-                        : new(Progress.Running, aimPoint: target);
+                    Vector2 move = weapon.CanFire && !movingAttack ? GetOrbit(position, feet, target, now) : Vector2.zero;
+                    return new(Progress.Running, move, aimPoint: target, attack: weapon.CanFire);
                 }
         }
         _lastCryoShotAt = double.NegativeInfinity;
 
         // 근접 접근이 필요하면 스패너 장착을 확인한 뒤 이동합니다.
-        Vector2 seek = GetMeleeSeek(position, feet, decision.Target);
+        Vector2 seek = movingAttack ? Vector2.zero : GetMeleeSeek(position, feet, _target);
         if (seek != Vector2.zero)
         {
             CurrentPhase = Phase.Attack;
@@ -154,23 +176,25 @@ internal sealed partial class AllyPlayerCombat
             return new(Progress.Running, seek, aimPoint: target);
         }
 
-        var intent = ResolveAttackIntent(_observedWeapons, _selection.CurrentWeapon, distance, target, now);
-        if (intent.Status == Progress.Blocked || intent.Status == Progress.Failed) _refreshCandidatesAt = now;
+        var intent = ResolveAttackIntent(_observedWeapons, _selection.CurrentWeapon, distance, target, now, movingAttack);
+        if (!movingAttack && (intent.Status == Progress.Blocked || intent.Status == Progress.Failed))
+            _refreshCandidatesAt = now;
         if (!intent.Attack || _selection.CurrentWeapon == WeaponType.Spanner) return intent;
 
         Vector2 aimPoint = target;
         if (UseDefaultGunLead && _selection.CurrentWeapon == WeaponType.DefaultGun &&
-            TryGetDefaultGunLeadPoint(decision.Target, out var leadPoint))
+            TryGetDefaultGunLeadPoint(_target, out var leadPoint))
             aimPoint = leadPoint;
 
-        return new(intent.Status, GetOrbit(position, feet, target, now), aimPoint: aimPoint, attack: true);
+        Vector2 orbit = movingAttack ? Vector2.zero : GetOrbit(position, feet, target, now);
+        return new(intent.Status, orbit, aimPoint: aimPoint, attack: true);
     }
 
     /// <summary>회피가 끝났거나 필요 없을 때 무기 교체, 재장전 또는 공격을 요청합니다.</summary>
     private AllyPlayerActionIntent ResolveAttackIntent(IReadOnlyList<WeaponObservation> weapons,
-        WeaponType currentWeapon, float distance, Vector2 aim, double now)
+        WeaponType currentWeapon, float distance, Vector2 aim, double now, bool movingAttack)
     {
-        if (!TryChooseWeapon(weapons, distance, now, out var weapon))
+        if (!TryChooseWeapon(weapons, distance, now, out var weapon, movingAttack))
             return AllyPlayerActionIntent.Stop(Progress.Blocked);
 
         if (_chosenWeapon != weapon.Weapon)
@@ -203,6 +227,7 @@ internal sealed partial class AllyPlayerCombat
     /// <summary>교전을 중단하고 다음 판단에서 적 후보를 다시 수집하도록 합니다.</summary>
     internal void Cancel()
     {
+        ClearMovingTargets();
         if (_dash != null && _dash.IsDashing) _movement?.StopImmediately();
         _target = null;
         _lastCryoShotAt = double.NegativeInfinity;

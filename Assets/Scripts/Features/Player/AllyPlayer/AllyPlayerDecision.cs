@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TeamHJD.Game.Contracts;
 using UnityEngine;
 
 /// <summary>
@@ -54,10 +55,13 @@ public sealed class AllyPlayerDecision
         // MoveToTarget 중에도 도착 후 행동을 전달합니다. Decision이 상태를 별도로 보관하지 않습니다.
         internal readonly State? CurrentAction;
         internal readonly Transform CurrentTarget;
+        internal readonly AllyPingHint Ping;
+        internal bool HasAttackPing => Ping.Revision != 0 && Ping.Kind == AllyPingKind.Attack;
 
         /// <summary>판단 시점의 생존 상태, 위치, 체력, 추종 대상과 현재 행동을 저장합니다.</summary>
         internal Observation(LifeState life, bool canAct, Vector2 position, float healthRatio,
-            bool recentlyDamaged, Transform human, State? currentAction, Transform currentTarget)
+            bool recentlyDamaged, Transform human, State? currentAction, Transform currentTarget,
+            AllyPingHint ping = default)
         {
             Life = life;
             CanAct = canAct;
@@ -67,6 +71,7 @@ public sealed class AllyPlayerDecision
             Human = human;
             CurrentAction = currentAction;
             CurrentTarget = currentTarget;
+            Ping = ping;
         }
     }
 
@@ -114,10 +119,15 @@ public sealed class AllyPlayerDecision
         internal readonly Vector2? ApproachPosition;
         internal readonly float Score;
         internal readonly bool IsAtRisk;
+        internal readonly ulong PingRevision;
+        internal readonly bool IsAttackPing;
+        // 이동 목적지는 핑 좌표로 유지합니다. 이동 중에도 조준 중인 적과 전투 상태는 표시할 수 있습니다.
+        internal bool IsPointMove => PingRevision != 0 && NeedsApproach;
 
         /// <summary>선택한 행동과 목표, 접근 여부 및 위치, 점수와 위험 여부를 저장합니다.</summary>
         internal Result(Availability availability, State? action, Transform target, float score, bool isAtRisk,
-            bool needsApproach = false, Vector2? approachPosition = null)
+            bool needsApproach = false, Vector2? approachPosition = null, ulong pingRevision = 0,
+            bool isAttackPing = false)
         {
             AvailabilityState = availability;
             Action = action;
@@ -126,6 +136,8 @@ public sealed class AllyPlayerDecision
             ApproachPosition = approachPosition;
             Score = score;
             IsAtRisk = isAtRisk;
+            PingRevision = pingRevision;
+            IsAttackPing = isAttackPing;
         }
     }
 
@@ -174,6 +186,27 @@ public sealed class AllyPlayerDecision
 
         bool atRisk = IsAtRisk(observation);
         bool nearbyResponse = atRisk && HasNearbyResponse(observation, candidates);
+        if (observation.HasAttackPing)
+        {
+            var point = new Vector2((float)observation.Ping.Position.X, (float)observation.Ping.Position.Y);
+            if (AllyPlayerMath.IsFinite(point))
+                return EvaluateAttackPing(observation, candidates, point, atRisk);
+        }
+
+        if (!nearbyResponse && observation.Ping.Revision != 0)
+        {
+            var ping = observation.Ping;
+            if (ping.Kind == AllyPingKind.Defend)
+            {
+                var point = new Vector2((float)ping.Position.X, (float)ping.Position.Y);
+                if (AllyPlayerMath.IsFinite(point))
+                    return new Result(availability, null, null, 0f, atRisk, true, point, ping.Revision);
+            }
+            if (ping.Kind == AllyPingKind.Retreat && observation.Human != null && observation.Human.gameObject.activeInHierarchy)
+                return new Result(availability, State.Follow, observation.Human, 0f, atRisk,
+                    pingRevision: ping.Revision);
+        }
+
         int best = -1, current = -1, resumeRestore = -1;
         float bestScore = float.NegativeInfinity, currentScore = float.NegativeInfinity, resumeScore = float.NegativeInfinity;
         for (int i = 0; i < candidates.Count; i++)
@@ -226,6 +259,29 @@ public sealed class AllyPlayerDecision
         Candidate selected = candidates[best];
         return new Result(availability, selected.Action, selected.Target, bestScore, atRisk,
             selected.NeedsApproach, selected.ApproachPosition);
+    }
+
+    private Result EvaluateAttackPing(in Observation observation, IReadOnlyList<Candidate> candidates,
+        Vector2 point, bool atRisk)
+    {
+        Transform target = null;
+        float nearest = float.PositiveInfinity;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            var candidate = candidates[i];
+            if (candidate.Action != State.Combat || candidate.NeedsApproach || !candidate.CanAttackNow ||
+                !CanConsider(candidate, observation)) continue;
+            float distance = ((Vector2)candidate.Target.position - observation.Position).sqrMagnitude;
+            if (distance >= nearest) continue;
+            nearest = distance;
+            target = candidate.Target;
+        }
+
+        // 근접 생존 대응 중에는 핑을 종료하지 않고 제자리에서 공격합니다. 회피 대시는 사용하지 않습니다.
+        if (atRisk && target != null && nearest <= _nearbyEnemyDistance * _nearbyEnemyDistance)
+            return new Result(Availability.Normal, State.Combat, target, 0f, true, isAttackPing: true);
+        return new Result(Availability.Normal, target != null ? State.Combat : null, target, 0f, atRisk, true, point,
+            observation.Ping.Revision, isAttackPing: true);
     }
 
     /// <summary>목표와 행동 조건을 확인해 평가에 포함할 수 있는 후보인지 판단합니다.</summary>

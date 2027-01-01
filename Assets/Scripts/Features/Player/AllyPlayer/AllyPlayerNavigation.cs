@@ -90,7 +90,7 @@ internal sealed class AllyPlayerNavigation
     }
 
     internal AllyPlayerActionIntent Tick(Vector2 position, Vector2 feet, Vector2 destination, double now, bool canAct,
-        float maxPathLength = float.PositiveInfinity)
+        float maxPathLength = float.PositiveInfinity, bool allowSampledEnd = false)
     {
         if (!canAct) { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Blocked); }
         if (!AllyPlayerMath.IsFinite(position) || !AllyPlayerMath.IsFinite(feet) ||
@@ -112,8 +112,9 @@ internal sealed class AllyPlayerNavigation
             _corner = 1;
         }
         while (_corner < _corners.Length && Vector2.Distance(position, _corners[_corner]) <= _arrivalDistance) _corner++;
+        // 지점 이동은 NavMesh가 보정한 끝점에서도 완료됩니다. 전투·수리는 계획한 위치가 필요합니다.
         if (_corner >= _corners.Length)
-        { Cancel(); return AllyPlayerActionIntent.Stop(Progress.Failed); }
+        { Cancel(); return AllyPlayerActionIntent.Stop(allowSampledEnd ? Progress.Completed : Progress.Failed); }
         return new(Progress.Running, (_corners[_corner] - position).normalized, destination);
     }
 

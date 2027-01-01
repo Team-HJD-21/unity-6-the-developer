@@ -29,13 +29,14 @@ internal sealed class AllyPlayerFollow
         if (Vector2.Distance(position, target) <= StopDistance)
         {
             _navigation.Cancel();
-            return new(Progress.Running, aimPoint: target);
+            return new(decision.PingRevision != 0 ? Progress.Completed : Progress.Running, aimPoint: target);
         }
 
         Vector2 destination = target + (position - target).normalized * StopDistance;
         var move = _navigation.Tick(position, feet, destination, now, true, MaxFollowPathLength);
-        // 추종은 접근점 도착으로 끝나지 않습니다. 사람이 다시 멀어지면 계속 따라갑니다.
-        return new(move.Status == Progress.Completed ? Progress.Running : move.Status, move.Move, target);
+        // 후퇴는 합류 한 번으로 끝내고 일반 추종은 사람이 다시 멀어질 때까지 유지합니다.
+        var status = move.Status == Progress.Completed && decision.PingRevision == 0 ? Progress.Running : move.Status;
+        return new(status, move.Move, target);
     }
 
     internal void Cancel() { _target = null; _navigation.Cancel(); }
