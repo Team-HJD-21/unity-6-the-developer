@@ -13,22 +13,47 @@ public sealed class SkillTreePan : MonoBehaviour, IBeginDragHandler, IDragHandle
 
     private const float Padding = 190;
     private float _initialScale = .86f;
+    private const float MinWirePixels = 2f, MinFramePixels = 1f;
     private readonly System.Collections.Generic.List<RectTransform> _wires = new();
+    private readonly System.Collections.Generic.List<RectTransform> _frameFills = new();
+    private float _lastPixelScale;
 
     internal void ConfigureResearch(RectTransform graph)
     {
         _initialScale = .675f;
         foreach (RectTransform child in graph)
+        {
             if (child.rect.width == 2 || child.rect.height == 2) _wires.Add(child);
+            if (child.Find("Inset") is not RectTransform inset) continue;
+            _frameFills.Add(inset);
+            if (child.Find("Unavailable") is RectTransform shade) _frameFills.Add(shade); // 잠금 표시도 테두리 안쪽에 맞춘다.
+        }
         ResetZoom();
     }
 
     private void ApplyScale(float scale)
     {
         _scroll.content.localScale = Vector3.one * scale;
-        float thickness = Mathf.Max(1, .55f / scale);
+        UpdateResearchStrokes();
+    }
+
+    private void UpdateResearchStrokes()
+    {
+        if (_wires.Count == 0) return;
+        float pixels = _scroll.content.lossyScale.x; // 화면 캔버스, 창 맞춤, 연구 줌이 모두 적용된 배율이다.
+        if (pixels <= 0 || Mathf.Approximately(pixels, _lastPixelScale)) return;
+        _lastPixelScale = pixels;
+
+        float thickness = Mathf.Max(1f, MinWirePixels / (2f * pixels));
         foreach (var wire in _wires)
             wire.localScale = wire.rect.width == 2 ? new Vector3(thickness, 1, 1) : new Vector3(1, thickness, 1);
+
+        float shrink = 2f * Mathf.Max(0f, MinFramePixels / pixels - 2f); // 바깥 프레임과 클릭 범위는 고정하고 양쪽 안쪽 면만 줄인다.
+        foreach (var fill in _frameFills)
+        {
+            var size = fill.rect.size;
+            fill.localScale = new Vector3(Mathf.Max(0, 1f - shrink / size.x), Mathf.Max(0, 1f - shrink / size.y), 1f);
+        }
     }
 
     internal void ResetZoom()
@@ -98,7 +123,11 @@ public sealed class SkillTreePan : MonoBehaviour, IBeginDragHandler, IDragHandle
     {
         var content = _scroll.content;
         float oldScale = content.localScale.x;
-        if (oldScale == _target) return;
+        if (oldScale == _target)
+        {
+            UpdateResearchStrokes(); // 줌이 그대로여도 해상도나 창 크기가 바뀔 수 있다.
+            return;
+        }
         float scale = Mathf.SmoothDamp(oldScale, _target, ref _velocity, .105f,
             Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, .05f));
         if (Mathf.Abs(scale - _target) < .0001f)
