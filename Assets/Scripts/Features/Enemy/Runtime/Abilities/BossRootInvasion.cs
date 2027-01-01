@@ -37,6 +37,21 @@ internal struct BossRootInvasion : INetworkSerializeByMemcpy
     internal static BossRootInvasion Create(Scene scene, Vector2 lastTarget, double now)
     {
         var cast = new BossRootInvasion { Active = true, Center = lastTarget, StartedAt = now + PreparationDuration };
+        if (TryGetRoomBounds(scene, out var bounds))
+        {
+            cast.Center = bounds.center;
+            cast._size = bounds.size;
+        }
+        return cast;
+    }
+
+    /// <summary>대침식 격자와 일반 가시, 직선 파열이 공통으로 사용하는 보스방 내벽을 찾습니다.</summary>
+    /// <param name="scene">보스가 전투 중인 씬입니다.</param>
+    /// <param name="bounds">안쪽 벽을 기준으로 계산한 월드 범위입니다.</param>
+    /// <returns>전용 바닥이 없는 테스트 씬에서는 false를 반환합니다.</returns>
+    internal static bool TryGetRoomBounds(Scene scene, out Bounds bounds)
+    {
+        bounds = default;
         foreach (var root in scene.GetRootGameObjects())
         {
             // LeftTop과 RightBottom은 카메라 경계여서 플레이어가 서는 입구가 빠집니다.
@@ -50,11 +65,10 @@ internal struct BossRootInvasion : INetworkSerializeByMemcpy
             Bounds second = GetWorldBounds(wall, 1);
             Bounds inner = first.size.x < second.size.x ? first : second;
             if (inner.size.x <= 0f || inner.size.y <= 0f) continue;
-            cast.Center = inner.center;
-            cast._size = inner.size;
-            break;
+            bounds = inner;
+            return true;
         }
-        return cast;
+        return false;
     }
 
     /// <summary>벽의 로컬 윤곽을 월드 좌표로 변환해 Grid와 바닥에 각각 적용된 위치를 반영합니다.</summary>

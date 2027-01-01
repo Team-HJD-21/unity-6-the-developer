@@ -114,6 +114,8 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     /// <summary>탈진 시작 자세와 회복 자세를 맞출 종료 시각과 지속 시간을 공유한다.</summary>
     internal struct ExhaustionMotion : INetworkSerializeByMemcpy
     {
+        // 서버가 탈진 중 사망을 확정한 방향입니다. 영벡터이면 일반 사망 모션을 사용합니다.
+        public Vector2 DeathFacing;
         public double EndsAt;
         public float Duration;
     }
@@ -242,6 +244,14 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
         }
         while (_protectingSummons.Count > index)
             _protectingSummons.RemoveAt(_protectingSummons.Count - 1);
+    }
+
+    /// <summary>서버가 탈진 중 사망을 확정하면 약점 시간을 종료하고 붕괴 방향만 디스폰까지 유지합니다.</summary>
+    /// <param name="facing">탈진 자세에서 보스가 바라보던 방향입니다.</param>
+    internal void SetExhaustedDeathFacing(Vector2 facing)
+    {
+        if (IsSpawned && IsServer)
+            _exhaustion.Value = new ExhaustionMotion { DeathFacing = EnemyAnimation.GetAnimationDirection(facing) };
     }
 
     /// <summary>소환수의 네트워크 식별자로 현재 화면에 생성된 개체를 찾는다.</summary>
@@ -551,21 +561,29 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
             direction = new Vector2(animator.GetFloat(MoveXHash), animator.GetFloat(MoveYHash));
         Vector2 origin = transform.position;
         ApplySkill(skill, direction, origin);
-        PlaySkillRpc(skill, direction, origin);
+        // 원격 보스가 필드 씬에 남아 있어도 보스방의 내벽을 기준으로 균열을 잘라야 합니다.
+        Vector4 room = default;
+        if (skill is BossSkill.FissureSlam or BossSkill.RangedSlam or BossSkill.RetreatSlam or BossSkill.FanSlam &&
+            TryGetComponent<BossStompAbility>(out var stomp) && stomp.RoomBounds() is Bounds bounds)
+            room = new Vector4(bounds.center.x, bounds.center.y, bounds.size.x, bounds.size.y);
+        PlaySkillRpc(skill, direction, origin, room);
     }
 
     /// <summary>서버에서 이미 재생한 호스트와 탈진 중인 클라이언트를 제외하고 모션을 재생합니다.</summary>
     /// <param name="skill">서버가 정한 공격 모션입니다.</param>
     /// <param name="direction">공격을 시작한 방향입니다. 지면 균열은 대각선도 그대로 유지합니다.</param>
     /// <param name="origin">서버에서 공격을 시작한 보스의 발 위치입니다.</param>
+    /// <param name="room">서버 보스방의 중심과 가로·세로 길이입니다. 전용 경계가 없으면 영벡터입니다.</param>
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-    private void PlaySkillRpc(BossSkill skill, Vector2 direction, Vector2 origin)
+    private void PlaySkillRpc(BossSkill skill, Vector2 direction, Vector2 origin, Vector4 room)
     {
         if (IsServer) return;
 
         // 탈진 해제 값보다 첫 공격이 먼저 도착해도 화면에서 이미 일어났다면 해당 공격을 표시합니다.
         var exhaustion = CurrentExhaustion;
         if (exhaustion.Duration > 0f && FieldSimulationTime.Seconds(this) < exhaustion.EndsAt) return;
+        if (room.z > 0f && room.w > 0f && TryGetComponent<BossStompAbility>(out var stomp))
+            stomp.SetRemoteRoomBounds(new Bounds(new Vector3(room.x, room.y), new Vector3(room.z, room.w)));
         ApplySkill(skill, direction, origin);
     }
 

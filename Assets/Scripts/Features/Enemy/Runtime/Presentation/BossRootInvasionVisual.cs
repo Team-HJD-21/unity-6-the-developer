@@ -117,7 +117,8 @@ internal sealed class BossRootInvasionVisual
     private void DrawRuptureBranch(BossRootRupture cast, double now, int side, Sprite[] openingRoots)
     {
         Vector2 direction = cast.DirectionFor(side);
-        int count = side == 0 ? BossRootRupture.Count : cast.SideCount;
+        int count = cast.CountFor(side);
+        if (count == 0) return;
         // 가장 가까운 가로 또는 세로 시트에서 남은 각도만 회전해 반대 방향에서도 뿌리가 뒤집히지 않게 합니다.
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
         bool joinsCenter = cast.Branching && side != 0 && _ruptureWarningMaterial != null;

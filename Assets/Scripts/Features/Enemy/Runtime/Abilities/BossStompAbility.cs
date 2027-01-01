@@ -33,7 +33,36 @@ internal struct BossRootRupture : INetworkSerializeByMemcpy
     public bool Branching;
 
     /// <summary>시전할 때 선택한 형태에 따라 한쪽 갈래에서 예고하고 타격할 칸 수를 구합니다.</summary>
-    public int SideCount => Branching ? 2 : Enhanced ? 5 : 0;
+    // 서버가 시전 시 내벽에 맞게 자른 각 줄의 길이입니다. 원격 화면도 같은 마지막 칸에서 끝납니다.
+    public byte CenterCount, LeftCount, RightCount;
+    public int SideCount => Mathf.Max(LeftCount, RightCount);
+
+    /// <summary>가운데 줄은 0, 진행 방향의 왼쪽은 1, 오른쪽은 -1로 조회합니다.</summary>
+    public int CountFor(int side) => side == 0 ? CenterCount : side > 0 ? LeftCount : RightCount;
+
+    /// <summary>회전된 타격 칸 전체가 내벽 안에 있는 구간까지만 예고와 피해 판정에 사용합니다.</summary>
+    /// <param name="room">월드 좌표 기준 내벽입니다. 전용 바닥이 없는 씬에서는 기본 길이를 유지합니다.</param>
+    public void LimitToRoom(Bounds? room)
+    {
+        CenterCount = LengthInside(0, Count, room);
+        int sideLength = Branching ? (CenterCount > JunctionIndex ? 2 : 0) : Enhanced ? 5 : 0;
+        LeftCount = LengthInside(1, sideLength, room);
+        RightCount = LengthInside(-1, sideLength, room);
+    }
+
+    private byte LengthInside(int side, int limit, Bounds? room)
+    {
+        if (!room.HasValue) return (byte)limit;
+        Vector2 direction = DirectionFor(side);
+        float extent = Width * .5f * (Mathf.Abs(direction.x) + Mathf.Abs(direction.y));
+        Vector2 available = (Vector2)room.Value.extents - Vector2.one * extent;
+        for (byte index = 0; index < limit; index++)
+        {
+            Vector2 offset = Center(index, direction, side != 0) - (Vector2)room.Value.center;
+            if (Mathf.Abs(offset.x) > available.x || Mathf.Abs(offset.y) > available.y) return index;
+        }
+        return (byte)limit;
+    }
 
     /// <summary>좌우 갈래를 중앙에서 같은 각도로 벌려 피해 판정과 예고에 사용할 진행 방향을 구합니다.</summary>
     /// <param name="side">중앙은 0, 진행 방향을 기준으로 왼쪽은 1, 오른쪽은 -1입니다.</param>
@@ -73,8 +102,8 @@ internal struct BossRootRupture : INetworkSerializeByMemcpy
     }
 
     /// <summary>마지막으로 솟은 뿌리의 잔상까지 사라지는 필드 시각입니다.</summary>
-    public double EndsAt => (SideCount > 0 ? System.Math.Max(ImpactAt(Count - 1), ImpactAt(SideCount - 1, true))
-        : ImpactAt(Count - 1)) + Recovery;
+    public double EndsAt => (SideCount > 0 ? System.Math.Max(ImpactAt(CenterCount - 1), ImpactAt(SideCount - 1, true))
+        : ImpactAt(CenterCount - 1)) + Recovery;
 }
 
 /// <summary>
@@ -111,6 +140,9 @@ public sealed class BossStompAbility : EnemyAbility
     // 2페이즈의 후속 예고를 정할 때만 같은 씬의 지형 충돌을 검사합니다. 판정 때는 좌표를 다시 고르지 않습니다.
     private ContactFilter2D _terrainFilter;
     private readonly List<RaycastHit2D> _terrainHits = new(4);
+    // 보스방 내벽은 전투 중 움직이지 않으므로 같은 씬에서는 한 번만 읽습니다.
+    private Scene _boundsScene;
+    private Bounds? _roomBounds;
     private Vector2 _warningCenter;
     private int _strikeCount, _layout;
     // 컨트롤러가 패턴을 고를 때 설정하는 전방 가시의 최대 예측 거리입니다. 0이면 기존 간격을 사용합니다.
@@ -306,6 +338,12 @@ public sealed class BossStompAbility : EnemyAbility
             Origin = transform.position, Direction = offset.normalized,
             StartedAt = FieldSimulationTime.Seconds(this)
         };
+        _rupture.LimitToRoom(RoomBounds());
+        if (_rupture.CenterCount == 0)
+        {
+            _rupture = default;
+            return false;
+        }
         _isExecuting = true;
         _animationFinished = false;
         _damaged.Clear();
@@ -320,10 +358,10 @@ public sealed class BossStompAbility : EnemyAbility
     private void AdvanceRupture(double now)
     {
         // 한 프레임에 여러 칸을 지나쳐도 먼저 예고한 타격 시각부터 처리합니다.
-        while (_rupture.Active && (_nextRuptureIndex < BossRootRupture.Count ||
+        while (_rupture.Active && (_nextRuptureIndex < _rupture.CenterCount ||
                _nextSideIndex < _rupture.SideCount) && CanAdvanceAbility)
         {
-            double centerAt = _nextRuptureIndex < BossRootRupture.Count
+            double centerAt = _nextRuptureIndex < _rupture.CenterCount
                 ? _rupture.ImpactAt(_nextRuptureIndex) : double.PositiveInfinity;
             double sideAt = _nextSideIndex < _rupture.SideCount
                 ? _rupture.ImpactAt(_nextSideIndex, true) : double.PositiveInfinity;
@@ -335,14 +373,14 @@ public sealed class BossStompAbility : EnemyAbility
             }
 
             int index = _nextSideIndex++;
-            StrikeRuptureCell(index, 1);
+            if (index < _rupture.LeftCount) StrikeRuptureCell(index, 1);
             // 첫 갈래의 피해 처리 중 탈진이나 사망으로 시전이 취소될 수 있습니다.
             if (!_rupture.Active || !CanAdvanceAbility) return;
-            StrikeRuptureCell(index, -1);
+            if (index < _rupture.RightCount) StrikeRuptureCell(index, -1);
         }
 
         if (!_rupture.Active || !_animationFinished || now < _rupture.EndsAt ||
-            _nextRuptureIndex < BossRootRupture.Count || _nextSideIndex < _rupture.SideCount) return;
+            _nextRuptureIndex < _rupture.CenterCount || _nextSideIndex < _rupture.SideCount) return;
         ClearRupture();
         _isExecuting = false;
     }
@@ -474,11 +512,13 @@ public sealed class BossStompAbility : EnemyAbility
                 duration = Mathf.Min(duration, _followupWarningDuration);
                 _strikeCount = 3;
                 if (_isPhaseTwoFollowup)
-                    PlaceFollowupSpikes(position, Mathf.Min(velocity.magnitude * duration, MaxSpikeLead));
+                    _warningCenter = PredictFollowup(position, Mathf.Min(velocity.magnitude * duration, MaxSpikeLead));
                 else
                     _warningCenter += Vector2.ClampMagnitude(velocity * duration, GroundStrikeLayout.TreantSpikeSpacing(radius));
             }
         }
+        if (target.TargetType == TargetType.Player)
+            LimitSpikesToGround(position, ref _warningCenter, ref _strikeCount, ref _layout);
         _damageAt = now + duration;
         _warningActive = true;
         skillView.ShowStompWarning(_warningCenter, radius, _strikeCount, _layout, now, duration);
@@ -490,11 +530,54 @@ public sealed class BossStompAbility : EnemyAbility
     /// </summary>
     /// <param name="feet">예고를 시작할 때 대상의 발 월드 좌표입니다.</param>
     /// <param name="lead">예고 시간과 예측 상한을 반영한 보행 거리입니다. 단위는 월드 유닛입니다.</param>
-    private void PlaceFollowupSpikes(Vector2 feet, float lead)
+    private Vector2 PredictFollowup(Vector2 feet, float lead)
+    {
+        if (lead <= radius) return feet;
+        int layout = GroundStrikeLayout.WithForwardSpikeDistance(_layout, radius, lead);
+        return GroundStrikeLayout.GetGroundStrikeCenter(feet, radius, 2, layout, 1);
+    }
+
+    /// <summary>클라이언트가 내려찍기 모션을 재생하기 전에 서버가 보낸 실제 전장 경계를 적용합니다.</summary>
+    /// <param name="bounds">호스트가 피해 판정에 사용하는 보스방 내벽의 월드 영역입니다.</param>
+    internal void SetRemoteRoomBounds(Bounds bounds)
+    {
+        _boundsScene = gameObject.scene;
+        _roomBounds = bounds;
+    }
+
+    /// <summary>보스가 다른 씬으로 옮겨지면 기존 내벽 정보를 버리고 현재 씬의 경계를 읽습니다.</summary>
+    internal Bounds? RoomBounds()
+    {
+        if (_boundsScene != gameObject.scene)
+        {
+            _boundsScene = gameObject.scene;
+            _roomBounds = BossRootInvasion.TryGetRoomBounds(_boundsScene, out var bounds) ? bounds : null;
+        }
+        return _roomBounds;
+    }
+
+    /// <summary>
+    /// 서버가 예고 직전에 플레이어를 겨냥한 가시를 통행 가능한 지면으로 제한합니다.
+    /// 위치와 배치를 함께 확정해 네트워크 예고, 실제 타격, 솟아나는 연출이 같은 좌표를 사용합니다.
+    /// </summary>
+    /// <param name="feet">예측하기 전 대상의 발 위치입니다.</param>
+    /// <param name="center">이동 예측이 막혔을 때 발 근처로 되돌릴 기준점입니다.</param>
+    /// <param name="count">벽에 막힌 가시를 제외한 뒤 남은 배치 수입니다.</param>
+    /// <param name="layout">서버와 각 화면이 공유할 방향과 전방 거리입니다.</param>
+    private void LimitSpikesToGround(Vector2 feet, ref Vector2 center, ref int count, ref int layout)
     {
         var scene = gameObject.scene;
         var physics = scene.GetPhysicsScene2D();
-        // 보스 전용 대형 보행면 대신 방에 구운 기본 보행면을 사용합니다. 보행면이 없는 시험 씬은 물리 벽만 검사합니다.
+        var room = RoomBounds();
+        Vector2 anchor = feet;
+        if (room.HasValue)
+        {
+            Vector2 min = (Vector2)room.Value.min + Vector2.one * radius;
+            Vector2 max = (Vector2)room.Value.max - Vector2.one * radius;
+            anchor = Vector2.Max(min, Vector2.Min(max, feet));
+        }
+
+        // 보스 전용 대형 보행면을 사용하면 플레이어가 걸을 수 있는 가장자리까지 제외됩니다.
         bool hasNavMesh = false;
         foreach (var surface in NavMeshSurface.activeSurfaces)
         {
@@ -503,35 +586,49 @@ public sealed class BossStompAbility : EnemyAbility
             break;
         }
 
-        // 첫 파동과 같은 방식으로 전방 위치를 구하되, 두 번째 파동에서는 가로줄 전체를 그 위치로 옮깁니다.
-        if (lead > radius)
+        if (center == feet || !IsClear(anchor, center)) center = anchor;
+        if (count == 1) return;
+        if (count == 2 || count == 4)
         {
-            int layout = GroundStrikeLayout.WithForwardSpikeDistance(_layout, radius, lead);
-            Vector2 ahead = GroundStrikeLayout.GetGroundStrikeCenter(feet, radius, 2, layout, 1);
-            if (IsClear(feet, ahead)) _warningCenter = ahead;
+            Vector2 ahead = GroundStrikeLayout.GetGroundStrikeCenter(center, radius, count, layout, 1);
+            if (IsClear(center, ahead))
+            {
+                if (count == 2) return;
+                // T자에서 한쪽이 막히면 검증된 발밑과 전방 두 곳만 유지합니다.
+                for (int i = 2; i < 4; i++)
+                {
+                    Vector2 wing = GroundStrikeLayout.GetGroundStrikeCenter(center, radius, count, layout, i);
+                    if (IsClear(ahead, wing) && IsClear(center, wing)) continue;
+                    count = 2;
+                    break;
+                }
+                return;
+            }
+            // 앞이 막힌 T자는 발밑을 지나는 가로줄로 바꿉니다.
+            if (count == 2) { count = 1; return; }
+            count = 3;
         }
 
-        var left = GroundStrikeLayout.GetGroundStrikeCenter(_warningCenter, radius, 3, _layout, 1);
-        var right = GroundStrikeLayout.GetGroundStrikeCenter(_warningCenter, radius, 3, _layout, 2);
-        bool hasLeft = CanPlaceSide(left);
-        bool hasRight = CanPlaceSide(right);
+        Vector2 left = GroundStrikeLayout.GetGroundStrikeCenter(center, radius, 3, layout, 1);
+        Vector2 right = GroundStrikeLayout.GetGroundStrikeCenter(center, radius, 3, layout, 2);
+        bool hasLeft = IsClear(center, left) && (center == anchor || IsClear(anchor, left));
+        bool hasRight = IsClear(center, right) && (center == anchor || IsClear(anchor, right));
         if (hasLeft && hasRight) return;
-
-        // 한쪽만 남으면 두 곳짜리 배치를 그쪽으로 돌려 같은 간격을 유지합니다. 양쪽이 막히면 중심만 남깁니다.
-        _strikeCount = hasLeft || hasRight ? 2 : 1;
-        if (_strikeCount == 2)
-            _layout = GroundStrikeLayout.TreantSpikeLayout((hasLeft ? left : right) - _warningCenter);
-
-        // 옆 가시는 가로줄을 가로지르는 벽과 플레이어의 발에서 비스듬히 가는 길의 벽을 모두 피합니다.
-        bool CanPlaceSide(Vector2 point) => IsClear(_warningCenter, point) && (_warningCenter == feet || IsClear(feet, point));
+        count = hasLeft || hasRight ? 2 : 1;
+        if (count == 2) layout = GroundStrikeLayout.TreantSpikeLayout((hasLeft ? left : right) - center);
 
         bool IsClear(Vector2 from, Vector2 to)
         {
+            if (room.HasValue)
+            {
+                Vector2 offset = to - (Vector2)room.Value.center;
+                if (Mathf.Abs(offset.x) + radius > room.Value.extents.x ||
+                    Mathf.Abs(offset.y) + radius > room.Value.extents.y) return false;
+            }
             physics.Linecast(from, to, _terrainFilter, _terrainHits);
             foreach (var hit in _terrainHits)
                 if (hit.collider.gameObject.scene == scene) return false;
 
-            // 보행면 바깥의 후보가 벽 너머로 보정되지 않도록 원래 중심과 표본의 XY 오차도 제한합니다.
             return !hasNavMesh || (NavMesh.SamplePosition(to, out var end, .35f, NavMesh.AllAreas) &&
                 ((Vector2)end.position - to).sqrMagnitude <= .01f &&
                 !NavMesh.Raycast(from, end.position, out _, NavMesh.AllAreas));
@@ -610,6 +707,7 @@ public sealed class BossStompAbility : EnemyAbility
             center += Vector2.ClampMagnitude(velocity * duration, GroundStrikeLayout.TreantSpikeSpacing(radius));
 
         int count = finisher ? 4 : 1;
+        LimitSpikesToGround(_trackingTarget.transform.position, ref center, ref count, ref layout);
         var previous = _trackingStrikes.Count > 0 ? _trackingStrikes.Peek() : default;
         skillView.ShowStompWarning(center, radius, count, layout, now, duration,
             previous.center, previous.impactAt);

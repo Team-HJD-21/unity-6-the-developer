@@ -102,8 +102,14 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
         _ => phase3SlamWindup
     };
 
+    /// <summary>첫 타 이후 플레이어가 보스 뒤로 넘어갔는지 처음 고정한 축으로 확인합니다.</summary>
+    /// <param name="position">후속 공격을 고를 때의 플레이어 발 위치입니다.</param>
+    /// <returns>처음 휘두른 방향의 반대쪽으로 넘어갔으면 true입니다.</returns>
+    internal bool IsBehindSwing(Vector2 position) =>
+        Vector2.Dot(position - (Vector2)transform.position, PlayerAttackDirection) < 0f;
+
     /// <summary>
-    /// 서버가 첫 휘두르기를 끝내고 같은 플레이어가 근접 연계 범위를 벗어났을 때 호출합니다.
+    /// 서버가 첫 휘두르기를 끝내고 같은 플레이어의 회피에 내려찍기로 대응할 때 호출합니다.
     /// 첫 타의 축에서 이동 방향을 구분하고 타격 예상 지점을 한 번만 조준합니다. 예고 중에는 다시 추적하지 않습니다.
     /// </summary>
     /// <param name="position">플레이어 발의 현재 월드 좌표입니다.</param>
@@ -192,7 +198,9 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
             BossSkill.RangedSlam => RangedSlamSize(phase),
             _ => GetSlamSize(phase)
         };
-        var center = new SlamFissure(origin, direction, size);
+        var room = TryGetComponent<BossStompAbility>(out var stomp) ? stomp.RoomBounds() : null;
+        var center = MakeLane(direction, size);
+        if (center.Direction == Vector2.zero) return default;
         bool fan = skill == BossSkill.FanSlam;
         if (!fan && (phase != 3 || skill != BossSkill.FissureSlam)) return (center, default, default);
 
@@ -200,8 +208,32 @@ public class BossCloseRangeAbility : EnemyCloseRangeAbility
         float angle = (fan ? fanSlamAngle : phase3SideSlamAngle) * Mathf.Deg2Rad;
         Vector2 forward = direction * Mathf.Cos(angle);
         Vector2 lateral = Vector2.Perpendicular(direction) * Mathf.Sin(angle);
-        return (center, new SlamFissure(origin, forward + lateral, sideSize),
-            new SlamFissure(origin, forward - lateral, sideSize));
+        return (center, MakeLane(forward + lateral, sideSize), MakeLane(forward - lateral, sideSize));
+
+        // 양옆 폭까지 내벽 안에 들어오는 구간만 남깁니다. 예고와 피해, 솟는 뿌리가 같은 길이를 사용합니다.
+        SlamFissure MakeLane(Vector2 axis, Vector2 dimensions)
+        {
+            if (!room.HasValue) return new SlamFissure(origin, axis, dimensions);
+            Vector2 halfWidth = new Vector2(Mathf.Abs(axis.y), Mathf.Abs(axis.x)) * (dimensions.y * .5f);
+            Vector2 min = (Vector2)room.Value.min + halfWidth;
+            Vector2 max = (Vector2)room.Value.max - halfWidth;
+            float start = 0f, end = dimensions.x;
+            for (int i = 0; i < 2; i++)
+            {
+                if (Mathf.Abs(axis[i]) < .00001f)
+                {
+                    if (origin[i] < min[i] || origin[i] > max[i]) return default;
+                    continue;
+                }
+                float near = (min[i] - origin[i]) / axis[i];
+                float far = (max[i] - origin[i]) / axis[i];
+                start = Mathf.Max(start, Mathf.Min(near, far));
+                end = Mathf.Min(end, Mathf.Max(near, far));
+            }
+            if (end <= start) return default;
+            dimensions.x = end - start;
+            return new SlamFissure(origin + axis * start, axis, dimensions);
+        }
     }
 
     // 플레이어에게 휘두를 때만 페이즈별 간격을 적용합니다. 시설 공격과 내려찍기는 기본 간격을 유지합니다.
