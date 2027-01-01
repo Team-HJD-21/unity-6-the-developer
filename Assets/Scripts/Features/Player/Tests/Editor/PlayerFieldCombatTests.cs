@@ -22,7 +22,8 @@ public sealed class PlayerFieldCombatTests
         try
         {
             var xp = actor.GetComponent<PlayerExperience>();
-            Assert.That(xp.AddExperience(237), Is.True);
+            long levelThree = xp.RemainingToLevel(3);
+            Assert.That(xp.AddExperience((int)levelThree + 37), Is.True);
             int grants = 0, levels = 0, changes = 0, saves = 0;
             xp.Changed += () => changes++;
             xp.ExperienceGranted += _ => grants++;
@@ -31,7 +32,7 @@ public sealed class PlayerFieldCombatTests
             var receiver = actor.GetComponent<ISafetyRecoveryParticipant>();
             receiver.OnSafetyRecoveryCompleted();
             receiver.OnSafetyRecoveryCompleted();
-            Assert.That((xp.Level, xp.ExperienceInLevel, xp.TotalExperience), Is.EqualTo((3, 0L, 200L)));
+            Assert.That((xp.Level, xp.ExperienceInLevel, xp.TotalExperience), Is.EqualTo((3, 0L, levelThree)));
             Assert.That((changes, saves, grants, levels), Is.EqualTo((1, 1, 0, 0)));
         }
         finally { Object.DestroyImmediate(actor); }
@@ -51,7 +52,7 @@ public sealed class PlayerFieldCombatTests
         var turret = replica.GetComponent<PlayerTurretSkill>();
         try
         {
-            PlayerSkillResearchTestHub.GrantTokens(research, 2);
+            PlayerSkillResearchTestHub.GrantCombatTokens(research, 2);
             Assert.That(research.TryUnlock(PlayerSkillId.PlayerTurret), Is.True);
             Assert.That(research.TryUnlock(PlayerSkillId.EnergyBarrier), Is.True);
             Assert.That(PlayerSkillResearchTestHub.Assign(research, 1, PlayerSkillId.EnergyBarrier), Is.True);
@@ -207,7 +208,7 @@ public sealed class PlayerFieldCombatTests
         static void PrepareLoadout(GameObject actor, PlayerSkillController skills)
         {
             var research = actor.GetComponent<PlayerSkillResearch>();
-            PlayerSkillResearchTestHub.GrantTokens(research, 6);
+            PlayerSkillResearchTestHub.GrantCombatTokens(research, 6);
             Assert.That(research.TryUnlock(PlayerSkillId.DualWield), Is.True);
             Assert.That(research.TryUpgradePassive(PlayerPassiveSkill.CryoTrait), Is.True);
             Assert.That(research.TryUnlock(PlayerSkillId.CryoBurst), Is.True);
@@ -329,7 +330,7 @@ public sealed class PlayerFieldCombatTests
             Assert.That(shots, Is.EqualTo(2), "입력이 끊긴 뒤에는 연사가 멈춰야 합니다.");
 
             var xp = copy.GetComponent<PlayerExperience>();
-            Assert.That(xp.AddExperience(137), Is.True);
+            Assert.That(xp.AddExperience((int)xp.RemainingToLevel(2) + 37), Is.True);
             guest.GetComponent<ISafetyRecoveryParticipant>().OnSafetyRecoveryCompleted();
             var recovery = hostCombat.CaptureCombatStatus();
             display.ApplyCombatStatus(recovery);
