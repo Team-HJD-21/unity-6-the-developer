@@ -10,6 +10,7 @@ public abstract partial class DefaultFieldCanonTurret : FieldTurretBase
 {   
     public override FieldTurretKind Kind => FieldTurretKind.Canon;
     [SerializeField] protected GameObject bulletPrefab;
+    public override GameObject PresentationProjectile => bulletPrefab;
 
     protected Transform Target;             //target of bullets
     protected float OverHeatTime => AppliedResearch?.CanonOverheatTime(Definition.OverHeatTime) ?? Definition.OverHeatTime;

@@ -1,41 +1,68 @@
 # Ally Player
 
-Ally Player는 `Player.prefab`을 상속하는 테스트용 자율 아군이다. 루트의 `BehaviorGraphAgent`가 Unity Behavior 그래프를 실행한다. `AllyPlayerBrain`은 그래프의 각 행동에서 표적을 찾고, 상속한 플레이어 이동·사격·스패너에 입력을 전달한다. 사람 플레이어는 기본 프리팹으로 생성한다. [AllyPlayer.prefab](../../../Assets/Prefabs/Player/AllyPlayer.prefab) · [Player.prefab](../../../Assets/Prefabs/Player/Player.prefab)
+우주선에서 소환한 동료는 단독 출격 때 같은 개체로 전장에 합류한다. 협동 중 Guest가 이탈하면 Host가 기존 슬롯과 전투 상태를 이어받을 동료를 생성한다.
+
+Ally는 [Player.prefab](../../../Assets/Prefabs/Player/Player.prefab)을 상속한다. [AllyPlayerActor](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerActor.cs)가 전장 상태와 행동 후보를 수집하고, Behavior Graph가 `AllyPlayerDecision`의 결과를 [AllyPlayerBrain](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs)에 전달한다. Brain은 선택한 행동을 실행하고 플레이어의 이동·무기 입력으로 전달한다. [AllyPlayer.prefab](../../../Assets/Prefabs/Ally/AllyPlayer.prefab)
 
 ## Unity에서 실행
 
-Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제 Stage 1 지형, NavMesh, 적 스폰, 필드 포탑과 점유 상태를 사용한다. AI는 원본 씬의 두 번째 시작 지점에 스폰되고 화면 왼쪽 위의 `ALLY AI` 표시에서 현재 목표를 볼 수 있다. 점유율이 100%에 도달하면 기존 컷씬과 보스방 전환을 실행한다. [Stage_1_AllyPlayerTest.unity](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
+Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제 Stage 1 지형, NavMesh, 적 스폰, 필드 포탑과 점유 상태를 사용한다. 테스트 씬의 두 번째 시작 지점은 동료를 바로 볼 수 있도록 사람 시작 지점에서 약 6.5유닛 떨어져 있다. 점유율이 100%에 도달하면 기존 컷씬과 보스방 전환을 실행한다. [Stage_1_AllyPlayerTest.unity](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
 
 `Stage_1_AllyPlayerTest`는 NGO 씬 관리로 `Stage_1_BossRoom`을 로드한다. Build Profiles의 씬 목록에는 테스트 씬과 보스방을 모두 활성화한다.
 
+테스트 씬에서 매치·필드 시계·지역 정보가 준비되면 `AllyPlayerStageTest`가 이미 연결된 동료를 찾고, 없으면 `PlayerStart_Peer`에 Ally를 생성한다. `InitialStageCompositionRoot.BindLocalCompanion()`을 통해 `AllyPlayerActor.BindStage()`가 매치, 로컬 Player, 입력 잠금, 필드 시계와 종료 신호를 연결하고 매치 난수를 바인딩한다. 테스트 씬에서는 연결이 끝난 뒤 `AllyPlayerStageTest`가 Actor의 `StartStageGraph()`를 호출한다. 첫 노드는 Actor의 생존 상태, 입력 잠금, 매치 진행 여부와 필드 시계 상태로 Decision의 행동 가능 판정을 호출한다. 이 테스트 Ally의 체력 컴포넌트가 사망 상태를 보고하면 `Dead`를 선택한다.
+
+**우주선에서 소환한 Ally**는 `RightRoom`의 소환 장치에서 E를 누르면 사람 슬롯 없이 생성된다. `SpaceshipReturnDoor`가 동행자를 `Spaceship`으로 옮긴 뒤 `AppRoot.TryRegisterHubAlly`를 호출한다. 1인 출격 시 Core가 같은 개체를 `Stage_1`에 배치하고 `FieldAllyProfile.Bind`가 `BindLocalCompanion`과 `StartStageGraph`를 차례로 호출한다. [우주선 동료 인계](../04_networking/hub-ally-deployment.md)
+
+**협동 전투 중 Guest 이탈** 시 Host는 Guest의 PlayerId와 슬롯으로 대체 Ally를 생성한다. `MatchPlayerActorScope`가 Player의 매치 바인딩과 해제를 맡는다. 테스트·우주선 동행자는 `BindCompanion`으로 연결하고, Guest 대체 개체는 `SpawnRemotePlayers`에서 연결한다. `AllyPlayerActor.BindStage`는 AI를 준비하며 `FieldAllyHandoff.Register`가 Guest의 상태를 복원한 뒤 Graph를 시작한다. Follow 대상은 Host Player다. [네트워크 인계 절차](../04_networking/network-match-api.md)
+
 테스트 씬의 미니맵과 전술지도는 Stage 1의 지형 텍스처와 월드 범위를 사용한다. `AllyPlayerStageTest`가 실행 중 HUD 스타일을 복제하고 지형을 표시할 씬 경로를 테스트 씬에 맞춘다.
 
-프로젝트 창에서 `AllyPlayerBehavior.asset`을 더블클릭하면 그래프를 연다. Play 중 Hierarchy에서 생성된 `Ally Player`의 Behavior Agent를 선택하고 그래프의 디버그 대상으로 잡으면 실행 중인 분기를 볼 수 있다. 우선순위를 조정할 때는 `Try In Order` 아래 노드를 좌우로 옮긴 뒤 그래프를 저장한다. 가장 왼쪽 행동부터 검사한다. [아군 Behavior 그래프](../../../Assets/Data/Player/AllyPlayerBehavior.asset)
+테스트 씬의 좌측 상단 `ALLY AI DEBUG` 패널에서 `Auto`, `Spanner`, `Cryo`, `DefaultGun`으로 Ally 무기를 고정하거나 자동 선택으로 돌아갈 수 있다. `Lock movement / dash`는 Ally의 일반 이동·이동 사격·대시·공격을 위한 접근 이동을 차단하며, 현재 무기와 목표까지의 거리를 함께 표시한다. 고정 무기도 실제 장착 상태와 공격 가능 조건을 적용한다. 이동 차단 중에도 유효한 사거리 안의 적은 정상 공격한다. `TEST MONSTERS`의 `+1 Slime`, `+5 Slimes`, `-1`, `Clear`로 패널에서 만든 슬라임을 관리한다. `Stop auto spawn (this run)`은 현재 판의 정규 생산을 중지한다.
+
+프로젝트 창에서 `AllyPlayerBehavior.asset`을 더블클릭하면 그래프를 연다. 현재 Graph는 판단 정보 갱신 후 행동 불가 분기를 먼저 확인한다. `Normal`이면 일반 행동 결정 노드가 위험 평가, 후보 비교, 유지·전환을 `Decision.Evaluate()` 한 번으로 처리한다. 일반 행동 결정 뒤 접근 필요 판정이 있다. 접근이 필요한 결과는 MoveToTarget 요청으로 보내고, 접근이 불필요하면 Action Switch로 보낸다. 접근 요청이 실패해도 일반 행동으로 우회하지 않는다. Combat에서 적 후보마다 사거리·사선·접근 가능 여부를 계산하고, 필요한 경우 접근 위치를 전달한다. Follow는 같은 필드의 살아 있고 이동 가능한 사람을 대상으로 설정하며, 추종 거리는 `AllyPlayerFollow`에서 관리한다. 우주선에서는 1.5유닛을 기준으로 직선 추종한다. Combat의 `Attack / Avoid / Reloading`은 Combat 실행부가 관리한다. 무기 선택·공격·재장전·대시는 기존 Player 입력을 사용한다. 탐지 거리는 기본 30 유닛이며 원거리 무기로 Sniper를 설정하고 실제 장착했다면 Sniper의 실제 사거리까지 확장한다. 교전 진입 여유 1 유닛은 `AllyPlayerCombat`에서 관리한다. [아군 Behavior 그래프](../../../Assets/Data/Player/AllyPlayerBehavior.asset)
+
+`AllyPlayerBrain` Inspector의 Combat Weapons에서 거리별 무기 조합을 설정한다. 기본 조합은 근거리 Spanner, 중거리 CryoBlaster, 원거리 DefaultGun이다. 근거리(Spanner/CryoBlaster), 중거리(CryoBlaster/DefaultGun), 원거리(DefaultGun/Sniper)의 허용 무기를 중복 없이 조합한 네 가지 선택지를 제공한다. Stage 바인딩 시 조합을 전달받은 `AllyPlayerCombat`은 근거리와 중거리 무기의 거리 기준을 사용하여 구간을 결정한다. `SpannerDistance`, `CryoBlasterDistance`, `DefaultGunDistance`는 각각 초기값 4, 8, 30인 인스턴스 프로퍼티다. 유효한 증가 순서를 유지하면서 실행 중 외부 코드로 변경할 수 있으며, 변경 시 다음 판단에서 새 거리 기준과 교전 후보를 적용한다. Sniper는 이전 구간을 벗어난 거리에서 우선하며 실제 사거리까지 교전할 수 있다. 무기고의 실제 장착 상태는 유지하며 설정된 무기를 사용할 수 없으면 교전 가능한 다른 장착 무기를 선택한다. 스패너는 기존 타격 원점·전방 경계·EnemyHurtbox·장애물 검사를 사용하며 탄약과 재장전은 적용하지 않는다. CryoBlaster의 우선 구간과 실제 스프레이 사거리는 별도다. Combat은 실제 CryoBlaster 발사 후 무기를 유지하며 사선이 잠깐 막히면 발사 두 틱 동안 조준을 유지한다. Spanner는 예약 타격과 휘두르기가 끝나면 무기 선택을 다시 평가한다.
+
+`AllyPlayerBrain` Inspector의 `Use Default Gun Lead`는 기본값이 꺼짐이다. 켜면 `DefaultGun`으로 사격할 때 적의 현재 이동 방향과 속도, 탄속으로 예상 적중 위치를 계산한다. 적이 멈췄거나 사거리 안에서 만날 수 없거나 예상 지점까지 사선이 막히면 현재 위치를 조준한다. Orbit은 항상 적의 현재 위치를 기준으로 계산한다.
+
+`AllyPlayerTurretService`는 Ally 위치에서 15유닛 이내의 같은 필드 터렛을 관측한다. 스패너가 조합에 포함되고 실제 선택 가능할 때만 수리·복구 후보를 생성한다. Repair는 HP가 0% 초과 50% 이하일 때 시작하며, 가까운 위협에 대응할 필요가 없으면 100%까지 유지한다. 중단 뒤에는 다시 50% 이하 조건을 적용한다. Restore는 HP 0의 파괴 터렛을 대상으로 기존 복구 진행률을 사용하며 위협이 해소되면 중단한 목표를 재개한다. 스패너의 실제 타격 범위와 사선을 사용하며, 접근이 필요하면 기존 MoveToTarget으로 도달 가능한 위치를 공급한다. 디버그 이동 잠금 중에는 현재 위치에서 타격할 수 있는 터렛만 후보가 되고, 스패너 이외의 무기 고정 중에는 두 작업을 수행하지 않는다.
+
+Ally가 파괴 터렛을 실제로 타격하면 `TacticalCommandController`가 Ally의 `PlayerInstallationHealthHud`에서 대상을 읽어 화면 안 터렛 카드에 `복구 N%`를 표시한다. 터렛 정보 표시가 켜져 있을 때 호버 없이 표시하며, 로컬 플레이어의 수리·복구 카드가 우선한다.
+
+기본총의 Orbit은 적과 가까울수록 한 번에 오래 움직인다. 거리 0~30유닛에서 이동 시간은 0.6초에서 0.3초까지 줄고, 정지 시간은 0.35초다. 기본총의 원호 계산 각도는 기존 계산값의 1.5배로 최대 30°다. 위험할 때는 6유닛 이내의 적을 상대로 안전한 대시 경로를 먼저 확인한다. [플레이어 대시 API](player-dash-api.md)
 
 ## Stage 1 동기화
 
-`git pull` 전후로 원본 `Stage_1.unity`의 변경을 확인한다. 테스트 씬은 원본의 씬 데이터를 사용하고 `InitialStageCompositionRoot`에 테스트용 `AllyPlayerStageTest` 컴포넌트만 추가한다. 이 컴포넌트의 시작 지점은 원본의 `slotIndex: 1`인 `PlayerStart`를 참조한다. 테스트 씬과 보스방은 Build Profiles에 등록한다. [Stage 1 원본](../../../Assets/Scenes/Gameplay/Stage_1.unity) · [아군 테스트 씬](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
+`git pull` 전후로 원본 `Stage_1.unity`의 변경을 확인한다. 테스트 씬의 `InitialStageCompositionRoot`에는 `AllyPlayerStageTest`가 있고, 테스트 전용 시작 위치는 `slotIndex: 1`인 `PlayerStart`를 참조한다. 테스트 씬과 보스방은 Build Profiles에 등록한다. [Stage 1 원본](../../../Assets/Scenes/Gameplay/Stage_1.unity) · [아군 테스트 씬](../../../Assets/Scenes/Tests/Stage_1_AllyPlayerTest.unity)
 
 ## 스크립트별 역할
 
 | 스크립트 | 진입점과 책임 |
 | --- | --- |
-| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `BindStage()`로 Stage의 지역 상태를 연결한다. 그래프 노드가 호출한 행동에서 `CurrentGoal`과 이동·조준·공격을 결정한다. |
-| [AllyPlayerInputController.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerInputController.cs) | Brain이 정한 행동을 캐릭터의 공통 입력에 전달하고 조작권을 가진 동안 사격 제약을 연결한다. |
+| [AllyPlayerGraphActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerGraphActions.cs) | 판단 정보 갱신 노드가 Actor의 관측으로 Decision을 호출하고, 행동 불가 판정 노드가 그 결과를 읽는다. 일반 행동 결정 노드가 Evaluate를 한 번 호출한다. 별도 접근 판정에서 MoveToTarget 또는 행동 Switch로 분기하고 Brain에 결과를 전달한다. |
+| [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `RequestStageAction()`에서 선택한 상태와 목표를 보관하고, `LateUpdate()`에서 Follow, MoveToTarget 또는 Combat 실행부를 갱신하여 입력으로 전달한다. 상태가 바뀔 때 이전 추종과 입력을 정리한다. |
+| [AllyPlayerCombat.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.cs) (Core) | 전투 상태 관리, `Tick()`에서 회피·무기 교체·재장전·공격 의도 생성, 교전 종료와 상태 초기화. |
+| [AllyPlayerCombat.Weapons.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Weapons.cs) | 거리 설정, 무기 조합, 거리별 무기 우선순위와 전환 여유 관리. |
+| [AllyPlayerCombat.Detection.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Detection.cs) | 유효한 적 탐지와 `ObserveCandidates()`를 통한 교전·접근 후보 생성. |
+| [AllyPlayerCombat.Targeting.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Targeting.cs) | 무기 장착·탄약·사거리 관측, 스패너 적중 및 총기 사선 검사. |
+| [AllyPlayerCombat.Movement.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Movement.cs) | 접근 위치와 회피 대시 목적지를 찾는다. 총기 공격 중에는 현재 적 위치를 기준으로 짧게 Orbit하고 사거리·사선·이동 경로를 확인한다. 근거리에서 Spanner가 닿기 직전에는 Seek로 짧게 접근하며, 실제 타격이 가능하면 멈춰 공격한다. |
+| [AllyPlayerNavigation.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerNavigation.cs) | NavMesh 경로의 첫 이동 구간은 실제 발 크기로 검사한다. 이후 구간과 대시·이동 사격의 직선 검사는 기존처럼 여유 범위를 포함한다. |
+| [AllyPlayerMovement.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerMovement.cs) | MoveToTarget 동안 다음 경로 코너에 Wander 조향을 더해 Rigidbody 속도를 적용한다. 조향 방향의 NavMesh·지면·장애물 검사가 실패하면 경로 코너 방향을 검사한다. 접근 종료 시 공용 이동에 제어를 돌려준다. |
+| [AllyPlayerInputController.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerInputController.cs) | Brain이 정한 행동을 캐릭터의 공통 입력에 전달하고 조작권을 가진 동안 사격 제약을 연결한다. Stage의 Follow에서 출발과 방향 전환에 0.15초 Ease In을 적용한다. 정지·대시 입력은 즉시 전달한다. |
 | [AllyPlayerShotPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerShotPlanner.cs) · [AllyPlayerRepairPlanner.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerRepairPlanner.cs) | 후보 사격 위치·실제 총구 사선과 포탑 수리 접근점을 검사한다. |
-| [AllyPlayerBehaviorActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBehaviorActions.cs) | 그래프의 타깃 탐색·교전·수리 노드를 기존 아군 행동에 연결한다. 실행 조건을 충족한 노드는 성공을 반환하고, 다음 프레임에는 그래프가 우선순위를 다시 평가한다. |
-| [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 `FieldSimulationActor`에 같은 필드 시계와 매치 종료 신호를 연결한다. 제어장치 Transform과 순찰용 지역 상태를 프리팹에 붙은 Brain에 전달한다. |
+| [AllyPlayerStageTest.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerStageTest.cs) | `Start()`에서 Host 매치, 필드 시계, 지역 상태가 준비되기를 기다린다. `LocalPlayerActorSpawner`로 아군 프리팹을 생성하고 Actor를 통해 매치와 필드 정보를 연결한 뒤 Graph를 시작한다. |
 
-## 새 행동 판단과 이동 코드
+## 행동 판단과 이동
 
-현재 그래프와 Brain에는 후속 작업에서 연결한다. 아래 메서드는 호출자가 관측값과 행동 후보를 전달할 때 실행된다.
+Graph가 행동과 목표를 정하면 `AllyPlayerBrain`이 `LateUpdate`에서 선택한 행동을 실행한다. 접근 중의 물리 이동은 `FixedUpdate`에서 처리한다.
 
 - [AllyPlayerDecision.Evaluate](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerDecision.cs)는 행동 가능 여부를 먼저 확인하고 후보 중 행동과 목표를 선택한다. 유효한 후보가 없고 추종할 사람이 있으면 `Follow`를 선택한다.
 - [AllyPlayerFollow](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerFollow.cs)는 필드에서 플레이어와 2유닛 간격을 목표로 매번 거리를 확인한다. 도착 허용 거리 0.18유닛 안에서 멈추고, 이 범위를 벗어나면 다시 따라간다. 한 번에 사용할 추종 경로는 최대 10유닛으로 제한하고, 더 멀리 있으면 다음 구간을 이어서 계산한다.
 - [AllyPlayerMoveToTarget](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerMoveToTarget.cs)은 행동에 필요한 접근점까지의 이동을 요청한다. 추종과 접근 모두 [AllyPlayerNavigation](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerNavigation.cs)에서 경로를 확인하고 [AllyPlayerActionIntent](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerActionIntent.cs)로 결과를 반환한다.
 - 접근 이동 중에는 [AllyPlayerMovement](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerMovement.cs)의 `SteerTowards`에 다음 경유지를 전달하고 물리 갱신 때 `FixedTick`을 호출한다. 도착하거나 행동을 취소하면 `Release`로 속도를 초기화하고 `PlayerMovement`에 이동 제어를 돌려준다.
 
-## 행동 우선순위
+## 이전 프로토타입의 행동 우선순위
 
 테스트 씬의 행동 순서와 전환 조건은 **임시 설정**이다. 정식 아군 행동 우선순위와 스킬 선택 기준은 김진태가 담당한다. [팀 역할과 책임](../../03_team/TEAM_ROLE_OWNERSHIP.md)
 
@@ -57,7 +84,7 @@ Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제
 
 몬스터의 근접·접촉·범위 공격과 투사체는 `EnemyDamage.TryApply()`에 공격자를 전달한다. `PlayerInfo.DamagedByEnemy`가 실제 체력 피해를 알리면 Brain이 해당 몬스터를 반격 대상으로 기억한다. [플레이어 체력과 피격](player-health-api.md#피격-후-3초-보호)
 
-## 입력 전달과 길찾기
+## 이전 프로토타입의 입력 전달과 길찾기
 
 사람의 키보드·마우스는 `LocalPlayerInputController`가 읽는다. 아군은 `AllyPlayerBrain`이 `AllyPlayerInputController.SetIntent(move, aimPoint, attackHeld)`로 입력을 전달한다. `PlayerInputHandler`는 현재 조작권을 가진 컨트롤러의 값만 이동·무기·스킬에 전달한다. 그래프가 꺼지면 아군 조작권을 유지한 채 이동·공격 요청을 초기화한다. [플레이어 기본 입력 계약](player-primary-input-api.md)
 
@@ -100,7 +127,7 @@ Stage에서 새 적을 고르면 전장 시간으로 0.5초 동안 조준한 뒤
 - 같은 프레임에 사람 플레이어의 사격·설치 확정·취소 입력을 테스트한다. 사람과 AI의 클릭 처리, 연구 상태, 장착과 스킬 수량이 각각 자기 actor에 귀속되어야 한다.
 - 협동에서는 Host 쪽에서 AI 슬롯 소유와 스폰을 연결한 뒤, 권위 있는 actor의 한 번의 사용으로 결과가 전달되는지 확인한다. 사람과 AI가 공유하는 Player Action 계약은 Core 연동 범위다. [공유 입력·실행 구조](../00_foundations/system-rearchitecture-charter.md) · [팀 역할과 책임](../../03_team/TEAM_ROLE_OWNERSHIP.md)
 
-## 검증 결과
+## 이전 프로토타입의 검증 결과
 
 Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 `Stage_1_AllyPlayerTest`를 플레이했다. 아군이 실제로 이동했고, 체력을 낮추면 후퇴를 선택하고 회복되면 다른 행동을 골랐다.
 
@@ -123,5 +150,4 @@ Unity 6000.3.23f1에서 Behavior 그래프가 연결된 프리팹으로 `Stage_1
 
 ## 후속 작업
 
-- 대시는 `WasDashPressed`에 한 프레임짜리 요청을 보내고 Brain의 쓰기 순서를 `PlayerDash.Update()`보다 앞에 두는 방법을 검토했다. 쿨다운과 유효성 검사는 기존 대시 컴포넌트에서 처리한다. [플레이어 대시 API](player-dash-api.md)
 - 협동 세션에서 빈 슬롯을 AI로 채우고 참가자가 들어오면 제어권을 넘기는 흐름은 별도 네트워크 연동 범위다. [팀 역할과 책임](../../03_team/TEAM_ROLE_OWNERSHIP.md)

@@ -17,7 +17,7 @@ namespace TeamHJD.Game.FieldTurrets
         private readonly float _ledLightLocalRadius;
         private readonly List<TilemapRenderer> _tilemaps = new();
         private readonly List<float> _tileMargins = new();
-        private readonly List<(Sprite Sprite, Matrix4x4 ToWorld, Bounds Bounds)> _trees = new();
+        private readonly List<(Sprite Sprite, Matrix4x4 ToWorld, Bounds Bounds, Tilemap Map, Vector3Int Cell, bool Opaque)> _trees = new();
         private readonly List<SpriteMask> _masks = new();
         private readonly List<SpriteRenderer> _ledShadows = new();
         private readonly SpriteMaskInteraction _previousMaskInteraction;
@@ -97,7 +97,8 @@ namespace TeamHJD.Game.FieldTurrets
             bool refresh = _needsRefresh || turretY != _lastTreeSortY ||
                 !_searchBounds.Contains(queryBounds.min) || !_searchBounds.Contains(queryBounds.max);
             Matrix4x4 gunToWorld = _gun.transform.localToWorldMatrix;
-            if (!refresh && _masksPositioned && gunToWorld == _lastGunToWorld && bounds == _lastGunBounds &&
+            bool opacityChanged = !refresh && TreeOpacityChanged();
+            if (!refresh && !opacityChanged && _masksPositioned && gunToWorld == _lastGunToWorld && bounds == _lastGunBounds &&
                 ledShadowsEnabled == _lastLedShadowsEnabled && ledLightBounds == _lastLedLightBounds) return;
             if (refresh) RefreshTrees(queryBounds, turretY);
 
@@ -111,6 +112,7 @@ namespace TeamHJD.Game.FieldTurrets
             int usedLedShadows = 0;
             foreach (var tree in _trees)
             {
+                if (!tree.Opaque) continue; // 반투명한 나무 뒤로 포신과 LED가 보이도록 합니다.
                 bool masksTurret = OverlapsInXY(bounds, tree.Bounds);
                 bool shadowsLed = ledShadowsEnabled && OverlapsInXY(ledLightBounds, tree.Bounds);
                 if (!masksTurret && !shadowsLed) continue;
@@ -137,6 +139,24 @@ namespace TeamHJD.Game.FieldTurrets
             DisableMasksFrom(used);
             DisableLedShadowsFrom(usedLedShadows);
             SetMaskInteraction(used > 0);
+        }
+
+        private static bool IsOpaque(Tilemap map, Vector3Int cell)
+            => map != null && map.GetColor(cell).a >= 1f;
+
+        private bool TreeOpacityChanged()
+        {
+            bool changed = false;
+            for (int i = 0; i < _trees.Count; i++)
+            {
+                var tree = _trees[i];
+                bool opaque = IsOpaque(tree.Map, tree.Cell);
+                if (tree.Opaque == opaque) continue;
+                tree.Opaque = opaque;
+                _trees[i] = tree;
+                changed = true;
+            }
+            return changed;
         }
 
         private static void SetTreePose(Transform target, Matrix4x4 local)
@@ -188,7 +208,7 @@ namespace TeamHJD.Game.FieldTurrets
                     {
                         Vector3Int cell = new Vector3Int(x, y, 0);
                         Sprite sprite = map.GetSprite(cell);
-                        if (!IsTree(sprite) || map.GetColor(cell).a <= 0f) continue;
+                        if (!IsTree(sprite)) continue;
 
                         Vector3 anchor = map.GetCellCenterWorld(cell);
                         if (anchor.y >= turretY) continue;
@@ -205,7 +225,8 @@ namespace TeamHJD.Game.FieldTurrets
                             2f * (Mathf.Abs(extentX.y) + Mathf.Abs(extentY.y)),
                             0f);
                         var treeBounds = new Bounds(center, size);
-                        if (OverlapsInXY(_searchBounds, treeBounds)) _trees.Add((sprite, toWorld, treeBounds));
+                        if (OverlapsInXY(_searchBounds, treeBounds))
+                            _trees.Add((sprite, toWorld, treeBounds, map, cell, IsOpaque(map, cell)));
                     }
                 }
             }

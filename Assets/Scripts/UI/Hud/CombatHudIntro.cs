@@ -29,7 +29,12 @@ public sealed class CombatHudIntro : MonoBehaviour
     private bool _started;
     private bool _battleReplay;
     private float _replayStartedAt;
-    private sealed class Entry { public int Users; public float Start = -1; }
+    private sealed class Entry
+    {
+        public int Users;
+        public float Start = -1;
+        public bool CoveredByApp;
+    }
     private static readonly Dictionary<int, Entry> Entries = new();
     private Entry _entry;
     private int _scene;
@@ -66,6 +71,8 @@ public sealed class CombatHudIntro : MonoBehaviour
         _scene = gameObject.scene.handle;
         if (!Entries.TryGetValue(_scene, out _entry)) Entries.Add(_scene, _entry = new Entry());
         _entry.Users++;
+        _app = FindFirstObjectByType<AppRoot>();
+        if (_app?.IsSceneCoverVisible == true) _entry.CoveredByApp = true;
         if (AnnouncementPrefab != null)
         {
             _announcement = Instantiate(AnnouncementPrefab);
@@ -82,6 +89,8 @@ public sealed class CombatHudIntro : MonoBehaviour
     {
         if (Completed) return;
         if (_app == null) _app = FindFirstObjectByType<AppRoot>();
+        // 공용 화면에서 넘어온 첫 진입은 문구와 HUD 스캔만 이어서 재생합니다.
+        if (!_started && _app?.IsSceneCoverVisible == true) _entry.CoveredByApp = true;
         bool field = SkillHud != null ? SkillHud.IsFieldVisible : Stage != null && Stage.HasFieldActor;
         bool ready = field && (_battleReplay || _app == null || (_app.IsInitialized && !_app.LocalInput.IsBlocked));
         if (!field)
@@ -100,7 +109,7 @@ public sealed class CombatHudIntro : MonoBehaviour
         {
             if (!ready)
             {
-                _announcement?.SetBackdropOpacity(_app?.GameFlow?.IsTransitioning == true ? 1 : 0);
+                _announcement?.SetBackdropOpacity(!_entry.CoveredByApp && _app?.GameFlow?.IsTransitioning == true ? 1 : 0);
                 return;
             }
             _started = true;
@@ -109,7 +118,7 @@ public sealed class CombatHudIntro : MonoBehaviour
         _elapsed = Mathf.Max(0, Time.unscaledTime - (_battleReplay ? _replayStartedAt : _entry.Start));
         if (_announcement != null)
         {
-            if (!_battleReplay)
+            if (!_battleReplay && !_entry.CoveredByApp)
             {
                 float alpha = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((_elapsed - BlackHoldSeconds) / BlackRevealSeconds));
                 if (_announcement.Backdrop != null && alpha > .001f)

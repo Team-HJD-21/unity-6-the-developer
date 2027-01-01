@@ -18,6 +18,7 @@ public partial class FieldTurretMissile : MonoBehaviour
     [SerializeField] private LayerMask enemyMask;
     [SerializeField] private Animator animator;
     [SerializeField] private GameObject explodePrefab;
+    internal GameObject ExplosionEffect => explodePrefab;
     [SerializeField] private Transform explosionPosition;
     [SerializeField] private SpriteRenderer minimapMissile;
 
@@ -214,6 +215,7 @@ public partial class FieldTurretMissile : MonoBehaviour
         if (explodePrefab != null)
         {
             Vector3 position = explosionPosition != null ? explosionPosition.position : transform.position;
+            TurretCombatView.NotifyImpact(gameObject, position);
             GameObject explosion = Instantiate(explodePrefab, position, Quaternion.identity);
             FieldSimulationTime.BindSpawned(explosion, this);
             explosion.GetComponent<Explode>().TriggerExplosion();
