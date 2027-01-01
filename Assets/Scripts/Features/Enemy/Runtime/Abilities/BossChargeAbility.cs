@@ -13,8 +13,8 @@ using UnityEngine.SceneManagement;
 public sealed class BossChargeAbility : EnemyAbility
 {
     // 상수와 공통 식별자
-    /// <summary>돌진의 준비와 이동, 제동 단계를 구분한다.</summary>
-    internal enum ChargeState : byte { Idle, Windup, Charging, Recovery, Leap }
+    /// <summary>원격 화면이 돌진 단계와 일반·짧은 도약을 구분합니다. 기존 전송 값을 유지하기 위해 새 상태는 끝에 추가합니다.</summary>
+    internal enum ChargeState : byte { Idle, Windup, Charging, Recovery, Leap, ShortLeap }
 
     // [플레이어 돌진 판정]
     // 발 피벗에서 본 높이와 진행축을 기준으로 한 길이·폭입니다. 단위는 월드 유닛입니다.

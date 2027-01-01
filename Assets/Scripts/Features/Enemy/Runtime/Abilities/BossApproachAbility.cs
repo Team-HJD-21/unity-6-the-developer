@@ -52,6 +52,18 @@ public sealed class BossApproachAbility : EnemyAbility
     [Tooltip("기본 거리 안에서 본체가 도달하는 높이입니다. 발 위치와 피해 반경에는 영향을 주지 않습니다. 단위는 월드 유닛입니다.")]
     [SerializeField, Min(0f)] private float leapHeight = 3.2f;
 
+    [Header("1페이즈 짧은 도약")]
+    [Tooltip("근접에서 짧은 도약을 선택할 수 있는 발 사이의 최소·최대 거리입니다. 단위는 월드 유닛입니다.")]
+    [SerializeField] private Vector2 shortLeapRange = new(3f, 7f);
+    [Tooltip("착지 원을 표시한 뒤 이륙까지 기다리는 초입니다.")]
+    [SerializeField, Min(.01f)] private float shortLeapAnticipation = .65f;
+    [Tooltip("짧은 도약의 체공 시간입니다. 단위는 초입니다.")]
+    [SerializeField, Min(.01f)] private float shortLeapFlight = .5f;
+    [Tooltip("짧은 도약의 예고와 착지 타격에 공통으로 사용하는 반경입니다. 단위는 월드 유닛입니다.")]
+    [SerializeField, Min(.1f)] private float shortLeapRadius = 4f;
+    [Tooltip("짧은 도약을 시작한 뒤 다시 짧게 뛸 수 있게 되기까지의 초입니다. 일반 도약과 기본 대기도 공유합니다.")]
+    [SerializeField, Min(0f)] private float shortLeapCooldown = 7f;
+
     [Header("근접 공격 전진")]
     [SerializeField, Min(0f)] private float cleaveDistance = 3f;
     [Tooltip("첫 휘두르기 이후 가까운 대상과 이탈한 대상을 구분할 때 기본 공격 거리에 더할 값입니다. 실제 전진에는 사용하지 않습니다.")]
@@ -79,6 +91,13 @@ public sealed class BossApproachAbility : EnemyAbility
     private bool _moving;
     private bool _leaping;
     private int _phase = 1;
+    // 서버가 후보를 검사할 때 선택하고 발동하면 착지까지 유지합니다. 화면에는 도약 종류를 함께 보냅니다.
+    internal bool IsShortLeap { get; private set; }
+    private double _nextShortLeapTime;
+    internal float ShortLeapRadius => shortLeapRadius;
+    internal (float Takeoff, float Landing, float Duration, float Height) ShortLeapMotion =>
+        (shortLeapAnticipation, shortLeapAnticipation + shortLeapFlight,
+         shortLeapAnticipation + shortLeapFlight + phase1LandingRecovery, leapHeight * .6f);
 
     // 도약만 별도 능력으로 잠급니다. 한 걸음 전진할 때는 근접 능력이 모션과 타격을 관리합니다.
     public override bool IsExecuting => _leaping;
@@ -127,7 +146,29 @@ public sealed class BossApproachAbility : EnemyAbility
 
     /// <summary>최종보스 컨트롤러가 행동 주기를 시작할 때 도약의 최대 거리, 착지 반경과 대기 시간을 정합니다.</summary>
     /// <param name="phase">다음 도약에 적용할 보스의 전투 페이즈입니다.</param>
-    internal void SetPhase(int phase) => _phase = phase;
+    internal void SetPhase(int phase)
+    {
+        if (_phase != phase) IsShortLeap = false;
+        _phase = phase;
+    }
+
+    /// <summary>서버가 근접 후보를 비교할 때만 짧은 도약을 검사합니다. 경로가 막히면 일반 도약 설정으로 돌아갑니다.</summary>
+    /// <returns>1페이즈에서 짧은 도약을 시작할 수 있으면 true입니다.</returns>
+    internal bool TrySelectShortLeap()
+    {
+        if (_phase != 1 || IsExecuting || IsOnCooldown || FieldSimulationTime.Seconds(this) < _nextShortLeapTime)
+            return false;
+        IsShortLeap = true;
+        if (CanStartLeap()) return true;
+        IsShortLeap = false;
+        return false;
+    }
+
+    /// <summary>이번 선택에서 채택하지 않은 짧은 도약이 다음 원거리 도약에 남지 않게 합니다.</summary>
+    internal void ClearLeapSelection()
+    {
+        if (!IsExecuting) IsShortLeap = false;
+    }
 
     /// <summary>보스 본체의 이동과 지형 검사, 대상 관측 및 연출에 필요한 참조를 준비합니다.</summary>
     protected override void Awake()
@@ -160,6 +201,9 @@ public sealed class BossApproachAbility : EnemyAbility
             return false;
 
         float squaredDistance = ((Vector2)player.transform.position - _body.position).sqrMagnitude;
+        if (IsShortLeap)
+            return _phase == 1 && squaredDistance >= shortLeapRange.x * shortLeapRange.x &&
+                   squaredDistance <= shortLeapRange.y * shortLeapRange.y;
         return squaredDistance >= minimumDistance * minimumDistance && squaredDistance <= MaxLeapDistance * MaxLeapDistance;
     }
 
@@ -170,6 +214,33 @@ public sealed class BossApproachAbility : EnemyAbility
         if (!CheckCondition(IsInRange(_targeting?.TargetColliders))) return false;
         Vector2 travel = CalculateTravel(_targeting.TargetComponent);
         return travel != Vector2.zero && !_charge.IsPathBlocked(travel, _movement.GetNavigationFilter(gameObject.scene));
+    }
+
+    /// <summary>
+    /// 보스 주위를 도는 플레이어는 접선 방향으로 계속 멀어지지 않으므로 현재 회전 속도로 착지 방향을 예측합니다.
+    /// 직선 이동은 발 위치를 앞질러 조준합니다. 출발 후에는 어느 경우에도 착지점을 갱신하지 않습니다.
+    /// </summary>
+    /// <param name="offset">보스에서 플레이어 발까지의 월드 변위입니다.</param>
+    /// <param name="velocity">예고 직전의 초당 보행 속도입니다.</param>
+    /// <returns>이동 가능한 3~5유닛의 변위입니다. 보스 뒤로 지나가거나 멀리 벗어나는 대상은 영벡터로 제외합니다.</returns>
+    private Vector2 PredictShortLeap(Vector2 offset, Vector2 velocity)
+    {
+        float distance = offset.magnitude;
+        if (distance < .01f) return Vector2.zero;
+        var axis = offset / distance;
+        float across = Vector2.Dot(velocity, Vector2.Perpendicular(axis));
+        float away = Vector2.Dot(velocity, axis);
+        float time = ShortLeapMotion.Landing;
+        Vector2 aim = offset + velocity * time;
+        if (Mathf.Abs(across) > Mathf.Abs(away))
+        {
+            float angle = across * time / distance;
+            aim = (axis * Mathf.Cos(angle) + Vector2.Perpendicular(axis) * Mathf.Sin(angle)) * distance;
+        }
+        else if (Vector2.Dot(aim, axis) <= 0f) return Vector2.zero;
+
+        var travel = aim.normalized * Mathf.Clamp(aim.magnitude, 3f, 5f);
+        return (aim - travel).sqrMagnitude <= shortLeapRadius * shortLeapRadius ? travel : Vector2.zero;
     }
 
     /// <summary>능력을 직접 사용할 때에도 도약 선택과 같은 조건으로 착지점까지 검사합니다.</summary>
@@ -189,6 +260,7 @@ public sealed class BossApproachAbility : EnemyAbility
     {
         Vector2 offset = (Vector2)player.transform.position - _body.position;
         Vector2 velocity = _stomp.GetTargetVelocity(player);
+        if (IsShortLeap) return PredictShortLeap(offset, velocity);
         float baseLandingTime = GetLeapMotion(_phase, 0f).Landing;
         // 기본 도약은 기존처럼 최대 7유닛까지 내다보고 예상 발 위치보다 1유닛 앞에 멈춥니다.
         Vector2 aim = offset + Vector2.ClampMagnitude(velocity * baseLandingTime, 7f);
@@ -221,7 +293,9 @@ public sealed class BossApproachAbility : EnemyAbility
         if (travel == Vector2.zero) return false;
 
         BeginMovement(player, travel, true);
-        _view.SetChargeMotion(BossChargeAbility.ChargeState.Leap, _origin, _travel, _leapMotion.Duration);
+        if (IsShortLeap) _nextShortLeapTime = _startedAt + shortLeapCooldown;
+        var state = IsShortLeap ? BossChargeAbility.ChargeState.ShortLeap : BossChargeAbility.ChargeState.Leap;
+        _view.SetChargeMotion(state, _origin, _travel, _leapMotion.Duration);
         return true;
     }
 
@@ -255,7 +329,7 @@ public sealed class BossApproachAbility : EnemyAbility
         _travel = travel;
         _startedAt = FieldSimulationTime.Seconds(this);
         _leaping = leap;
-        if (leap) _leapMotion = GetLeapMotion(_phase, travel.magnitude);
+        if (leap) _leapMotion = IsShortLeap ? ShortLeapMotion : GetLeapMotion(_phase, travel.magnitude);
         _moving = true;
         _filter = _movement.GetNavigationFilter(gameObject.scene);
         _movement.BeginPhysicsMovement(_body, RigidbodyType2D.Kinematic);
@@ -320,7 +394,7 @@ public sealed class BossApproachAbility : EnemyAbility
         if (landingDamage <= 0) return;
         _landingHits.Clear();
         _damagedPlayers.Clear();
-        float radius = GetLandingRadius(_phase);
+        float radius = IsShortLeap ? shortLeapRadius : GetLandingRadius(_phase);
         gameObject.scene.GetPhysicsScene2D().OverlapCircle(
             center, radius, EnemyAreaTargetRules.PlayerFeetFilter, _landingHits);
         float radiusSquared = radius * radius;
@@ -349,9 +423,14 @@ public sealed class BossApproachAbility : EnemyAbility
         StopTravel();
         if (_leaping && _view != null) _view.ClearChargeMotion();
         _leaping = false;
+        IsShortLeap = false;
         _target = null;
         if (_contact != null) _contact.SuppressContactDamage = false;
     }
 
-    private void OnDisable() => CancelMovement();
+    private void OnDisable()
+    {
+        CancelMovement();
+        _nextShortLeapTime = 0d;
+    }
 }

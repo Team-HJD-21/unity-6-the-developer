@@ -6,7 +6,7 @@ using UnityEngine.AI;
 
 /// <summary>
 /// 서버가 일반 공격을 시작하기 전에 플레이어의 거리와 이동 방향, 직전 공격을 확인합니다.
-/// 플레이어가 첫 타 뒤에 빠지면 이탈 방향에 맞춰 뿌리로 마무리합니다. 가까우면 1페이즈는 멈추고 2·3페이즈는 내려찍습니다.
+/// 플레이어가 첫 타 뒤에 빠지면 이탈 방향에 맞춰 뿌리로 마무리합니다. 가까운 상대에게 1페이즈는 이동과 직전 연계에 따라 단타로 멈추거나 직선으로 대응하고 2·3페이즈는 내려찍습니다.
 /// 2페이즈에서는 소환수의 접근을 지면 공격으로 돕고, 중거리에서 정지하거나 후퇴하는 플레이어에게 단독 내려찍기를 시도합니다.
 /// 3페이즈에서는 첫 포효 후에도 추격 가시와 대침식을 차례로 사용하고, 각 공격이 끝나면 반격할 시간을 둡니다.
 /// 예고 후에는 방향을 바꾸지 않으며, 도약과 연타는 처음 선택한 대상에게만 잇습니다.
@@ -147,6 +147,16 @@ public sealed partial class Stage1BossController : BossEnemyController
     private bool _lastWasRupture;
     // 가시보다 우선할 다른 공격 묶음의 남은 횟수입니다. 반복 포효와 휴식은 세지 않고 페이즈 진입 시 초기화합니다.
     private int _attacksUntilSpikes;
+    // 서버가 1페이즈 공격 묶음을 시작할 때 다음 선택에 쓸 값을 한 번만 뽑습니다.
+    // 사거리나 쿨타임이 달라지면 후보만 갱신하고 같은 조건의 반복 조회는 같은 결과를 냅니다.
+    private float _phaseOneAttackRoll;
+    // 첫 휘두르기와 후속 내려찍기는 같은 공격으로 기록합니다. 직전 세 묶음만 유지해 오래된 이력은 자연스럽게 사라집니다.
+    private enum OpeningAttack { None, Swing, SwingAndSlam, Spikes, Charge, Rupture, Leap, ShortLeap }
+    private OpeningAttack _latestOpeningAttack, _previousOpeningAttack, _thirdOpeningAttack;
+    private float _followupRoll;
+    private bool _preferSpikesAfterSwing;
+    // 근접만 계속 뽑히지 않도록 실제로 시작한 연속 근접 묶음만 셉니다. 도약과 후속타는 추가하지 않습니다.
+    private int _consecutiveMeleeGroups;
     // 첫 타를 시작한 대상을 기억해 연타 도중 다른 플레이어에게 후속타가 넘어가지 않도록 합니다.
     private TargetableComponent _comboTarget;
     // 첫 타 뒤 사거리를 벗어났거나 돌진이 지형에 막히면 후딜 동안 원래 대상을 추격합니다. 다음 단계나 탈진 때 해제합니다.
@@ -243,6 +253,9 @@ public sealed partial class Stage1BossController : BossEnemyController
         if (stompAbility != null && stompAbility.UseRootRupture) stompAbility.CancelStomp();
         _lastAttack = null;
         _lastWasRupture = false;
+        _phaseOneAttackRoll = 0f;
+        _consecutiveMeleeGroups = 0;
+        ResetOpeningHistory();
         _attacksUntilSpikes = 0;
         _comboTarget = null;
         _pursuitTarget = null;
@@ -315,6 +328,12 @@ public sealed partial class Stage1BossController : BossEnemyController
             normalAttack.ComboHitIndex = 0;
             normalAttack.ResetAttack();
         }
+        // 탈진 상태를 지우기 전에 무릎을 꿇은 방향을 보냅니다. 원격 화면도 같은 자세에서 무너집니다.
+        if (damageRule != null && damageRule.IsExposed && skillView != null)
+        {
+            Vector2 facing = _showingExhaustion ? _exhaustionFacing : enemyAnimation.FacingDirection;
+            skillView.SetExhaustedDeathFacing(facing);
+        }
         HideStatusVisuals();
         if (damageRule != null) damageRule.SetExposed(false);
         base.OnDeath();
@@ -345,7 +364,9 @@ public sealed partial class Stage1BossController : BossEnemyController
                 // 도약 후에는 먼저 휘두릅니다. 이 시점에 첫 타 이후의 거리 분기를 적용하지 않습니다.
                 if (normalAttack.ComboHitIndex == 0) return normalAttack;
 
-                // 가까운 대상에게 내려찍기를 준비하는 동안에도 이탈하면 회피 방향을 한 번만 조준합니다.
+                if (_phase == 1 && _comboTarget.TargetType == TargetType.Player)
+                    return SelectOpeningFollowup(_comboTarget);
+
                 if (_comboTarget.TargetType == TargetType.Player &&
                     !normalAttack.IsInCloseFollowupRange(enemyTargeting.TargetColliders))
                 {
@@ -359,13 +380,11 @@ public sealed partial class Stage1BossController : BossEnemyController
                     return null;
                 }
 
-                // 1페이즈도 위의 회피 대응까지 검사한 뒤에만 단타로 종료합니다.
                 if (_phase == 1)
                 {
                     FinishMeleeCombo(completed: true);
                     return null;
                 }
-
                 return normalAttack;
             }
 
@@ -379,12 +398,14 @@ public sealed partial class Stage1BossController : BossEnemyController
         PatternStep step = _pattern[_patternIndex];
         // 이전 틱에 고르기만 하고 시작하지 못한 단독 공격의 사거리가 근접·도약 선택에 남지 않게 합니다.
         normalAttack.SlamOverride = null;
+        if (approachAbility != null) approachAbility.ClearLeapSelection();
         bool targetsPlayer = target != null && target.CanBeTargeted && target.TargetType == TargetType.Player;
         if (targetsPlayer && step != PatternStep.Roar && step != PatternStep.StompBarrage)
         {
             bool canReachWithStep = normalAttack.IsInRange(enemyTargeting.TargetColliders);
+            // 1페이즈는 직전 휘두르기에서 멀리 벗어난 상대에게도 후딜이 끝나면 도약으로 접근할 수 있습니다.
             bool canOpenMelee = !canReachWithStep && normalAttack.isActiveAndEnabled &&
-                                !normalAttack.IsOnCooldown && _lastAttack != normalAttack;
+                                !normalAttack.IsOnCooldown && (_phase == 1 || _lastAttack != normalAttack);
             Vector2 offset = target.transform.position - transform.position;
             float distance = offset.magnitude;
             Vector2 velocity = stompAbility.GetTargetVelocity(target);
@@ -396,18 +417,29 @@ public sealed partial class Stage1BossController : BossEnemyController
             bool canSpike = canStomp && _attacksUntilSpikes == 0;
             bool coverSummons = _phase == 2 && canStomp && _lastAttack != stompAbility && damageRule.IsProtectedBySummons;
             bool lateral = lateralSpeed >= retreatSpeedThreshold && lateralSpeed > Mathf.Abs(retreatSpeed);
-            bool preferLeap = _phase == 1
-                ? afterCharge && lateral || _lastAttack == stompAbility ||
-                  (distance < preferredChargeDistance && lateralSpeed < retreatSpeedThreshold) ||
-                  (!canStomp && chargeAbility.IsOnCooldown)
-                : lateral && (!coverSummons || !canSpike || afterCharge);
+            if (_phase == 1 && _lastAttack != null)
+            {
+                bool canLeap = approachAbility != null && !approachAbility.IsOnCooldown &&
+                    (canReachWithStep ? approachAbility.TrySelectShortLeap() : canOpenMelee && approachAbility.CanStartLeap());
+                step = ChoosePhaseOneAttack(canReachWithStep, canLeap, canStomp, canSpike, distance, retreatSpeed, lateralSpeed, out bool leap);
+                if (leap) return approachAbility;
+                if (canLeap) approachAbility.ClearLeapSelection();
+            }
+            else
+            {
+                bool preferLeap = _phase == 1
+                    ? afterCharge && lateral || _lastAttack == stompAbility ||
+                      (distance < preferredChargeDistance && lateralSpeed < retreatSpeedThreshold) ||
+                      (!canStomp && chargeAbility.IsOnCooldown)
+                    : lateral && (!coverSummons || !canSpike || afterCharge);
 
-            // 제동과 후딜을 모두 마친 시점의 대상 위치를 사용합니다. 이미 시작한 연계나 정해진 포효는 바꾸지 않습니다.
-            if (canOpenMelee && preferLeap && approachAbility != null && !approachAbility.IsOnCooldown &&
-                approachAbility.CanStartLeap())
-                return approachAbility;
+                // 제동과 후딜을 모두 마친 시점의 대상 위치를 사용합니다. 이미 시작한 연계나 정해진 포효는 바꾸지 않습니다.
+                if (canOpenMelee && preferLeap && approachAbility != null && !approachAbility.IsOnCooldown &&
+                    approachAbility.CanStartLeap())
+                    return approachAbility;
 
-            step = ChoosePlayerAttack(canReachWithStep, canStomp, canSpike, distance, retreatSpeed, lateralSpeed, coverSummons);
+                step = ChoosePlayerAttack(canReachWithStep, canStomp, canSpike, distance, retreatSpeed, lateralSpeed, coverSummons);
+            }
             // 추적 가시 다음에는 진입을 먼저 시도합니다. 상대가 먼 곳에 머물러도 다음 전용 패턴을 무한히 미루지 않습니다.
             if (_phase == 3 && _attacksUntilSpikes > 0 && step == MeleeComboStep && !canReachWithStep &&
                 FieldSimulationTime.Seconds(this) >= _attackWaitEndsAt)
@@ -449,6 +481,127 @@ public sealed partial class Stage1BossController : BossEnemyController
             PatternStep.Attack or PatternStep.Cleave or PatternStep.CleaveAndSlam or PatternStep.RangedSlam => normalAttack,
             _ => null
         };
+    }
+
+    /// <summary>서버가 보스를 재사용하거나 페이즈가 바뀌면 이전 선택과 후속 가시 선호를 지웁니다.</summary>
+    private void ResetOpeningHistory()
+    {
+        _latestOpeningAttack = _previousOpeningAttack = _thirdOpeningAttack = OpeningAttack.None;
+        _preferSpikesAfterSwing = false;
+        _followupRoll = 0f;
+    }
+
+    /// <summary>첫 타가 끝났을 때 실제 이탈과 이전 연계를 검사합니다. 가시와 추격은 후딜을 유지하고 다음 선택에서 거리와 경로를 다시 확인합니다.</summary>
+    /// <param name="player">처음 휘두를 때부터 유지된 플레이어입니다.</param>
+    /// <returns>지금 예고할 수 있는 내려찍기만 반환합니다. 그 외에는 연계를 끝내고 다음 공격 기회를 기다립니다.</returns>
+    private EnemyAbility SelectOpeningFollowup(TargetableComponent player)
+    {
+        Vector2 position = player.transform.position;
+        bool close = normalAttack.IsInCloseFollowupRange(enemyTargeting.TargetColliders);
+        bool canSpike = _attacksUntilSpikes == 0 && stompAbility.isActiveAndEnabled && !stompAbility.IsOnCooldown;
+        bool behind = normalAttack.IsBehindSwing(position);
+        bool repeatedSlam = _previousOpeningAttack == OpeningAttack.SwingAndSlam;
+        bool preferSpike = close && canSpike && !behind && _followupRoll < .4f;
+        // 연속 내려찍기는 피하고, 한 묶음 전에 같은 연계를 했다면 빈도를 낮춥니다.
+        float skipChance = _thirdOpeningAttack == OpeningAttack.SwingAndSlam ? .55f : .2f;
+        Vector2 velocity = stompAbility.GetTargetVelocity(player);
+        if (!behind && !preferSpike && !repeatedSlam && _followupRoll >= skipChance &&
+            normalAttack.TryPrepareFollowupSlam(position, velocity))
+        {
+            if (close) normalAttack.SlamOverride = BossSkill.RetreatSlam;
+            return normalAttack;
+        }
+
+        _preferSpikesAfterSwing = preferSpike || (close && canSpike && repeatedSlam && !behind);
+        FinishMeleeCombo(completed: close);
+        if ((!close || behind) && CurrentStep == PatternStep.Recovery) _pursuitTarget = player;
+        return null;
+    }
+
+    /// <summary>가시가 최근 세 묶음에 있으면 재사용을 늦추고, 그렇지 않으면 횡이동에 한 묶음 일찍 대응합니다.</summary>
+    /// <param name="player">가시를 예고한 시점의 대상입니다.</param>
+    /// <returns>가시 다음에 다른 공격을 시작해야 하는 횟수입니다. 능력 자체의 대기는 별도로 지킵니다.</returns>
+    private int GetOpeningSpikeInterval(TargetableComponent player)
+    {
+        if (_latestOpeningAttack == OpeningAttack.Spikes || _previousOpeningAttack == OpeningAttack.Spikes ||
+            _thirdOpeningAttack == OpeningAttack.Spikes) return 3;
+        var axis = ((Vector2)(player.transform.position - transform.position)).normalized;
+        Vector2 velocity = stompAbility.GetTargetVelocity(player);
+        float lateral = Mathf.Abs(Vector2.Dot(velocity, Vector2.Perpendicular(axis)));
+        return lateral >= retreatSpeedThreshold && lateral > Mathf.Abs(Vector2.Dot(velocity, axis)) ? 1 : 2;
+    }
+
+    /// <summary>사거리와 대기를 통과한 공격끼리 비교할 때 최근에 사용한 공격의 비중을 낮춥니다.</summary>
+    /// <param name="attack">선택 후보입니다. 첫 타를 고를 때는 단타와 연계를 모두 휘두르기로 셉니다.</param>
+    /// <param name="weight">거리와 이동 방향에서 얻은 기본 가중치입니다.</param>
+    /// <returns>최근에 자주 쓸수록 작은 값입니다. 사용 불가능한 공격은 계속 0입니다.</returns>
+    private int WeightByHistory(OpeningAttack attack, int weight)
+    {
+        if (weight <= 0) return 0;
+        bool Matches(OpeningAttack past) => past == attack ||
+            (attack == OpeningAttack.Swing && past == OpeningAttack.SwingAndSlam);
+        int penalty = (Matches(_latestOpeningAttack) ? 3 : 0) +
+                      (Matches(_previousOpeningAttack) ? 2 : 0) + (Matches(_thirdOpeningAttack) ? 1 : 0);
+        return Mathf.Max(1, weight * 3 / (3 + penalty));
+    }
+
+    /// <summary>
+    /// 1페이즈 첫 공격 이후 서버가 사거리와 이동 방향에 맞는 공격만 비교합니다.
+    /// 가시의 최소 간격은 직전 사용 시 정하며, 짧은 도약은 근접에서만 선택합니다.
+    /// </summary>
+    /// <param name="close">한 걸음 전진해 휘두를 수 있는 거리입니다.</param>
+    /// <param name="canLeap">도약 경로와 착지 조건을 통과했는지 여부입니다.</param>
+    /// <param name="canStomp">땅 구르기의 재사용 대기가 끝났는지 여부입니다.</param>
+    /// <param name="canSpike">일반 가시의 최소 간격까지 충족했는지 여부입니다.</param>
+    /// <param name="distance">플레이어 발까지의 거리입니다. 단위는 월드 유닛입니다.</param>
+    /// <param name="retreatSpeed">초당 멀어지는 속도입니다. 접근하면 음수입니다.</param>
+    /// <param name="lateralSpeed">시선에 수직인 초당 이동 속력입니다.</param>
+    /// <param name="leap">일반 도약이나 짧은 도약을 선택하면 true입니다.</param>
+    /// <returns>시도할 공격입니다. 유효한 공격이 없으면 근접 능력의 추적 경로를 사용합니다.</returns>
+    private PatternStep ChoosePhaseOneAttack(bool close, bool canLeap, bool canStomp, bool canSpike,
+        float distance, float retreatSpeed, float lateralSpeed, out bool leap)
+    {
+        leap = false;
+        bool crossing = lateralSpeed >= retreatSpeedThreshold && lateralSpeed > Mathf.Abs(retreatSpeed);
+        bool retreating = retreatSpeed >= retreatSpeedThreshold;
+        bool far = distance >= phase1RuptureDistance;
+        bool meleeReady = normalAttack.isActiveAndEnabled && !normalAttack.IsOnCooldown;
+        if (close && meleeReady && _lastAttack == chargeAbility) return PatternStep.Cleave;
+
+        int melee = close && meleeReady ? 70 : 0;
+        int spike = canSpike ? (crossing ? 50 : retreating || close ? 30 : 20) : 0;
+        if (_consecutiveMeleeGroups >= 3 && spike > 0) melee = 0;
+        if (close && canSpike && _preferSpikesAfterSwing) spike += 65;
+        int jump = canLeap ? (close ? (crossing ? 70 : 35) : retreating ? 40 : crossing ? 25 : 30) : 0;
+        int charge = 0, rupture = 0;
+        if (!close)
+        {
+            float reach = chargeAbility.ChargeDistance;
+            float duration = chargeAbility.WindupDuration + reach / chargeAbility.ChargeSpeed;
+            if (chargeAbility.isActiveAndEnabled && !chargeAbility.IsOnCooldown && !chargeAbility.IsInStoppingRange &&
+                distance >= minimumChargeDistance && distance <= reach && (!retreating || distance + retreatSpeed * duration <= reach))
+                charge = crossing ? 15 : retreating ? 30 : 50;
+            if (far && canStomp && !_lastWasRupture && distance <= BossRootRupture.Range && skillView.HasRootSprites &&
+                CanReachWithRupture(distance, retreatSpeed, lateralSpeed))
+                rupture = 40;
+        }
+
+        // 돌진을 마친 뒤에는 다른 원거리 공격이 모두 막힌 경우에만 다시 돌진합니다.
+        if (_lastAttack == chargeAbility && spike + rupture + jump > 0) charge = 0;
+        melee = WeightByHistory(OpeningAttack.Swing, melee);
+        spike = WeightByHistory(OpeningAttack.Spikes, spike);
+        charge = WeightByHistory(OpeningAttack.Charge, charge);
+        rupture = WeightByHistory(OpeningAttack.Rupture, rupture);
+        jump = WeightByHistory(close ? OpeningAttack.ShortLeap : OpeningAttack.Leap, jump);
+        int total = melee + spike + charge + rupture + jump;
+        if (total == 0) return PatternStep.Cleave;
+        int roll = Mathf.Min(total - 1, (int)(_phaseOneAttackRoll * total));
+        if (roll < melee) return PatternStep.Cleave;
+        if (roll < melee + spike) return PatternStep.Stomp;
+        if (roll < melee + spike + charge) return PatternStep.Charge;
+        if (roll < total - jump) return PatternStep.RootRupture;
+        leap = true;
+        return PatternStep.Cleave;
     }
 
     /// <summary>
@@ -521,10 +674,16 @@ public sealed partial class Stage1BossController : BossEnemyController
     /// <param name="retreatSpeed">진행 방향으로 멀어지는 초당 이동량입니다.</param>
     /// <param name="lateralSpeed">진행 방향에 수직인 초당 이동량의 크기입니다.</param>
     /// <returns>한 칸이라도 중앙 경로에 발이 들어올 수 있으면 true입니다. 옆 갈래는 추가 회피 공간을 제한합니다.</returns>
-    private static bool CanReachWithRupture(float distance, float retreatSpeed, float lateralSpeed)
+    private bool CanReachWithRupture(float distance, float retreatSpeed, float lateralSpeed)
     {
-        var rupture = new BossRootRupture();
-        for (int i = 0; i < BossRootRupture.Count; i++)
+        // 벽에 막혀 표시할 수 없는 칸을 예상 명중 위치로 선택하지 않습니다.
+        var rupture = new BossRootRupture
+        {
+            Origin = transform.position,
+            Direction = ((Vector2)(enemyTargeting.TargetComponent.transform.position - transform.position)).normalized
+        };
+        rupture.LimitToRoom(stompAbility.RoomBounds());
+        for (int i = 0; i < rupture.CenterCount; i++)
         {
             float delay = (float)rupture.ImpactAt(i);
             if (lateralSpeed * delay > BossRootRupture.Width * .5f) return false;
@@ -566,25 +725,46 @@ public sealed partial class Stage1BossController : BossEnemyController
         // 발동에 성공한 묶음의 첫 동작만 셉니다. 도약 직후 휘두르기와 후속 내려찍기에는 이미 대상이 지정돼 있습니다.
         if (ability != summonAbility && (ability != normalAttack || _comboTarget == null))
         {
-            if (_phase == 2 && ability == stompAbility && CurrentStep == PatternStep.DoubleStomp)
+            if (_phase == 1 && ability == stompAbility && CurrentStep == PatternStep.Stomp &&
+                enemyTargeting.TargetComponent != null && enemyTargeting.TargetComponent.TargetType == TargetType.Player)
+                _attacksUntilSpikes = GetOpeningSpikeInterval(enemyTargeting.TargetComponent);
+            else if (_phase == 2 && ability == stompAbility && CurrentStep == PatternStep.DoubleStomp)
                 _attacksUntilSpikes = phase2AttacksBetweenSpikes;
             else if (_phase == 3 && ability == stompAbility && stompAbility.TrackPlayer)
                 _attacksUntilSpikes = 1;
             else if (_attacksUntilSpikes > 0)
                 _attacksUntilSpikes--;
 
+            if (_phase == 1)
+            {
+                _preferSpikesAfterSwing = false;
+                _thirdOpeningAttack = _previousOpeningAttack;
+                _previousOpeningAttack = _latestOpeningAttack;
+                _latestOpeningAttack = ability == approachAbility
+                    ? (approachAbility.IsShortLeap ? OpeningAttack.ShortLeap : OpeningAttack.Leap)
+                    : ability == chargeAbility ? OpeningAttack.Charge
+                    : ability == stompAbility ? (stompAbility.UseRootRupture ? OpeningAttack.Rupture : OpeningAttack.Spikes)
+                    : OpeningAttack.Swing;
+                _phaseOneAttackRoll = UnityEngine.Random.value;
+                _consecutiveMeleeGroups = ability == normalAttack ? _consecutiveMeleeGroups + 1 : 0;
+            }
             _lastAttack = ability;
             _lastWasRupture = ability == stompAbility && stompAbility.UseRootRupture;
         }
 
         if (ability == approachAbility)
         {
-            // 도약을 시작한 대상이 착지 전에 사라지면 다른 플레이어에게 연타를 넘기지 않습니다.
+            // 짧은 도약은 착지 후 단독으로 끝냅니다. 일반 도약만 처음 선택한 대상에게 휘두르기를 예약합니다.
             CurrentStep = MeleeComboStep;
-            _comboTarget = enemyTargeting.TargetComponent;
+            _comboTarget = approachAbility.IsShortLeap ? null : enemyTargeting.TargetComponent;
             return;
         }
 
+        if (_phase == 1 && ability == normalAttack)
+        {
+            if (normalAttack.ComboHitIndex == 0) _followupRoll = UnityEngine.Random.value;
+            else if (normalAttack.ComboHitIndex == 1) _latestOpeningAttack = OpeningAttack.SwingAndSlam;
+        }
         if (ability == normalAttack && _comboTarget == null)
             _comboTarget = enemyTargeting.TargetComponent;
 
@@ -805,6 +985,9 @@ public sealed partial class Stage1BossController : BossEnemyController
             _exhaustAfterAwakening = false;
             _lastAttack = null;
             _lastWasRupture = false;
+            _phaseOneAttackRoll = 0f;
+            _consecutiveMeleeGroups = 0;
+            ResetOpeningHistory();
             _attacksUntilSpikes = 0;
         }
         // 회복해도 이전 페이즈로 돌아가지 않는다.

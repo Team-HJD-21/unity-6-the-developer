@@ -118,6 +118,8 @@ public sealed partial class Stage1BossController
     private const int InvasionFramesPerDirection = 40;
     private Vector2 _invasionFacing;
     private const int DeathFramesPerDirection = 24;
+    // 네 방향 모두 무릎을 낮춘 채 껍질이 벌어지기 시작하는 프레임입니다.
+    private const int KneelingCollapseFrame = 10;
     private const float DeathFramesPerSecond = 12f;
     private bool _showingDeath;
     private Vector2 _deathFacing;
@@ -247,7 +249,8 @@ public sealed partial class Stage1BossController
     }
 
     // 사망과 전투 모션
-    /// <summary>서버가 알린 사망 시각을 기준으로 쓰러지는 자세를 표시한다.</summary>
+    /// <summary>서버의 사망 시각에 맞춰 일반 사망은 선 자세부터, 탈진 중 사망은 껍질이 무너지는 자세부터 재생합니다.</summary>
+    /// <param name="elapsed">서버가 사망을 확정한 뒤 흐른 초입니다.</param>
     private void UpdateDeathVisual(float elapsed)
     {
         if (!_showingDeath)
@@ -264,7 +267,10 @@ public sealed partial class Stage1BossController
             }
             _showingDeath = true;
         }
-        int frame = Mathf.Min(Mathf.FloorToInt(elapsed * DeathFramesPerSecond), DeathFramesPerDirection - 1);
+        Vector2 deathFacing = skillView != null ? skillView.CurrentExhaustion.DeathFacing : Vector2.zero;
+        int firstFrame = deathFacing == Vector2.zero ? 0 : KneelingCollapseFrame;
+        if (deathFacing != Vector2.zero) _deathFacing = deathFacing;
+        int frame = Mathf.Min(firstFrame + Mathf.FloorToInt(elapsed * DeathFramesPerSecond), DeathFramesPerDirection - 1);
         ShowCombatFrame(deathFrames, DeathFramesPerDirection, _deathFacing, frame);
     }
 
@@ -282,7 +288,7 @@ public sealed partial class Stage1BossController
                        motion.State == BossChargeAbility.ChargeState.Recovery;
         if (entering && !braking) ClearMovementLayers();
         _shownCharge = motion.State;
-        if (motion.State == BossChargeAbility.ChargeState.Leap && approachAbility != null)
+        if (approachAbility != null && motion.State is BossChargeAbility.ChargeState.Leap or BossChargeAbility.ChargeState.ShortLeap)
         {
             UpdateLeapVisual(facing, motion, elapsed, entering);
             return;
@@ -458,8 +464,10 @@ public sealed partial class Stage1BossController
 
         int phase = VisualPhase;
         // 송신된 이동 벡터를 사용해야 도중에 접속하거나 화면상 위치가 보간되어도 서버와 같은 시각에 착지합니다.
-        var (takeoff, landing, _, height) = approachAbility.GetLeapMotion(phase, motion.Travel.magnitude);
-        float radius = approachAbility.GetLandingRadius(phase);
+        bool shortLeap = motion.State == BossChargeAbility.ChargeState.ShortLeap;
+        var (takeoff, landing, _, height) = shortLeap
+            ? approachAbility.ShortLeapMotion : approachAbility.GetLeapMotion(phase, motion.Travel.magnitude);
+        float radius = shortLeap ? approachAbility.ShortLeapRadius : approachAbility.GetLandingRadius(phase);
         Vector2 center = motion.Origin + motion.Travel;
         float flight = Mathf.InverseLerp(takeoff, landing, elapsed);
         float recovery = Mathf.InverseLerp(landing, motion.Duration, elapsed);
@@ -647,7 +655,8 @@ public sealed partial class Stage1BossController
     /// <param name="laneIndex">중앙은 0, 왼쪽은 1, 오른쪽은 2로 같은 갈래의 표시 슬롯을 재사용합니다.</param>
     private void ShowSlamRoots(SlamFissure lane, float recovery, int laneIndex)
     {
-        int count = Mathf.Clamp(Mathf.CeilToInt(lane.Size.x / 4f), 3, RootsPerLane);
+        // 벽에서 잘린 갈래에는 남은 길이만큼만 뿌리를 세우고, 없어진 갈래의 이전 표시는 지웁니다.
+        int count = Mathf.Clamp(Mathf.CeilToInt(lane.Size.x / 4f), 1, RootsPerLane);
         Vector2 side = Vector2.Perpendicular(lane.Direction);
         for (int i = 0; i < RootsPerLane; i++)
         {
@@ -655,7 +664,7 @@ public sealed partial class Stage1BossController
             float along = (i + .5f) / count;
             float progress = (recovery - .15f * along) / (.9f - .05f * along);
             // 출발점에 세 뿌리가 겹치지 않도록 양옆 첫 칸은 중앙의 뿌리를 공유합니다.
-            var sprite = i < count && (laneIndex == 0 || i > 0) ? skillView.GetSlamRootFrame(i, progress) : null;
+            var sprite = lane.Direction != Vector2.zero && i < count && (laneIndex == 0 || i > 0) ? skillView.GetSlamRootFrame(i, progress) : null;
             if (sprite == null)
             {
                 SetMeleeLayer(_slamRoots[slot], null);
