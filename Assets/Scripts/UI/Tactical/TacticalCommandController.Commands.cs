@@ -18,6 +18,19 @@ public sealed partial class TacticalCommandController
         if (row == null || catalog == null || !catalog.TryGetDefinition(row.DefinitionId.Value, out var definition)) return false;
         return increase ? catalog.TryGetNext(definition, out prefab) : catalog.TryGetPrevious(definition, out prefab);
     }
+    internal void FocusTutorialTurret(FieldTurretBase turret)
+    {
+        if (turret != null) Focus(turret.transform.position);
+    }
+
+    internal bool SelectTutorialTurret(FieldTurretBase turret) =>
+        turret != null && _localIds.TryGetValue(turret, out var id) && Select(id);
+    internal void RefreshTutorialPreview()
+    {
+        _selected = default;
+        _batch.Clear();
+        if (View != null) RefreshDock();
+    }
     private void RefreshDock()
     {
         if (View == null) return;
