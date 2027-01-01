@@ -51,6 +51,28 @@ Core는 Scene의 명시 소비자를 우선하고, 미지정된 이전 Scene/NGO
 
 수동 기본 상한은 `EncounterSceneBinding.manualEnemyLimit`이다. 예전 `initialEnemyLimit`은 `FormerlySerializedAs`로 읽어 기존 수동 상한을 보존한다. 정규 생산 상한은 별도 Core `encounterProduction` 설정이다.
 
+## 중간보스 분대 검증
+
+Unity Test Runner의 EditMode에서 아래 테스트를 선택한다. 호스트 테스트는 재생 모드에 진입하므로 같은 에디터에서 순차 실행한다.
+
+| 테스트 | 확인할 동작 |
+|---|---|
+| `EncounterEventSpawnTests.StageSettings_LoadsOnlyTheSelectedStagesSquads` | [스테이지별 설정](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)이 분리되고 미등록 씬에서 다른 분대를 가져오지 않는다. |
+| `EncounterEventSpawnTests.Stage1_UsesRegisteredFieldBossSquad` | Stage1의 33%와 66% 슬롯이 각각 카탈로그의 슬라임 분대와 고블린 메이지 분대를 참조하고 두 분대 모두 일반 자동 편성에서 제외되는지 확인한다. |
+| `EncounterRequestIntegrationTests.ActualHost_ReusesFieldBossResultUntilRetry` | EnemyTest에서 공간 부족 후 재시도, 성공 결과 재사용, 체크포인트 복원과 롤백을 확인한다. 66%에는 테스트에서만 늑대 분대를 지정한다. 같은 사건 ID로 분대를 바꾸면 거절하고 새 사건 ID로 요청하면 독립적으로 생성한다. |
+| `EnemySimulationSpawnTests.ActualClient_OnlyObservesTheCommittedSquad` | 로컬 UTP 호스트와 클라이언트를 연결한다. 첫 지점에서 회수한 킹의 생성 통지는 클라이언트에 도달하지 않고 대체 지점에서 확정된 킹과 퀸의 네트워크 ID만 전달된다. |
+| `EncounterRequestIntegrationTests.ActualHost_TriesPlannedSpawnPointsInOrder` | 지점 순회 도중 같은 점유 스냅샷으로 닫힌 구역을 다시 열지 않는다. 새 스냅샷이 도착하면 남은 후보에 반영한다. |
+| `EncounterRequestIntegrationTests.ActualHost_SlimePairIsTransientButSurvivesRollback` | `world/enemies`와 `world/encounter`를 함께 복원한다. 롤백 후 동일 사건의 응답은 실제 복구된 개체 ID와 일치하고, 재도전 시에는 새 ID가 발급된다. |
+| `Stage1WaveEventIntegrationTests.Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner` | 명시적으로 선택해 실행한다. Stage1에서 첫 정규 생산 후 실제 33% 설정으로 두 쌍을 생성한다. 킹과 퀸을 서로 다른 쌍에서 한 마리씩 처치하면 각 짝만 광폭화하고 같은 사건 재요청으로 죽은 개체가 다시 생성되지 않는다. |
+| `Stage1WaveEventIntegrationTests.Stage1_SpawnsSlimePairAt33AndGoblinMageAt66` | 명시적으로 선택해 실행한다. 같은 Stage1 호스트에서 33% 분대의 킹과 퀸을 처치한 뒤 66% 분대를 요청한다. 고블린 메이지 중간보스 한 마리의 실제 ID를 확인하고, 두 사건을 다시 요청해도 개체 수가 늘지 않는지 검사한다. |
+| `Stage1MidbossProgressionTests.CaptureMilestones_SaveBeforeSpawningAndAfterLastDeath` | 33%와 66%의 한 셀 전부터 각 단계의 저장·생성·실제 처치와 확장 재개를 검사한다. 점유율 하락 후 재도달한 사건은 반복되지 않아야 한다. |
+| `Stage1MidbossProgressionTests.CaptureJumpTo66_ResolvesSlimesBeforeMage` | 한 번에 66%를 넘겨도 슬라임 전원 처치 후에만 메이지가 등장하는지 검사한다. |
+| `Stage1MidbossProgressionTests.CaptureMilestones_DeathRestartsEachMidbossFromPreFightCheckpoint` | 33%에서 킹 처치 후 퀸에, 66%에서 메이지에 피해를 준 뒤 각각 플레이어를 사망시킨다. 안전장치 복귀 후 해당 분대만 새 ID와 최대 체력으로 다시 등장하고, 퀸의 광폭화는 해제되며 66%에서는 33% 처치 기록이 유지되어야 한다. |
+
+`Stage1WaveEventIntegrationTests`는 Core가 승인한 시점부터 [이벤트 생성 경로](encounter-planning-guide.md#점유율-이벤트의-중간보스-분대)를 실행한다. `Stage1MidbossProgressionTests`는 EditMode에서 명시적으로 선택해 실행한다. 재생 모드에서 시작 화면과 우주선을 거쳐 Stage1에 출격한 뒤 호스트의 `MatchSession.UpdateRegionCapture`로 연결된 점유 셀을 갱신한다. 점유 판정 이후의 진행은 씬의 Update에 맡긴다. 적 생성 순간에 마지막 저장 슬롯을 기록하고 처치 후 저장 완료까지 기다린다. 사망 복귀 테스트는 플레이어가 치명타를 입고 안전장치 선택을 기다릴 때 `UseSafetyAsync`를 호출한다. 복귀 후 점유 셀을 다시 입력하거나 중간보스 생성을 직접 요청하지 않는다.
+
+세 진행 테스트에는 Stage1의 [전체 체크포인트 저장 참여자](../05_checkpoints/checkpoint-execution-api.md)가 필요하다. `before-33`에서 `RequiredFeatureWritersUnavailable`이 발생하면 테스트가 표시한 미등록 항목을 먼저 확인한다. 날씨가 연결된 필드에서 `world/weather`가 빠지면 첫 분대 생성 전에 저장이 거부된다.
+
 ## 저장 호환
 
 정규 생산의 다음 예약/요청 수는 기존 `world/encounter-production` writer가 저장·복원한다. `world/encounter` v1~v3의 첫 bool/double은 옛 시험 첫 요청 슬롯이다. 이전 payload의 슬롯을 소비·검증하고 새 저장에는 false/0을 기록한다. 이를 시험용 추가 스폰으로 재실행하지 않는다. 나머지 예약·분산 이력·예산·추가 출현 쿨다운은 같은 형식을 유지한다. 실제 Weather writer를 포함한 전체 월드 복원 완료를 뜻하지 않는다.

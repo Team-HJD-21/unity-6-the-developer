@@ -12,6 +12,9 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <summary>일반 편성의 예산 판정 전에 확정한 Wave 이벤트입니다. 일반 계획이 없어도 제출할 수 있습니다.</summary>
         public IReadOnlyList<EncounterEventSpawnPlan> EventSpawns { get; set; } = System.Array.Empty<EncounterEventSpawnPlan>();
         public EncounterCollection Collection { get; }
+        /// <summary>점유와 시야 검사를 통과한 지점입니다. 자동 위치 이벤트는 기준 시설이 없는 지점도 사용할 수 있습니다.</summary>
+        public List<SpatialSpawnCandidate> EventCandidates { get; } = new List<SpatialSpawnCandidate>();
+        /// <summary>일반 자동 편성에서 타깃 셀별로 예산을 배분할 수 있는 지점입니다.</summary>
         public List<SpatialSpawnCandidate> Candidates { get; } = new List<SpatialSpawnCandidate>();
         public List<BattlefieldPoint> PlayerPositions { get; } = new List<BattlefieldPoint>();
         public Dictionary<string, BattlefieldPoint> TargetPositions { get; } = new Dictionary<string, BattlefieldPoint>();

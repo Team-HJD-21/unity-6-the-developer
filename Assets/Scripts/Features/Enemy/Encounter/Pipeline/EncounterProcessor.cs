@@ -1,5 +1,5 @@
-// 수집된 자료를 일반 스폰 후보와 지점별 전투 상황으로 가공합니다.
-// 점유 상태 또는 시야 때문에 배치할 수 없는 지점을 예산 배분 전에 제외하고 기준 시설을 첫 타깃 후보로 전달합니다.
+// EncounterPipeline이 수집한 지점에서 점유 상태와 요청별 시야 제한을 확인합니다.
+// Planner에 자동 위치 이벤트 후보와 일반 편성의 예산 배분에 필요한 기준 시설 정보를 함께 전달합니다.
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using UnityEngine;
@@ -11,7 +11,7 @@ namespace TeamHJD.Game.Enemies.Encounter
     {
         /// <summary>편성 전에 스폰 가능한 지점마다 공격 기준을 찾고, 제외한 지점의 사유도 함께 기록합니다.</summary>
         /// <param name="collection">현재 요청의 전장, 타깃, 스폰 지점과 플레이어별 시야입니다.</param>
-        /// <returns>Planner에서 지점별 예산 배분과 진단 기록에 사용할 후보와 제외 목록입니다.</returns>
+        /// <returns>자동 위치 이벤트와 일반 편성에 사용할 후보, 지점별 타깃과 제외 사유입니다.</returns>
         public EncounterSituation Process(EncounterCollection collection)
         {
             var situation = new EncounterSituation(collection);
@@ -42,12 +42,16 @@ namespace TeamHJD.Game.Enemies.Encounter
                     continue;
                 }
                 if (string.IsNullOrWhiteSpace(point.SpawnPointId) || situation.TargetPositions.ContainsKey(point.SpawnPointId)) continue;
+
+                // 이벤트는 분대와 수량이 정해져 있어 타깃 셀 예산이 필요 없습니다. 시설이 있으면 첫 공격 대상으로는 계속 사용합니다.
+                var candidate = new SpatialSpawnCandidate(point.SpawnPointId, xy);
+                situation.EventCandidates.Add(candidate);
                 if (!RuntimeTargetSelector.TryFindNearest(position, collection.Targets, TargetType.Turret, out ITargetable target)) continue;
                 Vector3 targetPosition = target.TargetTransform.position;
                 var targetXY = new BattlefieldPoint(targetPosition.x, targetPosition.y);
                 if (!collection.Battlefield.Grid.TryGetCellAt(targetXY, out _)) continue;
 
-                situation.Candidates.Add(new SpatialSpawnCandidate(point.SpawnPointId, xy));
+                situation.Candidates.Add(candidate);
                 situation.TargetPositions.Add(point.SpawnPointId, targetXY);
                 situation.Targets.Add(point.SpawnPointId, target);
                 situation.TargetNames.Add(point.SpawnPointId, target.TargetTransform.name);
