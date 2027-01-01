@@ -126,7 +126,7 @@ public sealed partial class Stage1BossController
         var sheets = new List<BodySheet>();
         // 전투 자세의 각 시트는 동일한 크기의 칸으로 구성됩니다. 지면과 전면의 별도 효과는 제외합니다.
         foreach (var sprite in new[] { breathFrames[0], strideFrames[0], stompFrames[0], leapFrames[0], chargeFrames[0],
-                     cleaveFrames[0].body, backswingFrames[0].body, slamFrames[0].body, rootInvasionFrames[0],
+                     cleaveFrames[0].body, slamFrames[0].body, rootInvasionFrames[0],
                      exhaustionFrames[0], phase2Awakening.body[0], phase3Awakening.body[0] })
         {
             var source = sprite.texture;

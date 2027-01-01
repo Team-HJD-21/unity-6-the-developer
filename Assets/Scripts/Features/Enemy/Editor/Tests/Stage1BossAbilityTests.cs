@@ -39,6 +39,16 @@ public sealed class Stage1BossAbilityTests
             Call(component, "Awake");
     }
 
+    /// <summary>되치기를 제거해도 호스트와 클라이언트가 해석하는 기존 모션 번호가 유지되는지 확인합니다.</summary>
+    [Test]
+    public void BossSkill_PreservesNetworkIdsAfterMeleeCleanup()
+    {
+        var skills = new[] { BossSkill.Roar, BossSkill.Stomp, BossSkill.Cleave, BossSkill.Slam,
+            BossSkill.FissureSlam, BossSkill.RangedSlam, BossSkill.RetreatSlam, BossSkill.FanSlam };
+        Assert.That(skills.Select(skill => (byte)skill), Is.EqualTo(new byte[] { 0, 1, 2, 4, 5, 6, 7, 8 }));
+        Assert.That(System.Enum.IsDefined(typeof(BossSkill), (byte)3), Is.False);
+    }
+
     [TearDown]
     public void TearDown() => EditorSceneManager.ClosePreviewScene(_scene);
 

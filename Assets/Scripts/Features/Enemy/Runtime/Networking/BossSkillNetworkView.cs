@@ -6,9 +6,15 @@ using UnityEngine;
 /// <summary>서버가 방향과 함께 전달하는 보스 모션입니다. 기존 포효와 땅구르기의 전송 값을 유지합니다.</summary>
 public enum BossSkill : byte
 {
-    Roar, Stomp, Cleave, Backswing, Slam, FissureSlam, RangedSlam,
-    // 기존 번호를 유지하고 첫 휘두르기 뒤의 직선과 부채꼴을 구분해 원격 화면에도 같은 예고를 표시합니다.
-    RetreatSlam, FanSlam
+    Roar = 0,
+    Stomp = 1,
+    Cleave = 2,
+    // 삭제된 되치기의 전송 번호 3은 다른 모션에 재사용하지 않습니다.
+    Slam = 4,
+    FissureSlam = 5,
+    RangedSlam = 6,
+    RetreatSlam = 7,
+    FanSlam = 8
 }
 
 /// <summary>서버가 정한 보스 모션과 지면 예고를 전달합니다. 피해 판정은 각 능력이 담당합니다.</summary>
@@ -593,11 +599,15 @@ public sealed class BossSkillNetworkView : NetworkBehaviour
     /// <param name="origin">서버에서 공격을 시작한 보스의 발 위치입니다.</param>
     private void ApplySkill(BossSkill skill, Vector2 direction, Vector2 origin)
     {
+        // 지원하지 않는 번호를 받으면 방향을 바꾸거나 땅구르기를 재생하지 않습니다.
+        bool isMelee = skill is BossSkill.Cleave or BossSkill.Slam or BossSkill.FissureSlam
+            or BossSkill.RangedSlam or BossSkill.RetreatSlam or BossSkill.FanSlam;
+        if (!isMelee && skill is not (BossSkill.Roar or BossSkill.Stomp)) return;
+
         Vector2 facing = direction == Vector2.zero ? Vector2.zero : EnemyAnimation.GetAnimationDirection(direction);
         animator.SetFloat(MoveXHash, facing.x);
         animator.SetFloat(MoveYHash, facing.y);
-        if (skill is BossSkill.Cleave or BossSkill.Backswing or BossSkill.Slam or BossSkill.FissureSlam or BossSkill.RangedSlam
-            or BossSkill.RetreatSlam or BossSkill.FanSlam)
+        if (isMelee)
         {
             // 모션과 방향을 같은 RPC로 받으므로 일반 적의 공격 RPC를 추가로 보내지 않습니다.
             if (_stageBoss != null) _stageBoss.PlayMeleeAnimation(skill, direction, origin);

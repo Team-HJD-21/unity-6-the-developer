@@ -64,7 +64,6 @@ public sealed partial class Stage1BossController
     private Vector3 _restingShadowPosition, _restingShadowScale;
     [SerializeField] private SpriteRenderer meleeForeground;
     [SerializeField] private MeleeFrame[] cleaveFrames;
-    [SerializeField] private MeleeFrame[] backswingFrames;
     [SerializeField] private MeleeFrame[] slamFrames;
 
 
@@ -532,7 +531,6 @@ public sealed partial class Stage1BossController
     {
         _activeMeleeFrames = skill switch
         {
-            BossSkill.Backswing => backswingFrames,
             BossSkill.Slam or BossSkill.FissureSlam or BossSkill.RangedSlam
                 or BossSkill.RetreatSlam or BossSkill.FanSlam => slamFrames,
             _ => cleaveFrames
