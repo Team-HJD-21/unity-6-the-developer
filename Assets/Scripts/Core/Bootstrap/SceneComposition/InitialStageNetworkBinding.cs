@@ -26,6 +26,11 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private NetworkFieldPlayerScope _fieldPlayers;
         private FieldAllyHandoff _ally;
         private bool _handoffAttempted;
+
+        // 연결이 끊겨도 슬롯 복원과 동료 등록이 끝나기 전에는 핑을 전달하지 않습니다.
+        internal bool CanGuideAlly => _session?.IsServer == true && _matches?.IsGameplayRunning == true &&
+            _matches.ConnectedParticipantCount == 1 && (_matches.Descriptor.Participants.Count == 1 || _ally != null);
+
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
         internal NetworkBossParty BossParty { get; private set; }
@@ -450,8 +455,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_environments.Source != null)
                     OnEnvironmentSource(_environments.Source);
                 _timeReplication = new MatchTimeSceneReplication(_manager, descriptor, _scene, _anchor);
-                if (descriptor.Participants.Count > 1)
-                    TeamPings = new MatchTeamPings(_manager, descriptor);
+                TeamPings = new MatchTeamPings(_manager, descriptor);
+                if (_session.IsServer) TeamPings.LocalIntentAccepted += _scene.OnLocalPingIntent;
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }

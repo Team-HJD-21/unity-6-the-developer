@@ -31,6 +31,8 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     private AllyPlayerCombat _combat;
     private AllyPlayerTurretService _turretService;
     private PlayerDirectionalColliders _colliders;
+    private Vector2 _lastPingPosition;
+    private double _lastPingMotionAt = double.NegativeInfinity;
     internal AllyPlayerDecision.Result StageAction { get; private set; }
     internal AllyPlayerCombat Combat => _combat;
     internal AllyPlayerTurretService TurretService => _turretService;
@@ -76,14 +78,18 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     internal bool RequestStageAction(in AllyPlayerDecision.Result decision)
     {
         if (_stageActor == null || decision.AvailabilityState != AllyPlayerDecision.Availability.Normal ||
-            !decision.Action.HasValue || !IsStageTargetValid(decision.Target) ||
             !CanExecuteStageAction(decision))
         {
+            if (decision.PingRevision != 0) _stageActor?.FinishPing(decision.PingRevision);
             StopStageAction();
             return false;
         }
-        if (StageAction.Action != decision.Action || StageAction.Target != decision.Target ||
-            StageAction.NeedsApproach != decision.NeedsApproach)
+        // 이동 사격 중 표적 획득·상실로 Combat 표시가 바뀌어도 같은 핑의 경로와 정체 판정은 유지합니다.
+        bool continuingMove = StageAction.IsPointMove && decision.IsPointMove &&
+            StageAction.PingRevision == decision.PingRevision;
+        if (!continuingMove && (StageAction.Target != decision.Target || StageAction.Action != decision.Action ||
+            StageAction.NeedsApproach != decision.NeedsApproach || StageAction.PingRevision != decision.PingRevision ||
+            StageAction.IsAttackPing != decision.IsAttackPing))
             StopStageAction();
         StageAction = decision;
         return true;
@@ -93,10 +99,15 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     internal void StopStageAction()
     {
         _movement?.Release();
+        // 이동이나 합류가 끝나면 도착 위치에서 교전 후보를 새로 확인합니다.
+        if (StageAction.NeedsApproach || StageAction.Action == AllyPlayerDecision.State.Follow)
+            _combat?.InvalidateCandidates();
         if (StageAction.NeedsApproach) _moveToTarget?.Cancel();
-        else if (StageAction.Action == AllyPlayerDecision.State.Combat) _combat?.Cancel();
+        if (StageAction.IsAttackPing || (!StageAction.NeedsApproach && StageAction.Action == AllyPlayerDecision.State.Combat))
+            _combat?.Cancel();
         else if (StageAction.Action == AllyPlayerDecision.State.Follow) _follow?.Cancel();
         if (IsTurretService(StageAction.Action)) _turretService?.InvalidateCandidates();
+        _lastPingMotionAt = double.NegativeInfinity;
         StageAction = default;
         ApplyIntent(Vector2.zero, transform.position, false);
     }
@@ -104,6 +115,9 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     /// <summary>요청된 행동의 실행부와 목표 조건을 확인합니다.</summary>
     private bool CanExecuteStageAction(in AllyPlayerDecision.Result decision)
     {
+        if (decision.IsPointMove)
+            return _moveToTarget != null && decision.ApproachPosition is Vector2 point && AllyPlayerMath.IsFinite(point);
+        if (!decision.Action.HasValue || !IsStageTargetValid(decision.Target)) return false;
         bool turretService = IsTurretService(decision.Action);
         if (turretService && _turretService?.IsTargetValid(decision.Action.Value, decision.Target) != true)
             return false;
@@ -125,11 +139,16 @@ public sealed class AllyPlayerBrain : MonoBehaviour
     /// <summary>현재 행동을 검증한 뒤 해당 실행부를 갱신하고 입력을 전달합니다.</summary>
     private void TickStageAction()
     {
-        if (_stageActor == null || !StageAction.Action.HasValue) return;
+        if (_stageActor == null || (!StageAction.Action.HasValue && !StageAction.IsPointMove)) return;
         if (!_stageActor.IsStageGraphActive || !_stageActor.TryObserveAvailability(out var life, out bool canAct) ||
-            life != AllyPlayerDecision.LifeState.Alive || !canAct ||
-            !IsStageTargetValid(StageAction.Target) || !CanExecuteStageAction(StageAction))
+            life != AllyPlayerDecision.LifeState.Alive || !canAct)
         {
+            StopStageAction();
+            return;
+        }
+        if (!CanExecuteStageAction(StageAction))
+        {
+            if (StageAction.PingRevision != 0) _stageActor.FinishPing(StageAction.PingRevision);
             StopStageAction();
             return;
         }
@@ -145,15 +164,40 @@ public sealed class AllyPlayerBrain : MonoBehaviour
                 _movement.SteerTowards(waypoint);
             else
                 _movement.Release();
-            // 이동은 AllyPlayerMovement가 적용하고, 여기서는 조준만 전달합니다.
-            intent = new AllyPlayerActionIntent(intent.Status, aimPoint: intent.HasAimTarget ? intent.AimPoint : null);
+            // 경로와 종료 여부는 이동이 소유합니다. 사격할 수 없는 프레임에도 이동을 계속합니다.
+            if (StageAction.IsAttackPing && intent.Status == AllyPlayerActionIntent.Progress.Running)
+            {
+                var attack = _combat.Tick(StageAction, position, feet, now);
+                intent = new AllyPlayerActionIntent(intent.Status, aimPoint: attack.HasAimTarget ? attack.AimPoint : null,
+                    weapon: attack.Weapon, attack: attack.Attack, reload: attack.Reload);
+            }
+            else
+                intent = new AllyPlayerActionIntent(intent.Status, aimPoint: intent.HasAimTarget ? intent.AimPoint : null);
         }
         else if (StageAction.Action == AllyPlayerDecision.State.Combat) intent = _combat.Tick(StageAction, position, feet, now);
         else if (IsTurretService(StageAction.Action)) intent = _turretService.Tick(StageAction);
         else intent = _follow.Tick(StageAction, position, feet, now);
+        if (StageAction.PingRevision != 0 &&
+            (intent.Status != AllyPlayerActionIntent.Progress.Running || IsPingMoveStalled(position, now)))
+        {
+            _stageActor.FinishPing(StageAction.PingRevision);
+            StopStageAction();
+            return;
+        }
         // 접근점 도착 후에도 Decision이 실제 행동 가능 여부를 다음 회차에 다시 평가합니다.
         _inputController.SetIntent(intent,
             easeMovement: StageAction.Action == AllyPlayerDecision.State.Follow);
+    }
+
+    // 경로 계산에 성공해도 실제 발 크기나 충돌 때문에 이동하지 못할 수 있습니다.
+    private bool IsPingMoveStalled(Vector2 position, double now)
+    {
+        if (double.IsNegativeInfinity(_lastPingMotionAt) || (position - _lastPingPosition).sqrMagnitude >= .01f)
+        {
+            _lastPingPosition = position;
+            _lastPingMotionAt = now;
+        }
+        return now - _lastPingMotionAt >= 2d;
     }
 
     /// <summary>이동·조준·공격 의도를 Ally 입력 컨트롤러에 전달합니다.</summary>

@@ -14,6 +14,9 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using EntityId = TeamHJD.Game.Domain.EntityId;
@@ -33,6 +36,46 @@ public sealed class StageTurretCommandHudTests
         _mutedPointers.Clear();_fixturePointer=null;
         var app = Object.FindAnyObjectByType<AppRoot>(); if (app != null) app.EndCurrentMatch();
         if (Application.isPlaying) yield return new ExitPlayMode();
+    }
+    [UnityTest]
+    public IEnumerator MapPingKeepsLeftClickWhenOtherButtonsArePressed()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
+        yield return new EnterPlayMode();
+        yield return EnterFieldThroughTheSpaceshipExit();
+        var tactical = Object.FindAnyObjectByType<InitialStagePlayerHUD>().Tactical;
+        Assert.That(tactical.Open(), Is.True);
+        yield return FinishTransition(tactical);
+        var pointer = tactical.View.GetComponentsInChildren<TacticalMapPointer>(true).Single(p => !p.IsOverview);
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        try
+        {
+            InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.LeftAlt));
+            InputSystem.Update();
+            Assert.That(GameInput.TeamPingModifierPressed, Is.True);
+            var center = tactical.OutputCamera.pixelRect.center;
+            var left = new PointerEventData(null)
+            {
+                button = PointerEventData.InputButton.Left, pressPosition = center, position = center,
+                clickCount = 1, eligibleForClick = true
+            };
+            pointer.OnPointerDown(left);
+            pointer.OnPointerDown(new PointerEventData(null) { button = PointerEventData.InputButton.Right });
+            pointer.OnPointerDown(new PointerEventData(null) { button = PointerEventData.InputButton.Middle });
+            pointer.OnPointerClick(left);
+            Assert.That(left.used, Is.True, "다른 버튼을 눌러도 핑 클릭을 터렛 선택으로 전달하면 안 됩니다.");
+            Assert.That(left.clickCount, Is.Zero);
+            var session = Object.FindAnyObjectByType<InitialStageCompositionRoot>().TeamPings;
+            // 클릭이 소비된 뒤 다음 게임 Update에서 실제 전송까지 완료됐는지 확인합니다.
+            double deadline = EditorApplication.timeSinceStartup + 2;
+            while (!session.TryLatest(false, out _, out _) && EditorApplication.timeSinceStartup < deadline)
+                yield return null;
+            Assert.That(session.TryLatest(false, out _, out _), Is.True);
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(keyboard);
+        }
     }
     [UnityTest]
     public IEnumerator StageOneStartsWithConnectedCellsAndPublishesFrontierAndCapture()
@@ -73,6 +116,27 @@ public sealed class StageTurretCommandHudTests
         yield return new ExitPlayMode();
     }
 
+    // Editor 입력 버퍼에서만 키가 눌리지 않도록 게임 Update가 읽는 두 프레임에 눌림·해제를 전달합니다.
+    private static IEnumerator TapMapKey(Keyboard keyboard, Key key)
+    {
+        int frames = 0;
+        void SetKey()
+        {
+            if (InputState.currentUpdateType != InputUpdateType.Dynamic || frames >= 2) return;
+            keyboard.MakeCurrent();
+            InputState.Change(keyboard, frames == 0 ? new KeyboardState(key) : new KeyboardState());
+            frames++;
+        }
+        InputSystem.onAfterUpdate += SetKey;
+        try
+        {
+            float deadline = Time.realtimeSinceStartup + 2;
+            while (frames < 2 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(frames, Is.EqualTo(2), "게임 입력 프레임이 진행되지 않았습니다.");
+        }
+        finally { InputSystem.onAfterUpdate -= SetKey; }
+    }
+
     [UnityTest]
     public IEnumerator FieldEntryBlocksMapButtonMAndDirectOpenUntilTheHudScanFinishes()
     {
@@ -95,14 +159,12 @@ public sealed class StageTurretCommandHudTests
         hud.LocalPlayer.gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
         Object.FindAnyObjectByType<ControlUnitHealth>().gameObject.AddComponent<TeamHJD.Game.Presentation.Scene.DebugDamageProtection>();
         var keyboard=UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
-        void Key(bool held)=>UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
-            held?new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.M):new UnityEngine.InputSystem.LowLevel.KeyboardState());
         try
         {
             Assert.That(intro.Completed,Is.False,"미완료 진입 연출의 실제 입력을 검사해야 합니다.");
             Assert.That(t.IsHudEntryComplete,Is.False);Assert.That(t.View.ToggleMap.gameObject.activeSelf,Is.False);
             t.View.ToggleMap.onClick.Invoke();Assert.That(t.Open(),Is.False);
-            Key(true);yield return new WaitForSecondsRealtime(.05f);Key(false);yield return new WaitForSecondsRealtime(.05f);
+            yield return TapMapKey(keyboard, Key.M);
             Assert.That(t.IsOpen||t.IsTransitioning,Is.False);Assert.That(control.IsInTacticalView,Is.False);
             Assert.That(control.CanMove,Is.True,"지도만 막고 전장 진입 연출이 게임 조작을 잠그지는 않습니다.");
             foreach(var entry in Object.FindObjectsByType<CombatHudIntro>(FindObjectsSortMode.None))entry.enabled=true;
@@ -113,7 +175,7 @@ public sealed class StageTurretCommandHudTests
             while(!intro.Completed && Time.realtimeSinceStartup<deadline)yield return null;
             Assert.That(intro.Completed,Is.True);yield return new WaitForSecondsRealtime(.1f);
             Assert.That(t.View.ToggleMap.gameObject.activeSelf,Is.False,"전술지도는 M과 미니맵 더블클릭에서 엽니다.");
-            Key(true);yield return new WaitForSecondsRealtime(.05f);Key(false);yield return new WaitForSecondsRealtime(.05f);
+            yield return TapMapKey(keyboard, Key.M);
             Assert.That(t.IsOpen,Is.True,"연출 뒤에는 동일한 M 입력이 실제 지도를 열어야 합니다.");
             yield return FinishTransition(t);t.Close();yield return FinishTransition(t);
         }
@@ -139,6 +201,8 @@ public sealed class StageTurretCommandHudTests
             events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events){position=position},hits);
         }
         var fieldVitals = hud.GetComponentsInChildren<CombatVitalsGroup>(true);
+        Assert.That(fieldVitals.Any(v => !v.RightEdge), Is.True, "플레이어 체력 표시가 없습니다.");
+        Assert.That(fieldVitals.Any(v => v.RightEdge && v.Secondary != null), Is.True, "CU 체력·전력 표시가 없습니다.");
         float deadline = Time.realtimeSinceStartup + 2;
         while (fieldVitals.Any(vitals => !vitals.Group.blocksRaycasts) && Time.realtimeSinceStartup < deadline)
             yield return null;
@@ -152,6 +216,13 @@ public sealed class StageTurretCommandHudTests
             var clickHandler = UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(hits[0].gameObject);
             Assert.That(clickHandler, Is.Null);
 
+            // CU는 상시 표시되고 고정 버튼이 없습니다. 숨겨진 버튼 좌표는 배경이 받습니다.
+            if (vitals.RightEdge && vitals.Secondary != null)
+            {
+                Assert.That(vitals.Pin.activeInHierarchy, Is.False);
+                continue;
+            }
+            Assert.That(vitals.Pin.activeInHierarchy, Is.True);
             Raycast((RectTransform)vitals.Pin.transform);
             Assert.That(hits.Count, Is.GreaterThan(0));
             Assert.That(hits[0].gameObject, Is.SameAs(vitals.Pin));
@@ -1064,10 +1135,7 @@ public sealed class StageTurretCommandHudTests
         var keyboard=UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
         try
         {
-        UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.M));
-        yield return new WaitForSecondsRealtime(.05f);
-        UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());
-        yield return new WaitForSecondsRealtime(.05f);
+        yield return TapMapKey(keyboard, Key.M);
         Assert.That(t.IsOpen,Is.True,$"Field={hud.HasFieldActor}, HP={hud.LocalPlayer.curHp}, commands={control.CanIssueTurretCommands}, blocked={control.IsBlocked}");
         yield return FinishTransition(t);
         yield return null;
@@ -1117,10 +1185,7 @@ public sealed class StageTurretCommandHudTests
         Assert.That(mapRect.yMin,Is.GreaterThanOrEqualTo(t.WorldBounds.yMin-.02f));
         Assert.That(mapRect.yMax,Is.LessThanOrEqualTo(t.WorldBounds.yMax+.02f));
         Assert.That(t.View.WorldClip.GetComponent<RectMask2D>(),Is.Not.Null);
-        UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.Escape));
-        yield return new WaitForSecondsRealtime(.05f);
-        UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());
-        yield return new WaitForSecondsRealtime(.05f);
+        yield return TapMapKey(keyboard, Key.Escape);
         yield return FinishTransition(t);
         Assert.That(t.IsOpen,Is.False); Assert.That(Object.FindAnyObjectByType<AppRoot>().Screens.Top,Is.Null,"전술 닫기의 Esc는 메뉴 열기로 다시 처리하지 않습니다.");
         Assert.That(stage.FieldTime.Snapshot.Rate,Is.EqualTo(originalRate),"Closing the map releases its temporary limit.");

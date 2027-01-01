@@ -20,7 +20,9 @@ Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제
 
 테스트 씬의 좌측 상단 `ALLY AI DEBUG` 패널에서 `Auto`, `Spanner`, `Cryo`, `DefaultGun`으로 Ally 무기를 고정하거나 자동 선택으로 돌아갈 수 있다. `Lock movement / dash`는 Ally의 일반 이동·이동 사격·대시·공격을 위한 접근 이동을 차단하며, 현재 무기와 목표까지의 거리를 함께 표시한다. 고정 무기도 실제 장착 상태와 공격 가능 조건을 적용한다. 이동 차단 중에도 유효한 사거리 안의 적은 정상 공격한다. `TEST MONSTERS`의 `+1 Slime`, `+5 Slimes`, `-1`, `Clear`로 패널에서 만든 슬라임을 관리한다. `Stop auto spawn (this run)`은 현재 판의 정규 생산을 중지한다.
 
-프로젝트 창에서 `AllyPlayerBehavior.asset`을 더블클릭하면 그래프를 연다. 현재 Graph는 판단 정보 갱신 후 행동 불가 분기를 먼저 확인한다. `Normal`이면 일반 행동 결정 노드가 위험 평가, 후보 비교, 유지·전환을 `Decision.Evaluate()` 한 번으로 처리한다. 일반 행동 결정 뒤 접근 필요 판정이 있다. 접근이 필요한 결과는 MoveToTarget 요청으로 보내고, 접근이 불필요하면 Action Switch로 보낸다. 접근 요청이 실패해도 일반 행동으로 우회하지 않는다. Combat에서 적 후보마다 사거리·사선·접근 가능 여부를 계산하고, 필요한 경우 접근 위치를 전달한다. Follow는 같은 필드의 살아 있고 이동 가능한 사람을 대상으로 설정하며, 추종 거리는 `AllyPlayerFollow`에서 관리한다. 우주선에서는 1.5유닛을 기준으로 직선 추종한다. Combat의 `Attack / Avoid / Reloading`은 Combat 실행부가 관리한다. 무기 선택·공격·재장전·대시는 기존 Player 입력을 사용한다. 탐지 거리는 기본 30 유닛이며 원거리 무기로 Sniper를 설정하고 실제 장착했다면 Sniper의 실제 사거리까지 확장한다. 교전 진입 여유 1 유닛은 `AllyPlayerCombat`에서 관리한다. [아군 Behavior 그래프](../../../Assets/Data/Player/AllyPlayerBehavior.asset)
+프로젝트 창에서 `AllyPlayerBehavior.asset`을 더블클릭하면 그래프를 연다. 현재 Graph는 판단 정보 갱신 후 행동 불가 분기를 먼저 확인한다. `Normal`이면 일반 행동 결정 노드가 위험 평가, 후보 비교, 유지·전환을 `Decision.Evaluate()` 한 번으로 처리한다. 일반 행동 결정 뒤 접근 필요 판정이 있다. 접근이 필요한 결과는 MoveToTarget 요청으로 보내고, 접근이 불필요하면 Action Switch로 보낸다. 접근 요청이 실패해도 일반 행동으로 우회하지 않는다. Follow는 같은 필드의 살아 있고 이동 가능한 사람을 대상으로 설정하며, 추종 거리는 `AllyPlayerFollow`에서 관리한다. 우주선에서는 1.5유닛을 기준으로 직선 추종한다. Combat의 `Attack / Avoid / Reloading`은 Combat 실행부가 관리한다. 무기 선택·공격·재장전·대시는 기존 Player 입력을 사용한다. 탐지 거리는 기본 30 유닛이며 원거리 무기로 Sniper를 설정하고 실제 장착했다면 Sniper의 실제 사거리까지 확장한다. 교전 진입 여유 1 유닛은 `AllyPlayerCombat`에서 관리한다. [아군 Behavior 그래프](../../../Assets/Data/Player/AllyPlayerBehavior.asset)
+
+전투 후보를 갱신할 때 장착 무기와 탄약 상태를 한 번 읽고, 가까운 적부터 사거리·사선·적중 여부를 확인한다. 거리가 같으면 수집 순서를 따른다. 공격 가능한 첫 적을 찾으면 이후 적의 무기 검사를 끝낸다. 위험할 때는 앞서 확인한 유효한 근접 회피 후보도 함께 평가한다. 즉시 공격할 적이 없으면 재장전·근접 이동·접근이 가능한 후보를 기존 방식으로 평가한다. 후보 갱신 주기는 전장 시간 0.3초이며, 후보 무효화·위험 상태 전환·접근 또는 추종 종료 시 다음 판단에서 다시 탐색한다.
 
 `AllyPlayerBrain` Inspector의 Combat Weapons에서 거리별 무기 조합을 설정한다. 기본 조합은 근거리 Spanner, 중거리 CryoBlaster, 원거리 DefaultGun이다. 근거리(Spanner/CryoBlaster), 중거리(CryoBlaster/DefaultGun), 원거리(DefaultGun/Sniper)의 허용 무기를 중복 없이 조합한 네 가지 선택지를 제공한다. Stage 바인딩 시 조합을 전달받은 `AllyPlayerCombat`은 근거리와 중거리 무기의 거리 기준을 사용하여 구간을 결정한다. `SpannerDistance`, `CryoBlasterDistance`, `DefaultGunDistance`는 각각 초기값 4, 8, 30인 인스턴스 프로퍼티다. 유효한 증가 순서를 유지하면서 실행 중 외부 코드로 변경할 수 있으며, 변경 시 다음 판단에서 새 거리 기준과 교전 후보를 적용한다. Sniper는 이전 구간을 벗어난 거리에서 우선하며 실제 사거리까지 교전할 수 있다. 무기고의 실제 장착 상태는 유지하며 설정된 무기를 사용할 수 없으면 교전 가능한 다른 장착 무기를 선택한다. 스패너는 기존 타격 원점·전방 경계·EnemyHurtbox·장애물 검사를 사용하며 탄약과 재장전은 적용하지 않는다. CryoBlaster의 우선 구간과 실제 스프레이 사거리는 별도다. Combat은 실제 CryoBlaster 발사 후 무기를 유지하며 사선이 잠깐 막히면 발사 두 틱 동안 조준을 유지한다. Spanner는 예약 타격과 휘두르기가 끝나면 무기 선택을 다시 평가한다.
 
@@ -30,7 +32,20 @@ Unity에서 `Stage_1_AllyPlayerTest` 씬을 열고 **Play**를 누른다. 실제
 
 Ally가 파괴 터렛을 실제로 타격하면 `TacticalCommandController`가 Ally의 `PlayerInstallationHealthHud`에서 대상을 읽어 화면 안 터렛 카드에 `복구 N%`를 표시한다. 터렛 정보 표시가 켜져 있을 때 호버 없이 표시하며, 로컬 플레이어의 수리·복구 카드가 우선한다.
 
+[`AllyPlayerCrosshair`](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCrosshair.cs)는 접근 중에도 `AllyPlayerBrain.StageAction.Target`을 따라간다. Combat은 적 본체 중심에 조준점, Repair와 Restore는 터렛 받침 중심에 각각 단일 스패너와 교차 스패너를 표시한다. `AllyPlayer.prefab`에서 표식의 그림과 공통 색상(청록색, 알파 0.8)을 설정한다. 표식은 화면에서 38.4×38.4px이며 전장 시야 밖이거나 전술지도·화면 전환으로 월드 표시가 가려지면 숨긴다.
+
 기본총의 Orbit은 적과 가까울수록 한 번에 오래 움직인다. 거리 0~30유닛에서 이동 시간은 0.6초에서 0.3초까지 줄고, 정지 시간은 0.35초다. 기본총의 원호 계산 각도는 기존 계산값의 1.5배로 최대 30°다. 위험할 때는 6유닛 이내의 적을 상대로 안전한 대시 경로를 먼저 확인한다. [플레이어 대시 API](player-dash-api.md)
+
+### 팀 핑과 자율 행동
+
+Ally는 Stage가 `BindStage`와 최초 `StartStageGraph` 사이에 `IAllyPingConsumer.BindAllyPings`로 넘긴 소스를 사용한다. 소스가 없으면 기존 자율 판단을 수행한다. 실제 소스 생성과 주입은 [핑 5종 #795](https://github.com/Team-HJD/unity-6-the-developer/pull/795)에 의존한다. [핑 계약](../../../Assets/Scripts/Core/Contracts/Players/IAllyPingSource.cs)
+
+- 공격·방어 모두 핑 좌표를 `ApproachPosition`으로 삼아 Graph의 기존 `MoveToTarget` 분기로 이동한다. NavMesh가 보정한 끝점에 도착하면 그 위치에서 다음 행동과 목표를 다시 평가한다.
+- 공격 핑에서는 `ObserveMovingTargets()`가 현재 사격 가능한 가장 가까운 적을 고른다. 표적이 있으면 `Action = Combat`과 `Target`을 조준 표시에 전달하고 `AllyPlayerCombat.Tick()`에서 무기 전환·조준·공격을 처리한다. 표적이 사라지면 두 값을 비운다. 이동 여부는 `IsPointMove`로 구분하므로 표적 교체·사망·사선 차단·재장전 중에도 핑 경로와 정체 판정을 유지한다. 스패너는 바로 닿을 때만 사용하고, 적을 따라가거나 Orbit·Seek·대시를 사용하지 않는다.
+- 공격 핑 중 최근 2초 이내에 피격되었거나 체력이 30% 이하이고 6유닛 안에 공격 가능한 적이 있으면 잠시 멈춰 대응한다. 근접 대응이 끝나면 같은 핑의 이동을 재개한다.
+- 후퇴는 `Follow`로 현재 플레이어에게 합류한다. 기존 추종 거리와 도착 허용 범위에 들어오면 후퇴 요청을 끝내고 다음 판단부터 자율 행동을 재개한다.
+- 최초 Graph 시작 시점까지의 요청은 건너뛴다. Core에서 유효한 최신 요청을 한 번 수락하면 전장 시간 5초가 지나도 이동을 계속한다. 새 요청은 이전 요청을 교체하고, 근접 위협에 즉시 대응해야 할 때는 생존을 우선한다. 전장 일시 정지 중에는 이동을 보류한다.
+- 경로 실패, 추종 대상 상실 또는 전장 시간 2초 동안 0.1유닛 미만의 이동이 지속되면 해당 요청을 종료한다. 완료·실패한 번호는 다시 실행하지 않는다. 사망, 플레이어의 전장 이탈, 시계 복원, Stage 해제 시 이전 요청을 폐기한다.
 
 ## Stage 1 동기화
 
@@ -42,7 +57,7 @@ Ally가 파괴 터렛을 실제로 타격하면 `TacticalCommandController`가 A
 | --- | --- |
 | [AllyPlayerGraphActions.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerGraphActions.cs) | 판단 정보 갱신 노드가 Actor의 관측으로 Decision을 호출하고, 행동 불가 판정 노드가 그 결과를 읽는다. 일반 행동 결정 노드가 Evaluate를 한 번 호출한다. 별도 접근 판정에서 MoveToTarget 또는 행동 Switch로 분기하고 Brain에 결과를 전달한다. |
 | [AllyPlayerBrain.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerBrain.cs) | `Awake()`에서 아군 입력 컨트롤러에 조작권을 연결한다. `RequestStageAction()`에서 선택한 상태와 목표를 보관하고, `LateUpdate()`에서 Follow, MoveToTarget 또는 Combat 실행부를 갱신하여 입력으로 전달한다. 상태가 바뀔 때 이전 추종과 입력을 정리한다. |
-| [AllyPlayerCombat.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.cs) (Core) | 전투 상태 관리, `Tick()`에서 회피·무기 교체·재장전·공격 의도 생성, 교전 종료와 상태 초기화. |
+| [AllyPlayerCombat.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.cs) (Core) | 일반 교전은 `Tick()`에서 회피·이동·무기 교체·재장전·공격을 판단한다. 공격 핑은 `TickMovingAttack()`에서 무기와 공격 판단을 재사용한다. |
 | [AllyPlayerCombat.Weapons.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Weapons.cs) | 거리 설정, 무기 조합, 거리별 무기 우선순위와 전환 여유 관리. |
 | [AllyPlayerCombat.Detection.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Detection.cs) | 유효한 적 탐지와 `ObserveCandidates()`를 통한 교전·접근 후보 생성. |
 | [AllyPlayerCombat.Targeting.cs](../../../Assets/Scripts/Features/Player/AllyPlayer/AllyPlayerCombat.Targeting.cs) | 무기 장착·탄약·사거리 관측, 스패너 적중 및 총기 사선 검사. |

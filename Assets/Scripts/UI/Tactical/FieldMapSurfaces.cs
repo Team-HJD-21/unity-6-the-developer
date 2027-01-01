@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TeamHJD.Game.Bootstrap.SceneComposition;
 using TeamHJD.Game.Presentation;
 using TMPro;
 using UnityEngine;
@@ -72,7 +73,9 @@ internal sealed class FieldMapSurfaces : IDisposable
         _mini = new Surface("Local minimap", (RectTransform)view.transform, material, 2);
         _mini.Rect.anchorMin = _mini.Rect.anchorMax = Vector2.one;
         _minimapInput = (LocalMinimapGraphic)_mini.Image;
-        _minimapInput.Configure(style.LocalMapRadius, style.LocalMapCursor, () => view.Owner?.Open());
+        _minimapInput.Configure(style.LocalMapRadius, style.LocalMapCursor,
+            () => view.Owner?.Open(), offset => view.Owner?.BeginMinimapPing(offset),
+            () => view.Owner?.TeamPings?.CanPlace == true);
 
         var scale = AddGraphic<Image>("Map scale plate", _mini.Rect, new Vector2(80, 27));
         scale.sprite = style.Common.Get("panel_surface");
@@ -91,12 +94,10 @@ internal sealed class FieldMapSurfaces : IDisposable
         _player = AddGraphic<TacticalGoalArrow>("Local heading", _mini.Rect, new Vector2(17, 21));
         _player.color = style.Common.Text;
         AddMarkerOutline(_player);
-        _teamPingMarker = AddGraphic<TacticalSymbolGraphic>("Team location ping", _mini.Rect, Vector2.one * 20);
+        _teamPingMarker = AddGraphic<TacticalSymbolGraphic>("Team location ping", _mini.Rect, Vector2.one * 23);
         _teamPingMarker.gameObject.SetActive(false);
-        AddMarkerOutline(_teamPingMarker);
         var fieldRoot = (RectTransform)view.transform;
         _fieldTeamPing = AddGraphic<TacticalSymbolGraphic>("Field team location ping", fieldRoot, Vector2.one * 34);
-        AddMarkerOutline(_fieldTeamPing);
         _fieldTeamPing.gameObject.SetActive(false);
         _fieldPingBearing = AddGraphic<TacticalGoalArrow>("Team ping bearing", _fieldTeamPing.rectTransform, new Vector2(13, 19));
         AddMarkerOutline(_fieldPingBearing);
@@ -195,8 +196,9 @@ internal sealed class FieldMapSurfaces : IDisposable
     {
         Vector2 ping = default;
         float remaining = 0;
+        TeamPingKind kind = default;
         bool show = field && owner.CanRenderFacilityWarnings && owner.TeamPings != null &&
-            owner.TeamPings.TryLatest(true, out ping, out remaining);
+            owner.TeamPings.TryLatest(false, out ping, out remaining, out kind);
         _fieldTeamPing.gameObject.SetActive(show);
         if (!show) return;
         var root = (RectTransform)_view.transform;
@@ -207,19 +209,24 @@ internal sealed class FieldMapSurfaces : IDisposable
             root.rect.xMax - margin, root.rect.yMax - margin);
         var visiblePoint = new Vector2(Mathf.Clamp(point.x, safe.xMin, safe.xMax),
             Mathf.Clamp(point.y, safe.yMin, safe.yMax));
-        var glow = TacticalCommandController.TeamPingColor;
-        glow.a = Mathf.Clamp01(remaining);
         _fieldTeamPing.rectTransform.anchoredPosition = visiblePoint;
-        _fieldTeamPing.rectTransform.localScale = Vector3.one * hudScale;
-        _fieldTeamPing.Set(TacticalSymbolGraphic.Symbol.Capturing, glow);
+        _fieldTeamPing.rectTransform.localScale = Vector3.one * (hudScale * PingPulse(owner, remaining));
+        _fieldTeamPing.SetPing(kind, remaining, owner.ReduceMapMotion);
         _fieldPingBearing.enabled = visiblePoint != point;
         if (_fieldPingBearing.enabled)
         {
             Vector2 direction = (point - visiblePoint).normalized;
-            _fieldPingBearing.color = glow;
+            _fieldPingBearing.color = _fieldTeamPing.color;
             _fieldPingBearing.rectTransform.anchoredPosition = direction * 26;
             Turn(_fieldPingBearing, direction);
         }
+    }
+
+    private static float PingPulse(TacticalCommandController owner, float remaining)
+    {
+        if (owner.ReduceMapMotion) return 1;
+        float age = MatchTeamPings.VisibleSeconds - remaining;
+        return 1 + .24f * Mathf.Max(0, Mathf.Sin(age * 11f)) * Mathf.Clamp01(1 - age * .55f);
     }
 
     private void RenderMini(TacticalCommandController owner, FieldVisibility sight, bool debugReveal, float hudScale, bool compact)
@@ -294,15 +301,15 @@ internal sealed class FieldMapSurfaces : IDisposable
         RenderMiniWarnings(owner, player, radius, size);
         Vector2 ping = default;
         float remaining = 0;
-        bool showPing = owner.TeamPings != null && owner.TeamPings.TryLatest(true, out ping, out remaining);
+        TeamPingKind kind = default;
+        bool showPing = owner.TeamPings != null && owner.TeamPings.TryLatest(false, out ping, out remaining, out kind);
         _teamPingMarker.gameObject.SetActive(showPing);
         if (showPing)
         {
             var position = (ping - player) * (size * .5f / radius);
             _teamPingMarker.rectTransform.anchoredPosition = Vector2.ClampMagnitude(position, size * .5f - 14);
-            var glow = TacticalCommandController.TeamPingColor;
-            glow.a = Mathf.Clamp01(remaining);
-            _teamPingMarker.Set(TacticalSymbolGraphic.Symbol.Capturing, glow);
+            _teamPingMarker.rectTransform.localScale = Vector3.one * PingPulse(owner, remaining);
+            _teamPingMarker.SetPing(kind, remaining, owner.ReduceMapMotion);
         }
 
         void PutMarker(Vector2 at, Sprite sprite, Color tint, float markerSize)

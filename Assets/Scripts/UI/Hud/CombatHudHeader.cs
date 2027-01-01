@@ -98,9 +98,27 @@ public sealed class CombatHudHeader : MonoBehaviour
         int count = _slow != null && _slow.isActiveAndEnabled ? _slow.ActiveEffectCount : 0;
         _slowVisibility.Set(count > 0 ? 1 : 0, Style.SlideSeconds);
         SlowGroup.alpha = _slowVisibility.Tick(Time.unscaledDeltaTime); SlowGroup.blocksRaycasts = count > 0;
+        if (SlowGroup.alpha > 0) PlaceSlowIndicator();
         SlowCount.text = count > 1 ? count.ToString() : "";
         SlowDescription.text = count > 0 ? $"이동 속도 {Mathf.RoundToInt(_slow.SpeedMultiplier * 100)}%" : "";
     }
+    // 감속 툴팁도 포인터를 받으므로 미니맵의 실제 왼쪽 경계 바깥에 배치합니다.
+    private void PlaceSlowIndicator()
+    {
+        var indicator = (RectTransform)SlowGroup.transform;
+        var parent = (RectTransform)indicator.parent;
+        float scale = indicator.localScale.x;
+        float right = -95f * scale;
+        var tactical = _regionSource != null ? _regionSource.Tactical : null;
+        var map = tactical != null ? tactical.LocalMinimap : null;
+        if (map != null && map.gameObject.activeInHierarchy)
+        {
+            Vector3 left = map.TransformPoint(map.rect.xMin, map.rect.center.y, 0);
+            right = Mathf.Min(right, parent.InverseTransformPoint(left).x - parent.rect.xMax - 16f * scale);
+        }
+        indicator.anchoredPosition = new Vector2(right, indicator.anchoredPosition.y);
+    }
+
     private void RefreshConfirmedOccupancy()
     {
         if(_regionSource==null && _owner!=null && Time.unscaledTime>=_nextRegionSearch)
