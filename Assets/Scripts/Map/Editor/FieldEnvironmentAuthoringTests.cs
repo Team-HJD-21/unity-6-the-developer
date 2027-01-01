@@ -36,6 +36,47 @@ public sealed class FieldEnvironmentAuthoringTests
     }
 
     [Test]
+    public void ExtinguishedTotemSurvivesParentDeactivationWithoutEvaluatingAnInactiveAnimator()
+    {
+        var scene = EditorSceneManager.NewPreviewScene();
+        var warnings = new List<string>();
+        void Record(string message, string stack, LogType type)
+        {
+            if (type == LogType.Warning) warnings.Add(message);
+        }
+
+        Application.logMessageReceived += Record;
+        try
+        {
+            var root = new GameObject("Totem", typeof(SpriteRenderer), typeof(Animator));
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var animator = root.GetComponent<Animator>();
+            var glow = new GameObject("Glow");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(glow, scene);
+            glow.transform.SetParent(root.transform);
+            var light = glow.AddComponent<FireTotemLight>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(FireTotemLight).GetField("strength", flags).SetValue(light, 0f);
+            typeof(FireTotemLight).GetField("target", flags).SetValue(light, 0f);
+            var enable = typeof(FireTotemLight).GetMethod("OnEnable", flags);
+            enable.Invoke(light, null); // 편집 모드에서 소등된 토템의 활성화 순서를 재현합니다.
+            Assert.That(animator.enabled, Is.False);
+            root.SetActive(false);
+            typeof(FireTotemLight).GetMethod("OnDisable", flags).Invoke(light, null);
+            Assert.That(animator.enabled, Is.True);
+            root.SetActive(true);
+            enable.Invoke(light, null);
+            Assert.That(animator.enabled, Is.False);
+            Assert.That(warnings, Is.Empty);
+        }
+        finally
+        {
+            Application.logMessageReceived -= Record;
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
     public void InspectorShowsBuiltinSpritesFromBothSheets()
     {
         var defaults = FieldPlayerOcclusionEditor.LoadDefaultSprites();
