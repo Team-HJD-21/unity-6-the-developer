@@ -6,10 +6,21 @@ using UnityEngine;
 
 namespace TeamHJD.Game.Bootstrap.SceneComposition
 {
+    public interface IStageBossRetryInput
+    {
+        bool CanRetry { get; }
+        bool RetryPressed { get; }
+        void PrepareRetry();
+    }
+
     public interface IStageBossBattlePresentation
     {
         Task PlayEntranceAsync(CancellationToken cancellation);
         Task ShowBattleIntroAsync(GameObject boss, string displayName, CancellationToken cancellation);
+        // Host가 이미 연결한 보스의 체력만 읽는다. Guest에서는 전투 판정에 쓰지 않는 표시값이다.
+        bool TryReadBattleHealth(GameObject boss, out int current, out int maximum);
+        void BeginReplicaBattle(GameObject localActor);
+        void ShowReplicaHealth(GameObject boss, string displayName, int current, int maximum);
         Task PlayVictoryAsync(string message, float holdSeconds, CancellationToken cancellation);
         void ResetBattle();
     }

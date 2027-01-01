@@ -1,0 +1,15 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: LaserTurretLV1(Stage7-Volcano)
+  m_Controller: {fileID: 9100000, guid: 6a3d5064f0fe3844c80c0c01452c5d35, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 9336dc0d052802145bb7dde9b986ae74, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: c7171b00e3d34a9e9c00959e0cd0cca5, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: d93669e2ac69e224a82592f676667c3f, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 715421283efc4701b20afe7030d2cf6e, type: 2}

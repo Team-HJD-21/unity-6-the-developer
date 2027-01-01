@@ -1,6 +1,6 @@
-// 필드 시각과 늑대 생존 상태를 직접 지정해 기습 예고, 취소와 재발동 시점을 검사합니다.
+// 중간보스 단계별 분대 설정과 필드 시각 및 늑대 생존에 따른 기습 예고, 취소와 재발동을 검사합니다.
 // 요청 결과를 바꿔 가며 대체 위치 재시도와 같은 검사에서 발동한 다른 이벤트의 실행을 확인합니다.
-// 파일 아래의 Stage_1 통합 테스트는 별도로 실행하며 실제 자동 생산을 확인한 뒤 성공·거절 Wave를 각각 검증합니다.
+// 파일 아래의 Stage_1 통합 테스트는 실제 자동 생산을 확인한 뒤 중간보스 생성과 복수 이벤트 실행을 각각 검증합니다.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +12,7 @@ using TeamHJD.Game.Enemies.Encounter;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEditor.SceneManagement;
 
@@ -49,6 +50,134 @@ public sealed class EncounterEventSpawnTests
         _warnings = 0;
         _ambush = new NightAssassinSpawnPolicy(() => (5, 60, 42, 60), () => _warnings++);
         _region = Region();
+    }
+
+    /// <summary>씬마다 해당 이름의 설정을 조회하고, 잘못된 키나 미등록 씬에는 다른 스테이지의 설정을 반환하지 않아야 합니다.</summary>
+    [Test]
+    public void StageSettings_LoadsOnlyTheSelectedStagesSquads()
+    {
+        var first = StageEncounterSettings.Load("Stage_1");
+        var second = StageEncounterSettings.Load("Stage_2");
+        Assert.That(first, Is.Not.Null);
+        Assert.That(second, Is.Not.Null);
+        Assert.That(second, Is.Not.SameAs(first));
+        Assert.That(first.name, Is.EqualTo("Stage_1"));
+        Assert.That(second.name, Is.EqualTo("Stage_2"));
+        Assert.That(StageEncounterSettings.Load("UnconfiguredStage"), Is.Null);
+        Assert.That(StageEncounterSettings.Load(" "), Is.Null);
+        Assert.That(StageEncounterSettings.Load("../StageSettings/Stage_1"), Is.Null);
+    }
+
+    /// <summary>Stage1의 두 단계가 각각 카탈로그에 등록된 전용 분대를 참조하고 일반 자동 편성에서는 제외되는지 확인합니다.</summary>
+    /// <param name="thresholdPercent">Stage1에서 조회할 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+    /// <param name="squadId">해당 단계에서 사용할 분대의 카탈로그 ID입니다.</param>
+    [TestCase(33, "MidbossSlimePair")]
+    [TestCase(66, "MidbossGoblinMage")]
+    public void Stage1_UsesRegisteredFieldBossSquad(int thresholdPercent, string squadId)
+    {
+        var settings = StageEncounterSettings.Load("Stage_1");
+        Assert.That(settings, Is.Not.Null);
+        Assert.That(EnemySquadPresetCatalog.Load().TryGetPreset(squadId, out var preset), Is.True);
+        Assert.That(thresholdPercent == 33 ? settings.FieldBossSquad33 : settings.FieldBossSquad66, Is.SameAs(preset));
+        Assert.That(preset.ExcludeFromProduction, Is.True);
+    }
+
+    /// <summary>한 단계만 비운 테스트 설정에서 다른 단계의 분대나 이전에 연결한 분대로 대체하지 않는지 확인합니다.</summary>
+    /// <param name="missingThreshold">분대를 지정하지 않을 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+    [TestCase(33)]
+    [TestCase(66)]
+    public void FieldBossPlan_RejectsUnassignedThreshold(int missingThreshold)
+    {
+        var catalog = EnemySquadPresetCatalog.Load();
+        Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        var root = new GameObject("UnassignedFieldBoss");
+        try
+        {
+            var pipeline = new EncounterPipeline(_match, root.AddComponent<EnemySpawnExecutor>(), catalog, new EncounterBudgetSettings());
+            pipeline.BindFieldBossSquads(pair, pair);
+            pipeline.BindFieldBossSquads(missingThreshold == 33 ? null : pair, missingThreshold == 66 ? null : pair);
+
+            Assert.That(pipeline.TryGetFieldBossPlan(missingThreshold, out var plan, out var reason), Is.False);
+            Assert.That(plan, Is.Null);
+            Assert.That(reason, Is.EqualTo($"FieldBossSquadNotAssigned/{missingThreshold}"));
+            int assignedThreshold = missingThreshold == 33 ? 66 : 33;
+            Assert.That(pipeline.TryGetFieldBossPlan(assignedThreshold, out plan, out reason), Is.True, reason);
+            Assert.That(plan.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    /// <summary>단계마다 카탈로그에 등록된 에셋만 허용하고, 지원하지 않는 점유율과 ID만 같은 복제본은 거절합니다.</summary>
+    [Test]
+    public void FieldBossPlan_RequiresTheRegisteredSquadForEachThreshold()
+    {
+        var catalog = EnemySquadPresetCatalog.Load();
+        Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+        var clone = UnityEngine.Object.Instantiate(pair);
+        var root = new GameObject("FieldBossPlan");
+        try
+        {
+            var pipeline = new EncounterPipeline(_match, root.AddComponent<EnemySpawnExecutor>(), catalog, new EncounterBudgetSettings());
+            pipeline.BindFieldBossSquads(pair, null);
+            Assert.That(pipeline.TryGetFieldBossPlan(33, out var plan, out string reason), Is.True, reason);
+            Assert.That(plan.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+            Assert.That(plan.SetCount, Is.EqualTo(1));
+            Assert.That(plan.Origin, Is.SameAs(EncounterSpawnOrigin.Automatic));
+            Assert.That(plan.CompletionPolicy, Is.EqualTo(SpawnCompletionPolicy.RequireAll));
+            Assert.That(pipeline.TryGetFieldBossPlan(34, out _, out reason), Is.False);
+            Assert.That(reason, Is.EqualTo("FieldBossUnsupportedThreshold/34"));
+
+            pipeline.BindFieldBossSquads(clone, pair);
+            Assert.That(pipeline.TryGetFieldBossPlan(33, out _, out reason), Is.False);
+            Assert.That(reason, Is.EqualTo("FieldBossSquadNotInCatalog/33"));
+            Assert.That(pipeline.TryGetFieldBossPlan(66, out plan, out reason), Is.True, reason);
+            Assert.That(plan.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(clone);
+        }
+    }
+
+    /// <summary>서비스가 성공 수량만 반환해도 실제 ID가 없으면 Core에 성공을 알리지 않습니다.</summary>
+    /// <param name="status">권한 거절, 일부 생성, 성공 응답을 각각 재현합니다.</param>
+    [TestCase(EncounterRequestStatus.Unauthorized)]
+    [TestCase(EncounterRequestStatus.PartialSpawn)]
+    [TestCase(EncounterRequestStatus.Spawned)]
+    public void FieldBossRequest_RequiresConfirmedActors(EncounterRequestStatus status)
+    {
+        var root = new GameObject("Field boss request");
+        try
+        {
+            var catalog = EnemySquadPresetCatalog.Load();
+            Assert.That(catalog.TryGetPreset("MidbossSlimePair", out var pair), Is.True);
+            var pipeline = new EncounterPipeline(_match, root.AddComponent<EnemySpawnExecutor>(), catalog, new EncounterBudgetSettings());
+            var requests = new Requests { Status = status };
+            pipeline.BindEvents(requests, _player, () => true);
+            pipeline.BindFieldBossSquads(pair, null);
+            var cause = Guid.NewGuid();
+
+            Assert.That(pipeline.TrySubmitFieldBoss(cause, 66, out _, out var reason), Is.False);
+            Assert.That(reason, Is.EqualTo("FieldBossSquadNotAssigned/66"));
+            Assert.That(requests.Received, Is.Empty);
+            Assert.That(pipeline.TrySubmitFieldBoss(cause, 33, out var actor, out reason), Is.False);
+            Assert.That(actor.IsEmpty, Is.True);
+            Assert.That(reason, Is.EqualTo(status == EncounterRequestStatus.Spawned
+                ? "FieldBossSpawnUnconfirmed/33" : status.ToString()));
+
+            var request = requests.Received.Single();
+            Assert.That(request.Source, Is.EqualTo(EncounterRequestSource.StageProgression));
+            Assert.That(request.Origin, Is.SameAs(EncounterSpawnOrigin.Automatic));
+            Assert.That(request.CauseEventId, Is.EqualTo(cause));
+            Assert.That(request.PresetId.Value, Is.EqualTo(pair.SquadOrder));
+            Assert.That(request.EventPresetSetCount, Is.EqualTo(1));
+            Assert.That(request.UsesAutomaticComposition, Is.False);
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
     private RegionGridSnapshot Region() => RegionGridSnapshot.FromCapturedCells(_match, Guid.NewGuid(), 1,
@@ -263,7 +392,7 @@ public sealed class EncounterEventSpawnTests
     }
 
     /// <summary>대체 위치 처리 중 오류가 나면 첫 응답을 한 번 전달하고 같은 Tick의 다음 이벤트를 제출해야 합니다.</summary>
-    /// <param name="lookupThrows">참이면 탐색 중 예외를 던지고, 거짓이면 자동 위치를 반환해 재요청 생성 단계에서 실패시킵니다.</param>
+    /// <param name="lookupThrows">참이면 탐색 중 예외를 던지고, 거짓이면 즉시 생성만 가능한 이벤트에 지연 생성을 지정해 재요청 생성을 실패시킵니다.</param>
     /// <param name="expectedError">Pipeline이 기록해야 하는 예외의 형식 이름입니다.</param>
     [TestCase(true, nameof(InvalidOperationException))]
     [TestCase(false, nameof(ArgumentException))]
@@ -283,7 +412,7 @@ public sealed class EncounterEventSpawnTests
                 Trigger = EncounterEventTrigger.Tick, IntervalSeconds = 1, Preset = "first",
                 FindAlternative = () => lookupThrows
                     ? throw new InvalidOperationException("Alternative lookup failed")
-                    : EncounterSpawnOrigin.Automatic,
+                    : EncounterSpawnOrigin.AtWorld(new SpawnArea(new BattlefieldPoint(0, 0), 1, 1), SpawnDeliveryMode.AirDrop),
                 OnExecuted = results.Add
             });
             pipeline.Events.Register(new Policy { Trigger = EncounterEventTrigger.Tick, IntervalSeconds = 1, Preset = "next" });
@@ -366,7 +495,7 @@ public sealed class EncounterEventSpawnTests
     }
 }
 
-/// <summary>Stage_1의 실제 Host에서 일반 편성의 성공과 거절이 독립 이벤트의 생성에 미치는 영향을 검사합니다.</summary>
+/// <summary>Stage_1 호스트에서 일반 편성과 독립 이벤트의 관계, 중간보스 분대의 실제 생성을 검사합니다.</summary>
 public sealed class Stage1WaveEventIntegrationTests
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -398,6 +527,30 @@ public sealed class Stage1WaveEventIntegrationTests
         }
     }
 
+    /// <summary>
+    /// 각 테스트가 재생 모드에 진입하기 전에 Stage1 호스트를 준비합니다. 직전 테스트에서 돌아온 씬을 다시 열면
+    /// 같은 에디터 갱신 중에 이미 해제된 물 표면의 미리보기 콜백이 실행될 수 있어 같은 씬은 유지합니다.
+    /// </summary>
+    internal static void PrepareStage1Host()
+    {
+        const string stagePath = "Assets/Scenes/Gameplay/Stage_1.unity";
+        if (SceneManager.sceneCount != 1 || SceneManager.GetActiveScene().path != stagePath)
+            EditorSceneManager.OpenScene(stagePath);
+
+        // 테스트마다 호스트는 새로 시작하며 다른 에디터와 포트가 겹치지 않도록 빈 로컬 포트를 할당받습니다.
+        var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
+        Assert.That(transport, Is.Not.Null, "Stage_1에서 UnityTransport를 찾지 못했습니다.");
+        transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+
+        // 로컬 빌드 프로필에 Stage1이 없으면 Netcode가 재생 직전에 씬 추가를 묻습니다.
+        // 배치 모드에서만 이 안내창의 단일 로그를 확인합니다. 빌드 목록을 바꾸거나 다른 오류를 무시하지 않습니다.
+        var manager = UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
+        if (Application.isBatchMode && manager != null && manager.NetworkConfig.EnableSceneManagement &&
+            UnityEditor.EditorBuildSettings.scenes.Count(scene => scene.path == stagePath) != 1)
+            LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex(
+                "^DisplayDialog: Add Scene to Scenes in Build The current scene was not found in the scenes in build"));
+    }
+
     /// <summary>성공과 실패에 관계없이 통합 테스트에서 시작한 플레이 모드를 종료합니다.</summary>
     [UnityTearDown]
     public System.Collections.IEnumerator StopHost()
@@ -405,16 +558,143 @@ public sealed class Stage1WaveEventIntegrationTests
         if (Application.isPlaying) yield return new ExitPlayMode();
     }
 
+    /// <summary>
+    /// Stage1 호스트가 씬 이름으로 불러온 설정을 그대로 사용해 Core의 이벤트 승인 이후 Enemy 실행 경로를 검사합니다.
+    /// 서로 다른 두 사건에서 첫 처치 대상을 바꿔 킹과 퀸 양쪽의 광폭화와 분대 간 독립성을 확인합니다.
+    /// </summary>
+    /// <returns>호스트의 첫 정규 생산으로 필드 준비를 확인한 뒤 같은 프레임에서 두 분대를 비교합니다.</returns>
+    [UnityTest, Explicit("Stage_1 호스트의 중간보스 분대 설정과 광폭화 검증")]
+    public System.Collections.IEnumerator Stage1_MidbossSlimesSpawnTogetherAndEnrageOnlyTheirPartner()
+    {
+        PrepareStage1Host();
+        yield return new EnterPlayMode();
+        var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
+        Assert.That(binding, Is.Not.Null);
+        yield return WaitForRegularWave(binding);
+        VerifyMidbossSlimes(binding);
+    }
+
+    /// <summary>같은 Stage1 매치에서 두 분대를 차례로 요청합니다. 재요청으로 개체가 늘거나 중복 사망으로 전투가 끝나지 않아야 합니다.</summary>
+    /// <returns>정규 생산을 기다린 뒤 실제 점유율 판정은 생략하고 Core 승인 이후의 분대 요청을 순서대로 실행합니다.</returns>
+    [UnityTest, Explicit("Stage_1 호스트의 33% 슬라임과 66% 고블린 메이지 순차 생성 검증")]
+    public System.Collections.IEnumerator Stage1_SpawnsSlimePairAt33AndGoblinMageAt66()
+    {
+        PrepareStage1Host();
+        yield return new EnterPlayMode();
+        var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
+        Assert.That(binding, Is.Not.Null);
+        yield return WaitForRegularWave(binding);
+
+        var slimes = RequestFieldBoss(binding, 33, Guid.NewGuid());
+        var pair = ResolveSlimePair(slimes);
+        IFieldBossGroupStatus groups = binding;
+        var king = pair.King.GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId;
+        var queen = pair.Queen.GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId;
+        pair.King.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(pair.King.GetComponent<EnemyHealth>().IsDead, Is.True);
+        Assert.That(groups.IsLastMemberDeath(slimes.EventId, king), Is.False);
+        Assert.That(groups.IsLastMemberDeath(slimes.EventId, king), Is.False);
+        Assert.That(RequestFieldBoss(binding, 33, slimes.EventId), Is.SameAs(slimes));
+
+        // 첫 처치 후 재요청이 생존 목록을 초기화하지 않아야 하며 다른 사건의 사망은 무시해야 합니다.
+        pair.Queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(pair.Queen.GetComponent<EnemyHealth>().IsDead, Is.True);
+        Assert.That(groups.IsLastMemberDeath(Guid.NewGuid(), queen), Is.False);
+        Assert.That(groups.IsLastMemberDeath(slimes.EventId, queen), Is.True);
+        Assert.That(groups.IsLastMemberDeath(slimes.EventId, queen), Is.False);
+
+        int beforeMage = binding.ActiveEnemyCount;
+        var mage = RequestFieldBoss(binding, 66, Guid.NewGuid());
+        Assert.That(mage.PresetId, Is.EqualTo("MidbossGoblinMage"));
+        Assert.That(mage.ActorIds, Has.Count.EqualTo(1));
+        Assert.That(slimes.ActorIds.Intersect(mage.ActorIds), Is.Empty);
+        Assert.That(binding.ActiveEnemyCount, Is.EqualTo(beforeMage + 1));
+
+        // 일반 메이지나 다른 개체가 생성된 경우를 구분하기 위해 반환된 ID를 실제 네트워크 중간보스와 대조합니다.
+        var bosses = UnityEngine.Object.FindObjectsByType<GoblinMageBossAbility>(FindObjectsSortMode.None)
+            .Where(actor => actor.GetComponent<EnemyNetworkController>().IsSpawned).ToArray();
+        Assert.That(bosses, Has.Length.EqualTo(1));
+        Assert.That(bosses[0].GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId,
+            Is.EqualTo(mage.ActorIds[0]));
+
+        Assert.That(RequestFieldBoss(binding, 33, slimes.EventId), Is.SameAs(slimes));
+        Assert.That(RequestFieldBoss(binding, 66, mage.EventId), Is.SameAs(mage));
+        Assert.That(binding.ActiveEnemyCount, Is.EqualTo(beforeMage + 1));
+
+        Assert.That(groups.IsLastMemberDeath(mage.EventId, king), Is.False);
+        var mageHealth = bosses[0].GetComponent<EnemyHealth>();
+        mageHealth.TakeDamage(9999);
+        Assert.That(mageHealth.IsDead, Is.True);
+        Assert.That(groups.IsLastMemberDeath(mage.EventId, mage.ActorIds[0]), Is.True);
+        Assert.That(groups.IsLastMemberDeath(mage.EventId, mage.ActorIds[0]), Is.False);
+    }
+
+    /// <summary>호스트에 실제로 연결된 단계별 분대를 조회해 일반 스폰 지점에서 생성을 요청합니다. 테스트용 분대를 주입하지 않습니다.</summary>
+    /// <param name="binding">Stage1의 매치와 전장 상태를 제공하는 호스트 연결부입니다.</param>
+    /// <param name="thresholdPercent">Core가 승인했다고 가정하는 점유율 단계입니다. 단위는 퍼센트입니다.</param>
+    /// <param name="eventId">같은 사건을 재요청할 때 유지하는 식별자입니다.</param>
+    /// <returns>해당 사건의 실제 생성 지점과 개체 ID를 담은 최초 성공 결과입니다.</returns>
+    private static FieldBossSpawnResult RequestFieldBoss(EncounterSceneBinding binding, int thresholdPercent, Guid eventId)
+    {
+        Assert.That(binding.IsServer, Is.True);
+        var region = UnityEngine.Object.FindAnyObjectByType<TeamHJD.Game.Bootstrap.SceneComposition.RegionSceneBinding>().Source.Snapshot;
+        IFieldBossSpawnService service = binding;
+        Assert.That(service.TrySpawnFieldBoss(eventId, thresholdPercent, region, out var representative, out var reason), Is.True, reason);
+
+        // 공통 계약은 대표 ID만 반환합니다. 분대 전체와 재응답을 검증할 때만 실제 실행 기록을 읽습니다.
+        var pipeline = (EncounterPipeline)typeof(EncounterSceneBinding).GetField("_pipeline", Private).GetValue(binding);
+        Assert.That(pipeline.TryGetFieldBossResult(eventId, out var result), Is.True);
+        Assert.That(result.EventId, Is.EqualTo(eventId));
+        Assert.That(pipeline.Executor.SpawnPointList.TryGetSpawnPoint(result.SpawnPointId, out _), Is.True);
+        Assert.That(representative.IsEmpty, Is.False);
+        Assert.That(representative, Is.EqualTo(result.ActorIds[0]));
+        return result;
+    }
+
+    /// <summary>생성 결과의 두 ID가 서로 짝을 맺은 킹과 퀸인지 확인합니다.</summary>
+    /// <param name="result">Stage1의 33% 사건에서 받은 생성 결과입니다.</param>
+    /// <returns>광폭화 전의 킹과 퀸입니다.</returns>
+    private static (SlimeMidbossEnrage King, SlimeMidbossEnrage Queen) ResolveSlimePair(FieldBossSpawnResult result)
+    {
+        Assert.That(result.PresetId, Is.EqualTo("MidbossSlimePair"));
+        Assert.That(result.ActorIds, Has.Count.EqualTo(2));
+        var members = UnityEngine.Object.FindObjectsByType<SlimeMidbossEnrage>(FindObjectsSortMode.None)
+            .Where(actor => actor.IsSpawned && result.ActorIds.Contains(
+                actor.GetComponent<TeamHJD.Game.Presentation.Scene.SceneEntityIdentity>().EntityId)).ToArray();
+        Assert.That(members, Has.Length.EqualTo(2));
+        var king = members.Single(actor => actor.TryGetComponent<SlimeKingSpikeAbility>(out _));
+        var queen = members.Single(actor => actor.TryGetComponent<SlimeQueenVolleyAbility>(out _));
+        Assert.That(king.Partner, Is.SameAs(queen.transform));
+        Assert.That(queen.Partner, Is.SameAs(king.transform));
+        Assert.That(king.IsEnraged || queen.IsEnraged, Is.False);
+        return (king, queen);
+    }
+
+    /// <summary>같은 사건을 다시 요청해도 죽은 파트너가 돌아오지 않고, 광폭화가 다른 분대로 전파되지 않아야 합니다.</summary>
+    /// <param name="binding">두 슬라임 분대를 생성할 Stage1의 호스트 연결부입니다.</param>
+    private static void VerifyMidbossSlimes(EncounterSceneBinding binding)
+    {
+        var first = RequestFieldBoss(binding, 33, Guid.NewGuid());
+        var second = RequestFieldBoss(binding, 33, Guid.NewGuid());
+        Assert.That(first.ActorIds.Intersect(second.ActorIds), Is.Empty);
+        var firstPair = ResolveSlimePair(first);
+        var secondPair = ResolveSlimePair(second);
+        firstPair.King.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(firstPair.Queen.IsEnraged, Is.True);
+        Assert.That(secondPair.Queen.IsEnraged || secondPair.King.IsEnraged, Is.False);
+        secondPair.Queen.GetComponent<EnemyHealth>().TakeDamage(9999);
+        Assert.That(secondPair.King.IsEnraged, Is.True);
+        int survivors = binding.ActiveEnemyCount;
+        Assert.That(RequestFieldBoss(binding, 33, first.EventId), Is.SameAs(first));
+        Assert.That(binding.ActiveEnemyCount, Is.EqualTo(survivors));
+    }
+
     /// <summary>첫 자동 생산을 확인한 뒤 일반 편성 성공과 거절을 한 번씩 유도합니다. 각 Wave에서 이벤트 두 건으로 늑대 네 마리씩, 총 여덟 마리가 생성돼야 합니다.</summary>
     /// <returns>Stage_1의 플레이 모드 진입과 첫 정규 생산을 기다리는 실행 순서입니다.</returns>
     [UnityTest, Explicit("Stage_1 NGO Host에서 정규 생산과 복수 이벤트를 함께 검증")]
     public System.Collections.IEnumerator Stage1_RegularWaveAndRejectedWaveBothSubmitIndependentEvents()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/Gameplay/Stage_1.unity");
-        // 다른 에디터의 Host와 충돌하지 않도록 테스트에서만 빈 로컬 포트를 할당받습니다.
-        var transport = UnityEngine.Object.FindAnyObjectByType<UnityTransport>();
-        Assert.That(transport, Is.Not.Null, "Stage_1에서 UnityTransport를 찾지 못했습니다.");
-        transport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+        PrepareStage1Host();
         yield return new EnterPlayMode();
         var binding = UnityEngine.Object.FindAnyObjectByType<EncounterSceneBinding>();
         Assert.That(binding, Is.Not.Null, "Stage_1에서 EncounterSceneBinding을 찾지 못했습니다.");

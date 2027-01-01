@@ -29,6 +29,7 @@ namespace Map
         [SerializeField] private Sprite[] _additionalOccluders = Array.Empty<Sprite>();
 
         private readonly HashSet<Sprite> _additionalOccluderSprites = new();
+        private readonly Dictionary<Sprite, bool> _occluderCache = new();
         private Tilemap _tilemap;
         private Transform _player;
         private SpriteRenderer _body;
@@ -90,6 +91,8 @@ namespace Map
             Vector3Int min = _tilemap.WorldToCell(center - search);
             Vector3Int max = _tilemap.WorldToCell(center + search);
 
+            Matrix4x4 localToWorld = transform.localToWorldMatrix;
+            Matrix4x4 orientation = _tilemap.orientationMatrix;
             for (int y = min.y; y <= max.y; y++)
             for (int x = min.x; x <= max.x; x++)
             {
@@ -97,7 +100,7 @@ namespace Map
                 if (_tilemap.GetCellCenterWorld(cell).y >= playerSortY) continue;
 
                 Sprite sprite = _tilemap.GetSprite(cell);
-                if (!IsOccluder(sprite) || !OverlapsBody(cell, sprite, center, bodyHalfSize)) continue;
+                if (!IsOccluder(sprite) || !OverlapsBody(cell, sprite, center, bodyHalfSize, in localToWorld, in orientation)) continue;
 
                 _occluding.Add(cell);
             }
@@ -147,11 +150,12 @@ namespace Map
             SetTileColor(tile.Cell, color);
         }
 
-        private bool OverlapsBody(Vector3Int cell, Sprite sprite, Vector2 center, Vector2 bodyHalfSize)
+        private bool OverlapsBody(Vector3Int cell, Sprite sprite, Vector2 center, Vector2 bodyHalfSize,
+            in Matrix4x4 localToWorld, in Matrix4x4 orientation)
         {
-            Matrix4x4 tile = transform.localToWorldMatrix *
+            Matrix4x4 tile = localToWorld *
                 Matrix4x4.Translate(_tilemap.GetCellCenterLocal(cell)) *
-                _tilemap.orientationMatrix * _tilemap.GetTransformMatrix(cell);
+                orientation * _tilemap.GetTransformMatrix(cell);
             Bounds bounds = sprite.bounds;
             Vector3 worldCenter = tile.MultiplyPoint3x4(bounds.center);
             Vector3 right = tile.MultiplyVector(Vector3.right * bounds.extents.x);
@@ -166,7 +170,13 @@ namespace Map
                 RockSprites.Contains(sprite.name));
 
         private bool IsOccluder(Sprite sprite)
-            => IsDefaultOccluder(sprite) || (sprite != null && _additionalOccluderSprites.Contains(sprite));
+        {
+            if (sprite == null) return false;
+            if (_occluderCache.TryGetValue(sprite, out bool result)) return result;
+            result = IsDefaultOccluder(sprite) || _additionalOccluderSprites.Contains(sprite);
+            _occluderCache.Add(sprite, result); // 같은 스프라이트의 이름은 타일마다 다시 읽지 않는다.
+            return result;
+        }
 
         private void SetTileColor(Vector3Int cell, Color color)
         {

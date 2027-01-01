@@ -26,7 +26,7 @@ channel.skip,,건너뛰기
 hud.status.title,,플레이어 상태창
 hud.status.details,,"I를 눌러 레벨, 경험치, 능력치와 받을 수 있는 보상을 확인하세요. 상태창을 닫으면 다음 안내로 넘어가요."
 hud.tactical.title,,전술지도
-hud.tactical.details,,M을 눌러 제어장치와 포탑의 위치를 확인하세요. 지도가 열린 뒤 닫으면 다음 안내로 넘어가요.
+hud.tactical.details,,M을 눌러 전술지도를 열고 위치 이동과 포탑 해금·가동 방법을 확인하세요.
 hud.health.title,,플레이어 체력
 hud.health.details,,왼쪽 아래는 내 체력이에요. 체력이 다 떨어지면 쓰러져요. 이동 중 Space로 적의 공격을 피하세요.
 hud.controlUnit.title,,제어장치와 전력
@@ -71,3 +71,8 @@ capture.connected,,한 칸 확보! 다음 칸으로 전선이 이어집니다.
 capture.paused,,점유 중단 {0}%   ·   칸 안의 슬라임을 처치하세요.
 capture.fight,,다음 칸 점유 {0}%   ·   슬라임 {1}마리를 막으세요.
 capture.progress,,다음 칸 점유 {0}%   ·   칸 밖에서도 진행돼요.
+hud.map.player,,플레이어 버튼을 누르면 지도가 내 위치로 이동해요.
+hud.map.controlUnit,,CU 버튼을 누르면 지도가 제어장치 위치로 이동해요.
+hud.map.selectTurret,,지도에서 포탑을 클릭하면 아래에 조작 버튼과 포탑 상태가 표시돼요.
+hud.map.unlockTurret,,"실전에서는 CU 주변 첫 구역의 포탑이 처음부터 해금돼요.\nCU에서 이어진 전선이 다음 구역에 닿으면 그 구역의 포탑도 해금돼요."
+hud.map.toggleTurret,,켜기·끄기로 포탑 전원을 바꿔요. 포탑을 켜려면 전력이 필요해요.

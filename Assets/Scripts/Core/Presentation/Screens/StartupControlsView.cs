@@ -18,6 +18,26 @@ namespace TeamHJD.Game.Presentation
         private Coroutine _intro;
         private Vector2 _home;
         private int _previousFrameRate;
+        private CanvasGroup _logoGroup, _versionGroup;
+
+        // 로고와 버전은 배경 Canvas 아래에, 시작 버튼은 별도 Canvas에 있습니다.
+        // 배경과 로고 Animator를 끄면 복귀 때 시작 연출까지 다시 재생됩니다.
+        internal void SetSosCover(float coverage, bool restoreInput = false)
+        {
+            if (!IsRevealed) return;
+            if (_logoGroup == null && IntroLogo != null) _logoGroup = FadeGroup(IntroLogo);
+            if (_versionGroup == null && VersionLabel != null) _versionGroup = FadeGroup(VersionLabel);
+            float alpha = 1 - Mathf.Clamp01(coverage);
+            if (_logoGroup != null) _logoGroup.alpha = alpha;
+            if (_versionGroup != null) _versionGroup.alpha = alpha;
+            if (Group == null) return;
+            Group.alpha = alpha;
+            // 전환 첫 프레임은 타이틀이 보여도 뒤쪽 버튼을 누를 수 없어야 합니다.
+            Group.interactable = Group.blocksRaycasts = restoreInput;
+        }
+
+        private static CanvasGroup FadeGroup(Component target) =>
+            target.TryGetComponent<CanvasGroup>(out var group) ? group : target.gameObject.AddComponent<CanvasGroup>();
         private void Awake()
         {
             if (Content != null) _home = Content.anchoredPosition;

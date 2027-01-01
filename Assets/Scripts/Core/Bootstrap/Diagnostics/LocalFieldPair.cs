@@ -87,6 +87,12 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     $"partner={binding.FieldPartner.Value.Player.Value} build={App.buildGUID}");
                 // 무인 실행만 종료한다. 창을 띄운 경우 매치 수명은 게임에 맡긴다.
                 bool capture = Array.IndexOf(args, "--core-play-capture") >= 0;
+                if (App.isBatchMode && Array.IndexOf(args, "--core-play-rescue") >= 0)
+                {
+                    // 구조 입력 검사는 실제 Player가 있는 개발 빌드 전용 관찰자가 담당한다.
+                    await Task.Delay(60000, deadline.Token);
+                    throw new TimeoutException("Rescue verification did not complete.");
+                }
                 if (App.isBatchMode && Array.IndexOf(args, "--core-play-roundtrip") >= 0)
                 {
                     await LocalFieldRoundTrip.Run(app, host, deadline.Token);
@@ -117,15 +123,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         }
 
         // 숨겨진 Windows Player의 화면 버퍼는 검게 남을 수 있어 실제 카메라와 HUD를 한 프레임만 별도 출력합니다.
-        private static void CaptureField(string path)
+        internal static void CaptureField(string path, int width = 0, int height = 0)
         {
             Camera camera = Camera.main;
             if (camera == null) throw new InvalidOperationException("No field camera.");
             var previous = camera.targetTexture;
             var active = RenderTexture.active;
-            var target = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32);
-            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
-            var overlays = new System.Collections.Generic.List<(Canvas canvas, Camera camera, float distance)>();
+            var target = RenderTexture.GetTemporary(width > 0 ? width : Screen.width, height > 0 ? height : Screen.height,
+                24, RenderTextureFormat.ARGB32);
+            var pixels = path == null ? null : new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var overlays = new System.Collections.Generic.List<(Canvas canvas, Camera camera, float distance, float scale)>();
             var sorting = new System.Collections.Generic.List<(Canvas canvas, int layer, int order)>();
             // Overlay를 카메라에 붙이면 기본 레이어의 월드 스프라이트가 HUD 위에 그려질 수 있습니다.
             // 캡처 중에만 HUD 사이의 기존 순서를 유지하면서 맨 위 정렬 레이어에 올립니다.
@@ -139,13 +146,15 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 foreach (var canvas in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
                 {
                     if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
-                    overlays.Add((canvas, canvas.worldCamera, canvas.planeDistance));
+                    overlays.Add((canvas, canvas.worldCamera, canvas.planeDistance, canvas.scaleFactor));
                     foreach (var child in canvas.GetComponentsInChildren<Canvas>(true))
                         if (child == canvas || child.overrideSorting)
                             sorting.Add((child, child.sortingLayerID, child.sortingOrder));
                     canvas.renderMode = RenderMode.ScreenSpaceCamera;
                     canvas.worldCamera = camera;
                     canvas.planeDistance = Mathf.Max(1f, camera.nearClipPlane + .1f);
+                    // 일괄 검사에서 Game View가 작아도 지정한 폭에 맞춰 같은 기준 좌표를 렌더링합니다.
+                    if (width > 0) canvas.scaleFactor *= (float)width / Screen.width;
                 }
                 foreach (var item in sorting)
                 {
@@ -154,6 +163,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
+                if (path == null) return;
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
@@ -165,6 +175,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     overlay.canvas.planeDistance = overlay.distance;
                     overlay.canvas.worldCamera = overlay.camera;
                     overlay.canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    overlay.canvas.scaleFactor = overlay.scale;
                 }
                 foreach (var item in sorting)
                 {

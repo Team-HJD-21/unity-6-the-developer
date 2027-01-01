@@ -45,7 +45,9 @@ public sealed class FieldTurretCampaignSaveTests
         int remaining;
         using (var save = OpenGrowth(store, host, author))
         {
-            Assert.That(author.GetComponent<PlayerExperience>().AddExperience(3900), Is.True);
+            var experience = author.GetComponent<PlayerExperience>();
+            int required = checked((int)experience.RemainingToLevel(6)); // 연구 구매에 필요한 토큰 5개를 현재 성장 곡선으로 준비합니다.
+            Assert.That(experience.AddExperience(required), Is.True);
             Assert.That(author.GetComponent<PlayerBaseStats>().TryClaimAllRewards(), Is.True);
             int earned = skills.Tokens;
             Assert.That(earned, Is.GreaterThanOrEqualTo(5));

@@ -37,6 +37,7 @@ namespace TeamHJD.Game.Bootstrap
         private string _pendingRoomReturnDoorName;
         private Transform _pendingRoomReturnDoor;
         public bool IsInitialized => !_isDisposed && Services != null;
+        public bool IsSceneCoverVisible => _screenPresenter?.IsSceneCoverVisible == true;
         private AppScreenPresenter _screenPresenter;
         private SpaceshipTravelService _spaceshipTravel;
         private IDisposable _completionSubscription;
@@ -172,6 +173,7 @@ namespace TeamHJD.Game.Bootstrap
                 Services.PumpNetwork();
                 RenderGameplaySoundtrack();
                 Audio?.SetPauseMusicMix(Services.Screens.IsMenuOpen);
+                TickSos();
                 _screenPresenter?.Render();
             }
         }
@@ -207,6 +209,7 @@ namespace TeamHJD.Game.Bootstrap
                 throw new InvalidOperationException("AppRoot has already been initialized.");
 
             Services = services ?? throw new ArgumentNullException(nameof(services));
+            if (Services.Platform is ISosLobbyService sos) _sos = new SosSession(sos);
             if (Services.Platform is SteamPlatformService steam) steam.SignedIn += OnSteamSignedIn;
             DisplaySettings = new UiDisplaySettings();
             AudioSettings = new GameAudioSettings();
@@ -232,6 +235,7 @@ namespace TeamHJD.Game.Bootstrap
                     () => _activeMission?.Recovery, UseMissionSafetyAsync,
                     TryPauseSoloMatchFromMenu, IsSharedMatchRunning, RetryPlatformFromScreenAsync,
                     ReadHubParty, ChangeHubPartyAsync);
+            if (_sos != null) _screenPresenter?.BindSos(_sos, StartFromMainMenuAsync);
         }
 
         // Scene 조립부의 권위 시계를 현재 Match와 함께 보관합니다. 저장·복귀가 없어도 사용합니다.
@@ -267,9 +271,9 @@ namespace TeamHJD.Game.Bootstrap
 
         public bool CanPlanDuringTacticalPause() => _currentMatchTime?.IsPausedOnlyBy(TacticalMapPause) == true;
 
-        // 포털의 실제 Scene/actor 이동은 완전 암전 구간에서만 실행합니다.
+        // 우주선 출입은 공용 로딩 화면이 전환 전체를 덮는 동안 실행합니다.
         internal Task FadeSpaceshipTravelAsync(Func<Task> move)
-            => FadeSceneTravelAsync(move, destroyCancellationToken);
+            => FadeSceneTravelAsync(move, destroyCancellationToken, showLoading: true);
 
         public void PrepareRoomHubReturn(GameObject hubRoot, string destinationSceneName, string destinationDoorName)
         {
@@ -314,7 +318,10 @@ namespace TeamHJD.Game.Bootstrap
         private bool _sceneTravelMusicActive;
 
         /// <summary>Scene 이동 소유자가 BGM과 화면을 암전한 동안 이동합니다. 실패·취소 뒤에도 자기 음량을 복구합니다.</summary>
-        public async Task FadeSceneTravelAsync(Func<Task> move, CancellationToken cancellation = default)
+        public Task FadeSceneTravelAsync(Func<Task> move, CancellationToken cancellation = default) =>
+            FadeSceneTravelAsync(move, cancellation, showLoading: false);
+
+        private async Task FadeSceneTravelAsync(Func<Task> move, CancellationToken cancellation, bool showLoading)
         {
             ThrowIfUnavailable();
             if (_screenPresenter == null) throw new InvalidOperationException("Scene fade requires the App screen presenter.");
@@ -335,7 +342,7 @@ namespace TeamHJD.Game.Bootstrap
                         if (Audio != null && !destroyCancellationToken.IsCancellationRequested)
                             fadeIn = Audio.FadeSceneMusicAsync(1, .3f, destroyCancellationToken);
                     }
-                }, lifetime.Token);
+                }, lifetime.Token, showLoading);
             }
             finally
             {
@@ -515,6 +522,7 @@ namespace TeamHJD.Game.Bootstrap
             if (_isDisposed)
                 return;
             _isDisposed = true;
+            _sos?.Dispose();
             FinishAllyTravel();
             ForgetAlly();
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -664,6 +672,8 @@ namespace TeamHJD.Game.Bootstrap
                 Screens.ClosePlatformFailure();
                 return;
             }
+            // 메인에서 대기 중인 대원을 출격 준비가 끝난 것으로 알리지 않습니다.
+            if (_sos?.Ready == true) _sos.SetReady(_sos.Directory.CurrentLobby, false);
             if (GameFlow != null) await GameFlow.OpenMainMenuAsync();
             else await ReplaceGameplaySceneAsync(DefaultMainMenuScene);
             CompleteMissionRecovery();
@@ -722,6 +732,7 @@ namespace TeamHJD.Game.Bootstrap
         {
             if (_isDisposed || Services == null)
                 return "App is stopping.";
+            if (_sos?.Busy == true || _openingLobby) return "SOS 연결 중입니다.";
             if (_spaceshipTravel?.IsTransitioning == true && !_spaceshipTravel.IsLaunchingMission)
                 return "우주선 출입 중입니다. 이동이 끝난 뒤 요청하세요.";
             // 직접 실행한 Stage에서 연결을 시작하기 전에는 로그인 없이도 시작 화면으로 나갈 수 있다.

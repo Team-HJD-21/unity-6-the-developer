@@ -10,8 +10,10 @@ namespace TeamHJD.Game.Tests.EditMode
     {
         private static readonly PlayerId A = new("a"), B = new("b"), C = new("c");
         private sealed class Clock : IMatchClock { public double Now; public double ElapsedSeconds => Now; }
-        private sealed class Actor : IPlayerRescueActor
+        private sealed class Actor : IPlayerRescueActor, ISafetyRecoveryParticipant
         {
+            public int Recoveries;
+            public void OnSafetyRecoveryCompleted() => Recoveries++;
             public bool Alive = true, Available = true, Interact = true;
             public double X, Ratio; public int Revived;
             public bool TryCaptureRescue(out PlayerInteractionSnapshot snapshot)
@@ -20,6 +22,27 @@ namespace TeamHJD.Game.Tests.EditMode
         }
         private static MatchRecovery Create(MissionRecoveryLedger ledger, Clock clock, params PlayerId[] roster)
             => new(ledger, clock, () => true, roster, new MissionRecoverySettings());
+
+        [Test]
+        public void LateHeldPacketAndReplacedTargetCannotResumePreviousHold()
+        {
+            var clock = new Clock();
+            using var recovery = Create(new MissionRecoveryLedger(), clock, A, B);
+            var down = new Actor { Alive = false };
+            recovery.Register(A, down);
+            recovery.Register(B, new Actor());
+            Assert.That(recovery.SetRescueHeld(B, A, true), Is.True);
+            clock.Now = 4;
+            // 같은 프레임에서 입력이 Pump보다 먼저 처리되어도 유실된 4초를 누적하지 않는다.
+            recovery.SetRescueHeld(B, A, true);
+            recovery.Pump();
+            Assert.That(down.Revived, Is.Zero);
+            clock.Now += .2;
+            Assert.That(recovery.HoldProgress(B), Is.GreaterThan(0));
+            recovery.Unregister(A);
+            recovery.Register(A, new Actor { Alive = false });
+            Assert.That(recovery.HoldProgress(B), Is.Zero);
+        }
 
         [Test]
         public void ContinuousValidHoldRevivesOnceAtThirtyPercentWithoutRefundingTeamTime()
@@ -31,6 +54,7 @@ namespace TeamHJD.Game.Tests.EditMode
             for (int i = 1; i <= 30; i++)
             { clock.Now = i / 10d; recovery.SetRescueHeld(A, B, true); recovery.Pump(); }
             Assert.That(down.Revived, Is.EqualTo(1)); Assert.That(down.Ratio, Is.EqualTo(.3));
+            Assert.That(down.Recoveries, Is.Zero);
             Assert.That(recovery.CanCaptureWorld, Is.True);
             Assert.That(ledger.RescueSeconds, Is.EqualTo(57).Within(.00001));
             clock.Now = 10; recovery.Pump(); Assert.That(down.Revived, Is.EqualTo(1));
@@ -125,11 +149,15 @@ namespace TeamHJD.Game.Tests.EditMode
             using var recovery = Create(ledger, clock, A); recovery.Register(A, player);
             recovery.AdoptPendingRecovery(failure);
             Assert.Throws<InvalidOperationException>(() => recovery.CompleteRecovery(failure));
+            Assert.That(player.Recoveries, Is.Zero);
             Assert.That(ledger.PendingFailure, Is.EqualTo(failure));
             Assert.That(ledger.SafetyUses, Is.EqualTo(1));
             Assert.That(recovery.AcceptSafety(), Is.True);
             Assert.That(ledger.SafetyUses, Is.EqualTo(1));
             player.Alive = true; recovery.CompleteRecovery(failure);
+            Assert.That(player.Recoveries, Is.EqualTo(1));
+            Assert.Throws<InvalidOperationException>(() => recovery.CompleteRecovery(failure));
+            Assert.That(player.Recoveries, Is.EqualTo(1));
             Assert.That(ledger.RescueSeconds, Is.EqualTo(45));
             Assert.That(ledger.SafetyUses, Is.EqualTo(1));
             Assert.That(ledger.PendingFailure, Is.EqualTo(Guid.Empty));

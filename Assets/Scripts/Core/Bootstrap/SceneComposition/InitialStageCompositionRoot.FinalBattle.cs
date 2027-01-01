@@ -16,7 +16,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         internal bool CanPrepareFinalBossScene => _finalBossTransition?.IsPrepared == true && _finalBossTransition.IsCurrent;
 
         /// <summary>Host의 실제 Scene 전환 소유자가 호출합니다. 반환 뒤 기존 SceneTransitions.LoadAsync로 같은 Match의 보스 Scene을 준비합니다.</summary>
-        /// <remarks>완료/원복까지 범위를 유지합니다. Stage1은 도착 후 시작 저장, 다른 호출자는 기존 전체 저장 선행을 사용합니다.</remarks>
+        /// <remarks>완료/원복까지 범위를 유지합니다. Stage1은 전장 안전장치, 다른 호출자는 전체 저장이 완료된 뒤에만 보스방을 엽니다.</remarks>
         public async Task<FinalBossTransition> PrepareFinalBossTransitionAsync(MatchId match, CancellationToken cancellation = default)
         {
             if (match != _ownedMatchId || !CanPrepareFinalBattle() || !(_matchHost is AppRoot app))
@@ -29,9 +29,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             FinalBossTransitionError = null;
             try
             {
-                if (enableStage1BossFlow) transition.PrepareScene();
-                else await transition.PrepareAsync(new CheckpointSlot("stage-" + _recoveryLedger.RunId.ToString("N") + "-before-final"),
-                    SaveStageCheckpointAsync);
+                var slot = new CheckpointSlot("stage-" + _recoveryLedger.RunId.ToString("N") + "-before-final");
+                await transition.PrepareAsync(slot, enableStage1BossFlow ? SaveBossStartAsync : SaveStageCheckpointAsync);
                 return transition;
             }
             catch (Exception error)
@@ -48,7 +47,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
 
         private bool CanPrepareFinalBattle() => HasCurrentMatch && !_restoringCheckpoint &&
             _coordinator?.IsGameplayRunning == true && Recovery?.CanCaptureWorld == true &&
-            Recovery.IsRecoveryPending != true && _coordinator.StageProgression?.Snapshot.CanEnterFinalBattle == true;
+            Recovery.IsRecoveryPending != true && Checkpoints?.IsBusy != true &&
+            _coordinator.StageProgression?.Snapshot.CanEnterFinalBattle == true;
 
         private void PumpFinalBossTransition()
         {

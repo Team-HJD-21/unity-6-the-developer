@@ -48,7 +48,7 @@ public sealed partial class EncounterSceneBinding : ICheckpointParticipant, IChe
         var target = codec.Read(section, section.Version, r => ReadEncounter(r, codec, section.Version));
         var restoreEvents = _pipeline.PrepareEventRestore(target.Events, codec);
         var backup = CaptureEncounter(codec);
-        var rollbackEvents = _pipeline.PrepareEventRestore(backup.Events, codec);
+        var rollbackEvents = _pipeline.PrepareEventRestore(backup.Events, codec, rollback: true);
         // 역순 롤백에서는 적이 Encounter보다 늦게 복원됩니다.
         // 복원과 롤백 모두 적이 다시 생성된 뒤 정책이 생존 여부를 읽도록 참조 연결 단계에서 적용합니다.
         return new CheckpointRestoreStep(() => ApplyEncounter(target), () => ApplyEncounter(backup),

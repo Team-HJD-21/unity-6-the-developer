@@ -12,7 +12,7 @@ public static class PlayerBarrierPlacementRules
         {
             if (hit == null || hit.isTrigger || hit.gameObject.scene != player.scene) continue;
             int layer = hit.gameObject.layer;
-            if (layer == LayerMask.NameToLayer("Bullet") || layer == LayerMask.NameToLayer("PlayerHitBox") ||
+            if (layer == LayerMask.NameToLayer("Bullet") || layer == LayerMask.NameToLayer("PlayerHurtbox") ||
                 layer == LayerMask.NameToLayer("EnemyProjectile")) continue;
             if (layer == LayerMask.NameToLayer("PlayerFeetBox") || layer == LayerMask.NameToLayer("Enemy") ||
                 hit.GetComponentInParent<PlayerInputHandler>() != null || hit.GetComponentInParent<EnemyHealth>() != null ||

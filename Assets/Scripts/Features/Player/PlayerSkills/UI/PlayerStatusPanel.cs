@@ -150,12 +150,23 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         RefreshValues();
         _pause = FindFirstObjectByType<AppRoot>()?.TryPauseMatchFromPlayerStatus();
         _panelRoot.SetActive(true);
+        FitDebugPanel();
         // 활성화 이후 분리해야 필드 등장 마스크/부모 CanvasGroup의 숨김을 상속하지 않습니다.
         var rootCanvas = GetComponent<Canvas>();
         if (rootCanvas != null) rootCanvas.enabled = true;
         var panelCanvas = _panelRoot.GetComponent<Canvas>();
         if (panelCanvas != null) panelCanvas.overrideSorting = true;
         return true;
+    }
+
+    internal void FitDebugPanel()
+    {
+        if (!_debugPanel || !PlayerProgressionDebugPanel.IsAvailable) return;
+        var window = (RectTransform)_panelRoot.transform;
+        var debug = (RectTransform)_debugPanel.transform;
+        float margin = (((RectTransform)window.parent).rect.width / window.localScale.x - window.rect.width) * .5f;
+        float scale = (margin - debug.anchoredPosition.x - 6) / debug.rect.width;
+        debug.localScale = Vector3.one * Mathf.Clamp(scale, .45f, 1); // 본창은 중앙에 두고 오른쪽 여백에 맞춰 디버그 메뉴만 축소
     }
 
     public void Close()

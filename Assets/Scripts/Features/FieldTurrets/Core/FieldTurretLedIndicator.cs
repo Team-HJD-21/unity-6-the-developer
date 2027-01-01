@@ -55,13 +55,14 @@ namespace TeamHJD.Game.FieldTurrets
         private void RefreshSprite()
         {
             if (_turret == null) return;
-            bool locked = _turret.IsLocked;
-            bool activated = !locked && _turret.IsActivated && !_turret.IsDestroyed;
-            Sprite sprite = locked ? _lockedSprite : activated ? _onSprite : _offSprite;
+            bool locked = _turret.VisualLocked;
+            bool destroyed = _turret.VisualDestroyed;
+            bool activated = !locked && !destroyed && _turret.VisualActive;
+            Sprite sprite = locked || destroyed ? _lockedSprite : activated ? _onSprite : _offSprite;
 
             if (_light != null)
             {
-                bool emit = !locked && !_turret.IsDestroyed && sprite != null;
+                bool emit = !locked && !destroyed && sprite != null;
                 Color lightColor = activated ? ActiveLightColor : _offLightColor;
                 if (emit && _light.color != lightColor)
                     _light.color = lightColor;

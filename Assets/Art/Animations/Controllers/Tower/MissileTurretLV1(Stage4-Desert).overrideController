@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MissileTurretLV1(Stage4-Desert)
+  m_Controller: {fileID: 9100000, guid: 60966f7cea2cb49699d026219bd5d72a, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 247efdbb380ce4fd694a315e7a8fb8db, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 7104b26edeaa4cf39f600af745f28e23, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 657dc8aa4b6cb134ca99e64381bc44ce, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 7104b26edeaa4cf39f600af745f28e23, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 7e2a33ac2e663450bb2fd62bbcc98f54, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 7104b26edeaa4cf39f600af745f28e23, type: 2}

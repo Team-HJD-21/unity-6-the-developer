@@ -50,6 +50,28 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             return lease;
         }
 
+        // 연결 수명과 별개로 현재 등록된 실제 개체를 반환합니다. 같은 슬롯의 대체 개체도 여기에 등록됩니다.
+        public IReadOnlyDictionary<PlayerId, GameObject> CaptureActors()
+        {
+            var actors = new Dictionary<PlayerId, GameObject>(_actors.Count);
+            foreach (var lease in _actors) actors.Add(lease.Player, lease.Actor);
+            return actors;
+        }
+
+        // 같은 PlayerId가 재등록될 수 있다. 씬 이동을 시작한 실제 개체와 현재 등록을 함께 확인한다.
+        public bool MatchesArrival(IReadOnlyDictionary<PlayerId, GameObject> party, Scene destination)
+        {
+            if (_disposed || party == null || party.Count == 0 || party.Count != _actors.Count ||
+                !destination.IsValid() || !destination.isLoaded) return false;
+            foreach (var lease in _actors)
+            {
+                var actor = lease.Actor;
+                if (actor == null || !party.TryGetValue(lease.Player, out var expected) ||
+                    actor != expected || actor.scene != destination) return false;
+            }
+            return true;
+        }
+
         /// <summary>같은 씬에 등록된 살아 있는 필드 참가자의 권위 위치를 읽습니다.</summary>
         public List<PlayerSpatialInput> CaptureLivingFieldPlayers(Scene scene)
         {
@@ -75,6 +97,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             private MatchFieldSceneScope _owner;
             private readonly MatchPresenceService.Registration _registration;
             private readonly MonoBehaviour _interaction;
+
+            public PlayerId Player => _registration.PlayerId;
+            public GameObject Actor => _actor != null ? _actor.gameObject : null;
 
             public ActorLease(MatchFieldSceneScope owner, PlayerMatchPresence actor,
                 MatchPresenceService.Registration registration, MonoBehaviour interaction)

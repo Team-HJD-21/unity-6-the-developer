@@ -12,7 +12,7 @@ namespace TeamHJD.Game.Infrastructure
     public sealed class NgoNetworkSession : INetworkSession, INetworkConnectionStatus
     {
         // v3는 동료 상태 패킷에 감속 배율과 속박 여부를 함께 보냅니다.
-        public const ushort CoreProtocolVersion = 3;
+        public const ushort CoreProtocolVersion = 5;
         private readonly NetworkManager _manager;
         private bool _ownsConnection;
         private bool _isDisposed;

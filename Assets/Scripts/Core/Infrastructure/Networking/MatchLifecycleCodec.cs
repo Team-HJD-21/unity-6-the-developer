@@ -48,10 +48,13 @@ namespace TeamHJD.Game.Infrastructure
             if (signal.MatchId.IsEmpty || signal.DescriptorId == Guid.Empty) throw new ArgumentException("Invalid signal.", nameof(signal));
             if ((kind == MatchLifecycleSignalKind.Completed) != (signal.Completion != null))
                 throw new ArgumentException("Only a Completed signal must contain a final completion.", nameof(signal));
+            if (signal.Skills != null && kind != MatchLifecycleSignalKind.Ready)
+                throw new ArgumentException("Only a Ready signal can publish a skill loadout.", nameof(signal));
             using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, Utf8, true);
             writer.Write(Magic); writer.Write((byte)((int)kind + 1));
             WriteText(writer, signal.MatchId.Value); writer.Write(signal.DescriptorId.ToByteArray());
             if (signal.Completion != null) WriteCompletion(writer, signal.Completion);
+            signal.Skills?.Write(writer);
             return Finish(stream);
         }
         public static void Decode(byte[] bytes, out NetworkMatchDescriptor descriptor,
@@ -96,7 +99,8 @@ namespace TeamHJD.Game.Infrastructure
                     var match = new MatchId(ReadText(reader));
                     Guid preparation = ReadGuid(reader);
                     signal = new MatchLifecycleSignal(match, preparation,
-                        kind == MatchLifecycleSignalKind.Completed ? ReadCompletion(reader, match) : null);
+                        kind == MatchLifecycleSignalKind.Completed ? ReadCompletion(reader, match) : null,
+                        kind == MatchLifecycleSignalKind.Ready && stream.Position < stream.Length ? MatchSkillLoadout.Read(reader) : null);
                 }
                 else throw new FormatException("Unknown message kind.");
                 if (stream.Position != stream.Length) throw new FormatException("Unexpected trailing payload.");

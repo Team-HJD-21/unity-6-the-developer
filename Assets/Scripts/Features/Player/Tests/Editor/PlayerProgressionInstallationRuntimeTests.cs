@@ -7,6 +7,7 @@ using TeamHJD.Game.Application;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Infrastructure;
+using TeamHJD.Game.Presentation;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEditor;
 using UnityEngine;
@@ -83,6 +84,55 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     }
 
     [UnityTest]
+    public IEnumerator ExperienceMigratesFractionAndRoundTripsHighestStageWithoutGrantingRewards()
+    {
+        using (var old = ExperienceStep(350)) old.Apply();
+        Assert.That(_experience.Level, Is.EqualTo(4));
+        Assert.That(_experience.Progress, Is.EqualTo(.5f));
+        PlayerSkillResearchTestHub.Reach(_research, 3, 4);
+        var writer = (ICheckpointParticipant)_experience;
+        var saved = writer.Capture(_context, _codec);
+        using (var old = ExperienceStep(0)) old.Apply();
+        Assert.That(_experience.HighestStage, Is.EqualTo(1));
+        using (var step = writer.PrepareRestore(RestoreContext(saved), saved, _codec))
+        {
+            step.Apply();
+            Assert.That(_experience.HighestStage, Is.EqualTo(3));
+            Assert.That(_experience.Level, Is.EqualTo(4));
+            Assert.That(_experience.Progress, Is.EqualTo(.5f));
+            step.Rollback();
+        }
+        yield return null;
+        Assert.That(_experience.HighestStage, Is.EqualTo(1));
+        Assert.That(_experience.Level, Is.EqualTo(1));
+        Assert.That(_research.Tokens, Is.Zero);
+    }
+
+    [UnityTest]
+    public IEnumerator PreviousCampaignKeepsLevelFractionAndStageAfterRebalancing()
+    {
+        var writer = (ICheckpointParticipant)_experience;
+        var saved = _codec.Write(writer.Key, 2, CheckpointSectionKind.Progression, w =>
+        {
+            _codec.WriteText(w, "installation-player");
+            w.Write(_experience.MaximumLevel);
+            w.Write(327500L); // 이전 표에서 11레벨의 절반입니다.
+            w.Write(2);
+        });
+        using (var step = writer.PrepareRestore(RestoreContext(saved), saved, _codec)) step.Apply();
+        Assert.That(_experience.Level, Is.EqualTo(11));
+        Assert.That(_experience.Progress, Is.EqualTo(.5f));
+        Assert.That(_experience.HighestStage, Is.EqualTo(2));
+        var current = writer.Capture(_context, _codec);
+        Assert.That(current.Version, Is.EqualTo(3));
+        using (var step = writer.PrepareRestore(RestoreContext(current), current, _codec)) step.Apply();
+        yield return null;
+        Assert.That(_experience.Level, Is.EqualTo(11));
+        Assert.That(_experience.Progress, Is.EqualTo(.5f));
+        Assert.That(_research.Tokens, Is.Zero);
+    }
+
+    [UnityTest]
     public IEnumerator VersionOneBaseStatsImportOnlyTheFirstSuccessfulWorldResearch()
     {
         using (var xp = ExperienceStep(1900)) xp.Apply();
@@ -112,6 +162,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         using (var step = growth.PrepareRestore(RestoreContext(interim), interim, _codec)) step.Apply();
         var world = (ICheckpointParticipant)_player.GetComponent<PlayerSkillController>();
         var empty = world.Capture(_context, _codec);
+        PlayerSkillResearchTestHub.Reach(_research, 2, 12);
         Assert.That(_research.TryUnlock(PlayerSkillId.DualWield), Is.True);
         Assert.That(_research.TryUpgradePassive(PlayerPassiveSkill.DefaultGunTrait), Is.True);
         Assert.That(PlayerSkillResearchTestHub.Assign(_research, 1, PlayerSkillId.DualWield), Is.True);
@@ -233,7 +284,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         yield return null;
         Assert.That(_research.Tokens,Is.EqualTo(17));Assert.That(_armory.State.Tokens,Is.EqualTo(2));
         _research.enabled=false;_armory.enabled=false;
-        Assert.That(_experience.AddExperience(1000),Is.True);
+        Assert.That(_experience.AddExperience((int)_experience.RemainingToLevel(30)),Is.True);
         Assert.That(_player.GetComponent<PlayerBaseStats>().TryClaimAllRewards(),Is.True);
         _research.enabled=true;_armory.enabled=true;
         Assert.That(_research.Tokens,Is.EqualTo(27));Assert.That(_armory.State.Tokens,Is.EqualTo(4));
@@ -325,7 +376,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         foreach(var skill in new MonoBehaviour[]{barrier,beacon})
         {var data=new SerializedObject(skill);data.FindProperty("_duration").floatValue=8;data.ApplyModifiedPropertiesWithoutUndo();}
         Assert.That(barrier.EffectDuration,Is.EqualTo(20));Assert.That(beacon.EffectDuration,Is.EqualTo(20));
-        PlayerSkillResearchTestHub.GrantTokens(_research,9);
+        PlayerSkillResearchTestHub.GrantCombatTokens(_research,9);
         foreach(var id in new[]{PlayerSkillId.PlayerTurret,PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})Assert.That(_research.TryUnlock(id),Is.True);
         foreach(var id in new[]{PlayerSkillId.EnergyBarrier,PlayerSkillId.LureBeacon})
         {Assert.That(_research.TryUpgrade(id),Is.True);Assert.That(_research.TryUpgrade(id),Is.True);}
@@ -356,6 +407,7 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     {
         var turret = Spawn("PlayerTurret", Vector3.left * 3);
         var health = turret.GetComponent<PlayerTurretHealth>(); health.TakeDamage(50);
+        float maxHealth = health.MaxHealth;
         var point = (Vector2)turret.GetComponent<SpriteRenderer>().bounds.center;
         _hud.Refresh(_camera, point, false);
         var view = _hud.View;
@@ -363,10 +415,10 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         var numbers = (TMPro.TMP_Text)typeof(PlayerInstallationHealthView).GetField("_health", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
         var panel = (RectTransform)typeof(PlayerInstallationHealthView).GetField("_panel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
         var track = fill.transform.parent.GetComponent<Image>();
-        var background = panel.GetComponent<Image>();
+        var meter = fill.GetComponentInChildren<MissionMeter>(true);
         Assert.That(view.IsVisible, Is.True);
-        Color hoverColor = fill.color;
-        Color hoverTrackColor = track.color;
+        Assert.That(meter, Is.Not.Null);
+        Color hoverColor = meter.color;
         Vector2 hoverSize = track.rectTransform.sizeDelta;
         Vector2 hoverPosition = panel.anchoredPosition;
         Vector3 hoverScale = panel.localScale;
@@ -374,12 +426,12 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         _hud.ShowRepairTarget(turret.transform);
         _hud.Refresh(_camera, offTarget, false);
         Assert.That(view.IsVisible, Is.True);
-        Assert.That(view.HealthRatio, Is.EqualTo(.5f));
-        Assert.That(view.HealthText, Is.EqualTo("50 / 100"));
-        Assert.That(fill.color, Is.EqualTo(hoverColor));
-        Assert.That(track.color, Is.EqualTo(hoverTrackColor));
+        Assert.That(view.HealthRatio, Is.EqualTo((maxHealth - 50f) / maxHealth).Within(.001f));
+        Assert.That(view.HealthText, Is.EqualTo($"{maxHealth - 50f:0} / {maxHealth:0}"));
+        Assert.That(fill.GetComponentInChildren<MissionMeter>(), Is.SameAs(meter));
+        Assert.That(meter.color, Is.EqualTo(hoverColor));
         Assert.That(track.rectTransform.sizeDelta, Is.EqualTo(hoverSize));
-        Assert.That(numbers.isActiveAndEnabled && background.isActiveAndEnabled, Is.True);
+        Assert.That(numbers.isActiveAndEnabled && meter.isActiveAndEnabled, Is.True);
         Assert.That(panel.localScale, Is.EqualTo(hoverScale));
         Canvas.ForceUpdateCanvases();
         Vector2 panelBottom = RectTransformUtility.WorldToScreenPoint(null,
@@ -396,14 +448,14 @@ public sealed class PlayerProgressionInstallationRuntimeTests
         Assert.That(panel.anchoredPosition, Is.EqualTo(repairPosition), "Rotating the barrel must not shift the repair card.");
         health.Repair(25, 1);
         _hud.Refresh(_camera, offTarget, false);
-        Assert.That(view.HealthRatio, Is.EqualTo(.75f));
-        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        Assert.That(view.HealthRatio, Is.EqualTo((maxHealth - 25f) / maxHealth).Within(.001f));
+        Assert.That(view.HealthText, Is.EqualTo($"{maxHealth - 25f:0} / {maxHealth:0}"));
         typeof(PlayerInstallationHealthHud).GetField("_repairVisibleUntil", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_hud, 0d);
         _hud.Refresh(_camera, offTarget, false);
         Assert.That(view.IsVisible, Is.False);
         _hud.Refresh(_camera, point, false);
         Assert.That(view.IsVisible, Is.True);
-        Assert.That(view.HealthText, Is.EqualTo("75 / 100"));
+        Assert.That(view.HealthText, Is.EqualTo($"{maxHealth - 25f:0} / {maxHealth:0}"));
         Assert.That(panel.localScale, Is.EqualTo(hoverScale));
         Assert.That(panel.anchoredPosition, Is.EqualTo(hoverPosition));
         _hud.ShowRepairTarget(turret.transform);
@@ -417,8 +469,9 @@ public sealed class PlayerProgressionInstallationRuntimeTests
     {
         var turret=Spawn("PlayerTurret",Vector3.left*3);var health=turret.GetComponent<PlayerTurretHealth>();health.TakeDamage(50);
         var point=(Vector2)turret.GetComponentInChildren<SpriteRenderer>().bounds.center;
-        _hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo("50 / 100"));
-        health.Repair(50,1);_hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo("100 / 100"));
+        float maxHealth = health.MaxHealth;
+        _hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo($"{maxHealth - 50f:0} / {maxHealth:0}"));
+        health.Repair(50,1);_hud.Refresh(_camera,point,false);Assert.That(_hud.View.HealthText,Is.EqualTo($"{maxHealth:0} / {maxHealth:0}"));
         _hud.enabled=false;Assert.That(_hud.View,Is.Null);_hud.enabled=true;Assert.That(_hud.View,Is.Not.Null);
         yield break;
     }

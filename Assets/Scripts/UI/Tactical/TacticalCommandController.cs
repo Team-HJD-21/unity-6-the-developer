@@ -57,6 +57,8 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         healthFraction = Mathf.Clamp01(peer.Health / (float)peer.MaxHealth);
         return true;
     }
+
+    internal bool ReduceMapMotion => _app?.DisplaySettings?.ReduceHudMotion == true;
     internal static readonly Color TeamPingColor = new(.43f, .88f, .92f);
     private PlayerInfo _player;
     private PlayerControlState _control;
@@ -95,6 +97,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         if (Source == null || Style == null || Style.ViewPrefab == null) { enabled = false; return; }
         _hudIntro = Source.GetComponent<CombatHudIntro>();
         View = Instantiate(Style.ViewPrefab, transform, false); View.name = "Tactical HUD (Local)"; View.Bind(this);
+        if (Style.ControlGlyph != null) View.ControlMarker.sprite = Style.ControlGlyph;
         View.BindVitals(Style);
         var viewRect = (RectTransform)View.transform;
         viewRect.pivot = new Vector2(.5f, .5f);
@@ -145,6 +148,15 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         View.ToggleMap.gameObject.SetActive(false);
         if (IsOpen && (!available || _camera == null || (!IsTransitioning && _camera.ActiveTarget != _rig))) CloseImmediate();
         if (available && GameInput.WasPressedThisFrame(GameKey.M)) Toggle();
+        if (available && !IsOpen && CanRenderFacilityWarnings && TeamPings is { CanPlace: true } &&
+            GameInput.TeamPingModifierPressed && GameInput.PrimaryPointerWasPressedThisFrame &&
+            IsInMapViewport(GameInput.PointerPosition) && !GameInput.IsPointerOverUi() &&
+            GameInput.TryConsumePrimaryPointerPress())
+        {
+            // 월드 상호작용보다 먼저 받아 같은 클릭이 사격이나 설치로 이어지지 않게 합니다.
+            BeginPing(ScreenToWorld(GameInput.PointerPosition), GameInput.PointerPosition);
+        }
+        UpdatePingInput(available, hudScale);
         if (IsOpen && UIEscapeInput.TryConsume()) Close();
         if (Time.unscaledTime >= _nextSample)
         {
@@ -245,33 +257,10 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     {
         ReleaseMapCamera();FinishMapClose();if(View!=null)View.ModeEffect.Reset(false);
     }
-    public void Zoom(float wheel)
-    {
-        if (!IsOpen || IsTransitioning || Mathf.Approximately(wheel, 0)) return;
-        _zoomFrom = _size; _zoomAt = Time.unscaledTime;
-        float ceiling = UsesSharedFieldSight ? FullMapSize : _baseSize * Style.MaximumZoom;
-        _zoomGoal = TacticalMapMath.ClampViewSize(Mathf.Clamp(_zoomGoal / Mathf.Pow(Style.ZoomStep, Mathf.Sign(wheel)),
-            _baseSize * Style.MinimumZoom, ceiling), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        // 가장자리에서 zoom-out하면 필요한 중심도 바뀝니다. 그 중심을 즉시 바꾸지 않고 실제 현재 위치에서 함께 보간합니다.
-        _cameraFrom = CameraPosition; _cameraGoal = ClampCameraGoal(_cameraGoal); _cameraMoveAt = Time.unscaledTime;
-    }
-    private void ApplyZoomBounds()
-    {
-        UpdateBounds();
-        _zoomGoal = TacticalMapMath.ClampViewSize(_zoomGoal, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        _size = TacticalMapMath.ClampViewSize(Mathf.Lerp(_zoomFrom, _zoomGoal,
-            TacticalMapMath.SmoothProgress(Time.unscaledTime - _zoomAt, Style.CameraZoomSeconds)), WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        var frame = Frame; _viewAspect = frame.Aspect;
-        _cameraGoal = ClampCameraGoal(_cameraGoal);
-        // 보간 중의 실제 viewport도 매 프레임 제한합니다. endpoint만 제한하면 zoom-out 중 경계를 넘을 수 있습니다.
-        Vector2 position = Vector2.Lerp(_cameraFrom, _cameraGoal,
-            TacticalMapMath.SmoothProgress(Time.unscaledTime - _cameraMoveAt, Style.CameraMoveSeconds));
-        _rig.position = TacticalMapMath.ClampViewCenter(position, WorldBounds, frame.Size, frame.Aspect);
-        _camera.TrySetViewSize(_rig, frame.Size); _camera.TrySetViewViewport(_rig, frame.Viewport);
-    }
     private void Pan(Vector2 delta)
     {
         if (_rig == null) return;
+        if (_zoomPivot.HasValue) BeginCameraPan();
         _cameraGoal = ClampCameraGoal(_cameraGoal + delta);
     }
     private void Focus(Vector2 position)
@@ -284,9 +273,8 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     }
     private void FocusZoom(float size)
     {
-        _zoomFrom = _size;
         _zoomGoal = TacticalMapMath.ClampViewSize(size, WorldBounds, FullAspect, _baseSize * Style.MinimumZoom);
-        _zoomAt = Time.unscaledTime;
+        _zoomRemaining = Style.CameraZoomSeconds;
     }
     public void PointerClick(Vector2 screen, bool overview, bool secondary)
     {
@@ -300,11 +288,71 @@ public sealed partial class TacticalCommandController : MonoBehaviour
         Select(target.EntityId);
     }
 
-    public void ShareMapPoint(Vector2 screen, bool overview)
+    private MatchTeamPings _pingSession;
+    private TacticalPingWheel _pingWheel;
+    private Vector2 _pingScreen, _pingWorld;
+    private float _pingStartTime;
+    private bool _pingOnMap;
+    private const float PingHoldSeconds = .22f;
+
+    internal void BeginMapPing(Vector2 screen, bool overview)
     {
-        if (!IsOpen || IsTransitioning || TeamPings == null || (!overview && !IsInMapViewport(screen))) return;
-        TeamPings.TrySend(overview ? OverviewToWorld(screen) : ScreenToWorld(screen));
+        if (!IsOpen || !CanRenderFacilityWarnings || (!overview && !IsInMapViewport(screen))) return;
+        BeginPing(overview ? OverviewToWorld(screen) : ScreenToWorld(screen), screen);
     }
+
+    internal void BeginMinimapPing(Vector2 offset)
+    {
+        if (!IsOpen && CanRenderFacilityWarnings)
+            BeginPing(PlayerPosition + offset, GameInput.PointerPosition);
+    }
+
+    private void BeginPing(Vector2 position, Vector2 screen)
+    {
+        if (_pingSession != null || TeamPings is not { CanPlace: true } session) return;
+        _pingSession = session;
+        _pingOnMap = IsOpen;
+        _pingScreen = screen;
+        _pingWorld = position;
+        _pingStartTime = Time.unscaledTime;
+    }
+
+    // UI의 클릭 콜백은 버튼 밖에서 놓으면 오지 않습니다. 세 입력 경로의 확정은 여기서 한 번만 처리합니다.
+    private void UpdatePingInput(bool available, float hudScale)
+    {
+        if (_pingSession == null) return;
+        if (!available || !CanRenderFacilityWarnings || IsOpen != _pingOnMap ||
+            TeamPings != _pingSession || !_pingSession.CanPlace || UIEscapeInput.TryConsume())
+        {
+            CancelPing();
+            return;
+        }
+
+        float elapsed = Time.unscaledTime - _pingStartTime;
+        var kind = TeamPingKind.Location;
+        if (elapsed >= PingHoldSeconds)
+        {
+            if (_pingWheel == null) _pingWheel = TacticalPingWheel.Create(View, Style);
+            _pingWheel.Show(_pingScreen, GameInput.PointerPosition, hudScale,
+                elapsed - PingHoldSeconds, ReduceMapMotion);
+            kind = _pingWheel.Selected;
+        }
+        if (GameInput.PrimaryPointerIsPressed) return;
+        _pingSession.TrySend(_pingWorld, kind);
+        CancelPing();
+    }
+
+    private void CancelPing()
+    {
+        _pingSession = null;
+        if (_pingWheel != null) _pingWheel.gameObject.SetActive(false);
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused) CancelPing();
+    }
+
     public void PointerDrag(Vector2 start, Vector2 screen, Vector2 delta, bool overview, bool left)
     {
         if (!IsOpen || IsTransitioning) return;
@@ -399,6 +447,7 @@ public sealed partial class TacticalCommandController : MonoBehaviour
     }
     private void OnDisable()
     {
+        CancelPing();
         if (_fieldRepairHud != null) _fieldRepairHud.UsesUnifiedFieldCard = false;
         StopTerritoryFeedback();
         ResetFieldTurretWarnings();

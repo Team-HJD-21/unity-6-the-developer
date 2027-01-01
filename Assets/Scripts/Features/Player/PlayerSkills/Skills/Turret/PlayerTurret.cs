@@ -1,4 +1,5 @@
 // Player가 배치한 소형 터렛의 실행·수명과 원본 상태를 관리합니다.
+using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
 
@@ -16,17 +17,17 @@ public partial class PlayerTurret : MonoBehaviour
     [SerializeField] private Transform firePoint;
 
     [Tooltip("포탑 탄환 피해량")]
-    [SerializeField, Min(0f)] private float damagePerShot = 6f;
+    [SerializeField, Min(0f)] private float damagePerShot = 9f;
 
     [Tooltip("포탑 탄환 색상")]
     [SerializeField] private Color bulletColor = Color.white;
 
     [Header("Turret Attributes")]
     [Tooltip("적 탐지 사거리 반경")]
-    [SerializeField] private float attackRange = 21f;
+    [SerializeField] private float attackRange = 25f;
 
-    [Tooltip("발사 간격 (초당 약 3.3발)")]
-    [SerializeField] private float fireRate = 0.3f;
+    [Tooltip("발사 간격 (초)")]
+    [SerializeField] private float fireRate = 0.25f;
 
     [Tooltip("회전할 포탑 헤드/배럴 트랜스폼 (미할당 시 본체 회전)")]
     [SerializeField] private Transform turretHead;
@@ -38,11 +39,13 @@ public partial class PlayerTurret : MonoBehaviour
     private readonly System.Collections.Generic.List<Collider2D> _targetHits = new(32);
     private float fireTimer = 0f;
     private PlayerTurretSkill _owner;
+    private bool _isReplica;
     private bool _recovered;
     private PlayerTurretHealth _health;
     [SerializeField] private PlayerDeviceSortingOrder _depth;
     public PlayerTurretHealth Health => _health;
     public int SlotIndex { get; private set; } = -1;
+    internal float Heading => (turretHead != null ? turretHead : transform).eulerAngles.z;
     public float ShotDamage => damagePerShot * (_owner != null ? _owner.UpgradeMultiplier : 1f);
     private void Awake()
     {
@@ -56,12 +59,42 @@ public partial class PlayerTurret : MonoBehaviour
         _depth?.Bind(owner != null ? owner.transform : null);
     }
 
+    internal void InitializeReplica(Transform player, int slot)
+    {
+        _isReplica = true;
+        SlotIndex = slot;
+        _health.InitializeReplica();
+        _depth?.Bind(player);
+    }
+
+    internal void ApplyReplicaState(FieldTurretSlot slot)
+    {
+        _health.ApplyReplicaHealth(slot.Health, slot.MaxHealth);
+        (turretHead != null ? turretHead : transform).rotation = Quaternion.Euler(0, 0, slot.Heading);
+    }
+
+    // 게스트는 호스트가 발사를 확정한 경우에만 같은 총구에서 탄환 연출을 재생합니다.
+    internal void PresentReplicaShot(Vector2 target)
+    {
+        if (!_isReplica || bulletPrefab == null || firePoint == null || turretHead == null) return;
+        AimAtPoint(target);
+        var bullet = Instantiate(bulletPrefab, firePoint.position, Quaternion.identity);
+        bullet.GetComponent<PlayerTurretProjectile>().InitializeReplica(target);
+        FieldSimulationTime.BindSpawned(bullet, firePoint);
+        if (bullet.TryGetComponent<SpriteRenderer>(out var display)) display.color = bulletColor;
+    }
+
     internal void NotifyHealthChanged()
     { if (_owner != null && _health != null && _health.IsAlive) _owner.UpdateTurretHealth(this); }
 
-    public bool TryRecover(PlayerTurretSkill owner)
+    public bool TryRecover(PlayerTurretSkill owner) =>
+        owner != null && gameObject.scene == owner.gameObject.scene && TryReturnToSlot(owner);
+
+    // 씬 이동을 확정할 때는 소유자가 이미 다른 씬에 있으므로 수동 회수만 같은 씬을 요구합니다.
+    internal bool TryReturnToSlot(PlayerTurretSkill owner)
     {
-        if (_recovered || owner == null || _owner != owner || _health == null || !_health.IsAlive ||
+        if (_recovered || owner == null || _owner != owner ||
+            _health == null || !_health.IsAlive ||
             !owner.ReleaseTurret(this, _health.HealthRatio)) return false;
         _recovered = true;
         _owner = null;
@@ -80,7 +113,7 @@ public partial class PlayerTurret : MonoBehaviour
 
     private void Update()
     {
-        if (!FieldSimulationTime.CanAdvance(this)) return;
+        if (_isReplica || !FieldSimulationTime.CanAdvance(this)) return;
         FindClosestTarget();
 
         if (targetEnemy != null)
@@ -108,9 +141,11 @@ public partial class PlayerTurret : MonoBehaviour
     /// <summary>
     /// 타겟 적을 향해 포탑 헤드 각도 회전
     /// </summary>
-    private void AimAtTarget()
+    private void AimAtTarget() => AimAtPoint(PlayerTurretTargeting.AimPoint(targetEnemy));
+
+    private void AimAtPoint(Vector2 target)
     {
-        Vector2 dir = (PlayerTurretTargeting.AimPoint(targetEnemy) - turretHead.position).normalized;
+        Vector2 dir = target - (Vector2)turretHead.position;
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
         turretHead.rotation = Quaternion.Euler(0f, 0f, angle);
     }
@@ -121,7 +156,9 @@ public partial class PlayerTurret : MonoBehaviour
     private void Shoot()
     {
         var bullet = PlayerTurretWeapon.Fire(bulletPrefab, targetEnemy, firePoint, turretHead, ShotDamage, bulletColor);
-        if (bullet != null && _owner != null) _owner.TrackProjectile(bullet);
+        if (bullet == null || _owner == null) return;
+        _owner.TrackProjectile(bullet);
+        _owner.ConfirmTurretFire(SlotIndex, PlayerTurretTargeting.AimPoint(targetEnemy));
     }
 
     internal void ReleaseDestroyedOwner()

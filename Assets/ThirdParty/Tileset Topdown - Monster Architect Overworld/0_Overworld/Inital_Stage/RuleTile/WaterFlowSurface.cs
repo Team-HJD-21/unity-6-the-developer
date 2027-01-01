@@ -158,6 +158,13 @@ public sealed class WaterFlowSurface : MonoBehaviour
         surface = Sprite.Create(field, new Rect(0, 0, width, height), Vector2.zero, 1, 0, SpriteMeshType.FullRect);
         waves = new Material(shader);
         waves.SetFloat("_Speed", cellsPerSecond);
+        if (gameObject.scene.path == "Assets/Scenes/Gameplay/Stage_1.unity")
+        {
+            waves.SetFloat("_PondFish", 1f);
+            // 좁은 수로가 시작되기 전의 넓은 물웅덩이에만 반짝임을 적용한다.
+            waves.SetVector("_ShelteredInlet",
+                new Vector4(32 - bounds.xMin, 85 - bounds.yMin, 65 - bounds.xMin, 101 - bounds.yMin));
+        }
         if (activeProfile) activeProfile.Apply(waves);
         waves.SetFloat("_Downstream", flowArea != null ? 1f : 0f);
         if (plungeZones is { Length: > 0 })
@@ -225,9 +232,21 @@ public sealed class WaterFlowSurface : MonoBehaviour
 
     private void OnEnable()
     {
+        if (Application.IsPlaying(gameObject) && gameObject.scene.path == "Assets/Scenes/Gameplay/Stage_1.unity")
+        {
+            var map = GetComponent<Tilemap>();
+            var ground = land ? land : FindLand(map);
+            if (ground && water)
+            {
+                var spray = GetComponent<PlayerShoreSpray>();
+                if (!spray) spray = gameObject.AddComponent<PlayerShoreSpray>();
+                spray.Configure(map, ground, water);
+            }
+        }
         Tilemap.tilemapPositionsChanged += OnTilesChanged;
         WaterFlowProfile.Changed += OnProfileChanged;
 #if UNITY_EDITOR
+        UnityEditor.EditorApplication.update -= UpdateEditPreview;
         UnityEditor.EditorApplication.update += UpdateEditPreview;
 #endif
         QueueRebuild();
@@ -261,6 +280,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
 #if UNITY_EDITOR
     private void UpdateEditPreview()
     {
+        if (!this || !isActiveAndEnabled) return; // 구독 해제 전 수집된 콜백이 씬 종료 후 실행될 수 있다.
         if (Application.IsPlaying(gameObject) || (!rebuildPending && Volatile.Read(ref profileChangePending) == 0)) return;
         Update();
         UnityEditor.SceneView.RepaintAll();

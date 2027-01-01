@@ -18,6 +18,19 @@ public sealed partial class TacticalCommandController
         if (row == null || catalog == null || !catalog.TryGetDefinition(row.DefinitionId.Value, out var definition)) return false;
         return increase ? catalog.TryGetNext(definition, out prefab) : catalog.TryGetPrevious(definition, out prefab);
     }
+    internal void FocusTutorialTurret(FieldTurretBase turret)
+    {
+        if (turret != null) Focus(turret.transform.position);
+    }
+
+    internal bool SelectTutorialTurret(FieldTurretBase turret) =>
+        turret != null && _localIds.TryGetValue(turret, out var id) && Select(id);
+    internal void RefreshTutorialPreview()
+    {
+        _selected = default;
+        _batch.Clear();
+        if (View != null) RefreshDock();
+    }
     private void RefreshDock()
     {
         if (View == null) return;
@@ -48,7 +61,7 @@ public sealed partial class TacticalCommandController
         View.PowerValue.color = row.IsActivated && !row.IsDestroyed ? FieldVitalsFace.PowerReturn : MissionUiArt.Power;
         View.ThreatValue.text=count.ToString();
         View.ThreatIcon.gameObject.SetActive(count>0);View.ThreatValue.gameObject.SetActive(count>0);
-        var state = MapStateOf(row);
+        var state = StateOf(row); // 미점유에 따른 원격 잠금은 버튼과 툴팁에서 구분합니다.
         bool hit = !row.IsDestroyed && WasHit(row.EntityId);
         View.DockState.Set(hit ? TacticalSymbolGraphic.Symbol.Impact : TacticalSymbolGraphic.ForState(state),
             hit ? Style.Enemy : MapStateColor(state));

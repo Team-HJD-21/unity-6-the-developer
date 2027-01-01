@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 279ae79d669885793d0277a3c6b3f754, type: 3}
+  m_Name: Palette
+  gravity: {fileID: 11400000, guid: 4356f820aacffd74da6b043603f598fc, type: 2}
+  mulmaru: {fileID: 11400000, guid: 78b75ca347d4ca4439e0b3e09389ca66, type: 2}
+  rifle: {fileID: 21300000, guid: 18b3f7626ee75b90b387ba254c556723, type: 3}
+  cryo: {fileID: 21300000, guid: 59c57097cdb5513d9b9d21fca8e91c01, type: 3}
+  sniper: {fileID: 21300000, guid: b761ee8cab1957b78b2b0f9677560c5b, type: 3}
+  bomb: {fileID: 21300000, guid: 2ba5406f89504ed0ac93b8baf83e7b5a, type: 3}
+  dual: {fileID: 21300000, guid: 247c6fa8c5ab915130ad9cddee252ee8, type: 3}
+  hangul: {fileID: 12800000, guid: 004831784e6ffed4f93a6163e6532728, type: 3}
+  turret: {fileID: 21300000, guid: 568026fc73d346bf8c72ed727872075b, type: 3}
+  barrier: {fileID: 21300000, guid: 0b14a4acac194d829b38c7eb507e7999, type: 3}
+  beacon: {fileID: 21300000, guid: 0dd86b238e8d41c693f16d0f271319ba, type: 3}
+  portal: {fileID: 21300000, guid: a1e70ad723c5fd148b3f81f7d0247faf, type: 3}
+  groundIce: {fileID: 21300080, guid: 2c5fa2f8dff3483db7a50c182921f16a, type: 3}
+  projection: {fileID: 21300000, guid: d10f61cd600b3d34f8c27cf6fffabe36, type: 3}

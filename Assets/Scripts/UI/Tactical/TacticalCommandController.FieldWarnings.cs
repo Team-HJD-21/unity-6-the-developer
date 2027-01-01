@@ -131,7 +131,7 @@ public sealed partial class TacticalCommandController
         else
         {
             _controlUnitWarning.LastPosition = controlPosition;
-            _controlUnitWarning.Glyph = Style.Common.Get("owner_cu");
+            _controlUnitWarning.Glyph = Style.ControlGlyph != null ? Style.ControlGlyph : Style.Common.Get("owner_cu");
             if (_cuVitality.HitAt == now) SetFieldWarning(_controlUnitWarning, DamageKind(_cuVitality), now);
             else if (_controlUnitWarning.Persistent && _controlUnitWarning.Until <= now)
                 _controlUnitWarning.Kind = FieldWarningKind.Critical;
@@ -249,6 +249,7 @@ public sealed partial class TacticalCommandController
         if (trackControl && control.VisibleUntil <= now &&
             _cuVitality.Health > 0 && TryControlPosition(out var controlPosition))
         {
+            _controlUnitTracking.Glyph = Style.ControlGlyph;
             _controlUnitTracking.LastPosition = controlPosition;
             _controlUnitTracking.HealthFraction = _cuVitality.Fraction;
             control = _controlUnitTracking;
@@ -259,15 +260,23 @@ public sealed partial class TacticalCommandController
         bool showPartner = TryGetTeammate(out var partner, out float health);
         Vector3 projected = showPartner ? camera.WorldToViewportPoint(partner) : default;
         bool inView = projected.z > 0 && InCameraViewport(projected);
-        // Host에서는 동료의 머리를 가리지 않습니다. 동료 외형이 없는 Client에서는 표식 자체가 위치입니다.
         Vector2 markerPoint = WarningCanvasPoint(projected);
         float markerInset = 17f * scale;
-        if (inView && _app != null && _app.NetworkSession?.IsServer == true)
+        if (inView && _control != null && _control.PartnerBodyBounds is Bounds body)
+        {
+            // 게스트는 보간 중인 동료 외형의 위쪽에 표시하고 공간이 부족하면 발밑으로 내립니다.
+            Vector2 top = WarningCanvasPoint(camera.WorldToViewportPoint(body.center + Vector3.up * body.extents.y));
+            Vector2 bottom = WarningCanvasPoint(camera.WorldToViewportPoint(body.center - Vector3.up * body.extents.y));
+            markerPoint = top.y + 2 * markerInset <= safeArea.yMax
+                ? top + Vector2.up * markerInset : bottom - Vector2.up * markerInset;
+        }
+        else if (inView)
         {
             // 기준 외형 높이와 여백을 월드 단위로 잡아 카메라 확대 배율을 따릅니다.
             float clearance = 2.2f * canvas.height * viewport.height / (2f * camera.orthographicSize);
             float above = markerPoint.y + clearance + markerInset;
-            markerPoint.y = above + markerInset <= safeArea.yMax ? above : markerPoint.y - markerInset;
+            markerPoint.y = above + markerInset <= safeArea.yMax
+                ? above : markerPoint.y - clearance - markerInset;
         }
         markerPoint.x = Mathf.Clamp(markerPoint.x, safeArea.xMin + markerInset, safeArea.xMax - markerInset);
         markerPoint.y = Mathf.Clamp(markerPoint.y, safeArea.yMin + markerInset, safeArea.yMax - markerInset);

@@ -83,9 +83,10 @@ namespace Map
             Vector2 initialOffset = _initialSunPosition;
             float morningAngle = Mathf.Atan2(initialOffset.x, initialOffset.y);
             float eveningAngle = -morningAngle;
+            float nextMorningAngle = morningAngle + (morningAngle > 0f ? -2f : 2f) * Mathf.PI;
             float angle = isDay
                 ? Mathf.Lerp(morningAngle, eveningAngle, progress)
-                : Mathf.Lerp(eveningAngle, 2f * Mathf.PI + morningAngle, progress);
+                : Mathf.Lerp(eveningAngle, nextMorningAngle, progress);
             float darkness = isDay ? 0f : Mathf.Clamp01(Mathf.Min(progress, 1f - progress) / NightTwilightFraction);
             float length = isDay
                 ? Mathf.Lerp(_noonShadowLength, _horizonShadowLength, Mathf.Abs(2f * progress - 1f))

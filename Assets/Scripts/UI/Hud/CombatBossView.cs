@@ -15,6 +15,7 @@ public sealed class CombatBossView : MonoBehaviour
     private MissionMeter _meter;
     private Vector2 _fieldSize, _fieldName, _fieldHealth, _fieldNameSize, _fieldHealthSize;
     private bool _battle;
+    private float? _replicaRatio;
     private void Awake()
     {
         if (Health == null) return;
@@ -34,8 +35,17 @@ public sealed class CombatBossView : MonoBehaviour
     /// <summary>진행 소유자가 지정한 additive 보스룸의 실제 체력만 연결합니다.</summary>
     public void BindBattle(EnemyHealth source, string displayName)
         => Bind(source, displayName, true);
+    // Guest의 EnemyHealth는 판정 원본이 아니다. 서버 수치를 표시할 때 로컬 체력을 변경하지 않는다.
+    public void ShowReplicaHealth(EnemyHealth source, string displayName, int current, int maximum)
+    {
+        if (source == null || maximum <= 0 || current < 0 || current > maximum) return;
+        if (Source != source || !_replicaRatio.HasValue) BindBattle(source, displayName);
+        if (Source != null) _replicaRatio = (float)current / maximum;
+    }
+
     private void Bind(EnemyHealth source, string displayName, bool additiveBattle)
     {
+        _replicaRatio = null;
         Source = source != null && (source.gameObject.scene == gameObject.scene ||
             additiveBattle && source.gameObject.scene.isLoaded && gameObject.scene.isLoaded) && !string.IsNullOrWhiteSpace(displayName) ? source : null;
         SetLayout(Source != null && additiveBattle);
@@ -67,15 +77,18 @@ public sealed class CombatBossView : MonoBehaviour
             var panel = (RectTransform)transform;
             panel.anchoredPosition = new Vector2(0, -36 * panel.localScale.y);
         }
-        bool available = Source != null && Source.isActiveAndEnabled && Source.CurrentHealth > 0 && Source.MaxHealth > 0;
+        float ratio = _replicaRatio ?? (Source != null && Source.isActiveAndEnabled && Source.MaxHealth > 0
+            ? Mathf.Clamp01((float)Source.CurrentHealth / Source.MaxHealth) : 0);
+        bool available = Source != null && ratio > 0;
         _visible.Set(available ? 1 : 0, Style.SlideSeconds);
         Group.alpha = _visible.Tick(Time.unscaledDeltaTime); Group.blocksRaycasts = false;
-        Health.fillAmount = available ? Mathf.Clamp01((float)Source.CurrentHealth / Source.MaxHealth) : 0;
+        Health.fillAmount = available ? ratio : 0;
         if (_meter != null) _meter.Set(Health.fillAmount, MissionUiArt.Health, 12);
     }
     private void OnDisable()
     {
         Source = null;
+        _replicaRatio = null;
         SetLayout(false);
         _visible.Snap(0);
         if (Group != null) Group.alpha = 0;

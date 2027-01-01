@@ -23,6 +23,14 @@ public sealed partial class PlayerBeaconSkill : PlayerPlacementSkillBase
     public float EffectRadius => _radius * UpgradeMultiplier;
     public float EffectHealth => _health * UpgradeMultiplier;
     public float EffectDuration => Mathf.Max(20f, _duration) * UpgradeMultiplier;
+    internal void TakeOverFrom(PlayerBeaconSkill previous)
+    {
+        _remainingCooldown = previous._remainingCooldown;
+        _active = previous._active;
+        if (_active != null) _active.GetComponent<PlayerDeviceSortingOrder>()?.Bind(transform);
+        previous._active = null;
+    }
+
     private void Update() => Tick(FieldSimulationTime.DeltaTime(this));
     public void Tick(float elapsed)
     {

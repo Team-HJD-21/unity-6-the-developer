@@ -43,8 +43,33 @@ public sealed class ProjectAssetMigrationTests
         var guids = new System.Collections.Generic.HashSet<string>(current);
         var upgrades = AssetDatabase.LoadAssetAtPath<FieldTurretLevelUpgradeCatalog>("Assets/Data/FieldTurrets/FieldTurretLevelUpgrade_Stage1.asset");
         Assert.That(upgrades, Is.Not.Null);
-        string[] dependencies = AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(upgrades), true);
-        Assert.That(dependencies.Where(path => path.EndsWith(".prefab")).All(path => guids.Contains(AssetDatabase.AssetPathToGUID(path))), Is.True);
+        using var catalog = new SerializedObject(upgrades);
+        var transitions = catalog.FindProperty("_transitions");
+        Assert.That(transitions.arraySize, Is.Positive);
+        for (int i = 0; i < transitions.arraySize; i++)
+        {
+            var transition = transitions.GetArrayElementAtIndex(i);
+            var source = CheckTurret(transition.FindPropertyRelative("_sourceLevelPrefab"));
+            Assert.That(transition.FindPropertyRelative("_source").objectReferenceValue, Is.SameAs(source.Definition));
+            var next = transition.FindPropertyRelative("_nextLevelPrefab");
+            if (source is FieldLaserTurret && next.objectReferenceValue == null)
+                Assert.That(next.objectReferenceInstanceIDValue, Is.Zero); // 레이저는 복원용으로만 등록되어 승급 대상이 없습니다.
+            else
+                CheckTurret(next);
+        }
+
+        FieldTurretBase CheckTurret(SerializedProperty slot)
+        {
+            var turret = slot.objectReferenceValue as FieldTurretBase; // 발사체와 이펙트는 승급 대상이 아닙니다.
+            Assert.That(turret, Is.Not.Null, slot.propertyPath);
+            var path = AssetDatabase.GetAssetPath(turret);
+            Assert.That(guids, Does.Contain(AssetDatabase.AssetPathToGUID(path)), path);
+            Assert.That(turret.Definition, Is.Not.Null, path);
+            Assert.That(upgrades.TryGetPrefab(turret.Definition.Id, out var resolved), Is.True, path);
+            Assert.That(resolved, Is.SameAs(turret), path);
+            return turret;
+        }
+
         Assert.That(AssetDatabase.IsValidFolder("Assets/Prefabs/Tower"), Is.False);
         Assert.That(Resources.Load<EnemySquadPresetCatalog>("Spawning/EnemySquadPresetCatalog"), Is.Not.Null);
     }

@@ -26,11 +26,19 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         private NetworkFieldPlayerScope _fieldPlayers;
         private FieldAllyHandoff _ally;
         private bool _handoffAttempted;
+
+        // 연결이 끊겨도 슬롯 복원과 동료 등록이 끝나기 전에는 핑을 전달하지 않습니다.
+        internal bool CanGuideAlly => _session?.IsServer == true && _matches?.IsGameplayRunning == true &&
+            _matches.ConnectedParticipantCount == 1 && (_matches.Descriptor.Participants.Count == 1 || _ally != null);
+
         public ITurretCommandRequester TurretCommands => _turretCommands?.Requester;
         public ITurretPresentationSource TurretPresentation => _turretCommands?.Presentation;
+        internal NetworkBossParty BossParty { get; private set; }
         public MatchTeamPings TeamPings { get; private set; }
         /// <summary>같은 전장에 있는 동료의 최근 위치와 체력입니다. 미수신·이탈·종료 시 null입니다.</summary>
         public FieldPartnerState? FieldPartner => _fieldPlayers?.Partner;
+        /// <summary>Host가 차감한 공용 구조 시간. Client는 마지막 표본이 없거나 오래됐으면 표시하지 않는다.</summary>
+        public double? SharedRescueSeconds => _fieldPlayers?.SharedRescueSeconds;
 
         /// <summary>Player/UI의 서버 spawn·교체 경로가 현재 Match의 실제 Host 측 actor를 등록합니다.</summary>
         /// <returns>호출자가 교체·despawn·Match 해제 시 Dispose할 등록 lease입니다. GameObject의 수명을 소유하지 않습니다.</returns>
@@ -40,7 +48,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_turretCommands == null || _turretCommands.MatchId != matchId)
                 throw new InvalidOperationException("Register the actor against the current Match command scope.");
             var config = _matches?.Descriptor?.Config;
-            if (actor == null || actor.scene != gameObject.scene || config == null || config.MatchId != matchId)
+            if (actor == null || config == null || config.MatchId != matchId ||
+                (actor.scene != gameObject.scene && !_scene.IsCurrentBossActor(playerId, actor)))
                 throw new InvalidOperationException("Register the actual actor in its prepared Match.");
             int slot = -1;
             for (int index = 0; index < config.Players.Count; index++)
@@ -61,7 +70,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             else
                 identity.BindCheckpointSlot(slot);
 
-            var commands = _turretCommands.RegisterAuthorityActor(playerId, actor);
+            var commands = _turretCommands.RegisterAuthorityActor(playerId, actor, _scene);
             try { return new AuthorityActorLease(commands, _scene.RegisterAuthorityPresence(playerId, actor)); }
             catch { commands.Dispose(); throw; }
         }
@@ -236,7 +245,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 throw new InvalidOperationException("The network Scene requires region authoring.");
             _scene.ValidateStageSetup(config);
             RegionGridDefinition definition = region.CaptureInitialDefinition();
-            return _matches.TryPrepare(config, definition, region.InitialMode, participants);
+            var skills = _scene.AuthoredSkillLoadout;
+            return _matches.TryPrepare(config, definition, region.InitialMode, participants,
+                skills == null ? null : skills.IsValidForDeparture);
         }
 
         private async Task ConnectLobbyAsync(SteamPlatformService steam, CancellationToken cancellation)
@@ -403,7 +414,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             try
             {
                 _scene.ValidateNetworkPreparation(descriptor);
-                _matches.MarkLocalReady();
+                MatchSkillLoadout skills = null;
+                if (!_session.IsServer && _scene.AuthoredSkillLoadout is { } source)
+                {
+                    var owner = InitialStageCompositionRoot.LocalPlayerId;
+                    var slot = GrowthSaveService.SlotForOwner("player/" + owner.Value);
+                    // 우주선 성장 저장과 같은 로컬 계정만 읽고, 전송 데이터에는 출격 스킬만 포함합니다.
+                    var growth = _app.Services.CheckpointStore?.LoadAsync(slot).GetAwaiter().GetResult();
+                    skills = source.ReadForDeparture(growth, _app.Services.CheckpointPayloads, owner, _app.Services.InputLocks);
+                }
+                _matches.MarkLocalReady(skills);
             }
             catch (Exception error) { FailMatch(error); throw; }
         }
@@ -419,7 +439,13 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                     _scene.GetComponent<TurretMatchBinding>(), _scene.RegionBinding.ControlUnit,
                     _scene.LocalPlayerActors, _turretInteractionDistance);
                 if (descriptor.Participants.Count > 1)
+                {
                     _fieldPlayers = new NetworkFieldPlayerScope(_manager, _scene, this);
+                    if (_scene.TryGetComponent<FinalBattleSceneDriver>(out var driver))
+                        BossParty = new NetworkBossParty(_manager, _matches, _scene, driver,
+                            () => _fieldPlayers?.PauseCombatSceneTransfer() ?? 0,
+                            (destination, lastState) => _fieldPlayers?.SetCombatScene(destination, lastState));
+                }
                 if (_session.IsServer)
                 {
                     _regions.BindHostSource(_scene.RegionBinding.Source);
@@ -429,12 +455,20 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 else if (_environments.Source != null)
                     OnEnvironmentSource(_environments.Source);
                 _timeReplication = new MatchTimeSceneReplication(_manager, descriptor, _scene, _anchor);
-                if (descriptor.Participants.Count > 1)
-                    TeamPings = new MatchTeamPings(_manager, descriptor);
+                TeamPings = new MatchTeamPings(_manager, descriptor);
+                if (_session.IsServer) TeamPings.LocalIntentAccepted += _scene.OnLocalPingIntent;
                 _timeReplication.Pump();
                 _app.ObserveComposedNetworkMission(gameObject.scene.path);
             }
             catch (Exception error) { FailMatch(error); throw; }
+        }
+
+        internal void ApplyGuestSkills(ulong connection, GameObject actor)
+        {
+            if (_matches.GetGuestSkills(connection) is not { } skills) return;
+            var target = actor.GetComponent<IMatchSkillLoadout>() ??
+                throw new InvalidOperationException("게스트 캐릭터의 출격 스킬을 적용할 컴포넌트가 없습니다.");
+            target.ApplyForMatch(skills);
         }
 
         private void FailMatch(Exception error)
@@ -472,12 +506,18 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
         {
             var time = _timeReplication;
             var pings = TeamPings;
+            var party = BossParty;
+            BossParty = null;
             _timeReplication = null;
             TeamPings = null;
             try
             {
-                try { pings?.Dispose(); }
-                finally { time?.Dispose(); }
+                try { party?.Dispose(); }
+                finally
+                {
+                    try { pings?.Dispose(); }
+                    finally { time?.Dispose(); }
+                }
             }
             finally
             {
@@ -567,7 +607,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             }
 
             // 최대 2인 출격에서 Host만 남았습니다. NGO의 연결 종료 콜백 밖에서 한 번만 교체합니다.
-            if (_handoffAttempted) return;
+            if (_handoffAttempted || _scene.DeferGuestHandoff) return;
             _handoffAttempted = true;
             try { _ally = _fieldPlayers.HandOffGuest(_scene, this); }
             catch (Exception error)
@@ -589,6 +629,7 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                 PumpFieldPlayers();
                 _turretCommands?.Pump();
                 TeamPings?.Pump();
+                BossParty?.Pump();
             }
             catch (Exception error) { FailMatch(error); Debug.LogException(error, this); return; }
             if (!_entryPending || _disposed || _app == null || !_app.IsInitialized) return;

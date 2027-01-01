@@ -1,6 +1,7 @@
 // 정규 Wave는 전장 상황을 가공한 뒤 이벤트를 먼저 계획하고 일반 편성을 처리한 다음 이벤트를 제출합니다.
 // 독립 Tick은 검사 시각이 된 정책에 필요한 자료만 수집합니다. 스폰 계획이 없으면 여기서 끝납니다.
-// 두 경로 모두 이벤트마다 ForEvent 요청을 보냅니다. Host 검증을 통과한 요청은 고정 편성으로 이 Pipeline에 다시 들어옵니다.
+// Wave와 Tick은 상황 이벤트로, Core가 승인한 중간보스는 스테이지 진행 이벤트로 ForEvent 요청을 보냅니다.
+// Host 검증을 통과한 요청은 고정 편성으로 이 Pipeline에 다시 들어옵니다.
 using System;
 using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
@@ -10,7 +11,7 @@ using UnityEngine;
 namespace TeamHJD.Game.Enemies.Encounter
 {
     /// <summary>매치별로 일반 편성과 이벤트 스폰의 계획·실행 순서를 조율하고 실제로 생성한 수량을 이력에 반영합니다.</summary>
-    public sealed class EncounterPipeline
+    public sealed partial class EncounterPipeline
     {
         private readonly MatchId _matchId;
         private readonly EnemySpawnExecutor _executor;
@@ -78,6 +79,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             _deferred = deferred;
             _executor = executor != null ? executor : throw new ArgumentNullException(nameof(executor));
             _currentRegion = currentRegion;
+            _squads = squads;
             _collector = new EncounterCollector(executor, matchId, squads, snapshot, getPlayerViewBounds);
             _planner = new EncounterPlanner(matchId, squads, executor.Catalog, settings);
             _execution = new EncounterExecutorStep(executor, currentRegion);
@@ -107,9 +109,19 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <summary>적용할 데이터와 롤백용 백업을 각각 같은 절차로 검증합니다.</summary>
         /// <param name="states">복원할 체크포인트 또는 복원 직전 백업에서 읽은 정책별 상태입니다.</param>
         /// <param name="codec">각 정책의 저장 버전과 내용을 확인할 코덱입니다.</param>
+        /// <param name="rollback">복원 실패에 대비한 백업이면 현재 시도의 중간보스 생성 결과도 함께 보존합니다.</param>
         /// <returns>적 개체의 복구가 끝난 뒤 해당 시점의 필드 시각을 받아 정책 상태를 적용하는 함수입니다.</returns>
-        internal Action<double> PrepareEventRestore(CheckpointSection[] states, ICheckpointPayloadCodec codec)
-            => Events.PrepareRestore(states, _collector, codec);
+        internal Action<double> PrepareEventRestore(CheckpointSection[] states, ICheckpointPayloadCodec codec, bool rollback = false)
+        {
+            var restore = Events.PrepareRestore(states, _collector, codec);
+            // 재도전은 새 시도이므로 이전 개체 ID를 재사용하지 않습니다. 준비 단계에서는 현재 장부를 바꾸지 않습니다.
+            var previousResults = rollback ? _fieldBossResults : null;
+            return now =>
+            {
+                _fieldBossResults = previousResults ?? new Dictionary<Guid, FieldBossSpawnResult>();
+                restore(now);
+            };
+        }
 
         /// <summary>
         /// Host가 매 프레임 전달한 시각을 가장 빠른 다음 검사 시각과 비교합니다.
@@ -161,11 +173,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         {
             if (!_canSubmitEvent()) return;
             EncounterRequestResult Submit(EncounterSpawnOrigin origin)
-            {
-                var request = EncounterRequest.ForEvent(new MatchRequestContext(_matchId, Guid.NewGuid(), _issuer),
-                    plan.PresetId, plan.SetCount, origin, cause);
-                return _eventRequests.Submit(request, _issuer);
-            }
+                => SubmitEventRequest(plan, origin, cause, EncounterRequestSource.SituationEvent);
 
             var response = Submit(plan.Origin);
             try
@@ -187,6 +195,20 @@ namespace TeamHJD.Game.Enemies.Encounter
             }
         }
 
+        /// <summary>상황 이벤트와 스테이지 진행 이벤트를 동일한 Host 권한 및 중복 검사 경로로 제출합니다.</summary>
+        /// <param name="plan">이벤트에서 확정한 분대와 세트 수입니다.</param>
+        /// <param name="origin">이번 시도에 사용할 지정 위치 또는 자동 선정 방식입니다.</param>
+        /// <param name="cause">재시도해도 유지하는 사건 ID입니다. 요청 ID는 매 시도마다 새로 발급합니다.</param>
+        /// <param name="source">실행 시 상황 이벤트와 스테이지 진행 이벤트를 구분하는 출처입니다.</param>
+        /// <returns>공통 요청 서비스에서 확정한 생성 상태와 수량입니다.</returns>
+        private EncounterRequestResult SubmitEventRequest(EncounterEventSpawnPlan plan, EncounterSpawnOrigin origin,
+            Guid cause, EncounterRequestSource source)
+        {
+            var request = EncounterRequest.ForEvent(new MatchRequestContext(_matchId, Guid.NewGuid(), _issuer),
+                plan.PresetId, plan.SetCount, origin, cause, source);
+            return _eventRequests.Submit(request, _issuer);
+        }
+
         // 외부 호출과 상태 변경
 
         internal double AdditionalCooldownRemaining(double now) => _planner.AdditionalCooldownRemaining(now);
@@ -206,7 +228,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             int maximumEnemyCount, SquadSelectionSettings settings, IRandomSource random,
             EncounterExecutionContext context, out string result, out EncounterExecutionSummary summary,
             EncounterEnvironmentProfile environmentProfile = null)
-            => Run(battlefield, region, null, maximumEnemyCount, settings, random, context, environmentProfile, out result, out summary);
+            => Run(battlefield, region, null, maximumEnemyCount, settings, random, context, environmentProfile, out result, out summary, out _);
 
         /// <summary>지정 편성의 게임 사건·디버그 요청을 같은 네 Step으로 처리합니다.</summary>
         public bool SpawnRequest(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region,
@@ -215,7 +237,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             EncounterEnvironmentProfile environmentProfile = null)
             => Run(battlefield, region, squadOrder, maximumEnemyCount,
                 new SquadSelectionSettings { logSelectionDecisions = logBudgetDecisions }, null,
-                context, environmentProfile, out result, out summary);
+                context, environmentProfile, out result, out summary, out _);
 
         /// <summary>Host가 승인한 이벤트를 일반 편성 예산과 무관하게 요청한 프리셋의 세트 단위로 배치합니다.</summary>
         /// <param name="battlefield">요청 서비스가 실행 직전에 확인한 전장 스냅샷입니다.</param>
@@ -225,10 +247,19 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <param name="context">요청 ID와 원인 ID, Host가 확인한 출현 위치를 담은 실행 정보입니다.</param>
         /// <param name="result">생성 내역 또는 요청을 처리하지 못한 이유입니다.</param>
         /// <param name="summary">계획 수량과 실제 생성 수량을 구분한 이번 이벤트의 실행 기록입니다.</param>
-        /// <returns>일부라도 생성했으면 <see langword="true"/>입니다.</returns>
+        /// <param name="fieldBossResult">스테이지 이벤트의 실제 지점과 개체 ID 또는 실패 사유입니다. 일반 정책 이벤트는 null입니다.</param>
+        /// <returns>스테이지 요청은 전원 생성 또는 같은 사건의 성공 결과 재사용 시, 기존 정책은 한 마리 이상 생성 시 true입니다.</returns>
         internal bool SpawnEventPreset(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region, string preset, int sets,
-            EncounterExecutionContext context, out string result, out EncounterExecutionSummary summary)
-            => Run(battlefield, region, preset, 0, new SquadSelectionSettings(), null, context, null, out result, out summary, sets);
+            EncounterExecutionContext context, out string result, out EncounterExecutionSummary summary,
+            out FieldBossSpawnResult fieldBossResult)
+        {
+            if (context?.Source == EncounterRequestSource.StageProgression)
+                return SpawnFieldBossPreset(battlefield, region, preset, sets, context, out result, out summary, out fieldBossResult);
+
+            fieldBossResult = null;
+            return Run(battlefield, region, preset, 0, new SquadSelectionSettings(), null, context, null,
+                out result, out summary, out _, sets);
+        }
 
         /// <summary>예고한 편성의 비용과 실행 조건을 재확인하고 실제 생성 이력을 기록한다.</summary>
         internal bool ExecutePrepared(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region,
@@ -268,13 +299,17 @@ namespace TeamHJD.Game.Enemies.Encounter
         /// <param name="environmentProfile">일반 편성에 적용할 환경별 선택 규칙입니다.</param>
         /// <param name="result">실행 내역 또는 거절 이유입니다.</param>
         /// <param name="summary">이번 요청의 계획 수량과 실제 생성 수량, 진단 기록입니다.</param>
+        /// <param name="actuals">실행기가 확정한 전체 개체 목록입니다. 진단 기록의 표시 한도와 무관하게 생성 이력과 결과에 사용합니다.</param>
         /// <param name="eventPresetSetCount">이벤트에서 요청한 프리셋 세트 수입니다. 일반 요청은 0입니다.</param>
+        /// <param name="completionPolicy">이벤트에서 모든 구성원을 함께 생성해야 하는지 나타냅니다.</param>
         /// <returns>현재 요청으로 적을 한 마리 이상 생성했는지 나타냅니다. 자식 이벤트의 성공 여부는 각 정책이 따로 받습니다.</returns>
         private bool Run(BattlefieldSpatialSnapshot battlefield, RegionGridSnapshot region, string preset, int maximum,
             SquadSelectionSettings settings, IRandomSource random, EncounterExecutionContext context,
             EncounterEnvironmentProfile environmentProfile, out string result, out EncounterExecutionSummary summary,
-            int eventPresetSetCount = 0)
+            out IReadOnlyList<SpawnDecisionSnapshot.Actual> actuals, int eventPresetSetCount = 0,
+            SpawnCompletionPolicy completionPolicy = SpawnCompletionPolicy.AllowPartial)
         {
+            actuals = Array.Empty<SpawnDecisionSnapshot.Actual>();
             summary = new EncounterExecutionSummary(0, 0, "Rejected");
             result = "현재 Host Match의 전장·지역·요청이 필요합니다.";
             if (battlefield == null || battlefield.MatchId != _matchId || region == null || region.MatchId != _matchId ||
@@ -320,7 +355,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             EncounterPlan plan;
             bool planned;
             planned = _planner.TryPlan(situation, preset, maximum, settings, random, context,
-                environmentProfile, out plan, out result, canDefer, eventPresetSetCount);
+                environmentProfile, out plan, out result, canDefer, eventPresetSetCount, completionPolicy);
             if (!planned)
             {
                 summary = new EncounterExecutionSummary(0, 0, "PlanRejected", plan == null ? null :
@@ -332,7 +367,6 @@ namespace TeamHJD.Game.Enemies.Encounter
                 return false;
             }
 
-            IReadOnlyList<SpawnDecisionSnapshot.Actual> actuals = Array.Empty<SpawnDecisionSnapshot.Actual>();
             bool spawned;
             try
             {

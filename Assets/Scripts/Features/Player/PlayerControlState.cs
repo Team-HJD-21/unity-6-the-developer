@@ -95,6 +95,12 @@ public sealed partial class PlayerControlState : MonoBehaviour, IPlayerMatchBind
     {
         if (localPlayerId.IsEmpty) throw new System.ArgumentException("A local participant is required.", nameof(localPlayerId));
         _networkMatch = match ?? throw new System.ArgumentNullException(nameof(match));
+        var owner = (match.Descriptor?.DescriptorId ?? System.Guid.Empty, localPlayerId);
+        if (_recoveryOwner != owner)
+        {
+            _recoveryOwner = owner;
+            _lastAppliedRecoveryCount = 0;
+        }
         _session = null; _wasBound = true;
     }
     public void UnbindNetworkMatch() => UnbindMatch();

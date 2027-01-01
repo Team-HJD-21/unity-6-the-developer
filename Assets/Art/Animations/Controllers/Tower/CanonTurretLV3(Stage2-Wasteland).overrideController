@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CanonTurretLV3(Stage2-Wasteland)
+  m_Controller: {fileID: 9100000, guid: d20f865bccf6044e787ab4bf602b870c, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 5ad900db56d0e4e0a97382560c5eda2a, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 8201e0f6c1ac438ab0d7b08ea76cb18b, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 5ab20cb5a80e144e984e186008600c71, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 8201e0f6c1ac438ab0d7b08ea76cb18b, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 25a4167c454ac454ebddda22e76842fa, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 8201e0f6c1ac438ab0d7b08ea76cb18b, type: 2}

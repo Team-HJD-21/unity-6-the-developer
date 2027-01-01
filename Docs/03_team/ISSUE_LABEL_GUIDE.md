@@ -167,4 +167,4 @@ Assignee: Defense Owner
 - [ ] Blocked라면 원인, 해결 담당자, 재확인 날짜를 기록했는가?
 - [ ] 완료 조건과 Test Evidence가 구체적인가?
 
-현재 사용 가능한 Label 목록은 [GitHub Repository Labels](https://github.com/Team-HJD-21/unity-6-the-developer/labels)에서 확인한다.
+현재 사용 가능한 Label 목록은 [GitHub Repository Labels](https://github.com/Team-HJD/unity-6-the-developer/labels)에서 확인한다.

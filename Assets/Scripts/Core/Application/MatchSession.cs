@@ -50,6 +50,17 @@ namespace TeamHJD.Game.Application
             return new RandomCheckpointParticipant(Config.MatchId, _random ??
                 throw new InvalidOperationException("Initialize the authority random service first."));
         }
+
+        /// <summary>씬 조립부가 안전장치 복귀를 시작할 때 현재 매치의 날씨와 다음 추첨에 필요한 난수만 연결합니다.</summary>
+        /// <param name="weather">날씨 담당자가 같은 프레임에 캡처한 예고와 타이머를 포함한 자료입니다.</param>
+        /// <returns>새 씬에서 같은 복귀를 재시도할 때 앱이 전달할 임시 자료입니다.</returns>
+        public RecoveryWeatherSnapshot CaptureRecoveryWeather(CheckpointSection weather)
+        {
+            ThrowIfDisposed();
+            if (_random == null) throw new InvalidOperationException("Initialize the authority random service first.");
+            return new RecoveryWeatherSnapshot(weather, _random.Capture());
+        }
+
         public IEncounterSpawnSourceRegistry InitializeSpawnSources(Func<bool> mayWrite, System.Threading.CancellationToken gameplay)
         {
             ThrowIfDisposed();
@@ -96,13 +107,17 @@ namespace TeamHJD.Game.Application
         }
         public RegionCaptureTrend CaptureTrend => _regions?.CaptureHistory.Current ?? default;
 
+        internal StageProgression StageProgression { get; set; }
+        /// <summary>중간보스가 살아 있는 동안 신규 점유만 막습니다. 기존 셀은 계속 상실할 수 있습니다.</summary>
+        public bool IsExpansionSuspended => StageProgression?.IsFieldBossActive == true;
+
         public RegionUpdateStatus UpdateRegionCapture(RegionGridSnapshot basis, IEnumerable<int> cells,
             RegionCaptureUpdateMode updateMode, RegionChangeKind reason = RegionChangeKind.StateChanged,
             IEnumerable<int> securedRegionIds = null)
         {
             ThrowIfDisposed();
             if (_regions == null) throw new InvalidOperationException("Regions are not initialized.");
-            return _regions.TryApply(basis, cells, updateMode, reason, securedRegionIds);
+            return _regions.TryApply(basis, cells, updateMode, reason, securedRegionIds, IsExpansionSuspended);
         }
 
         /// <summary>권한을 가진 Scene 조립부가 정적 구역을 엽니다. 확보 진행/점유 셀은 바꾸지 않습니다.</summary>

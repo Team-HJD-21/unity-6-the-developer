@@ -43,7 +43,7 @@
 
 | 기록 | 해석 |
 |---|---|
-| `host-missing` / `remote-missing` / `guest-missing` | 순서대로 Host 본인, Host 안의 상대, Guest 본인 루트에 `IFieldCombatBinding`이 없다. 해당 Player 연결 전에는 전투 검사가 실패한다. |
+| `host-missing` / `remote-missing` / `guest-missing` | 순서대로 Host 본인, Host 안의 상대, Guest 본인 루트에 `IFieldCombatBinding`이 없다. Player 루트의 `PlayerControlState` 연결을 확인한다. |
 | `request` → `queue` | Guest 요청이 Host의 해당 참가자에게 전달됐다. `input-blocked`는 Host가 필드 상태·생존 또는 입력 조건으로 거절한 경우다. |
 | `performed` → `present` | Host의 수행 이벤트가 Guest까지 도착했다. 장비 변경이나 쿨다운 거절은 Player 내부에서 구분한다. 실제 피해·탄약·사망·경험치는 이 메시지로 검증할 수 없다. |
 
@@ -56,4 +56,4 @@
 - `LocalFieldPair`가 Stage_1의 자동 단독 출격을 끄고 `TryStartHost` / `TryStartClient`를 호출한다. Host의 두 참가자 동기화가 끝난 뒤 `StartAfterSceneTravelAsync`를 거친다. 각 프로세스가 상대의 위치와 체력을 받은 뒤에 준비 완료를 출력한다.
 - 개발 빌드에서 이 실행 옵션을 사용하면 각 프로세스는 별도 임시 체크포인트 저장소를 쓴다. 정식 저장 파일은 검증 대상으로 쓰지 않는다. Steam 옵션과 자동 검사 옵션은 함께 사용할 수 없다.
 - Steam 초대 검수는 별도 작업이다. Startup부터 시작하는 동일 버전을 두 대에 설치하고 서로 다른 계정으로 초대·수락, 역할 교체, 퇴장과 재초대를 확인한다.
-- 실제 전투의 입력·피해·연출, 공동 보상, 부활과 보스전 전체 흐름은 연결 검사만으로 확인할 수 없다. 전투 요청은 Player 측 `IFieldCombatBinding` 구현까지 연결되어야 한다.
+- 실제 전투의 입력·피해·연출, 공동 보상, 부활과 보스전 전체 흐름은 연결 검사만으로 확인할 수 없다. Guest가 스패너에서 기본총으로 바꿔 한 발 쏘면 Guest의 잔탄만 한 발 줄어야 한다. 재장전, Q/E 폭탄 설치와 재사용 대기, 동료 이동·조준·감속·속박, 연사 중 연결 중단도 두 화면에서 확인한다.

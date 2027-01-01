@@ -22,6 +22,15 @@ namespace TeamHJD.Game.FieldTurrets
         public bool PendingInitialActivation { get; }
         public int ReservedPower { get; }
 
+        internal FieldTurretActorState ForSafetyRecovery()
+        {
+            var saved = Runtime; // 최신 승급과 연구를 반영한 최대 체력을 사용한다.
+            var restored = new FieldTurretRuntimeState.State(saved.DefinitionId, saved.MaximumHealth, saved.MaximumHealth,
+                false, saved.IsActivated, saved.IsLocked, false, saved.DamageBonus, 0, saved.HasEverActivated);
+            return new FieldTurretActorState(EntityId, restored, Pose, HasHead, HeadLocalRotation,
+                0, 0, 0, 0, false, ReservedPower); // 발사 대기와 과열, 초기 가동 요청은 재개하지 않는다.
+        }
+
         public FieldTurretActorState(EntityId entityId, FieldTurretRuntimeState.State runtime,
             CheckpointTransformState pose, bool hasHead, Quaternion headLocalRotation, float fireElapsed,
             double coolingRemaining, float coolingDuration, float coolingInitialHeatRatio, bool pendingInitialActivation, int reservedPower = 0)

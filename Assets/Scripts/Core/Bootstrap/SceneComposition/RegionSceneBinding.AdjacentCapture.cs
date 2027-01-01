@@ -14,12 +14,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _source?.Snapshot.Mode == RegionPolicyMode.Static;
         public IReadOnlyList<AdjacentCellCaptureProgress> CellCaptureProgress =>
             _cellCapture?.Progress ?? Array.Empty<AdjacentCellCaptureProgress>();
+        public IReadOnlyList<AdjacentCellLossProgress> CellLossProgress =>
+            _cellCapture?.LossProgress ?? Array.Empty<AdjacentCellLossProgress>();
+        public IReadOnlyCollection<(int ThreatenedCell, int OutsideCell, int InsideCell)> CellPressureEntries =>
+            _cellCapture?.PressureEntries ?? Array.Empty<(int, int, int)>();
 
         private void TickConnectedCells(double gameSeconds, IReadOnlyList<EnemySpatialInput> livingEnemies)
         {
             var basis = _source.Snapshot;
             if (_cellCapture.Tick(gameSeconds, basis, livingEnemies, captureHoldSeconds, captureLossSeconds,
-                    _cellCaptureResult, out int unlockThrough, out int[] securedRegions))
+                    _cellCaptureResult, out int unlockThrough, out int[] securedRegions, _session.IsExpansionSuspended))
             {
                 var status = _session.UpdateRegionCapture(basis, _cellCaptureResult, RegionCaptureUpdateMode.Replace,
                     securedRegions.Length > 0 ? RegionChangeKind.StaticSecured : RegionChangeKind.AdjacentCapture,

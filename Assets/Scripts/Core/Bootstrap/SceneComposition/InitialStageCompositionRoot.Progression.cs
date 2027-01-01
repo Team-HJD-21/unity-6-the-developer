@@ -25,7 +25,8 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             _stageCheckpoints = new StageCheckpointGate(_ownedMatchId, _recoveryLedger.RunId,
                 () => Checkpoints?.Epoch ?? Guid.Empty, SaveStageCheckpointAsync, sources.SingleOrDefault(), _coordinator.GameplayCancellation);
             _coordinator.ConfigureStageProgression(_recoveryLedger.RunId, _matchTime.FieldClock,
-                _stageCheckpoints.HasSpawnSource ? _stageCheckpoints : null);
+                _stageCheckpoints.HasSpawnSource ? _stageCheckpoints : null, sources.SingleOrDefault() as IFieldBossGroupStatus);
+            _coordinator.StageProgression.FieldBossStarted += PauseFieldExpansion;
             _coordinator.StageProgression.FieldBossDefeated += _stageCheckpoints.RecordFieldBossDefeated;
 
             foreach (var source in FindSceneBehaviours().OfType<IEnemyCombatSource>().Distinct())
@@ -47,12 +48,17 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_stageCheckpoints != null)
             {
                 if (_coordinator?.StageProgression != null)
+                {
+                    _coordinator.StageProgression.FieldBossStarted -= PauseFieldExpansion;
                     _coordinator.StageProgression.FieldBossDefeated -= _stageCheckpoints.RecordFieldBossDefeated;
+                }
                 RunCleanup(_stageCheckpoints.Dispose, errors);
                 _stageCheckpoints = null;
             }
             if (errors.Count > 0) throw new AggregateException("Stage 전환·전투 원본을 해제하는 중 오류가 발생했습니다.", errors);
         }
+
+        private void PauseFieldExpansion() => RegionBinding?.PauseExpansion();
 
         private Task<CheckpointOperationResult> SaveStageCheckpointAsync(CheckpointSlot slot, CancellationToken cancellation)
         {
@@ -74,7 +80,16 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
             if (_finalBossTransition == null) throw new InvalidOperationException("PrepareFinalBossTransitionAsync의 저장 완료 범위가 필요합니다.");
             _finalBossTransition.ConfirmReady(actor);
             _finalBossTransition = null;
+            // 로드나 도착 확인이 실패하면 기존 필드 터렛을 그대로 유지합니다.
+            RecallPlayerTurrets();
         }
+
+        private void RecallPlayerTurrets()
+        {
+            foreach (var player in AuthorityActors.Values)
+                player.GetComponent<IPlayerTurretRecall>()?.RecallForSceneTravel();
+        }
+
         /// <summary>Enemy 권위 HP 원본에서 확인한 실제 죽음만 전달합니다. UI 요청·Despawn을 사망 사실로 제출하지 않습니다.</summary>
         public void ReportStageEnemyDeath(MatchId match, EntityId actor)
         {

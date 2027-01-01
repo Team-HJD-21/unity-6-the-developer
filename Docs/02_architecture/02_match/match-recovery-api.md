@@ -21,6 +21,8 @@ Editor에서는 현재 Play 안에서만 성장·안전장치 파일을 유지�
 
 `Failure`는 사유/실패 ID를 한 번만 발행하며 이때는 차감하지 않는다. 명시 사용 확정의 `AcceptSafety`가 `TryBeginFailure`를 호출해 처음 한 번만 차감한다. 같은 실패 ID의 기술 재시도에 추가 차감하지 않는다. 실제 복귀 성공 후에만 `CompleteRecovery`를 호출한다. 안전장치3회를 모두 사용한 다음 실패는 실행을 종료한다. CU 파괴는 구조보다 먼저 패배 처리한다.
 
+안전장치 복귀가 성공하면 `MatchRecovery.CompleteRecovery`가 참가자의 `ISafetyRecoveryParticipant`에 알린다. Player는 현재 레벨에 도달한 누적 경험치를 유지하고 그 레벨에서 모은 경험치만 0으로 만든다. 레벨업과 보상 지급은 다시 발생하지 않는다. Guest는 Host가 보낸 복귀 횟수가 마지막으로 처리한 값보다 클 때 자신의 경험치에도 같은 규칙을 적용한다. 같은 플레이어가 같은 매치에서 전투 표시를 다시 연결해도 처리한 횟수는 유지한다. 매치 세대나 플레이어가 바뀌면 기록을 초기화한다. 일반 구조·복귀 실패·재시도 대기에서는 경험치를 변경하지 않는다.
+
 `MissionRecoveryParticipant`는 Kind Progression으로 이 기록을 성장 파일에 보존한다. 월드 복원 정책은 이 원본을 되감지 않는다. 새 Match ID가 생긴 것과 명시 새 Mission은 구분한다. 정상 종료/복귀에는 대기 쓰기를 Flush하며 강제 종료에는 마지막 성공한 파일만 보장한다.
 
 ## 실제 Scene 연결
@@ -31,13 +33,15 @@ Editor에서는 현재 Play 안에서만 성장·안전장치 파일을 유지�
 
 `InitialStageCompositionRoot.RetryRecoveryAsync`는 같은 Scene의 실제 복원을 수행한다. UI/외부 호출자는 Scene의 생존 여부를 나누지 말고 `AppRoot.CanRetryMissionRecovery`를 확인한 뒤 `RetryPendingMissionRecoveryAsync`를 사용한다. App이 현재 Scene 복원 또는 닫힌 Scene의 재입장을 선택한다. `LastMissionRecoveryError` 원문은 진단용이다. Game Debugger의 Checkpoint/App Game Flow도 이 API를 호출한다. 기술 재시도는 안전장치를 또 차감하지 않는다.
 
+두 경로 모두 체크포인트가 있으면 [안전장치 복원 정책](../05_checkpoints/checkpoint-execution-api.md#복원-목적과-항목-선택)을 적용한다. 낮밤과 필드 시각은 복원하고 날씨·예고와 날씨 추첨용 난수는 복귀 직전 상태를 유지한다. 같은 씬에서는 현재 날씨를 사용하고, 기존 씬이 해제되면 앱이 보관한 날씨를 전달한다. 날씨 보관에 실패하고 원본 씬까지 해제되면 같은 복귀를 재시도할 수 없다. 일반 이어하기는 씬에서 차감을 확정한 뒤 전장 진입 완료를 알린다.
+
 비환급 기록은 기존 성장 파일의 source 집합을 변경하지 않는 별도 Host/campaign/Stage recovery 슬롯이다. 구조 대기는1초 병합하고 실패·복귀·정상 종료는 Flush한다. 새 Mission만 실행 ID와 예산을 초기화한다. Campaign 월드 section v2는 실행 ID도 검증한다. 옛 v1은 명시 migration 없이 이어갈 수 없으며 자동 삭제하지 않는다.
 
 ## 검증 범위
 
 자동 규칙/저장19개 통과. 실제 Stage_1에서1~3회 사망→새 Player/Match와 동일 실행 ID·사용1/2/3,4번째는 사용3 유지·Defeat 종료를 확인했다. 처음 작성한 구조 검수는 실제 Player1명+시험용 아군 port에서 공용3.015초 후0→120/400 HP였다. 물리 F·실제2인 NGO 구조 검증을 대신하지 않는다.
 
-전체 월드 저장/복원은 실제 `world/weather` writer가 아직 없어 실행 불가다. 이 필수 항목을 제거하거나 시험 writer로 성공을 만들지 않는다. 실제 Scene 안전장치 확인은 ‘첫 저장 없는 재진입’ 경로다.
+위 검수에서는 날씨 저장 기능을 연결하기 전이라 첫 저장 없는 재진입만 확인했다. 현재 Stage_1은 `WeatherManager`가 [날씨와 예고를 저장](../09_world/weather-system-guide.md#5-현재-구현과-core-api의-관계)한다. `Stage1WeatherCheckpointTests`에서 저장 후 사망, 씬 재진입, 일반 이어하기 취소, 날씨 보관 오류를 각각 검증한다.
 
 
 ## 유효 저장과 기술 실패

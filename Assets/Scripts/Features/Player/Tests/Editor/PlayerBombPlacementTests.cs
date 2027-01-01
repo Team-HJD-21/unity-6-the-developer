@@ -80,9 +80,10 @@ public sealed class PlayerBombPlacementTests
 
     [TestCase("Bullet")]
     [TestCase("EnemyProjectile")]
-    [TestCase("PlayerHitBox")]
+    [TestCase("PlayerHurtbox")]
     public void ProjectilesAndHitBoxes_DoNotBlockPlacement(string layer)
     {
+        Assert.That(LayerMask.NameToLayer(layer), Is.GreaterThanOrEqualTo(0));
         Body("Projectile", layer);
         Assert.That(Evaluate(), Is.EqualTo(PlayerBombPlacementResult.Allowed));
     }

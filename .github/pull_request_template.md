@@ -114,4 +114,4 @@ Gameplay, UI, Map, Spaceship, VFX 변경이면 가능하면 첨부합니다.
 - [ ] 현재 변경에 대해 쓰기 권한이 있는 리뷰어 2명의 유효한 승인을 받았다. 그중 최소 1명은 검토 가능한 변경을 마지막으로 푸시한 사람과 다르다.
 - [ ] Review 대화를 모두 해결했다.
 
-> 병합 직전에 확인합니다. 사람에게 귀속되지 않은 Copilot PR에는 추가 승인 1건이 필요합니다. [CI 안내](https://github.com/Team-HJD-21/unity-6-the-developer/blob/main/.github/CI_SETUP.md).
+> 병합 직전에 확인합니다. 사람에게 귀속되지 않은 Copilot PR에는 추가 승인 1건이 필요합니다. [CI 안내](https://github.com/Team-HJD/unity-6-the-developer/blob/main/.github/CI_SETUP.md).
