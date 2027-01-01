@@ -48,7 +48,7 @@ public sealed partial class TacticalCommandController
         View.PowerValue.color = row.IsActivated && !row.IsDestroyed ? FieldVitalsFace.PowerReturn : MissionUiArt.Power;
         View.ThreatValue.text=count.ToString();
         View.ThreatIcon.gameObject.SetActive(count>0);View.ThreatValue.gameObject.SetActive(count>0);
-        var state = MapStateOf(row);
+        var state = StateOf(row); // 미점유에 따른 원격 잠금은 버튼과 툴팁에서 구분합니다.
         bool hit = !row.IsDestroyed && WasHit(row.EntityId);
         View.DockState.Set(hit ? TacticalSymbolGraphic.Symbol.Impact : TacticalSymbolGraphic.ForState(state),
             hit ? Style.Enemy : MapStateColor(state));

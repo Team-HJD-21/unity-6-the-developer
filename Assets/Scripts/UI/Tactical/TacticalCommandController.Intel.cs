@@ -25,9 +25,6 @@ public sealed partial class TacticalCommandController
         => TacticalPresentationRules.State(row, AvailablePower, Pending(row));
     private bool TerritoryLocked(TeamHJD.Game.Contracts.TurretPresentationSnapshot row)
         => IsOpen && row != null && Regions != null && !(Regions.TryIsCapturedAt(row.Position,out bool captured) && captured);
-    internal TacticalPresentationRules.TurretState MapStateOf(TeamHJD.Game.Contracts.TurretPresentationSnapshot row)
-        => !row.IsDestroyed && !row.IsActivated && TerritoryLocked(row) ? TacticalPresentationRules.TurretState.Locked : StateOf(row);
-
     internal Color MapStateColor(TacticalPresentationRules.TurretState state) => state switch
     {
         TacticalPresentationRules.TurretState.Active => new Color32(190, 228, 124, 255),
