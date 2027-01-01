@@ -84,11 +84,11 @@ public sealed class AllyPlayerActor : MonoBehaviour, IMissionCompanion
     }
 
     /// <summary>전투와 터렛 수리·복구 후보를 같은 판단 목록으로 수집합니다.</summary>
-    internal IReadOnlyList<AllyPlayerDecision.Candidate> ObserveActionCandidates()
+    internal IReadOnlyList<AllyPlayerDecision.Candidate> ObserveActionCandidates(in AllyPlayerDecision.Observation observation)
     {
         double now = _fieldBinding.Seconds;
         _actionCandidates.Clear();
-        _actionCandidates.AddRange(_brain.Combat.ObserveCandidates(now));
+        _actionCandidates.AddRange(_brain.Combat.ObserveCandidates(now, _decision.IsAtRisk(observation)));
         _brain.TurretService.ObserveCandidates(_actionCandidates, _brain.StageAction, now);
         return _actionCandidates;
     }
