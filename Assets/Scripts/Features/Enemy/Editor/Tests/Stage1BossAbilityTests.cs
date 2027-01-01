@@ -278,6 +278,23 @@ public sealed class Stage1BossAbilityTests
         Assert.That(body.color.a, Is.EqualTo(opacity));
     }
 
+    /// <summary>탈진 중 사망 통지를 늦게 받아도 동기화된 방향의 붕괴 프레임부터 이어지는지 확인합니다.</summary>
+    /// <param name="elapsed">사망 확정부터 화면에 표시하기까지 흐른 초입니다.</param>
+    /// <param name="expectedFrame">무릎을 꿇은 시작 자세와 마지막 잔해 사이에서 표시할 프레임입니다.</param>
+    [TestCase(0f, 10)]
+    [TestCase(.5f, 16)]
+    [TestCase(2.4f, 23)]
+    public void ExhaustedDeath_UsesKneelingFramesAndReplicatedFacing(float elapsed, int expectedFrame)
+    {
+        var controller = PrepareController(4000);
+        var motion = Read(_view, "CurrentExhaustion");
+        motion.GetType().GetField("DeathFacing").SetValue(motion, Vector2.left);
+        var state = typeof(BossSkillNetworkView).GetField("_exhaustion", Hidden).GetValue(_view);
+        state.GetType().GetMethod("Reset").Invoke(state, new[] { motion });
+        Call(controller, "UpdateDeathVisual", elapsed);
+        Assert.That(_boss.GetComponent<SpriteRenderer>().sprite.name, Is.EqualTo($"Stage1Boss_LeftDeath_{expectedFrame}"));
+    }
+
     [TestCase(6000, 4001, 1)]
     [TestCase(6000, 4000, 2)]
     [TestCase(6000, 2001, 2)]
@@ -2424,9 +2441,11 @@ public sealed class Stage1BossAbilityTests
 
     /// <summary>첫 타가 끝났을 때 뿌리도 닿지 않거나 타깃이 사라지면 남은 연타를 취소하고 후딜을 적용합니다.</summary>
     /// <param name="loseTarget">타깃 참조까지 해제하면 true이며, false이면 사거리만 벗어납니다.</param>
-    [TestCase(false)]
-    [TestCase(true)]
-    public void MeleeCombo_CancelsWhenPlayerEvadesOrLeaves(bool loseTarget)
+    /// <param name="roll">후딜 뒤 12유닛 거리에서 가시와 돌진을 각각 검증하도록 고정한 선택값입니다.</param>
+    [TestCase(false, .1f)]
+    [TestCase(false, .9f)]
+    [TestCase(true, .1f)]
+    public void MeleeCombo_CancelsWhenPlayerEvadesOrLeaves(bool loseTarget, float roll)
     {
         // 첫 단계는 기본 돌진이므로 연타 취소 시 다음 공격을 소비하지 않고 후딜을 삽입해야 합니다.
         var controller = PrepareController(0);
@@ -2454,7 +2473,9 @@ public sealed class Stage1BossAbilityTests
         {
             player.transform.position = Vector2.right * 12f;
             Physics2D.SyncTransforms();
-            Assert.That(CallSelectAbility(controller), Is.SameAs(_charge));
+            Set(controller, "_phaseOneAttackRoll", roll);
+            EnemyAbility expected = roll < .5f ? _stomp : _charge;
+            Assert.That(CallSelectAbility(controller), Is.SameAs(expected));
         }
     }
 
@@ -2480,6 +2501,7 @@ public sealed class Stage1BossAbilityTests
         var attack = _boss.GetComponent<BossCloseRangeAbility>();
         var player = Player(Vector2.right * .5f);
         controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", .9f); // 연계 가능한 표본을 고정해 거리와 방향만 검사합니다.
         Vector2 velocity = (side == 0 ? Vector2.right : Vector2.up * side) * 14.5f;
         // 15유닛이면 위아래 모두 근접 연계 범위를 벗어나고, 가장 긴 예고가 끝나도 예상 위치가 뿌리 사거리 안에 남습니다.
         Vector2 position = side == 0 ? Vector2.right * 15f : new Vector2(.5f, 15f * side);
@@ -2515,7 +2537,7 @@ public sealed class Stage1BossAbilityTests
     }
 
     /// <summary>
-    /// 첫 타 직후 근거리에 남으면 1페이즈는 종료하고, 2·3페이즈는 각각 한 갈래와 세 갈래를 예고합니다.
+    /// 첫 타 도중 옆으로 크게 이동하면 1페이즈는 즉시 한 줄을 고정하고, 2·3페이즈는 일반 연계 대기를 시작합니다.
     /// 준비 도중 옆으로 더 멀어지면 남은 대기시간을 건너뛰고 부채꼴 내려찍기로 바꿉니다.
     /// </summary>
     /// <param name="damage">각 페이즈에 진입하기 위해 보스에게 미리 적용하는 피해량입니다.</param>
@@ -2532,6 +2554,7 @@ public sealed class Stage1BossAbilityTests
         var attack = _boss.GetComponent<BossCloseRangeAbility>();
         var player = Player(Vector2.right * .5f);
         controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", .9f); // 연계 가능한 표본을 고정해 거리와 방향만 검사합니다.
 
         // 보스 몸통이 위로 길어서 발이 12유닛 떨어져도 표면 간격은 4.8유닛 이내입니다.
         // 2페이즈는 발 기준 거리까지 정확히 12유닛인 지점에서 균열 사거리의 경계를 검사합니다.
@@ -2541,18 +2564,24 @@ public sealed class Stage1BossAbilityTests
         attack.OnBossMeleeAttackFinished();
         controller.ExecuteBehavior();
 
-        Assert.That(attack.IsExecuting, Is.False);
         if (damage == 0)
         {
-            Assert.That(controller.IsResting, Is.True);
-            Assert.That(Read(attack, "ComboHitIndex"), Is.Zero);
+            Assert.That(attack.IsExecuting, Is.True);
+            Assert.That(Read(attack, "MeleeSkill"), Is.EqualTo(BossSkill.RetreatSlam));
+            Vector2 locked = (Vector2)Read(attack, "PlayerAttackDirection");
             if (leavesRange) player.transform.position = new Vector2(.5f, 15f);
             Physics2D.SyncTransforms();
-            Call(attack, "ResetCooldown");
             controller.ExecuteBehavior();
-            Assert.That(attack.IsExecuting, Is.False, "이미 끝난 단타를 후딜 중 다시 이어서는 안 됩니다.");
+            Assert.That(Read(attack, "PlayerAttackDirection"), Is.EqualTo(locked));
+            attack.OnBossMeleeHit();
+            attack.OnBossMeleeAttackFinished();
+            controller.ExecuteBehavior();
+            Assert.That(controller.IsResting, Is.True);
+            Assert.That(Read(attack, "ComboHitIndex"), Is.Zero);
             return;
         }
+
+        Assert.That(attack.IsExecuting, Is.False);
 
         Assert.That(controller.IsResting, Is.False);
         Assert.That(Read(attack, "ComboHitIndex"), Is.EqualTo(1));
@@ -2627,6 +2656,7 @@ public sealed class Stage1BossAbilityTests
         var attack = _boss.GetComponent<BossCloseRangeAbility>();
         var player = Player(Vector2.right * .5f);
         controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", .9f); // 연계 가능한 표본을 고정해 거리와 방향만 검사합니다.
         player.transform.position = Vector2.up * 15f;
         Physics2D.SyncTransforms();
         attack.OnBossMeleeAttackFinished();
@@ -2646,6 +2676,7 @@ public sealed class Stage1BossAbilityTests
         var attack = _boss.GetComponent<BossCloseRangeAbility>();
         var player = Player(Vector2.right * .5f);
         controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", .9f); // 연계 가능한 표본을 고정해 거리와 방향만 검사합니다.
         player.transform.position = Vector2.right * 18f;
         player.AddComponent<Rigidbody2D>().linearVelocity = Vector2.right * 14.5f;
         Physics2D.SyncTransforms();
@@ -2864,6 +2895,8 @@ public sealed class Stage1BossAbilityTests
     /// <param name="height">해당 거리에서 기대하는 최대 높이입니다. 단위는 월드 유닛입니다.</param>
     /// <param name="duration">착지 후 복귀 시간을 포함한 전체 동작 길이입니다. 단위는 초입니다.</param>
     /// <param name="diameter">예고와 착지 시점에 표시할 실제 피해 지름입니다. 단위는 월드 유닛입니다.</param>
+    /// <param name="shortLeap">서버에서 일반 도약과 구분해 보낸 짧은 도약 상태입니다.</param>
+    [TestCase(0, 4f, .65f, .5f, 1.92f, 1.62f, 8f, true)]
     [TestCase(0, 8f, .35f, .44f, 3.2f, 1.26f, 12f)]
     [TestCase(2000, 8f, .30f, .44f, 3.2f, 1.06f, 13f)]
     [TestCase(4000, 8f, .25f, .44f, 3.2f, .96f, 14f)]
@@ -2872,7 +2905,7 @@ public sealed class Stage1BossAbilityTests
     [TestCase(2000, 22f, .30f, .64f, 5f, 1.26f, 13f)]
     [TestCase(4000, 26f, .25f, .72f, 5.72f, 1.24f, 14f)]
     public void Leap_WarningStaysAtDestinationUntilBothHandsLand(int damage, float distance, float takeoff,
-        float flight, float height, float duration, float diameter)
+        float flight, float height, float duration, float diameter, bool shortLeap = false)
     {
         var controller = PrepareController(damage);
         var visual = _boss.GetComponent<EnemyHitDeathVisual>();
@@ -2887,7 +2920,7 @@ public sealed class Stage1BossAbilityTests
         var motion = Read(_view, "CurrentCharge");
         var type = motion.GetType();
         var state = type.GetField("State");
-        state.SetValue(motion, System.Enum.Parse(state.FieldType, "Leap"));
+        state.SetValue(motion, System.Enum.Parse(state.FieldType, shortLeap ? "ShortLeap" : "Leap"));
         Vector2 origin = new(-4f, 2f);
         Vector2 travel = Vector2.right * distance;
         type.GetField("Origin").SetValue(motion, origin);
@@ -2959,13 +2992,16 @@ public sealed class Stage1BossAbilityTests
     /// <summary>도약의 고정된 착지점을 기준으로 발 피벗이 반경 안에 있는 플레이어만 한 번씩 맞는지 확인합니다.</summary>
     /// <param name="damage">세 페이즈에서 동일한 착지 피해를 확인하기 위해 미리 주는 피해입니다.</param>
     /// <param name="radius">보스 페이즈에 따라 실제로 피해를 받아야 하는 최대 거리입니다. 단위는 월드 유닛입니다.</param>
+    /// <param name="shortLeap">짧은 도약에만 적용되는 반경을 검사할 때 true입니다.</param>
     [TestCase(0, 6f)]
     [TestCase(2000, 6.5f)]
     [TestCase(4000, 7f)]
-    public void Leap_OnlyHitsFeetWithinLandingRadiusOnce(int damage, float radius)
+    [TestCase(0, 4f, true)]
+    public void Leap_OnlyHitsFeetWithinLandingRadiusOnce(int damage, float radius, bool shortLeap = false)
     {
         PrepareController(damage);
         var approach = _boss.GetComponent<BossApproachAbility>();
+        if (shortLeap) typeof(BossApproachAbility).GetProperty("IsShortLeap", Hidden).SetValue(approach, true);
         var body = _boss.GetComponent<Rigidbody2D>();
         Vector2 origin = new(-4f, 2f);
         Vector2 travel = Vector2.right * 8f;
@@ -3161,6 +3197,312 @@ public sealed class Stage1BossAbilityTests
         player.AddComponent<Rigidbody2D>().linearVelocity = Vector2.right * speed;
         Assert.That(CallSelectAbility(controller), Is.Not.Null);
         Assert.That(Read(controller, "CurrentStep").ToString(), Is.EqualTo(expected));
+    }
+
+    /// <summary>가시를 쓸 때의 횡이동과 최근 가시 이력으로 다음 공격 간격을 결정하고 같은 선택 조회로 횟수를 소모하지 않습니다.</summary>
+    [TestCase(0f, 2)]
+    [TestCase(6f, 1)]
+    public void OpeningSpikes_AdaptToMovementAndRecentUse(float speed, int expected)
+    {
+        var controller = PrepareController(0);
+        var player = Player(Vector2.right * 5f);
+        player.AddComponent<Rigidbody2D>().linearVelocity = Vector2.up * speed;
+        var method = typeof(Stage1BossController).GetMethod("GetOpeningSpikeInterval", Hidden);
+        object[] args = { player.GetComponent<TargetableComponent>() };
+        Assert.That(method.Invoke(controller, args), Is.EqualTo(expected));
+        Call(controller, "PlaySelectedAbilityAnimation", _stomp);
+        Call(controller, "PlaySelectedAbilityAnimation", _charge);
+        Assert.That(method.Invoke(controller, args), Is.EqualTo(3));
+        Call(controller, "PlaySelectedAbilityAnimation", _charge);
+        Call(controller, "PlaySelectedAbilityAnimation", _charge);
+        Assert.That(method.Invoke(controller, args), Is.EqualTo(expected));
+    }
+
+    /// <summary>같은 난수에서 최근 사용 이력만 바꿔 단타와 연계 모두 휘두르기 재선택 비중을 낮추는지 확인합니다.</summary>
+    [TestCase("Swing")]
+    [TestCase("SwingAndSlam")]
+    public void OpeningHistory_PenalizesRecentMelee(string recent)
+    {
+        var controller = PrepareController(0);
+        Player(Vector2.right * .5f);
+        Set(controller, "_lastAttack", _boss.GetComponent<BossCloseRangeAbility>());
+        Set(controller, "_phaseOneAttackRoll", .6f);
+        Assert.That(CallSelectAbility(controller), Is.SameAs(_boss.GetComponent<BossCloseRangeAbility>()));
+        var history = typeof(Stage1BossController).GetField("_latestOpeningAttack", Hidden);
+        history.SetValue(controller, System.Enum.Parse(history.FieldType, recent));
+        Assert.That(CallSelectAbility(controller), Is.SameAs(_stomp));
+        Assert.That(CallSelectAbility(controller), Is.SameAs(_stomp));
+        Assert.That(history.GetValue(controller).ToString(), Is.EqualTo(recent));
+    }
+
+    /// <summary>가시를 선호해도 휘두르기 직후에는 후딜을 건너뛰지 않고, 뒤로 넘어간 상대에게는 직선 내려찍기를 쓰지 않습니다.</summary>
+    [TestCase(false, .1f, true)]
+    [TestCase(true, .9f, false)]
+    public void OpeningFollowup_RecoversBeforeRepositionOrSpikes(bool behind, float roll, bool prefer)
+    {
+        var controller = PrepareController(0);
+        var player = Player(Vector2.right * .5f);
+        var attack = _boss.GetComponent<BossCloseRangeAbility>();
+        controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", roll);
+        player.transform.position = behind ? Vector3.left : Vector3.up + Vector3.right;
+        Physics2D.SyncTransforms();
+        attack.OnBossMeleeHit();
+        attack.OnBossMeleeAttackFinished();
+        controller.ExecuteBehavior();
+        Assert.That(controller.IsResting, Is.True);
+        Assert.That(_stomp.IsExecuting || attack.IsExecuting, Is.False);
+        Assert.That(typeof(Stage1BossController).GetField("_preferSpikesAfterSwing", Hidden).GetValue(controller), Is.EqualTo(prefer));
+    }
+
+    /// <summary>짧은 도약은 1페이즈 근거리에서만 발동하며 지정한 착지 시각과 반경을 사용합니다.</summary>
+    [TestCase(0, 2.99f, false)]
+    [TestCase(0, 3f, true)]
+    [TestCase(0, 7f, true)]
+    [TestCase(0, 7.01f, false)]
+    [TestCase(2000, 5f, false)]
+    [TestCase(4000, 5f, false)]
+    public void ShortLeap_UsesOpeningRangeOnly(int damage, float distance, bool expected)
+    {
+        PrepareController(damage);
+        Player(Vector2.right * distance);
+        var approach = _boss.GetComponent<BossApproachAbility>();
+        typeof(BossApproachAbility).GetProperty("IsShortLeap", Hidden).SetValue(approach, true);
+        Assert.That(approach.IsInRange(null), Is.EqualTo(expected));
+        var timing = ((float, float, float, float))Read(approach, "ShortLeapMotion");
+        Assert.That(timing.Item1, Is.EqualTo(.65f));
+        Assert.That(timing.Item2, Is.EqualTo(1.15f).Within(.001f));
+        Assert.That(Read(approach, "ShortLeapRadius"), Is.EqualTo(4f));
+    }
+
+    /// <summary>보스 주위를 도는 상대의 회전 방향을 따라 짧게 뛰고, 착지가 끝나면 연타를 예약하지 않습니다.</summary>
+    [TestCase(5f)]
+    [TestCase(-5f)]
+    public void ShortLeap_LeadsOrbitAndEndsWithoutSwing(float speed)
+    {
+        var controller = PrepareController(0);
+        Player(Vector2.right * 4f);
+        var approach = _boss.GetComponent<BossApproachAbility>();
+        var predict = typeof(BossApproachAbility).GetMethod("PredictShortLeap", Hidden);
+        var travel = (Vector2)predict.Invoke(approach, new object[] { Vector2.right * 4f, Vector2.up * speed });
+        Assert.That(travel.magnitude, Is.EqualTo(4f).Within(.001f));
+        Assert.That(travel.y * speed, Is.GreaterThan(0f));
+        typeof(BossApproachAbility).GetProperty("IsShortLeap", Hidden).SetValue(approach, true);
+        Call(controller, "PlaySelectedAbilityAnimation", approach);
+        Call(approach, "CancelMovement");
+        Call(controller, "OnAbilityCompleted", approach);
+        Assert.That(controller.IsResting, Is.True);
+        Assert.That(CallSelectAbility(controller), Is.Null);
+        Assert.That(Read(approach, "IsShortLeap"), Is.False);
+    }
+
+    /// <summary>같은 공격 기회를 다시 조회해도 선택이 바뀌지 않고, 가시 제한은 실제 공격 전까지 유지됩니다.</summary>
+    [TestCase(.1f, 0, "Cleave")]
+    [TestCase(.9f, 0, "Stomp")]
+    [TestCase(.9f, 1, "Cleave")]
+    public void PhaseOne_ChoosesAmongReadyAttacksOnce(float roll, int remaining, string expected)
+    {
+        var controller = PrepareController(0);
+        Player(Vector2.right * .5f);
+        Set(controller, "_lastAttack", _boss.GetComponent<BossCloseRangeAbility>());
+        Set(controller, "_phaseOneAttackRoll", roll);
+        Set(controller, "_attacksUntilSpikes", remaining);
+        var selected = CallSelectAbility(controller);
+        Assert.That(CallSelectAbility(controller), Is.SameAs(selected));
+        Assert.That(Read(controller, "CurrentStep").ToString(), Is.EqualTo(expected));
+        Assert.That(typeof(Stage1BossController).GetField("_attacksUntilSpikes", Hidden).GetValue(controller), Is.EqualTo(remaining));
+    }
+
+    /// <summary>근접만 세 번 사용했을 때 가시가 준비됐다면 낮은 선택값이어도 근접을 반복하지 않습니다.</summary>
+    [Test]
+    public void PhaseOne_StopsMeleeStreakWhenSpikesAreReady()
+    {
+        var controller = PrepareController(0);
+        Player(Vector2.right * .5f);
+        var attack = _boss.GetComponent<BossCloseRangeAbility>();
+        Set(controller, "_lastAttack", attack);
+        Set(controller, "_consecutiveMeleeGroups", 3);
+        Set(controller, "_phaseOneAttackRoll", 0f);
+        Assert.That(CallSelectAbility(controller), Is.SameAs(_stomp));
+        Call(controller, "PlaySelectedAbilityAnimation", _stomp);
+        Assert.That(typeof(Stage1BossController).GetField("_consecutiveMeleeGroups", Hidden).GetValue(controller), Is.Zero);
+    }
+
+    /// <summary>가시를 쓰기 직전이라도 옆으로 피하면 연계하고, 직전 근접이 내려찍기였다면 한 번 쉽니다.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PhaseOne_FollowupDependsOnMovementAndLastSlam(bool previousSlam)
+    {
+        var controller = PrepareController(0);
+        var attack = _boss.GetComponent<BossCloseRangeAbility>();
+        var player = Player(Vector2.right * .5f);
+        var history = typeof(Stage1BossController).GetField("_latestOpeningAttack", Hidden);
+        if (previousSlam) history.SetValue(controller, System.Enum.Parse(history.FieldType, "SwingAndSlam"));
+        controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", .9f);
+        player.transform.position += Vector3.up * 2f;
+        Physics2D.SyncTransforms();
+        attack.OnBossMeleeHit();
+        attack.OnBossMeleeAttackFinished();
+        controller.ExecuteBehavior();
+        Assert.That(attack.IsExecuting, Is.EqualTo(!previousSlam));
+        Assert.That(history.GetValue(controller).ToString(), Is.EqualTo(previousSlam ? "Swing" : "SwingAndSlam"));
+    }
+
+    /// <summary>외벽 방향으로 빠르게 달려도 발밑만 예고하고 맵 밖에는 원거리 가시 피해가 없어야 합니다.</summary>
+    [Test]
+    public void OpeningSpikes_ExcludePredictedImpactOutsideRoom()
+    {
+        var controller = PrepareController(0);
+        for (int i = 0; i < 3; i++) Call(controller, "AdvanceStep");
+        var feet = Vector2.right * 8f;
+        var player = Player(feet);
+        player.AddComponent<Rigidbody2D>().linearVelocity = Vector2.right * 14.5f;
+        Set(_stomp, "_boundsScene", _scene);
+        Set(_stomp, "_roomBounds", new Bounds(Vector3.zero, new Vector3(24, 24, 0)));
+        Set(_stomp, "_remainingWaves", 1);
+        Set(_stomp, "_isExecuting", true);
+        Call(_stomp, "BeginWarning");
+        Assert.That(VisibleFissures().Single().transform.position, Is.EqualTo(player.transform.position));
+        var outside = Player(feet + Vector2.right * 10.5f).GetComponent<EnemyAbilityDamageReceiver>();
+        Physics2D.SyncTransforms();
+        Call(_stomp, "ResolveStrikes");
+        Assert.That(outside.CurrentHealth, Is.EqualTo(100));
+        Assert.That(player.GetComponent<EnemyAbilityDamageReceiver>().CurrentHealth, Is.LessThan(100));
+    }
+
+    /// <summary>대각선 내려찍기 세 갈래의 폭까지 모두 방 안에 남고, 벽에서 먼 끝은 줄어들지 않아야 합니다.</summary>
+    [Test]
+    public void FanSlam_ClipsAllLanesAgainstRoomWalls()
+    {
+        var attack = _boss.GetComponent<BossCloseRangeAbility>();
+        var bounds = new Bounds(Vector3.zero, new Vector3(30f, 30f, 0f));
+        // 원격 보스가 보스방과 다른 씬에 있어도 전달된 내벽을 우선해야 합니다.
+        Call(_stomp, "SetRemoteRoomBounds", bounds);
+        var lanes = typeof(BossCloseRangeAbility).GetMethod("GetSlamFissures", Hidden)
+            .Invoke(attack, new object[] { 3, Vector2.zero, Vector2.one.normalized, BossSkill.FanSlam });
+        foreach (var field in lanes.GetType().GetFields())
+        {
+            var lane = field.GetValue(lanes);
+            var center = (Vector2)field.FieldType.GetField("Center").GetValue(lane);
+            var axis = (Vector2)field.FieldType.GetField("Direction").GetValue(lane);
+            var size = (Vector2)field.FieldType.GetField("Size").GetValue(lane);
+            Assert.That(size.x, Is.GreaterThan(0f).And.LessThan(28f));
+            Assert.That(Vector2.Distance(center, axis * (size.x * .5f)), Is.LessThan(.001f));
+            foreach (float sign in new[] { -1f, 1f })
+            {
+                Vector2 corner = center + axis * (size.x * .5f) + Vector2.Perpendicular(axis) * (sign * size.y * .5f);
+                Assert.That(Mathf.Max(Mathf.Abs(corner.x), Mathf.Abs(corner.y)), Is.LessThanOrEqualTo(15.001f));
+            }
+        }
+    }
+
+    /// <summary>진행 방향이 벽을 향하면 추격 가시는 발밑으로, 마지막 T자는 가로줄로 전환합니다.</summary>
+    /// <param name="finisher">추적 도중 한 곳만 예고하는지, 마지막 네 곳을 결정하는지 구분합니다.</param>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TrackingSpikes_ReturnToFeetWhenPredictionLeavesRoom(bool finisher)
+    {
+        PrepareController(4000);
+        var player = Player(Vector2.right * 8f);
+        player.AddComponent<Rigidbody2D>().linearVelocity = Vector2.right * 14.5f;
+        Set(_stomp, "_boundsScene", _scene);
+        Set(_stomp, "_roomBounds", new Bounds(Vector3.zero, new Vector3(24, 24, 0)));
+        Set(_stomp, "_trackingTarget", player.GetComponent<TargetableComponent>());
+        Set(_stomp, "_remainingWaves", finisher ? 1 : 3);
+        Set(_stomp, "_isExecuting", true);
+        Call(_stomp, "AdvanceTracking", 1d);
+        var points = VisibleFissures().Select(r => (Vector2)r.transform.position).ToArray();
+        Assert.That(points.Length, Is.EqualTo(finisher ? 3 : 1));
+        Assert.That(points.All(point => Mathf.Abs(point.x - 8f) < .001f && Mathf.Abs(point.y) <= 6.251f), Is.True);
+    }
+
+    /// <summary>내벽 직전에 끝나는 중앙 줄 이후에는 지면 파열도 연결되지 않는 갈래도 표시하지 않습니다.</summary>
+    [Test]
+    public void RootRupture_StopsBeforeWallAndOmitsUnreachableBranches()
+    {
+        var controller = PrepareController(2000);
+        Player(Vector2.right * 15f);
+        Call(_view, "PrepareRootVisual");
+        Set(_stomp, "_boundsScene", _scene);
+        Set(_stomp, "_roomBounds", new Bounds(Vector3.zero, new Vector3(26, 26, 0)));
+        typeof(BossStompAbility).GetProperty("UseBranchingRupture", Hidden).SetValue(_stomp, true);
+        Call(_stomp, "BeginRupture");
+        var cast = typeof(BossStompAbility).GetField("_rupture", Hidden).GetValue(_stomp);
+        Assert.That(cast.GetType().GetField("CenterCount").GetValue(cast), Is.EqualTo(3));
+        Assert.That(cast.GetType().GetProperty("SideCount").GetValue(cast), Is.EqualTo(0));
+    }
+
+    /// <summary>
+    /// 보스방 상단에서 플레이어의 발이 벽에 걸려 측면 후보가 전부 탈락해도 보스 쪽에 자리를 확보합니다.
+    /// 실제 보스방의 보행면을 독립된 위치에 올리고 방출 전에 한 자리만 막아 새 위치가 생기지 않는지도 확인합니다.
+    /// </summary>
+    [Test]
+    public void PhaseThreeRoar_FillsFromBossAndOnlyReleasesAnnouncedPositions()
+    {
+        var data = AssetDatabase.LoadAssetAtPath<UnityEngine.AI.NavMeshData>(
+            "Assets/Scenes/Gameplay/BossRoom/Stage_1_BossRoom/NavMesh-NavMesh2D.asset");
+        var offset = new Vector3(1000f, 1000f, 0f);
+        var nav = UnityEngine.AI.NavMesh.AddNavMeshData(data, offset + new Vector3(-317.8278f, -100.74905f, 0f),
+            Quaternion.Euler(-90f, 0f, 0f));
+        try
+        {
+            var treant = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Runtime/Melee/Treant.prefab");
+            var generator = _boss.GetComponent<EnemySummonGenerator>();
+            var resolve = typeof(EnemySummonGenerator).GetMethod("ResolveBossPositions", Hidden);
+            _boss.transform.position = offset + new Vector3(-332.8664f, -93.55925f, 0f);
+            var origin = _boss.transform.position + Vector3.up * 2.63f;
+            var player = Player(origin);
+            var wall = new GameObject("North wall");
+            SceneManager.MoveGameObjectToScene(wall, _scene);
+            wall.transform.position = origin;
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(40f, .5f);
+            Physics2D.SyncTransforms();
+
+            Vector3[] Resolve(Vector3[] planned) => (Vector3[])resolve.Invoke(generator,
+                new object[] { treant, player.transform, 4, 6.5f, null, origin, planned });
+            var preview = Resolve(null);
+            Assert.That(preview.Length, Is.EqualTo(4));
+            Assert.That(preview.Distinct().Count(), Is.EqualTo(4));
+            Assert.That(preview.All(point => point.y < origin.y), Is.True);
+            var obstacle = new GameObject("Occupied");
+            SceneManager.MoveGameObjectToScene(obstacle, _scene);
+            obstacle.transform.position = preview[0];
+            obstacle.layer = LayerMask.NameToLayer("EnemyFeetBox");
+            obstacle.AddComponent<BoxCollider2D>();
+            Physics2D.SyncTransforms();
+            Assert.That(Resolve(preview), Is.EquivalentTo(preview.Skip(1)));
+        }
+        finally
+        {
+            if (nav.valid) nav.Remove();
+        }
+    }
+
+    /// <summary>1페이즈 가시 다음 첫 근접 공격에서 제자리에 남은 플레이어와 옆으로 피한 플레이어를 구분합니다.</summary>
+    /// <param name="sidestep">휘두른 뒤 근접 거리 안에서 옆으로 두 유닛 움직였는지 여부입니다.</param>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PhaseOneMeleeAfterSpikes_OnlyAnswersMovingPlayerWithSingleLane(bool sidestep)
+    {
+        var controller = PrepareController(0);
+        var attack = _boss.GetComponent<BossCloseRangeAbility>();
+        var player = Player(Vector2.right * .5f);
+        // 이미 가시를 사용한 직후부터 시작해 첫 휘두르기와 후속타가 서로 다른 공격 묶음으로 세어지지 않는지도 확인합니다.
+        Set(controller, "_attacksUntilSpikes", 2);
+        controller.ExecuteBehavior();
+        Set(controller, "_followupRoll", .9f); // 연계 가능한 표본을 고정해 거리와 방향만 검사합니다.
+        Assert.That(attack.IsExecuting, Is.True);
+        if (sidestep) player.transform.position += Vector3.up * 2f;
+        Physics2D.SyncTransforms();
+        attack.OnBossMeleeHit();
+        attack.OnBossMeleeAttackFinished();
+        controller.ExecuteBehavior();
+
+        Assert.That(attack.IsExecuting, Is.EqualTo(sidestep));
+        Assert.That(typeof(Stage1BossController).GetField("_attacksUntilSpikes", Hidden).GetValue(controller), Is.EqualTo(1));
+        if (sidestep) Assert.That(Read(attack, "MeleeSkill"), Is.EqualTo(BossSkill.RetreatSlam));
+        else Assert.That(controller.IsResting, Is.True);
     }
 
     /// <summary>첫 가시 뒤에 다른 공격 두 묶음을 시도합니다. 후보를 두 번 조회해도 실제로 발동한 돌진과 도약만 셉니다.</summary>
