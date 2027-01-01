@@ -112,6 +112,7 @@ public sealed class FireTotemLight : MonoBehaviour
 
         if (!totemAnimator) return;
         totemAnimator.enabled = true;
+        if (!totemAnimator.isActiveAndEnabled) return; // 씬 종료 중인 부모에서는 Animator를 평가하지 않습니다.
         totemAnimator.Rebind();
         totemAnimator.Update(0f);
     }
@@ -169,6 +170,7 @@ public sealed class FireTotemLight : MonoBehaviour
         var totem = Totem;
         totemAnimator = totem.GetComponent<Animator>();
         totemRenderer = totem.GetComponent<SpriteRenderer>();
+        SetExtinguished(strength <= 0f && target <= 0f); // 같은 점유 상태에서 다시 활성화해도 꺼진 불은 유지합니다.
         Vector2 origin = totem.position;
         phase = Mathf.Repeat(Vector2.Dot(origin, new Vector2(17.31f, 11.73f)), 100f);
     }
