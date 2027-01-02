@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      full_editmode:
+        description: Also run the full EditMode regression suite after the Steam QA checks
+        required: false
+        default: false
+        type: boolean
       verify_macos:
         description: Also build and validate the macOS Universal player
         required: false
@@ -30,7 +35,7 @@ jobs:
     name: ${{ inputs.verify_only && 'Verify Stage 1 without Steam upload' || 'Build Stage 1 and upload to Steam qa-coop' }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.verify_macos && 120 || 90 }}
+    timeout-minutes: ${{ inputs.full_editmode && 240 || inputs.verify_macos && 180 || 120 }}
     environment:
       name: steam-qa
       url: https://partner.steamgames.com/apps/builds/4336820
@@ -40,7 +45,7 @@ jobs:
 
     steps:
       # GameCI selects manual file activation first if UNITY_LICENSE is supplied.
-      # Use the Personal account path for all three Unity invocations.
+      # Use the Personal account path for every Unity invocation.
       - name: Check release and Unity account
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
@@ -70,6 +75,7 @@ jobs:
           path: deployment
           persist-credentials: false
           sparse-checkout: |
+            .github/scripts/Assert-SteamQaTests.ps1
             .github/scripts/Publish-SteamQa.ps1
             .github/scripts/verify_steam_qa_mac.py
             .github/unity/SteamQaMacBuild.cs
@@ -93,12 +99,14 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $sha -cne $env:RELEASE_SHA) {
             throw 'release/demo moved. Dispatch with the intended current release/demo SHA.'
           }
-          $version = Select-String -LiteralPath ProjectSettings/ProjectVersion.txt -Pattern '^m_EditorVersion: (\S+)$'
+          $version = Select-String -LiteralPath ProjectSettings/ProjectVersion.txt -Pattern '^m_EditorVersion: (\d+\.\d+\.\d+[abfp]\d+)$'
           if (!$version) { throw 'Could not read Unity version.' }
           "unity_version=$($version.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+          "windows_image=unityci/editor:ubuntu-$($version.Matches[0].Groups[1].Value)-windows-mono-3" >> $env:GITHUB_OUTPUT
           "Release source: [$sha]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/commit/$sha)" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Run Unity EditMode tests
+      # Run both modes under one activation. Reuse the Windows image and imported assets for the player.
+      - name: Test Steam entry, logging and NGO host lifecycle
         uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -107,6 +115,31 @@ jobs:
           cliVersion: v0.1.86
           projectPath: candidate
           unityVersion: ${{ steps.source.outputs.unity_version }}
+          customImage: ${{ steps.source.outputs.windows_image }}
+          githubToken: ''
+          testMode: all
+          artifactsPath: qa-results
+          coverageEnabled: false
+          customParameters: -buildTarget StandaloneWindows64 -testFilter DemoSessionLogTests;SteamDemoLaunchTests;PlatformEntryTests;NgoNetworkSessionTests
+
+      - name: Require all Steam QA test results
+        run: |
+          ./deployment/.github/scripts/Assert-SteamQaTests.ps1 -Results qa-results >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Run full EditMode regression suite
+        if: inputs.full_editmode
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.86
+          projectPath: candidate
+          unityVersion: ${{ steps.source.outputs.unity_version }}
+          customImage: ${{ steps.source.outputs.windows_image }}
+          githubToken: ''
+          artifactsPath: full-results
+          customParameters: -buildTarget StandaloneWindows64
           testMode: editmode
 
       - name: Build Stage 1 Windows candidate
@@ -118,6 +151,7 @@ jobs:
           cliVersion: v0.1.86
           projectPath: candidate
           unityVersion: ${{ steps.source.outputs.unity_version }}
+          customImage: ${{ steps.source.outputs.windows_image }}
           targetPlatform: StandaloneWindows64
           buildMethod: TeamHJD.Game.Editor.DemoCandidateBuild.BuildWindows
           allowDirtyBuild: true
