@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySquadPreset
   _squadOrder: SustainLine
   _composition:
-  - _enemyId: Troll
+  - _enemyId: Slime
+    _weight: 3
+  - _enemyId: GoblinWarrior
+    _weight: 1
+  - _enemyId: Treant
     _weight: 1
   - _enemyId: PartyMushroom
     _weight: 1
-  - _enemyId: GoblinMage
-    _weight: 1
-  - _enemyId: Slime
-    _weight: 2
   _targetRule: 0
   role: 4
-  selectionWeight: 2
+  selectionWeight: 4

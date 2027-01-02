@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySquadPreset
   _squadOrder: BacklineGuard
   _composition:
-  - _enemyId: GreenGolem
-    _weight: 1
-  - _enemyId: GoblinMage
-    _weight: 1
-  - _enemyId: Slime
+  - _enemyId: AntennaSlime
     _weight: 3
+  - _enemyId: Treant
+    _weight: 1
+  - _enemyId: PlantLeafer
+    _weight: 1
   _targetRule: 0
   role: 2
-  selectionWeight: 1
+  selectionWeight: 3
