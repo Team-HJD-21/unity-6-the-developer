@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySquadPreset
   _squadOrder: HeavyAssault
   _composition:
+  - _enemyId: InfectiousMushroom
+    _weight: 4
+  - _enemyId: GoblinWarrior
+    _weight: 1
   - _enemyId: BattleTroll
     _weight: 1
-  - _enemyId: Treant
-    _weight: 1
-  - _enemyId: InfectiousMushroom
-    _weight: 2
   _targetRule: 0
   role: 1
-  selectionWeight: 1
+  selectionWeight: 2
