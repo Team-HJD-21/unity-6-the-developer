@@ -305,6 +305,8 @@ public sealed class WaterFlowSurface : MonoBehaviour
         }
         reflections?.RestoreTrees();
         Release(reflections?.Canopy);
+        Release(reflections?.ShoreDistance);
+        Release(reflections?.ShoreMaterial);
         reflections = null;
         Release(waves);
         Release(surface);

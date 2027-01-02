@@ -12,6 +12,10 @@ internal sealed class StageOneWaterReflections
 
     public Tilemap Trees { get; }
     public RenderTexture Canopy { get; }
+    public Texture2D ShoreDistance { get; }
+    public Material ShoreMaterial { get; private set; }
+    private TilemapRenderer waterRenderer;
+    private Material originalWaterMaterial;
 
     public StageOneWaterReflections(Material waves, Tilemap water, BoundsInt bounds, Color32[] field)
     {
@@ -25,6 +29,13 @@ internal sealed class StageOneWaterReflections
                 if (map.name == "Environment_Obj") Trees = map;
 
         waves.EnableKeyword("_STAGE_ONE_REFLECTIONS");
+        ShoreDistance = BakeShoreDistance(bounds, field);
+        waves.SetFloat("_ShoreDistanceValid", ShoreDistance ? 1f : 0f);
+        if (ShoreDistance)
+        {
+            waves.SetTexture("_ShoreDistance", ShoreDistance);
+            ApplyShoreTileMaterial(water, bounds);
+        }
         if (Trees)
         {
             initialTreeColor = Trees.color;
@@ -53,6 +64,90 @@ internal sealed class StageOneWaterReflections
     public void RestoreTrees()
     {
         if (Trees) Trees.color = initialTreeColor;
+        if (waterRenderer && waterRenderer.sharedMaterial == ShoreMaterial)
+            waterRenderer.sharedMaterial = originalWaterMaterial;
+    }
+
+    private void ApplyShoreTileMaterial(Tilemap water, BoundsInt bounds)
+    {
+        waterRenderer = water.GetComponent<TilemapRenderer>();
+        var shader = Resources.Load<Shader>("StageOneShoreTile");
+        if (!waterRenderer || !shader || !waterRenderer.sharedMaterial ||
+            waterRenderer.sharedMaterial.shader.name != "Universal Render Pipeline/2D/Sprite-Lit-Default") return;
+
+        originalWaterMaterial = waterRenderer.sharedMaterial;
+        ShoreMaterial = new Material(originalWaterMaterial) { hideFlags = HideFlags.DontSave };
+        ShoreMaterial.shader = shader;
+        var origin = water.CellToWorld(bounds.min);
+        var end = water.CellToWorld(bounds.max);
+        var span = end - origin;
+        if (Mathf.Abs(span.x) < .001f || Mathf.Abs(span.y) < .001f)
+        {
+            Object.DestroyImmediate(ShoreMaterial);
+            ShoreMaterial = null;
+            return;
+        }
+        ShoreMaterial.SetTexture("_ShoreDistance", ShoreDistance);
+        ShoreMaterial.SetVector("_ShoreWorld", new Vector4(origin.x, origin.y, 1f / span.x, 1f / span.y));
+        waterRenderer.sharedMaterial = ShoreMaterial;
+    }
+
+    // 타일의 노출 경계까지 거리를 세분화해 모서리에서도 반사가 연속되게 한다.
+    private static Texture2D BakeShoreDistance(BoundsInt bounds, Color32[] field)
+    {
+        const int samples = 4;
+        const int reach = 4;
+        const float maxDistance = 4f;
+        int width = bounds.size.x, height = bounds.size.y;
+        long textureWidth = (long)width * samples, textureHeight = (long)height * samples;
+        if (!SystemInfo.SupportsTextureFormat(TextureFormat.R8) ||
+            textureWidth > SystemInfo.maxTextureSize || textureHeight > SystemInfo.maxTextureSize ||
+            textureWidth * textureHeight > 4194304) return null; // 큰 맵은 기존 거리장을 사용한다.
+
+        int tw = (int)textureWidth, th = (int)textureHeight;
+        var data = new byte[tw * th];
+        System.Array.Fill(data, (byte)255);
+        var neighbors = new Vector2Int[(reach * 2 + 1) * (reach * 2 + 1)];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            int index = y * width + x;
+            int encoded = (field[index].r << 8) | field[index].g;
+            if (encoded > (reach + 1) * 64) continue;
+            int count = 0;
+            for (int dy = -reach; dy <= reach; dy++)
+            for (int dx = -reach; dx <= reach; dx++)
+            {
+                int nx = x + dx, ny = y + dy;
+                if ((uint)nx >= width || (uint)ny >= height) continue;
+                var pixel = field[ny * width + nx];
+                if (pixel.r == 0 && pixel.g == 0) neighbors[count++] = new Vector2Int(dx, dy);
+            }
+            if (count == 0) continue;
+            for (int sy = 0; sy < samples; sy++)
+            for (int sx = 0; sx < samples; sx++)
+            {
+                float px = (sx + .5f) / samples, py = (sy + .5f) / samples;
+                float best = maxDistance * maxDistance;
+                for (int n = 0; n < count; n++)
+                {
+                    var offset = neighbors[n];
+                    float dx = Mathf.Max(0f, Mathf.Abs(px - (offset.x + .5f)) - .5f);
+                    float dy = Mathf.Max(0f, Mathf.Abs(py - (offset.y + .5f)) - .5f);
+                    best = Mathf.Min(best, dx * dx + dy * dy);
+                }
+                data[(y * samples + sy) * tw + x * samples + sx] =
+                    (byte)Mathf.RoundToInt(Mathf.Sqrt(best) / maxDistance * 255f);
+            }
+        }
+        var texture = new Texture2D(tw, th, TextureFormat.R8, false, true)
+        {
+            name = "Stage 1 shore distance", hideFlags = HideFlags.DontSave,
+            wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+        };
+        texture.SetPixelData(data, 0);
+        texture.Apply(false, true);
+        return texture;
     }
 
     private RenderTexture ProjectTrees(BoundsInt bounds, Color32[] field)

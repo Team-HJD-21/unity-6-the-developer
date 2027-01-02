@@ -4,6 +4,8 @@ Shader "Field/WaterSurfaceWaves"
     {
         [PerRendererData] _MainTex ("Distance", 2D) = "white" {}
         [HideInInspector] _Canopy ("Shore canopy", 2D) = "black" {}
+        [HideInInspector] _ShoreDistance ("Shore distance", 2D) = "white" {}
+        [HideInInspector] _ShoreDistanceValid ("Shore distance valid", Float) = 0
         [HideInInspector] _FieldSky ("Field sky", Vector) = (0,0,0,0)
         _Speed ("Cells per second", Float) = 1.5
         _PondFish ("Pond fish shadows", Float) = 0
@@ -43,6 +45,9 @@ Shader "Field/WaterSurfaceWaves"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE2D(_ShoreDistance);
+            SAMPLER(sampler_ShoreDistance);
+            float _ShoreDistanceValid;
             float4 _MainTex_TexelSize;
             float _Speed;
             float _ProfileEnabled;
@@ -315,7 +320,7 @@ Shader "Field/WaterSurfaceWaves"
                 return half4(light, shadow);
             }
 
-            half4 waterReflections(float2 p, float2 size, float d, float footprint)
+            half4 waterReflections(float2 p, float2 size, float d, float footprint, float2 uv)
             {
                 float time = floor(_Time.y * 12) / 12;
                 float drift = skyNoise(p * float2(.32, .87) - time * .21);
@@ -328,8 +333,11 @@ Shader "Field/WaterSurfaceWaves"
                 light *= (1 - _FieldSky.w) * (1 - smoothstep(.08, .23, footprint)) * (1 - .75 * haze);
 
                 // 지형은 해안 거리장을 따라 비추고 수관은 같은 물결로 흔든다.
-                float shore = max(0, d - .5 + warp.y * 1.7);
-                float bank = 1 - smoothstep(.12, 1.48, shore);
+                float distanceToShore = _ShoreDistanceValid > .5
+                    ? SAMPLE_TEXTURE2D(_ShoreDistance, sampler_ShoreDistance, uv).r * 4
+                    : max(0, d - .5);
+                float shore = max(0, distanceToShore + warp.y * .55);
+                float bank = 1 - smoothstep(.04, 1.8, shore);
                 half tree = SAMPLE_TEXTURE2D(_Canopy, sampler_Canopy, (p + warp) / size).r;
                 float leaves = saturate(tree * 6.1) * (1 - smoothstep(1.2, 4.5, shore));
                 float openWater = (1 - .86 * bank) * (1 - leaves);
@@ -397,7 +405,7 @@ Shader "Field/WaterSurfaceWaves"
 
                 half4 reflection = 0;
                 #if defined(_STAGE_ONE_REFLECTIONS)
-                reflection = waterReflections(p, size, d, footprint);
+                reflection = waterReflections(p, size, d, footprint, i.uv);
                 if (reflectionOnly) return reflection;
                 #endif
                 float2 inletEdge = min(p - _ShelteredInlet.xy, _ShelteredInlet.zw - p);
