@@ -1,0 +1,449 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42a42b2c11c2a9344bf9af10474f1175, type: 3}
+  m_Name: Stage1BossMotion
+  m_EditorClassIdentifier: Assembly-CSharp::Stage1BossMotionProfile
+  leapPreparationStarts:
+  - 0
+  - 0.15
+  - 0.32
+  - 0.49
+  - 0.65
+  leapFlightStarts:
+  - 0
+  - 0.08
+  - 0.16
+  - 0.25
+  - 0.35
+  - 0.45
+  - 0.59
+  - 0.72
+  - 0.86
+  leapRecoveryStarts:
+  - 0
+  - 0.06
+  - 0.13
+  - 0.22
+  - 0.37
+  - 0.54
+  - 0.69
+  - 0.8
+  - 0.88
+  - 0.95
+  meleeFrameStarts:
+  - 0
+  - 0.049382716
+  - 0.10185185
+  - 0.1558642
+  - 0.20987654
+  - 0.24845679
+  - 0.2857143
+  - 0.35030866
+  - 0.4027778
+  - 0.45833334
+  - 0.52006173
+  - 0.5833333
+  - 0.64660496
+  - 0.71141976
+  - 0.77160496
+  - 0.8302469
+  - 0.8888889
+  - 0.9444444
+  openingMeleeFrameStarts:
+  - 0
+  - 0.05
+  - 0.11
+  - 0.18
+  - 0.24
+  - 0.263
+  - 0.2857143
+  - 0.325
+  - 0.36
+  - 0.418
+  - 0.48
+  - 0.55
+  - 0.62
+  - 0.69
+  - 0.76
+  - 0.825
+  - 0.89
+  - 0.95
+  slamWindupStarts:
+  - 0
+  - 0.035
+  - 0.075
+  - 0.12
+  - 0.165
+  - 0.26
+  chargeWindupStartsMs: 000000003c00000078000000b9000000ff000000400100009001000044020000
+  chargeRecoveryPoses: 2200000022000000230000002300000023000000230000002400000024000000240000002500000025000000260000002600000027000000
+  downChargeContacts:
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 5
+  - x: -6
+    y: 0
+    otherX: 0
+  - x: -6
+    y: 4
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 4
+    y: -4
+    otherX: 0
+  - x: 4
+    y: 0
+    otherX: 0
+  - x: 4
+    y: 4
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: -5
+    y: -4
+    otherX: 0
+  - x: -5
+    y: 0
+    otherX: 0
+  - x: -5
+    y: 0
+    otherX: 0
+  - x: -5
+    y: 0
+    otherX: 0
+  - x: 5
+    y: 0
+    otherX: 0
+  - x: 5
+    y: 0
+    otherX: 0
+  - x: -6
+    y: 0
+    otherX: 5
+  leftChargeContacts:
+  - x: -7
+    y: 0
+    otherX: 6
+  - x: 6
+    y: 0
+    otherX: 0
+  - x: 7
+    y: 0
+    otherX: 0
+  - x: -9
+    y: 0
+    otherX: 0
+  - x: -10
+    y: 0
+    otherX: 0
+  - x: -10
+    y: 0
+    otherX: 9
+  - x: -10
+    y: 0
+    otherX: 9
+  - x: -10
+    y: 0
+    otherX: 9
+  - x: -10
+    y: 0
+    otherX: 0
+  - x: -6
+    y: 0
+    otherX: 0
+  - x: -2
+    y: 0
+    otherX: 0
+  - x: 3
+    y: 0
+    otherX: 0
+  - x: 7
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: -11
+    y: 0
+    otherX: 0
+  - x: -7
+    y: 0
+    otherX: 0
+  - x: -3
+    y: 0
+    otherX: 0
+  - x: 1
+    y: 0
+    otherX: 0
+  - x: 6
+    y: 0
+    otherX: 0
+  - x: 10
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: 0
+    y: 0
+    otherX: 0
+  - x: -12
+    y: 0
+    otherX: 0
+  - x: -8
+    y: 0
+    otherX: 0
+  - x: -8
+    y: 0
+    otherX: 0
+  - x: -8
+    y: 0
+    otherX: 11
+  - x: -8
+    y: 0
+    otherX: 9
+  - x: -7
+    y: 0
+    otherX: 7
+  - x: -7
+    y: 0
+    otherX: 6
+  invasionPoses:
+  - startCentiseconds: 0
+    frame: 0
+  - startCentiseconds: 5
+    frame: 1
+  - startCentiseconds: 11
+    frame: 2
+  - startCentiseconds: 18
+    frame: 3
+  - startCentiseconds: 33
+    frame: 26
+  - startCentiseconds: 40
+    frame: 4
+  - startCentiseconds: 45
+    frame: 5
+  - startCentiseconds: 53
+    frame: 27
+  - startCentiseconds: 61
+    frame: 7
+  - startCentiseconds: 71
+    frame: 6
+  - startCentiseconds: 83
+    frame: 7
+  - startCentiseconds: 96
+    frame: 8
+  - startCentiseconds: 108
+    frame: 9
+  - startCentiseconds: 120
+    frame: 6
+  - startCentiseconds: 130
+    frame: 10
+  - startCentiseconds: 141
+    frame: 11
+  - startCentiseconds: 151
+    frame: 12
+  - startCentiseconds: 159
+    frame: 28
+  - startCentiseconds: 171
+    frame: 12
+  - startCentiseconds: 176
+    frame: 11
+  - startCentiseconds: 181
+    frame: 29
+  - startCentiseconds: 185
+    frame: 13
+  - startCentiseconds: 192
+    frame: 5
+  - startCentiseconds: 198
+    frame: 7
+  - startCentiseconds: 207
+    frame: 6
+  - startCentiseconds: 217
+    frame: 7
+  - startCentiseconds: 229
+    frame: 8
+  - startCentiseconds: 240
+    frame: 14
+  - startCentiseconds: 251
+    frame: 15
+  - startCentiseconds: 261
+    frame: 16
+  - startCentiseconds: 269
+    frame: 30
+  - startCentiseconds: 281
+    frame: 16
+  - startCentiseconds: 286
+    frame: 15
+  - startCentiseconds: 291
+    frame: 31
+  - startCentiseconds: 295
+    frame: 17
+  - startCentiseconds: 302
+    frame: 5
+  - startCentiseconds: 310
+    frame: 7
+  - startCentiseconds: 319
+    frame: 6
+  - startCentiseconds: 332
+    frame: 7
+  - startCentiseconds: 341
+    frame: 9
+  - startCentiseconds: 349
+    frame: 27
+  - startCentiseconds: 356
+    frame: 18
+  - startCentiseconds: 365
+    frame: 19
+  - startCentiseconds: 374
+    frame: 20
+  - startCentiseconds: 382
+    frame: 21
+  - startCentiseconds: 390
+    frame: 32
+  - startCentiseconds: 405
+    frame: 33
+  - startCentiseconds: 422
+    frame: 34
+  - startCentiseconds: 426
+    frame: 22
+  - startCentiseconds: 431
+    frame: 39
+  - startCentiseconds: 435
+    frame: 23
+  - startCentiseconds: 445
+    frame: 35
+  - startCentiseconds: 452
+    frame: 36
+  - startCentiseconds: 460
+    frame: 24
+  - startCentiseconds: 468
+    frame: 37
+  - startCentiseconds: 476
+    frame: 38
+  - startCentiseconds: 484
+    frame: 25
+  - startCentiseconds: 492
+    frame: 1
+  - startCentiseconds: 499
+    frame: 0
