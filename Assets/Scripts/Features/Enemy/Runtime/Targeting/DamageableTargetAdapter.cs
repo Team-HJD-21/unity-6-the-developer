@@ -18,7 +18,7 @@ public sealed class DamageableTargetAdapter : MonoBehaviour
     private FieldTurretBase _weaponTurret;
     private int _instanceId;
 
-    /// <summary>현재 연결된 대상의 공격 방식을 반환한다.</summary>
+    /// <summary>현재 연결된 대상의 공격 방식을 반환합니다.</summary>
     public TargetAttackType AttackType
     {
         get
@@ -30,16 +30,19 @@ public sealed class DamageableTargetAdapter : MonoBehaviour
             if (_weaponTurret == null)
                 return TargetAttackType.Unknown;
 
-            return _weaponTurret.Kind switch
-            {
-                FieldTurretKind.Canon => TargetAttackType.SingleTarget,
-                FieldTurretKind.Missile => TargetAttackType.Area,
-                FieldTurretKind.Laser => TargetAttackType.Unknown,
-                FieldTurretKind.Tesla => TargetAttackType.Unknown,
-                _ => TargetAttackType.Unknown
-            };
+            return GetAttackType(_weaponTurret.Kind);
         }
     }
+
+    /// <summary>시설 자체의 공격 유형과 지원 화력을 집계할 때 같은 분류를 사용합니다.</summary>
+    /// <param name="kind">공격하는 필드 터렛의 종류입니다.</param>
+    /// <returns>단일 또는 광역 공격 유형입니다. 아직 분류하지 않은 터렛은 총 화력에만 반영합니다.</returns>
+    internal static TargetAttackType GetAttackType(FieldTurretKind kind) => kind switch
+    {
+        FieldTurretKind.Canon => TargetAttackType.SingleTarget,
+        FieldTurretKind.Missile => TargetAttackType.Area,
+        _ => TargetAttackType.Unknown
+    };
 
     // Unity 생명주기
 

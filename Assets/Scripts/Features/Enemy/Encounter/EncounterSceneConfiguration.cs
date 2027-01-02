@@ -4,7 +4,7 @@ using System;
 using TeamHJD.Game.Contracts;
 using UnityEngine;
 /// <summary>
-/// 현재 씬의 생성 실행기와 환경 설정, 점유율별 중간보스 분대를 Encounter 연결부에 전달합니다.
+/// 현재 씬의 생성 실행기와 환경 설정, 중간보스 및 일반 분대 해금 설정을 Encounter 연결부에 전달합니다.
 /// </summary>
 public sealed class EncounterSceneConfiguration : MonoBehaviour, IEncounterSceneConfiguration
 {
@@ -17,7 +17,7 @@ public sealed class EncounterSceneConfiguration : MonoBehaviour, IEncounterScene
     private string StageSettingsKey => gameObject.scene.name;
 
     /// <summary>
-    /// 현재 씬의 생성기와 스테이지 설정에 지정한 중간보스 분대를 매치 연결 전에 전달합니다.
+    /// 현재 씬의 생성기와 스테이지별 분대 설정을 매치 연결 전에 전달합니다.
     /// </summary>
     /// <param name="consumer">현재 매치의 생성기와 분대 설정을 받을 Encounter 연결부입니다.</param>
     /// <exception cref="InvalidOperationException">현재 씬에 활성화된 생성기가 지정되지 않았습니다.</exception>
@@ -29,7 +29,6 @@ public sealed class EncounterSceneConfiguration : MonoBehaviour, IEncounterScene
         if (!(consumer is EncounterSceneBinding launcher))
             throw new ArgumentException("The current Enemy consumer does not support this configuration.", nameof(consumer));
         var settings = StageEncounterSettings.Load(StageSettingsKey);
-        launcher.ConfigureScene(spawnExecutor, environmentProfile, additionalSpawnWarning);
-        launcher.ConfigureFieldBosses(settings?.FieldBossSquad33, settings?.FieldBossSquad66);
+        launcher.ConfigureScene(spawnExecutor, environmentProfile, additionalSpawnWarning, settings);
     }
 }

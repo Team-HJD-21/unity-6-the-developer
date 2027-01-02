@@ -1,23 +1,24 @@
 // Core가 등장 전 체크포인트를 저장한 뒤 점유율 단계와 사건 ID를 전달합니다.
 // 현재 호스트의 격자만 받아 Pipeline에 생성을 요청하고, 전원 생성 시 대표 ID를 Core에 반환합니다.
 // 이후 Core가 실제 사망을 알리면 같은 Pipeline에서 해당 사건의 전원 처치 여부를 확인합니다.
+// 일반 자동 편성 시에는 Core의 확정된 처치 상태로 현재 씬에 허용된 분대를 조회합니다.
 using System;
+using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 
 public sealed partial class EncounterSceneBinding : IFieldBossSpawnService, IFieldBossGroupStatus
 {
-    private EnemySquadPreset _fieldBossSquad33, _fieldBossSquad66;
+    private StageEncounterSettings _stageSettings;
+    private Func<StageProgressSnapshot> _stageProgress;
 
-    /// <summary>씬 설정을 연결할 때 두 단계의 분대를 교체합니다. 빈 슬롯은 이전 씬의 참조를 지웁니다.</summary>
-    /// <param name="squad33">33% 사건의 분대입니다.</param>
-    /// <param name="squad66">66% 사건의 분대입니다.</param>
-    /// <exception cref="InvalidOperationException">매치가 이미 연결돼 실행 중인 분대를 바꿀 수 없을 때 발생합니다.</exception>
-    internal void ConfigureFieldBosses(EnemySquadPreset squad33, EnemySquadPreset squad66)
+    /// <summary>자동 편성을 계획할 때만 현재 매치의 중간보스 처치 상태를 읽습니다.</summary>
+    /// <returns>현재 스테이지에서 허용한 분대입니다. 진행 정보가 없거나 다른 매치의 값이면 시작 단계로 제한합니다.</returns>
+    private IReadOnlyCollection<EnemySquadPreset> GetUnlockedSquads()
     {
-        if (_snapshotProvider != null) throw new InvalidOperationException("Configure Field events before binding a Match.");
-        _fieldBossSquad33 = squad33;
-        _fieldBossSquad66 = squad66;
+        if (_stageSettings == null) return null;
+        var progress = _stageProgress?.Invoke();
+        return _stageSettings.GetUnlockedSquads(progress != null && progress.MatchId == _boundMatchId ? progress : null);
     }
 
     /// <summary>Core가 승인한 사건을 기존 이벤트 요청 서비스로 전달합니다. 점유율은 Core에서만 판단합니다.</summary>

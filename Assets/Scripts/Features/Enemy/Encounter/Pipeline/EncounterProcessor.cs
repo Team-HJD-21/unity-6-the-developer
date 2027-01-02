@@ -1,6 +1,9 @@
 // EncounterPipeline이 수집한 지점에서 점유 상태와 요청별 시야 제한을 확인합니다.
 // Planner에 자동 위치 이벤트 후보와 일반 편성의 예산 배분에 필요한 기준 시설 정보를 함께 전달합니다.
+// 목표 시설의 체력과 사거리 내 지원 화력은 같은 요청에서 시설마다 한 번만 계산합니다.
+using System.Collections.Generic;
 using TeamHJD.Game.Contracts;
+using TeamHJD.Game.FieldTurrets;
 using TeamHJD.Game.Domain;
 using UnityEngine;
 using RuntimeTargetSelector = TeamHJD.Game.Enemies.Targeting.EnemyTargetSelector;
@@ -22,6 +25,7 @@ namespace TeamHJD.Game.Enemies.Encounter
                     situation.PlayerPositions.Add(new BattlefieldPoint(position.x, position.y));
                 }
 
+            var defenses = new Dictionary<ITargetable, SpawnTargetDefense>();
             foreach (SpawnPoint point in collection.Points.GetRegisteredSpawnPoints())
             {
                 if (point == null) continue;
@@ -51,6 +55,12 @@ namespace TeamHJD.Game.Enemies.Encounter
                 var targetXY = new BattlefieldPoint(targetPosition.x, targetPosition.y);
                 if (!collection.Battlefield.Grid.TryGetCellAt(targetXY, out _)) continue;
 
+                if (!defenses.TryGetValue(target, out var defense))
+                {
+                    defense = MeasureDefense(targetPosition, target.HealthRatio, collection.Turrets);
+                    defenses.Add(target, defense);
+                }
+                situation.TargetDefenses.Add(point.SpawnPointId, defense);
                 situation.Candidates.Add(candidate);
                 situation.TargetPositions.Add(point.SpawnPointId, targetXY);
                 situation.Targets.Add(point.SpawnPointId, target);
@@ -59,6 +69,31 @@ namespace TeamHJD.Game.Enemies.Encounter
                 situation.TargetAttackTypes.Add(point.SpawnPointId, adapter != null ? adapter.AttackType : TargetAttackType.Unknown);
             }
             return situation;
+        }
+
+        /// <summary>현재 목표의 월드 위치를 사거리 안에 두는 모든 가동 터렛의 이론 화력을 합산합니다.</summary>
+        /// <param name="position">시설의 월드 XY 위치입니다. 터렛의 최소 및 최대 사거리 경계를 포함합니다.</param>
+        /// <param name="healthRatio">현재 목표의 남은 체력 비율입니다.</param>
+        /// <param name="turrets">이번 요청에서 수집한 같은 전장의 가동 터렛입니다.</param>
+        /// <returns>목표의 체력과 지원 화력입니다. 총 화력이 0이면 None, 단일과 광역이 동률이거나 모두 미분류이면 Unknown입니다.</returns>
+        internal static SpawnTargetDefense MeasureDefense(Vector2 position, float healthRatio, IReadOnlyList<TurretCoverage> turrets)
+        {
+            double total = 0, single = 0, area = 0;
+            foreach (var turret in turrets)
+            {
+                if (turret.Dps <= 0 || !FieldTurretTargetingUtility.IsInAttackRange(
+                        turret.Origin, position, turret.MinimumRange, turret.MaximumRange))
+                    continue;
+
+                total += turret.Dps;
+                if (turret.AttackType == TargetAttackType.SingleTarget) single += turret.Dps;
+                else if (turret.AttackType == TargetAttackType.Area) area += turret.Dps;
+            }
+
+            var dominant = total == 0 ? TargetAttackType.None
+                : single == area ? TargetAttackType.Unknown
+                : single > area ? TargetAttackType.SingleTarget : TargetAttackType.Area;
+            return new SpawnTargetDefense(healthRatio, total, dominant);
         }
     }
 }

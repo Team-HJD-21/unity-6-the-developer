@@ -71,7 +71,8 @@ namespace TeamHJD.Game.Enemies.Encounter
         internal EncounterPipeline(MatchId matchId, EnemySpawnExecutor executor, EnemySquadPresetCatalog squads,
             EncounterBudgetSettings settings, Func<RegionGridSnapshot> currentRegion, IEncounterDeferredSpawnSink deferred,
             Func<BattlefieldSpatialSnapshot> snapshot = null,
-            Func<MatchId, IReadOnlyList<Rect>> getPlayerViewBounds = null)
+            Func<MatchId, IReadOnlyList<Rect>> getPlayerViewBounds = null,
+            Func<IReadOnlyCollection<EnemySquadPreset>> getUnlockedSquads = null)
         {
             if (matchId.IsEmpty) throw new ArgumentException("A Match ID is required.", nameof(matchId));
             _matchId = matchId;
@@ -81,7 +82,7 @@ namespace TeamHJD.Game.Enemies.Encounter
             _currentRegion = currentRegion;
             _squads = squads;
             _collector = new EncounterCollector(executor, matchId, squads, snapshot, getPlayerViewBounds);
-            _planner = new EncounterPlanner(matchId, squads, executor.Catalog, settings);
+            _planner = new EncounterPlanner(matchId, squads, executor.Catalog, settings, getUnlockedSquads);
             _execution = new EncounterExecutorStep(executor, currentRegion);
         }
 
@@ -342,7 +343,8 @@ namespace TeamHJD.Game.Enemies.Encounter
             // 일반 자동 편성에만 시야 제한을 요청합니다. 0은 화면 경계까지 차단하고 null은 조회 자체를 생략합니다.
             float? visibilityMargin = preset == null ? settings.visibilityMargin : null;
             EncounterCollection collected = _collector.Collect(battlefield, region, CapturedSpawnMargin,
-                collectInternal, _settings.additionalSpawns?.minimumPlayerDistance ?? 8, visibilityMargin);
+                collectInternal, _settings.additionalSpawns?.minimumPlayerDistance ?? 8, visibilityMargin,
+                collectTurrets: preset == null);
             EncounterSituation situation = _processor.Process(collected);
             // 정규 자동 편성에서만 Wave 조건을 검사해 자식 ForEvent 요청이 새 Wave를 일으키지 않도록 합니다.
             if (preset == null && context.Source == EncounterRequestSource.MatchProduction &&

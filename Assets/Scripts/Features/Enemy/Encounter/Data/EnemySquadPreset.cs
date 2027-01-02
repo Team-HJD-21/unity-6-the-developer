@@ -1,6 +1,6 @@
 // [분대 프리셋]
 // SpawnCompositionPlanner가 스폰 요청을 받을 때 읽는 분대 한 세트의 구성과 타깃 규칙입니다.
-// 자동 편성에서는 분대별 최소 점유율을 먼저 검사합니다. 추첨된 분대는 구성에 적힌 마릿수 그대로 생성 명령에 들어갑니다.
+// 일반 자동 편성의 해금 조건은 스테이지 설정에서 관리합니다. 추첨된 분대는 구성에 적힌 마릿수 그대로 생성 명령에 들어갑니다.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -74,15 +74,11 @@ public sealed class EnemySquadPreset : ScriptableObject
     [SerializeField] private EnemySquadRole role;
     [Tooltip("같은 역할 안에서 이 분대를 뽑을 때 사용하는 가중치입니다. 0이면 자동 편성에서 제외됩니다.")]
     [SerializeField, Min(0)] private int selectionWeight = 1;
-    [Tooltip("현재 점유율이 이 값 이상이면 자동 편성 후보가 됩니다. 0%이면 처음부터 허용합니다. 고정 편성과 이벤트는 이 조건을 적용하지 않습니다.")]
-    [SerializeField, Range(0, 100)] private int minimumCapturePercent;
 
     /// <summary>타깃 주변 상황을 반영해 먼저 추첨할 역할입니다.</summary>
     public EnemySquadRole Role => role;
     /// <summary>역할이 선택된 뒤 같은 역할의 분대끼리 추첨할 때 사용하는 가중치입니다.</summary>
     public int SelectionWeight => selectionWeight;
-    /// <summary>자동 편성에 필요한 최소 점유율(0~100%)입니다. 기준 아래로 내려가면 다음 요청부터 다시 잠깁니다.</summary>
-    public int MinimumCapturePercent => minimumCapturePercent;
     /// <summary>일반 자동 추첨과 환경 규칙의 편성 지정에서 제외할지 반환합니다.</summary>
     public bool ExcludeFromProduction => excludeFromProduction;
 

@@ -144,7 +144,7 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 
 ## 프리셋과 비용
 
-[SquadPresetCatalog](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset)에 등록된 15개 편성 중 [중간보스 전용 2개](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)를 제외한 표다. `Composition.Weight`는 한 세트의 마릿수이고 `SelectionWeight`는 같은 Role 안에서의 프리셋 추첨 비중이다. Role 기본 추첨 비중은 Scene의 `SquadSelectionSettings.roleWeights`에서 설정하며, 기본값은 Patrol 4, Assault 2, Backline 2, Summon 2, Sustain 2, Ambush 1이다. 설정이 누락된 Role에도 이 기본값을 사용한다. 총 비용은 `Σ(Definition.SpawnCost × Composition.Weight)`로 계산한다.
+[SquadPresetCatalog](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset)에 등록된 15개 편성 중 [중간보스 전용 2개](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)를 제외한 표다. `Composition.Weight`는 한 세트의 마릿수이고 `SelectionWeight`는 같은 Role 안에서의 프리셋 추첨 비중이다. Role은 [전략별 예산과 추첨 비중](encounter-planning-guide.md#타깃-지역별-예산-배분)을 적용하며, 현재 해금되어 배치할 수 있는 역할끼리만 추첨한다. 총 비용은 `Σ(Definition.SpawnCost × Composition.Weight)`로 계산한다.
 
 | Role | Squad ID | 구성 | 마릿수 | 세트 비용 | Role 내 프리셋 선택 가중치 |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -164,7 +164,7 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 
 역할을 먼저 추첨하고, 그 역할에서 예산과 마릿수·셀 수용량을 만족하는 편성끼리 표의 가중치로 추첨한다. 예를 들어 Assault 세 편성이 모두 가능하면 RushAssault 50%, TrollRaid 30%, HeavyAssault 20%다. Summon은 SummonEscort만 있으므로 이 가중치로 역할 자체의 빈도를 낮출 수 없다.
 
-현재 일반 편성 12개는 최소 점유율이 모두 0%다. 중간보스 처치에 따른 [단계별 해금 계획](stage1-enemy-role-and-threat.md#단계별-해금-계획)은 아직 적용하지 않았다. AssassinSquad는 밤에 미점유 지역에 있는 플레이어를 대상으로 하는 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
+일반 자동 편성 후보는 시작 시 5개다. 33% 중간보스 분대를 전원 처치하면 9개, 66% 중간보스 분대까지 전원 처치하면 12개로 늘어난다. [단계별 해금 목록](stage1-enemy-role-and-threat.md#단계별-해금)에서 각 편성을 확인할 수 있다. AssassinSquad는 밤에 미점유 지역에 있는 플레이어를 대상으로 하는 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
 
 GoblinMage, Mushroom, MushroomTreant는 일반 편성에서 제외한다. BlackWolf는 밤 기습, BomberSlime은 소환, 중간보스 3종과 최종 보스는 각 전용 경로에서 등장한다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
 

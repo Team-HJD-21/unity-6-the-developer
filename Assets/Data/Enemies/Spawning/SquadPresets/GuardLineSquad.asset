@@ -22,4 +22,3 @@ MonoBehaviour:
   excludeFromProduction: 0
   role: 4
   selectionWeight: 6
-  minimumCapturePercent: 0

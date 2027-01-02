@@ -1,6 +1,6 @@
 // [스폰 계획 수립]
 // EncounterPipeline이 전장과 스폰 후보를 수집한 뒤 요청마다 TryPlan을 호출합니다.
-// 1. 일반 스폰 예산은 전체 셀을 기준으로 정하고, 자동 편성의 해금 여부는 점유 가능한 셀 기준의 현재 점유율로 판단합니다.
+// 1. 전체 셀 기준 점유율로 예산을 정하고 일반 자동 편성에만 현재 스테이지의 중간보스 처치 상태를 반영합니다.
 // 2. SpawnCompositionPlanner가 지점별 명령을 만듭니다. 이벤트 요청은 일반 예산과 해금 조건을 건너뛰고 지정한 분대와 세트 수로 배치를 검사합니다.
 // 3. 즉시 실행할 명령, 일반 편성에서 분리한 예고 출현과 독립적인 Wave 이벤트를 EncounterPlan에 담아 Pipeline에 반환합니다.
 // Wave와 Tick의 발동 조건 및 이벤트 계획 목록은 EncounterPlanner.Events.cs에서 처리합니다.
@@ -22,6 +22,7 @@ namespace TeamHJD.Game.Enemies.Encounter
         private readonly SpawnCompositionPlanner _composition;
         private readonly EncounterAdditionalSpawnPolicy _additional = new EncounterAdditionalSpawnPolicy();
         private readonly EnemyCatalog _enemies;
+        private readonly Func<IReadOnlyCollection<EnemySquadPreset>> _getUnlockedSquads;
         // 첫 예산 계산이나 양수 예산 복원 후에 참이 됩니다. 기준 예산이 없으면 증가 제한 없이 목표 예산을 적용합니다.
         private bool _budgetInitialized;
         // 마지막으로 결정한 요청당 비용 한도입니다. 체크포인트에 저장하며 편성에 실패해도 갱신된 한도를 유지합니다.
@@ -38,17 +39,25 @@ namespace TeamHJD.Game.Enemies.Encounter
         internal void RecordExecuted(BattlefieldSpatialSnapshot snapshot, IReadOnlyList<SpawnDecisionSnapshot.Actual> actuals)
             => _composition.RecordExecuted(snapshot, actuals);
 
-        public EncounterPlanner(MatchId matchId, EnemySquadPresetCatalog squads, EnemyCatalog enemies, EncounterBudgetSettings settings)
+        /// <summary>매치의 스폰 계획에 사용할 카탈로그와 자동 편성 시점의 해금 목록 조회 함수를 연결합니다.</summary>
+        /// <param name="matchId">이 계획을 실행할 매치의 식별자입니다.</param>
+        /// <param name="squads">분대 구성과 가중치를 제공하는 카탈로그입니다.</param>
+        /// <param name="enemies">분대별 비용 계산에 사용할 몬스터 정의입니다.</param>
+        /// <param name="settings">스폰 예산과 추가 출현 설정입니다.</param>
+        /// <param name="getUnlockedSquads">현재 허용된 일반 분대를 반환합니다. 미지정 또는 null 결과는 스테이지 제한이 없음을 뜻합니다.</param>
+        public EncounterPlanner(MatchId matchId, EnemySquadPresetCatalog squads, EnemyCatalog enemies, EncounterBudgetSettings settings,
+            Func<IReadOnlyCollection<EnemySquadPreset>> getUnlockedSquads = null)
         {
             if (matchId.IsEmpty) throw new ArgumentException("A Match ID is required.", nameof(matchId));
             _matchId = matchId;
             _budgetSettings = settings ?? throw new ArgumentNullException(nameof(settings));
             _composition = new SpawnCompositionPlanner(squads, enemies);
             _enemies = enemies;
+            _getUnlockedSquads = getUnlockedSquads;
         }
 
         /// <summary>
-        /// 일반 요청은 예산을 정한 뒤 편성과 위치를 선택합니다. 자동 편성에만 요청 시점의 최소 점유율 조건을 적용합니다.
+        /// 일반 요청은 예산을 정한 뒤 편성과 위치를 선택합니다. 자동 편성에만 중간보스 처치에 따른 해금 목록을 적용합니다.
         /// 이벤트 요청은 일반 예산을 갱신하지 않습니다. 위치를 지정하면 해당 위치만 검사하고, 자동 위치이면 일반 스폰 지점의 우선순위를 정합니다.
         /// 일반 편성에서 분리한 예고 출현과 이번 Wave에서 독립적으로 발동한 이벤트를 구분해 전달합니다.
         /// </summary>
@@ -89,15 +98,15 @@ namespace TeamHJD.Game.Enemies.Encounter
             else if (isAutomatic)
             {
                 // [자동 편성]
-                // 점유 불가능한 셀까지 포함하면 해금 시점이 늦어집니다. 해금에는 HUD와 같은 점유 가능 셀 기준의 원본 비율을 전달합니다.
-                var automaticRequest = new AreaSpawnPlanRequest(budget, maximumCount, captureRatio: collection.Region.CaptureRatio);
+                // 한 요청 안에서는 모든 지역이 같은 해금 목록을 사용합니다. 복원 후에는 새 요청에서 다시 조회합니다.
+                var automaticRequest = new AreaSpawnPlanRequest(budget, maximumCount, unlockedSquads: _getUnlockedSquads?.Invoke());
                 planned = _composition.TryPlan(automaticRequest, situation.Candidates, snapshot,
                     situation.TargetPositions, situation.TargetAttackTypes, collection.EnemyCount,
                     situation.PlayerPositions, settings, random, out instructions,
                     settings.logSelectionDecisions
                         ? (point, area, presets, selected) => LogSquadSelection(snapshot, point,
                             situation.TargetNames[point], situation.TargetPositions[point], area, presets, selected, settings)
-                        : null, context.Environment, environmentProfile);
+                        : null, context.Environment, environmentProfile, situation.TargetDefenses, context.CaptureTrend);
             }
             else
             {
@@ -257,7 +266,9 @@ namespace TeamHJD.Game.Enemies.Encounter
                 $"기준 타깃: {targetName} ({targetPosition.X:0.##}, {targetPosition.Y:0.##}), 공격 유형: {area.AttackType}\n" +
                 $"주변 병력: {area.NearbyEnemyCount}/{area.TotalEnemyCount} ({area.NearbyEnemyPercentage:0.##}%), " +
                 $"판정: {(area.NearbyEnemyPercentage <= settings.sparseEnemyPercentage ? "적음" : "많음")} " +
-                $"(기준 ≤ {settings.sparseEnemyPercentage:0.##}%), 주변 플레이어: {area.HasNearbyPlayer}, " +
+                $"(기준 ≤ {settings.sparseEnemyPercentage:0.##}%), 주변 플레이어: {area.NearbyPlayerCount}명, " +
+                $"시설 체력: {area.Defense.HealthRatio:P1}, 지원 DPS: {area.Defense.CoveringTurretDps:0.##}, " +
+                $"주력 공격 유형: {area.Defense.DominantAttackType}, 전략: {area.Strategy}, " +
                 $"출현 셀 잔여 수용량: {capacity}\n" +
                 $"Role 추첨 후 해당 Role 내 프리셋 추첨(각 단계 비중 / 최종 비중): {weights}\n" +
                 $"예산·마릿수 제한을 통과한 후보만 표시. 선택: {selected.SquadOrder}");

@@ -4,7 +4,7 @@ using NUnit.Framework;
 using TeamHJD.Game.Domain;
 
 /// <summary>
-/// 점유율 기반 총예산과 지역별 분배의 합계·최소 비용 조건을 검사한다.
+/// 점유율 기반 총예산과 전략별 분배의 합계, 최소 비용과 배분 우선순위를 검사합니다.
 /// </summary>
 public sealed class SpawnBudgetPolicyTests
 {
@@ -50,25 +50,33 @@ public sealed class SpawnBudgetPolicyTests
         Assert.Throws<ArgumentNullException>(() => SpawnBudgetPolicy.CalculateTotalBudget(null, 20, 100));
     }
 
-    [TestCase(201, false, 1)]
-    [TestCase(200, false, 2)]
-    [TestCase(201, true, 3)]
-    [TestCase(200, true, 4)]
-    public void Weight_UsesPopulationThresholdAndPlayer(int nearby, bool player, long expected)
+    /// <summary>전략에 이미 반영한 병력과 플레이어 수가 잔여 예산 비중을 다시 바꾸지 않는지 확인합니다.</summary>
+    [TestCase(EncounterStrategy.Pressure, 1)]
+    [TestCase(EncounterStrategy.Breakthrough, 3)]
+    [TestCase(EncounterStrategy.HoldLine, 2)]
+    public void Weight_UsesOnlyRegionalStrategy(EncounterStrategy strategy, long expected)
     {
-        var situation = new SpawnAreaContext(0, nearby, 1000, player);
-        Assert.That(SpawnBudgetPolicy.CalculateWeight(situation, new SquadSelectionSettings()), Is.EqualTo(expected));
+        var settings = new SquadSelectionSettings();
+        foreach (var area in new[] { new SpawnAreaContext(0, 0, 100, false), new SpawnAreaContext(0, 90, 100, true) })
+            Assert.That(SpawnBudgetPolicy.CalculateWeight(area.WithStrategy(strategy), settings), Is.EqualTo(expected));
     }
 
-    [Test]
-    public void Allocate_ReservesMinimumsThenDistributesRemainders()
+    /// <summary>세 전략이 한 지역씩 있을 때 부족한 예산부터 잔여 정수 반올림까지 지역별 금액과 총합을 검증합니다.</summary>
+    [TestCase(5, 5, 0, 0)]
+    [TestCase(10, 10, 0, 0)]
+    [TestCase(17, 11, 6, 0)]
+    [TestCase(20, 10, 5, 5)]
+    [TestCase(60, 30, 18, 12)]
+    [TestCase(80, 40, 25, 15)]
+    public void Allocate_ReservesMinimumsThenDistributesRemainders(int total, int breakthrough, int hold, int pressure)
     {
-        var areas = new[] { Area("a", true, true), Area("b", true, false), Area("c", false, false) };
-        var budgets = SpawnBudgetPolicy.Allocate(20, areas, new SquadSelectionSettings()).ToDictionary(a => a.Id, a => a.Budget);
-        Assert.That(budgets["a"], Is.EqualTo(9));
-        Assert.That(budgets["b"], Is.EqualTo(6));
-        Assert.That(budgets["c"], Is.EqualTo(5));
-        Assert.That(budgets.Values.Sum(), Is.EqualTo(20));
+        var areas = new[] { Area("p"), Area("h", EncounterStrategy.HoldLine), Area("b", EncounterStrategy.Breakthrough) };
+        var allocations = SpawnBudgetPolicy.Allocate(total, areas, new SquadSelectionSettings());
+        int Budget(string id) => allocations.SingleOrDefault(a => a.Id == id)?.Budget ?? 0;
+        Assert.That(Budget("b"), Is.EqualTo(breakthrough));
+        Assert.That(Budget("h"), Is.EqualTo(hold));
+        Assert.That(Budget("p"), Is.EqualTo(pressure));
+        Assert.That(allocations.Sum(a => a.Budget), Is.EqualTo(total));
     }
 
     [Test]
@@ -76,9 +84,9 @@ public sealed class SpawnBudgetPolicyTests
     {
         var areas = new[]
         {
-            Area("old", true, true, previous: 10),
-            Area("unused", true, true),
-            Area("low", false, false)
+            Area("old", EncounterStrategy.Breakthrough, previous: 10),
+            Area("unused", EncounterStrategy.Breakthrough),
+            Area("low")
         };
         var allocations = SpawnBudgetPolicy.Allocate(5, areas, new SquadSelectionSettings());
         Assert.That(allocations.Count, Is.EqualTo(1));
@@ -91,9 +99,9 @@ public sealed class SpawnBudgetPolicyTests
     {
         var settings = new SquadSelectionSettings();
         var first = SpawnBudgetPolicy.Allocate(20,
-            new[] { Area("a", true, false), Area("b", true, false) }, settings);
+            new[] { Area("a"), Area("b") }, settings);
         var expanded = SpawnBudgetPolicy.Allocate(20,
-            new[] { Area("a", true, false, ids: new[] { "a1", "a2", "a3" }), Area("b", true, false) }, settings);
+            new[] { Area("a", ids: new[] { "a1", "a2", "a3" }), Area("b") }, settings);
         Assert.That(expanded.Select(a => a.Budget), Is.EqualTo(first.Select(a => a.Budget)));
         Assert.That(expanded[0].SpawnPointIds.Count, Is.EqualTo(3));
     }
@@ -103,21 +111,20 @@ public sealed class SpawnBudgetPolicyTests
     public void Allocate_InsufficientBudgetDoesNotCreateUnusableAllocations(int budget)
     {
         Assert.That(SpawnBudgetPolicy.Allocate(budget,
-            new[] { Area("a", true, false) }, new SquadSelectionSettings()), Is.Empty);
+            new[] { Area("a") }, new SquadSelectionSettings()), Is.Empty);
     }
 
     [Test]
     public void Allocate_SkipsUnaffordableAreaAndKeepsIntegerBudgetAtLargeValues()
     {
         var settings = new SquadSelectionSettings();
-        var areas = new[] { Area("expensive", true, true, minimum: 30), Area("cheap", false, false) };
+        var areas = new[] { Area("expensive", EncounterStrategy.Breakthrough, minimum: 30), Area("cheap") };
         var allocations = SpawnBudgetPolicy.Allocate(20, areas, settings);
         Assert.That(allocations.Single().Id, Is.EqualTo("cheap"));
         Assert.That(allocations.Single().Budget, Is.EqualTo(20));
 
-        settings.baseBudgetWeight = int.MaxValue;
-        settings.sparseBudgetBonus = int.MaxValue;
-        settings.playerBudgetBonus = int.MaxValue;
+        settings.breakthrough.budgetWeight = int.MaxValue;
+        settings.pressure.budgetWeight = int.MaxValue;
         allocations = SpawnBudgetPolicy.Allocate(int.MaxValue, areas, settings);
         Assert.That(allocations.Sum(a => (long)a.Budget), Is.EqualTo(int.MaxValue));
     }
@@ -125,7 +132,7 @@ public sealed class SpawnBudgetPolicyTests
     [Test]
     public void Allocate_InputOrderDoesNotChangeTieBreaks()
     {
-        var areas = new[] { Area("b", true, false), Area("a", true, false) };
+        var areas = new[] { Area("b"), Area("a") };
         var settings = new SquadSelectionSettings();
         var first = SpawnBudgetPolicy.Allocate(5, areas, settings);
         Array.Reverse(areas);
@@ -134,9 +141,9 @@ public sealed class SpawnBudgetPolicyTests
         Assert.That(second.Single().Id, Is.EqualTo("a"));
     }
 
-    private static SpawnBudgetPolicy.Area Area(string id, bool sparse, bool player,
-        int minimum = 4, long previous = 0, string[] ids = null)
-        => new(id, ids ?? new[] { id }, new SpawnAreaContext(0, sparse ? 0 : 100, 100, player), minimum, previous);
+    private static SpawnBudgetPolicy.Area Area(string id, EncounterStrategy strategy = EncounterStrategy.Pressure,
+        int minimum = 5, long previous = 0, string[] ids = null)
+        => new(id, ids ?? new[] { id }, new SpawnAreaContext(0, 0, 100, false).WithStrategy(strategy), minimum, previous);
 
     private static RegionGridSnapshot Region(int captured, RegionPolicyMode mode = RegionPolicyMode.Dynamic)
     {

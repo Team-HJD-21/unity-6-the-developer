@@ -18,7 +18,7 @@ public sealed class SpawnPointSpatialPolicy
     internal void RestoreCheckpoint(SpawnDistributionHistory.State state, MatchId match) => _history.RestoreCheckpoint(state, match);
 
 
-    public const string AutomaticDescription = "Target-cell budget allocation by population and player presence; per-point weighted preset selection; shared request and allocation budgets; cell capacity and pending enemies; Core random; complete squads only";
+    public const string AutomaticDescription = "Strategy-based budgets and role weights per target cell; up to two breakthrough squads first; shared request and allocation budgets; cell capacity and pending enemies; Core random; complete squads only";
 
     /// <summary>
     /// 한 요청 안에서 셀 용량과 예정 병력을 공유하는 계획 세션을 만든다.
