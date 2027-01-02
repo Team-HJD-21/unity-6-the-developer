@@ -38,3 +38,14 @@ Select-String 'DEMO_CANDIDATE' Logs/demo.log
 1. 두 계정으로 역할을 바꿔 실행 중 초대와 미실행 수락, 취소·재초대를 확인한다. 빌드 GUID가 다른 조합의 합류 거절도 별도로 기록한다.
 2. 같은 판의 출격·실사격·구조·우주선 방문·보스 진입·결과·귀선과 Guest 종료를 구분한다. 첫 불일치 단계, Host/Guest 역할, 빌드 GUID와 매치 ID를 남긴다. 인증 토큰은 공유하지 않는다.
 3. 최종 병합 SHA에서 다시 빌드한다. 사전 통합본과 진단 빌드는 배포 승인 증거로 대체할 수 없다.
+
+## 4. Windows 후보에서 두 사람의 진단 기록을 대조한다
+
+1. [실행 권한](https://partner.steamgames.com/doc/store/testing)과 [테스트 브랜치](https://partner.steamgames.com/doc/store/application/branches)를 각각 준비한다. 비밀번호만으로 미출시 앱을 실행할 수 없다. Steam의 본편·Demo·Playtest는 각각 AppID를 확인한다. `SteamAppSettings.asset`의 대상과 다르면 해당 앱용으로 다시 빌드한다.
+2. 양쪽 시작 옵션에 `-teamhjd-steam -teamhjd-diag`를 넣고 Steam에서 실행한다. 두 번째 옵션은 Windows 플레이어에서만 추가 기록을 켠다. 일반 실행은 기존 Unity 로그만 사용한다. 테스트가 끝나면 진단 옵션을 뺀다.
+3. 각자 `%USERPROFILE%\AppData\LocalLow\Team HJD\The Developer\Diagnostics\coop-*.jsonl`에서 해당 실행의 파일을 고른다. 계정·초대·인증 정보와 원문 메시지는 진단 파일에 저장하지 않는다. 자동 전송은 없다. 예외 내용은 별도 `Player.log`에서 필요한 구간만 확인하고 공유 전에 민감한 값을 제거한다.
+4. 먼저 양쪽 `build`(Unity GUID), `protocol`(NGO), `appId`를 대조한다. 매치 준비 이후 `match`가 같은 구간에서 역할과 단계, 참여 인원, 지연과 오류 발생 시점을 비교한다. 로비 버전은 NGO 버전과 별도다. 실행 경과 초는 두 PC의 공통 시계가 아니다.
+
+`AppBootstrap`이 로그인 전에 `DemoSessionRecorder`를 연결한다. 게임 시간 정지와 무관하게 실제 경과 시간 약 1초마다 관측한다. 프레임 수를 구간 길이로 나눈 값이 평균 FPS다. `stalls`는 100ms 이상 프레임 수이고 `managedMiB`는 관리 힙이다. Steam 링크의 `quality`는 로컬에서 관측한 순서대로 전달된 비율이다. 음수 링크 값은 미측정이다. 이탈과 오류 수는 구간별이며 정상 종료도 이탈로 집계될 수 있다.
+
+`DemoSessionLog`는 32행까지 대기열에 두고 별도 스레드로 기록한다. `dropped`는 누적 누락 건수다. 한 실행은 8MiB까지 기록하며 `sizeLimit`은 상한 도달, `end`는 기록 종료, `endIncomplete`는 종료 시 마지막 상태를 읽지 못한 경우다. 종료 행이 없으면 실행 중이거나 기록이 중단된 경우이므로 원인을 단정하지 않는다. 검수 후 파일은 각 PC에서 직접 정리한다.

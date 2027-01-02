@@ -37,6 +37,10 @@ namespace TeamHJD.Game.Bootstrap
                 // 여러 몬스터가 동시에 경로를 요청할 때 대기 시간을 줄이기 위해 프레임당 탐색 노드 수를 늘립니다.
                 UnityEngine.AI.NavMesh.pathfindingIterationsPerFrame = 500;
                 var root = rootObject.AddComponent<AppRoot>();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                // Steam 로그인 실패도 첫 기록에 포함한다. 진단을 요청하지 않은 실행은 파일을 열지 않는다.
+                Diagnostics.DemoSessionRecorder.AttachIfRequested(root, System.Environment.GetCommandLineArgs());
+#endif
                 root.Initialize(CreateServices());
                 Object.DontDestroyOnLoad(rootObject);
             }

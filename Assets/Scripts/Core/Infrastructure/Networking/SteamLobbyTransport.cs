@@ -169,10 +169,40 @@ namespace TeamHJD.Game.Infrastructure
         public override ulong GetCurrentRtt(ulong clientId)
         {
             if (!_connected || clientId != RemoteId) return 0;
-            var status = new SteamNetConnectionRealTimeStatus_t();
+            return TryReadStatus(out var status) ? (ulong)Math.Max(0, status.m_nPing) : 0;
+        }
+
+        /// <summary>연결된 상대의 Steam 실측치다. 품질은 순서대로 전달된 비율이며 음수는 측정 전이다.</summary>
+        public readonly struct LinkSample
+        {
+            public readonly int PingMs;
+            public readonly float Quality, InBytesPerSecond, OutBytesPerSecond;
+
+            internal LinkSample(int pingMs, float quality, float received, float sent)
+            {
+                PingMs = pingMs;
+                Quality = quality;
+                InBytesPerSecond = received;
+                OutBytesPerSecond = sent;
+            }
+        }
+
+        /// <summary>진단용으로 상대 연결만 읽는다. SDK가 응답하지 않으면 0ms로 기록하지 않는다.</summary>
+        public bool TrySamplePartner(out LinkSample sample)
+        {
+            sample = default;
+            if (!IsPartnerConnected || !TryReadStatus(out var status)) return false;
+            sample = new LinkSample(status.m_nPing, status.m_flConnectionQualityLocal,
+                status.m_flInBytesPerSec, status.m_flOutBytesPerSec);
+            return true;
+        }
+
+        private bool TryReadStatus(out SteamNetConnectionRealTimeStatus_t status)
+        {
+            status = new SteamNetConnectionRealTimeStatus_t();
             var lane = new SteamNetConnectionRealTimeLaneStatus_t();
             var result = SteamNetworkingSockets.GetConnectionRealTimeStatus(_connection, ref status, 0, ref lane);
-            return result == EResult.k_EResultOK ? (ulong)Math.Max(0, status.m_nPing) : 0;
+            return result == EResult.k_EResultOK;
         }
 
         public override void DisconnectLocalClient() => Drop();
