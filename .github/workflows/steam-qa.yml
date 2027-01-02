@@ -1,0 +1,151 @@
+name: Steam QA Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Full SHA of the current release/demo commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-qa-coop
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build Stage 1 and upload to Steam qa-coop
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: steam-qa
+      url: https://partner.steamgames.com/apps/builds/4336820
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check configuration
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          STEAM_USERNAME: ${{ vars.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+        run: |
+          if ($env:RELEASE_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Enter the full lowercase SHA of release/demo.'
+          }
+          $required = 'UNITY_LICENSE','UNITY_EMAIL','UNITY_PASSWORD','STEAM_USERNAME','STEAM_CONFIG_VDF'
+          $missing = @($required | Where-Object { ![Environment]::GetEnvironmentVariable($_) })
+          if ($missing) { throw "Missing GitHub Actions settings: $($missing -join ', ')" }
+
+      - name: Checkout deployment scripts from main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: deployment
+          persist-credentials: false
+          sparse-checkout: .github/scripts/Publish-SteamQa.ps1
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout release candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/release/demo
+          path: candidate
+          lfs: true
+          persist-credentials: false
+
+      - name: Verify candidate and read Unity version
+        id: source
+        working-directory: candidate
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          $sha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sha -cne $env:RELEASE_SHA) {
+            throw 'release/demo moved. Dispatch with the intended current release/demo SHA.'
+          }
+          $version = Select-String -LiteralPath ProjectSettings/ProjectVersion.txt -Pattern '^m_EditorVersion: (\S+)$'
+          if (!$version) { throw 'Could not read Unity version.' }
+          "unity_version=$($version.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+          "Release source: [$sha]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/commit/$sha)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Run Unity EditMode tests
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: candidate
+          unityVersion: ${{ steps.source.outputs.unity_version }}
+          testMode: editmode
+
+      - name: Build Stage 1 Windows candidate
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: candidate
+          unityVersion: ${{ steps.source.outputs.unity_version }}
+          targetPlatform: StandaloneWindows64
+          buildMethod: TeamHJD.Game.Editor.DemoCandidateBuild.BuildWindows
+          allowDirtyBuild: true
+
+      - name: Validate staged depot content
+        id: candidate
+        run: |
+          $folders = @(Get-ChildItem -LiteralPath candidate/Builds -Directory -Filter 'Demo-*')
+          if ($folders.Count -ne 1) { throw 'Expected exactly one Windows demo build.' }
+          $candidate = ./candidate/tools/New-DemoCandidate.ps1 -Build $folders[0].FullName
+          "folder=$($candidate.Folder)" >> $env:GITHUB_OUTPUT
+          "unity_guid=$($candidate.Build)" >> $env:GITHUB_OUTPUT
+          $hash = (Get-FileHash -LiteralPath ($candidate.Folder + '.sha256') -Algorithm SHA256).Hash
+          "manifest_hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Install Valve SteamCMD
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lib32gcc-s1
+          mkdir -p "$RUNNER_TEMP/steamcmd"
+          curl --fail --silent --show-error --retry 3 \
+            https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz \
+            -o "$RUNNER_TEMP/steamcmd.tar.gz"
+          tar -xzf "$RUNNER_TEMP/steamcmd.tar.gz" -C "$RUNNER_TEMP/steamcmd"
+          "$RUNNER_TEMP/steamcmd/steamcmd.sh" +quit
+
+      - name: Upload to SteamPipe
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          CONTENT: ${{ steps.candidate.outputs.folder }}
+          UNITY_GUID: ${{ steps.candidate.outputs.unity_guid }}
+          MANIFEST_HASH: ${{ steps.candidate.outputs.manifest_hash }}
+          STEAM_USERNAME: ${{ vars.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+        run: |
+          $upload = @{
+            SteamCmd = "$env:RUNNER_TEMP/steamcmd/steamcmd.sh"
+            Content = $env:CONTENT
+            Commit = $env:RELEASE_SHA
+            UnityGuid = $env:UNITY_GUID
+          }
+          $buildId = ./deployment/.github/scripts/Publish-SteamQa.ps1 @upload
+          @(
+            "SteamPipe BuildID: $buildId"
+            ''
+            'App 4336820 / Depot 4336821 / SetLive qa-coop'
+            "Unity Build GUID: $env:UNITY_GUID"
+            "File manifest SHA-256: $env:MANIFEST_HASH"
+            ''
+            '[Verify the live BuildID in Steamworks](https://partner.steamgames.com/apps/builds/4336820)'
+          ) >> $env:GITHUB_STEP_SUMMARY
