@@ -130,7 +130,7 @@ MonoBehaviour:
     m_RuleTransform: 5
   - m_Id: 6
     m_Sprites:
-    - {fileID: 241469601, guid: 2721a57ecf5f07d41bfd1a187268392e, type: 3}
+    - {fileID: -7028587676776645074, guid: 74dc58bb95e123743a7af5fd52e912d6, type: 2}
     - {fileID: 730473610, guid: 2721a57ecf5f07d41bfd1a187268392e, type: 3}
     m_GameObject: {fileID: 0}
     m_MinAnimationSpeed: 1
@@ -172,7 +172,7 @@ MonoBehaviour:
     m_RuleTransform: 5
   - m_Id: 8
     m_Sprites:
-    - {fileID: -1636923759, guid: 2721a57ecf5f07d41bfd1a187268392e, type: 3}
+    - {fileID: -4895848947818381234, guid: 74dc58bb95e123743a7af5fd52e912d6, type: 2}
     m_GameObject: {fileID: 0}
     m_MinAnimationSpeed: 1
     m_MaxAnimationSpeed: 1
@@ -194,7 +194,7 @@ MonoBehaviour:
     m_RuleTransform: 5
   - m_Id: 9
     m_Sprites:
-    - {fileID: -1636923759, guid: 2721a57ecf5f07d41bfd1a187268392e, type: 3}
+    - {fileID: -8713589559842783634, guid: 74dc58bb95e123743a7af5fd52e912d6, type: 2}
     m_GameObject: {fileID: 0}
     m_MinAnimationSpeed: 1
     m_MaxAnimationSpeed: 1
@@ -216,7 +216,7 @@ MonoBehaviour:
     m_RuleTransform: 5
   - m_Id: 10
     m_Sprites:
-    - {fileID: -1636923759, guid: 2721a57ecf5f07d41bfd1a187268392e, type: 3}
+    - {fileID: -4671653443566961950, guid: 74dc58bb95e123743a7af5fd52e912d6, type: 2}
     m_GameObject: {fileID: 0}
     m_MinAnimationSpeed: 1
     m_MaxAnimationSpeed: 1
@@ -238,7 +238,7 @@ MonoBehaviour:
     m_RuleTransform: 5
   - m_Id: 11
     m_Sprites:
-    - {fileID: -1636923759, guid: 2721a57ecf5f07d41bfd1a187268392e, type: 3}
+    - {fileID: -6521960709409672139, guid: 74dc58bb95e123743a7af5fd52e912d6, type: 2}
     m_GameObject: {fileID: 0}
     m_MinAnimationSpeed: 1
     m_MaxAnimationSpeed: 1
