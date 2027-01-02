@@ -315,6 +315,35 @@ Shader "Field/WaterSurfaceWaves"
                 return half4(light, shadow);
             }
 
+            half3 coastalFoam(float2 p, float d, float footprint, float drift, float time)
+            {
+                float rain = _FieldSky.w;
+                float nearBank = 1 - smoothstep(.85, 3.8, d);
+                float spacing = max(1.5, _ShoreSpacing);
+                float travel = time * _Speed;
+                float bend = .26 * sin(dot(p, float2(.59, .41))) + .36 * (drift - .5);
+                float phase = frac((d + travel + bend) / spacing);
+                float offset = (phase - .5) * spacing; // 양수 쪽이 해안으로 밀려가는 파도 뒤편이다.
+                float width = max(.11, footprint);
+                float crest = 1 - smoothstep(.04, width * 1.55, abs(offset));
+                float patches = skyNoise(p * float2(.74, .93) + float2(.16, -.09) * time);
+                float gaps = smoothstep(.38 + .10 * nearBank, .69, patches + .09 * rain);
+                float grain = hashLake(floor(p * 8));
+                float wake = smoothstep(.02, .18, offset) * (1 - smoothstep(.22, .68, offset));
+                float spray = step(.81 - .18 * nearBank, grain) * wake * nearBank;
+                float echo = 1 - smoothstep(.04, width * 1.35, abs(offset + spacing * .5));
+                echo += 1 - smoothstep(.04, width * 1.35, abs(offset - spacing * .5));
+                float foam = (crest + rain * .55 * echo) * gaps + .65 * spray * smoothstep(.27, .6, patches);
+                float fade = smoothstep(.64, 1.06, d) * (1 - smoothstep(5, 15, d));
+                float visibility = min(1, .125 / width);
+                float ripples = smoothstep(.77, .95, drift) * step(.91, hashLake(floor(p * float2(1.5, 8))));
+                float strength = foam * fade * (.29 + .3 * nearBank) + .11 * ripples * smoothstep(1.2, 2.6, d);
+                half3 tint = lerp(half3(1.48, 1.15, .94), half3(1.95, .93, .51),
+                                  saturate(.55 * _FieldSky.x + _FieldSky.y) * (1 - rain));
+                tint = lerp(tint, half3(.46, .61, .79), _FieldSky.z);
+                return tint * strength * visibility * (1 + .22 * rain) * _ShoreStrength * _FoamStrength * _WaveTint.rgb;
+            }
+
             half4 waterReflections(float2 p, float2 size, float d, float footprint, float ocean)
             {
                 float time = floor(_Time.y * 12) / 12;
@@ -351,6 +380,7 @@ Shader "Field/WaterSurfaceWaves"
                 reflected += half3(.003, .027, .019) * shallows * ocean;
                 const float reflectionStrength = .55; // 해안과 연못 모두 바탕 물색이 남도록 반사광과 그림자를 함께 낮춘다.
                 reflected = reflected * reflectionStrength + sparkle * light * openWater * .65;
+                if (ocean > 0) reflected += ocean * coastalFoam(p, d, footprint, drift, time);
                 float twilight = (.39 + .055 * afterglow) * dusk + .13 * moon + .082 * dawn;
                 float shadow = .126 * bank + .31 * leaves + twilight * lerp(.45, 1, openWater);
                 return half4(reflected, shadow * reflectionStrength);
