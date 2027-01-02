@@ -242,7 +242,9 @@ namespace TeamHJD.Game.Bootstrap.SceneComposition
                             _matchSession.IsGameplayRunning ? _matchSession.Environment?.Snapshot : null);
                     if (_encounterConsumer is IEncounterSpawnContextConsumer spawnConsumer)
                         spawnConsumer.BindSpawnContext(matchId, session.SpawnSources, _matchTime.FieldClock, config.RandomSeed, _coordinator.GameplayCancellation,
-                            () => session.ObserveRegionCapture(_matchTime.FieldClock.Snapshot.Epoch, _matchTime.FieldClock.ElapsedSeconds));
+                            () => session.ObserveRegionCapture(_matchTime.FieldClock.Snapshot.Epoch, _matchTime.FieldClock.ElapsedSeconds),
+                            // 진행 관리자는 이 연결 이후 초기화되므로 실제 자동 편성 시점에 현재 매치의 상태를 읽습니다.
+                            () => HasCurrentMatch && _ownedMatchId == matchId ? StageProgress : null);
                     Func<BattlefieldSpatialSnapshot> latest = () => HasCurrentMatch && _matchSession != null &&
                         !_matchSession.IsDisposed && _matchSession.State.Phase == MatchPhase.Running ? _matchSession.Battlefield : null;
                     if (network != null)

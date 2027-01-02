@@ -20,6 +20,8 @@ namespace TeamHJD.Game.Enemies.Encounter
         public Dictionary<string, BattlefieldPoint> TargetPositions { get; } = new Dictionary<string, BattlefieldPoint>();
         public Dictionary<string, ITargetable> Targets { get; } = new Dictionary<string, ITargetable>();
         public Dictionary<string, TargetAttackType> TargetAttackTypes { get; } = new Dictionary<string, TargetAttackType>();
+        /// <summary>같은 시설을 목표로 하는 스폰 지점은 동일한 체력과 지원 화력 계산 결과를 공유합니다.</summary>
+        public Dictionary<string, SpawnTargetDefense> TargetDefenses { get; } = new();
         public Dictionary<string, string> TargetNames { get; } = new Dictionary<string, string>();
         public List<SpawnDecisionSnapshot.Candidate> ExcludedPoints { get; } = new List<SpawnDecisionSnapshot.Candidate>();
 

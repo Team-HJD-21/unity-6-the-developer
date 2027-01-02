@@ -18,7 +18,7 @@ public sealed class SpawnPointPlanningSession
     private sealed class AreaBaseline
     {
         public long Enemies;
-        public bool HasNearbyPlayer;
+        public int PlayerCount;
     }
 
     private sealed class PointState
@@ -41,6 +41,7 @@ public sealed class SpawnPointPlanningSession
     private readonly int _cellLimit;
     private readonly BattlefieldGridSnapshot _grid;
     private readonly int _nearbyCellRadius;
+    private readonly EncounterStrategySettings _strategySettings;
     private readonly Dictionary<int, AreaBaseline> _targetAreas = new();
 
     internal SpawnPointPlanningSession(BattlefieldSpatialSnapshot snapshot,
@@ -51,6 +52,7 @@ public sealed class SpawnPointPlanningSession
         if (candidates == null) throw new ArgumentNullException(nameof(candidates));
         _grid = snapshot.Grid;
         _nearbyCellRadius = settings?.nearbyCellRadius ?? 0;
+        _strategySettings = settings?.strategy;
         _cellLimit = settings == null ? int.MaxValue : settings.maxEnemiesPerCell;
         var vertices = new Dictionary<EntityId, BattlefieldPoint>();
         foreach (BattlefieldVertex vertex in snapshot.Vertices)
@@ -175,31 +177,49 @@ public sealed class SpawnPointPlanningSession
         return orderedIds;
     }
 
-    /// <summary>선택한 타깃 주변의 현재 상황과 출현 셀의 예정 수를 반환한다.</summary>
+    /// <summary>같은 목표 셀의 인원 집계는 재사용하고 시설별 체력과 지원 화력은 해당 지점의 값을 사용합니다.</summary>
+    /// <param name="point">출현 예정 병력을 확인할 스폰 지점입니다.</param>
+    /// <param name="targetPosition">주변 셀 집계의 중심이 되는 시설의 월드 위치입니다.</param>
+    /// <param name="totalEnemyCount">매치의 전체 등록 병력 수입니다.</param>
+    /// <param name="playerPositions">현재 타깃이 될 수 있는 플레이어의 월드 위치입니다.</param>
+    /// <param name="attackType">목표 시설 고유의 공격 유형입니다.</param>
+    /// <param name="targetDefenses">스폰 지점 ID에 대응하는 목표별 방어 정보입니다.</param>
+    /// <returns>예산 계산과 분대 선택에서 사용할 현재 상황입니다.</returns>
+    /// <exception cref="ArgumentException">목표가 전장 격자 밖에 있습니다.</exception>
     public SpawnAreaContext GetAreaContext(SpatialSpawnCandidate point, BattlefieldPoint targetPosition,
         int totalEnemyCount, IReadOnlyList<BattlefieldPoint> playerPositions,
-        TargetAttackType attackType = TargetAttackType.Unknown)
+        TargetAttackType attackType = TargetAttackType.Unknown,
+        IReadOnlyDictionary<string, SpawnTargetDefense> targetDefenses = null)
     {
         PointState state = _byId[point.Id];
         if (!_grid.TryGetCellAt(targetPosition, out BattlefieldGridCellSnapshot targetCell))
             throw new ArgumentException("집계 대상이 Battlefield Grid 밖에 있습니다.", nameof(targetPosition));
 
-        // 같은 타깃 셀을 향하는 스폰 지점은 요청 안에서 주변 집계 결과를 재사용한다.
+        // 같은 타깃 셀을 향하는 스폰 지점은 요청 안에서 주변 집계 결과를 재사용합니다.
         if (!_targetAreas.TryGetValue(targetCell.CellId, out AreaBaseline area))
         {
             area = ReadArea(_grid, targetCell.X, targetCell.Y, _nearbyCellRadius, playerPositions);
             _targetAreas.Add(targetCell.CellId, area);
         }
 
+        SpawnTargetDefense defense = default;
+        targetDefenses?.TryGetValue(point.Id, out defense);
         return new SpawnAreaContext(
             ToCount(state.Cell.EnemyCount + state.Cell.AssignedEnemies),
-            ToCount(area.Enemies), totalEnemyCount, area.HasNearbyPlayer, attackType);
+            ToCount(area.Enemies), totalEnemyCount, area.PlayerCount, attackType, defense);
     }
 
-    /// <summary>생성 가능한 지점을 타깃 셀로 묶고 최소 편성 비용과 기존 생성 이력을 집계한다.</summary>
+    /// <summary>생성 가능한 지점을 타깃 셀로 묶고 최소 편성 비용과 기존 생성 이력을 집계합니다.</summary>
+    /// <param name="targetPositions">스폰 지점별 목표의 월드 위치입니다.</param>
+    /// <param name="totalEnemyCount">매치에 등록된 전체 적 수입니다.</param>
+    /// <param name="playerPositions">유효한 플레이어의 월드 위치입니다.</param>
+    /// <param name="getMinimumCost">남은 수용량으로 배치할 수 있는 분대의 최소 비용을 계산합니다.</param>
+    /// <param name="targetDefenses">같은 셀에 여러 목표가 있으면 파괴 직전 여부, 낮은 지원 화력, 낮은 체력, 지점 ID 순으로 대표 시설을 정합니다.</param>
+    /// <returns>하나 이상의 분대를 배치할 수 있는 지역별 상황과 예산 제약입니다.</returns>
     public IReadOnlyList<SpawnBudgetPolicy.Area> GetBudgetAreas(
         IReadOnlyDictionary<string, BattlefieldPoint> targetPositions, int totalEnemyCount,
-        IReadOnlyList<BattlefieldPoint> playerPositions, Func<int, int> getMinimumCost)
+        IReadOnlyList<BattlefieldPoint> playerPositions, Func<int, int> getMinimumCost,
+        IReadOnlyDictionary<string, SpawnTargetDefense> targetDefenses = null)
     {
         var groups = new Dictionary<int, List<string>>();
         var minimumCosts = new Dictionary<int, int>();
@@ -230,13 +250,31 @@ public sealed class SpawnPointPlanningSession
         var areas = new List<SpawnBudgetPolicy.Area>(groups.Count);
         foreach (var group in groups)
         {
-            SpatialSpawnCandidate first = _byId[group.Value[0]].Input;
-            SpawnAreaContext situation = GetAreaContext(first, targetPositions[first.Id],
-                totalEnemyCount, playerPositions);
+            // 유효한 방어 정보가 없으면 기존 ID 순서로 주변 병력만 집계하고 기본 압박 후보로 남깁니다.
+            string representative = EncounterStrategyPolicy.SelectRepresentativePoint(group.Value, targetDefenses, _strategySettings)
+                ?? group.Value[0];
+            SpawnAreaContext situation = GetAreaContext(_byId[representative].Input, targetPositions[representative],
+                totalEnemyCount, playerPositions, targetDefenses: targetDefenses);
             areas.Add(new SpawnBudgetPolicy.Area($"target-cell-{group.Key}", group.Value,
                 situation, minimumCosts[group.Key], previousCounts[group.Key]));
         }
         return areas.AsReadOnly();
+    }
+
+    /// <summary>집중 돌파의 두 번째 분대를 다른 출현 셀에 둘 수 있는지 첫 추첨 직전에 확인합니다.</summary>
+    /// <param name="point">첫 분대를 배치할 지점입니다.</param>
+    /// <param name="pointIds">같은 지역 예산을 공유하는 지점 ID입니다.</param>
+    /// <returns>첫 지점과 셀이 다른 지점 중 가장 많이 받을 수 있는 잔여 마릿수입니다. 다른 셀이 없으면 0입니다.</returns>
+    internal int GetOtherCellCapacity(SpatialSpawnCandidate point, IReadOnlyList<string> pointIds)
+    {
+        CellState current = _byId[point.Id].Cell;
+        long maximum = 0;
+        foreach (string id in pointIds)
+        {
+            if (!_byId.TryGetValue(id, out var other) || other.Cell == current) continue;
+            maximum = Math.Max(maximum, (long)_cellLimit - other.Cell.EnemyCount - other.Cell.AssignedEnemies);
+        }
+        return (int)maximum;
     }
 
     /// <summary>출현 셀을 공유하는 모든 지점의 용량 검사에 한 세트의 예정 수량을 반영합니다.</summary>
@@ -300,7 +338,7 @@ public sealed class SpawnPointPlanningSession
     }
 
     /// <summary>
-    /// 타깃 셀 주변의 존재하는 셀만 읽어 병력을 합산하고 유효한 플레이어 위치의 포함 여부를 확인한다.
+    /// 목표 주변의 유효한 셀에서 몬스터와 플레이어를 각각 집계합니다. 같은 셀의 여러 플레이어도 모두 셉니다.
     /// </summary>
     private static AreaBaseline ReadArea(BattlefieldGridSnapshot grid, int x, int y, int radius,
         IReadOnlyList<BattlefieldPoint> playerPositions)
@@ -327,8 +365,7 @@ public sealed class SpawnPointPlanningSession
                 playerCell.Y < minY || playerCell.Y > maxY)
                 continue;
 
-            result.HasNearbyPlayer = true;
-            break;
+            result.PlayerCount++;
         }
         return result;
     }

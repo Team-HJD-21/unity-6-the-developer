@@ -1,4 +1,5 @@
 // 터렛의 개체 상태·활성화·공격·교체 수명을 관리합니다.
+// 자동 스폰과 터렛의 사거리 판정이 같은 기준점을 사용하도록 월드 위치를 제공합니다.
 // 논리 ID는 별도 제작/생성 메타데이터에서 읽고 로컬 InstanceId와 구분합니다.
 using System.Collections;
 using System.Collections.Generic;
@@ -100,6 +101,10 @@ namespace TeamHJD.Game.FieldTurrets
         public string DisplayName => _definition != null ? _definition.DisplayName : name;
         public bool IsActivated => _runtimeState.IsActivated;
         public bool HasStateAuthority => !(_configuredPowerSource is FieldTurretController controller) || controller.HasWriteAuthority;
+
+        /// <summary>월드 XY에서 공격 사거리를 재는 위치입니다. 포신 참조가 없으면 본체 위치를 사용합니다.</summary>
+        public Vector2 AttackRangeOrigin => turret != null ? turret.position : transform.position;
+
         public bool IsOperational => HasStateAuthority && _runtimeState.IsOperational;
         public bool IsDestroyed => _runtimeState.IsDestroyed;
         public int ReservedPower => _activationController?.ReservedPower ?? 0;
@@ -167,7 +172,7 @@ namespace TeamHJD.Game.FieldTurrets
         /// <summary>버튼 요청 시점에만 호출한다. 동일 Rigidbody의 여러 Collider는 한 적으로 센다.</summary>
         public int CountEnemiesInAttackRange()
         {
-            Vector2 origin = turret != null ? turret.position : transform.position;
+            Vector2 origin = AttackRangeOrigin;
             Collider2D[] hits = Physics2D.OverlapCircleAll(origin, EffectiveRange, EnemyDetectionMask);
             var enemies = new System.Collections.Generic.HashSet<int>();
             foreach (Collider2D hit in hits)

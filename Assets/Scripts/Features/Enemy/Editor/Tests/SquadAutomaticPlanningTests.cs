@@ -1,5 +1,5 @@
 // Unity EditMode에서 임시 분대와 전장을 사용해 몬스터를 생성하기 전까지의 편성 과정을 검증합니다.
-// 1. 점유율과 요청 종류를 바꿔 일반 자동 편성에서만 잠긴 분대를 제외하는지 확인합니다.
+// 1. 중간보스 처치 상태와 요청 종류를 바꿔 일반 자동 편성에서만 잠긴 분대를 제외하는지 확인합니다.
 // 2. 지역별 예산과 전장 상황에 따라 선택한 분대, 지점별 생성 명령, 편성 실패 사유를 확인합니다.
 // 3. 자동 위치 이벤트가 지정 분대를 유지하고 실제 생성 이력에 따라 일반 지점의 시도 순서만 바꾸는지 확인합니다.
 using System;
@@ -11,12 +11,13 @@ using RuntimeTargetSelector = TeamHJD.Game.Enemies.Targeting.EnemyTargetSelector
 using TeamHJD.Game.Contracts;
 using TeamHJD.Game.Domain;
 using TeamHJD.Game.Enemies.Encounter;
+using TeamHJD.Game.FieldTurrets;
 using UnityEditor;
 using UnityEngine;
 using EntityId = TeamHJD.Game.Domain.EntityId;
 
 /// <summary>
-/// 점유율과 전장 상황에 따른 편성 선택 및 공유 예산·수량·셀 수용량 제약을 검사합니다.
+/// 중간보스 처치 상태와 전장 상황에 따른 편성 선택 및 공유 예산·수량·셀 수용량 제약을 검사합니다.
 /// </summary>
 public sealed class SquadAutomaticPlanningTests
 {
@@ -45,65 +46,75 @@ public sealed class SquadAutomaticPlanningTests
     }
 
     /// <summary>
-    /// 같은 분대의 해금 여부를 매 요청에서 다시 판정하는지 확인합니다.
-    /// 기준에 도달하면 해당 분대를 선택하고, 기준 아래로 떨어지면 지역 예산을 배분하거나 난수를 소비하지 않습니다.
+    /// 실제 Stage 1 설정에서 보스가 등장한 것만으로는 다음 단계가 열리지 않아야 합니다.
+    /// 전원 처치 후 점유율이 하락해도 이전 분대를 유지하고, 과거 상태를 다시 전달하면 그때의 목록으로 복원합니다.
     /// </summary>
     [Test]
-    public void AutomaticPlan_RechecksCurrentCaptureRatioBeforeAllocatingOrDrawing()
+    public void StageOne_UnlocksSquadsOnlyAfterGroupDefeatAndReevaluatesRestoredProgress()
     {
-        var planner = CreatePlanner(CreatePreset("heavy", 2, minimumCapturePercent: 29));
-        var points = new[] { CreateSpawnCandidate("a", 0, 0) };
-        var snapshot = CreateSnapshot();
-        var settings = new SquadSelectionSettings();
+        var stage = StageEncounterSettings.Load("Stage_1");
+        var match = new MatchId("stage-one");
+        var run = Guid.NewGuid();
+        var first = new EntityId("king");
+        var second = new EntityId("mage");
+        var fightingFirst = new StageProgressSnapshot(match, run, .33, .33, first, default, default, false, false, false, null);
+        var fightingSecond = new StageProgressSnapshot(match, run, .66, .66, first, second, default, true, false, false, null);
+        var cleared = new StageProgressSnapshot(match, run, .1, .66, first, second, default, true, true, false, null);
 
-        void AssertUnlockState(double captureRatio, bool shouldUnlock)
-        {
-            var request = new AreaSpawnPlanRequest(2, 2, captureRatio: captureRatio);
-            var random = new FixedRandom();
-            Assert.That(TryPlanAtPoints(planner, request, points, snapshot, settings, random, out var plans),
-                Is.EqualTo(shouldUnlock), $"점유율 {captureRatio:P2}");
-            if (shouldUnlock)
-            {
-                Assert.That(plans.Single().SquadOrder, Is.EqualTo("heavy"));
-                Assert.That(ReadLastRejectionReason(planner), Is.Null);
-                return;
-            }
+        var start = new[] { "SlimeHorde", "Normal", "RushAssault", "LeafVolley", "GuardLine" };
+        var middle = start.Concat(new[] { "AntennaPatrol", "TrollRaid", "BacklineGuard", "SustainLine" });
+        var all = middle.Concat(new[] { "HeavyAssault", "ArtilleryBackline", "SummonEscort" });
+        IEnumerable<string> Orders(StageProgressSnapshot state) => stage.GetUnlockedSquads(state).Select(p => p.SquadOrder);
 
-            Assert.That(plans, Is.Empty);
-            Assert.That(planner.LastBudgetAllocations, Is.Empty);
-            Assert.That(random.Calls, Is.Zero);
-            // 표시값도 기준보다 낮으면 필요한 점유율과 현재 수치를 함께 안내해야 합니다.
-            Assert.That(ReadLastRejectionReason(planner), Does.Contain("29%").And.Contain($"{captureRatio * 100d:F2}%"));
-        }
+        Assert.That(Orders(null), Is.EquivalentTo(start));
+        Assert.That(Orders(fightingFirst), Is.EquivalentTo(start));
+        Assert.That(Orders(fightingSecond), Is.EquivalentTo(middle));
+        Assert.That(Orders(cleared), Is.EquivalentTo(all));
+        Assert.That(Orders(fightingFirst), Is.EquivalentTo(start));
+    }
 
-        AssertUnlockState(.2899, shouldUnlock: false);
-        // 29/100에 100을 다시 곱하면 부동소수점 오차로 29보다 작아질 수 있어 실제 셀 비율로 경계를 검사합니다.
-        AssertUnlockState(29d / 100, shouldUnlock: true);
-        AssertUnlockState(.60, shouldUnlock: true);
-        AssertUnlockState(.28, shouldUnlock: false);
+    /// <summary>새 스테이지에 설정이 없으면 기존 카탈로그를 유지하고 첫 처치 이후 목록만 지정하면 시작 시 모든 후보를 잠급니다.</summary>
+    [Test]
+    public void AutomaticPlan_EmptyStartingListBlocksDrawsOnlyWhenUnlocksAreConfigured()
+    {
+        var stage = Create<StageEncounterSettings>();
+        Assert.That(stage.GetUnlockedSquads(null), Is.Null);
+        var heavy = CreatePreset("heavy", 2);
+        SetReferences(stage, "afterFirstBossSquads", heavy);
+        var planner = CreatePlanner(heavy);
+        var request = new AreaSpawnPlanRequest(2, 2, unlockedSquads: stage.GetUnlockedSquads(null));
+        var random = new FixedRandom();
+        Assert.That(TryPlanAtPoints(planner, request, new[] { CreateSpawnCandidate("a", 0, 0) }, CreateSnapshot(),
+            new SquadSelectionSettings(), random, out var plans), Is.False);
+        Assert.That(plans, Is.Empty);
+        Assert.That(planner.LastBudgetAllocations, Is.Empty);
+        Assert.That(random.Calls, Is.Zero);
+        Assert.That(ReadLastRejectionReason(planner), Does.Contain("중간보스"));
     }
 
     /// <summary>
-    /// 두 번째 분대가 중복 ID나 앞뒤 공백으로 첫 분대의 최소 점유율 40%를 우회하지 못하는지 확인합니다.
+    /// 두 번째 분대가 중복 ID나 앞뒤 공백으로 첫 분대의 잠금을 우회하지 못하는지 확인합니다.
     /// </summary>
     /// <param name="secondId">지정 요청에서 앞뒤 공백을 제거하면 첫 분대와 같은 ID가 되는 입력입니다.</param>
     [TestCase("normal")]
     [TestCase("normal ")]
-    public void AutomaticPlan_InvalidSecondIdCannotBypassFirstCaptureThreshold(string secondId)
+    public void AutomaticPlan_InvalidSecondIdCannotBypassFirstSquadLock(string secondId)
     {
-        var planner = CreatePlanner(CreatePreset("normal", 2, minimumCapturePercent: 40), CreatePreset(secondId, 1));
+        var first = CreatePreset("normal", 2);
+        var second = CreatePreset(secondId, 1);
+        var planner = CreatePlanner(first, second);
         var points = new[] { CreateSpawnCandidate("a", 0, 0) };
         var snapshot = CreateSnapshot();
         var settings = new SquadSelectionSettings();
 
-        // 중복 프리셋의 0%가 최저 해금 기준에 반영되면 잠금 사유가 사라지거나 두 번째 분대가 선택됩니다.
-        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(2, 2, captureRatio: 0), points, snapshot,
+        // 카탈로그에서 제외된 두 번째 분대를 허용해도 첫 번째 분대까지 해금되면 안 됩니다.
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(2, 2, unlockedSquads: new[] { second }), points, snapshot,
             settings, new FixedRandom(), out var lockedPlans), Is.False);
         Assert.That(lockedPlans, Is.Empty);
-        Assert.That(ReadLastRejectionReason(planner), Does.Contain("40%"));
+        Assert.That(ReadLastRejectionReason(planner), Does.Contain("중간보스"));
 
         // 첫 분대의 구성은 두 마리이므로 ID와 함께 실제 배정한 마릿수도 확인합니다.
-        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(2, 2, captureRatio: .4), points, snapshot,
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(2, 2, unlockedSquads: new[] { first }), points, snapshot,
             settings, new FixedRandom(), out var unlockedPlans), Is.True);
         Assert.That(unlockedPlans.Single().SquadOrder, Is.EqualTo("normal"));
         Assert.That(CountEnemies(unlockedPlans.Single()), Is.EqualTo(2));
@@ -130,7 +141,7 @@ public sealed class SquadAutomaticPlanningTests
     [Test]
     public void GetSpawnablePresets_ResolvesDuplicateSquadOrdersBeforeApplyingLimits()
     {
-        var first = CreatePreset("normal", 2, minimumCapturePercent: 40);
+        var first = CreatePreset("normal", 2);
         var other = CreatePreset("patrol", 1);
         var planner = CreatePlanner(first, CreatePreset("normal", 1), other);
 
@@ -139,43 +150,41 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(planner.GetSpawnablePresets(2, 1), Is.EqualTo(new[] { other }));
     }
 
-    /// <summary>실제 점유율이 기준보다 낮지만 소수 둘째 자리까지 반올림하면 같아지는 경우에도 미달로 안내하는지 확인합니다.</summary>
+    /// <summary>해금된 분대의 비용이 예산보다 클 때 함께 제외된 잠긴 분대를 거절 사유로 잘못 표시하지 않는지 확인합니다.</summary>
     [Test]
-    public void AutomaticPlan_ReportsBelowThresholdWhenDisplayedRatioRoundsUpToMinimum()
+    public void AutomaticPlan_DoesNotReportLockForUnaffordableUnlockedSquad()
     {
-        var planner = CreatePlanner(CreatePreset("first", 1, minimumCapturePercent: 1));
-        // 201칸 중 2칸은 약 0.995%입니다. 화면에 1.00%로 표시하면 잠금 사유와 모순됩니다.
-        var request = new AreaSpawnPlanRequest(1, 1, captureRatio: 2d / 201);
+        var heavy = CreatePreset("heavy", 2);
+        var planner = CreatePlanner(heavy, CreatePreset("locked", 1));
+        var request = new AreaSpawnPlanRequest(1, 2, unlockedSquads: new[] { heavy });
         Assert.That(TryPlanAtPoints(planner, request, new[] { CreateSpawnCandidate("a", 0, 0) }, CreateSnapshot(),
             new SquadSelectionSettings(), new FixedRandom(), out var plans), Is.False);
         Assert.That(plans, Is.Empty);
-        Assert.That(ReadLastRejectionReason(planner), Does.Contain("1% 미만"));
+        Assert.That(ReadLastRejectionReason(planner), Is.Null);
     }
 
-    /// <summary>
-    /// 전장 5칸 중 첫 칸만 확보한 상태에서 점유 가능한 셀 수에 따라 분대의 해금 여부만 달라지는지 확인합니다.
-    /// 점유 가능 셀이 4칸이면 25%로 해금되고, 5칸이면 20%로 잠깁니다. 두 경우에 전체 예산은 같습니다.
-    /// </summary>
-    /// <param name="capturableCellCount">전체 셀 중 실제로 점유할 수 있는 셀 수입니다.</param>
-    /// <param name="shouldUnlock">이번 요청에서 최소 점유율이 25%인 분대를 선택할 수 있는지 나타냅니다.</param>
-    [TestCase(4, true)]
-    [TestCase(5, false)]
-    public void EncounterPlanner_UsesCapturableCellsForUnlocksAndAllCellsForBudget(int capturableCellCount, bool shouldUnlock)
+    /// <summary>점유 상태가 같아도 처치 상태를 다시 읽어 해금 목록을 갱신하고, 예산은 전체 5칸 중 1칸 기준으로 유지합니다.</summary>
+    [Test]
+    public void EncounterPlanner_RefreshesUnlockedSquadsWithoutChangingCaptureBudget()
     {
         var gridConfiguration = new BattlefieldGridConfiguration(new BattlefieldPoint(0, 0), 0, 20, 20, 5, 1);
         var battlefield = CreateSnapshot(gridConfiguration: gridConfiguration);
         var regionDefinition = new RegionGridDefinition(gridConfiguration,
-            capturableCells: Enumerable.Range(0, gridConfiguration.TotalCellCount).Select(index => index < capturableCellCount));
+            capturableCells: new[] { true, true, true, true, false });
         var region = RegionGridSnapshot.FromCapturedCells(battlefield.MatchId, Guid.NewGuid(), 1,
             RegionPolicyMode.Static, regionDefinition, new[] { 0 });
         var catalog = Create<EnemySquadPresetCatalog>();
-        SetReferences(catalog, "squadPresets", CreatePreset("patrol", 1, minimumCapturePercent: 25));
+        var patrol = CreatePreset("patrol", 1);
+        SetReferences(catalog, "squadPresets", patrol);
+        var stage = Create<StageEncounterSettings>();
+        SetReferences(stage, "afterFirstBossSquads", patrol);
+        StageProgressSnapshot progress = null;
         var planner = new EncounterPlanner(battlefield.MatchId, catalog, _enemies,
-            new EncounterBudgetSettings { baseBudget = 20, maximumBudget = 100 });
+            new EncounterBudgetSettings { baseBudget = 20, maximumBudget = 100 },
+            () => stage.GetUnlockedSquads(progress));
 
         // [자동 편성 후보 구성]
         // 첫 칸의 시설과 미점유 상태인 네 번째 칸의 스폰 지점을 EncounterProcessor에 전달합니다.
-        // 두 경우 모두 같은 지점을 사용할 수 있어 점유율에 따른 차이만 확인할 수 있습니다.
         var turret = CreateTarget("turret", new Vector3(-8, 0, 0), TargetType.Turret);
         var spawnPointObject = new GameObject("Spawn point");
         _objects.Add(spawnPointObject);
@@ -186,34 +195,29 @@ public sealed class SquadAutomaticPlanningTests
         var situation = new EncounterProcessor().Process(collection);
 
         // [정규 생산 요청]
-        // 고정 분대를 지정하지 않으면 EncounterPlanner가 수집된 지역 정보에서 점유율을 읽어 자동 편성 요청에 전달합니다.
+        // 이전 단계로 복원할 때 과거에 조회한 해금 결과가 남지 않아야 합니다.
         var context = new EncounterExecutionContext(battlefield.MatchId, 1, battlefield.Revision, EncounterRequestSource.MatchProduction);
-        bool isPlanned = planner.TryPlan(situation, null, 1, new SquadSelectionSettings(), new FixedRandom(),
-            context, null, out var plan, out var rejectionReason);
-        Assert.That(isPlanned, Is.EqualTo(shouldUnlock), rejectionReason);
-
-        // [생성 명령과 예산 검증]
-        // 해금 여부와 관계없이 예산은 전체 5칸을 기준으로 20 + 80 × 1/5 = 36입니다.
-        Assert.That(planner.CapturedBudget, Is.EqualTo(36));
-        var instructions = plan.Instructions;
-        if (shouldUnlock)
-            Assert.That(instructions.Single().SquadOrder, Is.EqualTo("patrol"));
-        else
+        void CheckPlan(bool unlocked)
         {
-            Assert.That(instructions, Is.Empty);
-            Assert.That(rejectionReason, Does.Contain("25%"));
+            bool planned = planner.TryPlan(situation, null, 1, new SquadSelectionSettings(), new FixedRandom(),
+                context, null, out var plan, out var reason);
+            Assert.That(planned, Is.EqualTo(unlocked), reason);
+            Assert.That(planner.CapturedBudget, Is.EqualTo(36));
+            if (unlocked)
+                Assert.That(plan.Instructions.Single().SquadOrder, Is.EqualTo("patrol"));
+            else
+            {
+                Assert.That(plan.Instructions, Is.Empty);
+                Assert.That(reason, Does.Contain("중간보스"));
+            }
         }
-    }
 
-    /// <summary>잘못된 점유율이 해금 검사를 통과하지 않도록 요청을 만들 때 거절하는지 확인합니다.</summary>
-    /// <param name="captureRatio">0~1 범위를 벗어나거나 유한하지 않은 점유율입니다.</param>
-    [TestCase(-.01)]
-    [TestCase(1.01)]
-    [TestCase(double.NaN)]
-    [TestCase(double.PositiveInfinity)]
-    public void AutomaticRequest_RejectsInvalidCaptureRatio(double captureRatio)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AreaSpawnPlanRequest(4, 4, captureRatio: captureRatio));
+        CheckPlan(false);
+        progress = new StageProgressSnapshot(battlefield.MatchId, Guid.NewGuid(), .25, .33,
+            new EntityId("boss"), default, default, true, false, false, null);
+        CheckPlan(true);
+        progress = null;
+        CheckPlan(false);
     }
 
     /// <summary>두 지역에 예산을 나눌 때 잠긴 분대를 제외하고 해금된 분대 한 세트의 비용을 먼저 확보하는지 확인합니다.</summary>
@@ -221,33 +225,35 @@ public sealed class SquadAutomaticPlanningTests
     public void AutomaticPlan_UsesOnlyUnlockedPresetsForRegionalMinimumCost()
     {
         // 잠긴 분대의 비용 1을 최소 비용에 포함하면 두 지역에 예산이 나뉘어 비용 4인 해금된 분대를 배치할 수 없습니다.
-        var planner = CreatePlanner(CreatePreset("locked", 1, minimumCapturePercent: 1), CreatePreset("available", 4));
+        var available = CreatePreset("available", 4);
+        var planner = CreatePlanner(CreatePreset("locked", 1), available);
         var points = new[] { CreateSpawnCandidate("west", -7, 0), CreateSpawnCandidate("east", 7, 0) };
-        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(4, 4), points, CreateSnapshot(),
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(4, 4, unlockedSquads: new[] { available }), points, CreateSnapshot(),
             new SquadSelectionSettings(), new FixedRandom(), out var plans), Is.True);
         Assert.That(planner.LastBudgetAllocations.Single().Budget, Is.EqualTo(4));
         Assert.That(plans.Single().SquadOrder, Is.EqualTo("available"));
     }
 
     /// <summary>
-    /// 야간 규칙이 분대를 지정하고 마릿수 상한을 절반으로 줄여도 원래 점유율로 해금 여부를 판단하는지 확인합니다.
-    /// 40% 미만이면 다른 분대로 대체하지 않고, 40%에 도달하면 지정한 분대만 완전한 세트로 배정합니다.
+    /// 야간 규칙이 분대를 지정하고 마릿수 상한을 절반으로 줄여도 잠긴 분대는 생성하지 않습니다.
+    /// 해당 분대가 해금되면 지정한 분대만 완전한 세트로 배정합니다.
     /// </summary>
-    /// <param name="captureRatio">환경 규칙 적용 전의 점유율입니다. 0~1 사이의 비율로 전달합니다.</param>
     /// <param name="shouldUnlock">야간 규칙이 지정한 분대의 해금 여부입니다.</param>
-    [TestCase(.3999, false)]
-    [TestCase(.4, true)]
-    public void AutomaticPlan_RespectsCaptureThresholdWhenEnvironmentOverridesPresetAndCount(
-        double captureRatio, bool shouldUnlock)
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AutomaticPlan_RespectsUnlocksWhenEnvironmentOverridesPresetAndCount(bool shouldUnlock)
     {
-        var planner = CreatePlanner(CreatePreset("two", 2, minimumCapturePercent: 40), CreatePreset("three", 3));
+        var two = CreatePreset("two", 2);
+        var three = CreatePreset("three", 3);
+        var planner = CreatePlanner(two, three);
+        var allowed = new[] { shouldUnlock ? two : three };
         var nightProfile = CreateNightProfile("two", .5f);
         var snapshot = CreateSnapshot();
         var environment = new MatchEnvironmentSnapshot(snapshot.MatchId, 1, 30,
             default, new DefinitionId("night"));
         var points = new[] { CreateSpawnCandidate("a", -3, 0), CreateSpawnCandidate("b", 3, 0) };
         var positions = points.ToDictionary(point => point.Id, point => point.Position);
-        Assert.That(planner.TryPlan(new AreaSpawnPlanRequest(10, 10, captureRatio: captureRatio), points, snapshot,
+        Assert.That(planner.TryPlan(new AreaSpawnPlanRequest(10, 10, unlockedSquads: allowed), points, snapshot,
             positions, new Dictionary<string, TargetAttackType>(), 0, Array.Empty<BattlefieldPoint>(),
             new SquadSelectionSettings(), new FixedRandom(), out var plans,
             environment: environment, environmentProfile: nightProfile), Is.EqualTo(shouldUnlock));
@@ -298,11 +304,11 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(random.Calls, Is.Zero);
     }
 
-    /// <summary>자동 편성의 최소 점유율이 100%인 분대도 직접 지정하면 예산과 마릿수 범위에서 계획되는지 확인합니다.</summary>
+    /// <summary>일반 자동 편성에서 제외된 분대도 직접 지정하면 예산과 마릿수 범위에서 계획되는지 확인합니다.</summary>
     [Test]
-    public void FixedPlan_IgnoresAutomaticCaptureThreshold()
+    public void FixedPlan_IgnoresAutomaticExclusion()
     {
-        var planner = CreatePlanner(CreatePreset("manual", 2, minimumCapturePercent: 100));
+        var planner = CreatePlanner(CreatePreset("manual", 2, excludeFromProduction: true));
         var spawnPointObject = new GameObject("Manual spawn point");
         _objects.Add(spawnPointObject);
         var spawnPoints = new SpawnPointRegistry();
@@ -313,7 +319,7 @@ public sealed class SquadAutomaticPlanningTests
     }
 
     /// <summary>
-    /// 위치를 지정한 요청 중 이벤트만 점유율, 환경 규칙, 일반 생산 예산과 관계없이 지정한 분대와 세트 수를 유지하는지 확인합니다.
+    /// 위치를 지정한 요청 중 이벤트만 환경 규칙과 일반 생산 예산에 관계없이 지정한 분대와 세트 수를 유지하는지 확인합니다.
     /// 같은 위치의 일반 고정 편성은 야간 규칙에 따라 분대가 바뀌며 마릿수 상한이 0이면 거절됩니다.
     /// </summary>
     /// <param name="useAuthoredPoint">참이면 등록한 스폰 지점을, 거짓이면 월드 영역을 지정합니다.</param>
@@ -325,9 +331,9 @@ public sealed class SquadAutomaticPlanningTests
     public void FixedOriginPlan_OnlyEventRequestKeepsPresetAndSkipsSharedBudget(bool useAuthoredPoint, float maxCountScale)
     {
         var catalog = Create<EnemySquadPresetCatalog>();
-        // 점유 셀이 없어도 이벤트로 요청한 분대는 일반 자동 편성의 최소 점유율 제한을 받지 않습니다.
+        // 이벤트와 지정 편성은 일반 분대 해금 목록을 조회하지 않아야 합니다.
         SetReferences(catalog, "squadPresets",
-            CreatePreset("EventPreset", 2, excludeFromProduction: true, minimumCapturePercent: 100),
+            CreatePreset("EventPreset", 2, excludeFromProduction: true),
             CreatePreset("Normal", 1));
         var profile = CreateNightProfile("Normal", maxCountScale);
         var snapshot = CreateSnapshot();
@@ -352,7 +358,8 @@ public sealed class SquadAutomaticPlanningTests
         var region = RegionGridSnapshot.FromCapturedCells(snapshot.MatchId, Guid.NewGuid(), 1,
             RegionPolicyMode.Static, new RegionGridDefinition(snapshot.Grid.Configuration), Array.Empty<int>());
         var planner = new EncounterPlanner(snapshot.MatchId, catalog, _enemies,
-            new EncounterBudgetSettings { baseBudget = 1, maximumBudget = 1 });
+            new EncounterBudgetSettings { baseBudget = 1, maximumBudget = 1 },
+            () => throw new InvalidOperationException("지정 편성과 이벤트에서 해금 목록을 조회했습니다."));
         var collection = new EncounterCollection(snapshot, region, registry, Array.Empty<TargetableComponent>(), 0);
         var situation = new EncounterSituation(collection);
 
@@ -411,7 +418,7 @@ public sealed class SquadAutomaticPlanningTests
         var region = RegionGridSnapshot.FromCapturedCells(snapshot.MatchId, Guid.NewGuid(), 1,
             RegionPolicyMode.Static, new RegionGridDefinition(snapshot.Grid.Configuration), Array.Empty<int>());
         var catalog = Create<EnemySquadPresetCatalog>();
-        SetReferences(catalog, "squadPresets", CreatePreset("event", 2, excludeFromProduction: true, minimumCapturePercent: 100));
+        SetReferences(catalog, "squadPresets", CreatePreset("event", 2, excludeFromProduction: true));
         var planner = new EncounterPlanner(snapshot.MatchId, catalog, _enemies,
             new EncounterBudgetSettings { baseBudget = 1, maximumBudget = 1 });
 
@@ -567,22 +574,152 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(plans.All(p => p.SpawnPointId == "b"), Is.True);
     }
 
+    /// <summary>같은 난수와 같은 종류의 후보를 주어도 유지 전선은 후방 화력, 돌파 지역은 물량을 선택하는지 확인합니다.</summary>
     [Test]
-    public void AutomaticPlan_DifferentLocalSituationsSelectDifferentPresets()
+    public void AutomaticPlan_UsesAllocatedStrategyForEachRoleDraw()
     {
         var planner = CreatePlanner(CreatePreset("backline", 2, EnemySquadRole.Backline), CreatePreset("patrol", 2));
         var points = new[] { CreateSpawnCandidate("left", -3, 0), CreateSpawnCandidate("right", 7, 0) };
-        var positions = points.ToDictionary(point => point.Id, point => point.Position);
-        var attacks = new Dictionary<string, TargetAttackType>
+        var allocations = new[]
         {
-            ["left"] = TargetAttackType.Area,
-            ["right"] = TargetAttackType.None
+            new SpawnBudgetAllocation("hold", 2, new[] { "left" }, EncounterStrategy.HoldLine),
+            new SpawnBudgetAllocation("rush", 2, new[] { "right" }, EncounterStrategy.Breakthrough)
         };
-        Assert.That(planner.TryPlan(new AreaSpawnPlanRequest(4, 4), points, CreateSnapshot(), positions,
-            attacks, 0, Array.Empty<BattlefieldPoint>(), new SquadSelectionSettings(),
-            new FixedRandom(), out var plans), Is.True);
+        var random = new FixedRandom();
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(4, 4, allocations), points, CreateSnapshot(),
+            new SquadSelectionSettings(), random, out var plans), Is.True);
         Assert.That(plans.Single(p => p.SpawnPointId == "left").SquadOrder, Is.EqualTo("backline"));
         Assert.That(plans.Single(p => p.SpawnPointId == "right").SquadOrder, Is.EqualTo("patrol"));
+        Assert.That(random.Calls, Is.EqualTo(4));
+    }
+
+    /// <summary>실제 시작 편성으로 돌파와 기본 압박을 함께 계획하면 비용 6인 Normal이 돌파의 두 번째 분대를 막지 않아야 합니다.</summary>
+    [Test]
+    public void StageOne_BreakthroughReservesTwoAffordableStartingSquads()
+    {
+        var stage = StageEncounterSettings.Load("Stage_1");
+        var enemies = AssetDatabase.LoadAssetAtPath<EnemyCatalog>("Assets/Data/Enemies/Spawning/EnemyCatalog.asset");
+        var planner = new SpawnCompositionPlanner(EnemySquadPresetCatalog.Load(), enemies);
+        var points = new[] { CreateSpawnCandidate("left", -7, 0), CreateSpawnCandidate("right", 7, 0) };
+        var targets = points.ToDictionary(p => p.Id, p => p.Position);
+        var attacks = points.ToDictionary(p => p.Id, _ => TargetAttackType.None);
+        var defenses = points.ToDictionary(p => p.Id, p => new SpawnTargetDefense(1, p.Id == "left" ? 70 : 130, TargetAttackType.Area));
+        var request = new AreaSpawnPlanRequest(15, 20, unlockedSquads: stage.GetUnlockedSquads(null));
+        var random = new FixedRandom();
+        Assert.That(planner.TryPlan(request, points, CreateSnapshot(), targets, attacks, 0, Array.Empty<BattlefieldPoint>(),
+            new SquadSelectionSettings(), random, out var plans, (id, area, candidates, _) =>
+            {
+                if (id != "left") return;
+                Assert.That(area.Strategy, Is.EqualTo(EncounterStrategy.Breakthrough));
+                Assert.That(candidates.Select(p => p.SquadOrder), Is.EquivalentTo(new[]
+                    { "SlimeHorde", "RushAssault", "LeafVolley", "GuardLine" }));
+            }, targetDefenses: defenses), Is.True);
+
+        var budgets = planner.LastBudgetAllocations.ToDictionary(a => a.Strategy, a => a.Budget);
+        Assert.That(budgets[EncounterStrategy.Breakthrough], Is.EqualTo(10));
+        Assert.That(budgets[EncounterStrategy.Pressure], Is.EqualTo(5));
+        Assert.That(plans.Count(p => p.SpawnPointId == "left"), Is.EqualTo(2));
+        Assert.That(plans.Count(p => p.SpawnPointId == "right"), Is.EqualTo(1));
+        Assert.That(random.Calls, Is.EqualTo(6));
+    }
+
+    /// <summary>돌파 지역의 출현 셀이 나뉘면 각 셀에 한 세트를 배치하고, 한 셀만 있거나 요청 한도가 부족하면 한 세트라도 추첨합니다.</summary>
+    [TestCase(false, 10, 1)]
+    [TestCase(true, 10, 2)]
+    [TestCase(true, 9, 1)]
+    public void Breakthrough_RespectsSharedCapacityAndRequestLimit(bool separateCells, int countLimit, int expected)
+    {
+        var planner = CreatePlanner(CreatePreset("cheap", 5), CreatePreset("expensive", 6));
+        var points = new[] { CreateSpawnCandidate("a", -7, 0), CreateSpawnCandidate("b", separateCells ? 7 : -6.5, 0) };
+        var allocation = new SpawnBudgetAllocation("rush", 10, new[] { "a", "b" }, EncounterStrategy.Breakthrough);
+        var request = new AreaSpawnPlanRequest(10, countLimit, new[] { allocation });
+        Assert.That(TryPlanAtPoints(planner, request, points, CreateSnapshot(),
+            new SquadSelectionSettings { maxEnemiesPerCell = 6 }, new FixedRandom(), out var plans), Is.True);
+        Assert.That(plans.Count, Is.EqualTo(expected));
+        Assert.That(plans.First().SquadOrder, Is.EqualTo(expected == 2 ? "cheap" : "expensive"));
+    }
+
+    /// <summary>기본 압박 지점이 ID 순서로 앞서도 요청 한도 또는 공유 출현 셀의 마지막 열 자리는 돌파 두 세트에 우선 사용합니다.</summary>
+    [TestCase(false, 10)]
+    [TestCase(true, 500)]
+    public void Breakthrough_ClaimsTwoSetsBeforeOtherAreas(bool shareCell, int countLimit)
+    {
+        var points = new[]
+        {
+            CreateSpawnCandidate("a", shareCell ? .25 : -7, 0),
+            CreateSpawnCandidate("b", shareCell ? .75 : 0, 0),
+            CreateSpawnCandidate("c", shareCell ? 1.75 : 7, 0)
+        };
+        var targets = points.ToDictionary(p => p.Id, p => new BattlefieldPoint(p.Id == "c" ? 7 : p.Id == "a" ? -7 : -3, 0));
+        var defenses = points.ToDictionary(p => p.Id, p => new SpawnTargetDefense(p.Id == "c" ? .1f : 1f, 0, TargetAttackType.None));
+        var planner = CreatePlanner(CreatePreset("five", 5));
+        var random = new FixedRandom();
+        Assert.That(planner.TryPlan(new AreaSpawnPlanRequest(20, countLimit), points, CreateSnapshot(), targets,
+            new Dictionary<string, TargetAttackType>(), 0, Array.Empty<BattlefieldPoint>(),
+            new SquadSelectionSettings { maxEnemiesPerCell = 10 }, random, out var plans, targetDefenses: defenses), Is.True);
+        Assert.That(planner.LastBudgetAllocations.Single(a => a.Strategy == EncounterStrategy.Breakthrough).Budget, Is.EqualTo(10));
+        Assert.That(plans.Select(p => p.SpawnPointId), Is.EqualTo(new[] { "c", "c" }));
+        Assert.That(plans.Sum(CountEnemies), Is.EqualTo(10));
+        Assert.That(random.Calls, Is.EqualTo(4));
+    }
+
+    /// <summary>돌파 지역이 세 분대 이상을 살 수 있어도 첫 두 세트 이후에는 부하가 낮은 일반 지점이 먼저 선택됩니다.</summary>
+    [Test]
+    public void Breakthrough_ReturnsToSpatialDistributionAfterTwoSets()
+    {
+        var points = new[] { CreateSpawnCandidate("a", -7, 0), CreateSpawnCandidate("z", 7, 0) };
+        var allocations = new[]
+        {
+            new SpawnBudgetAllocation("pressure", 5, new[] { "a" }),
+            new SpawnBudgetAllocation("rush", 15, new[] { "z" }, EncounterStrategy.Breakthrough)
+        };
+        var planner = CreatePlanner(CreatePreset("five", 5));
+        Assert.That(TryPlanAtPoints(planner, new AreaSpawnPlanRequest(20, 20, allocations), points, CreateSnapshot(),
+            new SquadSelectionSettings(), new FixedRandom(), out var plans), Is.True);
+        Assert.That(plans.Select(p => p.SpawnPointId), Is.EqualTo(new[] { "z", "z", "a", "z" }));
+    }
+
+    /// <summary>같은 목표 셀 안에서 체력 15%인 시설을 먼저 공격하고 그 방향이 가득 차면 다른 지점에서 돌파를 이어갑니다.</summary>
+    [TestCase("a", 10, "b")]
+    [TestCase("z", 10, "b")]
+    [TestCase("a", 5, "a")]
+    public void Breakthrough_TargetsCriticalFacilityRegardlessOfPointId(string healthyId, int capacity, string secondPoint)
+    {
+        var points = new[] { CreateSpawnCandidate(healthyId, -7, 0), CreateSpawnCandidate("b", 7, 0) };
+        // 두 시설은 동일한 2×2 셀에 있습니다. 화력이 더 강하고 플레이어가 있어도 임계 체력은 돌파 대상입니다.
+        var targets = new Dictionary<string, BattlefieldPoint> { [healthyId] = new(.2, .1), ["b"] = new(1.8, .1) };
+        var defenses = new Dictionary<string, SpawnTargetDefense>
+        {
+            [healthyId] = new(1, 0, TargetAttackType.None),
+            ["b"] = new(.15f, 100, TargetAttackType.Area)
+        };
+        var planner = CreatePlanner(CreatePreset("five", 5));
+        Assert.That(planner.TryPlan(new AreaSpawnPlanRequest(10, 10), points, CreateSnapshot(), targets,
+            new Dictionary<string, TargetAttackType>(), 0, new[] { targets["b"] },
+            new SquadSelectionSettings { maxEnemiesPerCell = capacity }, new FixedRandom(), out var plans,
+            targetDefenses: defenses), Is.True);
+        Assert.That(planner.LastBudgetAllocations.Single().Strategy, Is.EqualTo(EncounterStrategy.Breakthrough));
+        Assert.That(plans.Select(p => p.SpawnPointId), Is.EqualTo(new[] { "b", secondPoint }));
+    }
+
+    /// <summary>임계치 설정을 공유하며 같은 체력 등급에서는 낮은 지원 화력, 낮은 체력, 지점 ID 순으로 비교합니다.</summary>
+    [TestCase(1f, 10, .2f, 20, 20, "z")]
+    [TestCase(1f, 10, .2f, 20, 15, "a")]
+    [TestCase(.5f, 10, .4f, 10, 15, "z")]
+    [TestCase(.5f, 10, .5f, 10, 15, "a")]
+    [TestCase(0f, 0, 1f, 10, 15, "z")]
+    [TestCase(0f, 0, 0f, 0, 15, null)]
+    public void Representative_UsesOnlyLiveTargetsAndStableTieBreaks(float hpA, int dpsA, float hpZ, int dpsZ,
+        int criticalPercent, string expected)
+    {
+        var defenses = new Dictionary<string, SpawnTargetDefense>
+        {
+            ["a"] = new(hpA, dpsA, TargetAttackType.None),
+            ["z"] = new(hpZ, dpsZ, TargetAttackType.None)
+        };
+        var rules = new EncounterStrategySettings { criticalHealthPercent = criticalPercent };
+        Assert.That(EncounterStrategyPolicy.SelectRepresentativePoint(new[] { "z", "missing", "a" }, defenses, rules),
+            Is.EqualTo(expected));
     }
 
     [Test]
@@ -774,15 +911,14 @@ public sealed class SquadAutomaticPlanningTests
     [TestCase(0, 1000, 0f, true)]
     [TestCase(1, 1000, 0f, false)]
     [TestCase(1000, 1000, 100f, true)]
-    public void PercentageThreshold_SelectsSparseOrCrowdedWeight(
+    public void PercentageThreshold_ClassifiesPopulationWithoutMultiplyingRoleWeight(
         int nearby, int total, float threshold, bool expectedSparse)
     {
         var settings = new SquadSelectionSettings { sparseEnemyPercentage = threshold };
         var area = new SpawnAreaContext(0, nearby, total, false, TargetAttackType.None);
-        Assert.That(SquadSelectionPolicy.CalculateRoleWeight(EnemySquadRole.Patrol, area, settings),
-            Is.EqualTo(expectedSparse ? 12d : 4d));
-        Assert.That(SquadSelectionPolicy.CalculateRoleWeight(EnemySquadRole.Sustain, area, settings),
-            Is.EqualTo(expectedSparse ? 2d : 6d));
+        Assert.That(area.NearbyEnemyPercentage <= settings.sparseEnemyPercentage, Is.EqualTo(expectedSparse));
+        Assert.That(SquadSelectionPolicy.CalculateRoleWeight(EnemySquadRole.Patrol, area, settings), Is.EqualTo(35d));
+        Assert.That(SquadSelectionPolicy.CalculateRoleWeight(EnemySquadRole.Sustain, area, settings), Is.EqualTo(15d));
         Assert.That(area.NearbyEnemyPercentage,
             Is.EqualTo(total == 0 ? 0d : (double)nearby / total * 100d));
     }
@@ -811,20 +947,159 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(area.HasNearbyPlayer, Is.EqualTo(expected));
     }
 
+    /// <summary>같은 셀 안의 두 명을 모두 세고 같은 목표를 향하는 두 번째 지점에서 위치 목록을 다시 읽지 않는지 확인합니다.</summary>
     [Test]
-    public void Session_OneNearbyPlayerIsEnoughAndTheTargetAreaIsCached()
+    public void Session_CountsAllNearbyPlayersAndCachesTheTargetArea()
     {
         var a = CreateSpawnCandidate("a", -7, 0);
         var b = CreateSpawnCandidate("b", -6.5, 0);
         var settings = new SquadSelectionSettings();
         var snapshot = CreateSnapshot();
         var session = new SpawnPointSpatialPolicy().BeginPlanning(snapshot, new[] { a, b }, settings);
-        var players = new CountingPlayerPositions(new BattlefieldPoint(8, 0), new BattlefieldPoint(1, 0), new BattlefieldPoint(9, 0));
+        var players = new CountingPlayerPositions(new BattlefieldPoint(8, 0), new BattlefieldPoint(1, 0), new BattlefieldPoint(0, 0));
         var target = new BattlefieldPoint(0, 0);
-        Assert.That(session.GetAreaContext(a, target, 0, players).HasNearbyPlayer, Is.True);
-        Assert.That(players.Visits, Is.EqualTo(2));
-        Assert.That(session.GetAreaContext(b, target, 0, players).HasNearbyPlayer, Is.True);
-        Assert.That(players.Visits, Is.EqualTo(2));
+        Assert.That(session.GetAreaContext(a, target, 0, players).NearbyPlayerCount, Is.EqualTo(2));
+        Assert.That(players.Visits, Is.EqualTo(3));
+        Assert.That(session.GetAreaContext(b, target, 0, players).NearbyPlayerCount, Is.EqualTo(2));
+        Assert.That(players.Visits, Is.EqualTo(3));
+    }
+
+    /// <summary>
+    /// 같은 씬에 서로 다른 매치의 컨트롤러를 두고 첫 번째 컨트롤러에만 캐논을 연결합니다.
+    /// 연결 전과 해제 후에는 화력을 제외하고 연결 중에도 소유한 컨트롤러의 매치에서만 집계해야 합니다.
+    /// </summary>
+    [Test]
+    public void Collector_OnlyCountsTurretsOwnedByCurrentMatch()
+    {
+        var root = new GameObject("Turret coverage test");
+        _objects.Add(root);
+        var owner = root.AddComponent<FieldTurretController>();
+        var other = new GameObject("Other match");
+        _objects.Add(other);
+        var otherController = other.AddComponent<FieldTurretController>();
+        var match = new MatchId("coverage-owner");
+        var otherMatch = new MatchId("coverage-other");
+        var collector = new EncounterCollector(null, match, null, null);
+        var otherCollector = new EncounterCollector(null, otherMatch, null, null);
+        using var otherScope = otherController.BindMatchScope(otherMatch, () => true);
+
+        const string path = "Assets/Prefabs/FieldTurrets/FieldTurrets/FieldCanonTurret/stage1/FieldCanonTurret LV1.prefab";
+        var instance = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+        _objects.Add(instance);
+        instance.SetActive(false);
+        var gun = instance.GetComponentInChildren<FieldTurretBase>(true);
+        gun.PrepareInitialization(FieldTurretInitializationData.CreateDefault(gun.Definition), owner);
+        // EditMode에서는 전력 공급 루프가 실행되지 않으므로 이 복제본만 가동 상태로 등록합니다.
+        var data = new SerializedObject(gun);
+        data.FindProperty("_runtimeState._isActivated").boolValue = true;
+        data.FindProperty("_runtimeState._isLocked").boolValue = false;
+        data.ApplyModifiedPropertiesWithoutUndo();
+        instance.SetActive(true);
+        Assert.That(FieldTurretInstanceRegistry.Register(gun), Is.True);
+        try
+        {
+            Assert.That(collector.CollectTurrets(root.scene), Is.Empty);
+            using (owner.BindMatchScope(match, () => true))
+            {
+                var coverage = collector.CollectTurrets(root.scene).Single();
+                Assert.That(coverage.Dps, Is.EqualTo(gun.TheoreticalDps).And.Positive);
+                Assert.That(coverage.Origin, Is.EqualTo(gun.AttackRangeOrigin));
+                Assert.That(otherCollector.CollectTurrets(root.scene), Is.Empty);
+            }
+            Assert.That(collector.CollectTurrets(root.scene), Is.Empty);
+        }
+        finally
+        {
+            FieldTurretInstanceRegistry.Unregister(gun);
+        }
+    }
+
+    /// <summary>
+    /// 최소 및 최대 사거리 경계의 터렛은 포함하고 사각지대와 사거리 밖의 터렛은 제외합니다.
+    /// 단일 두 대보다 광역 한 대의 합산 피해가 높으면 광역이 우세하며 미분류 화력은 총합에만 반영합니다.
+    /// </summary>
+    [Test]
+    public void Processor_UsesRangeBoundariesAndDpsInsteadOfTurretCounts()
+    {
+        var guns = new[]
+        {
+            new TurretCoverage(new Vector2(3, 4), 5, 8, 12, TargetAttackType.Area),
+            new TurretCoverage(new Vector2(-8, 0), 0, 8, 5, TargetAttackType.SingleTarget),
+            new TurretCoverage(Vector2.zero, 0, 1, 6, TargetAttackType.SingleTarget),
+            new TurretCoverage(Vector2.zero, 1, 8, 80, TargetAttackType.SingleTarget),
+            new TurretCoverage(new Vector2(8.1f, 0), 0, 8, 80, TargetAttackType.SingleTarget),
+            new TurretCoverage(Vector2.zero, 0, 10, 20, TargetAttackType.Unknown)
+        };
+        var defense = EncounterProcessor.MeasureDefense(Vector2.zero, .4f, guns);
+        Assert.That(defense.CoveringTurretDps, Is.EqualTo(43));
+        Assert.That(defense.DominantAttackType, Is.EqualTo(TargetAttackType.Area));
+    }
+
+    /// <summary>지원 화력이 없는 상태와 유형별 화력이 동률인 상태를 구분합니다.</summary>
+    /// <param name="single">단일 터렛의 초당 피해량입니다.</param>
+    /// <param name="area">광역 터렛의 초당 피해량입니다.</param>
+    /// <param name="expected">주력 공격 유형의 기대값입니다.</param>
+    [TestCase(0, 0, TargetAttackType.None)]
+    [TestCase(10, 10, TargetAttackType.Unknown)]
+    [TestCase(11, 10, TargetAttackType.SingleTarget)]
+    public void Processor_DistinguishesMissingAndTiedSupport(float single, float area, TargetAttackType expected)
+    {
+        var defense = EncounterProcessor.MeasureDefense(Vector2.zero, 1, new[]
+        {
+            new TurretCoverage(Vector2.zero, 0, 4, single, TargetAttackType.SingleTarget),
+            new TurretCoverage(Vector2.zero, 0, 4, area, TargetAttackType.Area)
+        });
+        Assert.That(defense.DominantAttackType, Is.EqualTo(expected));
+    }
+
+    /// <summary>
+    /// 목표 주변에 유효한 플레이어 두 명과 전체 적 네 마리 중 한 마리를 배치합니다.
+    /// 전장 처리부터 지역 예산 및 실제 추첨까지 다섯 값이 전달되고, 목표 자체의 공격 유형은 바뀌지 않아야 합니다.
+    /// </summary>
+    [Test]
+    public void AutomaticPlan_PreservesTargetDefenseAndPopulationForBudgetAndSelection()
+    {
+        var snapshot = CreateSnapshot(participants: new BattlefieldDynamicSpatialInput(Array.Empty<PlayerSpatialInput>(),
+            new[] { new EnemySpatialInput(new EntityId("near"), new BattlefieldPoint(1, 1)) }));
+        var region = RegionGridSnapshot.FromCapturedCells(snapshot.MatchId, Guid.NewGuid(), 1,
+            RegionPolicyMode.Static, new RegionGridDefinition(snapshot.Grid.Configuration), Array.Empty<int>());
+        var turret = CreateTarget("facility", Vector3.zero, TargetType.Turret);
+        turret.SetHealth(3, 10);
+        var player = CreateTarget("near", Vector3.right, TargetType.Player);
+        var friend = CreateTarget("friend", new Vector3(3, 3), TargetType.Player);
+        var down = CreateTarget("down", Vector3.zero, TargetType.Player);
+        down.SetHealth(0, 10);
+        var spawn = new GameObject("spawn");
+        _objects.Add(spawn);
+        spawn.transform.position = new Vector3(-7, 0);
+        var points = new SpawnPointRegistry();
+        points.Initialize(new[] { spawn.AddComponent<SpawnPoint>() });
+        var coverage = new[] { new TurretCoverage(new Vector2(7, 0), 2, 8, 15, TargetAttackType.Area) };
+        var collection = new EncounterCollection(snapshot, region, points, new[] { turret, player, friend, down },
+            4, null, default, coverage);
+        var situation = new EncounterProcessor().Process(collection);
+        var settings = new SquadSelectionSettings();
+        var session = new SpawnPointSpatialPolicy().BeginPlanning(snapshot, situation.Candidates, settings);
+
+        void Check(SpawnAreaContext area)
+        {
+            Assert.That(area.NearbyPlayerCount, Is.EqualTo(2));
+            Assert.That(area.NearbyEnemyPercentage, Is.EqualTo(25));
+            Assert.That(area.Defense.HealthRatio, Is.EqualTo(.3f));
+            Assert.That(area.Defense.CoveringTurretDps, Is.EqualTo(15));
+            Assert.That(area.Defense.DominantAttackType, Is.EqualTo(TargetAttackType.Area));
+            Assert.That(area.AttackType, Is.EqualTo(TargetAttackType.Unknown));
+        }
+
+        Check(session.GetBudgetAreas(situation.TargetPositions, collection.EnemyCount, situation.PlayerPositions,
+            _ => 1, situation.TargetDefenses).Single().Situation);
+        var planner = CreatePlanner(CreatePreset("normal", 1));
+        SpawnAreaContext selected = default;
+        Assert.That(planner.TryPlan(new AreaSpawnPlanRequest(1, 1), situation.Candidates, snapshot,
+            situation.TargetPositions, situation.TargetAttackTypes, collection.EnemyCount, situation.PlayerPositions,
+            settings, new FixedRandom(), out _, (_, area, _, _) => selected = area,
+            targetDefenses: situation.TargetDefenses), Is.True);
+        Check(selected);
     }
 
     [Test]
@@ -841,9 +1116,9 @@ public sealed class SquadAutomaticPlanningTests
     }
 
     [TestCase(0, 1d)]
-    [TestCase(1, 3d)]
-    [TestCase(3, 3d)]
-    public void Plan_PlayerPresenceBoostsAmbushOnce(int playerCount, double expectedWeight)
+    [TestCase(1, 1d)]
+    [TestCase(3, 1d)]
+    public void Plan_PlayerPresenceDoesNotMultiplyAmbushWeight(int playerCount, double expectedWeight)
     {
         var point = CreateSpawnCandidate("spawn", -7, 0);
         var snapshot = CreateSnapshot();
@@ -908,25 +1183,21 @@ public sealed class SquadAutomaticPlanningTests
         Assert.That(go.AddComponent<DamageableTargetAdapter>().AttackType, Is.EqualTo(TargetAttackType.Unknown));
     }
 
-    [TestCase(EnemySquadRole.Patrol, TargetAttackType.None, 200, false, 12d)]
-    [TestCase(EnemySquadRole.Patrol, TargetAttackType.None, 200, true, 4d)]
-    [TestCase(EnemySquadRole.Patrol, TargetAttackType.Unknown, 200, false, 4d)]
-    [TestCase(EnemySquadRole.Assault, TargetAttackType.SingleTarget, 200, false, 6d)]
-    [TestCase(EnemySquadRole.Assault, TargetAttackType.SingleTarget, 201, false, 2d)]
-    [TestCase(EnemySquadRole.Assault, TargetAttackType.Area, 200, false, 2d)]
-    [TestCase(EnemySquadRole.Backline, TargetAttackType.Area, 200, false, 6d)]
-    [TestCase(EnemySquadRole.Backline, TargetAttackType.SingleTarget, 200, false, 2d)]
-    [TestCase(EnemySquadRole.Summon, TargetAttackType.SingleTarget, 200, false, 6d)]
-    [TestCase(EnemySquadRole.Summon, TargetAttackType.Area, 200, false, 2d)]
-    [TestCase(EnemySquadRole.Sustain, TargetAttackType.Unknown, 201, false, 6d)]
-    [TestCase(EnemySquadRole.Sustain, TargetAttackType.Unknown, 200, false, 2d)]
-    [TestCase(EnemySquadRole.Ambush, TargetAttackType.Unknown, 200, true, 3d)]
-    public void Policy_UsesRoleWeightAndAttackPatternPopulationAndPlayer(
-        EnemySquadRole role, TargetAttackType attackType, int nearby, bool player, double expectedWeight)
+    /// <summary>모든 일반 역할이 열렸을 때 전략별 비중 합계가 100이고 기존 공격 유형 우대가 중첩되지 않는지 확인합니다.</summary>
+    [TestCase(EncounterStrategy.Pressure, 35, 25, 20, 5, 15)]
+    [TestCase(EncounterStrategy.Breakthrough, 50, 30, 10, 5, 5)]
+    [TestCase(EncounterStrategy.HoldLine, 10, 10, 25, 10, 45)]
+    public void Policy_UsesStrategyWeightsOnly(EncounterStrategy strategy, int patrol, int assault, int backline, int summon, int sustain)
     {
         var settings = new SquadSelectionSettings();
-        var area = new SpawnAreaContext(0, nearby, 1000, player, attackType);
-        Assert.That(SquadSelectionPolicy.CalculateRoleWeight(role, area, settings), Is.EqualTo(expectedWeight));
+        var roles = new[] { EnemySquadRole.Patrol, EnemySquadRole.Assault, EnemySquadRole.Backline, EnemySquadRole.Summon, EnemySquadRole.Sustain };
+        foreach (TargetAttackType attack in Enum.GetValues(typeof(TargetAttackType)))
+        {
+            var area = new SpawnAreaContext(0, 10, 100, false, attack).WithStrategy(strategy);
+            var weights = roles.Select(role => SquadSelectionPolicy.CalculateRoleWeight(role, area, settings)).ToArray();
+            Assert.That(weights, Is.EqualTo(new[] { patrol, assault, backline, summon, sustain }));
+            Assert.That(weights.Sum(), Is.EqualTo(100d));
+        }
     }
 
     [Test]
@@ -954,7 +1225,7 @@ public sealed class SquadAutomaticPlanningTests
 
     /// <summary>각 스폰 지점의 위치를 타깃으로 사용해 플레이어와 타깃 공격 유형의 영향 없이 자동 편성을 요청합니다.</summary>
     /// <param name="planner">편성 결과와 실패 사유를 기록할 계획기입니다.</param>
-    /// <param name="request">점유율과 생성 한도, 선택적으로 지정한 지역별 예산입니다.</param>
+    /// <param name="request">해금된 분대와 생성 한도, 선택적으로 지정한 지역별 예산입니다.</param>
     /// <param name="points">생성 가능한 지점 후보입니다.</param>
     /// <param name="snapshot">기존 적의 수와 셀별 배치 상태를 조회할 전장 정보입니다.</param>
     /// <param name="settings">역할별 가중치와 공간 제약 설정입니다.</param>
@@ -985,10 +1256,9 @@ public sealed class SquadAutomaticPlanningTests
     /// <param name="role">자동 추첨할 때 사용하는 분대 역할입니다.</param>
     /// <param name="selectionWeight">같은 역할 안에서의 추첨 가중치입니다.</param>
     /// <param name="excludeFromProduction">일반 자동 추첨과 환경 지정에서 항상 제외할지 결정합니다.</param>
-    /// <param name="minimumCapturePercent">자동 추첨을 허용하는 최소 점유율이며 0부터 100까지의 정수입니다.</param>
     /// <returns>테스트가 끝날 때 해제하는 임시 프리셋입니다.</returns>
     private EnemySquadPreset CreatePreset(string squadOrder, int enemiesPerSet, EnemySquadRole role = EnemySquadRole.Patrol,
-        int selectionWeight = 1, bool excludeFromProduction = false, int minimumCapturePercent = 0)
+        int selectionWeight = 1, bool excludeFromProduction = false)
     {
         var preset = Create<EnemySquadPreset>();
         var serializedPreset = new SerializedObject(preset);
@@ -996,7 +1266,6 @@ public sealed class SquadAutomaticPlanningTests
         serializedPreset.FindProperty("role").intValue = (int)role;
         serializedPreset.FindProperty("selectionWeight").intValue = selectionWeight;
         serializedPreset.FindProperty("excludeFromProduction").boolValue = excludeFromProduction;
-        serializedPreset.FindProperty("minimumCapturePercent").intValue = minimumCapturePercent;
         var composition = serializedPreset.FindProperty("_composition");
         composition.arraySize = 1;
         composition.GetArrayElementAtIndex(0).FindPropertyRelative("_enemyId").stringValue = "unit";

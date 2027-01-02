@@ -1,4 +1,4 @@
-// Core가 제공한 환경·추가 생성 source·공용 시간과 명시 요청 API를 연결합니다.
+// Core가 제공한 진행 상태, 환경, 추가 생성 원본, 공용 시간과 명시 요청 API를 연결합니다.
 // 생성 위치/분대 규칙은 Planner, 실제 NGO 생성은 Scene의 Executor가 담당합니다.
 // 예약은 게임 절대 시각을 기다리며 Match/source 종료에 취소됩니다.
 using System;
@@ -11,7 +11,7 @@ using TeamHJD.Game.Domain;
 using UnityEngine;
 
 /// <summary>
-/// Core의 환경·생성 source·Match 시계와 지연 요청을 연결한다.
+/// Core의 진행 상태와 환경, 생성 원본, 매치 시계와 지연 요청을 연결합니다.
 /// </summary>
 public sealed partial class EncounterSceneBinding : IEncounterEnvironmentConsumer, IEncounterSpawnContextConsumer, IEncounterOriginRequestTarget
 {
@@ -156,14 +156,17 @@ public sealed partial class EncounterSceneBinding : IEncounterEnvironmentConsume
         Emit(GameDiagnosticKind.RequestCancelled, ReservationContext(pending.Request), message: pending.Reservation.Reason);
     }
     /// <summary>Core가 BindMatch 전에 source registry·공용 시계·seed·종료 토큰을 연결합니다.</summary>
+    /// <inheritdoc/>
     public void BindSpawnContext(MatchId match, IEncounterSpawnSourceRegistry sources, IMatchClock clock, int seed,
-        System.Threading.CancellationToken gameplay, Func<RegionCaptureTrend> captureTrend = null)
+        System.Threading.CancellationToken gameplay, Func<RegionCaptureTrend> captureTrend = null,
+        Func<StageProgressSnapshot> stageProgress = null)
     {
         if (match.IsEmpty || !_spawnContextMatch.IsEmpty || _snapshotProvider != null || gameplay.IsCancellationRequested)
             throw new InvalidOperationException("Bind one active Match spawn scope before the consumer.");
         _spawnSources = sources ?? throw new ArgumentNullException(nameof(sources));
         _spawnClock = clock ?? throw new ArgumentNullException(nameof(clock));
         _spawnContextMatch = match; _spawnSeed = seed; _spawnGameplay = gameplay; _captureTrend = captureTrend;
+        _stageProgress = stageProgress;
     }
     /// <summary>
     /// 해당 Match의 지연 요청과 source·시계 연결을 해제한다.
@@ -173,20 +176,26 @@ public sealed partial class EncounterSceneBinding : IEncounterEnvironmentConsume
         if (_spawnContextMatch != match) return;
         CancelScheduledEncounters();
         _spawnContextMatch = default; _spawnSources = null; _spawnClock = null; _spawnSeed = null; _spawnGameplay = default; _captureTrend = null;
+        _stageProgress = null;
     }
     private bool FieldCanAdvance => _spawnClock is not IMatchTime time ||
         (time.IsAvailable && !time.Snapshot.IsPaused && time.Snapshot.Rate > 0);
     public EnemySpawnExecutor ExecutionTarget => _pipeline?.Executor ?? _sceneExecutor;
-    /// <summary>
-    /// 씬에서 지정한 실행기와 환경 설정을 현재 연결부의 제작 참조로 사용한다.
-    /// </summary>
-    public void ConfigureScene(EnemySpawnExecutor executor, EncounterEnvironmentProfile profile, Sprite warningSprite = null)
+    /// <summary>매치 연결 전에 실행기와 스테이지 설정을 함께 교체하여 이전 씬의 분대 해금 조건을 지웁니다.</summary>
+    /// <param name="executor">현재 씬의 스폰 실행기입니다.</param>
+    /// <param name="profile">환경별 편성 규칙입니다.</param>
+    /// <param name="warningSprite">추가 스폰 예고에 사용할 이미지입니다.</param>
+    /// <param name="stageSettings">중간보스와 일반 분대 해금 목록입니다. 설정이 없는 씬은 일반 카탈로그를 그대로 사용합니다.</param>
+    /// <exception cref="InvalidOperationException">이미 매치가 연결된 경우입니다.</exception>
+    /// <exception cref="ArgumentNullException">실행기가 없는 경우입니다.</exception>
+    public void ConfigureScene(EnemySpawnExecutor executor, EncounterEnvironmentProfile profile, Sprite warningSprite = null,
+        StageEncounterSettings stageSettings = null)
     {
         if (_snapshotProvider != null) throw new InvalidOperationException("Configure the Enemy Scene before binding a Match.");
         if (executor == null) throw new ArgumentNullException(nameof(executor));
         if (_pipeline?.Executor != null) _pipeline.Executor.LifecycleObserved -= OnEnemyLifecycleObserved;
         _pipeline = null; _sceneExecutor = executor; _spawnExecutor = executor; environmentProfile = profile; _warningSprite = warningSprite;
-        ConfigureFieldBosses(null, null); // 이전 씬의 중간보스 분대를 다음 매치에 재사용하지 않습니다.
+        _stageSettings = stageSettings;
         regionBinding = null;
         foreach (var root in executor.gameObject.scene.GetRootGameObjects())
         {

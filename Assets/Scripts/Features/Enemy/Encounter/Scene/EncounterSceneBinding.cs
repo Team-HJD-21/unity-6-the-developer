@@ -457,10 +457,10 @@ public sealed partial class EncounterSceneBinding : MonoBehaviour, IEncounterDeb
         }
         _pipeline = new EncounterPipeline(_boundMatchId, _spawnExecutor, _squadCatalog, _runtimeBudgetSettings,
             currentRegion: () => regionBinding?.Source?.Snapshot, deferred: this,
-            snapshot: _snapshotProvider, getPlayerViewBounds: _getPlayerViewBounds);
+            snapshot: _snapshotProvider, getPlayerViewBounds: _getPlayerViewBounds, getUnlockedSquads: GetUnlockedSquads);
         // 이벤트도 일반 요청과 같은 Host 권한과 요청 장부를 사용하도록 현재 매치의 연결을 전달합니다.
         _pipeline.BindEvents(this, _authorityIssuer, CanSubmitEvent, EventSettings);
-        _pipeline.BindFieldBossSquads(_fieldBossSquad33, _fieldBossSquad66);
+        _pipeline.BindFieldBossSquads(_stageSettings?.FieldBossSquad33, _stageSettings?.FieldBossSquad66);
         _pipeline.Executor?.SpawnPointList.ResetRegionGroups();
         TryReadRegion(out _, out _);
         if (_pipeline.Executor != null)

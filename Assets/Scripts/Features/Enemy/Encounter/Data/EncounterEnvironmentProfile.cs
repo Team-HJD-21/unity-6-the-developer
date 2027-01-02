@@ -1,13 +1,13 @@
 // [환경별 편성 규칙]
 // SpawnCompositionPlanner가 일반 스폰 후보를 고르기 전에 호출합니다.
 // 1. 현재 날씨와 시간대에 가장 구체적으로 일치하는 규칙을 선택합니다.
-// 2. 분대 지정과 마릿수 상한만 조정하고, 비용 예산과 자동 편성의 해금 판정에 쓸 점유율은 그대로 돌려줍니다.
+// 2. 분대 지정과 마릿수 상한만 조정하고, 비용 예산과 자동 편성의 해금 목록은 그대로 돌려줍니다.
 using System;
 using TeamHJD.Game.Domain;
 using UnityEngine;
 
 /// <summary>
-/// 날씨와 시간 조건에 따라 편성과 요청 마릿수를 조정합니다. 자동 편성의 점유율 조건은 그대로 유지합니다.
+/// 날씨와 시간 조건에 따라 편성과 요청 마릿수를 조정합니다. 자동 편성의 해금 조건은 그대로 유지합니다.
 /// </summary>
 [CreateAssetMenu(fileName = "EncounterEnvironmentProfile", menuName = "The Developer/Enemy/Encounter Environment Profile")]
 public sealed class EncounterEnvironmentProfile : ScriptableObject
@@ -27,7 +27,7 @@ public sealed class EncounterEnvironmentProfile : ScriptableObject
     // 일치하는 조건 수가 같으면 Inspector에 먼저 등록한 규칙을 적용합니다.
     [SerializeField] private Rule[] rules = Array.Empty<Rule>();
 
-    /// <summary>고정 편성 요청에 환경 규칙을 적용합니다. 분대를 바꿔도 고정 편성이므로 최소 점유율은 검사하지 않습니다.</summary>
+    /// <summary>고정 편성 요청에 환경 규칙을 적용합니다. 분대를 바꿔도 고정 편성이므로 해금 여부는 검사하지 않습니다.</summary>
     /// <param name="original">요청자가 지정한 분대와 생산 한도입니다.</param>
     /// <param name="environment">요청 시점의 날씨와 시간대입니다.</param>
     /// <param name="presetOverride">환경이 지정한 분대 ID입니다. 비어 있으면 원래 분대를 유지합니다.</param>
@@ -44,8 +44,8 @@ public sealed class EncounterEnvironmentProfile : ScriptableObject
         return new FixedPresetSpawnRequest(squadOrder, ScaleMaxCount(original.MaxCount, selectedRule.budgetScale), original.SpawnBudget);
     }
 
-    /// <summary>자동 편성의 마릿수 상한을 조정합니다. 환경이 분대를 지정해도 Planner는 원래 요청의 점유율로 해금 여부를 검사합니다.</summary>
-    /// <param name="original">현재 점유율과 예산을 담은 자동 편성 요청입니다.</param>
+    /// <summary>자동 편성의 마릿수 상한을 조정합니다. 환경이 분대를 지정해도 Planner는 원래 요청의 허용 목록으로 해금 여부를 검사합니다.</summary>
+    /// <param name="original">해금 목록과 예산을 담은 자동 편성 요청입니다.</param>
     /// <param name="environment">이번 요청에 적용할 날씨와 시간대입니다.</param>
     /// <param name="presetOverride">후보를 제한할 분대 ID입니다. 비어 있으면 해금된 모든 분대에서 추첨합니다.</param>
     /// <param name="ruleId">적용한 환경 규칙의 식별자입니다. 일치하는 규칙이 없으면 neutral입니다.</param>
@@ -56,9 +56,9 @@ public sealed class EncounterEnvironmentProfile : ScriptableObject
     {
         var selectedRule = SelectRule(environment, out ruleId);
         presetOverride = selectedRule?.presetOverride?.Trim();
-        // 요청을 다시 만들 때 점유율을 생략하면 기본값 0이 적용되어 이미 해금된 분대까지 제외됩니다.
+        // 요청을 다시 만들 때 허용 목록을 생략하면 환경이 지정한 미해금 분대까지 추첨 대상에 들어갑니다.
         return selectedRule == null ? original : new AreaSpawnPlanRequest(original.SpawnBudget,
-            ScaleMaxCount(original.MaxCount, selectedRule.budgetScale), original.BudgetAllocations, original.CaptureRatio);
+            ScaleMaxCount(original.MaxCount, selectedRule.budgetScale), original.BudgetAllocations, original.UnlockedSquads);
     }
 
     private static int ScaleMaxCount(int maxCount, float scale) => Math.Min(maxCount, (int)Math.Floor(maxCount * (double)scale));
