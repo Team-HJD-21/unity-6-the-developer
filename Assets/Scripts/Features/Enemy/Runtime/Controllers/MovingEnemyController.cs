@@ -25,6 +25,8 @@ public class MovingEnemyController : EnemyController
     private float _pathRefreshPhase;
     private FieldSimulationActor _simulationActor;
 
+    protected virtual float WalkAnimationReferenceSpeed => enemyMovement.MoveSpeed;
+
     // Unity 생명주기
 
     /// <summary>이동·감지 참조를 연결하고 개체별 경로 갱신 시점을 분산한다.</summary>
@@ -111,7 +113,7 @@ public class MovingEnemyController : EnemyController
         if (velocity.sqrMagnitude > 0.0001f)
         {
             enemyAnimation.SetFacingDirection(velocity.normalized);
-            enemyAnimation.PlayMovementAnimation(velocity.magnitude, enemyMovement.MoveSpeed);
+            enemyAnimation.PlayMovementAnimation(velocity.magnitude, WalkAnimationReferenceSpeed);
         }
         else
         {
@@ -122,7 +124,7 @@ public class MovingEnemyController : EnemyController
     /// <summary>
     /// 이동과 이동 애니메이션을 멈춘다.
     /// </summary>
-    protected void StopMoving()
+    protected virtual void StopMoving()
     {
         if (enemyMovement != null)
             enemyMovement.Brake();

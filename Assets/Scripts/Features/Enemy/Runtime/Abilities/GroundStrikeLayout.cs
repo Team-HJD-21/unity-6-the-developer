@@ -1,10 +1,15 @@
 using UnityEngine;
 
-/// <summary>같은 시드와 순번에서 예고, 피해 판정, 가시 연출이 같은 지점을 사용한다.</summary>
+/// <summary>
+/// 서버가 확정한 배치와 순번을 월드 좌표로 변환합니다. 예고, 피해 판정과 파열 연출은
+/// 같은 값을 사용하므로 원격 화면에서도 플레이어 속도를 다시 읽을 필요가 없습니다.
+/// </summary>
 internal static class GroundStrikeLayout
 {
-    // 상수와 공통 식별자
-    // 1~65535는 방사형 시드. 이후 360개씩 부채꼴, 벽, 트렌트 가시의 진행 각도를 저장한다.
+    // [배치 식별자]
+    // 1~65535는 방사형 시드입니다. 이후 360개씩 부채꼴, 벽, 트렌트 가시의 진행 각도를 저장합니다.
+    private const int DegreesPerTurn = 360;
+    private const int DistanceUnitsPerWorldUnit = 100;
     internal const int FirstDirectionalSeed = 65536;
     private const int SpikeWallStart = FirstDirectionalSeed + 360;
     private const int TreantSpikeStart = SpikeWallStart + 360;
@@ -18,7 +23,22 @@ internal static class GroundStrikeLayout
     /// <summary>트렌트 가시 배치에 진행 각도를 기록한다.</summary>
     internal static int TreantSpikeLayout(Vector2 direction) => SpikeWallLayout(direction) + 360;
 
-    /// <summary>트렌트 가시 사이의 간격을 구한다.</summary>
+    /// <summary>
+    /// 발밑에서 전방 가시까지의 거리를 0.01유닛 단위로 기록합니다. 트렌트 배치에서 360으로 나눈 나머지는
+    /// 기존 진행 각도이며 몫이 0이면 기본 간격입니다. 최대 28유닛까지는 BossSkillNetworkView가
+    /// 시드에 8을 곱하고 개수를 더해도 float로 손실 없이 전송됩니다.
+    /// </summary>
+    /// <param name="layout">서버가 방향만 지정한 트렌트 가시 배치입니다.</param>
+    /// <param name="radius">가시 한 곳의 월드 반경입니다.</param>
+    /// <param name="distance">시전 시 발 위치부터 예상 도착점까지의 월드 거리입니다.</param>
+    /// <returns>기본 간격을 넘으면 거리를 포함한 배치, 그렇지 않으면 원래 배치를 반환합니다.</returns>
+    internal static int WithForwardSpikeDistance(int layout, float radius, float distance)
+    {
+        if (distance <= TreantSpikeSpacing(radius)) return layout;
+        return layout + Mathf.RoundToInt(distance * DistanceUnitsPerWorldUnit) * DegreesPerTurn;
+    }
+
+    /// <summary>두 원이 서로 겹치지 않도록 지름에 여백을 더한 기본 간격을 구합니다.</summary>
     internal static float TreantSpikeSpacing(float radius) => radius * 2f + GroundStrikeEdgeGap;
 
     /// <summary>부채꼴 가시의 기준 방향을 배치 값으로 변환한다.</summary>
@@ -29,19 +49,22 @@ internal static class GroundStrikeLayout
     }
 
     // 타격 위치 계산
-    /// <summary>서버와 화면에서 같은 순번의 가시가 놓일 월드 좌표를 구한다.</summary>
+    /// <summary>서버와 화면에서 같은 순번의 가시가 놓일 월드 좌표를 구합니다.</summary>
     internal static Vector2 GetGroundStrikeCenter(Vector2 center, float radius, int count, int seed, int index)
     {
         if (seed >= TreantSpikeStart)
         {
-            // 두 곳은 발밑과 전방, 세 곳은 조준점 위의 가로줄, 네 곳은 발밑과 전방 가로줄이다.
+            // 두 곳은 발밑과 전방, 세 곳은 조준점 위의 가로줄, 네 곳은 발밑과 전방 가로줄입니다.
             if (index == 0) return center;
-            float angle = (seed - TreantSpikeStart) * Mathf.Deg2Rad;
+            int layout = seed - TreantSpikeStart;
+            float angle = (layout % DegreesPerTurn) * Mathf.Deg2Rad;
             Vector2 forward = new(Mathf.Cos(angle), Mathf.Sin(angle));
             float spacing = TreantSpikeSpacing(radius);
             if (count != 3)
             {
-                center += forward * spacing;
+                // 두 곳과 T자 모두 첫 가시는 발밑에 고정합니다. 전방 거리만 늘리고 양옆은 기본 간격을 유지합니다.
+                float lead = (layout / DegreesPerTurn) / (float)DistanceUnitsPerWorldUnit;
+                center += forward * Mathf.Max(spacing, lead);
                 if (index == 1) return center;
                 index--;
             }
