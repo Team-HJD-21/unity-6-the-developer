@@ -7,6 +7,11 @@ on:
         description: Full SHA of the current release/demo commit
         required: true
         type: string
+      verify_macos:
+        description: Also build and validate the macOS Universal player
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -20,7 +25,7 @@ jobs:
     name: Build Stage 1 and upload to Steam qa-coop
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.verify_macos && 120 || 90 }}
     environment:
       name: steam-qa
       url: https://partner.steamgames.com/apps/builds/4336820
@@ -50,7 +55,10 @@ jobs:
         with:
           path: deployment
           persist-credentials: false
-          sparse-checkout: .github/scripts/Publish-SteamQa.ps1
+          sparse-checkout: |
+            .github/scripts/Publish-SteamQa.ps1
+            .github/scripts/verify_steam_qa_mac.py
+            .github/unity/SteamQaMacBuild.cs
           sparse-checkout-cone-mode: false
 
       - name: Checkout release candidate
@@ -110,6 +118,36 @@ jobs:
           "unity_guid=$($candidate.Build)" >> $env:GITHUB_OUTPUT
           $hash = (Get-FileHash -LiteralPath ($candidate.Folder + '.sha256') -Algorithm SHA256).Hash
           "manifest_hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Prepare macOS QA build method
+        if: inputs.verify_macos
+        run: |
+          $editorFolder = 'candidate/Assets/Scripts/Core/Editor'
+          $macMethod = Join-Path $editorFolder 'SteamQaMacBuild.cs'
+          if (Test-Path -LiteralPath $macMethod) { throw 'The candidate already defines the macOS QA build method.' }
+          Copy-Item -LiteralPath deployment/.github/unity/SteamQaMacBuild.cs -Destination $macMethod
+
+      - name: Build Stage 1 macOS candidate
+        if: inputs.verify_macos
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: candidate
+          unityVersion: ${{ steps.source.outputs.unity_version }}
+          targetPlatform: StandaloneOSX
+          buildMethod: TeamHJD.Game.Editor.SteamQaMacBuild.Build
+          allowDirtyBuild: true
+
+      - name: Verify macOS app and Steam library
+        if: inputs.verify_macos
+        run: |
+          $guid = python deployment/.github/scripts/verify_steam_qa_mac.py candidate/Builds/SteamQaMac
+          if ($LASTEXITCODE -ne 0) { throw 'macOS QA verification failed.' }
+          "Mac Universal Unity Build GUID: $guid (Steam distribution pending notarization)" >> $env:GITHUB_STEP_SUMMARY
+
 
       - name: Install Valve SteamCMD
         shell: bash
