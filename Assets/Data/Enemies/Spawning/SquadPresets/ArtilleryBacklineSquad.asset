@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySquadPreset
   _squadOrder: ArtilleryBackline
   _composition:
+  - _enemyId: AntennaSlime
+    _weight: 3
   - _enemyId: GreenGolem
-    _weight: 1
-  - _enemyId: PlantLeafer
     _weight: 1
   - _enemyId: CannonSlime
     _weight: 1
   _targetRule: 0
   role: 2
-  selectionWeight: 1
+  selectionWeight: 2

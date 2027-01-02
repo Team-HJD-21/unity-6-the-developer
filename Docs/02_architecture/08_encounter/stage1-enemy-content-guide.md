@@ -14,14 +14,14 @@
 | 공통 구조 | AIBrain 호출 계층 제거, 컨트롤러·타깃·이동·능력·애니메이션·체력 책임 분리 |
 | 제작 계층 | EnemyRoot → MovingEnemy → MeleeEnemy/RangedEnemy, 런타임 Variant와 Animator Override/클립 구성 |
 | 전투 다양화 | 근접·원거리 외에 Bomber, 아군 회복, 변태 소환, Player 전용 암살자 구현 |
-| 편성·생성 | Definition 비용·분대 규칙, 9개 프리셋, 타깃 주변 상황에 따른 선택과 지역 예산 배분 |
+| 편성·생성 | Definition 비용·분대 규칙, 일반 프리셋 12개, 타깃 주변 상황에 따른 선택과 지역 예산 배분 |
 | 연결 | Initial_Stage의 Region Binding, 기존 Core 요청/환경/origin/시간 계약과 충돌 병합 |
 
 지원·소환·암살자와 상황별 편성은 원래 이슈 설명의 근접/원거리보다 확장된 구현 범위다. BattleTroll의 이름을 별도 보스 시스템·전용 엘리트 패턴 구현 완료로 해석하지 않는다. Stage 2 이후, 전체 난이도 확정, 운영용 소비자 분리는 별도 작업이다.
 
 ## 현재 런타임 콘텐츠
 
-실제 등록 원본은 [EnemyCatalog](../../../Assets/Data/Enemies/Spawning/EnemyCatalog.asset), [Definitions](../../../Assets/Data/Enemies/Spawning/Definitions), [런타임 프리팹](../../../Assets/Prefabs/Enemies/Runtime)이다. 현재 19개 Definition을 등록했다.
+실제 등록 원본은 [EnemyCatalog](../../../Assets/Data/Enemies/Spawning/EnemyCatalog.asset), [Definitions](../../../Assets/Data/Enemies/Spawning/Definitions), [런타임 프리팹](../../../Assets/Prefabs/Enemies/Runtime)이다. 등록된 23종은 비보스 19종과 보스 4종이다. 이 중 일반 자동 편성 12개에 들어가는 14종과 각 몬스터의 수치는 [역할과 위협도 분류표](stage1-enemy-role-and-threat.md)에서 확인한다.
 
 | Runtime 폴더 | Enemy ID | 구현 방식 |
 | --- | --- | --- |
@@ -31,6 +31,8 @@
 | `Ranged/` | PlantLeafer | 직선 공격 투사체. 애니메이션 이벤트 발사 지원 |
 | `Ranged/` | GoblinMage | 직격 피해와 감속 요청. 중간보스와 비행 방향에 맞춘 마법구 및 이중 잔상을 공유한다. |
 | `Boss/` | GoblinMageMidboss | [고블린 메이지 중간보스](stage1-boss-guide.md#고블린-메이지-중간보스). 전용 편성 `MidbossGoblinMage`로 한 마리를 요청하며 일반 자동 편성에서는 제외한다. |
+| `Boss/` | SlimeKing, SlimeQueen | 전용 편성 `MidbossSlimePair`로 한 쌍을 요청한다. |
+| `Boss/` | Stage1Boss | 최종전에서 돌진, 땅 구르기, 휩쓸기와 Treant 소환을 사용한다. |
 | `Support/` | PartyMushroom | 자신을 제외한 범위 내 회복 가능한 아군 한 마리에게 구슬 발사 |
 | `Support/` | SpawnerMushroom | 타깃까지 이동 → 범위 진입 시 변태 → 위치 고정 → 주기적 Bomber 소환 |
 | `Assassin/` | BlackWolf | 개별 PlayerOnly 분대, 준비 시간 후 근접 공격, 탐지 여부와 관계없이 Player 피격 허용 |
@@ -142,23 +144,29 @@ BlackWolf의 Definition은 `Individual + PlayerOnly`다. 여러 탐지자가 등
 
 ## 프리셋과 비용
 
-[SquadPresetCatalog](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset)의 현재 등록 편성이다. `Composition.Weight`는 한 세트의 마릿수이고 `SelectionWeight`는 같은 Role 안에서의 프리셋 추첨 비중이다. Role 기본 추첨 비중은 Scene의 `SquadSelectionSettings.roleWeights`에서 설정하며, 기본값은 Patrol 4, Assault 2, Backline 2, Summon 2, Sustain 2, Ambush 1이다. 설정이 누락된 Role에도 이 기본값을 사용한다. 총 비용은 `Σ(Definition.SpawnCost × Composition.Weight)`로 계산한다.
+[SquadPresetCatalog](../../../Assets/Resources/Spawning/EnemySquadPresetCatalog.asset)에 등록된 15개 편성 중 [중간보스 전용 2개](stage1-boss-guide.md#스테이지별-중간보스-분대-설정)를 제외한 표다. `Composition.Weight`는 한 세트의 마릿수이고 `SelectionWeight`는 같은 Role 안에서의 프리셋 추첨 비중이다. Role 기본 추첨 비중은 Scene의 `SquadSelectionSettings.roleWeights`에서 설정하며, 기본값은 Patrol 4, Assault 2, Backline 2, Summon 2, Sustain 2, Ambush 1이다. 설정이 누락된 Role에도 이 기본값을 사용한다. 총 비용은 `Σ(Definition.SpawnCost × Composition.Weight)`로 계산한다.
 
 | Role | Squad ID | 구성 | 마릿수 | 세트 비용 | Role 내 프리셋 선택 가중치 |
 | --- | --- | --- | ---: | ---: | ---: |
-| Patrol | Normal | GoblinSpear ×1, Slime ×2 | 3 | 4 | 1 |
-| Patrol | AntennaPatrol | AntennaSlime ×2, GoblinSpear ×1 | 3 | 4 | 1 |
-| Assault | RushAssault | GoblinDual ×4, Slime ×2 | 6 | 10 | 1 |
-| Assault | HeavyAssault | BattleTroll ×1, Treant ×1, InfectiousMushroom ×2 | 4 | 9 | 1 |
-| Backline | BacklineGuard | GreenGolem ×1, GoblinMage ×1, Slime ×3 | 5 | 10 | 1 |
-| Backline | ArtilleryBackline | GreenGolem ×1, PlantLeafer ×1, CannonSlime ×1 | 3 | 9 | 1 |
-| Summon | SummonEscort | GreenGolem ×1, GoblinWarrior ×1, SpawnerMushroom ×1, Slime ×3 | 6 | 13 | 2 |
-| Sustain | SustainLine | Troll ×1, PartyMushroom ×1, GoblinMage ×1, Slime ×2 | 5 | 11 | 2 |
+| Patrol | SlimeHorde | Slime ×5 | 5 | 5 | 5 |
+| Patrol | Normal | Slime ×4, GoblinSpear ×1 | 5 | 6 | 3 |
+| Patrol | AntennaPatrol | AntennaSlime ×4, InfectiousMushroom ×2 | 6 | 6 | 4 |
+| Assault | RushAssault | Slime ×3, GoblinDual ×1 | 4 | 5 | 5 |
+| Assault | TrollRaid | InfectiousMushroom ×3, GoblinDual ×2, Troll ×1 | 6 | 10 | 3 |
+| Assault | HeavyAssault | InfectiousMushroom ×4, GoblinWarrior ×1, BattleTroll ×1 | 6 | 10 | 2 |
+| Backline | LeafVolley | Slime ×2, PlantLeafer ×1 | 3 | 5 | 5 |
+| Backline | BacklineGuard | AntennaSlime ×3, Treant ×1, PlantLeafer ×1 | 5 | 9 | 3 |
+| Backline | ArtilleryBackline | AntennaSlime ×3, GreenGolem ×1, CannonSlime ×1 | 5 | 11 | 2 |
+| Summon | SummonEscort | Slime ×3, GoblinWarrior ×1, GreenGolem ×1, SpawnerMushroom ×1 | 6 | 15 | 1 |
+| Sustain | GuardLine | Slime ×3, GoblinWarrior ×1 | 4 | 5 | 6 |
+| Sustain | SustainLine | Slime ×3, GoblinWarrior ×1, Treant ×1, PartyMushroom ×1 | 6 | 11 | 4 |
 | 밤 기습 (`Ambush`) | AssassinSquad | BlackWolf ×2 | 2 | 6 | 지정 요청 |
 
-표는 2026-11-15 에셋 기준이다. Patrol·Assault·Backline은 두 후보가 모두 예산·마릿수·셀 수용량을 통과하면 Role 내부에서 1:1로 선택한다. Summon·Sustain은 Role별 후보가 하나이므로 내부 가중치와 관계없이 그 후보를 선택한다. AssassinSquad는 밤에 미점유 지역에 있는 플레이어를 대상으로 하는 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
+역할을 먼저 추첨하고, 그 역할에서 예산과 마릿수·셀 수용량을 만족하는 편성끼리 표의 가중치로 추첨한다. 예를 들어 Assault 세 편성이 모두 가능하면 RushAssault 50%, TrollRaid 30%, HeavyAssault 20%다. Summon은 SummonEscort만 있으므로 이 가중치로 역할 자체의 빈도를 낮출 수 없다.
 
-Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성은 일반 편성과 밤 기습에 쓰이는 16종을 포함한다. Mushroom은 미사용, MushroomTreant와 Stage1Boss는 보스 관련 정의이므로 일반 편성에서 제외한다. BomberSlime은 소환형 전용이다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
+현재 일반 편성 12개는 최소 점유율이 모두 0%다. 중간보스 처치에 따른 [단계별 해금 계획](stage1-enemy-role-and-threat.md#단계별-해금-계획)은 아직 적용하지 않았다. AssassinSquad는 밤에 미점유 지역에 있는 플레이어를 대상으로 하는 지정 요청으로 생성한다. 수치 변경 시 원본을 우선하고 표도 갱신한다. BomberSlime의 현재 Definition 비용 필드는 1이지만 일반 편성에는 넣지 않으며, 소환 시 Encounter 예산을 차감하지 않는다. 이를 비용 0으로 설정했다고 설명하지 않는다.
+
+GoblinMage, Mushroom, MushroomTreant는 일반 편성에서 제외한다. BlackWolf는 밤 기습, BomberSlime은 소환, 중간보스 3종과 최종 보스는 각 전용 경로에서 등장한다. Role은 선택 비중을 위한 분류이며, 후열 정렬이나 별도 호위 행동을 자동으로 추가하지는 않는다.
 
 ## 새 몬스터 추가 순서
 
@@ -204,7 +212,7 @@ Definition·카탈로그 등록과 편성 포함은 별개다. 위 9개 편성�
 - **테스트 표적**: Hierarchy에서 `EnemyDamageTestTarget`을 선택하거나 창의 표적 필드에 연결하면 체력·피격 횟수·최근/누적 피해를 표시한다. 선택 표적 또는 현재 실행기가 속한 씬의 모든 테스트 표적을 초기화할 수 있다. Host의 Play Mode에서만 허용하며 실제 터렛·CU·플레이어 체력은 초기화하지 않는다.
 - **몬스터 관찰**: Hierarchy에서 몬스터나 자식 HitBox를 선택하거나 창의 몬스터 필드에 연결한다. 체력·네트워크 생성 여부·배정 타깃·타깃 가능 여부·배정 인원·분대 대표 여부·남은 경로·속력·실제 연결된 능력의 활성/실행 여부·능력의 별도 방향 대상·탐지 상태를 0.5초마다 읽는다. 상태를 보기 위해 `CheckCondition()`·능력 실행·경로 계산을 호출하지 않는다. Client 표시가 Host와 같은 권위 상태를 보장하는 것은 아니다.
 - **선택 몬스터에 피해 적용**: 관찰 몬스터를 선택하고 양수 피해량·공격자 종류를 지정한다. `현재 체력만큼 피해 · 사망 시험`은 현재 체력만큼 같은 피해 API를 요청한다. 두 버튼 모두 Host에서 같은 시험 씬의 생성된 몬스터에만 사용할 수 있고 `EnemyHealth.TryTakeDamage()`의 피격 허용·필드 정지 규칙을 따른다. 사망 시험도 규칙상 거부될 수 있으며, 허용되면 실제 사망 이벤트와 소환사의 사망 소환을 실행한다. 힐러 시험에서는 치료받을 아군을 선택해 일부 피해를 준 뒤 회복을 관찰한다.
-- **개별 몬스터 기능 시험**: 카탈로그에 등록된 19개 정의 중 하나와 시험 구역을 선택한 뒤 `지정 지점에 1마리 생성·관찰`을 누른다. 출현 지점과 초기 타깃은 직접 바꿀 수 있으며, 타깃을 비우면 분대가 자동 선택한다. 생성 성공 시 해당 몬스터를 Hierarchy에서 선택해 관찰 영역에 연결한다.
+- **개별 몬스터 기능 시험**: 카탈로그에 등록된 정의 중 하나와 시험 구역을 선택한 뒤 `지정 지점에 1마리 생성·관찰`을 누른다. 출현 지점과 초기 타깃은 직접 바꿀 수 있으며, 타깃을 비우면 분대가 자동 선택한다. 생성 성공 시 해당 몬스터를 Hierarchy에서 선택해 관찰 영역에 연결한다.
 - 개별 시험은 Editor 전용 `EnemyTestSceneTools → EnemySpawnExecutor.Testing → Execute` 경로다. 프리셋·예산 계산을 생략하지만 기존 네트워크 생성·Match 시계 연결·Definition의 분대/집계 설정·생성 추적·정리는 그대로 사용한다. 타깃 유형과 포화도, 지점의 활성/Region 제한도 따른다. BlackWolf 같은 PlayerOnly 정의에는 터렛형 시험 표적을 지정할 수 없다. 실제 플레이어의 TargetableComponent를 연결하거나 초기 타깃을 비운다. 전체 Encounter 경로는 기존 두 편성 요청 버튼으로 검사한다.
 
 `EnemyTestAreas` 아래에는 `01_Turret`, `02_Player` 관찰 구역이 있다. 각 구역은 반경 0인 SpawnPoint와 체력 1000의 박스 표적을 16유닛 간격으로 배치한다. Turret 표적은 `TargetType.Turret`·`Turret` 레이어, Player 표적은 `TargetType.Player`·`PlayerFeetBox` 레이어를 사용한다. Player 구역에서는 BlackWolf 같은 PlayerOnly 몬스터도 지정 표적을 공격할 수 있다. `선택 구역을 Scene 뷰에서 보기`로 이동하고 Gizmos를 켜면 구역 경계와 출현 지점→표적 연결을 확인할 수 있다. 벽으로 격리한 공간이 아니므로 다른 몬스터·플레이어의 접근은 기존 감지와 타깃 정책을 따른다. 두 출현 지점도 같은 씬의 일반 Encounter 후보에 포함된다.

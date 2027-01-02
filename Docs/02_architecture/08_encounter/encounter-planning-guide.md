@@ -183,16 +183,16 @@ radius 1이면 타깃 셀과 상하좌우/대각선 최대 9개 셀을 조사하
 
 | Role / 현재 편성 | 우대 조건 |
 | --- | --- |
-| Patrol / Normal, AntennaPatrol | 병력 적음 + 주변 Player 없음 + 기준 타깃 공격 유형 None |
-| Assault / RushAssault, HeavyAssault | 병력 적음 + SingleTarget |
-| Backline / BacklineGuard, ArtilleryBackline | 병력 적음 + Area |
+| Patrol / SlimeHorde, Normal, AntennaPatrol | 병력 적음 + 주변 Player 없음 + 기준 타깃 공격 유형 None |
+| Assault / RushAssault, TrollRaid, HeavyAssault | 병력 적음 + SingleTarget |
+| Backline / LeafVolley, BacklineGuard, ArtilleryBackline | 병력 적음 + Area |
 | Summon / SummonEscort | 병력 적음 + SingleTarget |
-| Sustain / SustainLine | 병력 많음 |
+| Sustain / GuardLine, SustainLine | 병력 많음 |
 | Ambush | 주변 Player 있음. `AssassinSquad`는 밤 기습을 통해 생성 |
 
 비용·수량 제한으로 후보 프리셋을 추린 뒤 출현 셀 수용량을 적용해 Role을 추첨하고, 선택된 Role의 후보 프리셋을 추첨한다. 두 단계 모두 Core `enemy/squad-selection` 난수를 사용한다. `Composition.Weight`는 수량, `SelectionWeight`는 Role 내부 프리셋의 확률 비중이다. Role 순서와 프리셋 Order 정렬은 카탈로그 순서에 영향을 받지 않는다.
 
-[현재 비용 표](stage1-enemy-content-guide.md#프리셋과-비용)에서 Normal·AntennaPatrol은 4, HeavyAssault·ArtilleryBackline은 9, 나머지는 10~13이다. 작은 전체 예산을 여러 타깃 셀에 나누면 저비용 편성만 지역 후보에 남을 수 있다. 특정 적만 반복 등장할 때는 가중치를 바꾸기 전에 실제 지역 예산·후보 목록을 확인한다.
+[현재 비용 표](stage1-enemy-content-guide.md#프리셋과-비용)에서 가장 저렴한 일반 편성은 SlimeHorde, RushAssault, LeafVolley, GuardLine으로 각각 비용이 5다. 작은 전체 예산을 여러 타깃 셀에 나누면 저비용 편성만 지역 후보에 남을 수 있다. 특정 적만 반복 등장할 때는 가중치를 바꾸기 전에 실제 지역 예산·후보 목록을 확인한다.
 
 ## 밤 늑대 기습
 

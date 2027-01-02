@@ -24,4 +24,4 @@ MonoBehaviour:
     _weight: 3
   _targetRule: 2
   role: 3
-  selectionWeight: 2
+  selectionWeight: 1
