@@ -1,0 +1,3900 @@
+fileFormatVersion: 2
+guid: 7f129091f234b664d91f5e730c25cea4
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -7001029754217028391
+    second: Stage1Boss_Exhaustion_0
+  - first:
+      213: -1488205647240779234
+    second: Stage1Boss_Exhaustion_1
+  - first:
+      213: -4312643625415286273
+    second: Stage1Boss_Exhaustion_2
+  - first:
+      213: -4084808569381959203
+    second: Stage1Boss_Exhaustion_3
+  - first:
+      213: 3736806542846202202
+    second: Stage1Boss_Exhaustion_4
+  - first:
+      213: -8997046592213837528
+    second: Stage1Boss_Exhaustion_5
+  - first:
+      213: -4542786153626496959
+    second: Stage1Boss_Exhaustion_6
+  - first:
+      213: 7598749102565414950
+    second: Stage1Boss_Exhaustion_7
+  - first:
+      213: -1677171835836953257
+    second: Stage1Boss_Exhaustion_8
+  - first:
+      213: -8621923294498306824
+    second: Stage1Boss_Exhaustion_9
+  - first:
+      213: 7824805240508841458
+    second: Stage1Boss_Exhaustion_10
+  - first:
+      213: -2337985631888815134
+    second: Stage1Boss_Exhaustion_11
+  - first:
+      213: 5995779966512163693
+    second: Stage1Boss_Exhaustion_12
+  - first:
+      213: 7298331655414821238
+    second: Stage1Boss_Exhaustion_13
+  - first:
+      213: 4570369737498399840
+    second: Stage1Boss_Exhaustion_14
+  - first:
+      213: 6840035225278818572
+    second: Stage1Boss_Exhaustion_15
+  - first:
+      213: -5250437436927557395
+    second: Stage1Boss_Exhaustion_16
+  - first:
+      213: -9018982997576945098
+    second: Stage1Boss_Exhaustion_17
+  - first:
+      213: 4161229158576379917
+    second: Stage1Boss_Exhaustion_18
+  - first:
+      213: -4143199909053271690
+    second: Stage1Boss_Exhaustion_19
+  - first:
+      213: -7216086368008209181
+    second: Stage1Boss_Exhaustion_20
+  - first:
+      213: -5327351507501252050
+    second: Stage1Boss_Exhaustion_21
+  - first:
+      213: 4190101465948967259
+    second: Stage1Boss_Exhaustion_22
+  - first:
+      213: -4719986600063783810
+    second: Stage1Boss_Exhaustion_23
+  - first:
+      213: -8558551663813872281
+    second: Stage1Boss_Exhaustion_24
+  - first:
+      213: -4494424512962348294
+    second: Stage1Boss_Exhaustion_25
+  - first:
+      213: -2635038153724017232
+    second: Stage1Boss_Exhaustion_26
+  - first:
+      213: -7066340465414799445
+    second: Stage1Boss_Exhaustion_27
+  - first:
+      213: -4589974761940522770
+    second: Stage1Boss_Exhaustion_28
+  - first:
+      213: 3175337402484981145
+    second: Stage1Boss_Exhaustion_29
+  - first:
+      213: 734970441639788226
+    second: Stage1Boss_Exhaustion_30
+  - first:
+      213: -3195795176474483977
+    second: Stage1Boss_Exhaustion_31
+  - first:
+      213: -521280922831770712
+    second: Stage1Boss_Exhaustion_32
+  - first:
+      213: 488300445126066546
+    second: Stage1Boss_Exhaustion_33
+  - first:
+      213: 5135891539037240915
+    second: Stage1Boss_Exhaustion_34
+  - first:
+      213: -7456486309530319396
+    second: Stage1Boss_Exhaustion_35
+  - first:
+      213: 4021863059634117831
+    second: Stage1Boss_Exhaustion_36
+  - first:
+      213: 2094397987173458680
+    second: Stage1Boss_Exhaustion_37
+  - first:
+      213: -3544226852496419955
+    second: Stage1Boss_Exhaustion_38
+  - first:
+      213: -2226351572324208903
+    second: Stage1Boss_Exhaustion_39
+  - first:
+      213: -273277139004978577
+    second: Stage1Boss_Exhaustion_40
+  - first:
+      213: -6259860090903428572
+    second: Stage1Boss_Exhaustion_41
+  - first:
+      213: 8466162259391310934
+    second: Stage1Boss_Exhaustion_42
+  - first:
+      213: -8634400304469849159
+    second: Stage1Boss_Exhaustion_43
+  - first:
+      213: -1296114753786358283
+    second: Stage1Boss_Exhaustion_44
+  - first:
+      213: 8506819043563247677
+    second: Stage1Boss_Exhaustion_45
+  - first:
+      213: 6463037712750588352
+    second: Stage1Boss_Exhaustion_46
+  - first:
+      213: 3702955206121700891
+    second: Stage1Boss_Exhaustion_47
+  - first:
+      213: -5744733325945092782
+    second: Stage1Boss_Exhaustion_48
+  - first:
+      213: -8353279800139847869
+    second: Stage1Boss_Exhaustion_49
+  - first:
+      213: -7702114029963725363
+    second: Stage1Boss_Exhaustion_50
+  - first:
+      213: -1165807625475575053
+    second: Stage1Boss_Exhaustion_51
+  - first:
+      213: -7425057019755298414
+    second: Stage1Boss_Exhaustion_52
+  - first:
+      213: -741515146529083598
+    second: Stage1Boss_Exhaustion_53
+  - first:
+      213: -4627201953061397449
+    second: Stage1Boss_Exhaustion_54
+  - first:
+      213: -9174679011872251585
+    second: Stage1Boss_Exhaustion_55
+  - first:
+      213: -6057247839100216991
+    second: Stage1Boss_Exhaustion_56
+  - first:
+      213: -4554730387479168531
+    second: Stage1Boss_Exhaustion_57
+  - first:
+      213: 3686632848656032277
+    second: Stage1Boss_Exhaustion_58
+  - first:
+      213: 5688319987379249678
+    second: Stage1Boss_Exhaustion_59
+  - first:
+      213: 4787867765628315221
+    second: Stage1Boss_Exhaustion_60
+  - first:
+      213: 5539469678661728081
+    second: Stage1Boss_Exhaustion_61
+  - first:
+      213: -4269573513657129330
+    second: Stage1Boss_Exhaustion_62
+  - first:
+      213: -5244330201924796717
+    second: Stage1Boss_Exhaustion_63
+  - first:
+      213: 8209211967518565287
+    second: Stage1Boss_Exhaustion_64
+  - first:
+      213: -956654419837265601
+    second: Stage1Boss_Exhaustion_65
+  - first:
+      213: -1224931147152968424
+    second: Stage1Boss_Exhaustion_66
+  - first:
+      213: -7538242362301287647
+    second: Stage1Boss_Exhaustion_67
+  - first:
+      213: 3427061264950424420
+    second: Stage1Boss_Exhaustion_68
+  - first:
+      213: -8477289145848111366
+    second: Stage1Boss_Exhaustion_69
+  - first:
+      213: 7538756324444246139
+    second: Stage1Boss_Exhaustion_70
+  - first:
+      213: -8837554195768900036
+    second: Stage1Boss_Exhaustion_71
+  - first:
+      213: 4406391715315795831
+    second: Stage1Boss_Exhaustion_72
+  - first:
+      213: -5423226451389720250
+    second: Stage1Boss_Exhaustion_73
+  - first:
+      213: 7501282906463766895
+    second: Stage1Boss_Exhaustion_74
+  - first:
+      213: -3520636653997515682
+    second: Stage1Boss_Exhaustion_75
+  - first:
+      213: -4231062263355388316
+    second: Stage1Boss_Exhaustion_76
+  - first:
+      213: -4900594069838947978
+    second: Stage1Boss_Exhaustion_77
+  - first:
+      213: 4508991855737665102
+    second: Stage1Boss_Exhaustion_78
+  - first:
+      213: 4757253328287220294
+    second: Stage1Boss_Exhaustion_79
+  - first:
+      213: -7340700886226179164
+    second: Stage1Boss_Exhaustion_80
+  - first:
+      213: 2025051708996788439
+    second: Stage1Boss_Exhaustion_81
+  - first:
+      213: 9133540864065193304
+    second: Stage1Boss_Exhaustion_82
+  - first:
+      213: 1250145421918087513
+    second: Stage1Boss_Exhaustion_83
+  - first:
+      213: 6136498539026374478
+    second: Stage1Boss_Exhaustion_84
+  - first:
+      213: 6646659745851125230
+    second: Stage1Boss_Exhaustion_85
+  - first:
+      213: 7997662352007168735
+    second: Stage1Boss_Exhaustion_86
+  - first:
+      213: 4088197122594891792
+    second: Stage1Boss_Exhaustion_87
+  - first:
+      213: 471103026412520360
+    second: Stage1Boss_Exhaustion_88
+  - first:
+      213: -8455597406088909870
+    second: Stage1Boss_Exhaustion_89
+  - first:
+      213: -4456308788261033329
+    second: Stage1Boss_Exhaustion_90
+  - first:
+      213: -3666794031849040587
+    second: Stage1Boss_Exhaustion_91
+  - first:
+      213: -1213773039631311717
+    second: Stage1Boss_Exhaustion_92
+  - first:
+      213: 7614118572122608196
+    second: Stage1Boss_Exhaustion_93
+  - first:
+      213: -5339476575264239807
+    second: Stage1Boss_Exhaustion_94
+  - first:
+      213: 4900679700864078950
+    second: Stage1Boss_Exhaustion_95
+  - first:
+      213: 8846290143741031447
+    second: Stage1Boss_Exhaustion_96
+  - first:
+      213: -2649272953101401989
+    second: Stage1Boss_Exhaustion_97
+  - first:
+      213: -2286258824981326284
+    second: Stage1Boss_Exhaustion_98
+  - first:
+      213: 6102711387221276097
+    second: Stage1Boss_Exhaustion_99
+  - first:
+      213: -6929089392912653279
+    second: Stage1Boss_Exhaustion_100
+  - first:
+      213: 4014442888448465033
+    second: Stage1Boss_Exhaustion_101
+  - first:
+      213: 1965198349394215364
+    second: Stage1Boss_Exhaustion_102
+  - first:
+      213: 4586218251140834579
+    second: Stage1Boss_Exhaustion_103
+  - first:
+      213: -1179443018459068640
+    second: Stage1Boss_Exhaustion_104
+  - first:
+      213: -4586116908798798673
+    second: Stage1Boss_Exhaustion_105
+  - first:
+      213: -3959476030124921012
+    second: Stage1Boss_Exhaustion_106
+  - first:
+      213: -4718380390815709474
+    second: Stage1Boss_Exhaustion_107
+  - first:
+      213: -6871358053951354036
+    second: Stage1Boss_Exhaustion_108
+  - first:
+      213: 4657622650395218031
+    second: Stage1Boss_Exhaustion_109
+  - first:
+      213: 5003441809526296739
+    second: Stage1Boss_Exhaustion_110
+  - first:
+      213: -1328710057827337558
+    second: Stage1Boss_Exhaustion_111
+  - first:
+      213: -5216533579988796589
+    second: Stage1Boss_Exhaustion_112
+  - first:
+      213: -7941808840296471596
+    second: Stage1Boss_Exhaustion_113
+  - first:
+      213: -8111360785674809057
+    second: Stage1Boss_Exhaustion_114
+  - first:
+      213: -6780792793069483657
+    second: Stage1Boss_Exhaustion_115
+  - first:
+      213: 755110589322245893
+    second: Stage1Boss_Exhaustion_116
+  - first:
+      213: 8790488892451086457
+    second: Stage1Boss_Exhaustion_117
+  - first:
+      213: -1473473134270717389
+    second: Stage1Boss_Exhaustion_118
+  - first:
+      213: 7658959923295841454
+    second: Stage1Boss_Exhaustion_119
+  - first:
+      213: 5216672433742657395
+    second: Stage1Boss_Exhaustion_120
+  - first:
+      213: 146279038024330076
+    second: Stage1Boss_Exhaustion_121
+  - first:
+      213: 3852939971712461837
+    second: Stage1Boss_Exhaustion_122
+  - first:
+      213: -9145977783567959595
+    second: Stage1Boss_Exhaustion_123
+  - first:
+      213: -6145897220659907017
+    second: Stage1Boss_Exhaustion_124
+  - first:
+      213: -3910586975747185301
+    second: Stage1Boss_Exhaustion_125
+  - first:
+      213: 7714402016529770253
+    second: Stage1Boss_Exhaustion_126
+  - first:
+      213: -6351891280519764903
+    second: Stage1Boss_Exhaustion_127
+  - first:
+      213: -5562542623607146593
+    second: Stage1Boss_Exhaustion_128
+  - first:
+      213: -1493460674026196019
+    second: Stage1Boss_Exhaustion_129
+  - first:
+      213: -2132913738720357931
+    second: Stage1Boss_Exhaustion_130
+  - first:
+      213: 310808966753529909
+    second: Stage1Boss_Exhaustion_131
+  - first:
+      213: 8885464869341847030
+    second: Stage1Boss_Exhaustion_132
+  - first:
+      213: 7347652032320578052
+    second: Stage1Boss_Exhaustion_133
+  - first:
+      213: 8568706131555205586
+    second: Stage1Boss_Exhaustion_134
+  - first:
+      213: 2260349707646226400
+    second: Stage1Boss_Exhaustion_135
+  - first:
+      213: -866777912736129160
+    second: Stage1Boss_Exhaustion_136
+  - first:
+      213: 1975033065501420433
+    second: Stage1Boss_Exhaustion_137
+  - first:
+      213: 199055325243336730
+    second: Stage1Boss_Exhaustion_138
+  - first:
+      213: -5450646617165431901
+    second: Stage1Boss_Exhaustion_139
+  - first:
+      213: 7739219208929107496
+    second: Stage1Boss_Exhaustion_140
+  - first:
+      213: 6373262441010178301
+    second: Stage1Boss_Exhaustion_141
+  - first:
+      213: -7941351049774902624
+    second: Stage1Boss_Exhaustion_142
+  - first:
+      213: -1795015685567431685
+    second: Stage1Boss_Exhaustion_143
+  - first:
+      213: -2908886409870754267
+    second: Stage1Boss_Exhaustion_144
+  - first:
+      213: -174431337088739921
+    second: Stage1Boss_Exhaustion_145
+  - first:
+      213: -4650526700112149341
+    second: Stage1Boss_Exhaustion_146
+  - first:
+      213: 7445986369377305958
+    second: Stage1Boss_Exhaustion_147
+  - first:
+      213: 5351010075955512027
+    second: Stage1Boss_Exhaustion_148
+  - first:
+      213: -2039791959820389929
+    second: Stage1Boss_Exhaustion_149
+  - first:
+      213: 3301088082793127728
+    second: Stage1Boss_Exhaustion_150
+  - first:
+      213: 1843278342040681779
+    second: Stage1Boss_Exhaustion_151
+  - first:
+      213: 7388774477529687375
+    second: Stage1Boss_Exhaustion_152
+  - first:
+      213: 7923653783207975494
+    second: Stage1Boss_Exhaustion_153
+  - first:
+      213: 744679393750634110
+    second: Stage1Boss_Exhaustion_154
+  - first:
+      213: 8842162439414354980
+    second: Stage1Boss_Exhaustion_155
+  - first:
+      213: -7461048879697632850
+    second: Stage1Boss_Exhaustion_156
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c58f5c35dc9f5694dbb665a0d8493215
+      internalID: 818464797
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e75b051fd89d2984e8c256e02e046925
+      internalID: -128589553
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cf576c487e801ff46bd33c4eb7913e5f
+      internalID: -1926948930
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 27e748cf888e2f841957fe5b01843180
+      internalID: 1861474271
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e1374ea2fc30da04bb5c65e74f922a22
+      internalID: -1778669630
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b303ae1b5d78a444099ddf7d4b0dc821
+      internalID: 567537470
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_06
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4f18a3c488191354884370e9955707ae
+      internalID: 647140285
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_07
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 48890cf29adb15846a93066a56f0b936
+      internalID: 1270420534
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_08
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d69e2d83b69fd0f4c9cc40a0d0810cb0
+      internalID: -2013766621
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_09
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4dd6e1e0fa328274b8e934e52f2faa0f
+      internalID: 1722985190
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_10
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1099bf893adc3b248b579c017ba23c86
+      internalID: -603581791
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_11
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 1408
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: faf5d8ad22ca83f41bcd044c23771151
+      internalID: -1420068482
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 35ffe274724a3ba45afd2a19a4e39442
+      internalID: 2060464827
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c80be5aa951b7b347ba17c9c7706a988
+      internalID: 1857896265
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 88eb828a718a7f14c8e4a2d47e3a6768
+      internalID: 1607860116
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6afc640f5faf4054183cc55a86af86bc
+      internalID: -1671228626
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b4c7f3dd4695cd8439e031cc595a0f50
+      internalID: 1917548441
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 84fc8cc12d23606488e6c158150315ac
+      internalID: 1575364387
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_18
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 37f162e60aa13b84cbd27c6ade8fefcd
+      internalID: 582219302
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_19
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 72233e92db5c69542952af0ee69d2200
+      internalID: 114277762
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_20
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 46234a1017f503742a595c8d5a5e7a08
+      internalID: 446744066
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_21
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9d74fa019a1fb1c4a9dcfb385e07c21a
+      internalID: 1176490123
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_22
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aafa194101d1a644881932421dfe07d5
+      internalID: 689016907
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_23
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 1280
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e2b751f31e693f240ba952dfd7efc916
+      internalID: -1735621182
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_24
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 534f5c791578bfc458a66598259a74c3
+      internalID: -779062541
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_25
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0848ca8948bfe464d97afc80c963b525
+      internalID: 596581513
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_26
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5eec07f8b42765947a0b1f976b0fff1d
+      internalID: 1184319543
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_27
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9c6605d8029c52a4cb7d976891ed0738
+      internalID: -2081935792
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_28
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f0488355fd956994e80ca5455fec3051
+      internalID: -331859953
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_29
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2f24d08ac507c634eb130d1ff48fc6a7
+      internalID: 729228911
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_30
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3d217b69d5138be419a2194a533509c4
+      internalID: 1132133858
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_31
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 830c27feba13d6e4b8fad63b816a4b9c
+      internalID: 1188645172
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_32
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d1c5f559148ae8440abbd699285967bf
+      internalID: -835523814
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_33
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ba511758bdee3ad4b96e09954ad97737
+      internalID: 1179877079
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_34
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e2d01562c537cb742a5c1c2c2dae3960
+      internalID: -566402446
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Down_35
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 1152
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 55835f80a27e60e4096c94bbee8128fd
+      internalID: -1527094643
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8d70f01cd980424d8185e92c871e90f
+      internalID: -405314752
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8b1ec39dec7a5c4d891e621b8b94837
+      internalID: 1135067822
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 20c131560bd5a0f43ab814eff7b4c1d9
+      internalID: 5183730
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5f11b3c728769eb4686f73c933dfa05a
+      internalID: 600589870
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3dd612f97b31f54ca638a338819a164
+      internalID: -124919310
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 76f6be0b9e4f0484bb8d76f3af7d5edb
+      internalID: -259140057
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_06
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 84781083df9e5a64fb1414b4700418cc
+      internalID: -1879213679
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_07
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9bd303b04bc58924d908adce66710eb3
+      internalID: 1370516326
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_08
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bef578d56bc6b6f4fbbb57fb903bc57e
+      internalID: -158411013
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_09
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 04d2b029b2548034f8e586b841f013e7
+      internalID: 1617782772
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_10
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bdae5c40e0c18244299f8e8de062ddc7
+      internalID: 733196429
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_11
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 1024
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 60d0c7b15a73bea49ad97e7c89350205
+      internalID: 958754966
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 70eea90f78f262e409588ddfdc5c6eaa
+      internalID: 847537345
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ecbac2ba376fd324eab9d4749cb3be6b
+      internalID: -291980310
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d69f47321dee06f43ae1c05a83a594b1
+      internalID: -2133203161
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2c9bc5e39c162fc45b0d7b89b7c238ec
+      internalID: 1522600353
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f7931d99076cdb547be96a0761726039
+      internalID: -1206966202
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 82658ba5a721c464781abc9566428fd1
+      internalID: -910117361
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_18
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 09a8673c65fe21346b012eecdf0f7b99
+      internalID: -1436827
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_19
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aef7f574a97fef64c91dc075ee9ce2d7
+      internalID: -1754219430
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_20
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d1a75bfbd944af04c923ab61dee45ac7
+      internalID: 853404421
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_21
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0ea1b40bb1760a346a6092f31a476d12
+      internalID: -1405222812
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_22
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aea1c7e276c2b8d44a08d61fdd6fbd76
+      internalID: -436297732
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_23
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 896
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e3d2095cf2e5784487a6c9123c3a191
+      internalID: -41186271
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_24
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 26f4da1056505a24b8a036744c0544d6
+      internalID: 1058643196
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_25
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5c06da579a2d9a44a92733489e1422cf
+      internalID: -1975317373
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_26
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a0bf8d4fbf7054842b60531ceb36ad2a
+      internalID: -1726758379
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_27
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 53c13c5e5df68cd439e7b90d1754fcad
+      internalID: -1458352214
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_28
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6586a113e366c344987dc9822af1f5bc
+      internalID: -248465033
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_29
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c2f9f5e296daa52499f30ca2b9e39c0a
+      internalID: 938692403
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_30
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 74bdc0c0a51f96845bf5e3a5f44e497a
+      internalID: 1768044887
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_31
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7d995193b8911244dbc7163a5feb447c
+      internalID: 1209551436
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_32
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4fbbebea70679a1449cc7f44e9682427
+      internalID: 1717201897
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_33
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a8f9baec19aef1344bf860ae2833a5be
+      internalID: -1824285851
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_34
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bfbec821283925749b22d1c02527a2f8
+      internalID: 1338876018
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Left_35
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 768
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3f8b987fd758472428ab6f624596db56
+      internalID: 1517306612
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9c2679ce71bd8714f9121273565957e7
+      internalID: 722493060
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 47542ba6bfc3a6f44ae4c19fa812b8f5
+      internalID: 1605589057
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 09e497c5c971ebd4fb7da1ab3e4dd8a6
+      internalID: -1979876892
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b2b4f64109be9614dabded97dced8c70
+      internalID: -276821941
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 39c7e484a8dd04841a2a46e96352a060
+      internalID: 810281518
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 504c0305269a8b7429e183198e001cb8
+      internalID: 410999609
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_06
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0226a8780d7caa94993da00fc6099176
+      internalID: 664330745
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_07
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 81f010d6fd01dbe4c826ca3c84495098
+      internalID: 896340867
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_08
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 411fdf93323d8aa4686ef29d959a4110
+      internalID: 1430545408
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_09
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1347125e3ad047d4680bedfde80bc25d
+      internalID: -1861152050
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_10
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 19af91056ca10804daa8835c200ca1a7
+      internalID: 1492897736
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_11
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a4cdc200b1082dc4cbe8cbed5112992c
+      internalID: -306974352
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: efc8c39ed09d0134e9bb112813c40a26
+      internalID: 1325158540
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 36e9c28ad6a4c0b4095fd49cf10d1ee1
+      internalID: -2073069867
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f00c3048accfc104f801e09aeddc3c27
+      internalID: 2063710060
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6f94e694a74817e40b024064dc71224f
+      internalID: 118257529
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 68289327ce719904db469164728ab1e6
+      internalID: -723887876
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5dd6672815a193c498aa8b54b28195dd
+      internalID: -869499042
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_18
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c4a29305b078bc441b9daa8c09e6298e
+      internalID: 1983129730
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_19
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8ef048633a48093488dfbd1902e0d1b5
+      internalID: -1291000933
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_20
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cbaf831d8c793bf48954a2499c1c3a60
+      internalID: -222561739
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_21
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0d112bbb35d92ba40801305aa78e19c0
+      internalID: 173291073
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_22
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9cd2083121455d0468f8c6f8db434036
+      internalID: 1472283236
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_23
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 512
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 29122053d6a197149980f0408ec82c5c
+      internalID: -1338322510
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_24
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3e0aeba28830ccc41a728a463cba7b3f
+      internalID: -1018006215
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_25
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 93b4e8254c967784cab293576f07aab5
+      internalID: 1501758843
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_26
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ad9b00f1cd9d8a047b071171ac2cab96
+      internalID: -567062905
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_27
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4bccb32cb0def3c459b6834417580f2f
+      internalID: 1493078671
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_28
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c285fb3b74a6deb4bbaeef8c3bc980d5
+      internalID: 1643354247
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_29
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 876c32fe3a9ef0a4b8827e390e33b567
+      internalID: 1923338756
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_30
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 16e76b905fd052d44adb663dad634d52
+      internalID: -729249098
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_31
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f0317c1bbeb94e34cb057942fd014da1
+      internalID: 1108853115
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_32
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 332ab67994d898c49963eb59390d7ed0
+      internalID: -1502102848
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_33
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 75b5499964c414f40b8aeecdb5ddad90
+      internalID: 1181215358
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_34
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 25e6cd54f6269124c99f68b26b77769e
+      internalID: -825802289
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Right_35
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ba103cabef0b63f4e869b102dc9dbd73
+      internalID: 861466170
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5298e3e236545c24cacc3887ec87e99f
+      internalID: -544360208
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_01
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7f49e45a9f4f4e0458240604b261bce0
+      internalID: 816256808
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_02
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a49cb7bd4a9aa1942a4c9c4c68293d97
+      internalID: -1543095398
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_03
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f34907b4e6f48d34bac68ea7aff592ef
+      internalID: -66863088
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_04
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 379a83991ae277147b923ba469546340
+      internalID: 1003762467
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_05
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 724897e7e0d74ed4ebca38999c192b82
+      internalID: -1943463222
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_06
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 19c1730761aec9046bae5d701180157e
+      internalID: 887758260
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_07
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 30b3e4a649d96a646b5ee794332dcd59
+      internalID: 2126166942
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_08
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 927e7322e04bfc844a9d1d98d634761b
+      internalID: -606864558
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_09
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 93d789aa4b49ce640aecf9dac928d0f2
+      internalID: -1570761083
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_10
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ab9b4165161492946b824e6b852c75a5
+      internalID: 1464455701
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_11
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 33dd4e2137037d342bb299ba413e992a
+      internalID: 832739962
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2c83457c0a070e3458b4075469b34afd
+      internalID: 1455408733
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6739aad03c294d9439afe949b6672697
+      internalID: -1120663319
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6e086a15f31a5ee498f1293e9becb6a1
+      internalID: 708093693
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3b32a63ac6ff3ad45a8b282417b3b5a1
+      internalID: 773745059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_16
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a252420b1b114974eadc86ef262c3daf
+      internalID: 165713767
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_17
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3decc39db84844c44953ae3cec0c4003
+      internalID: -808386826
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_18
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 37583f72d2b26f84ba9b31a5d9efa0ab
+      internalID: -558991400
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_19
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 22c0a2fbbb1117545a995c355546a74a
+      internalID: -120009379
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_20
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6f2b9ff4c1bf6e048a0848283b221623
+      internalID: 1015227545
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_21
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 999736df08cabba458be62a2657a858f
+      internalID: 632173922
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_22
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b1a9a3383754b7d46940ceb03feee62e
+      internalID: -786986031
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_23
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9e011015a10936348a7e19f2070a71f9
+      internalID: 730278623
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_24
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 931a3b557ba25eb4f9c92ccb43ed2c5a
+      internalID: 1859233797
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_25
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 04090224dfd2ae3449dfe6b713937a9e
+      internalID: 495354264
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_26
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 73a64fe19112c9543a2fd90f1cd94c40
+      internalID: 325577396
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_27
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 12b134b4bf76a414b831452fa5213dc4
+      internalID: -1563429749
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_28
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e137782a53620a64cb537b19a16065cc
+      internalID: -244280907
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_29
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ee790209041634e4cb26652d236821cd
+      internalID: -289379256
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_30
+      rect:
+        serializedVersion: 2
+        x: 768
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8099a92634c85f948a147a9392b01354
+      internalID: 929200114
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_31
+      rect:
+        serializedVersion: 2
+        x: 896
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a93e923995541f84b8e65e73da276970
+      internalID: -441423463
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_32
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 01bd0f88b54f5cb45815fa13624cbfe1
+      internalID: -1802733916
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_33
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f1524392b02b40e45b33cc44ee520395
+      internalID: 1630472263
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_34
+      rect:
+        serializedVersion: 2
+        x: 1280
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 82b60472697c98a48954a2ba61c7cb11
+      internalID: -1064623344
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Stage1Boss_Exhaustion_Up_35
+      rect:
+        serializedVersion: 2
+        x: 1408
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.38}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dcca41f789bb42c4897779fb0df47eb3
+      internalID: 1714825777
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 6dd41fa0305dcd848ab4454de3e2b5bf
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Stage1Boss_Exhaustion_Down_00: 818464797
+      Stage1Boss_Exhaustion_Down_01: -128589553
+      Stage1Boss_Exhaustion_Down_02: -1926948930
+      Stage1Boss_Exhaustion_Down_03: 1861474271
+      Stage1Boss_Exhaustion_Down_04: -1778669630
+      Stage1Boss_Exhaustion_Down_05: 567537470
+      Stage1Boss_Exhaustion_Down_06: 647140285
+      Stage1Boss_Exhaustion_Down_07: 1270420534
+      Stage1Boss_Exhaustion_Down_08: -2013766621
+      Stage1Boss_Exhaustion_Down_09: 1722985190
+      Stage1Boss_Exhaustion_Down_10: -603581791
+      Stage1Boss_Exhaustion_Down_11: -1420068482
+      Stage1Boss_Exhaustion_Down_12: 2060464827
+      Stage1Boss_Exhaustion_Down_13: 1857896265
+      Stage1Boss_Exhaustion_Down_14: 1607860116
+      Stage1Boss_Exhaustion_Down_15: -1671228626
+      Stage1Boss_Exhaustion_Down_16: 1917548441
+      Stage1Boss_Exhaustion_Down_17: 1575364387
+      Stage1Boss_Exhaustion_Down_18: 582219302
+      Stage1Boss_Exhaustion_Down_19: 114277762
+      Stage1Boss_Exhaustion_Down_20: 446744066
+      Stage1Boss_Exhaustion_Down_21: 1176490123
+      Stage1Boss_Exhaustion_Down_22: 689016907
+      Stage1Boss_Exhaustion_Down_23: -1735621182
+      Stage1Boss_Exhaustion_Down_24: -779062541
+      Stage1Boss_Exhaustion_Down_25: 596581513
+      Stage1Boss_Exhaustion_Down_26: 1184319543
+      Stage1Boss_Exhaustion_Down_27: -2081935792
+      Stage1Boss_Exhaustion_Down_28: -331859953
+      Stage1Boss_Exhaustion_Down_29: 729228911
+      Stage1Boss_Exhaustion_Down_30: 1132133858
+      Stage1Boss_Exhaustion_Down_31: 1188645172
+      Stage1Boss_Exhaustion_Down_32: -835523814
+      Stage1Boss_Exhaustion_Down_33: 1179877079
+      Stage1Boss_Exhaustion_Down_34: -566402446
+      Stage1Boss_Exhaustion_Down_35: -1527094643
+      Stage1Boss_Exhaustion_Left_00: -405314752
+      Stage1Boss_Exhaustion_Left_01: 1135067822
+      Stage1Boss_Exhaustion_Left_02: 5183730
+      Stage1Boss_Exhaustion_Left_03: 600589870
+      Stage1Boss_Exhaustion_Left_04: -124919310
+      Stage1Boss_Exhaustion_Left_05: -259140057
+      Stage1Boss_Exhaustion_Left_06: -1879213679
+      Stage1Boss_Exhaustion_Left_07: 1370516326
+      Stage1Boss_Exhaustion_Left_08: -158411013
+      Stage1Boss_Exhaustion_Left_09: 1617782772
+      Stage1Boss_Exhaustion_Left_10: 733196429
+      Stage1Boss_Exhaustion_Left_11: 958754966
+      Stage1Boss_Exhaustion_Left_12: 847537345
+      Stage1Boss_Exhaustion_Left_13: -291980310
+      Stage1Boss_Exhaustion_Left_14: -2133203161
+      Stage1Boss_Exhaustion_Left_15: 1522600353
+      Stage1Boss_Exhaustion_Left_16: -1206966202
+      Stage1Boss_Exhaustion_Left_17: -910117361
+      Stage1Boss_Exhaustion_Left_18: -1436827
+      Stage1Boss_Exhaustion_Left_19: -1754219430
+      Stage1Boss_Exhaustion_Left_20: 853404421
+      Stage1Boss_Exhaustion_Left_21: -1405222812
+      Stage1Boss_Exhaustion_Left_22: -436297732
+      Stage1Boss_Exhaustion_Left_23: -41186271
+      Stage1Boss_Exhaustion_Left_24: 1058643196
+      Stage1Boss_Exhaustion_Left_25: -1975317373
+      Stage1Boss_Exhaustion_Left_26: -1726758379
+      Stage1Boss_Exhaustion_Left_27: -1458352214
+      Stage1Boss_Exhaustion_Left_28: -248465033
+      Stage1Boss_Exhaustion_Left_29: 938692403
+      Stage1Boss_Exhaustion_Left_30: 1768044887
+      Stage1Boss_Exhaustion_Left_31: 1209551436
+      Stage1Boss_Exhaustion_Left_32: 1717201897
+      Stage1Boss_Exhaustion_Left_33: -1824285851
+      Stage1Boss_Exhaustion_Left_34: 1338876018
+      Stage1Boss_Exhaustion_Left_35: 1517306612
+      Stage1Boss_Exhaustion_Right_00: 722493060
+      Stage1Boss_Exhaustion_Right_01: 1605589057
+      Stage1Boss_Exhaustion_Right_02: -1979876892
+      Stage1Boss_Exhaustion_Right_03: -276821941
+      Stage1Boss_Exhaustion_Right_04: 810281518
+      Stage1Boss_Exhaustion_Right_05: 410999609
+      Stage1Boss_Exhaustion_Right_06: 664330745
+      Stage1Boss_Exhaustion_Right_07: 896340867
+      Stage1Boss_Exhaustion_Right_08: 1430545408
+      Stage1Boss_Exhaustion_Right_09: -1861152050
+      Stage1Boss_Exhaustion_Right_10: 1492897736
+      Stage1Boss_Exhaustion_Right_11: -306974352
+      Stage1Boss_Exhaustion_Right_12: 1325158540
+      Stage1Boss_Exhaustion_Right_13: -2073069867
+      Stage1Boss_Exhaustion_Right_14: 2063710060
+      Stage1Boss_Exhaustion_Right_15: 118257529
+      Stage1Boss_Exhaustion_Right_16: -723887876
+      Stage1Boss_Exhaustion_Right_17: -869499042
+      Stage1Boss_Exhaustion_Right_18: 1983129730
+      Stage1Boss_Exhaustion_Right_19: -1291000933
+      Stage1Boss_Exhaustion_Right_20: -222561739
+      Stage1Boss_Exhaustion_Right_21: 173291073
+      Stage1Boss_Exhaustion_Right_22: 1472283236
+      Stage1Boss_Exhaustion_Right_23: -1338322510
+      Stage1Boss_Exhaustion_Right_24: -1018006215
+      Stage1Boss_Exhaustion_Right_25: 1501758843
+      Stage1Boss_Exhaustion_Right_26: -567062905
+      Stage1Boss_Exhaustion_Right_27: 1493078671
+      Stage1Boss_Exhaustion_Right_28: 1643354247
+      Stage1Boss_Exhaustion_Right_29: 1923338756
+      Stage1Boss_Exhaustion_Right_30: -729249098
+      Stage1Boss_Exhaustion_Right_31: 1108853115
+      Stage1Boss_Exhaustion_Right_32: -1502102848
+      Stage1Boss_Exhaustion_Right_33: 1181215358
+      Stage1Boss_Exhaustion_Right_34: -825802289
+      Stage1Boss_Exhaustion_Right_35: 861466170
+      Stage1Boss_Exhaustion_Up_00: -544360208
+      Stage1Boss_Exhaustion_Up_01: 816256808
+      Stage1Boss_Exhaustion_Up_02: -1543095398
+      Stage1Boss_Exhaustion_Up_03: -66863088
+      Stage1Boss_Exhaustion_Up_04: 1003762467
+      Stage1Boss_Exhaustion_Up_05: -1943463222
+      Stage1Boss_Exhaustion_Up_06: 887758260
+      Stage1Boss_Exhaustion_Up_07: 2126166942
+      Stage1Boss_Exhaustion_Up_08: -606864558
+      Stage1Boss_Exhaustion_Up_09: -1570761083
+      Stage1Boss_Exhaustion_Up_10: 1464455701
+      Stage1Boss_Exhaustion_Up_11: 832739962
+      Stage1Boss_Exhaustion_Up_12: 1455408733
+      Stage1Boss_Exhaustion_Up_13: -1120663319
+      Stage1Boss_Exhaustion_Up_14: 708093693
+      Stage1Boss_Exhaustion_Up_15: 773745059
+      Stage1Boss_Exhaustion_Up_16: 165713767
+      Stage1Boss_Exhaustion_Up_17: -808386826
+      Stage1Boss_Exhaustion_Up_18: -558991400
+      Stage1Boss_Exhaustion_Up_19: -120009379
+      Stage1Boss_Exhaustion_Up_20: 1015227545
+      Stage1Boss_Exhaustion_Up_21: 632173922
+      Stage1Boss_Exhaustion_Up_22: -786986031
+      Stage1Boss_Exhaustion_Up_23: 730278623
+      Stage1Boss_Exhaustion_Up_24: 1859233797
+      Stage1Boss_Exhaustion_Up_25: 495354264
+      Stage1Boss_Exhaustion_Up_26: 325577396
+      Stage1Boss_Exhaustion_Up_27: -1563429749
+      Stage1Boss_Exhaustion_Up_28: -244280907
+      Stage1Boss_Exhaustion_Up_29: -289379256
+      Stage1Boss_Exhaustion_Up_30: 929200114
+      Stage1Boss_Exhaustion_Up_31: -441423463
+      Stage1Boss_Exhaustion_Up_32: -1802733916
+      Stage1Boss_Exhaustion_Up_33: 1630472263
+      Stage1Boss_Exhaustion_Up_34: -1064623344
+      Stage1Boss_Exhaustion_Up_35: 1714825777
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

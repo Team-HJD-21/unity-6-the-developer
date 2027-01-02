@@ -228,6 +228,10 @@ public partial class EnemySpawnExecutor : NetworkBehaviour, IBattlefieldEnemyPos
             }
         }
 
+        if (_replicaClockBinding != null) StopCoroutine(_replicaClockBinding);
+        _replicaClockBinding = null;
+        _replicaClockLease?.Dispose();
+        _replicaClockLease = null;
         _squads.Clear();
         _spawnedEnemies.Clear();
         base.OnNetworkDespawn();
