@@ -1,8 +1,10 @@
-// 근접 발동 조건을 확인하고 Player·터렛의 공통 피해 수신자에 서버 피해를 전달합니다.
+// 이동 컨트롤러의 요청으로 EnemyAbility가 사거리 조건과 쿨타임을 통과한 일반 근접 공격을 실행합니다.
+// 피격 무적 중인 플레이어에게는 피해 요청을 생략하고 모션과 쿨타임을 진행하도록 발동 성공을 반환합니다.
+// 그 외의 타깃은 기존 공통 피해 수신자의 처리 결과를 사용합니다.
 using UnityEngine;
 
 /// <summary>
-/// 사거리 안의 플레이어나 터렛에 즉시 피해를 주는 근접 능력이다.
+/// 사거리 안에서 일반 근접 공격을 실행하고 지연 공격을 사용하는 파생 능력에 피해 전달 기능을 제공합니다.
 /// </summary>
 public class EnemyCloseRangeAbility : EnemyAbility
 {
@@ -45,18 +47,25 @@ public class EnemyCloseRangeAbility : EnemyAbility
     // 파생 클래스 공통 처리
 
     /// <summary>
-    /// 현재 타깃에 공통 피해 수신 계약으로 근접 피해를 전달한다.
+    /// 일반 근접 공격을 실행합니다. 무적 중에도 공격 주기를 유지해 매 물리 스텝의 재시도를 막습니다.
     /// </summary>
+    /// <returns>플레이어의 피격 무적으로 막혔거나 피해 수신자가 공격을 처리했으면 true입니다.</returns>
     protected override bool Activate()
     {
-        if (!TryGetTarget(out TargetableComponent target))
+        if (!TryGetTarget(out TargetableComponent target) || !target.CanBeTargeted)
             return false;
 
-        // Player와 Turret 모두 실제 HP 원본의 동일한 피해 계약으로 전달합니다.
+        // 무적 종료 시각은 플레이어가 관리합니다. 보호막 소모와 다른 피해 거절은 기존 수신자가 판정합니다.
+        if (target.TargetType == TargetType.Player &&
+            target.TryGetComponent(out PlayerInfo player) && player.IsHitInvulnerable)
+            return true;
+
         return ApplyDamage(target);
     }
 
-    /// <summary>근접 공격과 파생 능력이 같은 피해 수신 계약을 사용한다.</summary>
+    /// <summary>일반 근접 공격과 파생 능력의 명중 시점에 공통 수신자로 피해를 전달합니다.</summary>
+    /// <param name="target">현재 명중을 판정할 대상입니다.</param>
+    /// <returns>유효한 대상의 피해 수신자가 요청을 처리하면 true입니다.</returns>
     protected bool ApplyDamage(TargetableComponent target)
     {
         return target != null && target.CanBeTargeted &&
