@@ -1,3 +1,5 @@
+// 적의 이동과 공격에서 능력 조건을 확인할 때 직전에 성공한 위치부터 현재 콜라이더의 거리를 검사합니다.
+// 사거리 판정 결과는 매번 새로 계산하여 이동 여부와 능력 발동 판단에 전달합니다.
 using System.Collections.Generic;
 using TeamHJD.Game.Presentation.Scene;
 using UnityEngine;
@@ -22,6 +24,8 @@ public abstract partial class EnemyAbility : MonoBehaviour
     // 실행 중 참조와 상태
     private EnemyNetworkController _networkController;
     private double _nextUseTime;
+    // 처음에는 0번부터 검사하고 성공할 때만 갱신합니다. 다른 타깃의 콜라이더 참조는 보관하지 않습니다.
+    private int _lastInRangeIndex;
 
     internal void ResetCooldown() => _nextUseTime = 0d;
     protected bool IsOnCooldown => FieldSimulationTime.Seconds(this) < _nextUseTime;
@@ -217,8 +221,11 @@ public abstract partial class EnemyAbility : MonoBehaviour
     protected abstract bool Activate();
 
     /// <summary>
-    /// 먼 대상은 Bounds 간격으로 제외하고, 가까운 대상만 실제 콜라이더 간격을 확인한다.
+    /// 직전 성공 위치를 먼저 검사하고, 실패하면 나머지 후보의 현재 표면 거리를 확인합니다.
     /// </summary>
+    /// <param name="targetColliders">현재 대상의 콜라이더 목록입니다. 검사 중 목록 순서는 변경하지 않습니다.</param>
+    /// <param name="range">몸체와 대상 표면 사이에 허용되는 최대 월드 거리입니다.</param>
+    /// <returns>활성 비트리거 콜라이더 중 하나라도 사거리 안에 있으면 true를 반환합니다.</returns>
     protected bool IsInRange(
         Collider2D[] targetColliders,
         float range)
@@ -241,9 +248,14 @@ public abstract partial class EnemyAbility : MonoBehaviour
         Vector3 bodyCenter = bodyBounds.center;
         float rangeSquared = range * range;
 
-        foreach (Collider2D targetCollider in targetColliders)
+        // 타깃이 바뀌거나 회복 후보 배열이 재사용돼도 현재 배열 안의 항목만 검사합니다.
+        // 우선 위치가 2라면 2, 0, 1, 3 순서로 방문해 누락이나 중복을 방지합니다.
+        int first = _lastInRangeIndex < targetColliders.Length ? _lastInRangeIndex : 0;
+        for (int i = 0; i < targetColliders.Length; i++)
         {
-            // Trigger와 비활성 Collider는 Bounds를 읽기 전에 제외한다.
+            int index = i == 0 ? first : i <= first ? i - 1 : i;
+            Collider2D targetCollider = targetColliders[index];
+            // 직전 성공 후보도 트리거 전환이나 비활성화가 가능하므로 같은 조건으로 다시 검사합니다.
             if (targetCollider == null ||
                 targetCollider.isTrigger ||
                 !targetCollider.enabled)
@@ -281,7 +293,10 @@ public abstract partial class EnemyAbility : MonoBehaviour
                 _bodyCollider.Distance(targetCollider);
 
             if (distance.isValid && distance.distance <= range)
+            {
+                _lastInRangeIndex = index;
                 return true;
+            }
         }
 
         return false;
