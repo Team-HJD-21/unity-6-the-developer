@@ -4,8 +4,6 @@ Shader "Field/WaterSurfaceWaves"
     {
         [PerRendererData] _MainTex ("Distance", 2D) = "white" {}
         [HideInInspector] _Canopy ("Shore canopy", 2D) = "black" {}
-        [HideInInspector] _ShoreDistance ("Shore distance", 2D) = "white" {}
-        [HideInInspector] _ShoreDistanceValid ("Shore distance valid", Float) = 0
         [HideInInspector] _FieldSky ("Field sky", Vector) = (0,0,0,0)
         _Speed ("Cells per second", Float) = 1.5
         _PondFish ("Pond fish shadows", Float) = 0
@@ -45,9 +43,6 @@ Shader "Field/WaterSurfaceWaves"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
-            TEXTURE2D(_ShoreDistance);
-            SAMPLER(sampler_ShoreDistance);
-            float _ShoreDistanceValid;
             float4 _MainTex_TexelSize;
             float _Speed;
             float _ProfileEnabled;
@@ -320,7 +315,7 @@ Shader "Field/WaterSurfaceWaves"
                 return half4(light, shadow);
             }
 
-            half4 waterReflections(float2 p, float2 size, float d, float footprint, float2 uv)
+            half4 waterReflections(float2 p, float2 size, float d, float footprint, float ocean)
             {
                 float time = floor(_Time.y * 12) / 12;
                 float drift = skyNoise(p * float2(.32, .87) - time * .21);
@@ -333,14 +328,11 @@ Shader "Field/WaterSurfaceWaves"
                 light *= (1 - _FieldSky.w) * (1 - smoothstep(.08, .23, footprint)) * (1 - .75 * haze);
 
                 // 지형은 해안 거리장을 따라 비추고 수관은 같은 물결로 흔든다.
-                float distanceToShore = _ShoreDistanceValid > .5
-                    ? SAMPLE_TEXTURE2D(_ShoreDistance, sampler_ShoreDistance, uv).r * 4
-                    : max(0, d - .5);
-                float shore = max(0, distanceToShore + warp.y * .55);
-                float bank = 1 - smoothstep(.04, 1.8, shore);
+                float shore = max(0, d - .5 + warp.y * .75);
+                float bank = 1 - smoothstep(.04, 1.02, shore);
                 half tree = SAMPLE_TEXTURE2D(_Canopy, sampler_Canopy, (p + warp) / size).r;
                 float leaves = saturate(tree * 6.1) * (1 - smoothstep(1.2, 4.5, shore));
-                float openWater = (1 - .86 * bank) * (1 - leaves);
+                float openWater = (1 - .51 * bank) * (1 - leaves);
                 half3 skyLight = half3(.016,.037,.055) + half3(.44,.225,.145) * haze;
                 float dawn = _FieldSky.x * (1 - _FieldSky.w);
                 float dusk = _FieldSky.y * (1 - _FieldSky.w);
@@ -353,10 +345,15 @@ Shader "Field/WaterSurfaceWaves"
                 skyLight = lerp(skyLight, half3(.035,.09,.24) + half3(.18,.14,.22) * haze, moon);
                 half3 sparkle = lerp(half3(1.5,1.18,.69), half3(1,.54,.18), dusk + .6 * dawn);
                 sparkle = lerp(sparkle, half3(.78,.92,1), moon);
-                half3 reflected = (skyLight + sparkle * light) * openWater;
-                reflected += half3(.13,.082,.024) * bank + half3(.018,.097,.061) * leaves;
+                half3 reflected = skyLight * openWater;
+                reflected += half3(.063,.041,.019) * bank + half3(.018,.097,.061) * leaves;
+                float shallows = bank * (1 - .7 * moon) * (1 - .55 * dusk);
+                reflected += half3(.003, .027, .019) * shallows * ocean;
+                const float reflectionStrength = .55; // 해안과 연못 모두 바탕 물색이 남도록 반사광과 그림자를 함께 낮춘다.
+                reflected = reflected * reflectionStrength + sparkle * light * openWater * .65;
                 float twilight = (.39 + .055 * afterglow) * dusk + .13 * moon + .082 * dawn;
-                return half4(reflected, .24 * bank + .31 * leaves + twilight * lerp(.45, 1, openWater));
+                float shadow = .126 * bank + .31 * leaves + twilight * lerp(.45, 1, openWater);
+                return half4(reflected, shadow * reflectionStrength);
             }
             #endif
 
@@ -369,8 +366,11 @@ Shader "Field/WaterSurfaceWaves"
                 float2 p = (floor(cell * 8) + 0.5) / 8;
                 float4 cellData = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, (floor(p)+0.5)/size);
                 #if defined(_STAGE_ONE_REFLECTIONS)
-                if (cellData.r + cellData.g < .001) return groundLighting(p); // 해안 거리 0인 육지 칸
-                bool reflectionOnly = cellData.a < .25;
+                float2 shoreRG = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rg;
+                float shoreDistance = dot(shoreRG, float2(256, 1)) * (255.0 / 64.0);
+                float waterWeight = smoothstep(.14, .96, shoreDistance); // 해안 타일 양쪽에 같은 연속 가중치를 쓴다.
+                if (waterWeight <= 0) return groundLighting(p);
+                bool reflectionOnly = cellData.a < .25 || cellData.r + cellData.g < .001;
                 clip(reflectionOnly ? 1.0 : cellData.b - .5);
                 #else
                 clip(cellData.b - 0.5);
@@ -403,25 +403,33 @@ Shader "Field/WaterSurfaceWaves"
                     return half4(color, saturate(.26 * depth * _DepthStrength + shadow));
                 }
 
-                half4 reflection = 0;
-                #if defined(_STAGE_ONE_REFLECTIONS)
-                reflection = waterReflections(p, size, d, footprint, i.uv);
-                if (reflectionOnly) return reflection;
-                #endif
                 float2 inletEdge = min(p - _ShelteredInlet.xy, _ShelteredInlet.zw - p);
                 float sheltered = smoothstep(0, 3, min(inletEdge.x, inletEdge.y));
+                float edge = smoothstep(.56, 1.0, field.b);
+                half4 reflection = 0;
+                #if defined(_STAGE_ONE_REFLECTIONS)
+                reflection = waterReflections(p, size, shoreDistance, footprint, step(.75, cellData.a) * edge * (1 - sheltered));
+                if (waterWeight < 1)
+                    reflection = lerp(groundLighting(p), reflection, waterWeight);
+                if (reflectionOnly) return reflection;
+                #endif
                 if (cellData.a < .75 || sheltered >= 1)
-                    return reflection + lake(p, d, smoothstep(.56, 1.0, field.b), footprint, sheltered);
+                    return reflection + lake(p, d, edge, footprint, sheltered);
+                #if defined(_STAGE_ONE_REFLECTIONS)
+                float depth = smoothstep(1.8, min(18.0, distanceLimit), shoreDistance) * edge * .68;
+                half4 coast = half4(half3(0,.035,.12) * depth * _DepthTint.rgb * _DepthStrength,
+                                    saturate(.38 * depth * _DepthStrength));
+                #else
                 // 물가 장식 타일 앞에서 파도가 한 줄로 끊기지 않도록 위치마다 소멸 거리를 달리한다.
                 float breakup = .18 * sin(dot(p, float2(4.1, 2.7))) + .12 * sin(dot(p, float2(-2.5, 5.3)));
                 float shore = smoothstep(1.25, 2.75, d + breakup);
-                float edge = smoothstep(.56, 1.0, field.b);
                 float strength = lerp(.32,.09,smoothstep(1,18,d)) * shore * edge;
                 float depth = smoothstep(2.0, distanceLimit, d) * edge;
                 half3 highlight = half3(1.1,1,.8) * (shoreWave(p, d, footprint) * strength * _ShoreStrength * _FoamStrength)
                                   * _WaveTint.rgb;
                 half4 coast = half4(highlight + half3(0,.04,.10) * depth * _DepthTint.rgb * _DepthStrength,
                              saturate(.38 * depth * _DepthStrength));
+                #endif
                 if (sheltered > 0)
                     return reflection + lerp(coast, lake(p, d, edge, footprint, 1), sheltered);
                 return reflection + coast;
