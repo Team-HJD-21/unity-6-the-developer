@@ -81,6 +81,10 @@ PrefabInstance:
       propertyPath: enemyAbility
       value: 
       objectReference: {fileID: -5420480671651155543}
+    - target: {fileID: 3515489568824358183, guid: cc330eaf9dac4f4db48739c3f47eec57, type: 3}
+      propertyPath: syncAgentToRigidbody
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5876089001264189014, guid: cc330eaf9dac4f4db48739c3f47eec57, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

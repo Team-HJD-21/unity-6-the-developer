@@ -1,5 +1,5 @@
 // Unity Test Runner가 CU와 플레이어의 타깃 연결을 검사하고 Stage_1을 직접 열어 초기 점유와 적의 이동 목적지를 검증합니다.
-// 별도로 지정한 Initial_Stage 검사에서는 실제 호스트가 생성한 적의 타깃 변경과 이동을 확인합니다.
+// 일반 몬스터는 임시 NavMesh에서 이동 직후의 좌표를, Initial_Stage에서는 실제 호스트가 생성한 적의 타깃 변경과 이동을 확인합니다.
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,6 +21,91 @@ using UnityEngine.TestTools;
 /// </summary>
 public sealed class EnemyMovementHotfixTests
 {
+    /// <summary>일반 몬스터가 다음 물리 스텝 전에 화면과 판정 영역을 함께 이동하고 보스가 기존 이동 방식을 유지하는지 검사합니다.</summary>
+    /// <returns>빈 씬에서 재생을 시작한 뒤 위치 고정과 해제를 같은 프레임에 검사합니다.</returns>
+    [UnityTest]
+    public IEnumerator RuntimeEnemies_UseExpectedMovementAndSyncCollidersBeforeNextPhysicsStep()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+
+        int regularCount = 0;
+        int bossCount = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/Enemies/Runtime" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (!prefab.TryGetComponent<EnemyMovement>(out _))
+                continue;
+
+            // 원거리 일반 몬스터와 중간보스가 같은 부모 프리팹을 사용하므로 실제 상속 결과를 검사합니다.
+            bool isBoss = path.Contains("/Boss/");
+            var enemy = Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+            try
+            {
+                var agent = enemy.GetComponent<NavMeshAgent>();
+                Assert.That(agent.updatePosition, Is.EqualTo(isBoss), path);
+                if (isBoss)
+                    bossCount++;
+                else
+                {
+                    AssertBodyFollowsAgent(enemy, agent);
+                    regularCount++;
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(enemy);
+            }
+        }
+
+        Assert.That(regularCount, Is.GreaterThanOrEqualTo(19));
+        Assert.That(bossCount, Is.GreaterThanOrEqualTo(4));
+    }
+
+    /// <summary>위치 고정 중에는 이동하지 않고 해제 직후 본체와 각 콜라이더가 같은 거리만큼 이동하는지 검사합니다.</summary>
+    /// <param name="enemy">재생 중 생성한 일반 몬스터입니다.</param>
+    /// <param name="agent">임시 경로 위에서 이동 결과를 제공할 에이전트입니다.</param>
+    private static void AssertBodyFollowsAgent(GameObject enemy, NavMeshAgent agent)
+    {
+        var body = enemy.GetComponent<Rigidbody2D>();
+        using var navigation = new EnemyTestNavMesh(agent, Vector3.right * 5f);
+        Physics2D.SyncTransforms();
+        Vector2 origin = body.position;
+        // 원거리와 소환형에는 터렛 전용 콜라이더가 없으므로 프리팹에 있는 판정 영역만 검사합니다.
+        var colliders = enemy.GetComponentsInChildren<Collider2D>(true)
+            .Where(c => c.name == "Foot" || c.name == "HitBox" || c.name == "TurretBodyCollider").ToArray();
+        Assert.That(colliders.Any(c => c.name == "Foot"), Is.True, enemy.name);
+        Assert.That(colliders.Any(c => c.name == "HitBox"), Is.True, enemy.name);
+        if (!enemy.TryGetComponent<EnemyProjectileAbility>(out _) && !enemy.TryGetComponent<EnemySummonAbility>(out _))
+            Assert.That(colliders.Any(c => c.name == "TurretBodyCollider"), Is.True, enemy.name);
+        var centers = colliders.Select(c => (Vector2)c.bounds.center).ToArray();
+
+        // 에이전트의 계산 결과만 먼저 옮겨 두고 실제 Update에서 좌표가 반영되는 시점을 검사합니다.
+        agent.nextPosition += Vector3.right;
+        Vector2 destination = agent.nextPosition;
+        Assert.That(Vector2.Distance(origin, destination), Is.GreaterThan(0.01f));
+        var controller = enemy.GetComponent<EnemyNetworkController>();
+        var update = typeof(EnemyNetworkController).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+        var constraints = body.constraints;
+        body.constraints |= RigidbodyConstraints2D.FreezePosition;
+        update.Invoke(controller, null);
+        Assert.That(body.position, Is.EqualTo(origin));
+        body.constraints = constraints;
+        update.Invoke(controller, null);
+
+        Assert.That(Vector2.Distance(body.position, destination), Is.LessThan(0.0001f));
+        Assert.That(Vector2.Distance(enemy.transform.position, destination), Is.LessThan(0.0001f), enemy.name);
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            var collider = colliders[i];
+            Assert.That(collider.enabled, Is.True, collider.name);
+            Assert.That(collider.attachedRigidbody, Is.EqualTo(body), collider.name);
+            Vector2 expected = centers[i] + (destination - origin);
+            Assert.That(Vector2.Distance(collider.bounds.center, expected), Is.LessThan(0.0001f), collider.name);
+        }
+    }
+
     [Test]
     public void ControlUnitPrefab_UsesSharedDamageContractWithoutBecomingWeaponTurret()
     {

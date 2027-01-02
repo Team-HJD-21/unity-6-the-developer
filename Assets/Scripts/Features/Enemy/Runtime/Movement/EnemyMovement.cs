@@ -18,6 +18,8 @@ public partial class EnemyMovement : MonoBehaviour
     [Header("이동 설정")]
     [FormerlySerializedAs("rigidbody2D")]
     [SerializeField] private Rigidbody2D enemyBody;
+    [SerializeField, Tooltip("일반 몬스터의 에이전트가 계산한 이동 좌표를 키네마틱 물리 본체에 직접 반영합니다. 보스 및 중간보스는 끕니다.")]
+    private bool syncAgentToRigidbody;
     [SerializeField, Min(0f)] private float moveSpeed = 1.5f;
     [SerializeField, Min(0f)] private float moveAcceleration = 10f;
     [SerializeField, Min(0f), Tooltip("기본 슬라임 스케일에서의 최대 넉백 거리")]
@@ -94,12 +96,42 @@ public partial class EnemyMovement : MonoBehaviour
         _agent.enabled = false;
         if (enemyBody != null)
             enemyBody.bodyType = RigidbodyType2D.Kinematic;
-        _agent.updatePosition = true;
+        _agent.updatePosition = !syncAgentToRigidbody;
         _agent.updateRotation = false;
         _agent.updateUpAxis = false;
         _agent.acceleration = moveAcceleration;
         // 공격 정지는 실제 대상 콜라이더까지의 거리로 결정한다.
         _agent.stoppingDistance = 0f;
+    }
+
+    /// <summary>
+    /// 네트워크 컨트롤러가 에이전트 이동 후 매 프레임 호출합니다.
+    /// 일반 몬스터의 본체와 연결된 콜라이더를 함께 이동합니다. 물리 이동 중이거나 소환 등으로 위치가 고정되면 건너뜁니다.
+    /// </summary>
+    internal void SyncAgentPosition()
+    {
+        if (!syncAgentToRigidbody || _physicsOwnsMovement || !AgentReady || enemyBody == null ||
+            !enemyBody.simulated || enemyBody.bodyType != RigidbodyType2D.Kinematic || IsPositionFrozen)
+            return;
+
+        Vector2 position = _agent.nextPosition;
+        if (enemyBody.position.Equals(position))
+            return;
+
+        // position만 쓰면 다음 물리 스텝까지 Transform이 뒤처집니다. Slide의 즉시 이동으로 두 좌표를 함께 갱신합니다.
+        // 이미 경로 탐색과 넉백 검사로 정한 위치이므로 추가 이동이나 충돌 보정이 생기지 않게 합니다.
+        var movement = new Rigidbody2D.SlideMovement
+        {
+            useSimulationMove = false,
+            maxIterations = 1,
+            gravity = Vector2.zero,
+            surfaceUp = Vector2.up,
+            surfaceAnchor = Vector2.zero
+        };
+        movement.SetLayerMask(0);
+        movement.SetStartPosition(position);
+        // 속도와 중력이 모두 0이므로 양수인 시간 인수는 이동량에 영향을 주지 않습니다.
+        enemyBody.Slide(Vector2.zero, 1f, movement);
     }
 
     internal void EnableAgentMovement()
