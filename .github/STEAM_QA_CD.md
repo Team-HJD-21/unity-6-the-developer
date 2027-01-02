@@ -30,3 +30,9 @@ SteamCMD는 별도 폴더에서 실행하고 빌드 전용 계정으로 첫 로�
 4. SteamPipe가 앱 `4336820`, 디포 `4336821`에 업로드하며 `SetLive` 대상으로 `qa-coop`을 지정한다. GitHub 실행 요약에서 BuildID를 얻어 Steamworks `qa-coop`에 현재 적용된 BuildID와 대조한다.
 5. 두 테스터가 Steam 라이브러리의 **속성 → 게임 버전 및 베타**에서 비밀번호를 입력하고 `qa-coop`을 선택한다. 각 PC의 `steamapps/appmanifest_4336820.acf`에서 `buildid`를 확인한 뒤 실행, 초대, 합류, 출격을 확인한다.
 6. 검수를 끝낸 빌드를 `default`에 적용할 때는 Steamworks에서 같은 BuildID를 선택하고 게시한다. 롤백도 Steamworks에서 이전에 확인한 BuildID를 해당 브랜치에 다시 적용한다. [SteamPipe 빌드 활성화](https://partner.steamgames.com/doc/sdk/uploading)
+
+## macOS 플레이어 검증
+
+수동 배포 입력 `verify_macos`를 켜면 같은 `release_sha`의 Stage 1 씬 목록으로 Mono 기반 macOS Universal 플레이어도 빌드한다. Unity가 만든 `TheDeveloper.app`의 실행 파일과 `libsteam_api.dylib`에 Intel x64와 Apple Silicon arm64가 모두 있는지 검사하고 Unity Build GUID를 실행 요약에 남긴다. 작업은 기존 GitHub 표준 Ubuntu 러너에서 실행한다. [GameCI 빌드 대상](https://game.ci/docs/github/builder/)
+
+Mac 검증 결과는 러너 안에 둔다. SteamPipe 배포는 Windows 디포 `4336821`을 대상으로 한다. macOS의 Steam 제공에는 macOS 전용 디포 `4336822`, QA 테스터 패키지의 디포 권한, `TheDeveloper.app` 실행 옵션, Developer ID 서명 및 Apple 공증이 필요하다. 준비되면 두 플랫폼이 같은 Git SHA를 쓰도록 두 디포를 하나의 SteamPipe 빌드로 게시하고 Mac Steam 클라이언트에서 설치 및 실행을 검증한다. [Steam 운영체제 설정](https://partner.steamgames.com/doc/store/application/platforms), [Steam 디포 설정](https://partner.steamgames.com/doc/store/application/depots)
