@@ -191,9 +191,10 @@ public partial class EnemyNetworkController : NetworkBehaviour
         _agentMovement?.TickKnockback();
     }
 
-    /// <summary>스폰 충돌 유예를 갱신하고 서버에서 사망 페이드 종료 후 제거한다.</summary>
+    /// <summary>에이전트 이동을 물리 본체에 반영하고 스폰 충돌 유예와 서버의 사망 후 제거 시점을 갱신합니다.</summary>
     private void Update()
     {
+        _agentMovement?.SyncAgentPosition();
         UpdateSpawnFootDelay();
 
         if (!IsSpawned || !IsServer || _deathStartedAt.Value < 0d || _deathDespawnRequested)

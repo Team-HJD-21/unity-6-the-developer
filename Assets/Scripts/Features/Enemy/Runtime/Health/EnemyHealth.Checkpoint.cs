@@ -10,6 +10,7 @@ public partial class EnemyHealth
     {
         if (maximum != MaxHealth || health <= 0 || health > maximum) throw new InvalidDataException("Saved enemy health does not match its prefab.");
         currentHealth = health; _isDead = false; _isActive = active;
+        RefreshHealingEligibility();
     }
     internal bool CheckpointDamageActive => _isActive;
 }
