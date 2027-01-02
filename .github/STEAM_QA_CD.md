@@ -29,10 +29,25 @@ SteamCMD는 별도 폴더에서 실행하고 빌드 전용 계정으로 첫 로�
 
 1. [release/demo](https://github.com/Team-HJD/unity-6-the-developer/tree/release/demo)에서 배포할 최신 커밋의 SHA 40자리를 복사한다.
 2. [Steam QA Deploy](https://github.com/Team-HJD/unity-6-the-developer/actions/workflows/steam-qa.yml)에서 `main`을 선택하고 `release_sha`에 SHA를 넣는다. GitHub는 기본 브랜치에 워크플로를 추가한 뒤 수동 실행을 제공한다. [GitHub 수동 실행 문서](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
-3. 승인 후 Unity EditMode 테스트, Stage 1 Windows 64비트 빌드와 후보 검사를 실행한다. 승인 대기 중 `release/demo`가 이동했으면 새 SHA로 실행을 다시 요청한다. 검증만 하려면 실행 전에 `verify_only`를 켠다. 이때 선택한 Mac 검증까지 끝나면 SteamCMD 설치와 업로드를 건너뛰며 기존 Steam BuildID를 유지한다. 기본값은 업로드를 포함한다.
+3. 승인 후 아래 QA 검사, Stage 1 Windows 64비트 빌드와 후보 검사를 실행한다. 승인 대기 중 `release/demo`가 이동했으면 새 SHA로 다시 요청한다. 검증만 하려면 실행 전에 `verify_only`를 켠다. 이때 선택한 Mac 검증까지 끝나면 SteamCMD 설치와 업로드를 건너뛰며 기존 Steam BuildID를 유지한다. 기본값은 업로드를 포함한다.
 4. SteamPipe가 앱 `4336820`, 디포 `4336821`에 업로드하며 `SetLive` 대상으로 `qa-coop`을 지정한다. GitHub 실행 요약에서 BuildID를 얻어 Steamworks `qa-coop`에 현재 적용된 BuildID와 대조한다.
 5. 두 테스터가 Steam 라이브러리의 **속성 → 게임 버전 및 베타**에서 비밀번호를 입력하고 `qa-coop`을 선택한다. 각 PC의 `steamapps/appmanifest_4336820.acf`에서 `buildid`를 확인한 뒤 실행, 초대, 합류, 출격을 확인한다.
 6. 검수를 끝낸 빌드를 `default`에 적용할 때는 Steamworks에서 같은 BuildID를 선택하고 게시한다. 롤백도 Steamworks에서 이전에 확인한 BuildID를 해당 브랜치에 다시 적용한다. [SteamPipe 빌드 활성화](https://partner.steamgames.com/doc/sdk/uploading)
+
+## 비공개 QA 검사와 전체 회귀 검사
+
+기본 실행은 첫 수동 검수에서 사용한 네 테스트 클래스를 실행한다. 같은 작업의 테스트와 Windows 빌드가 같은 Windows Mono 지원 Ubuntu 이미지와 프로젝트 폴더를 쓴다. 실행이 끝나면 가상 머신은 폐기된다.
+
+| 모드 | 테스트 클래스 | 통과 하한 | 확인 범위 |
+| --- | --- | ---: | --- |
+| EditMode | `DemoSessionLogTests` | 8 | 진단 로그 활성화 조건과 저장 |
+| EditMode | `SteamDemoLaunchTests` | 3 | 시작 옵션, 씬 목록과 빌드 식별자 |
+| EditMode | `PlatformEntryTests` | 5 | 로그인 전후 시작 흐름과 초대 처리 |
+| PlayMode | `NgoNetworkSessionTests` | 5 | 로컬 NGO 호스트 시작, 종료, 소유권 |
+
+[결과 검사](scripts/Assert-SteamQaTests.ps1)는 두 모드의 NUnit XML과 클래스별로 통과한 고유 테스트 수를 확인한다. 결과 누락, 미실행, 건너뜀, 실패 또는 수량 부족 시 업로드가 중단된다. 이 검사는 실제 Steam 계정 두 개로 접속하는 테스트를 대신하지 않는다.
+
+전체 EditMode를 별도로 검증할 때는 같은 SHA로 `verify_only`와 `full_editmode`를 모두 켠다. `full_editmode`만 켜면 전체 검사까지 통과한 경우에만 `qa-coop`에 올린다. 기본 QA 검사만 통과한 결과를 전체 게임 검증으로 기록하지 않는다.
 
 ## macOS 플레이어 검증
 
