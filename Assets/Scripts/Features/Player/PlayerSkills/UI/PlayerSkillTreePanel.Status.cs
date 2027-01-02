@@ -70,13 +70,19 @@ public sealed partial class PlayerSkillTreePanel
                 }
             }
         }
-        Box(stats.Find("Experience Value"), 129, 12, 135, 32);
-        Box(stats.Find("Level Value"), 16, 12, 98, 32);
+        var level = stats.Find("Level Value").GetComponent<TMP_Text>();
+        var experience = stats.Find("Experience Value").GetComponent<TMP_Text>();
+        Box(level.transform, 16, 12, 80, 32);
+        Box(experience.transform, 108, 12, 156, 32); // 다섯 자리 경험치도 레벨과 12만큼 띄운다.
+        level.alignment = TextAlignmentOptions.Left;
+        experience.alignment = TextAlignmentOptions.Right;
+        experience.wordSpacing = -65;
+        experience.fontSizeMin = 10;
+        experience.fontSizeMax = 15;
         Box(stats.Find("Experience Track"), 16, 52, 248, 9);
         Box(stats.Find("Health Label"), 16, 80, 65, 32);
         Box(stats.Find("Health Value"), 83, 80, 181, 32);
         Box(stats.Find("Health Track"), 16, 120, 248, 9);
-        stats.Find("Experience Value").GetComponent<TMP_Text>().fontSizeMax = 15;
         Box(weapon.Find("Previous Weapon Button"), 16, 39, 36, 38);
         Box(weapon.Find("Next Weapon Button"), 256, 39, 36, 38);
         Box(weapon.Find("Weapon Title"), 56, 39, 196, 38);

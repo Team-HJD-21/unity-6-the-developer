@@ -20,6 +20,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
     private volatile bool rebuildPending;
     private int profileChangePending;
     private Texture2D field;
+    private StageOneWaterReflections reflections;
     private Sprite surface;
     private Material waves;
     private SpriteRenderer overlay;
@@ -53,6 +54,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
             ReleaseOverlay();
             if (Application.IsPlaying(gameObject) || (activeProfile && previewInEditMode)) BuildOverlay(activeProfile);
         }
+        reflections?.UpdateLighting(waves);
         if (propertiesPending)
         {
             if (waves && activeProfile) activeProfile.Apply(waves);
@@ -134,6 +136,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
             queue.Enqueue(index);
         }
 
+        bool stageOne = gameObject.scene.path == Map.StageOneLighting.ScenePath && flowArea == null;
         var pixels = new Color32[tiles.Length];
         for (int i = 0; i < tiles.Length; i++)
         {
@@ -143,6 +146,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
             {
                 int d = Mathf.Clamp(Mathf.RoundToInt(distance[i] * 64), 0, ushort.MaxValue);
                 byte flow = river ? (byte)Mathf.RoundToInt(255f * RiverWeight(new Vector2(cell.x + .5f, cell.y + .5f))) : ocean[i] ? (byte)255 : (byte)128;
+                if (stageOne && !ground[i] && tiles[i] && wet == 0) flow = 0; // 물가 장식 칸은 파도 없이 반사만 그린다.
                 pixels[i] = new Color32((byte)(d >> 8), (byte)(d & 255), wet, flow);
             }
             else
@@ -158,8 +162,9 @@ public sealed class WaterFlowSurface : MonoBehaviour
         surface = Sprite.Create(field, new Rect(0, 0, width, height), Vector2.zero, 1, 0, SpriteMeshType.FullRect);
         waves = new Material(shader);
         waves.SetFloat("_Speed", cellsPerSecond);
-        if (gameObject.scene.path == "Assets/Scenes/Gameplay/Stage_1.unity")
+        if (stageOne)
         {
+            reflections = new StageOneWaterReflections(waves, map, bounds, pixels);
             waves.SetFloat("_PondFish", 1f);
             // 좁은 수로가 시작되기 전의 넓은 물웅덩이에만 반짝임을 적용한다.
             waves.SetVector("_ShelteredInlet",
@@ -187,6 +192,11 @@ public sealed class WaterFlowSurface : MonoBehaviour
         var renderer = GetComponent<TilemapRenderer>();
         overlay.sortingLayerID = renderer.sortingLayerID;
         overlay.sortingOrder = flowArea == null ? renderer.sortingOrder + 1 : overlaySortingOrder;
+        if (stageOne && groundMap.TryGetComponent<TilemapRenderer>(out var groundRenderer))
+        {
+            overlay.sortingLayerID = groundRenderer.sortingLayerID;
+            overlay.sortingOrder = groundRenderer.sortingOrder + 1; // 같은 거리장으로 지면 위에 구름 그림자도 그린다.
+        }
 
         static byte Encode(float value) => (byte)Mathf.RoundToInt(Mathf.Clamp01(value) * 255f);
 
@@ -266,7 +276,7 @@ public sealed class WaterFlowSurface : MonoBehaviour
 
     private void OnTilesChanged(Tilemap map, Unity.Collections.NativeArray<Vector3Int> positions)
     {
-        if (map == GetComponent<Tilemap>() || map == (land ? land : FindLand(GetComponent<Tilemap>())))
+        if (map == reflections?.Trees || map == GetComponent<Tilemap>() || map == (land ? land : FindLand(GetComponent<Tilemap>())))
             QueueRebuild();
     }
 
@@ -293,6 +303,9 @@ public sealed class WaterFlowSurface : MonoBehaviour
             overlay.enabled = false;
             Release(overlay.gameObject);
         }
+        reflections?.RestoreTrees();
+        Release(reflections?.Canopy);
+        reflections = null;
         Release(waves);
         Release(surface);
         Release(field);

@@ -3,7 +3,8 @@ guid: 2390dbdd95487d84da67cd32be5b8a24
 ShaderImporter:
   externalObjects: {}
   defaultTextures: []
-  nonModifiableTextures: []
+  nonModifiableTextures:
+  - _SkyNoise: {fileID: 2800000, guid: 67c5661c08b059d4bafff6bda0b50856, type: 2}
   userData: 
   assetBundleName: 
   assetBundleVariant: 

@@ -3,6 +3,9 @@ Shader "Field/WaterSurfaceWaves"
     Properties
     {
         [PerRendererData] _MainTex ("Distance", 2D) = "white" {}
+        [HideInInspector][NonModifiableTextureData] _SkyNoise ("Sky noise", 2D) = "gray" {}
+        [HideInInspector] _Canopy ("Shore canopy", 2D) = "black" {}
+        [HideInInspector] _FieldSky ("Field sky", Vector) = (0,0,0,0)
         _Speed ("Cells per second", Float) = 1.5
         _PondFish ("Pond fish shadows", Float) = 0
         _PondFishSizeRange ("Pond fish size range", Vector) = (.7,1.35,0,0)
@@ -37,6 +40,7 @@ Shader "Field/WaterSurfaceWaves"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local _ _STAGE_ONE_REFLECTIONS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -276,6 +280,130 @@ Shader "Field/WaterSurfaceWaves"
                 return half4(light + waterColor, depthOpacity);
             }
 
+            #if defined(_STAGE_ONE_REFLECTIONS)
+            TEXTURE2D(_SkyNoise);
+            SAMPLER(sampler_SkyNoise);
+            TEXTURE2D(_Canopy);
+            SAMPLER(sampler_Canopy);
+            float4 _FieldSky; // 새벽, 노을, 달빛, 흐린 날씨
+
+            float skyNoise(float2 p)
+            {
+                float2 t = smoothstep(0, 1, frac(p));
+                return SAMPLE_TEXTURE2D_LOD(_SkyNoise, sampler_SkyNoise, (floor(p) + t + .5) / 512, 0).r; // 격자점 사이의 보간은 필터에 맡긴다.
+            }
+
+            float cloudCover(float2 p, float time)
+            {
+                float2 sky = (p - time * float2(.36, .08)) * float2(.066, .13);
+                float cloud = skyNoise(sky) * .72 + skyNoise(sky * 2.46 + 17) * .28;
+                return .42 * smoothstep(.42, .69, cloud) + .58 * smoothstep(.58, .65, cloud);
+            }
+
+            half4 groundLighting(float2 p)
+            {
+                float shade = cloudCover(p, _Time.y);
+                float sun = (1 - _FieldSky.w) * (1 - _FieldSky.z);
+                float flecks = smoothstep(.56, .86, skyNoise(p * float2(.84, 1.16)));
+                float glow = (1 - shade) * (.76 + .24 * flecks);
+                half3 light = half3(.09,.078,.03) * glow;
+                light += half3(.18,.033,.056) * _FieldSky.x;
+                light += half3(.56,.105,.016) * _FieldSky.y * (.58 + .42 * glow);
+                light *= sun;
+                light += half3(.015,.125,.47) * _FieldSky.z * (.9 - .38 * shade);
+                float shadow = (.145 * shade + .07 * _FieldSky.x + .24 * _FieldSky.y) * sun;
+                shadow += .12 * _FieldSky.z + .04 * _FieldSky.w;
+                return half4(light, shadow);
+            }
+
+            half3 coastalFoam(float2 p, float d, float footprint, float drift, float time)
+            {
+                float rain = _FieldSky.w;
+                float width = max(.11, footprint);
+                float visibility = min(1, .125 / width);
+                float ripples = smoothstep(.77, .95, drift) * step(.91, hashLake(floor(p * float2(1.5, 8))));
+                float strength = .11 * ripples * smoothstep(1.2, 2.6, d);
+                UNITY_BRANCH if (d > .64 && d < 15) // 포말이 완전히 사라지는 구간에도 잔물결은 남긴다.
+                {
+                    float nearBank = 1 - smoothstep(.85, 3.8, d);
+                    float spacing = max(1.5, _ShoreSpacing);
+                    float travel = time * _Speed;
+                    float bend = .26 * sin(dot(p, float2(.59, .41))) + .36 * (drift - .5);
+                    float phase = frac((d + travel + bend) / spacing);
+                    float offset = (phase - .5) * spacing; // 양수 쪽이 해안으로 밀려가는 파도 뒤편이다.
+                    float crest = 1 - smoothstep(.04, width * 1.55, abs(offset));
+                    float patches = skyNoise(p * float2(.74, .93) + float2(.16, -.09) * time);
+                    float gaps = smoothstep(.38 + .10 * nearBank, .69, patches + .09 * rain);
+                    float spray = 0;
+                    if (nearBank > 0)
+                    {
+                        float grain = hashLake(floor(p * 8));
+                        float wake = smoothstep(.02, .18, offset) * (1 - smoothstep(.22, .68, offset));
+                        spray = step(.81 - .18 * nearBank, grain) * wake * nearBank;
+                    }
+                    float echo = 0;
+                    if (rain > 0)
+                    {
+                        echo = 1 - smoothstep(.04, width * 1.35, abs(offset + spacing * .5));
+                        echo += 1 - smoothstep(.04, width * 1.35, abs(offset - spacing * .5));
+                    }
+                    float foam = (crest + rain * .55 * echo) * gaps + .65 * spray * smoothstep(.27, .6, patches);
+                    float fade = smoothstep(.64, 1.06, d) * (1 - smoothstep(5, 15, d));
+                    strength += foam * fade * (.29 + .3 * nearBank);
+                }
+                half3 tint = lerp(half3(1.48, 1.15, .94), half3(1.95, .93, .51),
+                                  saturate(.55 * _FieldSky.x + _FieldSky.y) * (1 - rain));
+                tint = lerp(tint, half3(.46, .61, .79), _FieldSky.z);
+                return tint * strength * visibility * (1 + .22 * rain) * _ShoreStrength * _FoamStrength * _WaveTint.rgb;
+            }
+
+            half4 waterReflections(float2 p, float2 size, float d, float footprint, float ocean)
+            {
+                float time = floor(_Time.y * 12) / 12;
+                float drift = skyNoise(p * float2(.32, .87) - time * .21);
+                float swell = sin(p.y * 4.2 + p.x * .76 - time * 1.8 + 4 * drift);
+                float ripple = sin(p.y * 12.1 - p.x * 1.53 + time * 2.6 + 6 * drift);
+                float2 warp = float2(.18 * swell + .12 * ripple, .11 * ripple + .05 * swell);
+                float haze = cloudCover(p + 2.6 * warp, time);
+                float light = smoothstep(.84, .99, .56 * swell + .44 * ripple)
+                              * smoothstep(.48, .76, drift);
+                light *= (1 - _FieldSky.w) * (1 - smoothstep(.08, .23, footprint)) * (1 - .75 * haze);
+
+                // 지형은 해안 거리장을 따라 비추고 수관은 같은 물결로 흔든다.
+                float shore = max(0, d - .5 + warp.y * .75);
+                float bank = 1 - smoothstep(.04, 1.02, shore);
+                float leaves = 0;
+                UNITY_BRANCH if (shore < 4.5)
+                {
+                    half tree = SAMPLE_TEXTURE2D_LOD(_Canopy, sampler_Canopy, (p + warp) / size, 0).r;
+                    leaves = saturate(tree * 6.1) * (1 - smoothstep(1.2, 4.5, shore));
+                }
+                float openWater = (1 - .51 * bank) * (1 - leaves);
+                half3 skyLight = half3(.016,.037,.055) + half3(.44,.225,.145) * haze;
+                float dawn = _FieldSky.x * (1 - _FieldSky.w);
+                float dusk = _FieldSky.y * (1 - _FieldSky.w);
+                float moon = _FieldSky.z;
+                skyLight *= 1 - .55 * _FieldSky.w;
+                skyLight += half3(.53,.048,.085) * dawn * (.56 + haze);
+                float afterglow = saturate(haze + .07 * ripple);
+                half3 sunset = lerp(half3(.38,.055,.22), half3(1,.22,.235), afterglow);
+                skyLight = lerp(skyLight, sunset, dusk);
+                skyLight = lerp(skyLight, half3(.035,.09,.24) + half3(.18,.14,.22) * haze, moon);
+                half3 sparkle = lerp(half3(1.5,1.18,.69), half3(1,.54,.18), dusk + .6 * dawn);
+                sparkle = lerp(sparkle, half3(.78,.92,1), moon);
+                half3 reflected = skyLight * openWater;
+                reflected += half3(.063,.041,.019) * bank + half3(.018,.097,.061) * leaves;
+                float shallows = bank * (1 - .7 * moon) * (1 - .55 * dusk);
+                reflected += half3(.003, .027, .019) * shallows * ocean;
+                const float reflectionStrength = .55; // 해안과 연못 모두 바탕 물색이 남도록 반사광과 그림자를 함께 낮춘다.
+                reflected = reflected * reflectionStrength + sparkle * light * openWater * .65;
+                UNITY_BRANCH if (ocean > 0) reflected += ocean * coastalFoam(p, d, footprint, drift, time);
+                float twilight = (.39 + .055 * afterglow) * dusk + .13 * moon + .082 * dawn;
+                float shadow = .126 * bank + .31 * leaves + twilight * lerp(.45, 1, openWater);
+                return half4(reflected, shadow * reflectionStrength);
+            }
+            #endif
+
             half4 frag(Varyings i) : SV_Target
             {
                 if (_Downstream > .5) return downstreamFrag(i);
@@ -283,8 +411,19 @@ Shader "Field/WaterSurfaceWaves"
                 float2 cell = i.uv * size;
                 float footprint = max(fwidth(cell.x), fwidth(cell.y));
                 float2 p = (floor(cell * 8) + 0.5) / 8;
+                #if defined(_STAGE_ONE_REFLECTIONS)
+                float2 shoreRG = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rg;
+                float shoreDistance = dot(shoreRG, float2(256, 1)) * (255.0 / 64.0);
+                float waterWeight = smoothstep(.14, .96, shoreDistance); // 해안 타일 양쪽에 같은 연속 가중치를 쓴다.
+                UNITY_BRANCH if (waterWeight <= 0) return groundLighting(p);
+                #endif
                 float4 cellData = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, (floor(p)+0.5)/size);
+                #if defined(_STAGE_ONE_REFLECTIONS)
+                bool reflectionOnly = cellData.a < .25 || cellData.r + cellData.g < .001;
+                clip(reflectionOnly ? 1.0 : cellData.b - .5);
+                #else
                 clip(cellData.b - 0.5);
+                #endif
                 float3 field = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, p/size).rgb;
                 float d = dot(field.rg, float2(256,1)) * (255.0/64.0);
                 float distanceLimit = max(2.01, _DepthDistance);
@@ -315,21 +454,34 @@ Shader "Field/WaterSurfaceWaves"
 
                 float2 inletEdge = min(p - _ShelteredInlet.xy, _ShelteredInlet.zw - p);
                 float sheltered = smoothstep(0, 3, min(inletEdge.x, inletEdge.y));
+                float edge = smoothstep(.56, 1.0, field.b);
+                half4 reflection = 0;
+                #if defined(_STAGE_ONE_REFLECTIONS)
+                reflection = waterReflections(p, size, shoreDistance, footprint, step(.75, cellData.a) * edge * (1 - sheltered));
+                UNITY_BRANCH if (waterWeight < 1)
+                    reflection = lerp(groundLighting(p), reflection, waterWeight);
+                if (reflectionOnly) return reflection;
+                #endif
                 if (cellData.a < .75 || sheltered >= 1)
-                    return lake(p, d, smoothstep(.56, 1.0, field.b), footprint, sheltered);
+                    return reflection + lake(p, d, edge, footprint, sheltered);
+                #if defined(_STAGE_ONE_REFLECTIONS)
+                float depth = smoothstep(1.8, min(18.0, distanceLimit), shoreDistance) * edge * .68;
+                half4 coast = half4(half3(0,.035,.12) * depth * _DepthTint.rgb * _DepthStrength,
+                                    saturate(.38 * depth * _DepthStrength));
+                #else
                 // 물가 장식 타일 앞에서 파도가 한 줄로 끊기지 않도록 위치마다 소멸 거리를 달리한다.
                 float breakup = .18 * sin(dot(p, float2(4.1, 2.7))) + .12 * sin(dot(p, float2(-2.5, 5.3)));
                 float shore = smoothstep(1.25, 2.75, d + breakup);
-                float edge = smoothstep(.56, 1.0, field.b);
                 float strength = lerp(.32,.09,smoothstep(1,18,d)) * shore * edge;
                 float depth = smoothstep(2.0, distanceLimit, d) * edge;
                 half3 highlight = half3(1.1,1,.8) * (shoreWave(p, d, footprint) * strength * _ShoreStrength * _FoamStrength)
                                   * _WaveTint.rgb;
                 half4 coast = half4(highlight + half3(0,.04,.10) * depth * _DepthTint.rgb * _DepthStrength,
                              saturate(.38 * depth * _DepthStrength));
+                #endif
                 if (sheltered > 0)
-                    return lerp(coast, lake(p, d, edge, footprint, 1), sheltered);
-                return coast;
+                    return reflection + lerp(coast, lake(p, d, edge, footprint, 1), sheltered);
+                return reflection + coast;
             }
             ENDHLSL
         }

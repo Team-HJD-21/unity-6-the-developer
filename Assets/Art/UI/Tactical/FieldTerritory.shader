@@ -337,6 +337,8 @@ Shader "The Developer/World/FieldTerritory"
             half4 Frag(Varyings input):SV_Target
             {
                 float proximity = Proximity(input.world);
+                UNITY_BRANCH if (proximity <= 0 && (input.uv.z <= .5 || input.uv.z > 1.5))
+                    return 0; // 점유 파동은 관찰 거리 밖에서도 표시될 수 있다.
                 if (_LandBounds.z > 0)
                 {
                     float2 land = (input.world - _LandBounds.xy) / _LandBounds.zw;
