@@ -1,17 +1,19 @@
+// 행동 루프에서 대표가 갱신을 요청하면 분대원별 감지 거리와 분대 규칙에 따라 목표를 선택합니다.
+// 목표 배정에 성공하면 공격 인원을 갱신하고 같은 목표를 모든 분대원에게 전달합니다.
 using System.Collections.Generic;
 using UnityEngine;
 using RuntimeTargetSelector = TeamHJD.Game.Enemies.Targeting.EnemyTargetSelector;
 using TeamHJD.Game.Presentation.Scene;
 
 /// <summary>
-/// 함께 행동하는 적의 소속과 공동 목표를 보관한다.
-/// 목표 선택은 분대 단위로 수행하고, 구성원에게 같은 목표 Transform을 전달한다.
-/// 집계 제외 구성원도 목표를 공유하며 공격 인원에는 포함하지 않는다.
+/// 함께 행동하는 적의 소속과 공동 목표를 관리합니다.
+/// 집계 제외 구성원도 목표를 공유하며 공격 인원에는 포함하지 않습니다.
 /// </summary>
 public class EnemySquad
 {
     // 상수와 공통 식별자
     private const float RetargetInterval = 1.0f;
+    private const double PlayerDetectionInterval = 0.1d;
     private const double AggroCheckInterval = 0.2d;
 
     // 실행 중 참조와 상태
@@ -20,6 +22,8 @@ public class EnemySquad
     private readonly EnemySquadMode _squadMode;
     private readonly EnemyTargetRule _targetRule;
     private float _nextSearchTime;
+    // 분대 대표가 교체되어도 다음 감지 시각(필드 시간, 초)을 유지합니다.
+    private double _nextPlayerDetectionTime;
     private double _nextAggroCheckTime;
     private EnemyController _representative;
 
@@ -167,7 +171,7 @@ public class EnemySquad
 
     /// <summary>
     /// 전달받은 목표에 우선 배정하고, 실패하면 분대 중심에서 허용 대상을 검색한다.
-    /// 일반 분대는 시설을 검색하며 플레이어 전환은 감지 이벤트로 처리한다.
+    /// 일반 분대는 시설을 검색하며 플레이어 전환은 분대원의 거리 감지로 처리합니다.
     /// </summary>
     /// <returns>선택되거나 유지된 공동 목표가 있으면 true.</returns>
     public bool SetTarget(
@@ -256,10 +260,15 @@ public class EnemySquad
         }
     }
 
-    /// <summary>대표 구성원이 플레이어 어그로의 거리 해제와 목표가 없을 때의 재검색을 처리한다.</summary>
+    /// <summary>대표 구성원이 플레이어 감지와 어그로 해제, 목표가 없을 때의 재검색을 처리합니다.</summary>
+    /// <param name="requester">행동 루프에서 갱신을 요청한 분대원입니다.</param>
     public void RefreshTarget(EnemyController requester)
     {
         if (!ReferenceEquals(_representative, requester))
+            return;
+
+        if (_targetRule != EnemyTargetRule.TurretOnly && _target?.TargetType != TargetType.Player &&
+            TryDetectPlayer(requester))
             return;
 
         if (_target != null)
@@ -289,7 +298,49 @@ public class EnemySquad
 
     // 내부 처리
 
-    /// <summary>확인 가능한 모든 활성 구성원의 어그로 유지 범위를 플레이어가 벗어났는지 반환한다.</summary>
+    /// <summary>대표는 검사 시점만 결정하며 실제 감지 범위는 활성 구성원마다 따로 확인합니다.</summary>
+    /// <param name="representative">필드 시간을 제공하는 현재 대표입니다.</param>
+    /// <returns>감지한 플레이어에게 분대 인원을 배정했으면 true입니다.</returns>
+    private bool TryDetectPlayer(EnemyController representative)
+    {
+        double now = FieldSimulationTime.Seconds(representative);
+        if (now < _nextPlayerDetectionTime)
+            return false;
+
+        // 첫 검사는 즉시 실행하고 이후 검사 시점을 분산합니다. 전투 난수 시퀀스는 소비하지 않습니다.
+        double delay = _nextPlayerDetectionTime == 0d
+            ? (1 + Mathf.Abs(representative.GetInstanceID() % 10)) * PlayerDetectionInterval / 10
+            : PlayerDetectionInterval;
+        _nextPlayerDetectionTime = now + delay;
+
+        var players = TargetableComponent.ActivePlayers;
+        for (int i = 0; i < players.Count; i++)
+        {
+            TargetableComponent player = players[i];
+            if (player == null || !player.CanBeTargeted)
+                continue;
+
+            foreach (EnemyController member in _members)
+            {
+                if (member == null || !member.isActiveAndEnabled)
+                    continue;
+
+                EnemyPlayerSensor sensor = member.PlayerSensor;
+                if (sensor == null || !sensor.CanDetectPlayer(player))
+                    continue;
+
+                if (TryPrioritizePlayer(member, player))
+                    return true;
+
+                // 포화 여부는 분대 전체에 같으므로 다른 구성원으로 재시도하지 않고 다음 후보를 봅니다.
+                break;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>확인 가능한 모든 활성 구성원의 어그로 유지 범위를 플레이어가 벗어났는지 반환합니다.</summary>
     private bool IsPlayerOutsideAggroRange()
     {
         Transform targetTransform = _target.TargetTransform;
