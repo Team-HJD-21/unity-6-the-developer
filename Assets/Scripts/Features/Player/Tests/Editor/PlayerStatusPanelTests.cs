@@ -514,6 +514,32 @@ public sealed class PlayerStatusPanelTests
     }
 
     [UnityTest]
+    public IEnumerator LevelAndExperienceFitTogether()
+    {
+        Assert.That(_panel.TryOpen(), Is.True);
+        var xp = _player.GetComponent<PlayerExperience>();
+        var level = Field<TMP_Text>("_levelValue");
+        var experience = Field<TMP_Text>("_experienceValue");
+        yield return null;
+        foreach (var (target, toNext) in new[] { (1, 0), (8, 70), (99, 1), (100, 0) })
+        {
+            int amount = (int)xp.RemainingToLevel(toNext > 0 ? target + 1 : target) - toNext;
+            if (amount > 0) Assert.That(xp.AddExperience(amount), Is.True);
+            Invoke("RefreshValues"); // 경험치 변경 직후 같은 프레임에서 표시를 갱신한다.
+            Canvas.ForceUpdateCanvases();
+            level.ForceMeshUpdate();
+            experience.ForceMeshUpdate();
+            Assert.That(level.text, Is.EqualTo($"LV. {target:00}"));
+            Assert.That(experience.text, Is.EqualTo(xp.IsMaximumLevel ? "XP MAX" : $"{xp.ExperienceInLevel} / {xp.RequiredExperience} XP"));
+            Assert.That(experience.textInfo.lineCount, Is.EqualTo(1));
+            Assert.That(experience.isTextOverflowing, Is.False);
+            float left = level.rectTransform.anchoredPosition.x + level.textBounds.max.x;
+            float right = experience.rectTransform.anchoredPosition.x + experience.textBounds.min.x;
+            Assert.That(right - left, Is.GreaterThanOrEqualTo(11f), $"LV. {target}"); // 폰트 외곽에 1 단위 오차를 허용한다.
+        }
+    }
+
+    [UnityTest]
     public IEnumerator DebugLevel100GrantsOnlyMissingExperienceAndLeavesRewardsUnclaimed()
     {
         var experience = _player.GetComponent<PlayerExperience>();
