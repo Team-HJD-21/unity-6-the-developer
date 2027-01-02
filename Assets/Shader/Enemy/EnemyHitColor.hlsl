@@ -1,6 +1,10 @@
 #ifndef THEDEVELOPER_ENEMY_HIT_COLOR_INCLUDED
 #define THEDEVELOPER_ENEMY_HIT_COLOR_INCLUDED
 
+// 발끝의 색과 최대 혼합량은 공통 서리와 보스의 발목 경계에서 함께 사용합니다.
+#define ENEMY_FROST_COLOR half3(0.58h, 0.88h, 1.0h)
+#define ENEMY_FROST_RIM_STRENGTH 0.35h
+
 half3 ApplyEnemyCryoTint(
     half3 color,
     half amount,
@@ -28,8 +32,8 @@ half3 ApplyEnemyCryoFrost(half3 color, float2 uv, half cryoAmount, float sweepPr
     half sweep = 1.0h - smoothstep(0.035, 0.13, distanceToFront);
     half glint = step(0.72, frac(column * 0.618)) *
         (1.0h - smoothstep(0.012, 0.045, distanceToFront));
-    half strength = saturate(rim * 0.35h + sweep * 0.46h + glint * 0.26h);
-    return lerp(color, half3(0.58h, 0.88h, 1.0h), strength * cryoAmount);
+    half strength = saturate(rim * ENEMY_FROST_RIM_STRENGTH + sweep * 0.46h + glint * 0.26h);
+    return lerp(color, ENEMY_FROST_COLOR, strength * cryoAmount);
 }
 
 #endif

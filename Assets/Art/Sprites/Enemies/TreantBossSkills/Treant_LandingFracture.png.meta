@@ -1,0 +1,529 @@
+fileFormatVersion: 2
+guid: 5dc4c8505a6f07841b7a79ded471aeb6
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 5123231550675007311
+    second: Treant_LandingFracture_0
+  - first:
+      213: -7087104018035449171
+    second: Treant_LandingFracture_1
+  - first:
+      213: 4014050823464582001
+    second: Treant_LandingFracture_2
+  - first:
+      213: 7496009102760991595
+    second: Treant_LandingFracture_3
+  - first:
+      213: -8471395148032810848
+    second: Treant_LandingFracture_4
+  - first:
+      213: -3230831010059510993
+    second: Treant_LandingFracture_5
+  - first:
+      213: -8280475310121104628
+    second: Treant_LandingFracture_6
+  - first:
+      213: 5382786728634765998
+    second: Treant_LandingFracture_7
+  - first:
+      213: -5747186113278649860
+    second: Treant_LandingFracture_8
+  - first:
+      213: 6086416475302650894
+    second: Treant_LandingFracture_9
+  - first:
+      213: 7265266920521016874
+    second: Treant_LandingFracture_10
+  - first:
+      213: 64701337027819752
+    second: Treant_LandingFracture_11
+  - first:
+      213: 875811746665107780
+    second: Treant_LandingFracture_12
+  - first:
+      213: -4076340205022418264
+    second: Treant_LandingFracture_13
+  - first:
+      213: -5732201516716159743
+    second: Treant_LandingFracture_14
+  - first:
+      213: -6063363322987786875
+    second: Treant_LandingFracture_15
+  - first:
+      213: -5266393027461971801
+    second: Treant_LandingFracture_16
+  - first:
+      213: 6076513654546728187
+    second: Treant_LandingFracture_17
+  - first:
+      213: 6813930843918874854
+    second: Treant_LandingFracture_18
+  - first:
+      213: -3180381747199399714
+    second: Treant_LandingFracture_19
+  - first:
+      213: -8792388917446550982
+    second: Treant_LandingFracture_20
+  - first:
+      213: -4375093406838871533
+    second: Treant_LandingFracture_21
+  - first:
+      213: -3780708821892007221
+    second: Treant_LandingFracture_22
+  - first:
+      213: 4413993997380241358
+    second: Treant_LandingFracture_23
+  - first:
+      213: -4169628300636623019
+    second: Treant_LandingFracture_24
+  - first:
+      213: -3861195422454765567
+    second: Treant_LandingFracture_25
+  - first:
+      213: -2576411306224452404
+    second: Treant_LandingFracture_26
+  - first:
+      213: -7692863005261736376
+    second: Treant_LandingFracture_27
+  - first:
+      213: -6507946336634093174
+    second: Treant_LandingFracture_28
+  - first:
+      213: 3917629663370271110
+    second: Treant_LandingFracture_29
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 5
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Treant_LandingFracture_10
+      rect:
+        serializedVersion: 2
+        x: 240
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a262d0c65c963d460800000000000000
+      internalID: 7265266920521016874
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_11
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8e83902f58dd5e000800000000000000
+      internalID: 64701337027819752
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_12
+      rect:
+        serializedVersion: 2
+        x: 400
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4419612b422872c00800000000000000
+      internalID: 875811746665107780
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_13
+      rect:
+        serializedVersion: 2
+        x: 480
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8aaeeff4e2eed67c0800000000000000
+      internalID: -4076340205022418264
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c5795f93ddfe65d4990b33e64bf1f827
+      internalID: 589105376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_01
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: afac60453f33a964284ac6fcaa47b7a6
+      internalID: -1190691799
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_02
+      rect:
+        serializedVersion: 2
+        x: 160
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ae7651bc9ef45e345b422209ecc153c8
+      internalID: 996415420
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_03
+      rect:
+        serializedVersion: 2
+        x: 240
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6fd6e02a9ffa8ef4087258489cf82180
+      internalID: 247312214
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_04
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c011c175084d5d84abf6de128b23b7bc
+      internalID: -1268023706
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_05
+      rect:
+        serializedVersion: 2
+        x: 400
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4728e4346ed31644d8fb3c17bb8f3abe
+      internalID: -872710512
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_06
+      rect:
+        serializedVersion: 2
+        x: 480
+        y: 56
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3a9f906d516f7a4ab3c7b65a166429f
+      internalID: 1601917210
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_07
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4516d4bd47b64024fac4fdd3dfdb287b
+      internalID: -480518610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_08
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b29b33ad6489f9c4fb5a2aa16ec8173c
+      internalID: -835435772
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Treant_LandingFracture_09
+      rect:
+        serializedVersion: 2
+        x: 160
+        y: 0
+        width: 80
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8b7b72969426fd348855557459bee0e1
+      internalID: 456103108
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 0d8402e354af2e9419cc470773c27893
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Treant_LandingFracture_00: 589105376
+      Treant_LandingFracture_01: -1190691799
+      Treant_LandingFracture_02: 996415420
+      Treant_LandingFracture_03: 247312214
+      Treant_LandingFracture_04: -1268023706
+      Treant_LandingFracture_05: -872710512
+      Treant_LandingFracture_06: 1601917210
+      Treant_LandingFracture_07: -480518610
+      Treant_LandingFracture_08: -835435772
+      Treant_LandingFracture_09: 456103108
+      Treant_LandingFracture_10: 7265266920521016874
+      Treant_LandingFracture_11: 64701337027819752
+      Treant_LandingFracture_12: 875811746665107780
+      Treant_LandingFracture_13: -4076340205022418264
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

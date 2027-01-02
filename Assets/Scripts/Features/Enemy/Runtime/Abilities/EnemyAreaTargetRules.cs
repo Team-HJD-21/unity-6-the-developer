@@ -65,6 +65,19 @@ internal static class EnemyAreaTargetRules
         return string.IsNullOrEmpty(matchId) || (presence != null && presence.MatchId.Value == matchId);
     }
 
+    /// <summary>회전된 지면 사각형에 플레이어의 발 피벗이 들어오는지 검사합니다.</summary>
+    /// <param name="pivot">타격 시점의 발 월드 좌표입니다.</param>
+    /// <param name="center">예고한 사각형의 월드 중심입니다.</param>
+    /// <param name="direction">시전 시 고정한 진행 방향의 단위 벡터입니다.</param>
+    /// <param name="size">진행 방향의 길이와 좌우 폭입니다. 단위는 월드 유닛입니다.</param>
+    /// <returns>경계를 포함해 발이 안에 있으면 true이며 콜라이더만 걸치면 false입니다.</returns>
+    internal static bool IsInsideGroundBox(Vector2 pivot, Vector2 center, Vector2 direction, Vector2 size)
+    {
+        Vector2 offset = pivot - center;
+        return Mathf.Abs(Vector2.Dot(offset, direction)) <= size.x * .5f &&
+               Mathf.Abs(Vector2.Dot(offset, Vector2.Perpendicular(direction))) <= size.y * .5f;
+    }
+
     /// <summary>타격 시점에 원과 겹친 후보 중 플레이어는 발 피벗까지 원 안에 있는지 확인합니다.</summary>
     /// <param name="target">조회된 콜라이더의 대상입니다.</param>
     /// <param name="hit">같은 중심과 반경으로 실행한 OverlapCircle에서 반환한 콜라이더입니다.</param>
