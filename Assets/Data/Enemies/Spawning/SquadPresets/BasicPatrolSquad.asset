@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySquadPreset
   _squadOrder: Normal
   _composition:
+  - _enemyId: Slime
+    _weight: 4
   - _enemyId: GoblinSpear
     _weight: 1
-  - _enemyId: Slime
-    _weight: 2
   _targetRule: 0
   role: 0
-  selectionWeight: 1
+  selectionWeight: 3

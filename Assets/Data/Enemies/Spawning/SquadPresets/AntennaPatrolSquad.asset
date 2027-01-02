@@ -15,9 +15,9 @@ MonoBehaviour:
   _squadOrder: AntennaPatrol
   _composition:
   - _enemyId: AntennaSlime
+    _weight: 4
+  - _enemyId: InfectiousMushroom
     _weight: 2
-  - _enemyId: GoblinSpear
-    _weight: 1
   _targetRule: 0
   role: 0
-  selectionWeight: 1
+  selectionWeight: 4
